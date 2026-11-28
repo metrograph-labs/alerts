@@ -49,18 +49,19 @@ afterEach(() => {
   for (const close of open.splice(0)) close();
 });
 
-/** A channel on a simulated mesh with the faults of a seeded plan. A wrap of the down filter sees each text first. */
-const rig = (seed: number, wrap?: (text: string, next: (text: string) => void) => void): Rig => {
+/** A channel on a simulated mesh with the faults of a seeded plan. A wrap of the down filter sees each text first. `raw` gives a text past the plan. */
+const rig = (seed: number, wrap?: (text: string, next: (text: string) => void, raw: (text: string) => void) => void): Rig => {
   const clock = fakeWallClock(T0);
   const faults = planFilters(meshFaultPlan(seed), clock);
   seen.push(faults.applied);
-  const down: MeshFilter = wrap === undefined ? faults.down : (text, deliver) => wrap(text, (copy) => faults.down(copy, deliver));
+  const down: MeshFilter = wrap === undefined ? faults.down : (text, deliver) => wrap(text, (copy) => faults.down(copy, deliver), deliver);
   const mesh = simulatedMesh({ clock, beatMs: BEAT, filters: { up: faults.up, down } });
   const receiver = meshReceiver({ clock });
   const stop = new AbortController();
   void runMeshReceiver(receiver, mesh.link, stop.signal);
   open.push(() => {
     stop.abort();
+    faults.link.stop();
     mesh.close();
   });
   const channel = meshChannel({ link: mesh.link, receiver, node: "bed-node", beatMs: BEAT, clock, random: () => 0.5 });
@@ -119,10 +120,11 @@ describe("the mesh channel under the faults of a seeded plan", () => {
     const firstId = alarmIdOf(KEY) ?? "";
     const old: string[] = [];
     let replay: ((text: string) => void) | undefined;
-    const one = rig(seed, (text, next) => {
+    const one = rig(seed, (text, next, raw) => {
       const read = decodeFrame(text);
       if (read.tag === "ok" && read.value.kind === "ack" && read.value.id === firstId) old.push(text);
-      if (replay === undefined) replay = next;
+      // The replay goes past the plan: the test is of an ack that comes late, not of an ack that the plan loses.
+      if (replay === undefined) replay = raw;
       next(text);
     });
     const first = await sendOk(one);
@@ -179,7 +181,7 @@ describe("the mesh channel under the faults of a seeded plan", () => {
     if (process.env["SEED"] !== undefined) return;
     const cover = new Set(seen.flat().map((fault) => `${fault.direction}:${fault.kind}`));
     for (const direction of ["up", "down"]) {
-      for (const kind of ["cut", "delay", "duplicate", "reorder"]) expect(cover.has(`${direction}:${kind}`), `${direction}:${kind} in ${[...cover].join(", ")}`).toBe(true);
+      for (const kind of ["drop", "delay", "duplicate", "reorder"]) expect(cover.has(`${direction}:${kind}`), `${direction}:${kind} in ${[...cover].join(", ")}`).toBe(true);
     }
   });
 });
