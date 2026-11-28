@@ -211,10 +211,10 @@ export interface LimitResult {
  *   copy that runs alone still sends.
  * - Each delivery in the window counts, not only the first delivery of the incident. Thus a new episode of an old
  *   incident counts after its send, and the window cannot hold more than the limit.
- * - The new routes get places in the order of the age of their event, then of their first due time, then of the anchor,
- *   then of the episode (AL-14). The age is `now` less the onset of an incident of the urgency `past`, for example an
+ * - The new routes get places in the order of the age of their event (AL-14). Then the first due time, the anchor and
+ *   the episode decide. The age is `now` less the onset of an incident of the urgency `past`, for example an
  *   earthquake. Each other incident, and a past one with no onset, has the age 0. Thus a late report of an old event does
- *   not take the place of a current one, and of two late events the fresher one goes first. A new route with no place
+ *   not take the place of a current one. Of two late events, the fresher one goes first. A new route with no place
  *   gets a hold at `now`.
  * - A send in flight or a refused send has no delivery yet. Its route stays new, and it keeps its place, because its
  *   first due time is early. Thus the count of the admitted escalations does not pass the limit over many passes.
