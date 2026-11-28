@@ -62,6 +62,7 @@ import { heldTexts, SYNC_HELD_FOLDER, syncPlan } from "./config-sync.ts";
 import { COPY_MAX_AGE, EXCHANGE_LIMIT } from "./copy.ts";
 import { HOST_PORTS, hostFileText, hostFolder, hostReadyWindow, hostTask, PROBE_TIMEOUT, readinessProbe, supervisorDiscovery } from "./host.ts";
 import { GOOD_FILE, privateFiles, readStartTexts } from "./reload.ts";
+import { EVENTS_FILE, eventTypesOf, newEventTypes, parseSwapRecord, SWAP_FILE, swapRecordText } from "./swap-back.ts";
 import {
   adoptLive,
   checkoutOf,
@@ -508,6 +509,9 @@ async function status(): Promise<void> {
   const report = codeReport(live, await readRunningCode(hostFolder(home)));
   if (report.kind === "other") print.error(report.line);
   else print.line(report.line);
+  // A swap back of the supervisor after failed starts of new code (AL-205).
+  const swapped = parseSwapRecord(await readText(join(hostFolder(home), SWAP_FILE)));
+  if (swapped?.back !== undefined) print.error(`The supervisor swapped the live path back from slot ${swapped.to} to slot ${swapped.from} at ${swapped.back}, after failed starts of the swap at ${swapped.at}.`);
 }
 
 /** The end of a stage: the staged slot, its commit, and if the next start folds the whole log. */
@@ -604,8 +608,14 @@ async function swap(target: SwapTarget): Promise<void> {
   const refusal = swapRefusal({ target, live, mark, head, clean, foreign });
   if (refusal !== undefined) throw new Error(refusal);
   if (from === undefined || slot === undefined) throw new Error("The live path is not a link to a slot.");
+  const newTypes = newEventTypes(eventTypesOf(await readText(join(slots[from], ...EVENTS_FILE.split("/")))), eventTypesOf(await readText(join(slots[slot], ...EVENTS_FILE.split("/")))));
   await swapLink(slots.live, slots[slot]);
+  // The swap record (AL-205): after failed starts of the new code with no ready start, the supervisor swaps back with it.
+  await writeFileAtomic(join(hostFolder(home), SWAP_FILE), swapRecordText({ format: 1, from, to: slot, at: new Date().toISOString(), newTypes }));
   print.line(`The live path is a link to slot ${slot} (${(head ?? "").slice(0, 7)}) now. Slot ${from} stays for a rollback.`);
+  if (newTypes === null || newTypes.length > 0) {
+    print.line(`The supervisor does not swap back after failed starts, because ${newTypes === null ? "the event types of the two slots did not read" : `slot ${slot} adds the event types ${newTypes.join(", ")}`}.`);
+  }
   await tellSupervisor(from, slot);
   await tellFold(from, slot);
   print.line("The runtime takes the new code at its next start. `node src/install.ts restart` from the live path starts it now.");

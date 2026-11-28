@@ -7,6 +7,7 @@
  * - `node src/main.ts supervise <folder>` starts the supervisor in a console. Ctrl-C stops it.
  * - `src/install.ts` installs the boot task that starts it.
  * - When the runtime stops again and again, the supervisor sends a notice to the receiver of the copy (`loop-notice.ts`).
+ * - When the starts of new code fail after a swap, with no ready start, the supervisor swaps back to the old slot (`swap-back.ts`, AL-205).
  * - On Windows, the end of the console stops the supervisor and the runtime (AL-141). A stop of the boot task ends only
  *   its console, `conhost.exe`.
  */
@@ -19,11 +20,12 @@ import type { Logger, ServiceBuilder } from "@mark1russell7/service";
 import { discoveryOf, nodeHostPorts, removeDiscovery, superviseGroup, writeDiscovery } from "@mark1russell7/service/host";
 import { parseSecrets, readText, SECRETS_FILE } from "./config.ts";
 import { readCopySettings } from "./copy.ts";
-import { declareSupervisor, hostGroup, supervisorDiscovery, supervisorHome, watchesConsole } from "./host.ts";
+import { declareSupervisor, hostFolder, hostGroup, supervisorDiscovery, supervisorHome, watchesConsole } from "./host.ts";
 import { WEBHOOK_USER_AGENT } from "./instance.ts";
 import { loopNotifier, loopReceiver, type LoopNotifier } from "./loop-notice.ts";
 import { outputOf, timedLogger, type Output } from "./output.ts";
-import { entryRoot } from "./slots.ts";
+import { checkoutOf, DEPLOY_LOCK_FILE, entryRoot, slotsOfCheckout, withDeployLock } from "./slots.ts";
+import { swapBackEntry, swapBackWatch, type SwapBackWatch } from "./swap-back.ts";
 
 // The folder of the package. The runtime starts from the same checkout as the supervisor, through the path of the command
 // line. Thus a live path that is a link to a slot gives each start the slot that the link names at that time (AL-89).
@@ -61,6 +63,8 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
   const out = outputOf(logger);
   // The notifier of the loops reads each line of the log of the group (AL-55). The start sets it.
   let notifier: LoopNotifier | undefined;
+  // The watch of the swap back reads the same lines (AL-205). The start sets it, because the slots of the live path need a read.
+  let swapBack: SwapBackWatch | undefined;
   const hooked: Logger = {
     log(level, message, fields) {
       logger.log(level, message, fields);
@@ -69,6 +73,8 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
       } catch {
         // A notice is a hint for a service of the owner. The log already has the entry.
       }
+      const entry = swapBack === undefined ? undefined : swapBackEntry(level, message, fields);
+      if (entry !== undefined) swapBack?.entry(entry);
     },
   };
   const ports = nodeHostPorts({ logger: hooked });
@@ -88,6 +94,14 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
         process.stdin.resume();
       }
       notifier = await notifierOf(home, ports.clock, out);
+      const host = hostFolder(home);
+      swapBack = swapBackWatch({
+        hostFolder: host,
+        slots: await slotsOfCheckout(checkoutOf(ROOT)),
+        wall: () => Date.now(),
+        line: (text) => out.error(text),
+        locked: (work) => withDeployLock(join(host, DEPLOY_LOCK_FILE), ports, work),
+      });
       await writeDiscovery(discovery, discoveryOf({}, ports), ports);
       group.start();
     },

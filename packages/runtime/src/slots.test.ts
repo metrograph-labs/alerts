@@ -110,6 +110,19 @@ describe("the names and paths of the slots (AL-89)", () => {
     expect(slotOfTarget(slots, slots.a)).toBe("a");
     expect(slotOfTarget(slots, join(tmpdir(), "elsewhere"))).toBeUndefined();
   });
+
+  // AL-227: the rules of the platform apply on a host of each system. Thus these cases give the same result on Windows
+  // and on linux, and CI on linux examines the Windows cases.
+  it("finds the slot of a target by the rules of the platform, on a host of each system", () => {
+    const windows = { live: "D:\\git\\live", a: "D:\\git\\live-a", b: "D:\\git\\live-b" };
+    expect(slotOfTarget(windows, "live-b", "win32")).toBe("b");
+    expect(slotOfTarget(windows, "\\\\?\\D:\\git\\live-a", "win32")).toBe("a");
+    expect(slotOfTarget(windows, "d:\\GIT\\Live-B\\", "win32")).toBe("b");
+    expect(slotOfTarget(windows, "D:\\git\\other", "win32")).toBeUndefined();
+    const linux = { live: "/x/live", a: "/x/live-a", b: "/x/live-b" };
+    expect(slotOfTarget(linux, "live-b", "linux")).toBe("b");
+    expect(slotOfTarget(linux, "/x/Live-b", "linux")).toBeUndefined();
+  });
 });
 
 describe("the swap of the live link on the file system (AL-89)", () => {
@@ -327,6 +340,15 @@ describe("the package links of a slot (AL-144)", () => {
       "/x/live-a/node_modules/three",
       "/x/live-a/packages/core/node_modules/four",
     ]);
+  });
+
+  it("gives the foreign links of a Windows slot by the rules of Windows, on a host of each system (AL-227)", () => {
+    const links = [
+      { path: "D:\\git\\live-a\\node_modules\\one", target: "\\\\?\\D:\\git\\live-a\\node_modules\\.pnpm\\one" },
+      { path: "D:\\git\\live-a\\node_modules\\two", target: "D:\\git\\live\\node_modules\\.pnpm\\two" },
+      { path: "D:\\git\\live-a\\node_modules\\three", target: ".pnpm\\three" },
+    ];
+    expect(foreignLinks("D:\\git\\live-a", links, "win32").map((link) => link.path)).toEqual(["D:\\git\\live-a\\node_modules\\two"]);
   });
 
   describe("on the file system", () => {
