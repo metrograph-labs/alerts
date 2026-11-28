@@ -151,6 +151,7 @@ describe.skipIf(!HAS_PYTHON && process.env.CI === undefined)("the Meshtastic bri
       firstBeatMs: 3_600_000,
       send: (text) => radio.down(textPacket(text, CHANNEL)),
     });
+    const bed = node;
     const link = commandLink({
       send: [PYTHON, SCRIPT, "send", "--control", control],
       listen: [PYTHON, SCRIPT, "listen", "--host", `127.0.0.1:${String(radio.port)}`, "--channel", String(CHANNEL), "--control", control],
@@ -172,7 +173,7 @@ describe.skipIf(!HAS_PYTHON && process.env.CI === undefined)("the Meshtastic bri
     // The control endpoint opens after the radio connection. A send before it fails, and the channel sends again.
     const probe = encodeFrame({ v: 1, kind: "stop", id: "probe" });
     await waitFor(async () => (await link.send(probe, new AbortController().signal)).ok);
-    return { radio, node, link, lines, stop, reading };
+    return { radio, node: bed, link, lines, stop, reading };
   };
 
   it("sounds the siren of the bed node for an alarm frame, and gives the ack of a push of the button", async () => {
