@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assess, reachedAssessment } from "./assess.ts";
+import { assess, EARTHQUAKE_PAST_WITHIN, reachedAssessment } from "./assess.ts";
 import type { InterestGraph, MergeState, ObservationId, PersonId, PersonWatch, PlaceId, RegionCode, Report, ReportId, SourceId } from "./contracts.ts";
 import { HISTORY_FORMAT, historyPayload, OWN_ENTRY_TIMES, type EntryTimes, type HistoryInput } from "./history.ts";
 import { reportId } from "./ids.ts";
@@ -248,7 +248,7 @@ describe("historyPayload", () => {
     const payload = historyPayload(input(merge([quake])));
     expect(payload.incidents[0]?.changes.map((change) => [change.at, change.level])).toEqual([
       [T0, "life-safety"],
-      [T0 + 60 * MINUTE + 1, "digest"],
+      [T0 + EARTHQUAKE_PAST_WITHIN + 1, "digest"],
     ]);
     // The flip: a report with the urgency immediate has no window.
     expect(historyPayload(input(merge([{ ...quake, urgency: "immediate" }]))).incidents[0]?.changes).toHaveLength(1);

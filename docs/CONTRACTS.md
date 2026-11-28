@@ -1557,7 +1557,7 @@ Some dangerous kinds are not in the class. Their danger comes over hours, or it 
 
 A severe thunderstorm with the destructive damage threat is also not in the class. The damage threat tags of the NWS and the Wireless Emergency Alert handling of the issuer are inputs of AL-31.
 
-An earthquake has its own class. Its report tells of shaking that occurred, so its urgency is `past`. The table of the class has a window (`pastWithin`) of one hour. In that window after the onset, `past` counts as `immediate`. The reason `table` then has `recentPast`. With no onset or no time, the age is unknown, and `past` counts as `immediate`.
+An earthquake has its own class. Its report tells of shaking that occurred, so its urgency is `past`. The table of the class has a window (`pastWithin`) of eight hours (AL-14). In that window after the onset, `past` counts as `immediate`. Most late first reports come after a read gap of the copy, so a short window stops exactly those reports. A message of an event older than one hour (`AGE_LINE_AFTER`) tells its age in its first line. The reason `table` then has `recentPast`. With no onset or no time, the age is unknown, and `past` counts as `immediate`.
 
 So an earthquake is `life-safety` when its status is `actual` and its severity is `extreme` (MMI VIII or more) or `unknown`. Its urgency must be `immediate`, `expected` or `unknown`, or `past` in the window. The severity `severe` (MMI VII) gives `urgent`. After the window, a report is a `digest`. `LIFE_SAFETY_KINDS` has the codes of both classes, because each of them can reach `life-safety`.
 

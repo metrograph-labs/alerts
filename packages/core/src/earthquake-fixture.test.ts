@@ -43,9 +43,10 @@ describe("a real earthquake: the bands of us6000jllz (AL-31, AL-14)", () => {
     expect(quake === undefined ? false : assessmentSchema.safeParse(assess(quake, watch, [placeAt(20)], DEFAULT_ASSESS_POLICY, origin + 10 * minute)).success).toBe(true);
   });
 
-  it("gives a digest after the window of one hour", () => {
+  it("gives a digest after the window of eight hours", () => {
     expect(levelAt(20, EARTHQUAKE_PAST_WITHIN / minute)).toBe("life-safety");
-    expect(levelAt(20, 120)).toBe("digest");
-    expect(levelAt(60, 120)).toBe("digest");
+    expect(levelAt(20, 120)).toBe("life-safety");
+    expect(levelAt(20, EARTHQUAKE_PAST_WITHIN / minute + 1)).toBe("digest");
+    expect(levelAt(60, EARTHQUAKE_PAST_WITHIN / minute + 1)).toBe("digest");
   });
 });
