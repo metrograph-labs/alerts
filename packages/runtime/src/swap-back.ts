@@ -113,8 +113,8 @@ export interface SwapCount {
 export type SwapBackStep = { readonly kind: "none" } | { readonly kind: "back" } | { readonly kind: "refuse"; readonly reason: string };
 
 /**
- * This function gives the step of the rule for a swap record, the count of the entries after the swap, and the time of the
- * last entry. A swap back needs `SWAP_BACK_STOPS` stops, no ready start, a time in `SWAP_BACK_SPAN` and no new event type.
+ * This function gives the step of the rule. Its inputs are a swap record, the count of the entries after the swap and the
+ * time of the last entry. A swap back needs `SWAP_BACK_STOPS` stops, no ready start, a time in `SWAP_BACK_SPAN` and no new event type.
  */
 export function swapBackStep(record: SwapRecord | undefined, count: SwapCount, now: number): SwapBackStep {
   if (record === undefined || record.back !== undefined || count.ready || count.stops < SWAP_BACK_STOPS) return { kind: "none" };
@@ -160,12 +160,12 @@ export function swapBackWatch(options: SwapBackOptions): SwapBackWatch {
   let refused = false;
   let queue: Promise<void> = Promise.resolve();
 
-  const readRecord = async (): Promise<SwapRecord | undefined> => parseSwapRecord(await readFile(path, "utf8").catch(() => undefined));
+  const readSwapFile = async (): Promise<SwapRecord | undefined> => parseSwapRecord(await readFile(path, "utf8").catch(() => undefined));
 
   const back = async (record: SwapRecord): Promise<void> => {
     await locked(async () => {
       // The record and the link read again in the lock. Another swap after the stops gives a new record.
-      const now = await readRecord();
+      const now = await readSwapFile();
       if (now === undefined || now.at !== record.at || now.back !== undefined) return;
       const live = await readLive(options.slots, platform);
       if (live.kind !== "link" || live.slot !== record.to) {
@@ -187,7 +187,7 @@ export function swapBackWatch(options: SwapBackOptions): SwapBackWatch {
   };
 
   const work = async (entry: SwapBackEntry, wall: number): Promise<void> => {
-    const record = await readRecord();
+    const record = await readSwapFile();
     if (record === undefined || record.back !== undefined) return;
     if (record.at !== swapAt) {
       swapAt = record.at;

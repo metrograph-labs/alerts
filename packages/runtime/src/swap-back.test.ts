@@ -109,7 +109,7 @@ describe("the watch of the swap back", () => {
   });
 
   const writeRecord = (value: SwapRecord): Promise<void> => writeFile(join(host, SWAP_FILE), swapRecordText(value));
-  const readRecord = async (): Promise<SwapRecord | undefined> => parseSwapRecord(await readFile(join(host, SWAP_FILE), "utf8"));
+  const readSwapFile = async (): Promise<SwapRecord | undefined> => parseSwapRecord(await readFile(join(host, SWAP_FILE), "utf8"));
   const watchOf = (locked?: (work: () => Promise<void>) => Promise<void>) =>
     swapBackWatch({ hostFolder: host, slots, wall: () => now, line: (text) => lines.push(text), ...(locked === undefined ? {} : { locked }) });
   const stops = (watch: ReturnType<typeof watchOf>, count: number, code: number | null = 1): void => {
@@ -122,7 +122,7 @@ describe("the watch of the swap back", () => {
     stops(watch, SWAP_BACK_STOPS);
     await watch.settled();
     expect(await readLive(slots)).toMatchObject({ kind: "link", slot: "a" });
-    expect((await readRecord())?.back).toBe(new Date(now).toISOString());
+    expect((await readSwapFile())?.back).toBe(new Date(now).toISOString());
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("swapped the live path back to slot a");
     // More stops after the swap back change nothing.
@@ -170,7 +170,7 @@ describe("the watch of the swap back", () => {
     expect(await readLive(slots)).toMatchObject({ kind: "link", slot: "b" });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("does not swap back");
-    expect((await readRecord())?.back).toBeUndefined();
+    expect((await readSwapFile())?.back).toBeUndefined();
   });
 
   it("starts the count again at a new swap record", async () => {
@@ -212,7 +212,7 @@ describe("the watch of the swap back", () => {
     stops(moved, SWAP_BACK_STOPS);
     await moved.settled();
     expect(lines.at(-1)).toContain("does not name slot b");
-    expect((await readRecord())?.back).toBeUndefined();
+    expect((await readSwapFile())?.back).toBeUndefined();
 
     await swapLink(slots.live, slots.b);
     await mkdir(join(slots.a, "node_modules"), { recursive: true });
