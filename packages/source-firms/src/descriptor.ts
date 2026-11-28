@@ -7,10 +7,11 @@ import type { SourceDescriptor } from "@mark1russell7/alerts";
 import { FIRMS_ORIGIN, HOTSPOT_KIND, SOURCE_ID } from "./map.ts";
 
 /**
- * The time between two fetches: 10 minutes, the window of the limit of FIRMS. A pass of a satellite comes into the near
- * real-time data in approximately 3 hours. In the United States and Canada, the data of a pass can come in less than 60 seconds.
+ * The time between two fetches: 30 minutes. One fetch reads two days of the whole Earth for each product, approximately 19 MB
+ * (2026-11-28). A pass of a satellite comes into the near real-time data in approximately 3 hours. In the United States and
+ * Canada, the data of a pass can come in less than 60 seconds. There, the interval adds at most 30 minutes.
  */
-export const FETCH_INTERVAL_MS = 600_000;
+export const FETCH_INTERVAL_MS = 1_800_000;
 
 /**
  * The descriptor of the FIRMS source. Its hotspots cover the whole Earth. The source reads the whole Earth and matches the

@@ -4,7 +4,7 @@ import fc from "fast-check";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { boxText, createFirmsFetch, DAY_RANGE, placeBoxes, PRODUCTS, readAvailability, readProduct, scanTime, VIIRS_HEADER, watchBoxes, WORLD_AREA } from "./fetch.ts";
+import { createFirmsFetch, DAY_RANGE, PRODUCTS, readAvailability, readProduct, scanTime, VIIRS_HEADER, WORLD_AREA } from "./fetch.ts";
 import { hotspotArea, SOURCE_ID } from "./map.ts";
 
 /** A real answer of the area API for NOAA-21, cut to 7 rows (`fixtures/README.md`). */
@@ -84,7 +84,7 @@ describe("readProduct", () => {
   });
 
   it("gives no hotspot for an answer with only the header, and undefined for an answer with a different header", () => {
-    expect(readProduct("VIIRS_NOAA20_NRT", `${VIIRS_HEADER}\n`)).toEqual({ hotspots: [], low: 0, invalid: [] });
+    expect(readProduct("VIIRS_NOAA20_NRT", `${VIIRS_HEADER}\n`)).toEqual({ hotspots: [], low: 0, far: 0, invalid: [] });
     expect(readProduct("VIIRS_NOAA20_NRT", "Invalid MAP_KEY.")).toBeUndefined();
     expect(readProduct("VIIRS_NOAA20_NRT", "")).toBeUndefined();
   });
@@ -103,6 +103,46 @@ describe("readProduct", () => {
   });
 });
 
+describe("readProduct with near (AL-229)", () => {
+  // A world answer: the 7 rows of the fixture and many rows far from the fire, at positions of a fixed rule.
+  const [header = "", ...rows] = AREA.split(/\r?\n/u).filter((line) => line !== "");
+  const farRows = Array.from({ length: 20_000 }, (_, index) => {
+    const lat = -60 + ((index * 7919) % 12_000) / 100;
+    const lon = -179 + ((index * 104_729) % 35_800) / 100;
+    const cells = (rows[0] ?? "").split(",");
+    // Each far row is more than 1 degree from the fire.
+    const shifted = Math.abs(lat - (NEAR.at?.[1] ?? 0)) < 1.5 ? lat + 10 : lat;
+    return [shifted.toFixed(5), lon.toFixed(5), ...cells.slice(2)].join(",");
+  });
+  const WORLD = [header, ...farRows.slice(0, 10_000), ...rows, ...farRows.slice(10_000)].join("\n");
+  const keep = (areas: Parameters<typeof matchPlaces>[0]["areas"]) => matchPlaces({ areas }, [NEAR]).length > 0;
+
+  it("keeps the same hotspots as a read with no near and a filter after it, and counts the far rows", () => {
+    const filtered = readProduct("VIIRS_NOAA21_NRT", WORLD, keep);
+    const all = readProduct("VIIRS_NOAA21_NRT", WORLD);
+    expect(filtered?.hotspots).toEqual(all?.hotspots.filter((hotspot) => keep([hotspotArea(hotspot)])));
+    expect(filtered?.hotspots.length).toBe(2);
+    expect(filtered).toMatchObject({ low: all?.low, invalid: [] });
+    expect((filtered?.far ?? 0) + (filtered?.hotspots.length ?? 0)).toBe(all?.hotspots.length);
+  });
+
+  it("calls near once for each row that is not of the low confidence, and builds a hotspot only for a kept row", () => {
+    let calls = 0;
+    const read = readProduct("VIIRS_NOAA21_NRT", WORLD, (areas) => {
+      calls += 1;
+      return keep(areas);
+    });
+    // The gate of the cost: each row costs one call, and no far row gets a time or an object.
+    expect(calls).toBe((read?.far ?? 0) + (read?.hotspots.length ?? 0));
+    expect(read?.far).toBeGreaterThanOrEqual(20_000);
+  });
+
+  it("reads the lines of a text with CR LF ends and empty lines as the lines of a text with LF ends", () => {
+    const crlf = `${AREA.replace(/\n/gu, "\r\n")}\r\n\r\n`;
+    expect(readProduct("VIIRS_NOAA21_NRT", crlf)).toEqual(readProduct("VIIRS_NOAA21_NRT", AREA));
+  });
+});
+
 describe("readAvailability", () => {
   it("gives the newest date of each VIIRS product that the fetch reads", () => {
     expect(readAvailability(DATES)).toEqual({ VIIRS_NOAA20_NRT: "2026-11-26", VIIRS_NOAA21_NRT: "2026-11-26", VIIRS_SNPP_NRT: "2026-11-02" });
@@ -110,46 +150,13 @@ describe("readAvailability", () => {
   });
 });
 
-describe("the boxes of the places", () => {
-  it("gives a box of whole degrees that holds the buffer of a place, and no box for a place with no position", () => {
-    expect(placeBoxes(NEAR)).toEqual([{ west: 24, south: 8, east: 25, north: 9 }]);
-    expect(placeBoxes({ id: "none" as PlaceId, codes: [], bufferKm: 10 })).toEqual([]);
-  });
-
-  it("gives two boxes for a buffer that crosses the antimeridian, and a box around the pole for a place near it", () => {
-    expect(placeBoxes(place("east", 179.99, -16.5, 2))).toEqual([
-      { west: 179, south: -17, east: 180, north: -16 },
-      { west: -180, south: -17, east: -179, north: -16 },
-    ]);
-    expect(placeBoxes(place("pole", 10, 89.99, 5))).toEqual([{ west: -180, south: 89, east: 180, north: 90 }]);
-  });
-
-  it("gives one box for two places in one cell", () => {
-    expect(watchBoxes([NEAR, place("other", 24.6, 8.6, 1)]).map(boxText)).toEqual(["24,8,25,9"]);
-  });
-
-  it("gives boxes of whole degrees that hold the place and the point at the reach of its buffer to the east and the north", () => {
-    fc.assert(
-      fc.property(fc.double({ min: -179, max: 179, noNaN: true }), fc.double({ min: -80, max: 80, noNaN: true }), fc.double({ min: 0, max: 50, noNaN: true }), (lon, lat, bufferKm) => {
-        const boxes = placeBoxes(place("p", lon, lat, bufferKm));
-        expect(boxes.length).toBeGreaterThan(0);
-        for (const box of boxes) expect([box.west, box.south, box.east, box.north].every(Number.isInteger)).toBe(true);
-        const holds = (x: number, y: number): boolean => boxes.some((box) => box.west <= x && x <= box.east && box.south <= y && y <= box.north);
-        expect(holds(lon, lat)).toBe(true);
-        // One degree of latitude is more than 110 km, so the reach to the north is less than the reach in degrees.
-        expect(holds(lon, Math.min(90, lat + (bufferKm + 5) / 112))).toBe(true);
-      }),
-    );
-  });
-});
-
 describe("createFirmsFetch", () => {
-  it("reads the dates, then the hotspots of each product in the box of the place, with the key only in the path", async () => {
+  it("reads the dates, then the hotspots of each product of the whole Earth, with the key only in the path", async () => {
     const { fetch, sent } = fetchWith();
     const outcome = await fetch({ watch: { places: [NEAR] } });
     expect(sent.map((exchange) => exchange.url)).toEqual([
       `${BASE}/api/data_availability/csv/${KEY}/ALL`,
-      ...PRODUCTS.map((product) => `${BASE}/api/area/csv/${KEY}/${product}/24,8,25,9/${String(DAY_RANGE)}`),
+      ...PRODUCTS.map((product) => `${BASE}/api/area/csv/${KEY}/${product}/${WORLD_AREA}/${String(DAY_RANGE)}`),
     ]);
     expect(sent[0]?.headers).toMatchObject({ "user-agent": "alerts-tests", accept: "text/csv" });
     expect(outcome).toMatchObject({ ok: true, complete: true });
@@ -196,9 +203,9 @@ describe("createFirmsFetch", () => {
         ...PRODUCTS.map((product) => `${BASE}/api/area/csv/${KEY}/${product}/${WORLD_AREA}/${String(DAY_RANGE)}`),
       ]);
       expect(outcome).toMatchObject({ ok: true, complete: true });
-      // The same two hotspots as the read of the box of the place.
+      // The same two hotspots as the match with the watched places.
       expect(bodiesOf(outcome)).toEqual(bodiesOf(await fetchWith().fetch({ watch: { places: [NEAR] } })));
-      for (const exchange of sent) expect(exchange.url).not.toMatch(/d+.d+|d+,d+/u);
+      for (const exchange of sent) expect(exchange.url).not.toMatch(/\d+\.\d+|\d+,\d+/u);
     });
 
     it("gives only the dates when no place is near, and does not read the positions of the places", async () => {

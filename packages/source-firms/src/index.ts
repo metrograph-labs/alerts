@@ -15,8 +15,6 @@ export { checkCanary, NEWEST_MAX_DAYS } from "./check.ts";
 export { FETCH_INTERVAL_MS, FIRMS_DESCRIPTOR } from "./descriptor.ts";
 export {
   AVAILABILITY_HEADER,
-  BOX_MARGIN_KM,
-  boxText,
   createFirmsFetch,
   DAY_RANGE,
   failureOfRequest,
@@ -24,19 +22,16 @@ export {
   INVALID_KEY_TEXT,
   LIMIT_TEXT,
   LIMIT_WAIT_MS,
-  MAX_BOXES,
   MIN_INTERVAL_MS,
-  placeBoxes,
   PRODUCTS,
   readAvailability,
   readProduct,
   scanTime,
   TIMEOUT_MS,
   VIIRS_HEADER,
-  watchBoxes,
   WORLD_AREA,
 } from "./fetch.ts";
-export type { Box, FirmsFetchInput, FirmsFetchOptions, ProductRows } from "./fetch.ts";
+export type { FirmsFetchInput, FirmsFetchOptions, ProductRows } from "./fetch.ts";
 export {
   AVAILABILITY_TYPE,
   CELL_DEGREES,

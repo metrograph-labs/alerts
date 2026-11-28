@@ -7,6 +7,7 @@ import { DRILL_SUBJECT } from "./system-reports.ts";
 import type { Expectation } from "./lateness.ts";
 import { composeInterests, placesLayer, servicesLayer, workLayer } from "./interest-defaults.ts";
 import { alertConfigSchema, personConfigSchema, rankDelaysSchema } from "./schemas.ts";
+import { matchPlaces } from "./assess.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const MINUTE = 60_000;
@@ -554,6 +555,22 @@ describe("the places of a configuration", () => {
     expect(near?.([{ type: "circle", center: [homeLon + 10, homeLat], radiusKm: 0.2 }])).toBe(false);
     // Another source gets no match.
     expect(sourceNear(config(), {})).toBeUndefined();
+  });
+
+  it("give the same answer with the band of latitude as the full match, also at the edge of the band (AL-229)", () => {
+    const near = sourceNear(config(), { matchesOnMachine: true });
+    const local = localPlaces(config()).filter((place) => place.at !== undefined);
+    const [homeLon, homeLat] = HOME_AT;
+    const kmPerDegree = (6371.0088 * Math.PI) / 180;
+    for (let step = -40; step <= 40; step += 1) {
+      for (const radiusKm of [0, 0.3, 4]) {
+        for (const dLon of [-0.05, 0, 0.05]) {
+          // A step of 0.25 km to the north or the south crosses the edge of the buffer of 5 km and the band.
+          const areas = [{ type: "circle" as const, center: [homeLon + dLon, homeLat + (step * 0.25) / kmPerDegree] as Position, radiusKm }];
+          expect(near?.(areas), `${String(step)} ${String(radiusKm)} ${String(dLon)}`).toBe(matchPlaces({ areas }, local).length > 0);
+        }
+      }
+    }
   });
 
   it("give each position for the matching on the machine of the instance", () => {

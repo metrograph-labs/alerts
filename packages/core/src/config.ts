@@ -1097,11 +1097,30 @@ export function sourcePlaces(config: AlertConfig, source: SourceId): WatchedPlac
 /**
  * This function gives the match `near` of one source of `matchesOnMachine` (AL-229): the match with all the fixed
  * places with a position (`localPlaces`). It gives `undefined` to each other source. The source gets no position.
+ * The match first removes each place out of the band of latitude of the areas (`outOfBand`). Thus a far report costs little.
  */
 export function sourceNear(config: AlertConfig, source: Pick<SourceDescriptor, "matchesOnMachine">): Near | undefined {
   if (source.matchesOnMachine !== true) return undefined;
   const local = localPlaces(config).filter((place) => place.at !== undefined);
-  return (areas) => local.length > 0 && matchPlaces({ areas }, local).length > 0;
+  return (areas) => {
+    const close = local.filter((place) => !outOfBand(areas, place));
+    return close.length > 0 && matchPlaces({ areas }, close).length > 0;
+  };
+}
+
+/** The kilometres of one degree of latitude on a sphere of 6371 km. It is less than the value of geo, so the band is wide. */
+const KM_PER_DEGREE_LAT = (6371 * Math.PI) / 180;
+
+/** The slack of the band, in kilometres, for the rounding of the two distances. */
+const BAND_SLACK_KM = 1;
+
+/**
+ * This function tells if each area is a circle that is out of the reach of the place by its latitude alone. A great-circle
+ * distance is not less than the distance of the two latitudes. Thus the core match gives no match for such areas.
+ */
+function outOfBand(areas: Parameters<Near>[0], place: WatchedPlace): boolean {
+  const at = place.at;
+  return at !== undefined && areas.length > 0 && areas.every((area) => area.type === "circle" && Math.abs(area.center[1] - at[1]) * KM_PER_DEGREE_LAT - area.radiusKm > place.bufferKm + BAND_SLACK_KM);
 }
 
 /**

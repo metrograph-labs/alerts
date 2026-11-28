@@ -1568,9 +1568,6 @@ importers:
       '@mark1russell7/alerts-fetch':
         specifier: workspace:*
         version: link:../fetch
-      '@mark1russell7/geo':
-        specifier: ^0.5.15
-        version: 0.5.20
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.5.1
