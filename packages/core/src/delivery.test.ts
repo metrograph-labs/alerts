@@ -1142,12 +1142,8 @@ describe("messageOf", () => {
     const reports = [report(anchor, { sent: T0, urgency: "past", headline: "M4.5 earthquake", description: "The shaking was strong." })];
     const quake = incident({ kind: { code: "geo.earthquake", label: "Earthquake" }, urgency: "past", onset: T0 });
     const at = (minutes: number) => messageOf(quake, reports, { ...send, due: T0 + minutes * MINUTE }).body;
-    expect(at(374)).toBe("This event started 374 minutes before this alert.
-
-The shaking was strong.");
-    expect(at(120)).toBe("This event started 2 hours before this alert.
-
-The shaking was strong.");
+    expect(at(374)).toBe("This event started 374 minutes before this alert.\n\nThe shaking was strong.");
+    expect(at(120)).toBe("This event started 2 hours before this alert.\n\nThe shaking was strong.");
     // In one hour, and with no onset or another urgency, the body has no line of the age.
     expect(at(60)).toBe("The shaking was strong.");
     expect(messageOf(incident({ kind: quake.kind, urgency: "past" }), reports, { ...send, due: T0 + 374 * MINUTE }).body).toBe("The shaking was strong.");
