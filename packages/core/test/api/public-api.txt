@@ -1030,6 +1030,7 @@ sourceHealthView: build/index.d.ts#sourceHealthView
 sourceHealthViewSchema: build/index.d.ts#sourceHealthViewSchema
 sourceIdSchema: build/index.d.ts#sourceIdSchema
 sourcePlaces: build/index.d.ts#sourcePlaces
+sourceWatch: build/index.d.ts#sourceWatch
 spendConfigSchema: build/index.d.ts#spendConfigSchema
 staleMovingPlaces: build/index.d.ts#staleMovingPlaces
 staleTime: build/index.d.ts#staleTime
@@ -4523,6 +4524,7 @@ export interface SourceDescriptor {
   readonly listing?: "snapshot";
   readonly canary?: string;
   readonly measures?: readonly MeasureDeclaration[];
+  readonly matchesOnMachine?: true;
 }
 
 ### build/index.d.ts#SourceHealth
@@ -4911,6 +4913,7 @@ export declare const WORLD_SCOPE = "world";
 ### build/index.d.ts#Watch
 export interface Watch {
   readonly places: readonly WatchedPlace[];
+  readonly near?: (areas: Incident["areas"]) => boolean;
   readonly kinds?: readonly string[];
 }
 
@@ -6272,6 +6275,9 @@ export declare const sourceIdSchema: z.ZodType<SourceId, SourceId>;
 
 ### build/index.d.ts#sourcePlaces
 export declare function sourcePlaces(config: AlertConfig, source: SourceId): WatchedPlace[];
+
+### build/index.d.ts#sourceWatch
+export declare function sourceWatch(config: AlertConfig, source: Pick<SourceDescriptor, "id" | "matchesOnMachine">): Watch;
 
 ### build/index.d.ts#spendConfigSchema
 export declare const spendConfigSchema: z.ZodType<SpendConfig, SpendConfig>;

@@ -30,6 +30,7 @@ import {
   throttleOf,
   sourceCovers,
   sourcePlaces,
+  sourceWatch,
   STORE_FILL_WINDOW,
   type Address,
   type AlertConfig,
@@ -1124,12 +1125,13 @@ export function readsGdelt(config: AlertConfig): boolean {
 }
 
 /**
- * This function tells if the instance reads the hotspots of FIRMS: when a place shares its position with the source. A
- * request holds only a box of whole degrees around a place. With no such place, the fetch asks for no hotspot, thus the
- * instance does not read the source. The source also needs its key (`FIRMS_KEY`).
+ * This function tells if the instance reads the hotspots of FIRMS: when a fixed place has a position (AL-229). Each request
+ * asks for the whole Earth, and the match with the places is on the machine of the instance. Thus a place does not share
+ * its position with the source. With no place with a position, no hotspot can match, thus the instance does not read the
+ * source. The source also needs its key (`FIRMS_KEY`).
  */
 export function readsFirms(config: AlertConfig): boolean {
-  return sourcePlaces(config, FIRMS_SOURCE_ID).some((place) => place.at !== undefined);
+  return localPlaces(config).some((place) => place.at !== undefined);
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
@@ -1164,7 +1166,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   const bomKey = options.secret(BOM_SWS_KEY) ?? "";
   // EIA gives its data only with a key. With no key, the instance does not read EIA-930.
   const eiaKey = options.secret(EIA_KEY) ?? "";
-  // FIRMS gives its data only with a map key, and the fetch asks only for the boxes of the places with a position.
+  // FIRMS gives its data only with a map key. Each request asks for the whole Earth, so it holds no place (AL-229).
   const firmsKey = readsFirms(options.config.config) ? (options.secret(FIRMS_KEY) ?? "") : "";
   // Radar gives its data only with a token of an account. With no token, the instance does not read Radar.
   const radarToken = options.secret(CLOUDFLARE_RADAR_KEY) ?? "";
@@ -1258,13 +1260,13 @@ export function instanceContextKey(options: SourceBuildOptions, clock: Clock, wa
  *
  * - The sources are the NWS API, IPAWS, the USGS, EMSC, the two tsunami warning centers, the SWPC, GFZ (Kp and Hp30),
  *   Energy-Charts and CISA KEV. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
- *   copy (`nwwsSetup`). The events of GDELT are a source when a place shares its position with it (`readsGdelt`). FIRMS is a source when a place shares its position with it and the secrets have its key (`readsFirms`, `FIRMS_KEY`). BoM is a source when the secrets have its key (`BOM_SWS_KEY`), and so is EIA-930 (`EIA_KEY`). The outages and the traffic
+ *   copy (`nwwsSetup`). The events of GDELT are a source when a place shares its position with it (`readsGdelt`). FIRMS is a source when a fixed place has a position and the secrets have its key (`readsFirms`, `FIRMS_KEY`). BoM is a source when the secrets have its key (`BOM_SWS_KEY`), and so is EIA-930 (`EIA_KEY`). The outages and the traffic
  *   anomalies of Cloudflare Radar are sources when the secrets have its token (`CLOUDFLARE_RADAR_KEY`). Each status page that one of the
  *   persons can get is a source (`pagesFor`). The feed of Google Cloud, AWS or Azure is a source when one of the persons
  *   can get its reports (`watchReads`). The stack of the alert chain reads the pages and the feeds of its subjects too (`chainWatch`). Each transit feed of the copy of the catalog whose box meets a place is a source.
  * - Each source gets the codes of the places. It gets the position of a place only when the place shares it with that
  *   source. The USGS, EMSC, the centers, the SWPC, GFZ, BoM, Energy-Charts, EIA-930, CISA KEV, GDELT, Radar, Google Cloud, AWS, Azure
- *   and the status pages ask for no place. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks only for a box of whole degrees around each place that shares its position with it. The transit feeds also ask for no place.
+ *   and the status pages ask for no place. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
  * - The channels are Pushover, and the Twilio call channel when the secrets have its keys. Each time of the delivery comes
  *   from a fact of the channels.
  * - A spend entry of a channel gives its cap and the watch of the balance of its account.
@@ -1484,7 +1486,7 @@ export function openInstance(options: InstanceOptions): Instance {
     log: options.log,
     clock: wall,
     sources,
-    watch: (source) => ({ places: sourcePlaces(placed, source.id) }),
+    watch: (source) => sourceWatch(placed, source),
     view: {
       places,
       kinds,

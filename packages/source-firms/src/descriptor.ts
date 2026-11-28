@@ -13,12 +13,13 @@ import { FIRMS_ORIGIN, HOTSPOT_KIND, SOURCE_ID } from "./map.ts";
 export const FETCH_INTERVAL_MS = 600_000;
 
 /**
- * The descriptor of the FIRMS source. Its hotspots cover the whole Earth. The source gives a hotspot only near a place that
- * shares its position with it, so a place with no position gets no report.
+ * The descriptor of the FIRMS source. Its hotspots cover the whole Earth. The source reads the whole Earth and matches the
+ * places on the machine of the instance (`matchesOnMachine`, AL-229). It gives a hotspot only near a place with a position.
  */
 export const FIRMS_DESCRIPTOR: SourceDescriptor = {
   id: SOURCE_ID,
   title: "NASA FIRMS: the VIIRS satellite hotspots near each place",
+  matchesOnMachine: true,
   origins: [FIRMS_ORIGIN],
   dependsOn: ["provider:nasa-firms"],
   uses: ["internet", "dns", "power"],

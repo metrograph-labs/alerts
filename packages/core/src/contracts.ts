@@ -459,6 +459,11 @@ export interface SourceDescriptor {
   readonly canary?: string;
   /** The measures of an indicator source. Absent: the source gives only events. */
   readonly measures?: readonly MeasureDeclaration[];
+  /**
+   * True: the source reads the data of the whole Earth, with no place in a request (AL-229). Its watch then has `near`,
+   * the match with the places on the machine of the instance. The source gets no position of a place for it.
+   */
+  readonly matchesOnMachine?: true;
 }
 
 /**
@@ -481,6 +486,12 @@ export interface WatchedPlace {
 /** What a fetch asks for. */
 export interface Watch {
   readonly places: readonly WatchedPlace[];
+  /**
+   * The match of the areas of a record with the places on the machine of the instance (AL-229). It is true when the areas
+   * reach a place. Only a source of `matchesOnMachine` gets it. It holds the positions of all the places, so a source
+   * that has it keeps each request free of places.
+   */
+  readonly near?: (areas: Incident["areas"]) => boolean;
   /** The prefixes of the taxonomy codes. Absent: all kinds of the source. */
   readonly kinds?: readonly string[];
 }

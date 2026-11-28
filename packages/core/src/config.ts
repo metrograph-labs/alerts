@@ -7,8 +7,8 @@ import { localTime } from "@mark1russell7/algebra/clock";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import type { Address, AssessPolicy, ChannelDescriptor, ChannelId, ContactServices, Duration, EscalationPolicy, Instant, InterestGraph, Level, NodeKey, PersonId, PersonWatch, PlaceId, Position, RegionCode, SourceId, WatchedPlace } from "./contracts.ts";
-import { assess, CHANNEL_KIND, DEFAULT_ASSESS_POLICY, DRILL_KIND, matchSubjects, reachedAssessment } from "./assess.ts";
+import type { Address, AssessPolicy, ChannelDescriptor, ChannelId, ContactServices, Duration, EscalationPolicy, Instant, InterestGraph, Level, NodeKey, PersonId, PersonWatch, PlaceId, Position, RegionCode, SourceDescriptor, SourceId, Watch, WatchedPlace } from "./contracts.ts";
+import { assess, CHANNEL_KIND, DEFAULT_ASSESS_POLICY, DRILL_KIND, matchPlaces, matchSubjects, reachedAssessment } from "./assess.ts";
 import type { ChannelDownConfig } from "./channel-down.ts";
 import { policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
@@ -1092,6 +1092,18 @@ export function localPlaces(config: AlertConfig): WatchedPlace[] {
 /** This function gives the places of the configuration for one source. A place has a position only when it shares it with that source. */
 export function sourcePlaces(config: AlertConfig, source: SourceId): WatchedPlace[] {
   return config.places.map((place) => watchedPlace(place, place.sharePosition?.includes(source) === true));
+}
+
+/**
+ * This function gives the watch of one source. Its places have a position only when they share it with the source
+ * (`sourcePlaces`). A source of `matchesOnMachine` also gets `near` (AL-229): the match with all the places with a
+ * position (`localPlaces`). The function does not give the positions themselves to the source.
+ */
+export function sourceWatch(config: AlertConfig, source: Pick<SourceDescriptor, "id" | "matchesOnMachine">): Watch {
+  const places = sourcePlaces(config, source.id);
+  if (source.matchesOnMachine !== true) return { places };
+  const local = localPlaces(config).filter((place) => place.at !== undefined);
+  return { places, near: (areas) => local.length > 0 && matchPlaces({ areas }, local).length > 0 };
 }
 
 /**

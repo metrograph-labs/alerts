@@ -1,10 +1,12 @@
 /**
- * The fetch function of the FIRMS source. It asks the area API of NASA FIRMS for the VIIRS hotspots of the past two days.
- * It asks for a box around each watched place with a position, through polite-crawler.
+ * The fetch function of the FIRMS source. It asks the area API of NASA FIRMS for the VIIRS hotspots of the past two days,
+ * through polite-crawler.
  *
- * A place gives its position to this source only when it shares the position with the source. The box of a request has
- * whole degrees as its edges. Thus a request names a cell of approximately 100 km, not the point of a place. Two places in one
- * cell share one request.
+ * With the function `near` of the watch (AL-229), each request asks for the whole Earth (`WORLD_AREA`), and the fetch keeps
+ * only the hotspots near a place. Thus no request holds a place. With no `near`, the fetch asks for a box around each
+ * watched place with a position. A place gives its position to this source only when it shares the position with the source.
+ * The box of a request has whole degrees as its edges. Thus a request names a cell of approximately 100 km, not the point of
+ * a place. Two places in one cell share one request.
  *
  * The API takes the key only in the path of the URL. The fetch removes the key from each URL and each message that it
  * gives. Each fetch first reads the dates of the data of each product. The canary reads them.
@@ -26,6 +28,9 @@ export const FIRMS_BASE_URL = "https://firms.modaps.eosdis.nasa.gov";
  * and the pixel of VIIRS is 375 m, not 1 km. Thus the fetch reads no MODIS product.
  */
 export const PRODUCTS: readonly string[] = ["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "VIIRS_SNPP_NRT"];
+
+/** The area of a request for the whole Earth (AL-229). */
+export const WORLD_AREA = "world";
 
 /** The count of days of one request: the day of the request in UTC and the day before. Thus a pass before midnight stays in. */
 export const DAY_RANGE = 2;
@@ -243,7 +248,11 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
 
   return async (input, signal) => {
     const places = input.watch.places.filter((place) => place.at !== undefined);
-    const boxes = watchBoxes(places).slice(0, MAX_BOXES);
+    // The match on the machine of the instance (AL-229): each request asks for the whole Earth, and no box names a place.
+    const near = input.watch.near;
+    const keep = near ?? ((areas: Parameters<NonNullable<typeof near>>[0]) => matchPlaces({ areas }, places).length > 0);
+    const wanted = near === undefined ? watchBoxes(places) : [];
+    const areas = near === undefined ? wanted.slice(0, MAX_BOXES).map(boxText) : [WORLD_AREA];
     const dates = await requester.get({ path: `/api/data_availability/csv/${key}/ALL`, what: "the dates of the data" }, signal);
     if (!dates.ok) return { ok: false, failure: failureOfRequest(dates) };
     const datesUrl = redactSecrets(dates.url, secrets);
@@ -252,9 +261,9 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
     let latency = dates.latency;
     const found = new Map<string, HotspotBody>();
     let invalid = 0;
-    for (const box of boxes) {
+    for (const area of areas) {
       for (const product of PRODUCTS) {
-        const requested = await requester.get({ path: `/api/area/csv/${key}/${product}/${boxText(box)}/${String(DAY_RANGE)}`, what: `the hotspots of ${product}` }, signal);
+        const requested = await requester.get({ path: `/api/area/csv/${key}/${product}/${area}/${String(DAY_RANGE)}`, what: `the hotspots of ${product}` }, signal);
         if (!requested.ok) return { ok: false, failure: failureOfRequest(requested) };
         latency += requested.latency;
         const rows = readProduct(product, requested.answer.reply.body);
@@ -262,7 +271,7 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
         invalid += rows.invalid.length;
         for (const hotspot of rows.hotspots) {
           // The core matches each report with the places. The fetch keeps only the hotspots that the core matches.
-          if (matchPlaces({ areas: [hotspotArea(hotspot)] }, places).length === 0) continue;
+          if (!keep([hotspotArea(hotspot)])) continue;
           const body = hotspotBody(hotspot);
           found.set(body, hotspot);
         }
@@ -281,6 +290,6 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
     });
     const availability = JSON.stringify({ type: AVAILABILITY_TYPE, products: Object.fromEntries(PRODUCTS.flatMap((product) => (products[product] === undefined ? [] : [[product, products[product]]]))) });
     const observations = [observation(availability, `${requester.baseUrl}/api/data_availability/csv`), ...[...found.keys()].map((body) => observation(body, series))];
-    return { ok: true, observations, complete: invalid === 0 && boxes.length === watchBoxes(places).length };
+    return { ok: true, observations, complete: invalid === 0 && (near !== undefined || wanted.length <= MAX_BOXES) };
   };
 }

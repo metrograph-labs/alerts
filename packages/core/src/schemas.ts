@@ -610,6 +610,7 @@ export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescripto
       listing: z.literal("snapshot").exactOptional(),
       canary: z.string().exactOptional(),
       measures: sourceMeasures.exactOptional(),
+      matchesOnMachine: z.literal(true).exactOptional(),
     })
     .readonly(),
 );

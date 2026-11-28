@@ -34,6 +34,7 @@ export {
   TIMEOUT_MS,
   VIIRS_HEADER,
   watchBoxes,
+  WORLD_AREA,
 } from "./fetch.ts";
 export type { Box, FirmsFetchInput, FirmsFetchOptions, ProductRows } from "./fetch.ts";
 export {

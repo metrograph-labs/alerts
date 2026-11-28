@@ -4,7 +4,7 @@ import fc from "fast-check";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { boxText, createFirmsFetch, DAY_RANGE, placeBoxes, PRODUCTS, readAvailability, readProduct, scanTime, VIIRS_HEADER, watchBoxes } from "./fetch.ts";
+import { boxText, createFirmsFetch, DAY_RANGE, placeBoxes, PRODUCTS, readAvailability, readProduct, scanTime, VIIRS_HEADER, watchBoxes, WORLD_AREA } from "./fetch.ts";
 import { hotspotArea, SOURCE_ID } from "./map.ts";
 
 /** A real answer of the area API for NOAA-21, cut to 7 rows (`fixtures/README.md`). */
@@ -181,6 +181,34 @@ describe("createFirmsFetch", () => {
     const { fetch, sent } = fetchWith();
     expect(bodiesOf(await fetch({ watch: { places: [{ id: "none" as PlaceId, codes: [], bufferKm: 100 }] } }))).toHaveLength(1);
     expect(sent).toHaveLength(1);
+  });
+
+  describe("the match on the machine (AL-229)", () => {
+    // The near function of the watch: the runtime makes it from the places on the machine. The source gets no position.
+    const nearOf = (places: readonly WatchedPlace[]) => (areas: Parameters<typeof matchPlaces>[0]["areas"]) => matchPlaces({ areas }, places).length > 0;
+    const blind = { id: "near" as PlaceId, codes: [], bufferKm: 1 };
+
+    it("asks for the whole Earth, keeps the hotspots near a place, and no request holds a place", async () => {
+      const { fetch, sent } = fetchWith();
+      const outcome = await fetch({ watch: { places: [blind], near: nearOf([NEAR]) } });
+      expect(sent.map((exchange) => exchange.url)).toEqual([
+        `${BASE}/api/data_availability/csv/${KEY}/ALL`,
+        ...PRODUCTS.map((product) => `${BASE}/api/area/csv/${KEY}/${product}/${WORLD_AREA}/${String(DAY_RANGE)}`),
+      ]);
+      expect(outcome).toMatchObject({ ok: true, complete: true });
+      // The same two hotspots as the read of the box of the place.
+      expect(bodiesOf(outcome)).toEqual(bodiesOf(await fetchWith().fetch({ watch: { places: [NEAR] } })));
+      for (const exchange of sent) expect(exchange.url).not.toMatch(/d+.d+|d+,d+/u);
+    });
+
+    it("gives only the dates when no place is near, and does not read the positions of the places", async () => {
+      expect(bodiesOf(await fetchWith().fetch({ watch: { places: [blind], near: nearOf([FAR]) } }))).toHaveLength(1);
+      expect(bodiesOf(await fetchWith().fetch({ watch: { places: [], near: () => false } }))).toHaveLength(1);
+      // A position in the places of the watch does not change the requests: near decides.
+      const { fetch, sent } = fetchWith();
+      await fetch({ watch: { places: [NEAR], near: nearOf([FAR]) } });
+      expect(sent.every((exchange) => exchange.url.includes("/data_availability/") || exchange.url.includes(`/${WORLD_AREA}/`))).toBe(true);
+    });
   });
 
   it("gives an invalid key as an auth failure, with no key in the message", async () => {
