@@ -788,6 +788,14 @@ describe("the urgency past of a recent event (AL-31)", () => {
     expect(levelAt(quake(), onset + EARTHQUAKE_PAST_WITHIN + 1)).toBe("digest");
   });
 
+  // The probe of the class of a late first report (AL-14): a feed that gives a quake late, a rise of its magnitude to 4.5
+  // after the onset, or a read gap of the copy. The measure of 2026-11-28 had a first report of M4.5 at 374 minutes.
+  it("keeps a late first report of a quake at its level for eight hours", () => {
+    expect(EARTHQUAKE_PAST_WITHIN).toBe(8 * 60 * 60_000);
+    for (const minutes of [59, 72, 134, 374]) expect(levelAt(quake(), after(minutes))).toBe("life-safety");
+    expect(levelAt(quake({ severity: "severe" }), after(374))).toBe("urgent");
+  });
+
   it("counts a past of unknown age as recent", () => {
     expect(levelAt(quake())).toBe("life-safety");
     expect(levelAt(incident({ kind: "geo.earthquake", urgency: "past" }), after(600))).toBe("life-safety");
@@ -795,7 +803,7 @@ describe("the urgency past of a recent event (AL-31)", () => {
 
   it("tells the window in the reason of the table", () => {
     expect(tableReason(quake(), after(10))).toMatchObject({ class: "earthquake", byUrgency: "life-safety", recentPast: true });
-    expect(tableReason(quake(), after(120))).not.toHaveProperty("recentPast");
+    expect(tableReason(quake(), after(9 * 60))).not.toHaveProperty("recentPast");
     expect(tableReason(quake({ urgency: "immediate" }), after(10))).not.toHaveProperty("recentPast");
     expect(assessmentSchema.safeParse(assess(quake(), person(), places, DEFAULT_ASSESS_POLICY, after(10))).success).toBe(true);
   });

@@ -84,8 +84,12 @@ const LIFE_SAFETY_TABLE: LevelTable = {
 /** The kinds of the earthquake class: the reports of the shaking after a rupture. An early warning is in the life-safety class. */
 export const EARTHQUAKE_KINDS: readonly string[] = ["geo.earthquake"];
 
-/** The time after the onset of an earthquake in which its report counts as `immediate`: one hour. */
-export const EARTHQUAKE_PAST_WITHIN = 3_600_000;
+/**
+ * The time after the onset of an earthquake in which its report counts as `immediate`: eight hours (AL-14). The first
+ * report of most quakes of magnitude 4.5 or more comes in one hour. Most later first reports come after a read gap of the
+ * copy, and a short window stops exactly those reports. A message older than one hour tells its age (`AGE_LINE_AFTER`).
+ */
+export const EARTHQUAKE_PAST_WITHIN = 28_800_000;
 
 /**
  * The table of an earthquake. A report of the shaking has the urgency `past`, so it counts as `immediate` in

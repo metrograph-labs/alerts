@@ -19,7 +19,7 @@ import type {
   WatchedPlace,
 } from "./contracts.ts";
 import { LEVELS } from "./contracts.ts";
-import { acknowledgmentOf, addressProblems, exhaustions, messageOf, policyFor, policyName, recipientProblems, route, RULED_STATUSES, ruleSteps, type ChannelRule, type EscalationEnd, type EscalationStart, type Recipient, type Route, type RouteInput } from "./delivery.ts";
+import { acknowledgmentOf, addressProblems, AGE_LINE_AFTER, exhaustions, messageOf, policyFor, policyName, recipientProblems, route, RULED_STATUSES, ruleSteps, type ChannelRule, type EscalationEnd, type EscalationStart, type Recipient, type Route, type RouteInput } from "./delivery.ts";
 import { RANK_DELAY_LIMIT, rankDelayProblems } from "./escalation.ts";
 import { messageKey } from "./ids.ts";
 import { matchSubjects } from "./assess.ts";
@@ -1136,6 +1136,19 @@ describe("messageOf", () => {
     // The why line of the channel goes into its own field. An empty line gives no field.
     expect(messageOf(members, reports, send, "Why: your place is in the area").why).toBe("Why: your place is in the area");
     expect("why" in messageOf(members, reports, send, "")).toBe(false);
+  });
+
+  it("tells the age of a past event that started more than one hour before the send (AL-14)", () => {
+    const reports = [report(anchor, { sent: T0, urgency: "past", headline: "M4.5 earthquake", description: "The shaking was strong." })];
+    const quake = incident({ kind: { code: "geo.earthquake", label: "Earthquake" }, urgency: "past", onset: T0 });
+    const at = (minutes: number) => messageOf(quake, reports, { ...send, due: T0 + minutes * MINUTE }).body;
+    expect(at(374)).toBe("This event started 374 minutes before this alert.\n\nThe shaking was strong.");
+    expect(at(120)).toBe("This event started 2 hours before this alert.\n\nThe shaking was strong.");
+    // In one hour, and with no onset or another urgency, the body has no line of the age.
+    expect(at(60)).toBe("The shaking was strong.");
+    expect(messageOf(incident({ kind: quake.kind, urgency: "past" }), reports, { ...send, due: T0 + 374 * MINUTE }).body).toBe("The shaking was strong.");
+    expect(messageOf(incident({ onset: T0 }), [report(anchor, { sent: T0, description: "A tornado was seen." })], { ...send, due: T0 + 374 * MINUTE }).body).toBe("A tornado was seen.");
+    expect(AGE_LINE_AFTER).toBe(60 * MINUTE);
   });
 
   it("puts each match of the software and the severity at the top of the body (AL-197)", () => {

@@ -51,6 +51,9 @@ function blockOf(message: string): LastEnd["block"] | undefined {
   return { at, size, phase: truncate(phase, LAST_LINE_LIMIT) };
 }
 
+/** The end of a message whose fields follow on more lines, as the console logger writes them. */
+const FIELDS_START = " {";
+
 /** The facts of a log with no line. */
 const NO_END: LastEnd = { lastLineAt: null, block: null, lastLine: null };
 
@@ -74,6 +77,8 @@ export interface LastEndOptions {
  * - `lastLineAt` is the time of the last line that has a time. A line of a message with more lines has no time.
  * - `block` is the last line of the watch of long blocks, when no later line with a time is a line of the runtime.
  * - `lastLine` is the last line that is not empty, with no control character, at most `LAST_LINE_LIMIT` characters.
+ *   A line of the fields of a message is not a `lastLine`. The logger writes these fields, for example the trace ids of
+ *   the span, as an object after the message (AL-222). The message ends in ` {`. Then each field has one line, and a line `}` ends the object.
  */
 export function lastEndOf(text: string, options: LastEndOptions = {}): LastEnd {
   const start = options.cut === true ? text.indexOf("\n") : -1;
@@ -81,6 +86,8 @@ export function lastEndOf(text: string, options: LastEndOptions = {}): LastEnd {
   let lastLineAt: Instant | null = null;
   let block: LastEnd["block"] = null;
   let lastLine: string | null = null;
+  // This value is `true` after a message that ends in ` {`, up to the line `}` that ends its fields.
+  let fields = false;
   for (const raw of text.slice(start + 1).split("\n")) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
     const timed = TIMED.exec(line);
@@ -88,8 +95,13 @@ export function lastEndOf(text: string, options: LastEndOptions = {}): LastEnd {
     // The first line of the current run ends the lines of the last run.
     if (at !== undefined && options.before !== undefined && at >= options.before) break;
     const plain = plainLine(line);
-    if (plain !== "") lastLine = plain;
-    if (timed === null || at === undefined) continue;
+    if (timed === null || at === undefined) {
+      if (fields) fields = plain !== "}";
+      else if (plain !== "") lastLine = plain;
+      continue;
+    }
+    fields = plain.endsWith(FIELDS_START);
+    lastLine = fields ? plain.slice(0, -FIELDS_START.length) : plain;
     lastLineAt = at;
     // Each line with a time that is not a line of the watch ends the block before it.
     block = blockOf(timed[2] ?? "") ?? null;
