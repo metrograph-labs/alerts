@@ -1518,6 +1518,12 @@
     "note": "The host of the feed of openeuler-csaf."
   },
   {
+    "id": "rfi.stanford.edu",
+    "name": "rfi.stanford.edu",
+    "kind": "host",
+    "note": "The host of the data of stanford-rfi."
+  },
+  {
     "id": "ris-live.ripe.net",
     "name": "ris-live.ripe.net",
     "kind": "host",

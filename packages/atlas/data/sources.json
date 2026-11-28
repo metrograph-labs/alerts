@@ -597,7 +597,9 @@
   {
     "id": "adsb-lol",
     "name": "adsb.lol API",
-    "classes": [],
+    "classes": [
+      "infra.gnss.interference"
+    ],
     "dimensions": [
       "air-traffic",
       "gnss-interference"
@@ -606,10 +608,10 @@
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
+      "url": "https://opendatacommons.org/licenses/odbl/1-0/",
       "automated": "limited",
-      "redistribution": "unclear",
-      "note": "The code is BSD-3. The licence of the data is not confirmed. The rate limits are dynamic."
+      "redistribution": "limited",
+      "note": "The code is BSD-3. The OpenAPI document of the API gives the data the licence ODbL 1.0: attribution and share-alike. The rate limits are dynamic."
     },
     "cost": "free",
     "delay": "unknown",
@@ -629,9 +631,10 @@
     ],
     "decision": "plan",
     "adapter": null,
-    "reason": "World aircraft positions with no key. One adapter gives two dimensions: the aircraft count and the share of aircraft with low NACp.",
+    "reason": "World aircraft positions with no key. One adapter gives two dimensions and one class: the aircraft count, and the share of aircraft that lost GPS (round 55).",
     "evidence": [
-      "https://github.com/adsblol/api"
+      "https://github.com/adsblol/api",
+      "https://api.adsb.lol/api/openapi.json"
     ],
     "round": 10
   },
@@ -20416,6 +20419,43 @@
     "families": [
       "first-teams"
     ]
+  },
+  {
+    "id": "stanford-rfi",
+    "name": "Stanford GPS Lab: GNSS interference detection with ADS-B",
+    "classes": [
+      "infra.gnss.interference"
+    ],
+    "url": "https://rfi.stanford.edu/resources",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://rfi.stanford.edu/resources",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The data has the licence CC BY-NC 4.0. Commercial use, also in a product, needs a separate licence from the Office of Technology Licensing of Stanford."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "yes (JSON files for a range of dates)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Jamming and spoofing events and heat maps from ADS-B, worldwide where its data provider has receivers.",
+    "origins": [
+      "stanford-gps-lab"
+    ],
+    "path": [
+      "rfi.stanford.edu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The licence permits no commercial use. A source with such terms does not close a gap (AL-195).",
+    "evidence": [
+      "https://rfi.stanford.edu/resources"
+    ],
+    "round": 55
   },
   {
     "id": "state-511",

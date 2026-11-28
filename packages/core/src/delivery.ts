@@ -35,6 +35,7 @@ import {
 } from "./contracts.ts";
 import { dailyTimeProblems, digestTimeOf, escalate, escalationProblems, quietWindowProblems, rankDelayOf, rankFloors, soundsInQuiet, type SoundDelivery, type EscalationPlan, type EscalationSend, type RankDelays } from "./escalation.ts";
 import { messageKey } from "./ids.ts";
+import { durationText } from "./observe.ts";
 import { heldPlaces, type PlaceHolds } from "./place-holds.ts";
 import type { Suppression } from "./throttle.ts";
 import { unknownKinds } from "./taxonomy.ts";
@@ -651,6 +652,9 @@ export function recipientProblems(recipient: Recipient, channels: readonly Chann
  *
  * The `why` is the why line of the channel, from `whyLine`. An empty line gives no field.
  *
+ * An event of the urgency `past` that started more than `AGE_LINE_AFTER` before the send gives the first line of the body
+ * (AL-14): "This event started 3 hours before this alert." Thus a person knows that the alert is late.
+ *
  * Each match of the advisory to a part of the software (`Route.software`, AL-197) gives one line at the top of the body.
  * The line names the part, the package, the installed version and the fixed version. A last line gives the severity.
  */
@@ -658,7 +662,8 @@ export function messageOf(incident: Incident, reports: readonly Report[], send: 
   const report = textReport(incident, reports);
   const title = titleOf(incident, report);
   const matches = software.length === 0 ? [] : [[...software.map(softwareMatchText), `The severity of the advisory is ${incident.severity}.`].join("\n")];
-  const body = [...matches, report?.instruction, report?.areaText, report?.description].flatMap((part) => (part === undefined || part.trim() === "" ? [] : [part.trim()])).join("\n\n");
+  const age = ageLine(incident, send.due);
+  const body = [...age, ...matches, report?.instruction, report?.areaText, report?.description].flatMap((part) => (part === undefined || part.trim() === "" ? [] : [part.trim()])).join("\n\n");
   return {
     key: messageKey(send),
     person: send.person,
@@ -672,6 +677,17 @@ export function messageOf(incident: Incident, reports: readonly Report[], send: 
     ...(incident.kind.code === `${QUOTA_KIND}.reserve` ? { useReserve: true } : {}),
     ...(why === undefined || why === "" ? {} : { why }),
   };
+}
+
+/** The age of an event of the urgency `past` after which its message tells the age: one hour (AL-14). */
+export const AGE_LINE_AFTER = 3_600_000;
+
+// The line of the age of an event of the urgency past, when it started more than AGE_LINE_AFTER before the send.
+function ageLine(incident: Pick<Incident, "urgency" | "onset">, due: Instant): string[] {
+  if (incident.urgency !== "past" || incident.onset === undefined || !Number.isFinite(incident.onset) || !Number.isFinite(due)) return [];
+  const age = due - incident.onset;
+  if (age <= AGE_LINE_AFTER) return [];
+  return [`This event started ${durationText(Math.round(age / 60_000) * 60_000)} before this alert.`];
 }
 
 /**

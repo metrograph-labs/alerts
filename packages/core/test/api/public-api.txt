@@ -6,6 +6,7 @@
 
 ## . (build/index.d.ts): names
 
+AGE_LINE_AFTER: build/index.d.ts#AGE_LINE_AFTER
 ASSESSED_LEVELS: build/index.d.ts#ASSESSED_LEVELS
 Acknowledgment: build/index.d.ts#Acknowledgment
 Address: build/index.d.ts#Address
@@ -743,6 +744,7 @@ escalationPolicySchema: build/index.d.ts#escalationPolicySchema
 escalationProblems: build/index.d.ts#escalationProblems
 escalationStepSchema: build/index.d.ts#escalationStepSchema
 estimateSchema: build/index.d.ts#estimateSchema
+eventAge: build/index.d.ts#eventAge
 exhaustions: build/index.d.ts#exhaustions
 expectationConfigSchema: build/index.d.ts#expectationConfigSchema
 expectationProblems: build/index.d.ts#expectationProblems
@@ -1078,6 +1080,9 @@ workLayer: build/index.d.ts#workLayer
 committedPriors: build/priors.d.ts#committedPriors
 
 ## Declarations
+
+### build/index.d.ts#AGE_LINE_AFTER
+export declare const AGE_LINE_AFTER = 36e5;
 
 ### build/index.d.ts#ASSESSED_LEVELS
 export declare const ASSESSED_LEVELS: readonly AssessedLevel[];
@@ -2261,7 +2266,7 @@ export type Duration = number;
 export declare const EARTHQUAKE_KINDS: readonly string[];
 
 ### build/index.d.ts#EARTHQUAKE_PAST_WITHIN
-export declare const EARTHQUAKE_PAST_WITHIN = 36e5;
+export declare const EARTHQUAKE_PAST_WITHIN = 288e5;
 
 ### build/index.d.ts#EMPTY_STATE
 export declare const EMPTY_STATE: MergeState;
@@ -5398,6 +5403,9 @@ export declare const escalationStepSchema: z.ZodType<EscalationStep, EscalationS
 
 ### build/index.d.ts#estimateSchema
 export declare const estimateSchema: z.ZodType<Estimate, Estimate>;
+
+### build/index.d.ts#eventAge
+export declare function eventAge(incident: Pick<Incident, "urgency" | "onset">, now: Instant): Duration;
 
 ### build/index.d.ts#exhaustions
 export declare function exhaustions(routes: readonly Route[], channels: readonly ChannelDescriptor[], reports: readonly Report[]): Exhaustion[];
