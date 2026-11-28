@@ -634,6 +634,8 @@ Each start of a copy tells the end of its last run to the other copies (AL-222).
 - The facts are the time of the last line with a time, the last line, and a block of the event loop that did not end.
 - A line of the watch of long blocks (AL-119) with no later line of the runtime is a block that did not end. A liveness stop in a block gives it.
 - The fields of a message, for example the trace ids of its span, are not the last line. The last line is the message before them.
+- The supervisor writes its notes about the runtime into the log of the runtime. A note does not end a block, and it does not change the time of the last line.
+- A note at the level warn or error after the last line of the runtime tells the stop. Then that note is the last line.
 - The answer of the exchange gives the facts with the time of the start (`lastEnd`). The read keeps them on the clock of that copy (`CopyRead.lastEnd`), and `GET /health` gives them.
 - A copy of an older build tells nothing. Its read has no `lastEnd`.
 
