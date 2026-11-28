@@ -633,6 +633,7 @@ Each start of a copy tells the end of its last run to the other copies (AL-222).
 - The start reads the last 64 KiB of the log of the program, `host/logs/runtime.log`, before its first line. It writes one line `The last run: ...`.
 - The facts are the time of the last line with a time, the last line, and a block of the event loop that did not end.
 - A line of the watch of long blocks (AL-119) with no later line of the runtime is a block that did not end. A liveness stop in a block gives it.
+- The fields of a message, for example the trace ids of its span, are not the last line. The last line is the message before them.
 - The answer of the exchange gives the facts with the time of the start (`lastEnd`). The read keeps them on the clock of that copy (`CopyRead.lastEnd`), and `GET /health` gives them.
 - A copy of an older build tells nothing. Its read has no `lastEnd`.
 
