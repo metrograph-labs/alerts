@@ -78,7 +78,7 @@ export interface LastEndOptions {
  * - `block` is the last line of the watch of long blocks, when no later line with a time is a line of the runtime.
  * - `lastLine` is the last line that is not empty, with no control character, at most `LAST_LINE_LIMIT` characters.
  *   A line of the fields of a message is not a `lastLine`. The logger writes these fields, for example the trace ids of
- *   the span, as an object after the message: ` {` at the end of the message, one line for each field and a line `}` (AL-222).
+ *   the span, as an object after the message (AL-222). The message ends in ` {`. Then each field has one line, and a line `}` ends the object.
  */
 export function lastEndOf(text: string, options: LastEndOptions = {}): LastEnd {
   const start = options.cut === true ? text.indexOf("\n") : -1;
