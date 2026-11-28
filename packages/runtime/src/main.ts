@@ -67,7 +67,7 @@ import { COPY_TOKEN_KEY } from "./copy.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken } from "./tell-intake.ts";
-import { runtimeHost, type ExchangePart, type TellPart } from "./procedures-host.ts";
+import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
 import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
@@ -513,7 +513,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The listener of the intake is on the loopback address. The runtime makes the file tell.token at its first start with the entry.
   const tellPart: TellPart | undefined =
     tellIntake === undefined || tellConfig === undefined ? undefined : { intake: tellIntake, token: await tellToken(home), port: tellConfig.port, ...(positionIntake === undefined ? {} : { position: positionIntake }) };
-  const host = exchangePart === undefined && tellPart === undefined ? undefined : runtimeHost({ ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) });
+  // The service gives these parts and the API to the one host (AL-212). The host checks the length of each token.
+  const hostParts = { ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) };
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
 
@@ -546,7 +547,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     start: { use: loaded.use, reasons: loaded.fallback.length },
     ...(instance.copies?.worker === undefined ? {} : { copies: instance.copies.worker }),
     exchange,
-    ...(host === undefined ? {} : { host }),
+    hostParts,
     home: held.lock,
     telemetry,
   });
