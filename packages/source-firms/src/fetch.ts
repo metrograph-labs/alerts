@@ -2,7 +2,7 @@
  * The fetch function of the FIRMS source. It asks the area API of NASA FIRMS for the VIIRS hotspots of the past two days,
  * through polite-crawler.
  *
- * With the function `near` of the watch (AL-229), each request asks for the whole Earth (`WORLD_AREA`), and the fetch keeps
+ * With the function `near` of the watch (AL-229), each request asks for the whole Earth (`WORLD_AREA`). The fetch keeps
  * only the hotspots near a place. Thus no request holds a place. With no `near`, the fetch asks for a box around each
  * watched place with a position. A place gives its position to this source only when it shares the position with the source.
  * The box of a request has whole degrees as its edges. Thus a request names a cell of approximately 100 km, not the point of

@@ -629,7 +629,14 @@ export const watchedPlaceSchema: z.ZodType<WatchedPlace, WatchedPlace> = schemaO
 
 /** This schema checks what a fetch asks for. */
 export const watchSchema: z.ZodType<Watch, Watch> = schemaOf<Watch>()(
-  z.strictObject({ places: z.array(watchedPlaceSchema).readonly(), kinds: z.array(kindCodeSchema).readonly().exactOptional() }).readonly(),
+  z
+    .strictObject({
+      places: z.array(watchedPlaceSchema).readonly(),
+      // The match on the machine of the instance (AL-229) is a function. It does not go into JSON.
+      near: z.custom<NonNullable<Watch["near"]>>((value) => typeof value === "function").exactOptional(),
+      kinds: z.array(kindCodeSchema).readonly().exactOptional(),
+    })
+    .readonly(),
 );
 
 /** This schema checks the state that a source keeps between two fetches. */
