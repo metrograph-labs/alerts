@@ -8,7 +8,7 @@
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { isPrivate } from "./audience.ts";
 import { LEVELS } from "./contracts.ts";
-import type { CopyWatch, Delivery, Duration, Instant, Level, PersonId, Report, ReportId } from "./contracts.ts";
+import type { CopyWatch, Delivery, Duration, Incident, Instant, Level, PersonId, Report, ReportId } from "./contracts.ts";
 import type { EscalationHold, Route } from "./delivery.ts";
 import { messageKey } from "./ids.ts";
 import { copyStages } from "./system-reports.ts";
@@ -151,6 +151,15 @@ function heldAlerts(list: readonly EscalationHold[], headlines: ReadonlyMap<Repo
     .map(({ hold, headline }) => ({ incident: hold.incident, level: hold.level, headline }));
 }
 
+/**
+ * This function gives the age of the event of an incident at `now`, for the order of the send limit (AL-14). An incident of
+ * the urgency `past` with an onset has the age `now` less the onset, at least 0. Each other incident has the age 0.
+ */
+export function eventAge(incident: Pick<Incident, "urgency" | "onset">, now: Instant): Duration {
+  if (incident.urgency !== "past" || incident.onset === undefined || !Number.isFinite(incident.onset) || !Number.isFinite(now)) return 0;
+  return Math.max(0, now - incident.onset);
+}
+
 /** This function gives the key of a hold: one hold for each escalation and episode. */
 export function holdKey(hold: Pick<EscalationHold, "incident" | "level" | "person" | "episode">): string {
   return `${hold.incident}:${hold.level}:${hold.person}:${String(hold.episode)}`;
@@ -202,8 +211,11 @@ export interface LimitResult {
  *   copy that runs alone still sends.
  * - Each delivery in the window counts, not only the first delivery of the incident. Thus a new episode of an old
  *   incident counts after its send, and the window cannot hold more than the limit.
- * - The new routes get places in the order of their first due time, then of the anchor, then of the episode. A new
- *   route with no place gets a hold at `now`.
+ * - The new routes get places in the order of the age of their event, then of their first due time, then of the anchor,
+ *   then of the episode (AL-14). The age is `now` less the onset of an incident of the urgency `past`, for example an
+ *   earthquake. Each other incident, and a past one with no onset, has the age 0. Thus a late report of an old event does
+ *   not take the place of a current one, and of two late events the fresher one goes first. A new route with no place
+ *   gets a hold at `now`.
  * - A send in flight or a refused send has no delivery yet. Its route stays new, and it keeps its place, because its
  *   first due time is early. Thus the count of the admitted escalations does not pass the limit over many passes.
  * - A route with a started send (`started`) gets a place before each other new route, and it does not get a hold. The
@@ -266,7 +278,7 @@ export function limitRoutes(input: LimitInput): LimitResult {
       .sort((a, b) => {
         const left = input.routes[a.index]!;
         const right = input.routes[b.index]!;
-        return a.due - b.due || compareCodeUnits(left.start.incident, right.start.incident) || left.episode - right.episode;
+        return eventAge(left.incident, input.now) - eventAge(right.incident, input.now) || a.due - b.due || compareCodeUnits(left.start.incident, right.start.incident) || left.episode - right.episode;
       });
     for (const { index } of ordered.slice(Math.max(0, places - begun))) {
       const entry = input.routes[index]!;
