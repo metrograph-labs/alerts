@@ -1787,6 +1787,12 @@
     "note": "The record of spamhaus-drop names this issuer."
   },
   {
+    "id": "stanford-gps-lab",
+    "name": "The GPS Laboratory of Stanford University",
+    "issues": null,
+    "note": "The record of stanford-rfi names this body."
+  },
+  {
     "id": "state-dots",
     "name": "The departments of transportation of the states",
     "issues": null,
