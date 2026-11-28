@@ -51,6 +51,19 @@ describe("the end of the last run in the log of the program (AL-222)", () => {
     expect(lastEndOf(text)).toEqual({ lastLineAt: T0, block: null, lastLine: "- a second line" });
   });
 
+  it("gives the message as the last line, not a line of its fields: the probe of the class (AL-222)", () => {
+    // The form of the logger of the runtime: the message, then the trace ids of its span as an object of more lines.
+    const message = `${new Date(T0).toISOString()} A restart request came. The runtime stops, and the supervisor starts it again.`;
+    const traceFields = " {\n  trace_id: '0af7651916cd43dd8448eb211c80319c',\n  span_id: 'b7ad6b7169203331'\n}\n";
+    expect(lastEndOf(BEFORE + message + traceFields)).toEqual({ lastLineAt: T0, block: null, lastLine: message });
+    // A line after the fields is a line of the output, thus it is the last line.
+    expect(lastEndOf(`${BEFORE}${message}${traceFields}Error: a fault\n`).lastLine).toBe("Error: a fault");
+    // A line "}" with no fields before it is a line of the message.
+    expect(lastEndOf(`${BEFORE}${line(T0, "A pass ended.")}}\n`).lastLine).toBe("}");
+    // The fields do not end a block of the watch.
+    expect(lastEndOf(BLOCK_10.trimEnd() + traceFields).block).not.toBeNull();
+  });
+
   it("ignores a cut first line, also when the cut leaves a line of the watch with no time", () => {
     const cutBlock = BLOCK_20.slice(30);
     expect(lastEndOf(cutBlock, { cut: true })).toEqual({ lastLineAt: null, block: null, lastLine: null });
