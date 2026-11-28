@@ -8,6 +8,7 @@
     "RELEASING.md",
     "CI.md",
     "packages/*/README.md",
+    "bridges/*/README.md",
     "packages/*/src/**/*.{ts,tsx}",
     "packages/*/*.config.{ts,mts}"
   ],

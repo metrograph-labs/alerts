@@ -995,6 +995,8 @@ The home node of the mesh channel is on the computer of one copy. Only that copy
 - A send passes only when the program `send` exits with the code 0 in 10 seconds.
 - The worker `mesh` of the service reads the program `listen`. When the program stops, the worker starts it again after its backoff.
 - The two programs are the adapter of the radio. Thus the runtime knows no radio, and it uses no library of the radio.
+- The folder `bridges/meshtastic` has the two programs for a Meshtastic home node (AL-41-bridge), with the license GPL-3.0-or-later. Its README tells the arguments.
+- In the bridge, only the program `listen` connects to the radio. The program `send` gives its frame to `listen` through a control endpoint.
 - The runtime starts each program with no shell. A problem names the field and no argument, because an argument can be a private path.
 - A copy with no field `mesh` names the channel `mesh` in `leaveChannels`. Without it, a step on the channel stops the start of that copy.
 - A copy with the field `mesh` does not leave the channel.
