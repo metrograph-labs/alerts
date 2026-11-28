@@ -134,7 +134,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-describe.skipIf(!HAS_PYTHON && process.env.CI === undefined)("the Meshtastic bridge against the simulated node", () => {
+describe.skipIf(!HAS_PYTHON && process.env["CI"] === undefined)("the Meshtastic bridge against the simulated node", () => {
   it("has Python in CI", () => {
     expect(HAS_PYTHON).toBe(true);
   });
