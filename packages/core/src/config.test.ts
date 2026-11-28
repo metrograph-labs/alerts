@@ -1,6 +1,6 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
-import { type AlertConfig, balanceFloors, CONFIG_FORMAT, CONFIG_PART_FORMAT, configHash, configuredExpectations, channelDownRules, type ContactConfig, contactChannels, drillRules, expectationProblems, loadConfig, localPlaces, mergeParts, type NamedPart, type PersonConfig, type PlaceConfig, placeLabels, type SecretLookup, sendCapUsd, sourcePlaces, sourceWatch } from "./config.ts";
+import { type AlertConfig, balanceFloors, CONFIG_FORMAT, CONFIG_PART_FORMAT, configHash, configuredExpectations, channelDownRules, type ContactConfig, contactChannels, drillRules, expectationProblems, loadConfig, localPlaces, mergeParts, type NamedPart, type PersonConfig, type PlaceConfig, placeLabels, type SecretLookup, sendCapUsd, sourceNear, sourcePlaces } from "./config.ts";
 import type { ChannelDescriptor, ChannelId, ContactServices, EscalationPolicy, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId, Position, SourceId } from "./contracts.ts";
 import { RANK_DELAY_LIMIT } from "./escalation.ts";
 import { DRILL_SUBJECT } from "./system-reports.ts";
@@ -542,19 +542,18 @@ describe("the places of a configuration", () => {
     ]);
   });
 
-  it("give a source of matchesOnMachine the match near, and no position that a place does not share (AL-229)", () => {
-    const world = { id: ipaws, matchesOnMachine: true } as const;
-    const watch = sourceWatch(config(), world);
-    expect(watch.places).toEqual(sourcePlaces(config(), ipaws));
-    expect(watch.places.some((place) => place.at !== undefined)).toBe(false);
+  it("give a source of matchesOnMachine the match near with each fixed place, and no position (AL-229)", () => {
+    const near = sourceNear(config(), { matchesOnMachine: true });
+    // The watch of the source keeps the rule of sharePosition: no position for ipaws.
+    expect(sourcePlaces(config(), ipaws).some((place) => place.at !== undefined)).toBe(false);
     // The match reaches each place with a position, also a place that shares its position with no source.
     const [homeLon, homeLat] = HOME_AT;
     const [workLon, workLat] = PLACES[1]!.at!;
-    expect(watch.near?.([{ type: "circle", center: [homeLon, homeLat], radiusKm: 0.2 }])).toBe(true);
-    expect(watch.near?.([{ type: "circle", center: [workLon, workLat], radiusKm: 0.2 }])).toBe(true);
-    expect(watch.near?.([{ type: "circle", center: [homeLon + 10, homeLat], radiusKm: 0.2 }])).toBe(false);
+    expect(near?.([{ type: "circle", center: [homeLon, homeLat], radiusKm: 0.2 }])).toBe(true);
+    expect(near?.([{ type: "circle", center: [workLon, workLat], radiusKm: 0.2 }])).toBe(true);
+    expect(near?.([{ type: "circle", center: [homeLon + 10, homeLat], radiusKm: 0.2 }])).toBe(false);
     // Another source gets no match.
-    expect(sourceWatch(config(), { id: nws })).toEqual({ places: sourcePlaces(config(), nws) });
+    expect(sourceNear(config(), {})).toBeUndefined();
   });
 
   it("give each position for the matching on the machine of the instance", () => {

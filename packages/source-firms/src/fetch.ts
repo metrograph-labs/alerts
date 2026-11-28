@@ -2,7 +2,7 @@
  * The fetch function of the FIRMS source. It asks the area API of NASA FIRMS for the VIIRS hotspots of the past two days,
  * through polite-crawler.
  *
- * With the function `near` of the watch (AL-229), each request asks for the whole Earth (`WORLD_AREA`). The fetch keeps
+ * With the function `near` of the fetch input (AL-229), each request asks for the whole Earth (`WORLD_AREA`). The fetch keeps
  * only the hotspots near a place. Thus no request holds a place. With no `near`, the fetch asks for a box around each
  * watched place with a position. A place gives its position to this source only when it shares the position with the source.
  * The box of a request has whole degrees as its edges. Thus a request names a cell of approximately 100 km, not the point of
@@ -12,7 +12,7 @@
  * gives. Each fetch first reads the dates of the data of each product. The canary reads them.
  */
 
-import { matchPlaces, observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
+import { matchPlaces, observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Near, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
 import { createRequester, type Requested } from "@mark1russell7/alerts-fetch";
 import { bboxOfGeoJson, circleKm, GeoError, type BBox } from "@mark1russell7/geo";
 import { redactSecrets } from "@mark1russell7/text/redact";
@@ -77,6 +77,8 @@ export interface FirmsFetchOptions {
 /** The input of the fetch function, as the contract gives it. */
 export interface FirmsFetchInput {
   readonly watch: Watch;
+  /** The match on the machine of the instance (AL-229). With it, each request asks for the whole Earth. */
+  readonly near?: Near;
 }
 
 /** A box of whole degrees. The west edge is less than the east edge: a box does not cross the antimeridian. */
@@ -249,8 +251,8 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
   return async (input, signal) => {
     const places = input.watch.places.filter((place) => place.at !== undefined);
     // The match on the machine of the instance (AL-229): each request asks for the whole Earth, and no box names a place.
-    const near = input.watch.near;
-    const keep = near ?? ((areas: Parameters<NonNullable<typeof near>>[0]) => matchPlaces({ areas }, places).length > 0);
+    const near = input.near;
+    const keep: Near = near ?? ((areas) => matchPlaces({ areas }, places).length > 0);
     const wanted = near === undefined ? watchBoxes(places) : [];
     const areas = near === undefined ? wanted.slice(0, MAX_BOXES).map(boxText) : [WORLD_AREA];
     const dates = await requester.get({ path: `/api/data_availability/csv/${key}/ALL`, what: "the dates of the data" }, signal);

@@ -30,7 +30,7 @@ import {
   throttleOf,
   sourceCovers,
   sourcePlaces,
-  sourceWatch,
+  sourceNear,
   STORE_FILL_WINDOW,
   type Address,
   type AlertConfig,
@@ -103,7 +103,7 @@ import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP
 import { createCatalogFetch, createGtfsSource, type CatalogCopy, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { createEnergyChartsSource, ENERGY_CHARTS_DESCRIPTOR } from "@mark1russell7/alerts-source-energy-charts";
 import { createEia930Source, type Eia930FetchOptions } from "@mark1russell7/alerts-source-eia-930";
-import { createFirmsSource, SOURCE_ID as FIRMS_SOURCE_ID, type FirmsFetchOptions } from "@mark1russell7/alerts-source-firms";
+import { createFirmsSource, type FirmsFetchOptions } from "@mark1russell7/alerts-source-firms";
 import { createFaaSource, FAA_DESCRIPTOR } from "@mark1russell7/alerts-source-faa";
 import { createNdwSource, NDW_DESCRIPTOR } from "@mark1russell7/alerts-source-ndw";
 import { createRailSource, RAIL_DESCRIPTOR } from "@mark1russell7/alerts-source-digitraffic-rail";
@@ -1486,7 +1486,8 @@ export function openInstance(options: InstanceOptions): Instance {
     log: options.log,
     clock: wall,
     sources,
-    watch: (source) => sourceWatch(placed, source),
+    watch: (source) => ({ places: sourcePlaces(placed, source.id) }),
+    near: (source) => sourceNear(placed, source),
     view: {
       places,
       kinds,

@@ -460,7 +460,7 @@ export interface SourceDescriptor {
   /** The measures of an indicator source. Absent: the source gives only events. */
   readonly measures?: readonly MeasureDeclaration[];
   /**
-   * True: the source reads the data of the whole Earth, with no place in a request (AL-229). Its watch then has `near`,
+   * True: the source reads the data of the whole Earth, with no place in a request (AL-229). Its fetch then gets `near`,
    * the match with the places on the machine of the instance. The source gets no position of a place for it.
    */
   readonly matchesOnMachine?: true;
@@ -483,15 +483,16 @@ export interface WatchedPlace {
   readonly bufferKm: number;
 }
 
+/**
+ * The match of the areas of a record with the places on the machine of the instance (AL-229). It is true when the areas
+ * reach a place. It holds the positions of all the places, thus a source that has it keeps each request free of places.
+ * It is a function, so it is not in `Watch`, which is data.
+ */
+export type Near = (areas: Incident["areas"]) => boolean;
+
 /** What a fetch asks for. */
 export interface Watch {
   readonly places: readonly WatchedPlace[];
-  /**
-   * The match of the areas of a record with the places on the machine of the instance (AL-229). It is true when the areas
-   * reach a place. Only a source of `matchesOnMachine` gets it. It holds the positions of all the places, so a source
-   * that has it keeps each request free of places.
-   */
-  readonly near?: (areas: Incident["areas"]) => boolean;
   /** The prefixes of the taxonomy codes. Absent: all kinds of the source. */
   readonly kinds?: readonly string[];
 }
@@ -640,7 +641,7 @@ export interface FetchSignal {
  */
 export interface SourceProcedures {
   describe(): SourceDescriptor;
-  fetch(input: { readonly watch: Watch; readonly cursor?: Cursor }, signal?: FetchSignal): Promise<FetchOutcome>;
+  fetch(input: { readonly watch: Watch; readonly cursor?: Cursor; readonly near?: Near }, signal?: FetchSignal): Promise<FetchOutcome>;
   map(input: { readonly observation: Observation }): MapResult;
   check?(input: { readonly observations: readonly Observation[] }): CanaryResult | undefined;
   locate?(input: { readonly at: Position }): Promise<LocateOutcome>;

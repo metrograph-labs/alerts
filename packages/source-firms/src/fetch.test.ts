@@ -184,13 +184,13 @@ describe("createFirmsFetch", () => {
   });
 
   describe("the match on the machine (AL-229)", () => {
-    // The near function of the watch: the runtime makes it from the places on the machine. The source gets no position.
+    // The near function of the fetch input: the runtime makes it from the places on the machine. The source gets no position.
     const nearOf = (places: readonly WatchedPlace[]) => (areas: Parameters<typeof matchPlaces>[0]["areas"]) => matchPlaces({ areas }, places).length > 0;
     const blind = { id: "near" as PlaceId, codes: [], bufferKm: 1 };
 
     it("asks for the whole Earth, keeps the hotspots near a place, and no request holds a place", async () => {
       const { fetch, sent } = fetchWith();
-      const outcome = await fetch({ watch: { places: [blind], near: nearOf([NEAR]) } });
+      const outcome = await fetch({ watch: { places: [blind] }, near: nearOf([NEAR]) });
       expect(sent.map((exchange) => exchange.url)).toEqual([
         `${BASE}/api/data_availability/csv/${KEY}/ALL`,
         ...PRODUCTS.map((product) => `${BASE}/api/area/csv/${KEY}/${product}/${WORLD_AREA}/${String(DAY_RANGE)}`),
@@ -202,11 +202,11 @@ describe("createFirmsFetch", () => {
     });
 
     it("gives only the dates when no place is near, and does not read the positions of the places", async () => {
-      expect(bodiesOf(await fetchWith().fetch({ watch: { places: [blind], near: nearOf([FAR]) } }))).toHaveLength(1);
-      expect(bodiesOf(await fetchWith().fetch({ watch: { places: [], near: () => false } }))).toHaveLength(1);
+      expect(bodiesOf(await fetchWith().fetch({ watch: { places: [blind] }, near: nearOf([FAR]) }))).toHaveLength(1);
+      expect(bodiesOf(await fetchWith().fetch({ watch: { places: [] }, near: () => false }))).toHaveLength(1);
       // A position in the places of the watch does not change the requests: near decides.
       const { fetch, sent } = fetchWith();
-      await fetch({ watch: { places: [NEAR], near: nearOf([FAR]) } });
+      await fetch({ watch: { places: [NEAR] }, near: nearOf([FAR]) });
       expect(sent.every((exchange) => exchange.url.includes("/data_availability/") || exchange.url.includes(`/${WORLD_AREA}/`))).toBe(true);
     });
   });

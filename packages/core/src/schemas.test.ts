@@ -789,8 +789,6 @@ describe("the value rules", () => {
     for (const code of ["met.fl", "met.tornadoes", "hydro", "", "Met.Tornado", "toString"]) fails(kindCodeSchema, code);
     holds(watchSchema, { places: [KANSAS], kinds: ["met.flood"] });
     fails(watchSchema, { places: [KANSAS], kinds: ["met.fl"] });
-    holds(watchSchema, { places: [KANSAS], near: () => false });
-    fails(watchSchema, { places: [KANSAS], near: "near" });
     fails(sourceDescriptorSchema, { ...DESCRIPTOR, kinds: ["met", "hydro"] });
     holds(levelRuleSchema, { kinds: ["met.wind"], max: "notice" });
     fails(levelRuleSchema, { kinds: ["met.tornadoo"], max: "notice" });
