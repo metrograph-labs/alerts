@@ -4,7 +4,7 @@ import type { ChannelDescriptor, ChannelId, CopyWatch, Delivery, EscalationPolic
 import { exhaustions, route, type EscalationEnd, type EscalationHold, type EscalationStart, type Recipient, type Route } from "./delivery.ts";
 import { planDigests } from "./digest.ts";
 import { messageKey } from "./ids.ts";
-import { DEFAULT_SEND_LIMITS, heldPersons, holdKey, isLimitedLevel, limitRoutes, limitShare, sendLimitProblems, sendLimitsOf, type SendLimits } from "./send-limit.ts";
+import { DEFAULT_SEND_LIMITS, eventAge, heldPersons, holdKey, isLimitedLevel, limitRoutes, limitShare, sendLimitProblems, sendLimitsOf, type SendLimits } from "./send-limit.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const MINUTE = 60_000;
@@ -96,6 +96,31 @@ describe("limitRoutes", () => {
       const routes = [...live, entry(7, { addresses: [person], due: now }), entry(8, { due: now })];
       const result = limitRoutes({ routes, deliveries, holds: [], limits: DEFAULT_SEND_LIMITS, now });
       expect(heldOf(result.routes)).toEqual(["07:person-1:0"]);
+    });
+  });
+
+  describe("the age of the event (AL-14)", () => {
+    const now = T0 + 6 * HOUR;
+    // A late report of a quake: the urgency past, and the onset some hours before now.
+    const late = (index: number, hours: number, due = now): Route => {
+      const base = entry(index, { due });
+      return { ...base, incident: { ...base.incident, kind: { code: "geo.earthquake", label: "Earthquake" }, urgency: "past", onset: now - hours * HOUR } };
+    };
+
+    it("gives a current event a place before a late event, and the fresher of two late events first", () => {
+      // Three places of notice: the current flood, then the quake of 2 hours, then the quake of 5 hours gets the hold.
+      const routes = [late(1, 5, now - 2 * MINUTE), late(2, 2, now - MINUTE), entry(3, { due: now }), entry(4, { due: now + 1 })];
+      const result = limitRoutes({ routes, deliveries: [], holds: [], limits: LIMITS, now });
+      expect(heldOf(result.routes)).toEqual(["01:person-1:0"]);
+    });
+
+    it("gives the age 0 to an incident with no onset or another urgency", () => {
+      const quake = late(1, 3).incident;
+      expect(eventAge(quake, now)).toBe(3 * HOUR);
+      expect(eventAge({ urgency: "past" }, now)).toBe(0);
+      expect(eventAge({ ...quake, urgency: "immediate" }, now)).toBe(0);
+      // An onset after now gives no negative age.
+      expect(eventAge({ urgency: "past", onset: now + HOUR }, now)).toBe(0);
     });
   });
 

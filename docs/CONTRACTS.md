@@ -1374,7 +1374,7 @@ The core function `limitRoutes` applies the send limit of each person to the rou
 - The count of a person and a level is the incidents with a delivery of the level in the window. The deliveries of the other copies count, thus the limit applies over all the copies.
 - Each delivery in the window counts, not only the first delivery of the incident. Thus a new episode of an incident from before the window counts after its send.
 - The limit counts escalations, not messages. An escalation with a delivery in its episode sends its later steps with no limit.
-- A new escalation has a send and no delivery in its episode. It gets a place in the order of its first due time, then of its anchor.
+- A new escalation has a send and no delivery in its episode. It gets a place in the order of the age of its event (`eventAge`, AL-14), then of its first due time, then of its anchor. The age is the time since the onset of an incident of the urgency `past`, for example an earthquake. Each other incident has the age 0. Thus a late report of an old event does not take the place of a current one.
 - A new episode is a new escalation. Thus an older copy that opens each episode again after the ends of a newer copy stays in the limit.
 - A send in flight or a refused send keeps its place, because its due time is early.
 - A route with a send in flight, or with an open copy in the log, gets a place before each other new route. It does not get a hold, because the phone can already have its message.
@@ -1560,7 +1560,7 @@ Some dangerous kinds are not in the class. Their danger comes over hours, or it 
 
 A severe thunderstorm with the destructive damage threat is also not in the class. The damage threat tags of the NWS and the Wireless Emergency Alert handling of the issuer are inputs of AL-31.
 
-An earthquake has its own class. Its report tells of shaking that occurred, so its urgency is `past`. The table of the class has a window (`pastWithin`) of one hour. In that window after the onset, `past` counts as `immediate`. The reason `table` then has `recentPast`. With no onset or no time, the age is unknown, and `past` counts as `immediate`.
+An earthquake has its own class. Its report tells of shaking that occurred, so its urgency is `past`. The table of the class has a window (`pastWithin`) of eight hours (AL-14). In that window after the onset, `past` counts as `immediate`. Most late first reports come after a read gap of the copy, so a short window stops exactly those reports. A message of an event older than one hour (`AGE_LINE_AFTER`) tells its age in its first line. The reason `table` then has `recentPast`. With no onset or no time, the age is unknown, and `past` counts as `immediate`.
 
 So an earthquake is `life-safety` when its status is `actual` and its severity is `extreme` (MMI VIII or more) or `unknown`. Its urgency must be `immediate`, `expected` or `unknown`, or `past` in the window. The severity `severe` (MMI VII) gives `urgent`. After the window, a report is a `digest`. `LIFE_SAFETY_KINDS` has the codes of both classes, because each of them can reach `life-safety`.
 
