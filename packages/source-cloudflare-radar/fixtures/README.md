@@ -20,7 +20,7 @@
 
 - The outage 1749 started on 2026-11-12 and had no end on 2026-11-18. An outage of the outage center can stay open for many days. The map keeps it as Radar gives it.
 - Radar names a region of Azure by its service tag, for example `centralfrance`. The map changes it to the name of the region, for example `francecentral`.
-- The outage 1744 names only a region by its GeoNames id. Its report has only that area, and no place has a GeoNames code yet. So that report goes to no place.
+- The outage 1744 names only a region by its GeoNames id (686966, Zhytomyr Oblast). Its report has only that area. A place with the ISO 3166-2 code of the region (`UA-18`) gets the report through the crosswalk `geonamesOfRegion` (AL-66).
 
 ## License
 
