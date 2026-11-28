@@ -18,7 +18,8 @@
 import { createHash } from "node:crypto";
 import type { Stats } from "node:fs";
 import { lstat, mkdir, readdir, readlink, rename, rmdir, symlink, unlink } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, posix, resolve, win32 } from "node:path";
+import { isInside, samePath } from "@mark1russell7/files";
 import { runCommand, type CommandResult } from "@procedures/shell/command";
 import { isRecord } from "@mark1russell7/optional/read";
 import { acquireInstanceLock, type HostPorts } from "@mark1russell7/service/host";
@@ -87,20 +88,18 @@ export function liveRoot(env: Readonly<Record<string, string | undefined>>, entr
 export const checkoutOf = (root: string): string => dirname(dirname(root));
 
 /**
- * This function tells if two paths name the same folder. On Windows, the case, a long-path prefix `\\?\` and an end
- * separator do not count.
+ * The check of two absolute paths that name the same folder is `samePath` of `@mark1russell7/files` (AL-227). On
+ * Windows, the case, the separator, a long-path prefix `\\?\` and an end separator do not count.
  */
-export function samePath(left: string, right: string, platform: NodeJS.Platform = process.platform): boolean {
-  const plain = (path: string): string => {
-    const full = resolve(path.replace(/^\\\\\?\\/u, "")).replace(/(.)[\\/]+$/u, "$1");
-    return platform === "win32" ? full.toLowerCase() : full;
-  };
-  return plain(left) === plain(right);
-}
+export { samePath };
+
+/** The path rules of a platform. A check of linux paths on a Windows host uses the rules of linux (AL-227). */
+const rulesOf = (platform: NodeJS.Platform): typeof posix => (platform === "win32" ? win32 : posix);
 
 /** This function gives the slot that a target of the live link names. A relative target starts at the folder of the live path. */
 export function slotOfTarget(slots: Slots, target: string, platform: NodeJS.Platform = process.platform): SlotName | undefined {
-  const full = resolve(dirname(slots.live), target.replace(/^\\\\\?\\/u, ""));
+  const rules = rulesOf(platform);
+  const full = rules.resolve(rules.dirname(slots.live), target);
   return SLOT_NAMES.find((name) => samePath(slots[name], full, platform));
 }
 
@@ -238,19 +237,10 @@ export interface PackageLink {
 }
 
 /**
- * This function tells if `path` is the folder `folder` or a path in it. On Windows, the case and a long-path prefix do
- * not count.
+ * This function tells if the absolute `path` is the folder `folder` or a path in it. It is `isInside` of
+ * `@mark1russell7/files` (AL-227). On Windows, the case, the separator and a long-path prefix do not count.
  */
-export function insideFolder(folder: string, path: string, platform: NodeJS.Platform = process.platform): boolean {
-  const plain = (value: string): string => {
-    const full = resolve(value.replace(/^\\\\\?\\/u, "")).replace(/(.)[\\/]+$/u, "$1");
-    return platform === "win32" ? full.toLowerCase().replace(/\//gu, "\\") : full;
-  };
-  const root = plain(folder);
-  const full = plain(path);
-  const separator = platform === "win32" ? "\\" : "/";
-  return full === root || full.startsWith(root.endsWith(separator) ? root : `${root}${separator}`);
-}
+export const insideFolder: (folder: string, path: string, platform?: NodeJS.Platform) => boolean = isInside;
 
 /**
  * This function gives the package links of a slot that resolve outside the folder of the slot (AL-144). A relative
@@ -258,7 +248,8 @@ export function insideFolder(folder: string, path: string, platform: NodeJS.Plat
  * moves to a slot keeps links to its old path, and a link at that path can name the other slot.
  */
 export function foreignLinks(slot: string, links: readonly PackageLink[], platform: NodeJS.Platform = process.platform): readonly PackageLink[] {
-  return links.filter((link) => !insideFolder(slot, resolve(dirname(link.path), link.target.replace(/^\\\\\?\\/u, "")), platform));
+  const rules = rulesOf(platform);
+  return links.filter((link) => !isInside(slot, rules.resolve(rules.dirname(link.path), link.target), platform));
 }
 
 /**

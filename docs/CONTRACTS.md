@@ -633,6 +633,7 @@ Each start of a copy tells the end of its last run to the other copies (AL-222).
 - The start reads the last 64 KiB of the log of the program, `host/logs/runtime.log`, before its first line. It writes one line `The last run: ...`.
 - The facts are the time of the last line with a time, the last line, and a block of the event loop that did not end.
 - A line of the watch of long blocks (AL-119) with no later line of the runtime is a block that did not end. A liveness stop in a block gives it.
+- The fields of a message, for example the trace ids of its span, are not the last line. The last line is the message before them.
 - The answer of the exchange gives the facts with the time of the start (`lastEnd`). The read keeps them on the clock of that copy (`CopyRead.lastEnd`), and `GET /health` gives them.
 - A copy of an older build tells nothing. Its read has no `lastEnd`.
 
@@ -995,6 +996,8 @@ The home node of the mesh channel is on the computer of one copy. Only that copy
 - A send passes only when the program `send` exits with the code 0 in 10 seconds.
 - The worker `mesh` of the service reads the program `listen`. When the program stops, the worker starts it again after its backoff.
 - The two programs are the adapter of the radio. Thus the runtime knows no radio, and it uses no library of the radio.
+- The folder `bridges/meshtastic` has the two programs for a Meshtastic home node (AL-41-bridge), with the license GPL-3.0-or-later. Its README tells the arguments.
+- In the bridge, only the program `listen` connects to the radio. The program `send` gives its frame to `listen` through a control endpoint.
 - The runtime starts each program with no shell. A problem names the field and no argument, because an argument can be a private path.
 - A copy with no field `mesh` names the channel `mesh` in `leaveChannels`. Without it, a step on the channel stops the start of that copy.
 - A copy with the field `mesh` does not leave the channel.
