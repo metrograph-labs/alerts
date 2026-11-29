@@ -3,11 +3,12 @@ import { max, type Quantity } from "@mark1russell7/quantity";
 import { daemon, kubernetes, localDev, service } from "@mark1russell7/service";
 import type { Profile, ServiceBuilder, Timing, WorkerLoop } from "@mark1russell7/service";
 import { probeServer } from "@mark1russell7/service/http";
-import { LOOPBACK, attachApi, type StartStatus } from "./api.ts";
+import { LOOPBACK, type ApiOptions, type StartStatus } from "./api.ts";
 import type { RuntimeLoop } from "./loop.ts";
 import type { OutageDeployWorker } from "./outage.ts";
+import { runtimeHost, type RuntimeHostOptions } from "./procedures-host.ts";
 
-export { LOOPBACK, PAGE_INDEX, attachApi, pageFolder, statusOf, type ApiOptions, type StartStatus, type Status } from "./api.ts";
+export { API_PATHS, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, apiKeyOf, apiProcedures, isApiRequest, pageFolder, statusOf, type ApiOptions, type ApiPath, type StartStatus, type Status } from "./api.ts";
 export * from "./balance.ts";
 export { BLOCK_WATCH_LIMITS, startBlockWatch, type BlockPhase, type BlockWatch, type BlockWatchOptions } from "./block-watch.ts";
 export * from "./channel-watch.ts";
@@ -125,10 +126,10 @@ export interface Options {
   /** The exchange with the other copies of the system. */
   readonly exchange?: ServiceExchange;
   /**
-   * The one procedures host of the runtime (`runtimeHost`, AL-95): the exchange with the other copies and the intake of the
-   * messages of the operator. It declares its server and its listeners on the service.
+   * The parts of the one procedures host (`runtimeHost`, AL-95) beside the API: the exchange of the copies and the intake of
+   * the operator. The service always gives the host the part `api` (AL-212).
    */
-  readonly host?: { declare(svc: ServiceBuilder): ServiceBuilder };
+  readonly hostParts?: Pick<RuntimeHostOptions, "exchange" | "tell">;
   /**
    * The context of the traces (`startTelemetry`, AL-82). The service stops it in the last stage, `flush the output`. Thus each
    * span ends before the process exits. Each profile has this stage.
@@ -182,14 +183,29 @@ export const declare = (options: Options): ServiceBuilder => {
   const exchange = options.exchange;
   // The worker of the exchange stops before the log closes, because the service closes each worker before its dependencies.
   const withWorker = exchange?.loop === undefined ? svc : svc.worker(EXCHANGE_WORKER, exchange.loop.knobs, exchange.loop);
-  const withHost = options.host === undefined ? withWorker : options.host.declare(withWorker);
+  // The one host declares its server and its listeners on the service: the API, and the exchange and the intake when they are there.
+  const withHost = runtimeHost({ ...options.hostParts, api: apiOf(options) }).declare(withWorker);
   return withTelemetry(withHost, options.telemetry);
 };
 
-// The parts of the service of each runtime: the API, the dependencies, the workers of the passes and of the outage call, the checks and the policies.
+// The options of the API of the one procedures host, from the options of the service.
+const apiOf = (options: Options): ApiOptions => ({
+  port: options.port,
+  loop: options.loop,
+  map: options.map,
+  health: options.health,
+  history: options.history,
+  interests: options.interests,
+  page: options.page,
+  ...(options.outage === undefined ? {} : { outage: options.outage }),
+  ...(options.start === undefined ? {} : { start: options.start }),
+  ...(options.copies === undefined ? {} : { copies: options.copies }),
+});
+
+// The parts of the service of each runtime: the dependencies, the workers of the passes and of the outage call, the checks and the policies.
 const parts = (options: Options): ServiceBuilder =>
   withOutage(
-    attachApi(service("runtime"), { port: options.port, loop: options.loop, map: options.map, health: options.health, history: options.history, interests: options.interests, page: options.page, ...(options.outage === undefined ? {} : { outage: options.outage }), ...(options.start === undefined ? {} : { start: options.start }), ...(options.copies === undefined ? {} : { copies: options.copies }) })
+    service("runtime")
       // The dependencies close in the reverse sequence of their connect. Thus the lock of the home folder goes after the log.
       .dependency("home", { system: null, knobs: {}, operations: {} }, { connect: () => undefined, close: () => options.home?.release() })
       .dependency("log", { system: null, knobs: {}, operations: {} }, { connect: () => undefined, close: () => options.log.close() })
