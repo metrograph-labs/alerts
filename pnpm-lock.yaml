@@ -851,12 +851,15 @@ importers:
       '@mark1russell7/files':
         specifier: ^0.0.8
         version: 0.0.8
+      '@mark1russell7/geo':
+        specifier: ^0.5.23
+        version: 0.5.23(zod@4.6.7)
       '@mark1russell7/lag':
         specifier: ^0.5.4
         version: 0.5.4(@opentelemetry/api@1.10.0)(async-browser-context@0.3.2(@opentelemetry/api@1.10.0)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@mark1russell7/market':
-        specifier: ^0.11.1
-        version: 0.11.8
+        specifier: ^0.11.9
+        version: 0.11.9
       '@mark1russell7/market-sources':
         specifier: ^0.5.8
         version: 0.5.11(@opentelemetry/api@1.10.0)(ws@8.23.0)
@@ -1032,7 +1035,7 @@ importers:
         version: 0.0.18
       '@mark1russell7/visuals':
         specifier: ^0.5.1
-        version: 0.5.1(three@0.187.0)(zod@4.6.7)
+        version: 0.5.1(three@0.187.0)
       '@types/d3-geo':
         specifier: ^3.1.1
         version: 3.1.1
@@ -2805,6 +2808,10 @@ packages:
     resolution: {integrity: sha512-p5seW+mf/9uz5PJqhSI+nY1jRedpxoSvXrMNpLmw+zXpSkzJfYdZR9SAHqOZ/VRwE0Ak/zQCdyuaDolRJWa9ng==}
     engines: {node: '>=22.12'}
 
+  '@mark1russell7/geo@0.5.23':
+    resolution: {integrity: sha512-ArPX4xTkonsxWrhVzOdxpfHMiuwJxWyZZsCixGJhU18b06v2WDIGRgViszZvW6ckCDSY4euCTr6zp8h9plPOfA==}
+    engines: {node: '>=22.12'}
+
   '@mark1russell7/guidebook@0.5.2':
     resolution: {integrity: sha512-s/jo9l4FWYX8JlFoQv9bMyipisrtUaYRLNmp5zzAXUy/lwtVskO9TwCX/qhpypx99Rhveo0+APzebHVo4onE/w==}
     engines: {node: '>=22.12'}
@@ -2836,8 +2843,8 @@ packages:
     resolution: {integrity: sha512-jlEr5lJ3k9Pua4EWQFnWVYruEHpNoiaK7PNNyuUG6sk4VP2XXv/SPYAq5bPYrLtwAPQin6fpyZFB0LeAB075Nw==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/market@0.11.8':
-    resolution: {integrity: sha512-tFgAzAXi4jfs6yZ5Gc+x0dI3t/IlWR7EtYDvqJD/xGIUnA0xDJLzvEf2Q/P6PMxRIESDuFsko6kPhK9VFUw25A==}
+  '@mark1russell7/market@0.11.9':
+    resolution: {integrity: sha512-2wGf6Id6LsOBl9mxlWwSubMN0cJAMnSbnicWRqjGS59YaazuVlo/PMmlUqDeN6vrnKZfgO2rBgvz3w77fl0VsA==}
     engines: {node: '>=22'}
 
   '@mark1russell7/optional@1.5.1':
@@ -5515,6 +5522,14 @@ snapshots:
       '@mark1russell7/optional': 1.5.1
       '@mark1russell7/predicates': 0.1.5
 
+  '@mark1russell7/geo@0.5.23(zod@4.6.7)':
+    dependencies:
+      '@mark1russell7/collections': 0.12.1(zod@4.6.7)
+      '@mark1russell7/optional': 1.5.1
+      '@mark1russell7/predicates': 0.1.5
+    transitivePeerDependencies:
+      - zod
+
   '@mark1russell7/guidebook@0.5.2':
     dependencies:
       '@mark1russell7/text': 0.0.18
@@ -5528,14 +5543,14 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       async-browser-context: 0.3.2(@opentelemetry/api@1.10.0)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  '@mark1russell7/layout-contract@0.12.0(zod@4.6.7)':
+  '@mark1russell7/layout-contract@0.12.0':
     dependencies:
       '@mark1russell7/collections': 0.12.1(zod@4.6.7)
       '@mark1russell7/predicates': 0.1.5
       '@mark1russell7/rigor-generators': 0.2.7
       '@mark1russell7/rigor-statistics': 0.2.32
       '@mark1russell7/strategy-space': 0.1.1
-      '@mark1russell7/typeset': 0.8.1(zod@4.6.7)
+      '@mark1russell7/typeset': 0.8.1
     transitivePeerDependencies:
       - zod
 
@@ -5570,7 +5585,7 @@ snapshots:
       '@mark1russell7/vex-domains': 0.19.1(zod@4.6.7)
       zod: 4.6.7
 
-  '@mark1russell7/market@0.11.8':
+  '@mark1russell7/market@0.11.9':
     dependencies:
       '@mark1russell7/guidebook': 0.5.2
       '@mark1russell7/optional': 1.5.1
@@ -5902,7 +5917,7 @@ snapshots:
 
   '@mark1russell7/text@0.0.6': {}
 
-  '@mark1russell7/typeset@0.8.1(zod@4.6.7)':
+  '@mark1russell7/typeset@0.8.1':
     dependencies:
       '@mark1russell7/collections': 0.12.1(zod@4.6.7)
       '@mark1russell7/rigor-generators': 0.2.7
@@ -5922,10 +5937,10 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/visuals@0.5.1(three@0.187.0)(zod@4.6.7)':
+  '@mark1russell7/visuals@0.5.1(three@0.187.0)':
     dependencies:
       '@mark1russell7/geo': 0.5.20
-      '@mark1russell7/layout-contract': 0.12.0(zod@4.6.7)
+      '@mark1russell7/layout-contract': 0.12.0
     optionalDependencies:
       three: 0.187.0
     transitivePeerDependencies:
