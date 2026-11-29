@@ -10,7 +10,7 @@ import { HEALTH_FORMAT, HISTORY_FORMAT, INTERESTS_FORMAT, MAP_FORMAT, packMap, t
 import { describe, expect, it } from "vitest";
 import { EXCHANGE_FORMAT } from "./exchange.ts";
 import { EXCHANGE_TOKEN_LENGTH } from "./exchange-http.ts";
-import { PROCEDURES_HOST } from "./procedures-host.ts";
+import { PROCEDURES_HOST, type RuntimeHostOptions } from "./procedures-host.ts";
 import { TELL_TOKEN_LENGTH } from "./tell-intake.ts";
 import { EXCHANGE_WORKER, PAGE_INDEX, PROFILES, apiProcedures, isApiRequest, STOP_MESSAGE, createLoop, declare, outageDeployWorker, statusOf, type Pass, type Status } from "./index.ts";
 
@@ -181,17 +181,17 @@ describe("the declaration of the service", () => {
 
   it("declares the worker of the exchange and the one procedures host together, as a copy with peers, a listener and the intake has them", () => {
     // A copy with peers and the address listen has the worker and the listener of the exchange. Each name of a server or a worker is unique in the service.
-    const hostParts = {
+    const hostParts: Pick<RuntimeHostOptions, "exchange" | "tell"> = {
       exchange: {
-      source: {
-        runtime: { share: (after) => ({ format: EXCHANGE_FORMAT, copy: "copy-b", log: "started:run-b", after, next: after, head: after, items: [] }) },
-        clock: fakeWallClock(0),
-        configHash: "0".repeat(64),
+        source: {
+          runtime: { share: (after) => ({ format: EXCHANGE_FORMAT, copy: "copy-b", log: "started:run-b", after, next: after, head: after, items: [] }) },
+          clock: fakeWallClock(0),
+          configHash: "0".repeat(64),
+        },
+        token: "t".repeat(EXCHANGE_TOKEN_LENGTH),
+        listen: { host: "127.0.0.1", port: 0 },
       },
-      token: "t".repeat(EXCHANGE_TOKEN_LENGTH),
-      listen: { host: "127.0.0.1", port: 0 },
-      },
-      tell: { intake: { take: () => ({ persons: 1, link: "none" as const }), drain: () => [] }, token: "u".repeat(TELL_TOKEN_LENGTH), port: 0 },
+      tell: { intake: { take: () => ({ persons: 1, link: "none" }), drain: () => [] }, token: "u".repeat(TELL_TOKEN_LENGTH), port: 0 },
     };
     const loop = loopOf();
     const description = declare({ port: 0, probePort: 0, profile: PROFILES["pod"]!, loop, log: { close: () => undefined }, exchange: { loop: loopOf().worker }, hostParts }).describe();
