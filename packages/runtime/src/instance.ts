@@ -18,6 +18,8 @@ import {
   linkRule,
   localPlaces,
   passPlaces,
+  lastRound,
+  pollPeriod,
   staleMovingPlaces,
   mapPayload,
   ONLY_COPY,
@@ -1663,7 +1665,7 @@ export function openInstance(options: InstanceOptions): Instance {
   const copies: InstanceCopies | undefined =
     options.exchange === undefined
       ? undefined
-      : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
+      : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), fetched: () => lastRound(runtime.state().fetched), ...periodOf(runtime.config.sources), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
   const outage = outageWorker(options, loop.times.passLimit);
   return {
     runtime,
@@ -1799,4 +1801,10 @@ function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] |
   // The gate of the own count gives the count read of this copy, and the watch of the spend gives the read of the account (AL-91).
   const uses = { provider: entry.provider, copy: (options.copy ?? ONLY_COPY).id, timeZone: entry.timeZone, own: gates.own, spend: () => spent.spend() };
   return { channel, gates, watch, spend: spent, useReads: (at) => spendUseReads(uses, at), ...text(gates), ...watched };
+}
+
+// The poll period of the sources for the answer of the exchange (AL-236). With no source, the answer tells no period.
+function periodOf(sources: readonly SourceDescriptor[]): { readonly period?: Duration } {
+  const period = pollPeriod(sources);
+  return period === undefined ? {} : { period };
 }

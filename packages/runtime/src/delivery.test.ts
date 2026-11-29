@@ -739,7 +739,8 @@ describe("the delivery step of a pass", () => {
     expect(after.sms.send.map((message) => message.level)).toEqual(["life-safety"]);
     // The delivery of the copy ends it, thus the restart does not stop it.
     expect(after.pushover.stops).toEqual([]);
-    expect(types(log)).toEqual(["started", "escalation", "attempt", "delivery", "started", "delivery"]);
+    // The six minutes with no fetch round give a gap of the fetch rounds (AL-236).
+    expect(types(log)).toEqual(["started", "escalation", "attempt", "delivery", "started", "dark", "delivery"]);
     log.close();
   });
 

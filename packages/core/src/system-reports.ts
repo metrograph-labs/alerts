@@ -54,6 +54,7 @@ import type {
 import { SYSTEM_SOURCE } from "./contracts.ts";
 import { channelDownPolicy, runOpens, type ChannelDownConfig, type ChannelDownPolicy, type ChannelRun, type ChannelSnapshot } from "./channel-down.ts";
 import { coverageShort } from "./coverage.ts";
+import { DARK_ROUNDS, darkSpans, type DarkCause, type DarkSpan, type FetchGap } from "./host-dark.ts";
 import type { Exhaustion } from "./delivery.ts";
 import { drillVerdict, watchedDrillMiss, watchedDrillReportAt, type DrillConfig, type DrillRun, type DrillWatch, type DrillWatchMiss } from "./drill.ts";
 import { observationId, reportId } from "./ids.ts";
@@ -136,9 +137,10 @@ export const USE_STAGES: readonly UseStage[] = ["level", "unread"];
 
 /**
  * The stages of another copy. `skew` and `config` come from the last read that passed. `unread` comes from its time.
- * `unsteady` comes from the time of the first read that told that the copy is not steady.
+ * `unsteady` comes from the time of the first read that told that the copy is not steady. `dark` comes from the time
+ * of the last own fetch round of the copy (AL-236).
  */
-export const COPY_STAGES: readonly CopyStage[] = ["skew", "config", "unread", "unsteady"];
+export const COPY_STAGES: readonly CopyStage[] = ["skew", "config", "unread", "unsteady", "dark"];
 
 /**
  * The longest time that another copy is not steady with no stage `unsteady` (AL-108). The limit is longer than a normal
@@ -498,6 +500,13 @@ export interface SystemSnapshot {
   /** The blocks of the event loop of this copy (AL-88). The blocks in `LOOP_BLOCK_WINDOW` before the time of the snapshot are one condition. */
   readonly blocks?: readonly LoopBlock[];
   /**
+   * The gaps of the own fetch rounds of this copy (AL-236). With `steps` and `blocks`, they give the dark spans of this copy
+   * (`darkSpans`). The spans in `DARK_WINDOW` before the time of the snapshot are one condition.
+   */
+  readonly gaps?: readonly FetchGap[];
+  /** The poll period of this copy (`pollPeriod`). With no period, the open line of the dark spans stays open. */
+  readonly period?: Duration;
+  /**
    * The fills of the families of the stores (AL-86). A family with no entry at `storeEmptyAt` is a condition. An open line
    * stays a condition while its family has no entry, also after a restart. With no list, each open line of a store stays open.
    */
@@ -700,14 +709,17 @@ export function driftUnreadAt(check: DriftCheck): Instant {
  * - `skew` and `config` come from the last read that passed, also when the read is old.
  * - `unread` starts at `copyUnreadAt`. A read that passes ends it.
  * - `unsteady` starts at `copyUnsteadyAt`. A steady read ends it.
+ * - `dark` starts at `copyDarkAt`. A read that tells a new fetch round ends it. A failed read keeps it.
  */
 export function copyStages(watch: CopyWatch, at: Instant): CopyStage[] {
   const read = watch.read;
+  const dark = copyDarkAt(watch);
   const reached: Readonly<Record<CopyStage, boolean>> = {
     skew: read !== undefined && Math.abs(read.skew) > watch.skewLimit,
     config: read !== undefined && !read.sameConfig,
     unread: at >= copyUnreadAt(watch),
     unsteady: watch.unsteadySince !== undefined && at >= watch.unsteadySince + COPY_STEADY_LIMIT,
+    dark: dark !== undefined && at >= dark,
   };
   return COPY_STAGES.filter((stage) => reached[stage]);
 }
@@ -715,6 +727,14 @@ export function copyStages(watch: CopyWatch, at: Instant): CopyStage[] {
 /** This function gives the time when a copy reaches `unread`: the maximum age after the last read, or after the start with no read. */
 export function copyUnreadAt(watch: CopyWatch): Instant {
   return (watch.read?.at ?? watch.since) + watch.maxAge;
+}
+
+/**
+ * This function gives the time when a copy reaches `dark` (AL-236): `DARK_ROUNDS` poll periods after its last own fetch
+ * round. A copy that tells no round or no period gives `undefined`.
+ */
+export function copyDarkAt(watch: CopyWatch): Instant | undefined {
+  return watch.fetched === undefined || watch.period === undefined ? undefined : watch.fetched + DARK_ROUNDS * watch.period;
 }
 
 /** This function gives the time when a copy reaches `unsteady`, or `undefined` when the copy is steady or tells nothing. */
@@ -794,6 +814,7 @@ export function gapGrade(entry: Coverage, threatened: boolean): { readonly sever
  * - Each stage of the joint down time of the copies (AL-148). Only one copy reports `over` (`reportsShared`).
  * - Each stage of the drift check of the host of this copy (AL-139). Each stage is a fact of this copy.
  * - The latest step of the wall clock in `CLOCK_STEP_WINDOW` before `at`.
+ * - The dark spans of this copy in `DARK_WINDOW` before `at` (AL-236): the gaps of its fetch rounds and the sleeps of its host.
  * - The latest recovery of the log in `LOG_RECOVERY_WINDOW` before `at`.
  * - Each run of a drill that waits for its acknowledgment, and each drill whose last run failed.
  * - Each start of a drill of another copy that the watch of this copy did not see (`watchedDrillMiss`).
@@ -886,6 +907,9 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   if (snapshot.integrity !== undefined && snapshot.integrity !== null) conditions.set(INTEGRITY_LINE, integrityCondition(snapshot.integrity));
   const blocks = recentBlocks(snapshot.blocks ?? [], at);
   if (blocks.length > 0) conditions.set(LOOP_LINE, loopCondition(blocks, snapshot.copy, lineClass(lines.open[LOOP_LINE])));
+  // The dark spans come from the own records of this copy, not from the merged receipts (AL-236). Imports can fill the receipts.
+  const dark = darkSpans({ gaps: snapshot.gaps ?? [], steps: snapshot.steps ?? [], blocks: snapshot.blocks ?? [], period: snapshot.period }, at);
+  if (dark.length > 0) conditions.set(DARK_LINE, darkCondition(dark, snapshot.copy));
   for (const entry of snapshot.drills ?? []) {
     const { copy, drill, run } = entry;
     if (entry.noStart === true) conditions.set(`${drillName(copy, drill.id)}/no-start`, drillNoStartCondition(copy, drill));
@@ -939,6 +963,7 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     if (condition === undefined && snapshot.uses === undefined && name.startsWith(USE_LINE)) continue;
     if (condition === undefined && snapshot.joint === undefined && name.startsWith(JOINT_LINE)) continue;
     if (condition === undefined && snapshot.integrity === undefined && name === INTEGRITY_LINE) continue;
+    if (condition === undefined && snapshot.period === undefined && name === DARK_LINE) continue;
     if (condition === undefined && snapshot.drift === undefined && name.startsWith(DRIFT_LINE)) continue;
     if (condition === undefined && unreadUses.some((prefix) => name.startsWith(prefix))) continue;
     if (condition === undefined && snapshot.copies === undefined && name.startsWith(COPY_LINE)) continue;
@@ -1129,6 +1154,9 @@ const INTEGRITY_LINE = "log-check";
 
 // The name of the line of the blocks of the event loop. A block of a higher class in the window of an open line gives an update.
 const LOOP_LINE = "loop";
+
+// The name of the line of the dark spans of this copy (AL-236). A new span in the window of an open line gives an update.
+const DARK_LINE = "dark";
 
 // The start of the name of each line of a store. The store and the family follow it.
 const STORE_LINE = "store/";
@@ -1851,6 +1879,11 @@ function copyCondition(watch: CopyWatch, stage: CopyStage, at: Instant): Conditi
       description: "The other copy starts again and again, and it stops before it is steady. It sends no alert. Thus this copy is the only copy that sends.",
       instruction: "Examine the memory and the start log of the other computer.",
     },
+    dark: {
+      headline: `The copy ${copy} started no fetch round since ${new Date(watch.fetched ?? watch.since).toISOString()}.`,
+      description: "The imports of the other copy stopped. It sends no alert from its sources. Thus this copy is the only copy that fetches.",
+      instruction: "Examine the power settings, the sleep settings and the event loop of the other computer.",
+    },
   };
   const code = `${COPY_KIND}.${stage}`;
   // The billing state `on` keeps the text of a down copy, thus it is not a fact. A stop or a failed read changes the text (AL-70).
@@ -1870,6 +1903,8 @@ function copyCondition(watch: CopyWatch, stage: CopyStage, at: Instant): Conditi
       ...(read === undefined ? {} : { skew: [String(read.skew)], sameConfig: [String(read.sameConfig)] }),
       age: [String(at - (read?.at ?? watch.since))],
       ...(billing === undefined ? {} : { billing: [billing] }),
+      ...(stage === "dark" && watch.fetched !== undefined ? { fetched: [String(watch.fetched)] } : {}),
+      ...(stage === "dark" && watch.period !== undefined ? { period: [String(watch.period)] } : {}),
     },
   };
 }
@@ -1991,6 +2026,44 @@ function loopCondition(blocks: readonly LoopBlock[], copy: string | undefined, h
     description: `In the last hour, the event loop of the runtime was blocked ${countOf(blocks.length, "time")} for 1 s or more. During a block, the runtime sends no alert and answers no probe.${cause === undefined ? "" : ` In the longest block: ${cause}`}`,
     instruction: "Examine the memory, the disk and the processor load of the computer. A longer block can stop the runtime.",
     parameters: { longest: [String(longest.size)], at: [String(longest.at)], count: [String(blocks.length)], ...measures },
+  };
+}
+
+// The text of each cause of a dark span (AL-236).
+const DARK_CAUSE_TEXT: Readonly<Record<DarkCause, string>> = {
+  fetch: "no fetch round started",
+  step: "the wall clock stepped forward, as at the end of a sleep of a Linux host",
+  block: "the event loop was blocked, as in a sleep of a Windows host",
+};
+
+// A dark copy sent no alert from its own sources in the span. The span ended, thus it gets `past`. The start of the latest
+// span is the only fact. Thus a new span gives an update, and a change of the causes of the same span gives no update.
+function darkCondition(spans: readonly DarkSpan[], copy: string | undefined): Condition {
+  const code = `${COPY_KIND}.dark`;
+  const latest = spans[spans.length - 1]!;
+  const from = new Date(latest.at).toISOString();
+  const to = new Date(latest.at + latest.size).toISOString();
+  const causes = latest.causes.map((cause) => DARK_CAUSE_TEXT[cause]).join(", and ");
+  const total = spans.reduce((sum, span) => sum + span.size, 0);
+  return {
+    facts: { at: latest.at },
+    kind: { code, label: kindLabel(code) },
+    severity: "moderate",
+    urgency: "past",
+    response: ["assess"],
+    onset: latest.at,
+    areas: [],
+    about: [{ system: COPY_SUBJECT, id: copy ?? "this", label: copy === undefined ? "This copy" : `Copy ${copy}` }],
+    headline: `This copy did not fetch from ${from} to ${to}.`,
+    description: `In the span, ${causes}. This copy sent no alert from its sources in the span. The receipts can show no gap, because the imports of another copy fill them. In the last day, this copy was dark ${countOf(spans.length, "time")}.`,
+    instruction: "Examine the power settings and the sleep settings of the computer. A host that sleeps sends no alert.",
+    parameters: {
+      at: [String(latest.at)],
+      size: [String(latest.size)],
+      causes: [...latest.causes],
+      count: [String(spans.length)],
+      total: [String(total)],
+    },
   };
 }
 
