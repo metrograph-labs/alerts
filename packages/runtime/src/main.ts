@@ -371,7 +371,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       now: () => wall.now(),
       read: () => readFile(checkPath, "utf8").catch((error: unknown) => (error instanceof Error && "code" in error && error.code === "ENOENT" ? undefined : Promise.reject(error))),
       write: (text) => writeFileAtomic(checkPath, text, { mode: 0o600 }),
-      check: (signal) => checkIntegrityInBackground(logPath, { quick: true, limit: RECOVERY_PROBLEMS, signal }),
+      // A child process at the lowest priority: an abort stops it at once, and it stops itself when the runtime is gone (AL-226).
+      check: (signal) => checkIntegrityInBackground(logPath, { quick: true, limit: RECOVERY_PROBLEMS, signal, isolation: "process" }),
       onFailed: (integrity) => {
         out.error(`The integrity check of the log found ${countOf(integrity.problems.length, "problem")}. The next start checks the file and recovers it.`);
         instance.loop.wake();
