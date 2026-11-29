@@ -94,8 +94,9 @@ export interface CheckedLog {
  * next to it. Then a new file gets each event that the salvage reads.
  *
  * The check reads the whole file, thus it is slow on a large log (AL-223). The open does no check when the state file
- * `<name>.check.json` tells that the last check passed. Then the check comes after the start (`log-check.ts`). A state
- * file with `running` or `failed`, a bad state file and no state file give the check before the open. With no check, a
+ * `<name>.check.json` tells that the last check passed or that a check started (`running`). Then the check comes after
+ * the start (`log-check.ts`). A state file with `failed`, a bad state file and no state file give the check before the
+ * open (AL-226). With no check, a
  * file that is not a database still goes into quarantine, and so does a WAL file with no database file.
  *
  * Each quarantine folder of the log gives one `recovered` event, with the folder name in its id. The fold of that

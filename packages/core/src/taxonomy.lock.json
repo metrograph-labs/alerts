@@ -156,6 +156,8 @@
   "market.halt.suspension",
   "market.indicator",
   "market.indicator.recession",
+  "market.insurer",
+  "market.insurer.insolvency",
   "market.investor",
   "market.investor.alert",
   "market.listing",

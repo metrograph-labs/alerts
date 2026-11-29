@@ -180,6 +180,13 @@ describe("mapObservation", () => {
     for (const type of ["ke", "fe", "de", "ki", "kr"]) expect(certainties(type)).toEqual(["observed"]);
     for (const type of ["se", "si", "sr"]) expect(certainties(type)).toEqual(["likely"]);
     expect(certainties("uk")).toEqual(["unknown"]);
+    // The answer of 2026-11-26 had the code ue (AL-210). A code in upper case is the same code.
+    for (const type of ["ue", "UE"]) {
+      const result = mapObservation(observationOf(withProperties(KAMCHATKA, { evtype: type })));
+      expect([...new Set(result.reports.map((report) => report.certainty))]).toEqual(["unknown"]);
+      expect(result.problems).toEqual([]);
+    }
+    expect(certainties("KE")).toEqual(["observed"]);
     for (const type of ["km", "sm", "kh", "sh", "kx", "sx", "kn", "sn", "ls"]) {
       expect(mapObservation(observationOf(withProperties(KAMCHATKA, { evtype: type })))).toEqual({ reports: [], problems: [] });
     }
