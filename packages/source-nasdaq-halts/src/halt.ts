@@ -1,7 +1,7 @@
 /**
  * The parser of one halt: the values of the fields of an item of the feed. The dates of the feed are in the form
  * `MM/DD/YYYY`, and the times are in the form `HH:MM:SS`, with or without milliseconds. Each date and time is a wall
- * time in New York, the time zone of the US markets.
+ * time in the time zone of the US markets (`MARKET_ZONE`).
  */
 
 import type { Instant, MapProblem } from "@mark1russell7/alerts";
@@ -85,7 +85,7 @@ export function timeText(time: WallTime): string {
   return `${two(time.hour)}:${two(time.minute)}:${two(time.second)}.${String(time.millisecond).padStart(3, "0")}`;
 }
 
-/** This function gives the instant of a wall time in New York, or `undefined` for a wall time that the clock skips. */
+/** This function gives the instant of a wall time in the market time zone, or `undefined` for a wall time that the clock skips. */
 export function marketInstant(date: CivilDate, time: WallTime): Instant | undefined {
   return firstInstantOf(Date.UTC(date.year, date.month - 1, date.day, time.hour, time.minute, time.second, time.millisecond), MARKET_ZONE);
 }
@@ -114,7 +114,7 @@ export function readHalt(item: RawItem, scope: "security" | "market-wide"): Halt
   const time = readTime(item.HaltTime);
   if (time === undefined) return fatal("HaltTime", `the value ${JSON.stringify(item.HaltTime ?? "")} is not a time of the form HH:MM:SS`);
   const halted = marketInstant(date, time);
-  if (halted === undefined) return fatal("HaltTime", `the time ${item.HaltTime ?? ""} of ${item.HaltDate ?? ""} is not on the clock of New York`);
+  if (halted === undefined) return fatal("HaltTime", `the time ${item.HaltTime ?? ""} of ${item.HaltDate ?? ""} is not on the clock of the market time zone`);
   const reason = readReasonCode(item.ReasonCode);
   if (reason.kind === "other") problems.push({ path: "ReasonCode", message: `the reason code ${JSON.stringify(reason.raw)} is not on the page of the halt codes`, fatal: false });
 

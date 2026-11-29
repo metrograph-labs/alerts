@@ -54,7 +54,7 @@ describe("the real feed", () => {
     }
   });
 
-  it("reads the halt time as a wall time in New York, in winter and in summer", () => {
+  it("reads the halt time as a wall time in the market time zone, in winter and in summer", () => {
     const reports = reportsOf(FEED);
     const of = (symbol: string) => reports.find((report) => report.about[0]?.id === symbol)!;
     expect(new Date(of("CHAI").sent).toISOString()).toBe("2026-11-27T21:50:00.000Z");
