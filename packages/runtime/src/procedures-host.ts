@@ -1,9 +1,14 @@
 /**
- * This module holds the one procedures host of the runtime (AL-95, direction 40). One host serves the exchange of the
- * copies (`exchange-http.ts`) and the intake of the operator (`tell-intake.ts`), with one check of the tokens.
+ * This module holds the one procedures host of the runtime (AL-95, direction 40). One host serves three parts, with one
+ * check of the tokens. The parts are the exchange of the copies (`exchange-http.ts`), the intake of the operator
+ * (`tell-intake.ts`) and the API with the local page (`api.ts`, AL-212).
  *
- * - The host has a listener for each part: the exchange on the address `listen` of `copy.json`, the intake on the
- *   loopback address. Each listener has one face, with its base path, its procedures and its rules.
+ * - The host has a listener for each part. The exchange is on the address `listen` of `copy.json`. The intake and the API
+ *   are on the loopback address, each on its port.
+ * - Each listener has one face of procedures, with its base path, its procedures and its rules. The listener of the API also
+ *   has the face of the page.
+ * - The API needs no token, as before: only this computer reaches the loopback address. Its face takes only the paths of
+ *   its routes (`isApiRequest`), and the face of the page gets each other request.
  * - Each token is good only on the listener of its part. The token of the exchange gets no call of the intake, and the
  *   token of the intake gets no call of the exchange. The message of a refusal holds no token.
  * - The face of the exchange changes nothing (`effects.writes` is empty), as the host of the exchange before.
@@ -12,8 +17,9 @@
  */
 import { timingSafeEqual } from "node:crypto";
 import { createRegistry, hostPolicy, methodToPath, ms, type Credentials, type Method, type RequestIdentity } from "@procedures/client";
-import { createProcedureHost, httpFace, LOCAL_LISTENER_KNOBS, type HostListener, type ProcedureHost, type ProcedureHostFaces } from "@procedures/peer";
+import { createProcedureHost, httpFace, LOCAL_LISTENER_KNOBS, staticFace, type HostListener, type ProcedureHost, type ProcedureHostFaces } from "@procedures/peer";
 import type { CopyListen } from "@mark1russell7/alerts";
+import { apiProcedures, isApiRequest, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, type ApiOptions } from "./api.ts";
 import type { ConfigFiles } from "./config-sync.ts";
 import { EXCHANGE_LIMIT } from "./copy.ts";
 import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
@@ -22,7 +28,7 @@ import { basicPrincipal, POSITION_KEY, type PositionIntake } from "./position-in
 import { REPORT_KEY, reportProcedures, type ReportIntake } from "./report-intake.ts";
 import { TELL_BASE_PATH, TELL_CALL_LIMIT, TELL_KEY, TELL_TOKEN_LENGTH, tellProcedures, type TellIntake } from "./tell-intake.ts";
 
-/** The name of the host. Its listeners are the parts `procedures.listen.exchange` and `procedures.listen.tell` of the service. */
+/** The name of the host. Its listeners are the parts `procedures.listen.exchange`, `procedures.listen.tell` and `procedures.listen.api` of the service. */
 export const PROCEDURES_HOST = "procedures";
 
 /** The part of the exchange of the host. */
@@ -57,10 +63,12 @@ export interface ReportPart {
   readonly token: string;
 }
 
-/** The options of `runtimeHost`. The host has one part or the two parts. */
+/** The options of `runtimeHost`. The host has one part or more. The service of the runtime always gives the part `api`. */
 export interface RuntimeHostOptions {
   readonly exchange?: ExchangePart;
   readonly tell?: TellPart;
+  /** The API and the local page on the loopback address, on the port `port` of the options (AL-212). */
+  readonly api?: ApiOptions;
 }
 
 // One token of a face: the principal of its calls and the names of the procedures that it gets.
@@ -72,9 +80,10 @@ interface FaceToken {
 
 // One face of the host: its listener, its base path, its tokens and its rules.
 interface Face {
-  readonly name: "exchange" | "tell";
+  readonly name: "exchange" | "tell" | "api";
   readonly basePath: string;
-  readonly tokens: readonly FaceToken[];
+  // The face of the API has no token: only this computer reaches its listener.
+  readonly tokens: readonly FaceToken[] | undefined;
   readonly listener: HostListener;
   readonly expose: readonly string[];
   readonly readOnly: boolean;
@@ -89,10 +98,11 @@ interface Face {
  * @throws Error when the options have no part, or when a token is shorter than its least length. The message holds no token.
  */
 export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
-  const { exchange, tell } = options;
-  if (exchange === undefined && tell === undefined) throw new Error("The procedures host needs the part exchange, the part tell, or the two parts.");
+  const { exchange, tell, api } = options;
+  if (exchange === undefined && tell === undefined && api === undefined) throw new Error("The procedures host needs the part exchange, the part tell or the part api.");
   if (exchange !== undefined && exchange.token.length < EXCHANGE_TOKEN_LENGTH) throw new Error(`The token of the exchange has fewer than ${EXCHANGE_TOKEN_LENGTH} characters.`);
   if (tell !== undefined && tell.token.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the intake has fewer than ${TELL_TOKEN_LENGTH} characters.`);
+  const routes = api === undefined ? [] : apiProcedures(api);
   const report = tell?.report;
   if (report !== undefined && report.token.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the reports has fewer than ${TELL_TOKEN_LENGTH} characters.`);
   if (report !== undefined && report.token === tell?.token) throw new Error("The token of the reports is the token of the intake. Each one needs its own token file.");
@@ -125,19 +135,44 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
             basic: true,
           },
         ]),
+    ...(api === undefined
+      ? []
+      : [
+          {
+            name: "api" as const,
+            basePath: "/",
+            tokens: undefined,
+            listener: { name: "api", host: LOOPBACK, port: api.port, faces: api.page === undefined ? ["api"] : ["api", "page"], knobs: LOCAL_LISTENER_KNOBS },
+            expose: routes.map((procedure) => procedure.path.join(".")),
+            readOnly: true,
+            basic: false,
+          },
+        ]),
   ];
   const procedures = [
     ...(exchange === undefined ? [] : entriesProcedures(exchange.source, exchange.configFiles)),
     ...(tell === undefined ? [] : tellProcedures(tell.intake, tell.position)),
     ...(report === undefined ? [] : reportProcedures(report.intake)),
+    ...routes,
   ];
   // The check of the tokens reads the endpoints of the host at each request. A listener has its port only after its start.
   let host: ProcedureHost | undefined;
   const faceOf = (credentials: Credentials): Face | undefined => faceOfRequest(faces, host?.info.endpoints() ?? [], credentials);
-  const facesOption: ProcedureHostFaces = Object.fromEntries(
+  const facesOption: ProcedureHostFaces = Object.fromEntries([
     // A face with a name that is not `http` needs its factory. Each face is an HTTP face on the listener of its part.
-    faces.map((face) => [face.name, httpFace({ basePath: face.basePath, expose: [...face.expose], ...(face.readOnly ? { narrowing: { effects: { writes: [] } } } : {}) })]),
-  );
+    ...faces.map((face) => [
+      face.name,
+      httpFace({
+        basePath: face.basePath,
+        expose: [...face.expose],
+        ...(face.readOnly ? { narrowing: { effects: { writes: [] } } } : {}),
+        // A browser reads the routes of the API with GET. The face takes only these paths, and the page gets each other path.
+        ...(face.name === "api" ? { allowGet: true, match: isApiRequest } : {}),
+      }),
+    ]),
+    // The face of the page comes after the face of the API on its listener. A path of no file gets 404, as before.
+    ...(api?.page === undefined ? [] : [["page", staticFace({ root: api.page, index: PAGE_INDEX, fallback: false, headers: PAGE_HEADERS })]]),
+  ]);
   host = createProcedureHost({
     name: PROCEDURES_HOST,
     registry: createRegistry({ name: "alerts-procedures", procedures }),
@@ -180,6 +215,8 @@ export function faceOfRequest<F extends { readonly basePath: string }>(faces: re
 // The identity of a request with a token of its face, or undefined, which refuses the request. A token gets only its own procedures.
 function identityOf(face: Face | undefined, credentials: Credentials, method: Method): RequestIdentity | undefined {
   if (face === undefined) return undefined;
+  // The API has no token. Its listener is on the loopback address, and its face changes nothing.
+  if (face.tokens === undefined) return { principal: { id: "loopback", via: "loopback" } };
   const sent = face.basic ? (basicPrincipal(credentials).bearer ?? credentials.bearer) : credentials.bearer;
   if (sent === undefined) return undefined;
   const matched = face.tokens.find((item) => sameToken(sent, item.token));

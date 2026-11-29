@@ -1,17 +1,23 @@
 /**
  * The tests of the one procedures host of the runtime (AL-95): the exchange and the intake on one host with two
- * listeners. Each token is good only on the listener of its part.
+ * listeners. Each token is good only on the listener of its part. The API and the local page are on a third listener (AL-212).
  */
-import { fakeWallClock } from "@mark1russell7/algebra/clock";
-import type { CopyPeer } from "@mark1russell7/alerts";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fakeWallClock, realClock, wallClock } from "@mark1russell7/algebra/clock";
+import { HISTORY_FORMAT, type CopyPeer, type HistoryPayload, type Instant, type SourceId } from "@mark1russell7/alerts";
 import { embeddedProcess, service, type ServiceBuilder } from "@mark1russell7/service";
 import { ms, seconds, type Credentials } from "@procedures/client";
 import { describe, expect, it } from "vitest";
+import { PAGE_INDEX } from "./api.ts";
 import { EXCHANGE_FORMAT, type ExchangePage } from "./exchange.ts";
 import { EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
+import { createLoop } from "./loop.ts";
 import type { EntriesSource } from "./peers.ts";
 import { faceOfRequest, PROCEDURES_HOST, runtimeHost } from "./procedures-host.ts";
 import { TELL_BASE_PATH, TELL_TOKEN_LENGTH, tellCall, type TellIntake } from "./tell-intake.ts";
+import type { Pass } from "./runtime.ts";
 import type { TellEvent } from "./tell-message.ts";
 
 const T0 = 1_775_066_400_000;
@@ -99,6 +105,64 @@ describe("the one procedures host of the runtime (AL-95)", () => {
     } finally {
       await life.shutdown("the test ended");
       expect(await life.done).toBe(0);
+    }
+  });
+
+  it("serves the API and the local page on the loopback address with no token, and no procedure of another part (AL-212)", async () => {
+    const counts: Counts = { reads: 0, takes: 0 };
+    const { intake } = partsOf(counts);
+    const wall = wallClock();
+    const loop = createLoop({ clock: realClock, wall, times: { passLimit: 1000, retryBase: 1000, retryCap: 1000 }, pass: async (): Promise<Pass> => ({ at: wall.now(), fetched: ["nws-api" as SourceId], view: {} as Pass["view"], conflicts: [], wakeAt: wall.now() + 60_000 }) });
+    const asked: (Instant | null)[] = [];
+    const history = (since: Instant | null): HistoryPayload => {
+      asked.push(since);
+      return { format: HISTORY_FORMAT, at: null, since, next: null, incidents: [], regions: [] };
+    };
+    const page = await mkdtemp(join(tmpdir(), "alerts-host-page-"));
+    await writeFile(join(page, PAGE_INDEX), "<!doctype html><title>the local page</title>");
+    await writeFile(join(page, "index.html"), "<!doctype html><title>the demo</title>");
+    const host = runtimeHost({ tell: { intake, token: TELL_TOKEN, port: 0 }, api: { port: 0, loop, history, page } });
+    const life = await host.declare(serviceOf("api-host-test")).run({ process: embeddedProcess() });
+    try {
+      const addresses = host.info.endpoints().filter((endpoint) => endpoint.type === "http").map((endpoint) => endpoint.address);
+      const api = addresses.find((address) => new URL(address).pathname === "/");
+      const tellAddress = addresses.find((address) => address.endsWith(TELL_BASE_PATH));
+      if (api === undefined || tellAddress === undefined) throw new Error("The host has no endpoint for a part.");
+      const origin = new URL(api).origin;
+      expect(new URL(api).hostname).toBe("127.0.0.1");
+
+      // The routes need no token, and their URLs did not change.
+      const status = await fetch(`${origin}/status`);
+      expect(status.status).toBe(200);
+      expect(await status.json()).toMatchObject({ at: null, sent: 0, stuck: null });
+      expect((await fetch(`${origin}/history?since=5`)).status).toBe(200);
+      const bad = await fetch(`${origin}/history?since=-1`);
+      expect(bad.status).toBe(400);
+      expect(await bad.json()).toMatchObject({ code: "VALIDATION_ERROR", error: expect.stringContaining("since") });
+      expect(asked).toEqual([5]);
+      // A route that the options do not give is not there.
+      expect((await fetch(`${origin}/map`)).ok).toBe(false);
+
+      // The path / gives the local page, with the policy of the page. Another file of the folder is there too.
+      const home = await fetch(`${origin}/`);
+      expect(await home.text()).toContain("the local page");
+      expect(home.headers.get("content-security-policy")).toContain("script-src 'self'");
+      expect(home.headers.get("x-frame-options")).toBe("DENY");
+      expect(await (await fetch(`${origin}/index.html`)).text()).toContain("the demo");
+      expect((await fetch(`${origin}/hello`, { headers: { accept: "text/html" } })).status).toBe(404);
+
+      // A write to a route, and the procedure of the intake on the listener of the API with its token: no face takes them.
+      expect((await fetch(`${origin}/status`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).ok).toBe(false);
+      const crossed = await fetch(`${origin}${TELL_BASE_PATH}/alerts/tell`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${TELL_TOKEN}` }, body: JSON.stringify(ASK) });
+      expect(crossed.ok).toBe(false);
+      // A route of the API on the listener of the intake, with the token of the intake: the face of the intake does not have it.
+      const reversed = await fetch(`${tellAddress}/status`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${TELL_TOKEN}` }, body: "{}" });
+      expect(reversed.ok).toBe(false);
+      expect(counts).toEqual({ reads: 0, takes: 0 });
+    } finally {
+      await life.shutdown("the test ended");
+      expect(await life.done).toBe(0);
+      await rm(page, { recursive: true, force: true });
     }
   });
 

@@ -2782,5 +2782,68 @@
       "members": 1757,
       "cause": "Round 58 adds the class market.insurer.insolvency with no plan source, thus the gaps are 57. It adds digitraffic-rail-messages as a plan of the transit class."
     }
+  },
+  {
+    "round": 59,
+    "date": "2026-11-29",
+    "by": "One session, with one subagent for the research.",
+    "method": "The round looked again at the shutoffs for wildfire safety, a class with no live source. It searched ArcGIS Online for PSPS layers and read the layers and terms of six utilities. Curl did the REST reads with the user agent alerts-atlas-research/1.0. A fetch tool read the pages, one fetch for each URL.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json",
+      "The feature services of ArcGIS Online with the word PSPS, from the search API of ArcGIS Online"
+    ],
+    "queries": [
+      "SDG&E PSPS ArcGIS FeatureServer public safety power shutoff open data",
+      "public safety power shutoff map API JSON PacifiCorp OR Xcel OR Hawaiian Electric OR Portland General PSPS feed",
+      "bushfire power shutoff fire danger network shutdown outages API open data Western Power OR SA Power Networks",
+      "CPUC Consolidated PSPS map feature service",
+      "Xcel Energy Colorado PSPS public safety power shutoff map data ArcGIS",
+      "Hawaiian Electric PSPS map ArcGIS public safety power shutoff areas layer",
+      "https://www.arcgis.com/sharing/rest/search?q=PSPS%20AND%20type%3A%22Feature%20Service%22&num=100&sortField=modified&sortOrder=desc&f=json",
+      "https://www.arcgis.com/sharing/rest/search?q=(%22power%20shutoff%22%20OR%20%22de-energization%22%20OR%20%22fire%20safety%20outage%22)%20AND%20type%3A%22Feature%20Service%22%20-PSPS&num=100&sortField=modified&sortOrder=desc&f=json",
+      "https://services5.arcgis.com/p3LWYok68BRlBoNJ/arcgis/rest/services/NWE_PublicSafety_PowerShutoff_Incidents_Public/FeatureServer/0?f=json",
+      "https://services1.arcgis.com/A5HVOoaVqcd8etEM/arcgis/rest/services/IPC_PSPS_Public_View%E2%80%99/FeatureServer/1?f=json",
+      "https://services3.arcgis.com/wnSb8n6dAEo4BILT/arcgis/rest/services/Liberty_Utilities_PSPS_Zones_Revised_20260605/FeatureServer?f=json",
+      "https://services6.arcgis.com/7ldwmV3MFwjrElY8/arcgis/rest/services/SCE_PSPS_Monitor_and__Planned_Outage_Areas_POWI_View/FeatureServer?f=json",
+      "https://services2.arcgis.com/VofPZYDe2pLxSP5G/arcgis/rest/services/Consolidated_PSPS_Map20221231_gdb/FeatureServer?f=json",
+      "https://services6.arcgis.com/eqsXlDArbs19VWhn/arcgis/rest/services/PGE_PSPS_Areas_Public/FeatureServer?f=json",
+      "https://www.sce.com/terms-conditions/website-terms-of-use",
+      "https://www.idahopower.com/outages-safety/wildfire-safety/psps-event-information/",
+      "https://www.idahopower.com/terms-and-conditions/",
+      "https://california.libertyutilities.com/south-lake-tahoe/residential/emergencies/electrical/public-safety-power-shutoff-update.html",
+      "https://libertyutilities.com/terms-of-use.html",
+      "https://www.northwesternenergy.com/safety/wildfire-safety/public-safety-power-shutoff",
+      "https://www.northwesternenergy.com/terms-of-use",
+      "https://brighthorizonenergy.com/terms-of-use"
+    ],
+    "notes": [
+      "The search of ArcGIS Online found 491 feature services with the word PSPS. Most are copies of counties, tests or studies, not layers of a utility.",
+      "The layer of NorthWestern Energy has a phase field from Monitoring to Closeout. Its terms permit only personal, noncommercial use and forbid a copy on a network computer, thus the round puts it later.",
+      "The layers of Idaho Power and Liberty Utilities give a live status for each area. Their site terms forbid robots, thus the round rejects them.",
+      "An SCE layer had circuits with the status Monitored for an incident of 2026-11-25. The layer has no description, and the round did not find its owner.",
+      "The CPUC layer joins the files of the post-event reports since October 2021. Its licence forbids commercial use.",
+      "The search found no PSPS layer of Hawaiian Electric, Xcel Energy, PacifiCorp or SDG&E. A search for the bushfire shutoffs of Australia found no feed."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 216,
+      "gaps": 58,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 15,
+      "unknownPaths": 34,
+      "dimensions": 10,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 59 adds two rejects and four later sources. The shutoffs keep no source with no risk. The new class market.listing of AL-242 has no source yet, thus the gaps go to 58."
+    }
   }
 ]

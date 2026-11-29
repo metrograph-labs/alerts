@@ -67,8 +67,8 @@ import { COPY_TOKEN_KEY } from "./copy.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
-import { createReportIntake, REPORT_TOKEN_FILE } from "./report-intake.ts";
-import { runtimeHost, type ExchangePart, type TellPart } from "./procedures-host.ts";
+import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } from "./report-intake.ts";
+import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
 import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
@@ -422,7 +422,19 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const tellConfig = config.config.tell;
   const tellIntake = tellConfig === undefined ? undefined : createTellIntake({ config: tellConfig, recipients: config.recipients, now: () => wall.now() });
   // The intake of the reports of local producers (AL-242). It is on the listener of the intake of the operator, with its own token.
-  const reportIntake = tellConfig === undefined ? undefined : createReportIntake({ recipients: config.recipients, now: () => wall.now() });
+  // The file reports.ndjson of the home keeps each report that the log does not have (AL-243). A broken line gives a problem, and the start goes on.
+  const reportPath = join(home, REPORT_FILE);
+  const storedReports = tellConfig === undefined ? undefined : await readReportFile(reportPath);
+  for (const problem of storedReports?.problems ?? []) out.error(problem);
+  const reportIntake =
+    storedReports === undefined
+      ? undefined
+      : createReportIntake({
+          recipients: config.recipients,
+          now: () => wall.now(),
+          file: { path: reportPath, known: (id) => log.has(id), stored: storedReports, onFault: (error) => out.error(`The runtime did not write the file ${REPORT_FILE}: ${error instanceof Error ? error.name : typeof error}.`) },
+        });
+  if (reportIntake !== undefined && reportIntake.size() > 0) out.log(`The intake of the reports gives ${countOf(reportIntake.size(), "stored report")} to the next fetch.`);
   // The intake of the fixes of the moving places (AL-40). It is on the listener of the intake of the operator. The file fixes.json
   // gives the last fix of each moving place at the start. No line of the log holds a position.
   const moving = config.config.places.some((place) => place.moving !== undefined);
@@ -533,7 +545,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           ...(positionIntake === undefined ? {} : { position: positionIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
-  const host = exchangePart === undefined && tellPart === undefined ? undefined : runtimeHost({ ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) });
+  // The service gives these parts and the API to the one host (AL-212). The host checks the length of each token.
+  const hostParts = { ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) };
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
   if (tellPart?.report !== undefined) out.log("The intake of the reports of local producers is on the same listener, with its own token.");
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
@@ -567,7 +580,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     start: { use: loaded.use, reasons: loaded.fallback.length },
     ...(instance.copies?.worker === undefined ? {} : { copies: instance.copies.worker }),
     exchange,
-    ...(host === undefined ? {} : { host }),
+    hostParts,
     home: held.lock,
     telemetry,
   });
