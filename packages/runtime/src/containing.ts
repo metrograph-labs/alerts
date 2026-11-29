@@ -3,8 +3,8 @@
  * code (`containingCodes` of the NWS format: the state and the country of a zone) and the GeoNames code of an ISO 3166-2
  * code (`geonamesOfRegion` of the Radar source). The coverage and the check of the configuration use `placeContaining`.
  *
- * The live match of the places compares codes for equality, and it does not add the containing codes: a place of a
- * state does not match each report of its country. `withRegionAliases` adds only the GeoNames codes of the regions of
+ * The live match of the places compares codes for equality. It does not add the containing codes: a place of a state
+ * does not match each report of its country. `withRegionAliases` adds only the GeoNames codes of the regions of
  * each place. Thus a report of a region by its GeoNames id reaches the places of that region.
  *
  * @packageDocumentation
