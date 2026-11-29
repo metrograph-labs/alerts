@@ -96,6 +96,18 @@ describe("the census readings (AL-142)", () => {
     expect(result.problems.map((problem) => problem.path)).toEqual(["regions.TX", "regions.US-WY", "regions.CA"]);
     expect(mapObservation(observe(JSON.stringify({ census: "2026", regions: {} }))).problems[0]?.fatal).toBe(true);
   });
+
+  it("gives a reading for each country, in a series that is not the series of a state of the same two letters (AL-162)", () => {
+    const result = mapObservation(observe(JSON.stringify({ census: "20261123200000", regions: { CA: 1 }, countries: { CA: 3, GE: 0, "UA-18": 2, FR: -1 } })));
+    expect(result.readings?.map((reading) => [reading.series, reading.value, reading.area])).toEqual([
+      ["CA", 1, { type: "code", system: "state", code: "CA" }],
+      ["iso3166:CA", 3, { type: "code", system: "iso3166", code: "CA" }],
+      ["iso3166:GE", 0, { type: "code", system: "iso3166", code: "GE" }],
+    ]);
+    expect(result.problems.map((problem) => problem.path)).toEqual(["countries.UA-18", "countries.FR"]);
+    expect(result.readings?.every((reading) => readingProblems(reading, GDELT_DESCRIPTOR).length === 0)).toBe(true);
+    expect(mapObservation(observe(JSON.stringify({ census: "20261123200000", regions: {}, countries: [] }))).problems[0]?.fatal).toBe(true);
+  });
 });
 
 describe("severityOf and cameoLabel", () => {

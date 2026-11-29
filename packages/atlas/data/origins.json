@@ -1278,6 +1278,12 @@
     "note": "The records of fkie-nvd-json-data-feeds, nvd-cve-api name this issuer."
   },
   {
+    "id": "nmdb",
+    "name": "NMDB (the Neutron Monitor Database)",
+    "issues": null,
+    "note": "The records of nmdb-realtime name this issuer. It collects the counts of neutron monitor stations around the world."
+  },
+  {
     "id": "noaa-nesdis",
     "name": "NOAA NESDIS (the satellite service of NOAA)",
     "issues": null,
@@ -1467,6 +1473,12 @@
     "name": "Palo Alto Networks",
     "issues": null,
     "note": "The record of paloalto-security-advisories-json names this issuer."
+  },
+  {
+    "id": "pecasus",
+    "name": "PECASUS (a European centre of ICAO space weather advisories)",
+    "issues": null,
+    "note": "The records of icao-swx-pecasus name this issuer. The FMI leads the consortium."
   },
   {
     "id": "phishing-database",
