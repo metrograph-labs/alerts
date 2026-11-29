@@ -63,6 +63,18 @@ describe("catalogFeeds", () => {
     });
   });
 
+  it("gives the URLs of the static feeds of the field static_reference, with no repeat and no bad URL", () => {
+    const text = withRows(
+      row({ static_reference: "mdb-9100|mdb-9101|mdb-9102|mdb-9100|mdb-9999" }),
+      { id: "mdb-9100", data_type: "gtfs", "urls.latest": "https://files.example.test/one/latest.zip" },
+      { id: "mdb-9101", data_type: "gtfs", "urls.latest": "ftp://files.example.test/two.zip" },
+      { id: "mdb-9102", data_type: "gtfs", "urls.latest": "https://files.example.test/three/latest.zip" },
+    );
+    const feed = catalogFeeds(text).feeds.find((one) => one.id === "mdb-9001");
+    expect(feed?.statics).toEqual(["https://files.example.test/one/latest.zip", "https://files.example.test/three/latest.zip"]);
+    expect(catalogFeeds(withRows(row())).feeds.find((one) => one.id === "mdb-9001")?.statics).toBeUndefined();
+  });
+
   it("does not read the contact column", () => {
     const text = withRows(row({ feed_contact_email: "someone@transit.example.test" }));
     const result = catalogFeeds(text);
