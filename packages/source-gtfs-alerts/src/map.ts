@@ -214,7 +214,7 @@ export function severityOf(alert: Alert): Severity {
 /**
  * This function gives the areas of the stops and the routes that an alert names, from the places of the feed. A known stop
  * gives a circle at the stop. Else a known route gives the box of the route. A selector with no known stop or route gives
- * no area. The function does not give the box of the feed, so an alert of an agency or of a whole network has no area.
+ * no area. With the flag `near` of the places, a selector with a stop that is not known gives no area. The function does not give the box of the feed, so an alert of an agency or of a whole network has no area.
  */
 export function areasOf(feed: Pick<GtfsFeed, "places">, selectors: readonly EntitySelector[]): readonly Area[] {
   const stops = feed.places?.stops ?? {};
@@ -224,6 +224,7 @@ export function areasOf(feed: Pick<GtfsFeed, "places">, selectors: readonly Enti
     const stop = selector.stopId;
     const route = selector.routeId ?? selector.trip?.routeId;
     if (stop !== undefined && Object.hasOwn(stops, stop)) areas.set(`stop:${stop}`, { type: "circle", center: stops[stop]!, radiusKm: STOP_RADIUS_KM });
+    else if (stop !== undefined && feed.places?.near === true) continue;
     else if (route !== undefined && Object.hasOwn(routes, route)) areas.set(`route:${route}`, boxArea(routes[route]!));
   }
   return [...areas.values()].slice(0, MAX_PARAMETER_VALUES);

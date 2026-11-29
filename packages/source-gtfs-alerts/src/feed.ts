@@ -20,6 +20,11 @@ export interface FeedPlaces {
   readonly stops?: Readonly<Record<string, Position>>;
   /** The box of each route, at its `route_id`: the box of the stops of its trips. */
   readonly routes?: Readonly<Record<string, Box>>;
+  /**
+   * True when the places keep only the stops and the routes that meet a watched place (`staticPlaces`). Then a stop that
+   * the places do not keep gives no area, and the route of its selector does not replace it.
+   */
+  readonly near?: boolean;
 }
 
 /** The config of one feed of service alerts. */
@@ -43,6 +48,11 @@ export interface GtfsFeed {
    * alert that this field holds. With no such stop or route, the report has no area, so it reaches no watched place.
    */
   readonly places?: FeedPlaces;
+  /**
+   * The URLs of the static GTFS feeds of the network, as the catalog gives them. Each URL is the copy of the Mobility
+   * Database of a static feed of the field `static_reference`. The runtime reads the stops and the routes of `places` from them.
+   */
+  readonly statics?: readonly string[];
   /** The URL of the license of the feed, as the catalog gives it. */
   readonly license?: string;
   /** The time between two fetches. The default is `DEFAULT_INTERVAL`. */
@@ -115,6 +125,7 @@ export function feedProblems(feed: GtfsFeed): readonly string[] {
   const problem = boxProblem(feed.box);
   if (problem !== undefined) problems.push(problem);
   if (feed.license !== undefined && !isFeedUrl(feed.license)) problems.push("the license is not an https or http URL");
+  if (feed.statics?.some((url) => !isFeedUrl(url)) === true) problems.push("a URL of a static feed is not an https or http URL with a host and no user, password or fragment");
   for (const [stop, position] of Object.entries(feed.places?.stops ?? {})) {
     if (!positionSchema.safeParse(position).success) problems.push(`the stop ${stop} has no longitude and latitude in their ranges`);
   }
