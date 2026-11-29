@@ -27,7 +27,7 @@ import { withJoins, type FoldContext, type RuntimeState } from "./state.ts";
  * index. Then a start ignores each snapshot of the old fold, and it folds the whole log. The gate test of the digests fails
  * until the change raises the version.
  */
-export const FOLD_VERSION = 6;
+export const FOLD_VERSION = 7;
 
 /**
  * The upgrade of a snapshot of an old fold to the fold of `FOLD_VERSION`, with no fold of the log (AL-153). The field `since`
@@ -52,6 +52,9 @@ export const SNAPSHOT_UPGRADES: Readonly<Record<number, SnapshotUpgrade>> = {
   // log gives the times of those retirements, thus version 4 has no upgrade. Version 6 (AL-189) keeps the
   // incident of the last run of a drill past the horizon. A snapshot of version 5 can hold that incident already retired,
   // thus version 5 has no upgrade.
+  // Version 7 (AL-236) folds the gaps of the own fetch rounds (`dark`). A state with no gap has no list of gaps. Thus a
+  // snapshot of version 6 with no dark event at or before its mark is a snapshot of version 7.
+  6: { since: ["dark"], upgrade: (snapshot) => snapshot },
 };
 
 /** The content of a snapshot: the state and the entry index at the position of its mark. */
