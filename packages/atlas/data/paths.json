@@ -522,6 +522,12 @@
     "note": "On 2026-11-18 DNS lookups gave canonical names of Fastly for the abuse.ch feeds, security-tracker.debian.org, www.drupal.org, www.jenkins.io, www.netbsd.org and www.veeam.com."
   },
   {
+    "id": "cdn:hostinger",
+    "name": "Hostinger, a web host with its own content network",
+    "kind": "cdn",
+    "note": "On 2026-11-29 the answers of feeds.ransomfeed.it had the headers Server: hcdn and platform: hostinger."
+  },
+  {
     "id": "cdn:imperva",
     "name": "Imperva, a content network and firewall",
     "kind": "cdn",

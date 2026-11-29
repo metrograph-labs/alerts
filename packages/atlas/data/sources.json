@@ -18517,23 +18517,25 @@
     "cost": "free",
     "delay": "Immediate feed every 60 minutes, complete feed every 6 hours.",
     "history": "unknown",
-    "rateLimit": "unknown",
+    "rateLimit": "unknown. The complete feed changes each 6 hours, and the adapter asks once each hour.",
     "calibration": null,
     "coverage": "Ransomware victim claims with group and date, and a complete feed with the target country.",
     "origins": [
-      "ransomfeed"
+      "ransomfeed",
+      "ransomware-groups"
     ],
     "path": [
-      "feeds.ransomfeed.it"
+      "feeds.ransomfeed.it",
+      "cdn:hostinger"
     ],
     "subjectIds": [
       "topic",
-      "iso3166"
+      "domain"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A free, open source of claims for cross-checks. Feeds for USA and Italy give a simple country filter.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-ransomware",
+    "reason": "A free, open source of claims for cross-checks. The adapter reads the complete feed: each claim of the last 7 days gives one report with its group, its country and the domain of the victim. The text of a post is not kept.",
     "evidence": [
       "https://ransomfeed.it/",
       "https://ransomfeed.it/?page=rss"
@@ -18558,22 +18560,24 @@
     "cost": "free",
     "delay": "unknown",
     "history": "unknown",
-    "rateLimit": "unknown",
+    "rateLimit": "unknown. The adapter asks for /api/recent once each 15 minutes.",
     "calibration": null,
     "coverage": "Victim posts from 647 ransomware and extortion groups, with group, date and description.",
     "origins": [
-      "ransomlook"
+      "ransomlook",
+      "ransomware-groups"
     ],
     "path": [
       "www.ransomlook.io"
     ],
     "subjectIds": [
-      "topic"
+      "topic",
+      "domain"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "An open-license second source next to ransomware.live, with JSON and RSS. The site says posts are claims, so the alert must say so too.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-ransomware",
+    "reason": "An open-license second source next to ransomware.live, with JSON and RSS. The site says posts are claims, so the alert must say so too. The adapter reads /api/recent: each public post of the last 7 days gives one report that says who claims the attack. The description, the magnet link and the screenshot are not kept.",
     "evidence": [
       "https://www.ransomlook.io/doc/",
       "https://www.ransomlook.io/about",
