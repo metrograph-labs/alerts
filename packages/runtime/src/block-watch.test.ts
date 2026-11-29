@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
-import { BLOCK_PHASES, BLOCK_RING, BLOCK_WATCH_LIMITS, blockBufferCells, blockReader, ringPhase, blockWatchSource, blockStep, blockWatchLine, phaseLabel, startBlockWatch, type BlockWatchState } from "./block-watch.ts";
+import { BLOCK_PHASES, BLOCK_WATCH_LIMITS, blockBufferCells, blockReader, phaseRecord, STEP_KEPT, STEP_RECORD, targetWrite, blockWatchSource, blockStep, blockWatchLine, phaseLabel, startBlockWatch, type BlockWatchState } from "./block-watch.ts";
 import { timedLogger } from "./output.ts";
 
 const T0 = Date.UTC(2026, 10, 24, 9, 15, 0, 0);
@@ -158,86 +158,123 @@ describe("the worker of the watch of long blocks (AL-119)", () => {
   });
 });
 
-describe("the ring of the phases of the blocks (AL-222)", () => {
-  /** This function gives a buffer with a heartbeat at `beat` and the code of a phase. */
-  const buffer = (beat: number, phase: number): BigInt64Array => {
-    const view = new BigInt64Array(new SharedArrayBuffer(blockBufferCells() * 8));
-    Atomics.store(view, 0, BigInt(beat));
-    Atomics.store(view, 1, BigInt(phase));
-    return view;
+describe("the record of the phases of the main thread (AL-222)", () => {
+  /** This function gives a record on a clock that the test moves. */
+  const fixture = () => {
+    let now = 1_000;
+    const record = phaseRecord(() => now);
+    return { record, step: (ms: number) => { now += ms; }, now: () => now };
   };
 
-  it("names the phase of a block of less than the first limit, after its end", () => {
-    const view = buffer(100_000, BLOCK_PHASES.indexOf("pass: observe step"));
-    let mono = 100_000;
-    const lines: string[] = [];
-    const read = blockReader({ view, write: (line) => lines.push(line), mono: () => mono, wall: () => T0 + mono });
-    for (const step of [1_000, 1_000, 1_000, 1_000]) {
-      mono += step;
-      read();
+  it("gives each time of a block to the innermost step, and other time to the phase of the runtime", () => {
+    const { record, step, now } = fixture();
+    record.phase("run after the good start");
+    const from = now();
+    step(500);
+    record.within("pass: view of the state", () => {
+      step(3_000);
+      record.within("pass: observe step", () => step(1_000));
+      step(500);
+    });
+    step(1_000);
+    expect(record.phasesOf(from, now())).toEqual([
+      { phase: "pass: view of the state", ms: 3_500 },
+      { phase: "run after the good start", ms: 1_500 },
+      { phase: "pass: observe step", ms: 1_000 },
+    ]);
+  });
+
+  it("names each block of a sequence of blocks with no gap (the fault of the ring of heartbeats)", () => {
+    const { record, step, now } = fixture();
+    record.phase("run after the good start");
+    const blocks: [number, number][] = [];
+    for (const phase of ["pass: view of the state", "pass: observe step"] as const) {
+      const from = now();
+      record.within(phase, () => step(3_000));
+      blocks.push([from, now()]);
     }
-    // The block of 4 s gives no line of the worker, but the ring holds its phase.
-    expect(lines).toEqual([]);
-    expect(ringPhase(view, 100_400)).toBe(BLOCK_PHASES.indexOf("pass: observe step"));
-    // The heartbeat comes back, and the phase goes back. The entry of the block stays.
+    const from = now();
+    step(2_500);
+    blocks.push([from, now()]);
+    expect(blocks.map(([start, stop]) => record.phasesOf(start, stop)[0]?.phase)).toEqual(["pass: view of the state", "pass: observe step", "run after the good start"]);
+  });
+
+  it("keeps no step of less than STEP_KEPT, the last STEP_RECORD steps, and a step that throws", () => {
+    const { record, step, now } = fixture();
+    record.phase("run after the good start");
+    const first = now();
+    record.within("pass: delivery step", () => step(STEP_KEPT - 1));
+    expect(record.phasesOf(first, now())).toEqual([{ phase: "run after the good start", ms: STEP_KEPT - 1 }]);
+    const thrown = now();
+    expect(() =>
+      record.within("pass: observe step", () => {
+        step(1_000);
+        throw new Error("a fault");
+      }),
+    ).toThrow("a fault");
+    expect(record.phasesOf(thrown, now())).toEqual([{ phase: "pass: observe step", ms: 1_000 }]);
+    for (let index = 0; index < STEP_RECORD; index += 1) record.within("pass: view of the state", () => step(STEP_KEPT));
+    // The step that threw left the record. Its time goes to the phase of the runtime.
+    expect(record.phasesOf(thrown, thrown + 1_000)).toEqual([{ phase: "run after the good start", ms: 1_000 }]);
+  });
+
+  it("names the phases of the start before the phase of the run, and none before the first phase", () => {
+    const { record, step, now } = fixture();
+    const from = now();
+    step(100);
+    record.phase("start: open and fold of the log");
+    step(2_000);
+    record.phase("run after the good start");
+    step(400);
+    expect(record.phasesOf(from, now())).toEqual([
+      { phase: "start: open and fold of the log", ms: 2_000 },
+      { phase: "run after the good start", ms: 400 },
+      { phase: "none", ms: 100 },
+    ]);
+  });
+
+  it("counts each read of the worker and each line that the worker did not write", () => {
+    const view = new BigInt64Array(new SharedArrayBuffer(blockBufferCells() * 8));
+    let mono = 1_000;
     Atomics.store(view, 0, BigInt(mono));
-    Atomics.store(view, 1, BigInt(BLOCK_PHASES.indexOf("run after the good start")));
-    mono += 1_000;
-    read();
-    expect(ringPhase(view, 100_400)).toBe(BLOCK_PHASES.indexOf("pass: observe step"));
-  });
-
-  it("keeps one entry for each block of a sequence of blocks, and gives no phase to a block with no entry", () => {
-    const view = buffer(10_000, 0);
-    let mono = 10_000;
-    const read = blockReader({ view, write: () => undefined, mono: () => mono, wall: () => T0 + mono });
-    const codes = [BLOCK_PHASES.indexOf("pass: fetch and fold of a source"), BLOCK_PHASES.indexOf("pass: view of the state"), BLOCK_PHASES.indexOf("pass: delivery step")];
-    const starts: number[] = [];
-    for (const code of codes) {
-      // A heartbeat, then a block of 3 s in the phase.
-      Atomics.store(view, 0, BigInt(mono));
-      Atomics.store(view, 1, BigInt(code));
-      starts.push(mono + 200);
-      for (let tick = 0; tick < 3; tick += 1) {
-        mono += 1_000;
-        read();
-      }
-    }
-    expect(starts.map((start) => ringPhase(view, start))).toEqual(codes);
-    expect(ringPhase(view, mono + 60_000)).toBeUndefined();
-  });
-
-  it("keeps the last entries of the ring", () => {
-    const view = buffer(10_000, 0);
-    let mono = 10_000;
-    const read = blockReader({ view, write: () => undefined, mono: () => mono, wall: () => T0 + mono });
-    const starts: number[] = [];
-    for (let block = 0; block < BLOCK_RING + 2; block += 1) {
-      Atomics.store(view, 0, BigInt(mono));
-      Atomics.store(view, 1, BigInt(block % BLOCK_PHASES.length));
-      starts.push(mono + 100);
-      mono += 2_000;
+    const fails = Object.assign(new Error("a full pipe"), { code: "EAGAIN" });
+    const write = targetWrite(2, () => {
+      throw fails;
+    });
+    const read = blockReader({ view, write, mono: () => mono, wall: () => T0 + mono, limits: [10_000, 20_000] });
+    for (let tick = 0; tick < 25; tick += 1) {
+      mono += 1_000;
       read();
     }
-    expect(ringPhase(view, starts[0] ?? 0)).toBeUndefined();
-    expect(ringPhase(view, starts[2] ?? 0)).toBe(2);
-    expect(ringPhase(view, starts.at(-1) ?? 0)).toBe((BLOCK_RING + 1) % BLOCK_PHASES.length);
+    expect(Atomics.load(view, 2)).toBe(25n);
+    expect(Atomics.load(view, 3)).toBe(2n);
+    expect(targetWrite(2, () => undefined)("a line")).toBe(true);
+    expect(targetWrite(2, () => {
+      throw new Error("a closed target");
+    })("a line")).toBe(false);
   });
 
   it("names the phase of a real block of the main thread after its end", { timeout: 20_000 }, async () => {
-    const dir = await mkdtemp(join(tmpdir(), "alerts-ring-"));
+    const dir = await mkdtemp(join(tmpdir(), "alerts-phases-"));
     const watch = startBlockWatch({ target: join(dir, "out.log"), beatEvery: 100, readEvery: 100 });
     try {
       await watch.ready;
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      watch.phase("run after the good start");
       const start = Number(process.hrtime.bigint() / 1_000_000n);
       watch.within("pass: view of the state", () => {
-        const end = Date.now() + 2_500;
+        const end = Date.now() + 1_500;
         while (Date.now() < end) {
           // A block of the main thread.
         }
       });
-      expect(watch.phaseOf(start)).toBe("pass: view of the state");
+      const [first] = watch.phasesOf(start, start + 1_500);
+      expect(first?.phase).toBe("pass: view of the state");
+      expect(first?.ms).toBeGreaterThan(1_300);
+      // The worker reads on its own thread in the block. A heartbeat after the block gives its counts.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const counts = watch.workerOf(start, start + 1_500);
+      expect(counts?.reads).toBeGreaterThanOrEqual(10);
+      expect(counts?.lost).toBe(0);
     } finally {
       await watch.stop();
       await rm(dir, { recursive: true, force: true });

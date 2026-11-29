@@ -104,8 +104,30 @@ export function blockEvent(block: LoopBlock, run: string): LoopEvent {
   return { ...envelope("loop", `loop:${run}:${String(block.at)}:${String(block.size)}`, block.at), ...blockCause(block), size: block.size };
 }
 
-/** This function gives the line of the output for a block. A known phase of the block goes at the end (AL-222). */
-export function blockLine(block: LoopBlock, phase?: string): string {
+/** The count of the other phases of a block that its line names. */
+export const BLOCK_LINE_PHASES = 3;
+
+/** The least time of a phase in a block that the line of the block names. */
+export const BLOCK_LINE_PHASE_LEAST = 100;
+
+/**
+ * This function gives the line of the output for a block. The phases of the block go at the end, the longest first (AL-222).
+ * The line names the longest phase, and at most `BLOCK_LINE_PHASES` other phases of `BLOCK_LINE_PHASE_LEAST` or more.
+ * The counts of the worker of the watch of long blocks go last. They show if the worker did its reads in a block of 10 s or
+ * more that has no line of the worker.
+ */
+export function blockLine(
+  block: LoopBlock,
+  phases: readonly { readonly phase: string; readonly ms: number }[] = [],
+  worker?: { readonly reads: number; readonly lost: number },
+): string {
   const cause = blockCauseText(block);
-  return `The event loop of the runtime was blocked for ${blockSizeText(block.size)} from ${new Date(block.at).toISOString()}.${cause === undefined ? "" : ` ${cause}`}${phase === undefined ? "" : ` The phase of the block was "${phase}".`}`;
+  const [first, ...others] = phases;
+  const named = others.filter((share) => share.ms >= BLOCK_LINE_PHASE_LEAST).slice(0, BLOCK_LINE_PHASES);
+  const phaseText =
+    first === undefined
+      ? ""
+      : ` The phase of the block was "${first.phase}" for ${blockSizeText(first.ms)}.${named.length === 0 ? "" : ` The other phases were ${named.map((share) => `"${share.phase}" for ${blockSizeText(share.ms)}`).join(", ")}.`}`;
+  const workerText = worker === undefined ? "" : ` The worker of the watch did ${String(worker.reads)} reads in the block, and it lost ${String(worker.lost)} lines.`;
+  return `The event loop of the runtime was blocked for ${blockSizeText(block.size)} from ${new Date(block.at).toISOString()}.${cause === undefined ? "" : ` ${cause}`}${phaseText}${workerText}`;
 }
