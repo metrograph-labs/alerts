@@ -15600,7 +15600,7 @@
     "classes": [
       "met.flood",
       "met.flood.river",
-      "infra.supply-chain.disruption"
+      "met.marine.low-water"
     ],
     "url": "https://api.water.noaa.gov/nwps/v1/gauges/MEMT1",
     "access": "api",
@@ -17400,7 +17400,7 @@
     "name": "PEGELONLINE (Germany, WSV)",
     "classes": [
       "met.flood.river",
-      "infra.supply-chain.disruption"
+      "met.marine.low-water"
     ],
     "dimensions": [
       "river-levels"

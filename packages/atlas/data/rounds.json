@@ -2889,16 +2889,16 @@
       "PortWatch publishes its data as layers on ArcGIS Online with no key. The licence of each item is a link to the IMF terms.",
       "The IMF terms forbid bulk download by automated technology without explicit permission, thus the three PortWatch records are later. The record imf-portwatch now names the chokepoint layer, not the page.",
       "The disruption layer of PortWatch holds only the red events of GDACS with the areas of the ports. It did not change after 2026-08-15.",
-      "The low water of a river stops the barges, as a drought stops the ships of a canal. Thus the round plans the gauges of the Rhine at Kaub and of the Mississippi for the class.",
-      "The two plans cover rivers only. The ports, the canals and the straits keep no live source.",
+      "The low water of a river stops the barges. The round plans the gauges of the Rhine at Kaub and of the Mississippi for the new class met.marine.low-water.",
+      "The gauges do not show a block at a port, canal or strait. Thus the disruption of supply chains keeps no live source.",
       "The advisories of the Panama Canal are PDF files, and the terms forbid a commercial copy without approval. The circulars of the Suez Canal are about tolls.",
       "The port status page of the US Coast Guard gave 403 to curl. The round did not try again. A FEMA copy of the layer gave Service not found.",
       "The ReliefWeb API needs an approved appname since 2025-11-01, and the round did not ask for one. The round found no feed of the Turkish straits."
     ],
     "studies": [],
     "measures": {
-      "classes": 216,
-      "gaps": 57,
+      "classes": 217,
+      "gaps": 58,
       "cover": {
         "adopted": 59,
         "paths": 59,
@@ -2914,7 +2914,7 @@
       "dimensions": 11,
       "families": 10,
       "members": 1757,
-      "cause": "Round 60 plans the gauges of the Rhine and the Mississippi for the disruption of supply chains, thus the gaps go from 58 to 57. With pegelonline as a plan, the river levels have 2 live sources, thus the dimensions go to 11."
+      "cause": "Round 60 adds the class met.marine.low-water with the gauges of the Rhine and the Mississippi, thus the classes go to 217. The disruption of supply chains keeps its gap, thus the gaps stay at 58. With pegelonline as a plan, the river levels have 2 live sources, thus the dimensions go to 11."
     }
   }
 ]
