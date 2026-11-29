@@ -352,7 +352,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       wall: () => wall.now(),
       onBlock: (block) => {
         // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
-        out.error(blockLine(block, blockWatch?.phaseOf(monoNow() - (wall.now() - block.at))));
+        const from = monoNow() - (wall.now() - block.at);
+        out.error(blockLine(block, blockWatch?.phasesOf(from, from + block.size), blockWatch?.workerOf(from, from + block.size)));
         instance.loop.wake();
       },
     });
