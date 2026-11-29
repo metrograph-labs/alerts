@@ -1,6 +1,6 @@
 /**
  * The bodies of the observations of one feed. Each halt of a single security gives one body with the texts of its item.
- * The items of one market-wide circuit breaker give one body together: the feed can list each security of the halt, and
+ * The items of one market-wide circuit breaker give one body together. The feed can list each security of the halt, but
  * one breaker is one event. The body of an item that does not change stays the same, so its observation id stays.
  */
 

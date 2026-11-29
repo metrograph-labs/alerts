@@ -1266,14 +1266,14 @@ export function instanceContextKey(options: SourceBuildOptions, clock: Clock, wa
  * The message names ids, fields and the names of secrets, and no value.
  *
  * - The sources are the NWS API, IPAWS, the USGS, EMSC, the two tsunami warning centers, the SWPC, GFZ (Kp and Hp30),
- *   Energy-Charts, CISA KEV, the CSAF, CERT and OSV feeds, and the trading halts of Nasdaq Trader. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
+ *   Energy-Charts, CISA KEV, the CSAF, CERT and OSV feeds. The trading halts of Nasdaq Trader are a source too. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
  *   copy (`nwwsSetup`). The events of GDELT are a source when a place shares its position with it (`readsGdelt`). FIRMS is a source when a fixed place has a position and the secrets have its key (`readsFirms`, `FIRMS_KEY`). BoM is a source when the secrets have its key (`BOM_SWS_KEY`), and so is EIA-930 (`EIA_KEY`). The outages and the traffic
  *   anomalies of Cloudflare Radar are sources when the secrets have its token (`CLOUDFLARE_RADAR_KEY`). Each status page that one of the
  *   persons can get is a source (`pagesFor`). The feed of Google Cloud, AWS or Azure is a source when one of the persons
  *   can get its reports (`watchReads`). The stack of the alert chain reads the pages and the feeds of its subjects too (`chainWatch`). Each transit feed of the copy of the catalog whose box meets a place is a source.
  * - Each source gets the codes of the places. It gets the position of a place only when the place shares it with that
- *   source. The USGS, EMSC, the centers, the SWPC, GFZ, BoM, Energy-Charts, EIA-930, CISA KEV, Nasdaq Trader, GDELT, Radar, Google Cloud, AWS, Azure
- *   and the status pages ask for no place. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
+ *   source. The USGS, EMSC, the centers, the SWPC, GFZ, BoM, Energy-Charts, EIA-930, CISA KEV, GDELT, Radar, Google Cloud, AWS, Azure
+ *   and the status pages ask for no place. Nasdaq Trader asks for no place too. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
  * - The channels are Pushover, and the Twilio call channel when the secrets have its keys. Each time of the delivery comes
  *   from a fact of the channels.
  * - A spend entry of a channel gives its cap and the watch of the balance of its account.

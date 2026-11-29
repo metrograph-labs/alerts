@@ -25,8 +25,13 @@ const halt = (meaning: string, codeClass: CodeClass = "security"): CodeFacts => 
 const resumes = (meaning: string, codeClass: CodeClass = "security"): CodeFacts => ({ meaning, class: codeClass, resumption: true });
 const breaker = (level: 0 | 1 | 2 | 3, meaning: string): CodeFacts => ({ meaning, class: "marketwide", resumption: false, level });
 
+/** A known code. */
+export type KnownCode =
+  | "T1" | "T2" | "T5" | "T6" | "T8" | "T12" | "H4" | "H9" | "H10" | "H11" | "O1" | "IPO1" | "M1" | "M2" | "LUDP" | "LUDS" | "M"
+  | "MWC1" | "MWC2" | "MWC3" | "MWC0" | "MWCQ" | "T3" | "T7" | "R4" | "R9" | "C3" | "C4" | "C9" | "C11" | "R1" | "R2" | "IPOQ" | "IPOE" | "D";
+
 /** Each known code with its facts. The words come from the page `CODES_PAGE`. */
-export const KNOWN_CODES = {
+export const KNOWN_CODES: Readonly<Record<KnownCode, CodeFacts>> = {
   T1: halt("Halt - News Pending"),
   T2: halt("Halt - News Released"),
   T5: halt("Single Stock Trading Pause in Effect"),
@@ -62,10 +67,7 @@ export const KNOWN_CODES = {
   IPOQ: resumes("IPO security released for quotation"),
   IPOE: resumes("IPO security - positioning window extension"),
   D: halt("Security deletion from NASDAQ / CQS"),
-} as const satisfies Readonly<Record<string, CodeFacts>>;
-
-/** A known code. */
-export type KnownCode = keyof typeof KNOWN_CODES;
+};
 
 /**
  * The reason code of one halt. A known code has its facts. An unknown code is `other`, with its text: the reader keeps
