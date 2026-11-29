@@ -1,0 +1,14 @@
+# @mark1russell7/alerts
+
+## 0.8.2
+
+### Patch Changes
+
+- 58488e8: The breadth of an indicator of a country (ISO 3166-1) includes each place with an ISO 3166-2 code of that country.
+- de9695b: The taxonomy has the kind `market.listing`: a new offer for sale passes the rules of the watch of a person.
+- f548145: `packMap` keeps the canonical text of each shape object that it read. A second pack of the same shapes thus makes no text again (AL-225).
+- 2a461ca: The new snapshot option `coverageGroups` puts the coverage gaps of one place and one grade in one line. The option is off by default (AL-241).
+- 850640b: The atlas has round 58: the insolvency of insurers and the rail message, with two new codes in the taxonomy.
+- 762a928: The core has check-ins (AL-68): a schedule rule, a ladder of reminders and a state machine, off by default, with the consent of each contact.
+- 9cf1555: The result of `parseConfig` has the field `checkIns`: the address of each contact of each check-in (AL-68). The runtime sends the messages of the check-ins to these addresses.
+- 7e09b23: The core exports `longestPrefixOf(kinds, kind, pick)`, which gives the value of the longest prefix of a kind that has a value, with its key.
