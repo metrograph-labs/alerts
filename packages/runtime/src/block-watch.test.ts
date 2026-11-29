@@ -64,7 +64,9 @@ describe("the decision of the watch of long blocks (AL-119)", () => {
     const lines: string[] = [];
     Atomics.store(view, 0, 5_000n);
     Atomics.store(view, 1, 4n);
-    const read = blockReader({ view, write: (line) => lines.push(line), mono: () => mono, wall: () => T0 + mono, limits: [10_000, 20_000] });
+    const read = blockReader({ view, write: (line) => {
+        lines.push(line);
+      }, mono: () => mono, wall: () => T0 + mono, limits: [10_000, 20_000] });
     for (const step of [1_000, 9_000, 5_000, 5_000, 5_000]) {
       mono += step;
       read();

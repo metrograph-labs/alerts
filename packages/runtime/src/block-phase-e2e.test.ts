@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { monoNow, startBlockWatch } from "./block-watch.ts";
-import { LOOP_BLOCK_LIMIT, startLoopWatch, type LoopBlock } from "./loop-watch.ts";
+import { LOOP_BLOCK_LIMIT, type LoopBlock } from "@mark1russell7/alerts";
+import { startLoopWatch } from "./loop-watch.ts";
 
 /** This function holds the main thread for `ms` milliseconds. */
 const hold = (ms: number): void => {
