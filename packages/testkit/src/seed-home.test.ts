@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONFIG_FILE, openMeasuredRuntime, RUNTIME_METRICS } from "@mark1russell7/alerts-runtime";
+import { CONFIG_FILE, openMeasuredRuntime, openRuntimeLog, RUNTIME_METRICS } from "@mark1russell7/alerts-runtime";
 import { wallClock } from "@mark1russell7/algebra/clock";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -111,6 +111,49 @@ describe("seedHome with levels", { timeout: 30_000 }, () => {
     } finally {
       await measured.close();
     }
+  });
+});
+
+// CAP-111: a home with an old snapshot. The start reads the snapshot and folds the tail after it, as the cloud copy after a stop (AL-222).
+describe("seedHome with a tail", { timeout: 60_000 }, () => {
+  const TAIL = 200;
+
+  it("gives a log with the events of the seed and one started event, and a start that folds only the tail after the snapshot", async () => {
+    const home = join(dir, "tail");
+    const tailed = await seedHome(home, { log: 300_000, seed: "al-126", files: FILES, levels: { ...LEVELS, tail: TAIL } });
+    expect(tailed.events).toBe(leveled.events + 1);
+    expect(readSeedRecord(home)).toMatchObject({ events: leveled.events + 1, levels: { ...DEFAULT_LEVELS, ...LEVELS, tail: TAIL } });
+    const ids = (path: string): string[] => {
+      const log = openRuntimeLog(path);
+      try {
+        return [...log.read()].map((event) => event.id);
+      } finally {
+        log.close();
+      }
+    };
+    // The log of the tail is the log of the same levels with no tail, and one started event before the last TAIL events.
+    // The start of the levels home in a test before this one appended its events. The seed wrote the first ones.
+    const full = ids(join(dir, "levels", "runtime.sqlite")).slice(0, leveled.events);
+    const log = ids(join(home, "runtime.sqlite"));
+    expect(log.slice(0, full.length - TAIL)).toEqual(full.slice(0, full.length - TAIL));
+    expect(log[full.length - TAIL]).toMatch(/^started:/u);
+    expect(log.slice(full.length - TAIL + 1)).toEqual(full.slice(full.length - TAIL));
+    const record = readSeedRecord(home);
+    const measured = await openMeasuredRuntime(home, { wall: wallClock({ start: record.end }), startSnapshot: true, transitLimit: record.levels.feeds });
+    try {
+      expect(measured.instance.runtime.start.snapshot?.seq).toBe(full.length - TAIL + 1);
+      expect(measured.instance.runtime.start.events).toBe(TAIL);
+      // The state of the snapshot and the tail gives the routes of the full fold.
+      const hazards = (measured.first.delivery?.routes ?? []).filter((route) => !route.incident.kind.code.startsWith("system."));
+      expect(hazards).toHaveLength(LEVELS.persons * LEVELS.incidents);
+    } finally {
+      await measured.close();
+    }
+  });
+
+  it("refuses a tail that is not fewer than the events of the log", async () => {
+    await expect(seedHome(join(dir, "tail-long"), { log: 300_000, seed: "al-126", files: FILES, levels: { tail: 10_000_000 } })).rejects.toThrow(/not fewer than the/u);
+    await expect(seedHome(join(dir, "tail-part"), { log: 300_000, seed: "al-126", files: FILES, levels: { tail: 1.5 } })).rejects.toThrow(/The level tail/u);
   });
 });
 

@@ -8,15 +8,19 @@
  * AL-126: the levels of the configuration (`SeedLevels`) set the size of the home. They are the persons of the configuration,
  * the transit feeds near its place and the open incidents at its place. The seed record keeps them, thus the lab run reads
  * the levels from the home, not from its command line.
+ *
+ * CAP-111: the level `tail` gives the home an old snapshot of the start, before the last `tail` events of the log. Thus the
+ * start reads the snapshot and folds the `tail` events after it, as a live start after a long stop does.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { CONFIG_FORMAT, type AlertConfig, type Area, type ChainConfig, type ChannelId, type EscalationPolicy, type Instant, type PersonId, type PlaceConfig, type PlaceId, type Position, type SourceId } from "@mark1russell7/alerts";
-import { CONFIG_FILE } from "@mark1russell7/alerts-runtime";
+import { CONFIG_FILE, foldMeasuredHome, openRuntimeLog, START_SNAPSHOTS_FOLDER, type RuntimeEvent } from "@mark1russell7/alerts-runtime";
+import { wallClock } from "@mark1russell7/algebra/clock";
 import { isRecord } from "@mark1russell7/optional/read";
 import { LIVE_FILES } from "./seed-files.ts";
-import { seedStore, type SeedStoreResult } from "./seed-store.ts";
+import { seedStore, type SeedStoreOptions, type SeedStoreResult } from "./seed-store.ts";
 
 const MINUTE = 60_000;
 const pushover = "pushover" as ChannelId;
@@ -161,10 +165,15 @@ export interface SeedLevels {
   readonly score: number;
   /** The configuration has the stack of the alert chain: 0 or 1 (AL-160). */
   readonly chain: number;
+  /**
+   * The events of the log after the snapshot of the start (CAP-111). With 0, the home has no snapshot, and the start folds the
+   * whole log. With more, the start reads the snapshot and folds these events. The count is fewer than the events of the log.
+   */
+  readonly tail: number;
 }
 
 /** The levels of a home with no option `levels`: one person, no feed near the place, no open incident and no added part. */
-export const DEFAULT_LEVELS: SeedLevels = { feeds: 0, persons: 1, incidents: 0, gdelt: 0, score: 0, chain: 0 };
+export const DEFAULT_LEVELS: SeedLevels = { feeds: 0, persons: 1, incidents: 0, gdelt: 0, score: 0, chain: 0, tail: 0 };
 
 /** The options of `seedHome`. */
 export interface SeedHomeOptions {
@@ -202,7 +211,11 @@ export interface SeedRecord {
  * This function writes the home folder of a measure: the log of `seedStore` at the size `log`, the cache files and
  * the configuration of `measureConfig`. Give a new folder or an empty folder. The same seed, sizes and levels give the same home.
  *
+ * With the level `tail`, the function also writes an old snapshot of the start. The start reads it and folds the last `tail`
+ * events of the log (`seedSnapshot`). The log then has one more event: the `started` event of the fold of the snapshot.
+ *
  * @throws RangeError when a level is not a whole number, when the persons are fewer than 1, or when a part level does not fit.
+ * It also throws when the tail is not fewer than the events of the log.
  */
 export async function seedHome(dir: string, options: SeedHomeOptions): Promise<SeedStoreResult> {
   const files = options.files ?? LIVE_FILES;
@@ -210,20 +223,79 @@ export async function seedHome(dir: string, options: SeedHomeOptions): Promise<S
   for (const name of ["gdelt", "chain"] as const) if (levels[name] > 1) throw new RangeError(`The level ${name} is ${String(levels[name])}, not 0 or 1.`);
   if (levels.score > levels.persons) throw new RangeError(`The level score is ${String(levels.score)}, more than the persons.`);
   const config = measureConfig(levels.persons, { gdelt: levels.gdelt, score: levels.score, chain: levels.chain, ...(options.scoreRisk === undefined ? {} : { scoreRisk: options.scoreRisk }) });
+  if (!Number.isInteger(levels.tail) || levels.tail < 0) throw new RangeError(`The level tail is ${String(levels.tail)}, not a whole number, 0 or more.`);
   await mkdir(dir, { recursive: true });
-  const seeded = await seedStore(dir, {
+  const store = {
     log: options.log,
     seed: options.seed,
-    shapes: files.shapes,
-    transit: files.transit,
     near: { at: point, feeds: levels.feeds },
     open: { incidents: levels.incidents, areas: MEASURE_AREAS },
     ...(options.observe === undefined ? {} : { observe: options.observe }),
-  });
+  };
+  const seeded = await seedStore(dir, { ...store, shapes: files.shapes, transit: files.transit });
+  if (levels.tail >= seeded.events) throw new RangeError(`The level tail is ${String(levels.tail)}, not fewer than the ${String(seeded.events)} events of the log.`);
   writeFileSync(join(dir, CONFIG_FILE), JSON.stringify(config));
-  const record: SeedRecord = { seed: options.seed, log: options.log, bytes: seeded.bytes, events: seeded.events, end: seeded.end, levels };
+  const events = levels.tail > 0 ? await seedSnapshot(dir, store, seeded.events - levels.tail, levels.feeds) : seeded.events;
+  const record: SeedRecord = { seed: options.seed, log: options.log, bytes: seeded.bytes, events, end: seeded.end, levels };
   writeFileSync(join(dir, SEED_RECORD_FILE), `${JSON.stringify(record)}\n`);
-  return seeded;
+  return { ...seeded, events };
+}
+
+/** The file of the log of the runtime in a home folder. */
+const LOG_FILE = "runtime.sqlite";
+/** The count of the events of the tail in one append. */
+const TAIL_BATCH = 5_000;
+
+/**
+ * This function gives the home `dir` an old snapshot of the start, before the last events of its log (CAP-111). It seeds the
+ * first `cutAt` events of the log in a new folder next to `dir`, with the other files of `dir`. Then it opens that cut and
+ * writes its snapshot, as the mode `fold` does. The open appends its `started` event, thus the mark of the snapshot is that
+ * event. Then the function appends the events of the log of `dir` after `cutAt`, and the log of the cut replaces the log of
+ * `dir`. Thus the log has the events of the seed and one `started` event, as a live log after a stop. The key of the snapshot
+ * has the first event and the configuration, thus it fits the log. The function gives the count of the events of the new log.
+ */
+async function seedSnapshot(dir: string, store: SeedStoreOptions, cutAt: number, feeds: number): Promise<number> {
+  const home = resolve(dir);
+  const cut = await mkdtemp(join(dirname(home), `${basename(home)}-cut-`));
+  try {
+    const head = await seedStore(cut, { ...store, events: cutAt });
+    // The cut gets the cache files and the configuration of the home. Thus the fold reads the same files as the start of the home.
+    for (const name of readdirSync(home)) {
+      if (name.startsWith(LOG_FILE) || name === SEED_RECORD_FILE || !statSync(join(home, name)).isFile()) continue;
+      copyFileSync(join(home, name), join(cut, name));
+    }
+    await foldMeasuredHome(cut, { wall: wallClock({ start: head.end, unref: true }), transitLimit: feeds });
+    const from = openRuntimeLog(join(home, LOG_FILE));
+    const to = openRuntimeLog(join(cut, LOG_FILE));
+    let events: number;
+    try {
+      let batch: RuntimeEvent[] = [];
+      const append = (): void => {
+        let accepted = 0;
+        to.appendAll(batch, () => {
+          accepted += 1;
+        });
+        if (accepted !== batch.length) throw new Error(`The cut of the log has an event of its tail, in the ${String(batch.length)} events after ${String(to.head() - accepted)}.`);
+        batch = [];
+      };
+      for (const event of from.read(undefined, cutAt)) {
+        batch.push(event);
+        if (batch.length === TAIL_BATCH) append();
+      }
+      append();
+      events = to.count();
+    } finally {
+      from.close();
+      to.close();
+    }
+    for (const name of readdirSync(home)) if (name.startsWith(LOG_FILE)) await rm(join(home, name), { force: true });
+    for (const name of readdirSync(cut)) if (name.startsWith(LOG_FILE)) await rename(join(cut, name), join(home, name));
+    await rm(join(home, START_SNAPSHOTS_FOLDER), { recursive: true, force: true });
+    await rename(join(cut, START_SNAPSHOTS_FOLDER), join(home, START_SNAPSHOTS_FOLDER));
+    return events;
+  } finally {
+    await rm(cut, { recursive: true, force: true });
+  }
 }
 
 /** The last line of the seed script: the event, the seed record and the bytes of each store variable. */
@@ -253,11 +325,12 @@ export function readSeedRecord(dir: string): SeedRecord {
   }
   if (!isRecord(levels)) throw new Error(`The file ${SEED_RECORD_FILE} has no levels.`);
   // A record from before AL-160 has no part levels. Each one is 0 then.
-  const { feeds, persons, incidents, gdelt = 0, score = 0, chain = 0 } = levels;
-  for (const [name, amount] of Object.entries({ feeds, persons, incidents, gdelt, score, chain })) {
+  // A record from before CAP-111 has no tail. It is 0 then.
+  const { feeds, persons, incidents, gdelt = 0, score = 0, chain = 0, tail = 0 } = levels;
+  for (const [name, amount] of Object.entries({ feeds, persons, incidents, gdelt, score, chain, tail })) {
     if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0) {
       throw new Error(`The level ${name} of the file ${SEED_RECORD_FILE} is not a whole number, 0 or more.`);
     }
   }
-  return { seed, log: log as number, bytes: bytes as number, events: events as number, end: end as Instant, levels: { feeds: feeds as number, persons: persons as number, incidents: incidents as number, gdelt: gdelt as number, score: score as number, chain: chain as number } };
+  return { seed, log: log as number, bytes: bytes as number, events: events as number, end: end as Instant, levels: { feeds: feeds as number, persons: persons as number, incidents: incidents as number, gdelt: gdelt as number, score: score as number, chain: chain as number, tail: tail as number } };
 }
