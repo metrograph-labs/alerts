@@ -2148,7 +2148,7 @@ The next steps are these:
 
 A person taps one check-in on a schedule. When the person does not check in, the system reminds the person, and then tells the contacts that the person chose (AL-68). The module `checkin.ts` of the core gives the check-ins as data and as pure functions. The functions read no clock and no channel.
 
-The design is not live. A check-in has `live: false` by default, and then the runtime sends nothing for it. The runtime runs check-ins only when the configuration has the entry `checkIns` (the part "The runtime"). The person approves this design, and each contact agrees, before a live use.
+The design is not live. A check-in has `live: false` by default, and then the runtime sends nothing for it. The runtime runs check-ins only when the configuration has the entry `checkIns` (the part "The runtime"). The person approved the defaults and the duress check-in on 2026-11-29. Each contact agrees before a live use.
 
 #### The data
 
@@ -2246,7 +2246,7 @@ The duress check-in is optional data. The person enters the duress code in place
 
 A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the reminder channels of a check-in with no drill of the person. A view shows the gaps. A gap is not a problem of the load.
 
-The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-runtime-2: a test check-in that the person misses on purpose, with a test contact who agreed.
+The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-drill: a test check-in that the person misses on purpose, with a test contact who agreed.
 
 #### The runtime
 
@@ -2305,9 +2305,8 @@ The tests of `checkins.test.ts` of the runtime also cover two copies that share 
 
 #### The next steps
 
-- The person approves the defaults: the intervals, the cancel window, the resume time, the messages and the duress check-in.
-- AL-68-runtime-2: a drill of the full check-in path on the live channels, and the drill gaps of each check-in in the view.
-- AL-68-runtime-3: a broken exchange between the copies is a hold for the message of a miss on the copy of rank 1. The person decides this rule, because a hold can delay a true miss.
+- AL-68-drill: a drill of the full check-in path on the live channels, and the drill gaps of each check-in in the view. It waits for the contacts, who agree first.
+- AL-68-runtime-3, decided on 2026-11-29: with a broken exchange, the copy of rank 1 sends the message of a miss after its rank wait. A false miss is the less bad failure, because a hold can delay a true miss.
   The check-in page and the shared taps are done. The drill is the open rest of the item.
 
 ## People and places
