@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
   # The nightly run measures main with the tail gate only (CAP-111). The start gate runs on each pull request.
   schedule:
-    - cron: "17 7 * * *"
+    - cron: "35 7 * * *"
 
 permissions:
   contents: read
