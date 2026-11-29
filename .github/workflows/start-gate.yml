@@ -47,13 +47,13 @@ jobs:
   start-gate:
     needs: changes
     if: needs.changes.outputs.match == 'true'
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@92b3660d66a7bba4524fb3bd6d493c1ca9a9adec
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@44bf47fdff59acc19006295af0c826ec937cf9e2
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A dispatch has no base: the empty value keeps the commit of the plan.
       base: ${{ github.event.pull_request.base.sha || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 92b3660d66a7bba4524fb3bd6d493c1ca9a9adec
+      capacity: 44bf47fdff59acc19006295af0c826ec937cf9e2
 
   summary:
     name: Start gate OK
