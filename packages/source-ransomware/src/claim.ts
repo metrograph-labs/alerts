@@ -6,7 +6,8 @@
  * The package does not keep the text, the magnet link or the screenshot of a post. Such a text can hold personal data.
  */
 
-import { foldName, type CorrelationKey } from "@mark1russell7/alerts";
+import type { CorrelationKey } from "@mark1russell7/alerts";
+import { matchKey } from "@mark1russell7/text/search";
 
 /** The system of the correlation key of a claim: the group and the name of the victim, in a folded form. */
 export const CLAIM_SYSTEM = "ransomware-claim";
@@ -60,19 +61,15 @@ export function cleanName(text: string): string {
 }
 
 /**
- * This function gives the folded form of the name of a group: NFKC, lower case, and only letters and digits. The two
- * sources write some names in two forms, for example `inc ransom` and `incransom`.
- */
-export function foldGroup(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-}
-
-/**
  * This function gives the correlation key of a claim. Two sources that report one claim give the same key, thus the merge
  * puts their reports in one incident. A name that folds to an empty text gives no key.
+ *
+ * - The group is its `matchKey` with no separator. The two sources write some names in two forms, for example `inc ransom`
+ *   and `incransom`.
+ * - The victim is its `matchKey`, with one space between its words.
  */
 export function claimCorrelation(group: string, victim: string): CorrelationKey | undefined {
-  const folded = { group: foldGroup(group), victim: foldName(victim) };
+  const folded = { group: matchKey(group, ""), victim: matchKey(victim) };
   return folded.group === "" || folded.victim === "" ? undefined : { system: CLAIM_SYSTEM, id: `${folded.group}/${folded.victim}` };
 }
 

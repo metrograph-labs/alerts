@@ -5,8 +5,9 @@
  * The package keeps only the name of the organization, the dates, the count of residents, the cause and the industry.
  */
 
-import { foldName, type CorrelationKey } from "@mark1russell7/alerts";
+import type { CorrelationKey } from "@mark1russell7/alerts";
 import { truncate } from "@mark1russell7/text/length";
+import { matchKey } from "@mark1russell7/text/search";
 
 /** One day, in milliseconds. */
 export const DAY_MS = 86_400_000;
@@ -90,11 +91,11 @@ export function dayOf(date: string): number {
 const LEGAL_FORMS = /(?: (?:inc|incorporated|corp|corporation|co|company|ltd|limited|llc|l l c|llp|l l p|lp|l p|plc|pllc|pc|p c|pa|p a|na|n a))+$/;
 
 /**
- * This function gives the key of the name of an organization: the `foldName` of the core, with no legal form at its
+ * This function gives the key of the name of an organization: its `matchKey`, with no legal form at its
  * end. A name that is only a legal form keeps it. A name with no letter and no digit gives an empty text.
  */
 export function organizationKey(name: string): string {
-  const folded = foldName(name);
+  const folded = matchKey(name);
   const bare = folded.replace(LEGAL_FORMS, "");
   return bare === "" ? folded : bare;
 }

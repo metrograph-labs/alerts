@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PersonId, ReportId, SourceId } from "./contracts.ts";
-import { CAP_MESSAGE_SYSTEM, capMessageKey, foldName, ID_SCHEME, messageKey, observationId, reportId } from "./ids.ts";
+import { CAP_MESSAGE_SYSTEM, capMessageKey, ID_SCHEME, messageKey, observationId, reportId } from "./ids.ts";
 
 const source = "nws-api" as SourceId;
 const hex = /^[0-9a-f]{64}$/;
@@ -150,25 +150,5 @@ describe("capMessageKey", () => {
   it("gives no key with an empty sender or identifier", () => {
     expect(capMessageKey({ ...cap, sender: " " })).toBeUndefined();
     expect(capMessageKey({ ...cap, identifier: "" })).toBeUndefined();
-  });
-});
-
-describe("foldName", () => {
-  it("gives one form to the two forms of one name", () => {
-    expect(foldName("Contoso, Inc.")).toBe("contoso inc");
-    expect(foldName("  CONTOSO   INC ")).toBe("contoso inc");
-    expect(foldName("ＡＢＣ  Co.")).toBe("abc co");
-    expect(foldName("Straße Werke")).toBe(foldName("STRASSE WERKE"));
-    expect(foldName("Fabrikam-Dental/Group")).toBe("fabrikam dental group");
-  });
-
-  it("keeps the letters of each script and the digits", () => {
-    expect(foldName("Café 24")).toBe("café 24");
-    expect(foldName("東京 Co")).toBe("東京 co");
-  });
-
-  it("gives an empty text for a name with no letter and no digit", () => {
-    expect(foldName("...")).toBe("");
-    expect(foldName("")).toBe("");
   });
 });

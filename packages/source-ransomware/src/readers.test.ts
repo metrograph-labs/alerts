@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { foldName } from "@mark1russell7/alerts";
 
-import { claimCorrelation, cleanName, domainOf, foldGroup, isClaimBody, MAX_NAME } from "./claim.ts";
+import { claimCorrelation, cleanName, domainOf, isClaimBody, MAX_NAME } from "./claim.ts";
 import { readPubDate, readRansomfeed } from "./ransomfeed.ts";
 import { readDiscovered, readRansomLook } from "./ransomlook.ts";
 
@@ -97,8 +96,7 @@ describe("the claim", () => {
     expect(claimCorrelation("the gentlemen", "Litware  Clinic")).toEqual({ system: "ransomware-claim", id: "thegentlemen/litware clinic" });
     expect(claimCorrelation("qilin", "Tailspin Furniture")).not.toEqual(claimCorrelation("akira", "Tailspin Furniture"));
     expect(claimCorrelation("qilin", "...")).toBeUndefined();
-    expect(foldGroup("LockBit 5.0")).toBe("lockbit50");
-    expect(foldName("ＡＢＣ  Co.")).toBe("abc co");
+    expect(claimCorrelation("LockBit 5.0", "ＡＢＣ  Co.")?.id).toBe("lockbit50/abc co");
   });
 
   it("gives the domain of a website or a name, and no onion address", () => {

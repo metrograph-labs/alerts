@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { foldName } from "@mark1russell7/alerts";
+import { matchKey } from "@mark1russell7/text/search";
 
 import { readBreachDates, readCalifornia, readUsDate } from "./california.ts";
 import { cleanText, isNoticeBody, isoDate, MAX_NAME, NOTICE_SYSTEM, noticeCorrelation, organizationKey } from "./notice.ts";
@@ -129,7 +129,7 @@ describe("the correlation keys", () => {
     expect(organizationKey("Incorporated")).toBe("incorporated");
     expect(organizationKey("Inc. Media Group")).toBe("inc media group");
     expect(organizationKey("...")).toBe("");
-    expect(organizationKey("Contoso Pharmacy")).toBe(foldName("Contoso Pharmacy"));
+    expect(organizationKey("Contoso Pharmacy")).toBe(matchKey("Contoso Pharmacy"));
   });
 
   it("gives a shared key to the notices of one breach to two states", () => {

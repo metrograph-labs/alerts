@@ -771,7 +771,6 @@ fetchRecordSchema: build/index.d.ts#fetchRecordSchema
 fitsWhy: build/index.d.ts#fitsWhy
 fixAge: build/index.d.ts#fixAge
 fixProblems: build/index.d.ts#fixProblems
-foldName: build/index.d.ts#foldName
 foreignIncidents: build/index.d.ts#foreignIncidents
 gapGrade: build/index.d.ts#gapGrade
 graphLabels: build/index.d.ts#graphLabels
@@ -5519,9 +5518,6 @@ export declare function fixAge(fix: PositionFix, now: Instant): number;
 
 ### build/index.d.ts#fixProblems
 export declare function fixProblems(fix: PositionFix): string[];
-
-### build/index.d.ts#foldName
-export declare function foldName(text: string): string;
 
 ### build/index.d.ts#foreignIncidents
 export declare function foreignIncidents(reports: readonly {

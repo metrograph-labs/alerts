@@ -4,8 +4,8 @@
  * breach and the reported date. Each date has the form `MM/DD/YYYY`. A row can give several dates of the breach, or none.
  */
 
-import { foldName } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
+import { matchKey } from "@mark1russell7/text/search";
 import { parseCsv } from "@procedures/json/csv";
 
 import { cleanText, isoDate, type AnswerRead, type NoticeBody } from "./notice.ts";
@@ -60,7 +60,7 @@ function noticeOf(row: readonly string[], columns: Columns): NoticeBody | undefi
   const organization = cleanText(row[columns.organization] ?? "");
   const reported = readUsDate(row[columns.reported] ?? "");
   const breach = readBreachDates(row[columns.breach] ?? "");
-  const folded = foldName(organization);
+  const folded = matchKey(organization);
   if (folded === "" || reported === undefined) return undefined;
   const key = `${reported}/${folded}/${(breach ?? []).join(",")}`;
   return { key, organization, reported, ...(breach === undefined ? {} : { breach }) };
