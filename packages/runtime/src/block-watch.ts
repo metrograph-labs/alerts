@@ -31,11 +31,26 @@ export const BLOCK_READ_EVERY: Duration = 1_000;
  */
 export const BLOCK_WORKER_LIMITS = { maxYoungGenerationSizeMb: 1, maxOldGenerationSizeMb: 16 } as const;
 
+/**
+ * The steps of a pass and of the exchange that `within()` names (AL-222). Each step is synchronous work. A block line of the
+ * run thus names the step that holds the loop. A new step goes at the end, thus the code of each phase stays.
+ */
+export const PASS_PHASES = ["pass: fetch and fold of a source", "pass: view of the state", "pass: observe step", "pass: delivery step", "exchange: take of a page"] as const;
+
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */
-export const BLOCK_PHASES = ["none", "start: files", "start: open and fold of the log", "start: service and first pass", "run after the good start", "fold: write of the snapshot"] as const;
+export const BLOCK_PHASES: readonly ["none", "start: files", "start: open and fold of the log", "start: service and first pass", "run after the good start", "fold: write of the snapshot", ...typeof PASS_PHASES] = ["none", "start: files", "start: open and fold of the log", "start: service and first pass", "run after the good start", "fold: write of the snapshot", ...PASS_PHASES];
 
 /** A phase of the runtime in the shared buffer. */
 export type BlockPhase = (typeof BLOCK_PHASES)[number];
+
+/** A step of a pass or of the exchange. */
+export type PassPhase = (typeof PASS_PHASES)[number];
+
+/**
+ * This function names the phase of one step of synchronous work. It gets the phase and the work, and it gives the result of
+ * the work. The phase before the step comes back at the end of the step, also when the work throws.
+ */
+export type PhaseScope = <T>(phase: PassPhase, work: () => T) => T;
 
 /** The index of the heartbeat in the shared buffer. */
 const BEAT = 0;
@@ -190,6 +205,8 @@ export interface BlockWatchOptions {
 export interface BlockWatch {
   /** This function sets the phase of the runtime in the shared buffer. */
   phase(phase: BlockPhase): void;
+  /** This function names the phase of one step of synchronous work, and then puts back the phase before the step (AL-222). */
+  readonly within: PhaseScope;
   /** This promise resolves when the worker reads the buffer on its timer. */
   readonly ready: Promise<void>;
   /** This function stops the heartbeat and the worker. A second call does nothing. */
@@ -233,6 +250,15 @@ export function startBlockWatch(options: BlockWatchOptions): BlockWatch {
   return {
     phase: (phase) => {
       Atomics.store(view, PHASE, BigInt(BLOCK_PHASES.indexOf(phase)));
+    },
+    within: (phase, work) => {
+      const before = Atomics.load(view, PHASE);
+      Atomics.store(view, PHASE, BigInt(BLOCK_PHASES.indexOf(phase)));
+      try {
+        return work();
+      } finally {
+        Atomics.store(view, PHASE, before);
+      }
     },
     ready,
     stop,
