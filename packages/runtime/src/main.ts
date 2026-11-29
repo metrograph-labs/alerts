@@ -83,7 +83,7 @@ import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
-import { startBlockWatch, type BlockWatch } from "./block-watch.ts";
+import { monoNow, startBlockWatch, type BlockWatch } from "./block-watch.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
@@ -347,7 +347,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       mono: () => performance.now(),
       wall: () => wall.now(),
       onBlock: (block) => {
-        out.error(blockLine(block));
+        // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
+        out.error(blockLine(block, blockWatch?.phaseOf(monoNow() - (wall.now() - block.at))));
         instance.loop.wake();
       },
     });
@@ -477,6 +478,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     // The worker of the outage call deploys its Functions 10 minutes after the good start, then once in each day. A failed deploy goes again after a backoff.
     onOutageLog: (line) => out.log(line),
     loopBlocks: () => loopWatch?.blocks() ?? [],
+    // The block line of a step of a pass names the step (AL-222). With no watch, the step runs with no name.
+    phase: (phase, work) => (blockWatch === undefined ? work() : blockWatch.within(phase, work)),
     logIntegrity: () => logCheck.failed(),
     onOutageError: (error, failures) => out.error(`A deploy of the outage call failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
   });
