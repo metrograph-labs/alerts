@@ -2307,6 +2307,7 @@ The tests of `checkins.test.ts` of the runtime also cover two copies that share 
 
 - The person approves the defaults: the intervals, the cancel window, the resume time, the messages and the duress check-in.
 - AL-68-runtime-2: a drill of the full check-in path on the live channels, and the drill gaps of each check-in in the view.
+- AL-68-runtime-3: a broken exchange between the copies is a hold for the message of a miss on the copy of rank 1. The person decides this rule, because a hold can delay a true miss.
   The check-in page and the shared taps are done. The drill is the open rest of the item.
 
 ## People and places
