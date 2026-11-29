@@ -33,7 +33,7 @@ import { SNAPSHOT_MISSES, snapshotStep } from "./snapshot.ts";
 import { contextKey, FOLD_VERSION, readSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
 import { retention, type RetentionOptions } from "./retention.ts";
 import type { ReadWatch } from "./schedule.ts";
-import { seriesReads } from "./series-reads.ts";
+import { SERIES_READ_BUDGET, seriesReads } from "./series-reads.ts";
 import { unitHistory } from "./unit-history.ts";
 import { fold, foldScratch, rebuild, recordBatch, recordScratch, type ExchangeCursor, type RecordScratch, type RuntimeState } from "./state.ts";
 import { earliest, nextFetch, systemEvent, systemView, type SystemView, type ViewConfig } from "./view.ts";
@@ -570,7 +570,10 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     }
   };
   // The reads of the indicator series between the passes. A pass reads from the store only the changed series.
-  const indicatorReads = store === undefined ? undefined : seriesReads({ store, sources: config.sources });
+  // A budget for each pass spreads the first read after a start over the passes (AL-222).
+  const indicatorReads = store === undefined ? undefined : seriesReads({ store, sources: config.sources, budget: SERIES_READ_BUDGET });
+  // The first complete list of the series reads. Before it, a pass gives no breadth. After it, a series that waits keeps its last read.
+  let seriesListed = false;
   // The history of the signal units (AL-24): one read of each unit in each hour, in the store of the readings.
   const unitReads = store === undefined ? undefined : unitHistory(store);
   const zones = options.zones ?? [];
@@ -805,7 +808,9 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // outside the named steps. Each section has a name, thus the block line names the section that holds the loop.
       const { breadth, surprise } = within("pass: indicator reads", () => {
         const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
-        const breadth = signals === undefined ? undefined : indicatorBreadth(signals, places, zones);
+        if (signals !== undefined && indicatorReads?.pending() === 0) seriesListed = true;
+        // A list before the first complete list gives no breadth. Thus the pass writes no part of the series as the units of an hour.
+        const breadth = signals === undefined || !seriesListed ? undefined : indicatorBreadth(signals, places, zones);
         // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
         // A fault of the store gives no surprise or no write, and the pass continues.
         const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicatorSurprise(breadth, unitReads.histories(bucketOf(at)), MIN_READS, unitReads.pairs(bucketOf(at))));
@@ -883,7 +888,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         // run. A fetch that runs to its limit of one interval also ends at its next fetch. Such work is due, not a fault:
         // its wake is the first instant after the pass.
         const nextWork = earliest([...config.sources.map((descriptor) => nextFetch(state, descriptor)), ...scheduled.map((watch) => watch.nextReadAt()), channels?.wakeAt()]);
-        const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, checked?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged ? at + 1 : undefined]);
+        const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, checked?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged || (indicatorReads?.pending() ?? 0) > 0 ? at + 1 : undefined]);
         return { wakeAt, modes: modeStatus(state, observed.verdicts) };
       });
       const pass: Pass = {
