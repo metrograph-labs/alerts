@@ -2099,7 +2099,7 @@
     "id": "usda-aphis",
     "name": "USDA APHIS (the Animal and Plant Health Inspection Service)",
     "issues": null,
-    "note": "The records of aphis-hpai name this issuer."
+    "note": "The records of aphis-hpai and aphis-ppq-federal-quarantine name this issuer."
   },
   {
     "id": "usda-fsis",
@@ -2988,5 +2988,29 @@
       "infra.supply-chain.disruption"
     ],
     "note": "The record of mpa-singapore-releases names this issuer."
+  },
+  {
+    "id": "cdfa",
+    "name": "CDFA, the California Department of Food and Agriculture",
+    "issues": [
+      "env.pest-quarantine"
+    ],
+    "note": "The CDFA sets the plant pest quarantines of California. The record of cdfa-quarantine-boundaries names this issuer."
+  },
+  {
+    "id": "forestry-commission",
+    "name": "The Forestry Commission of England",
+    "issues": [
+      "env.pest-quarantine"
+    ],
+    "note": "The Forestry Commission sets the demarcated areas of tree pests in England. The record of govuk-plant-health-guidance names this issuer."
+  },
+  {
+    "id": "ippc",
+    "name": "The Secretariat of the IPPC, the International Plant Protection Convention",
+    "issues": [
+      "env.pest-quarantine"
+    ],
+    "note": "The contracting parties of the IPPC send their pest reports to its site. The record of ippc-pest-reports names this body."
   }
 ]

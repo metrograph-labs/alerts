@@ -28061,5 +28061,204 @@
       "https://www.mpa.gov.sg/feeds/media-releases"
     ],
     "round": 60
+  },
+  {
+    "id": "aphis-ppq-federal-quarantine",
+    "name": "USDA APHIS PPQ: the federal plant quarantine areas (ArcGIS feature layer)",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.arcgis.com/home/item.html?id=e01d35a530304ceb9f31d65e8748f931",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The item calls the layer an open data layer. Its licence text is a disclaimer: the maps are not legal documents, and the data change. It sets no limit on use. The data are works of the US government. A second item, a read view of the same data, has a licence for government purposes only. The plan reads the open layer, not that view."
+    },
+    "cost": "free",
+    "delay": "Days. At the read of 2026-11-29, the layer changed last on 2026-11-20. The two newest areas had the established date 2026-11-16 and edits on 2026-11-19 and 2026-11-20.",
+    "history": "yes (4971 records at the read of 2026-11-29, each with its established, modified and removed dates and the status active, modified or rescinded)",
+    "rateLimit": "unknown (a query gives 1000 records or fewer)",
+    "calibration": null,
+    "coverage": "The US: the federal plant quarantines of 20 programs, for example the fruit flies, spongy moth, box tree moth, citrus greening and imported fire ant. Each record is a county or a part of a county.",
+    "origins": [
+      "usda-aphis"
+    ],
+    "path": [
+      "services7.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The plant protection program of APHIS gives each federal quarantine area as a polygon with its pest, its status and its dates. The layer is public, with no key.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/e01d35a530304ceb9f31d65e8748f931?f=json",
+      "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1?f=json",
+      "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1/query?where=1%3D1&outFields=Quarantine_State_Abbr,Quarantine_County,Quarantine_Program,Quarantine_Status,Quarantine_Unit,Quarantine_Name,Quarantine_Established_Date,Quarantine_Modified_Date,Quarantine_Removed_Date,Quarantine_Reg_Doc,Quarantine_Reg_Doc_Link,EditDate&returnGeometry=false&orderByFields=Quarantine_Modified_Date%20DESC&resultRecordCount=1000&f=json",
+      "https://www.arcgis.com/sharing/rest/content/items/03e420ad869e4ef1bbe9eae24a7c7c04?f=json"
+    ],
+    "round": 61
+  },
+  {
+    "id": "cdfa-quarantine-boundaries",
+    "name": "CDFA: the active quarantine boundaries of California (ArcGIS feature layer)",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ca.gov/use/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The item has no licence text. The footer of the CDFA site links to the conditions of use of the State of California. These conditions put the information of the state in the public domain, if a page does not tell otherwise. They give no rule on automated access."
+    },
+    "cost": "free",
+    "delay": "Days. At the read of 2026-11-29, the layer changed last on 2026-10-07. The newest boundary was active on 2026-10-07, two days after its approval.",
+    "history": "yes (819 boundaries at the read of 2026-11-29, each with the status A for active, S for superseded or C for completed)",
+    "rateLimit": "unknown (a query gives 1000 records or fewer)",
+    "calibration": null,
+    "coverage": "California: the quarantine boundaries of the pests with the rating A, for example the fruit flies, light brown apple moth, citrus greening and sweet orange scab.",
+    "origins": [
+      "cdfa"
+    ],
+    "path": [
+      "services2.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The state sets its own quarantines, for example for a fruit fly. The layer gives each boundary with its pest, its status and its dates, with no key.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/18ad33207d004d139fccc155b3db3ac7?f=json",
+      "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0?f=json",
+      "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0/query?where=1%3D1&outFields=PDR_NUMBER,QB_STATUS,PROJECT_NA,ORGANISM,QB_TYPE,ACTIVE_DAT,APPROVED_D,SUPERSD_DA,COMPLETED_,AREA_SQMI&returnGeometry=false&orderByFields=ACTIVE_DAT%20DESC&resultRecordCount=1000&f=json",
+      "https://www.ca.gov/use/"
+    ],
+    "round": 61
+  },
+  {
+    "id": "pa-slf-quarantine-counties",
+    "name": "The spotted lanternfly quarantine of the counties of Pennsylvania (ArcGIS feature layer)",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://services5.arcgis.com/n3KaqXoFYDuIhfyz/arcgis/rest/services/Quarantine_SpottedLanternfly/FeatureServer/0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.arcgis.com/home/item.html?id=e37cba4b4d6d4b1599fa9e1c0ce51913",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The item has no licence text, no description and no access information."
+    },
+    "cost": "free",
+    "delay": "Months. At the read of 2026-11-29, the layer changed last on 2025-03-05.",
+    "history": "no (one status for each county)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Pennsylvania: 67 counties, with 56 of them in the quarantine at the read of 2026-11-29.",
+    "origins": [
+      "unknown"
+    ],
+    "path": [
+      "services5.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A county map of the quarantine of one state. But the item names no agency and has no licence, and the last change was in 2025-03.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/e37cba4b4d6d4b1599fa9e1c0ce51913?f=json",
+      "https://services5.arcgis.com/n3KaqXoFYDuIhfyz/arcgis/rest/services/Quarantine_SpottedLanternfly/FeatureServer/0?f=json"
+    ],
+    "round": 61
+  },
+  {
+    "id": "govuk-plant-health-guidance",
+    "name": "GOV.UK content API: the plant health guidance pages of the Forestry Commission",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://www.gov.uk/api/content/guidance/sweet-chestnut-blight-identification-reporting-and-control",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gov.uk/help/terms-conditions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The content of GOV.UK is under the Open Government Licence v3.0. The atlas already reads other GOV.UK content API pages."
+    },
+    "cost": "free",
+    "delay": "Days. On 2026-11-10 the page of sweet chestnut blight added a new plant health notice and a map of the demarcated area.",
+    "history": "The change history of each page holds each change, with a note.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "England: the tree pests of the Forestry Commission, for example sweet chestnut blight and Ips typographus. Each pest has its own page.",
+    "origins": [
+      "forestry-commission"
+    ],
+    "path": [
+      "www.gov.uk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The pages give the demarcated areas under an open licence. But each pest has its own page, and many change notes are about grants, blogs and maps, not orders.",
+    "evidence": [
+      "https://www.gov.uk/api/content/guidance/sweet-chestnut-blight-identification-reporting-and-control",
+      "https://www.gov.uk/api/content/guidance/eight-toothed-european-spruce-bark-beetle-ips-typographus",
+      "https://www.gov.uk/api/search.json?q=%22demarcated%20area%22&count=25&order=-public_timestamp&fields=title,link,public_timestamp,format,organisations"
+    ],
+    "round": 61
+  },
+  {
+    "id": "ippc-pest-reports",
+    "name": "IPPC: the official pest reports of the countries",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://www.ippc.int/en/countries/all/pestreport/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ippc.int/en/legal/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The legal page tells users to get legal advice on copyright before a use. It gives no licence for the reports. The robots.txt does not block the path."
+    },
+    "cost": "free",
+    "delay": "Weeks or more. At the read of 2026-11-29, the newest report was of 2026-10-23. The list had 43 reports in the last 12 months.",
+    "history": "yes (1111 reports since 2006 in the list)",
+    "rateLimit": "unknown",
+    "calibration": "None. Each report gives the pest, its hosts and its status under ISPM 8.",
+    "coverage": "The pest reports of the contracting parties of the IPPC under Article VIII.1a of the convention.",
+    "origins": [
+      "ippc"
+    ],
+    "path": [
+      "www.ippc.int"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "A report gives the status of a pest in a country, not a quarantine order or zone. The site has no feed of the reports, and the terms give no licence.",
+    "evidence": [
+      "https://www.ippc.int/en/countries/all/pestreport/",
+      "https://www.ippc.int/en/legal/",
+      "https://www.ippc.int/robots.txt"
+    ],
+    "round": 61
   }
 ]
