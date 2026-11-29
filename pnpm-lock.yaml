@@ -1309,6 +1309,9 @@ importers:
       '@mark1russell7/alerts-source-gcp':
         specifier: workspace:*
         version: link:../source-gcp
+      '@mark1russell7/geo':
+        specifier: ^0.5.22
+        version: 0.5.22
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.5.1
