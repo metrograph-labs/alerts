@@ -14,6 +14,7 @@
  * - The face of the exchange changes nothing (`effects.writes` is empty), as the host of the exchange before.
  * - The base paths and the tokens did not change. Thus the other copies and the clients of the intake need no change.
  * - The listener of the intake also takes the procedure `alerts.report` (AL-242) with a token of its own. Each token gets only its own procedures.
+ * - With check-ins, the listener of the intake also takes the procedure `alerts.checkin` (AL-68) with the token of the intake.
  */
 import { timingSafeEqual } from "node:crypto";
 import { createRegistry, hostPolicy, methodToPath, ms, type Credentials, type Method, type RequestIdentity } from "@procedures/client";
@@ -24,6 +25,7 @@ import type { ConfigFiles } from "./config-sync.ts";
 import { EXCHANGE_LIMIT } from "./copy.ts";
 import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
 import type { EntriesSource } from "./peers.ts";
+import { CHECK_IN_KEY, checkInProcedures, type CheckInIntake } from "./checkin-intake.ts";
 import { basicPrincipal, POSITION_KEY, type PositionIntake } from "./position-intake.ts";
 import { REPORT_KEY, reportProcedures, type ReportIntake } from "./report-intake.ts";
 import { TELL_BASE_PATH, TELL_CALL_LIMIT, TELL_KEY, TELL_TOKEN_LENGTH, tellProcedures, type TellIntake } from "./tell-intake.ts";
@@ -54,6 +56,8 @@ export interface TellPart {
   readonly position?: PositionIntake;
   /** The intake of the reports of local producers (AL-242). With it, the face of the intake also takes the procedure `alerts.report`. */
   readonly report?: ReportPart;
+  /** The intake of the check-ins (AL-68). With it, the face of the intake also takes the procedure `alerts.checkin`. */
+  readonly checkIn?: CheckInIntake;
 }
 
 /** The part of the reports of local producers: the procedure `alerts.report` on the listener of the intake (AL-242). */
@@ -106,7 +110,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   const report = tell?.report;
   if (report !== undefined && report.token.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the reports has fewer than ${TELL_TOKEN_LENGTH} characters.`);
   if (report !== undefined && report.token === tell?.token) throw new Error("The token of the reports is the token of the intake. Each one needs its own token file.");
-  const tellKeys = tell?.position === undefined ? [TELL_KEY] : [TELL_KEY, POSITION_KEY];
+  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY])];
   const exchangeKeys = exchange?.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY];
   const faces: Face[] = [
     ...(exchange === undefined
@@ -152,6 +156,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   const procedures = [
     ...(exchange === undefined ? [] : entriesProcedures(exchange.source, exchange.configFiles)),
     ...(tell === undefined ? [] : tellProcedures(tell.intake, tell.position)),
+    ...(tell?.checkIn === undefined ? [] : checkInProcedures(tell.checkIn)),
     ...(report === undefined ? [] : reportProcedures(report.intake)),
     ...routes,
   ];

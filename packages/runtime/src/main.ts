@@ -69,6 +69,7 @@ import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
 import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } from "./report-intake.ts";
+import { createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
@@ -80,7 +81,7 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
@@ -354,7 +355,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       wall: () => wall.now(),
       onBlock: (block) => {
         // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
-        out.error(blockLine(block, blockWatch?.phaseOf(monoNow() - (wall.now() - block.at))));
+        const from = monoNow() - (wall.now() - block.at);
+        out.error(blockLine(block, blockWatch?.phasesOf(from, from + block.size), blockWatch?.workerOf(from, from + block.size)));
         instance.loop.wake();
       },
     });
@@ -543,6 +545,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const exchangePart: ExchangePart | undefined =
     copies === undefined || copy.listen === undefined || token === undefined ? undefined : { source: copies.source, token, listen: copy.listen, configFiles: configFilesOf({ copy, use: loaded.use, texts: loaded.texts, configHash: configHash(config.config) }) };
   const exchange = copies?.loop === undefined ? {} : { loop: copies.loop };
+  // The intake of the check-ins (AL-68) is on the listener of the intake, with its token. Only a copy that runs the check-ins takes a tap.
+  const checkInConfigs = config.config.checkIns ?? [];
+  const checkInIntake = tellIntake === undefined || checkInConfigs.length === 0 ? undefined : createCheckInIntake({ checkIns: checkInConfigs, secret, tap: (id, duress) => instance.runtime.checkIn(id, "ui", duress) });
+  if (checkInConfigs.length > 0 && tellIntake === undefined) out.error("The configuration has check-ins, but no entry tell. This copy takes no check-in, and it runs no check-in.");
   // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
     tellIntake === undefined || tellConfig === undefined
@@ -552,12 +558,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           token: await tellToken(home),
           port: tellConfig.port,
           ...(positionIntake === undefined ? {} : { position: positionIntake }),
+          ...(checkInIntake === undefined ? {} : { checkIn: checkInIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
   // The service gives these parts and the API to the one host (AL-212). The host checks the length of each token.
   const hostParts = { ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) };
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
   if (tellPart?.report !== undefined) out.log("The intake of the reports of local producers is on the same listener, with its own token.");
+  if (checkInIntake !== undefined) out.log(`The intake of the check-ins is on the same listener. It has ${countOf(checkInConfigs.length, "check-in")}.`);
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
 
   // The built local page. The line tells the state of the page, and it holds no path.
@@ -601,6 +609,11 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
  * start does, with no log and no store. The mode key and the hold of a sync (AL-179) use it.
  */
 function contextKeyOf(home: string, checked: CheckedStart): string {
+  return instanceContextKey(keyOptions(home, checked), realClock, wallClock());
+}
+
+// The options of the sources of a start, with no log and no store, for the key of its fold.
+function keyOptions(home: string, checked: CheckedStart): Parameters<typeof instanceContextKey>[0] {
   const config = checked.parsed;
   const tellConfig = config.config.tell;
   const tell = tellConfig === undefined ? undefined : createTellIntake({ config: tellConfig, recipients: config.recipients, now: () => wallClock().now() });
@@ -615,7 +628,7 @@ function contextKeyOf(home: string, checked: CheckedStart): string {
     ...(tell === undefined ? {} : { tell }),
     ...(report === undefined ? {} : { report }),
   };
-  return instanceContextKey(options, realClock, wallClock());
+  return options;
 }
 
 /**
@@ -629,10 +642,14 @@ async function keyMode(): Promise<void> {
   const checkOf: CheckOf = name === "daemon" ? daemonCheck : instanceCheck;
   const files = privateFiles(home, configPath(process.env, process.cwd()));
   const none = { write: () => Promise.resolve(), remove: () => Promise.resolve() };
-  const keyOf = async (pick: StartUse): Promise<string> => contextKeyOf(home, await startConfig(files, checkOf, none, pick));
+  const keyOf = async (pick: StartUse) => {
+    const options = keyOptions(home, await startConfig(files, checkOf, none, pick));
+    return { key: instanceContextKey(options, realClock, wallClock()), parts: instanceContextKeyParts(options, realClock, wallClock()) };
+  };
   const good = existsSync(join(home, GOOD_FILE)) ? await keyOf("good") : null;
-  // One line of JSON on the standard output. The stage reads the last line.
-  process.stdout.write(`${JSON.stringify({ files: await keyOf("files"), good })}\n`);
+  const own = await keyOf("files");
+  // One line of JSON on the standard output. The stage reads the last line. The parts name each change of a key (AL-244).
+  process.stdout.write(`${JSON.stringify({ files: own.key, good: good?.key ?? null, parts: { files: own.parts, good: good?.parts ?? null } })}\n`);
 }
 
 const MODES = ["supervise", "load", "fold", "key"];

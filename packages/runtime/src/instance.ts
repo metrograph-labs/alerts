@@ -141,6 +141,7 @@ import { parseSecrets, requireKey, SECRETS_FILE, type FileText, type InstanceChe
 import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
+import type { CheckInOptions } from "./checkins.ts";
 import type { PhaseScope } from "./block-watch.ts";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
@@ -149,7 +150,8 @@ import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker 
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
 import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
-import { contextKey, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR } from "./start-snapshot.ts";
+import type { FoldContext } from "./state.ts";
+import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
 import { addZoneCodes, codesAtFix, keepShapes, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { entryPlaces, keepTransitPlaces, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
@@ -1284,10 +1286,20 @@ export function strayLeavesText(ids: readonly string[]): string | undefined {
  * fold fields of the view as `openInstance` does, with no log and no store. A gate test pins it to the key of the runtime.
  */
 export function instanceContextKey(options: SourceBuildOptions, clock: Clock, wall: WallClock): string {
+  return contextKey(instanceFoldContext(options, clock, wall));
+}
+
+/** This function gives the hash of each part of the context key of an instance with these options (AL-244). */
+export function instanceContextKeyParts(options: SourceBuildOptions, clock: Clock, wall: WallClock): ContextKeyParts {
+  return contextKeyParts(instanceFoldContext(options, clock, wall));
+}
+
+// The fold context of an instance with these options, as `openInstance` gives it to the view.
+function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: WallClock): FoldContext {
   const { descriptors } = instanceSources(options, clock, wall, () => []);
   const { config } = options.config;
   // The runtime adds the descriptors and the retention to the view (`openRuntime`). The instance gives no retention.
-  return contextKey({ sources: descriptors, retention: {}, expectations: instanceExpectations(config.expectations, descriptors), ...(config.link === undefined ? {} : { link: config.link }) });
+  return { sources: descriptors, retention: {}, expectations: instanceExpectations(config.expectations, descriptors), ...(config.link === undefined ? {} : { link: config.link }) };
 }
 
 /**
@@ -1523,6 +1535,13 @@ export function openInstance(options: InstanceOptions): Instance {
     sendLimits: sendLimitsOf(config.sendLimit),
     throttle: throttleOf(config.throttle),
   };
+  // The check-ins of the configuration (AL-68). Only the copy of rank 0 runs them: the copies do not share the taps yet, thus
+  // another copy can see a missed check-in that is not missed. With no entry `checkIns`, the runtime has no check-in. With no
+  // intake of the operator, the person has no way to check in, thus the runtime runs no check-in.
+  const checkIns: CheckInOptions | undefined =
+    config.checkIns === undefined || config.checkIns.length === 0 || copy.rank !== 0 || options.tell === undefined
+      ? undefined
+      : { checkIns: config.checkIns, recipients, contacts: options.config.checkIns ?? new Map(), channels, callLimit: DELIVERY_TIMES.callLimit, retry: DELIVERY_TIMES.retry, rank: copy.rank };
 
   // The kept part of the last pass of the runtime, from the loop or from a direct call of `pass`. The map reads it. It has
   // no routes: they grow with the live incidents and the persons (AL-145).
@@ -1577,6 +1596,7 @@ export function openInstance(options: InstanceOptions): Instance {
     drills: copyDrills(config.drills ?? [], recipients, copy.id, copy.rank),
     // The drills of the other copies, in the watch of this copy. A copy that stops for a full window tells nothing.
     drillWatches: watchedDrills(config.drills ?? [], recipients, copy.id, copy.rank),
+    ...(checkIns === undefined ? {} : { checkIns }),
     // The loop exists before the first pass, and only a pass starts a wake.
     wake: () => loop.wake(),
     // Each stage of a quota is a line of system reports, and so is each stage of a balance.

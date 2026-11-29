@@ -2313,7 +2313,7 @@
     "id": "www.gov.uk",
     "name": "www.gov.uk",
     "kind": "host",
-    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api and the search API of the AAIB and RAIB sources."
+    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance."
   },
   {
     "id": "www.hkcert.org",
@@ -3297,7 +3297,7 @@
     "id": "services2.arcgis.com",
     "name": "services2.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feed of cpuc-psps-event-map."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of cpuc-psps-event-map and cdfa-quarantine-boundaries."
   },
   {
     "id": "services3.arcgis.com",
@@ -3309,7 +3309,7 @@
     "id": "services5.arcgis.com",
     "name": "services5.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feed of nwe-psps-incidents."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of nwe-psps-incidents and pa-slf-quarantine-counties."
   },
   {
     "id": "services6.arcgis.com",
@@ -3334,5 +3334,17 @@
     "name": "www.mpa.gov.sg",
     "kind": "host",
     "note": "The host of the feed of mpa-singapore-releases."
+  },
+  {
+    "id": "services7.arcgis.com",
+    "name": "services7.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feed of aphis-ppq-federal-quarantine."
+  },
+  {
+    "id": "www.ippc.int",
+    "name": "www.ippc.int",
+    "kind": "host",
+    "note": "The host of the site of the IPPC, the page of ippc-pest-reports."
   }
 ]

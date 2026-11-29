@@ -239,6 +239,20 @@ export interface DarkEvent extends Envelope<"dark"> {
 }
 
 /**
+ * One fact of a check-in of this copy (AL-68). The kind `start` is the first time that the copy started the check-in. The
+ * kind `tap` is one check-in of the person. The event stays in its copy until the copies share the records.
+ */
+export interface CheckInEvent extends Envelope<"checkin"> {
+  /** The id of the check-in in the configuration. */
+  readonly checkIn: string;
+  readonly kind: "start" | "tap";
+  /** The channel of a tap, or `ui` for the page. */
+  readonly via?: ChannelId | "ui";
+  /** True: the person entered the duress code. */
+  readonly duress?: true;
+}
+
+/**
  * At the boot, the log file was broken. The runtime moved it into a quarantine folder, and it started a new file with
  * each event that the salvage read. This event comes after the salvaged events. Its fold gives a system report.
  */
@@ -371,7 +385,8 @@ export type RuntimeEvent =
   | DrillEvent
   | ModeEvent
   | LoopEvent
-  | DarkEvent;
+  | DarkEvent
+  | CheckInEvent;
 
 /** The types of the events. */
 export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
@@ -401,6 +416,7 @@ export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
   "mode",
   "loop",
   "dark",
+  "checkin",
 ];
 
 /**
