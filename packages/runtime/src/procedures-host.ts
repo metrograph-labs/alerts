@@ -26,6 +26,7 @@ import { EXCHANGE_LIMIT } from "./copy.ts";
 import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
 import type { EntriesSource } from "./peers.ts";
 import { CHECK_IN_KEY, checkInProcedures, type CheckInIntake } from "./checkin-intake.ts";
+import { CHECK_IN_PAGE_FACE, checkInPageFace } from "./checkin-page.ts";
 import { basicPrincipal, POSITION_KEY, type PositionIntake } from "./position-intake.ts";
 import { REPORT_KEY, reportProcedures, type ReportIntake } from "./report-intake.ts";
 import { TELL_BASE_PATH, TELL_CALL_LIMIT, TELL_KEY, TELL_TOKEN_LENGTH, tellProcedures, type TellIntake } from "./tell-intake.ts";
@@ -56,7 +57,10 @@ export interface TellPart {
   readonly position?: PositionIntake;
   /** The intake of the reports of local producers (AL-242). With it, the face of the intake also takes the procedure `alerts.report`. */
   readonly report?: ReportPart;
-  /** The intake of the check-ins (AL-68). With it, the face of the intake also takes the procedure `alerts.checkin`. */
+  /**
+   * The intake of the check-ins (AL-68). With it, the face of the intake also takes the procedure `alerts.checkin`. The
+   * listener of the intake also serves the check-in page at `CHECK_IN_PAGE_PATH` (AL-68-runtime-2).
+   */
   readonly checkIn?: CheckInIntake;
 }
 
@@ -133,7 +137,8 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
             name: "tell" as const,
             basePath: TELL_BASE_PATH,
             tokens: [{ token: tell.token, principal: "operator", keys: tellKeys }, ...(report === undefined ? [] : [{ token: report.token, principal: "producer", keys: [REPORT_KEY] }])],
-            listener: { name: "tell", host: "127.0.0.1", port: tell.port, faces: ["tell"], knobs: LOCAL_LISTENER_KNOBS },
+            // The check-in page comes first on its listener. It takes only its own path, and the face of the intake gets each other request.
+            listener: { name: "tell", host: "127.0.0.1", port: tell.port, faces: tell.checkIn === undefined ? ["tell"] : [CHECK_IN_PAGE_FACE, "tell"], knobs: LOCAL_LISTENER_KNOBS },
             expose: report === undefined ? tellKeys : [...tellKeys, REPORT_KEY],
             readOnly: false,
             basic: true,
@@ -177,6 +182,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
     ]),
     // The face of the page comes after the face of the API on its listener. A path of no file gets 404, as before.
     ...(api?.page === undefined ? [] : [["page", staticFace({ root: api.page, index: PAGE_INDEX, fallback: false, headers: PAGE_HEADERS })]]),
+    ...(tell?.checkIn === undefined ? [] : [[CHECK_IN_PAGE_FACE, checkInPageFace()]]),
   ]);
   host = createProcedureHost({
     name: PROCEDURES_HOST,

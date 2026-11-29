@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { runInNewContext } from "node:vm";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import {
   CHECK_IN_SYSTEM,
@@ -17,8 +19,10 @@ import {
 import { embeddedProcess, service } from "@mark1russell7/service";
 import { ms, seconds } from "@procedures/client";
 import { describe, expect, it } from "vitest";
-import { CHECK_IN_KEY, createCheckInIntake } from "./checkin-intake.ts";
-import { checkCode, downSpans, riskSpans, tapEvent } from "./checkins.ts";
+import { CHECK_IN_KEY, createCheckInIntake, type CheckInIntake } from "./checkin-intake.ts";
+import { CHECK_IN_PAGE, CHECK_IN_PAGE_PATH, CHECK_IN_PAGE_POLICY, CHECK_IN_PAGE_TEXTS } from "./checkin-page.ts";
+import { checkCode, checkInTrack, downSpans, riskSpans, tapEvent } from "./checkins.ts";
+import { parsePage } from "./exchange.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { runtimeHost } from "./procedures-host.ts";
 import { openRuntime, type RuntimeOptions } from "./runtime.ts";
@@ -78,7 +82,19 @@ function channel(id: ChannelId, now: () => number, calls: Calls, fail?: () => bo
   };
 }
 
-function open(options: { readonly log?: RuntimeLog; readonly clock?: ReturnType<typeof fakeWallClock>; readonly config?: CheckInConfig; readonly fail?: () => boolean } = {}) {
+interface OpenOptions {
+  readonly log?: RuntimeLog;
+  readonly clock?: ReturnType<typeof fakeWallClock>;
+  readonly config?: CheckInConfig;
+  readonly fail?: () => boolean;
+  /** The id of the copy. The default is `COPY`. */
+  readonly copy?: string;
+  /** The rank of the copy and the wait of one rank. */
+  readonly rank?: number;
+  readonly rankDelay?: number;
+}
+
+function open(options: OpenOptions = {}) {
   const clock = options.clock ?? fakeWallClock(T0);
   const log = options.log ?? openRuntimeLog(":memory:");
   const calls: Calls = { send: [], cancel: [] };
@@ -89,10 +105,19 @@ function open(options: { readonly log?: RuntimeLog; readonly clock?: ReturnType<
     sources: [],
     watch: () => ({ places: [PLACE], kinds: ["met"] }),
     view: VIEW,
-    run: `run-${String(clock.now())}`,
-    copy: COPY,
+    run: `run-${options.copy ?? COPY}-${String(clock.now())}`,
+    copy: options.copy ?? COPY,
     delivery: { recipients: [RECIPIENT], channels, pollEvery: 30_000, retry: 15_000, callLimit: 10_000, flightLimit: 40_000 },
-    checkIns: { checkIns: [options.config ?? CONFIG], recipients: [RECIPIENT], contacts: CONTACTS, channels, callLimit: 10_000, retry: MINUTE },
+    checkIns: {
+      checkIns: [options.config ?? CONFIG],
+      recipients: [RECIPIENT],
+      contacts: CONTACTS,
+      channels,
+      callLimit: 10_000,
+      retry: MINUTE,
+      ...(options.rank === undefined ? {} : { rank: options.rank }),
+      ...(options.rankDelay === undefined ? {} : { rankDelay: options.rankDelay }),
+    },
   });
   return { clock, log, runtime, calls };
 }
@@ -139,6 +164,22 @@ describe("the inputs of a check-in plan (AL-68)", () => {
     // A step of the wall clock moves the times.
     const stepped = fold(state, { id: "clock:1", at: new Date(T0 + 3 * HOUR).toISOString(), type: "clock", time: T0 + 3 * HOUR, size: -MINUTE }, { sources: [] });
     expect(stepped.checkIns?.["daily"]?.taps.map((tap) => tap.at)).toEqual([T0 + HOUR - MINUTE, T0 + 2 * HOUR - MINUTE]);
+  });
+
+  it("folds the check-ins of another copy apart, and the plan reads the two records (AL-68-runtime-2)", () => {
+    const start = { ...tapEvent("daily", "ui", false, T0 + HOUR, 0), id: "checkin:start:daily", kind: "start" as const };
+    const imported = (event: ReturnType<typeof tapEvent>) => ({ id: `copy-b/${event.id}`, at: event.at, type: "import" as const, time: event.time, from: "copy-b", event });
+    let state = fold(EMPTY_RUNTIME, start, { sources: [] });
+    state = fold(state, imported({ ...start, time: T0 }), { sources: [] });
+    state = fold(state, imported(tapEvent("daily", PUSH, true, T0 + 2 * HOUR, 0)), { sources: [] });
+    expect(state.checkIns?.["daily"]).toEqual({ since: T0 + HOUR, taps: [] });
+    expect(state.importedCheckIns?.["daily"]).toEqual({ since: T0, taps: [{ checkIn: "daily", at: T0 + 2 * HOUR, via: PUSH, duress: true }] });
+    expect(checkInTrack(state, "daily")).toEqual({ since: T0, taps: [{ checkIn: "daily", at: T0 + 2 * HOUR, via: PUSH, duress: true }] });
+    expect(checkInTrack(state, "other")).toBeUndefined();
+    // A step of the wall clock of this copy does not move the times of another copy.
+    const stepped = fold(state, { id: "clock:1", at: new Date(T0 + 3 * HOUR).toISOString(), type: "clock", time: T0 + 3 * HOUR, size: -MINUTE }, { sources: [] });
+    expect(stepped.importedCheckIns).toEqual(state.importedCheckIns);
+    expect(stepped.checkIns?.["daily"]?.since).toBe(T0 + HOUR - MINUTE);
   });
 });
 
@@ -257,13 +298,129 @@ describe("the check-ins in the passes of the runtime (AL-68)", () => {
   });
 });
 
+describe("the check-ins of two copies (AL-68-runtime-2)", () => {
+  const RANK_WAIT = 2 * MINUTE;
+  type Copy = ReturnType<typeof open>;
+
+  // The read of all the shared events of a copy by another copy, through JSON as on the wire.
+  function read(reader: Copy, writer: Copy, from: string): void {
+    for (;;) {
+      const parsed = parsePage(JSON.parse(JSON.stringify(writer.runtime.share(reader.runtime.position(from)))));
+      if (parsed.tag !== "ok") throw new Error(parsed.error.join(" "));
+      const taken = reader.runtime.take(parsed.value);
+      expect(taken.problems).toEqual([]);
+      if (taken.imports === 0) return;
+    }
+  }
+
+  // Two copies on one clock: copy a of rank 0 and copy b of rank 1. Each pass of the two ends with a read of each copy by the other.
+  function pair(config: CheckInConfig = CONFIG) {
+    const clock = fakeWallClock(T0);
+    const a = open({ clock, config, copy: "copy-a", rank: 0, rankDelay: RANK_WAIT });
+    const b = open({ clock, config, copy: "copy-b", rank: 1, rankDelay: RANK_WAIT });
+    const sync = (): void => {
+      read(b, a, "copy-a");
+      read(a, b, "copy-b");
+    };
+    const pass = async (...copies: readonly Copy[]): Promise<void> => {
+      for (const one of copies) {
+        await one.runtime.pass();
+        sync();
+      }
+    };
+    const close = (): void => {
+      a.log.close();
+      b.log.close();
+    };
+    return { clock, a, b, pass, close };
+  }
+
+  it("ends the cycle on copy b with a tap on copy a", async () => {
+    const { clock, a, b, pass, close } = pair();
+    await pass(a, b);
+    // The tap on copy a comes before the due time. Copy b gets it by the exchange.
+    await clock.advance(DUE - T0 - HOUR);
+    expect(a.runtime.checkIn("daily", "ui", false)).toBe(true);
+    await pass(a, b);
+    expect(b.runtime.state().importedCheckIns?.["daily"]?.taps.map((tap) => tap.at)).toEqual([DUE - HOUR]);
+    expect(b.runtime.state().checkIns?.["daily"]?.taps).toEqual([]);
+    // After the old due time and its rank wait, neither copy sends a reminder or a message to a contact.
+    for (const step of [HOUR, 20 * MINUTE, 20 * MINUTE]) {
+      await clock.advance(step);
+      await pass(a, b);
+    }
+    expect(a.calls.send).toEqual([]);
+    expect(b.calls.send).toEqual([]);
+    const plan = (await b.runtime.pass()).checkIns?.plans[0]?.plan;
+    expect(plan?.state).toBe("waiting");
+    expect(plan?.cycle.due).toBe(DUE - HOUR + 24 * HOUR);
+    close();
+  });
+
+  it("sends from copy b of rank 1 only after its rank wait", async () => {
+    // Copy a stops after its first pass. Copy b waits its rank before each send.
+    const { clock, b, pass, close } = pair();
+    await pass(b);
+    await clock.advance(DUE - T0);
+    await pass(b);
+    expect(b.calls.send).toEqual([]);
+    await clock.advance(RANK_WAIT);
+    await pass(b);
+    expect(titles(b.calls)).toEqual(["fake-user: Check in now"]);
+    // The cancel window starts at the reminder of copy b. Then the contact also waits the rank of copy b.
+    await clock.advance(15 * MINUTE);
+    await pass(b);
+    expect(titles(b.calls)).toEqual(["fake-user: Check in now"]);
+    await clock.advance(RANK_WAIT);
+    await pass(b);
+    expect(titles(b.calls)).toEqual(["fake-user: Check in now", "contact-a@example.com: Missed check-in"]);
+    close();
+  });
+
+  it("sends nothing from copy b of rank 1 when copy a of rank 0 sent", async () => {
+    const { clock, a, b, pass, close } = pair();
+    await pass(a, b);
+    for (const step of [DUE - T0, RANK_WAIT, 13 * MINUTE, RANK_WAIT, RANK_WAIT, HOUR]) {
+      await clock.advance(step);
+      await pass(a, b);
+    }
+    expect(titles(a.calls)).toEqual(["fake-user: Check in now", "contact-a@example.com: Missed check-in"]);
+    expect(b.calls.send).toEqual([]);
+    close();
+  });
+
+  it("gives no later message after a duress tap that copy a shares with copy b", async () => {
+    const config: CheckInConfig = { ...CONFIG, code: { secret: "USUAL" }, duress: { code: { secret: "DURESS" } } };
+    const { clock, a, b, pass, close } = pair(config);
+    await pass(a, b);
+    // The missed check-in: copy a sends the reminder and the message to the contact.
+    for (const step of [DUE - T0, 15 * MINUTE, RANK_WAIT]) {
+      await clock.advance(step);
+      await pass(a, b);
+    }
+    expect(titles(a.calls)).toEqual(["fake-user: Check in now", "contact-a@example.com: Missed check-in"]);
+    // The duress tap ends the cycle. The contact gets the silent alarm, and no message tells that the missed check-in is over.
+    await clock.advance(MINUTE);
+    expect(a.runtime.checkIn("daily", "ui", true)).toBe(true);
+    await pass(a, b);
+    expect(b.runtime.state().importedCheckIns?.["daily"]?.taps).toEqual([{ checkIn: "daily", at: DUE + 18 * MINUTE, via: "ui", duress: true }]);
+    for (const step of [RANK_WAIT, RANK_WAIT, HOUR]) {
+      await clock.advance(step);
+      await pass(a, b);
+    }
+    expect(titles(a.calls)).toEqual(["fake-user: Check in now", "contact-a@example.com: Missed check-in", "contact-a@example.com: Silent alarm"]);
+    expect(b.calls.send).toEqual([]);
+    expect(b.calls.cancel).toEqual([]);
+    close();
+  });
+});
+
 describe("the procedure alerts.checkin on the host of the intake (AL-68)", () => {
   const TOKEN = "fake-tell-token-".padEnd(TELL_TOKEN_LENGTH, "0");
   const tell: TellIntake = { take: () => ({ persons: 0, link: "none" }), drain: () => [] };
 
-  it("takes a tap with the token of the intake, and refuses a call with no token", async () => {
-    const taps: string[] = [];
-    const checkIn = createCheckInIntake({ checkIns: [CONFIG], secret: () => undefined, tap: (id) => taps.push(id) > 0 });
+  // This function starts the host with the intake of the check-ins, gives the address of its procedures to the body, and stops the host.
+  async function withHost(checkIn: CheckInIntake, body: (address: string) => Promise<void>): Promise<void> {
     const host = runtimeHost({ tell: { intake: tell, token: TOKEN, port: 0, checkIn } });
     const builder = service("checkin-test")
       .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
@@ -282,15 +439,121 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
     try {
       const address = host.info.endpoints().find((endpoint) => endpoint.type === "http")?.address;
       if (address === undefined) throw new Error("The host has no HTTP endpoint.");
+      await body(address);
+    } finally {
+      await life.shutdown("the test ended");
+      expect(await life.done).toBe(0);
+    }
+  }
+
+  it("takes a tap with the token of the intake, and refuses a call with no token", async () => {
+    const taps: string[] = [];
+    const checkIn = createCheckInIntake({ checkIns: [CONFIG], secret: () => undefined, tap: (id) => taps.push(id) > 0 });
+    await withHost(checkIn, async (address) => {
       const post = (headers: Record<string, string>) => fetch(`${address}/alerts/checkin`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ checkIn: "daily" }) });
       const taken = await post({ authorization: `Bearer ${TOKEN}` });
       expect(taken.status).toBe(200);
       expect(JSON.stringify(await taken.json())).toContain("true");
       expect((await post({})).status).toBe(401);
       expect(taps).toEqual(["daily"]);
-    } finally {
-      await life.shutdown("the test ended");
-      expect(await life.done).toBe(0);
-    }
+    });
+  });
+
+  // The script of the page in a fake browser: the elements of the page, the fragment of the link and a fetch to the host.
+  function openPage(pageUrl: string, hash: string) {
+    const script = /<script>([\s\S]*)<\/script>/u.exec(CHECK_IN_PAGE)?.[1];
+    if (script === undefined) throw new Error("The page has no script.");
+    let submit: ((event: { preventDefault(): void }) => Promise<void>) | undefined;
+    const form = {
+      addEventListener: (type: string, listener: typeof submit) => {
+        if (type === "submit") submit = listener;
+      },
+    };
+    const code = { value: "" };
+    const button = { disabled: false };
+    const note = { textContent: "", dataset: {} as Record<string, string> };
+    const elements: Record<string, unknown> = { form, code, button, note };
+    const sent: { readonly url: string; readonly init: RequestInit }[] = [];
+    const browserFetch = (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      // A browser adds the origin of the page to a POST. The fake browser does the same.
+      return fetch(new URL(url, pageUrl), { method: init.method ?? "GET", headers: { ...(init.headers as Record<string, string>), origin: new URL(pageUrl).origin }, body: init.body ?? null });
+    };
+    runInNewContext(script, { document: { getElementById: (id: string) => elements[id] }, location: { hash }, fetch: browserFetch, URLSearchParams, JSON });
+    const tap = async (typed: string): Promise<string> => {
+      if (submit === undefined) throw new Error("The page has no submit handler.");
+      code.value = typed;
+      await submit({ preventDefault: () => undefined });
+      expect(code.value).toBe("");
+      return note.textContent;
+    };
+    return { tap, button, note, sent };
+  }
+
+  it("serves the check-in page with a strict policy and no token (AL-68-runtime-2)", async () => {
+    const checkIn = createCheckInIntake({ checkIns: [CONFIG], secret: () => undefined, tap: () => true });
+    await withHost(checkIn, async (address) => {
+      const pageUrl = new URL(CHECK_IN_PAGE_PATH, address).href;
+      const page = await fetch(pageUrl);
+      expect(page.status).toBe(200);
+      const html = await page.text();
+      expect(html).toBe(CHECK_IN_PAGE);
+      expect(html).not.toContain(TOKEN);
+      expect(html).not.toMatch(/<script[^>]*src|<link|<img|@import|url\(|https?:\/\//u);
+      const policy = page.headers.get("content-security-policy") ?? "";
+      expect(policy).toBe(CHECK_IN_PAGE_POLICY);
+      expect(policy).toMatch(/^default-src 'none'; script-src 'sha256-[^']+'; style-src 'sha256-[^']+'; connect-src 'self'/u);
+      // The hashes of the policy are the hashes of the script and of the style of the page.
+      for (const [tag, directive] of [
+        ["script", "script-src"],
+        ["style", "style-src"],
+      ] as const) {
+        const text = new RegExp(`<${tag}>([\\s\\S]*)</${tag}>`, "u").exec(html)?.[1] ?? "";
+        expect(policy).toContain(`${directive} 'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`);
+      }
+      expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
+      expect(page.headers.get("cache-control")).toBe("no-store");
+      expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(page.headers.get("x-frame-options")).toBe("DENY");
+      expect((await fetch(pageUrl, { method: "HEAD" })).status).toBe(200);
+      // A POST to the path of the page is not a request of the page.
+      expect((await fetch(pageUrl, { method: "POST" })).status).not.toBe(200);
+    });
+  });
+
+  it("gives one answer to a usual and a duress tap on the page, and a refusal tells no code (AL-68-runtime-2)", async () => {
+    const taps: [string, boolean][] = [];
+    const secret = (name: string) => ({ USUAL: "1234", DURESS: "9876" })[name];
+    const coded: CheckInConfig = { ...CONFIG, code: { secret: "USUAL" }, duress: { code: { secret: "DURESS" } } };
+    const checkIn = createCheckInIntake({ checkIns: [coded], secret, tap: (id, duress) => taps.push([id, duress]) > 0 });
+    await withHost(checkIn, async (address) => {
+      const pageUrl = new URL(CHECK_IN_PAGE_PATH, address).href;
+      const opened = openPage(pageUrl, `#token=${TOKEN}&checkin=daily`);
+      expect(opened.button.disabled).toBe(false);
+      expect(await opened.tap("1234")).toBe(CHECK_IN_PAGE_TEXTS.taken);
+      expect(await opened.tap("9876")).toBe(CHECK_IN_PAGE_TEXTS.taken);
+      expect(taps).toEqual([
+        ["daily", false],
+        ["daily", true],
+      ]);
+      // A wrong code gets the fixed refusal, with no code in it.
+      const refused = await opened.tap("0000");
+      expect(refused).toBe(CHECK_IN_PAGE_TEXTS.refused);
+      expect(refused).not.toMatch(/0000|1234|9876/u);
+      expect(taps.length).toBe(2);
+      // The page sends the token only in the header of the call, and the code only in the body.
+      expect(opened.sent.map((call) => call.url)).toEqual(["tell/alerts/checkin", "tell/alerts/checkin", "tell/alerts/checkin"]);
+      for (const call of opened.sent) {
+        expect(call.init).toMatchObject({ method: "POST", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+        expect((call.init.headers as Record<string, string>)["authorization"]).toBe(`Bearer ${TOKEN}`);
+      }
+      expect(JSON.parse(opened.sent[0]!.init.body as string)).toEqual({ checkIn: "daily", code: "1234" });
+      // A wrong token gets the same refusal. A link with no token disables the button.
+      expect(await openPage(pageUrl, "#token=wrong&checkin=daily").tap("1234")).toBe(CHECK_IN_PAGE_TEXTS.refused);
+      const broken = openPage(pageUrl, "#checkin=daily");
+      expect(broken.button.disabled).toBe(true);
+      expect(broken.note.textContent).toBe(CHECK_IN_PAGE_TEXTS.link);
+      expect(taps.length).toBe(2);
+    });
   });
 });

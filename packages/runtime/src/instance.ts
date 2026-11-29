@@ -27,6 +27,8 @@ import {
   placeLabels,
   placeCodesWithContaining,
   policyWithPriors,
+  rankDelayOf,
+  rankFloors,
   policyWithSoftware,
   sendLimitsOf,
   throttleOf,
@@ -1473,13 +1475,28 @@ export function openInstance(options: InstanceOptions): Instance {
     sendLimits: sendLimitsOf(config.sendLimit),
     throttle: throttleOf(config.throttle),
   };
-  // The check-ins of the configuration (AL-68). Only the copy of rank 0 runs them: the copies do not share the taps yet, thus
-  // another copy can see a missed check-in that is not missed. With no entry `checkIns`, the runtime has no check-in. With no
-  // intake of the operator, the person has no way to check in, thus the runtime runs no check-in.
+  // The check-ins of the configuration (AL-68). The copies share the taps (AL-68-runtime-2), thus each copy with an intake
+  // operates them. A copy of rank 1 waits its rank before each send, as in the delivery step. The wait of a check-in is the
+  // longer wait of its two levels. With no entry `checkIns`, the runtime has no check-in. With no intake of the operator, the
+  // person has no way to check in on this copy, thus the copy operates no check-in.
   const checkIns: CheckInOptions | undefined =
-    config.checkIns === undefined || config.checkIns.length === 0 || copy.rank !== 0 || options.tell === undefined
+    config.checkIns === undefined || config.checkIns.length === 0 || options.tell === undefined
       ? undefined
-      : { checkIns: config.checkIns, recipients, contacts: options.config.checkIns ?? new Map(), channels, callLimit: DELIVERY_TIMES.callLimit, retry: DELIVERY_TIMES.retry, rank: copy.rank };
+      : {
+          checkIns: config.checkIns,
+          recipients,
+          contacts: options.config.checkIns ?? new Map(),
+          channels,
+          callLimit: DELIVERY_TIMES.callLimit,
+          retry: DELIVERY_TIMES.retry,
+          rank: copy.rank,
+          rankDelay: Math.max(rankDelayOf("urgent", config.rankDelay, RANK_DELAY) ?? RANK_DELAY, rankDelayOf("life-safety", config.rankDelay, RANK_DELAY) ?? RANK_DELAY),
+          floors: rankFloors(
+            channels.map((channel) => channel.describe()),
+            config.rankFloor ?? RANK_FLOOR,
+          ),
+          ...(copy.leaveChannels === undefined ? {} : { leaveChannels: copy.leaveChannels }),
+        };
 
   // The kept part of the last pass of the runtime, from the loop or from a direct call of `pass`. The map reads it. It has
   // no routes: they grow with the live incidents and the persons (AL-145).

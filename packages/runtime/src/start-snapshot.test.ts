@@ -413,6 +413,17 @@ const DIGESTS: Readonly<Record<number, readonly string[]>> = {
     "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
     "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
   ],
+  9: [
+    "d1a591b9261f7cd3bd1d6af2b4e2ab3c815812a9e73b442473570b443d12de1d",
+    "ce9e3aa1a06a6c7b9157c1c132216efc1a3557de1e39496555f589207f1e4d4e",
+    "75890383cfb4f381773541b34afca7c5eed12b6fb1e976551b594d29847116bb",
+    "e664fc900fb57cbae22b938a87916db07f01573fd1ca5caf1ec91bce3830e1cf",
+    "bfade8145362d938d08b31c4e7cbffda0c6c4232a4079e3b067d98dccf6181a7",
+    "0a99d0eb9cf69a82ab8a21b4f06ea132e3611ff6560fb673d030b149cd754c50",
+    "ccbee4225413f0ceefdf24aff8b27f2b8a9632b74179f1d6cc60f2912d212779",
+    "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
+    "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
+  ],
 };
 const POOL = ["w0", "w1", "w2", "w3"];
 const AFTER = [0, MINUTE, 10 * MINUTE, HOUR, 3 * HOUR, 7 * HOUR, 24 * HOUR];
@@ -479,9 +490,9 @@ describe("the version of the fold (AL-105)", () => {
   });
 
   it("has no upgrade to version 3, 4, 5 or 6 of the fold (AL-153, AL-172, AL-187, AL-177, AL-189)", () => {
-    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(8);
+    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(9);
     // An upgrade gives a snapshot of FOLD_VERSION. A told incident of version 3 retires at another time, thus no upgrade gives its state.
-    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["6", "7"]);
+    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["6", "7", "8"]);
   });
 
   it("upgrades a snapshot of version 6 with no change, because the seeded logs have no dark event (AL-236)", () => {
@@ -496,6 +507,13 @@ describe("the version of the fold (AL-105)", () => {
     const upgrade = SNAPSHOT_UPGRADES[7]!;
     expect(upgrade.since).toEqual(["checkin"]);
     expect(DIGESTS[8]).toEqual(DIGESTS[7]);
+    for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
+  });
+
+  it("upgrades each snapshot of version 8 with no change, because its import refuses a shared check-in (AL-68-runtime-2)", () => {
+    const upgrade = SNAPSHOT_UPGRADES[8]!;
+    expect(upgrade.since).toEqual([]);
+    expect(DIGESTS[9]).toEqual(DIGESTS[8]);
     for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
   });
 });
