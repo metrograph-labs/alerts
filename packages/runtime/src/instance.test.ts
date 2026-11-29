@@ -74,7 +74,7 @@ import type { ShapeKeeper, ShapeOutcome } from "./shapes.ts";
 import { CATALOG_REFRESH, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { nextFetch } from "./view.ts";
 import { createTellIntake, TELL_DESCRIPTOR } from "./tell-intake.ts";
-import { createReportIntake, REPORT_DESCRIPTOR, REPORT_SOURCE, type ReportInput } from "./report-intake.ts";
+import { createReportIntake, readReportFile, REPORT_DESCRIPTOR, REPORT_FILE, REPORT_SOURCE, type ReportInput } from "./report-intake.ts";
 import type { TellEvent } from "./tell-message.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { modeEvents } from "./observe.ts";
@@ -2568,18 +2568,67 @@ describe("the reports of local producers (AL-242)", () => {
     const sent = () => server.calls.filter((call) => (call.fields["title"] ?? "").includes("example thing"));
     const produced = (result: Awaited<ReturnType<typeof instance.runtime.pass>>) =>
       result.view.incidents.filter((incident) => incident.kind.code === CODE).map((incident) => [incident.live, incident.reports.length]);
-    intake.take(REPORT);
+    await intake.take(REPORT);
     const first = await finish(clock, instance.runtime.pass());
     expect(first.fetched).toContain(REPORT_SOURCE);
     expect(produced(first)).toEqual([[true, 1]]);
     expect(sent()).toHaveLength(1);
     // The producer calls again with the same report, for example after a lost answer.
-    intake.take(REPORT);
+    await intake.take(REPORT);
     await clock.advance(REPORT_DESCRIPTOR.interval);
     const second = await finish(clock, instance.runtime.pass());
     expect(second.fetched).toContain(REPORT_SOURCE);
     expect(produced(second)).toEqual([[true, 1]]);
     expect(sent()).toHaveLength(1);
+  });
+
+  // The runtime of one start of the gate below: the log of the home, and an intake with the file of the home (AL-243).
+  const startAt = async (home: string) => {
+    const log = openRuntimeLog(join(home, "runtime.sqlite"));
+    const path = join(home, REPORT_FILE);
+    const stored = await readReportFile(path);
+    const intake = createReportIntake({ recipients: [], now: () => T0, file: { path, known: (id) => log.has(id), stored } });
+    return { log, intake, stored };
+  };
+
+  it("keeps a report over a stop before the next fetch, and the merge gets it one time after the start (AL-243)", async () => {
+    const home = mkdtempSync(join(tmpdir(), "alerts-report-home-"));
+    const first = await startAt(home);
+    expect(await first.intake.take(REPORT)).toMatchObject({ id: REPORT.id });
+    // The runtime stops after the answer and before the next fetch. No pass reads the buffer.
+    first.log.close();
+    const second = await startAt(home);
+    opened.push({ log: second.log, folder: home });
+    expect(second.stored.problems).toEqual([]);
+    expect(second.intake.size()).toBe(1);
+    const { instance, clock, server } = open(store(SECRETS), PRODUCING, undefined, undefined, { report: second.intake, log: second.log });
+    const pass = await finish(clock, instance.runtime.pass());
+    expect(pass.fetched).toContain(REPORT_SOURCE);
+    expect(pass.view.incidents.filter((incident) => incident.kind.code === CODE).map((incident) => [incident.live, incident.reports.length])).toEqual([[true, 1]]);
+    expect(server.calls.filter((call) => (call.fields["title"] ?? "").includes("example thing"))).toHaveLength(1);
+  });
+
+  it("does not give a report of the file again after a start when the log has its observation (AL-243)", async () => {
+    const home = mkdtempSync(join(tmpdir(), "alerts-report-home-"));
+    const first = await startAt(home);
+    await first.intake.take(REPORT);
+    const run = open(store(SECRETS), PRODUCING, undefined, undefined, { report: first.intake, log: first.log });
+    expect((await finish(run.clock, run.instance.runtime.pass())).fetched).toContain(REPORT_SOURCE);
+    // The pass wrote the observation to the log. The runtime stops before the next drain drops the line of the file.
+    first.log.close();
+    expect(readFileSync(join(home, REPORT_FILE), "utf8").split("\n").filter((line) => line !== "")).toHaveLength(1);
+    const second = await startAt(home);
+    opened.push({ log: second.log, folder: home });
+    expect(second.stored.observations).toHaveLength(1);
+    expect(second.intake.size()).toBe(0);
+    expect(second.intake.drain()).toEqual([]);
+    await second.intake.flush();
+    expect(readFileSync(join(home, REPORT_FILE), "utf8")).toBe("");
+    // A pass of the second start has the report of the log one time, and sends nothing again.
+    const again = open(store(SECRETS), PRODUCING, undefined, undefined, { report: second.intake, log: second.log });
+    const pass = await finish(again.clock, again.instance.runtime.pass());
+    expect(pass.view.incidents.filter((incident) => incident.kind.code === CODE).map((incident) => incident.reports.length)).toEqual([1]);
+    expect(again.server.calls.filter((call) => (call.fields["title"] ?? "").includes("example thing"))).toHaveLength(0);
   });
 });
 
