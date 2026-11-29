@@ -141,6 +141,7 @@ import { parseSecrets, requireKey, SECRETS_FILE, type FileText, type InstanceChe
 import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
+import type { PhaseScope } from "./block-watch.ts";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics } from "./metrics.ts";
@@ -1033,6 +1034,8 @@ export interface InstanceOptions {
   readonly onOutageLog?: (line: string) => void;
   /** This function gives the blocks of the event loop of the runtime (AL-88). Each pass writes the new blocks into the log. */
   readonly loopBlocks?: () => readonly LoopBlock[];
+  /** This function names the phase of each step of synchronous work of a pass (AL-222). The block line of a step then names it. */
+  readonly phase?: PhaseScope;
   /** This function gives the last integrity check of the log when it failed, or `null` (AL-223). Its report is a system report. */
   readonly logIntegrity?: () => LogIntegrity | null;
 }
@@ -1528,6 +1531,8 @@ export function openInstance(options: InstanceOptions): Instance {
     stores: () => shapes.fill(startedAt, STORE_FILL_WINDOW, shapeSources(runtime.config.sources).map((source) => source.id)),
     // Each block of the event loop of 1 s or more is a line of system reports (AL-88).
     ...(options.loopBlocks === undefined ? {} : { blocks: options.loopBlocks }),
+    // Each step of a pass names its phase for the watch of long blocks (AL-222).
+    ...(options.phase === undefined ? {} : { phase: options.phase }),
     // A failed integrity check of the log is a line of system reports (AL-223).
     ...(options.logIntegrity === undefined ? {} : { integrity: options.logIntegrity }),
     // Each pass reads the replies of the texts and the spend of Twilio when each read is due.

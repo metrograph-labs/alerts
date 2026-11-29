@@ -6,6 +6,7 @@ import { reportId, type CanaryResult, type ChannelId, type ChannelProcedures, ty
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { openFoldSnapshot, type FoldSnapshot } from "@mark1russell7/sqlite";
 import { afterEach, describe, expect, it } from "vitest";
+import type { PhaseScope } from "./block-watch.ts";
 import { balanceWatch, type BalanceReading } from "./balance.ts";
 import { openCanaryAges } from "./canary-ages.ts";
 import { limitWatch, type UseReading } from "./use.ts";
@@ -624,6 +625,19 @@ describe("one pass of the runtime", () => {
       ["cancel", "system.quota.low"],
       ["cancel", "system.quota.reserve"],
     ]);
+    log.close();
+  });
+
+  it("names each step of synchronous work of a pass for the watch of long blocks (AL-222)", async () => {
+    const names: string[] = [];
+    const phase: PhaseScope = (name, work) => (names.push(name), work());
+    const good = scripted(WEA, async () => ({ ok: true, observations: [observation(WEA, "w1", T0, { key: "w1", issued: T0 })], complete: true }));
+    const { runtime, log } = open([good], { phase, delivery: { recipients: [], pollEvery: 30_000, retry: 15_000, callLimit: 10_000, flightLimit: 40_000, channels: [] } });
+    const pass = await runtime.pass();
+    expect(names).toEqual(["pass: fetch and fold of a source", "pass: view of the state", "pass: observe step", "pass: delivery step"]);
+    // The steps give their results through the scope: the fetch is in the log and in the pass.
+    expect(fetchesOf(log)).toHaveLength(1);
+    expect(pass.fetched).toEqual([WEA]);
     log.close();
   });
 
