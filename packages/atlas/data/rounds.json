@@ -2616,5 +2616,50 @@
       "members": 1757,
       "cause": "Round 55 gives the GNSS interference to adsb-lol and adds stanford-rfi as a later source. adsb-lol has a risk, so the gaps stay at 56. The totals also count the adoptions after round 54."
     }
+  },
+  {
+    "round": 56,
+    "date": "2026-11-28",
+    "by": "One session, with one subagent for the page reads.",
+    "method": "The round looked again at the labor actions, a class with no live source. It read official strike lists in Italy and the US. One fetch went to each URL, with the user agent alerts-atlas-research/1.0.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json"
+    ],
+    "queries": [
+      "https://scioperi.mit.gov.it/mit2/public/scioperi/rss",
+      "https://www.cgsse.it/calendario-scioperi",
+      "https://striketracker.ilr.cornell.edu/about",
+      "https://striketracker.ilr.cornell.edu/methodology.html",
+      "https://www.bls.gov/wsp/",
+      "https://www.bls.gov/feed/wsp_latest.rss",
+      "https://www.bls.gov/bls/linksite.htm"
+    ],
+    "notes": [
+      "The strike list of the Italian transport ministry and the calendar of the CGSSE gave no connection, from the fetch service and from one US host. The round did not try again.",
+      "The Labor Action Tracker gives its data as a spreadsheet only on request by email. Its site states no licence.",
+      "The BLS listing of major work stoppages is a monthly XLSX file with the strikes of 1,000 or more workers. Its RSS feed has one item with the latest monthly numbers.",
+      "BLS publications are in the public domain. The listing is one month late, thus it is a reference for recall, not a live source."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 214,
+      "gaps": 56,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 15,
+      "unknownPaths": 34,
+      "dimensions": 10,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 56 adds bls-work-stoppages as a later reference and updates the Cornell tracker. No source closes the gap of the labor actions, thus the gaps stay at 56."
+    }
   }
 ]
