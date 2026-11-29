@@ -2138,7 +2138,7 @@ The next steps are these:
 
 A person taps one check-in on a schedule. When the person does not check in, the system reminds the person, and then tells the contacts that the person chose (AL-68). The module `checkin.ts` of the core gives the check-ins as data and as pure functions. The functions read no clock and no channel.
 
-The design is not live. A check-in has `live: false` by default, and the runtime does not run check-ins yet. The person approves this design, and each contact agrees, before a live use.
+The design is not live. A check-in has `live: false` by default, and then the runtime sends nothing for it. The runtime runs check-ins only when the configuration has the entry `checkIns` (the part "The runtime"). The person approves this design, and each contact agrees, before a live use.
 
 #### The data
 
@@ -2236,7 +2236,22 @@ The duress check-in is optional data. The person enters the duress code in place
 
 A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the reminder channels of a check-in with no drill of the person. A view shows the gaps. A gap is not a problem of the load.
 
-A drill of the full check-in path waits for the runtime: a test check-in that the person misses on purpose, with a test contact who agreed.
+The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-runtime-2: a test check-in that the person misses on purpose, with a test contact who agreed.
+
+#### The runtime
+
+The module `checkins.ts` of the runtime runs the plans (AL-68-runtime). With no entry `checkIns` in the configuration, the runtime has no check-in.
+
+- Each pass makes the plan of each check-in after the delivery step. The first pass writes the event `checkin` of the kind `start`. Its time is the start of the first cycle.
+- The risk spans come from the routes of the delivery step: each real incident of the level `urgent` or `life-safety` at the places of the person.
+- The down spans come from the dark spans of the copy (`darkSpans`): the gaps of its fetch rounds and the sleeps of its host.
+- A plan that is not dry sends its reminders and its messages through the channels of the delivery. Each accepted send writes the event `delivery` with the id `delivery:<key>`. The plan reads that ledger, thus a restart sends no key two times.
+- The step cancels the reminders of an ended cycle by their receipts, and it writes the event `cancelled`.
+- A failed send goes again after the retry time of the delivery. A send that passes its time limit stays in flight, thus no second send of its key starts.
+- The procedure `alerts.checkin` takes a tap on the listener of the intake of the operator, with the token of that intake. Its input is `{ checkIn, code? }`.
+- The procedure compares the hash of the code with the hash of each secret in a constant time. A duress tap and a usual tap get the same answer. A refusal tells no code.
+- Each tap is the event `checkin` of the kind `tap`. It stays in its copy. The fold keeps the first start and the last 16 taps of each check-in (fold version 8).
+- Only the copy of rank 0 runs check-ins. A copy with no intake of the operator runs no check-in, because the person cannot check in there.
 
 #### The fault cases
 
@@ -2254,9 +2269,9 @@ The tests of `checkin.test.ts` cover these cases:
 #### The next steps
 
 - The person approves the defaults: the intervals, the cancel window, the resume time, the messages and the duress check-in.
-- The runtime wiring, off by default: the intake of the taps and the codes, the risk spans from the incidents, the down spans from the log and the sends through the channel layer.
-- A page with one button for the check-in.
-- A drill of the full check-in path.
+- AL-68-runtime-2: a page with one button and a field for the code, on the listener of the intake.
+- AL-68-runtime-2: the copies share the taps. Then a copy of rank 1 also runs the check-ins, after its rank wait.
+- AL-68-runtime-2: a drill of the full check-in path on the live channels, and the drill gaps of each check-in in the view.
 
 ## People and places
 

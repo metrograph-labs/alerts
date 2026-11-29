@@ -68,6 +68,7 @@ import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
 import { createReportIntake, REPORT_TOKEN_FILE } from "./report-intake.ts";
+import { createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
@@ -521,6 +522,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const exchangePart: ExchangePart | undefined =
     copies === undefined || copy.listen === undefined || token === undefined ? undefined : { source: copies.source, token, listen: copy.listen, configFiles: configFilesOf({ copy, use: loaded.use, texts: loaded.texts, configHash: configHash(config.config) }) };
   const exchange = copies?.loop === undefined ? {} : { loop: copies.loop };
+  // The intake of the check-ins (AL-68) is on the listener of the intake, with its token. Only a copy that runs the check-ins takes a tap.
+  const checkInConfigs = config.config.checkIns ?? [];
+  const checkInIntake = tellIntake === undefined || checkInConfigs.length === 0 ? undefined : createCheckInIntake({ checkIns: checkInConfigs, secret, tap: (id, duress) => instance.runtime.checkIn(id, "ui", duress) });
+  if (checkInConfigs.length > 0 && tellIntake === undefined) out.error("The configuration has check-ins, but no entry tell. This copy takes no check-in, and it runs no check-in.");
   // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
     tellIntake === undefined || tellConfig === undefined
@@ -530,12 +535,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           token: await tellToken(home),
           port: tellConfig.port,
           ...(positionIntake === undefined ? {} : { position: positionIntake }),
+          ...(checkInIntake === undefined ? {} : { checkIn: checkInIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
   // The service gives these parts and the API to the one host (AL-212). The host checks the length of each token.
   const hostParts = { ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) };
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
   if (tellPart?.report !== undefined) out.log("The intake of the reports of local producers is on the same listener, with its own token.");
+  if (checkInIntake !== undefined) out.log(`The intake of the check-ins is on the same listener. It has ${countOf(checkInConfigs.length, "check-in")}.`);
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
 
   // The built local page. The line tells the state of the page, and it holds no path.

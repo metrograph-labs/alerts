@@ -2325,6 +2325,8 @@ export interface ParsedConfig {
   readonly recipients: readonly Recipient[];
   /** The opt-in list of the texts, with the value of each number. */
   readonly optIn: readonly OptInRecord[];
+  /** The address of each contact of each check-in, as in `LoadedConfig`. Absent with no check-in. */
+  readonly checkIns?: ReadonlyMap<string, ReadonlyMap<string, Address>>;
 }
 
 /** The JSON text of one part of the private configuration, with the name of the part. */
@@ -2364,5 +2366,5 @@ export function parseConfig(
   const merged = mergeParts(checked.value, named);
   if (merged.tag === "err") return merged;
   const loaded = loadConfig(merged.value, channels, secret, services);
-  return loaded.problems.length > 0 ? err(loaded.problems) : ok({ config: merged.value, recipients: loaded.recipients, optIn: loaded.optIn });
+  return loaded.problems.length > 0 ? err(loaded.problems) : ok({ config: merged.value, recipients: loaded.recipients, optIn: loaded.optIn, ...(loaded.checkIns === undefined ? {} : { checkIns: loaded.checkIns }) });
 }

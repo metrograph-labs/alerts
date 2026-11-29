@@ -4039,6 +4039,7 @@ export interface ParsedConfig {
   readonly config: AlertConfig;
   readonly recipients: readonly Recipient[];
   readonly optIn: readonly OptInRecord[];
+  readonly checkIns?: ReadonlyMap<string, ReadonlyMap<string, Address>>;
 }
 
 ### build/index.d.ts#PartText
