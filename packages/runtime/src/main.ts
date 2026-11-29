@@ -66,7 +66,8 @@ import { pageFolder, pageWarning, readPageState } from "./api.ts";
 import { COPY_TOKEN_KEY } from "./copy.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
-import { createTellIntake, tellToken } from "./tell-intake.ts";
+import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
+import { createReportIntake, REPORT_TOKEN_FILE } from "./report-intake.ts";
 import { runtimeHost, type ExchangePart, type TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
@@ -415,6 +416,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The intake of the messages of the operator (AL-92). Only the entry tell of config.json opens it.
   const tellConfig = config.config.tell;
   const tellIntake = tellConfig === undefined ? undefined : createTellIntake({ config: tellConfig, recipients: config.recipients, now: () => wall.now() });
+  // The intake of the reports of local producers (AL-242). It is on the listener of the intake of the operator, with its own token.
+  const reportIntake = tellConfig === undefined ? undefined : createReportIntake({ recipients: config.recipients, now: () => wall.now() });
   // The intake of the fixes of the moving places (AL-40). It is on the listener of the intake of the operator. The file fixes.json
   // gives the last fix of each moving place at the start. No line of the log holds a position.
   const moving = config.config.places.some((place) => place.moving !== undefined);
@@ -447,6 +450,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     run: randomUUID(),
     copy,
     ...(tellIntake === undefined ? {} : { tell: tellIntake }),
+    ...(reportIntake === undefined ? {} : { report: reportIntake }),
     ...(positionIntake === undefined ? {} : { position: positionIntake }),
     ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(markText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }) }, onExchange }),
     onPass,
@@ -513,11 +517,20 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const exchangePart: ExchangePart | undefined =
     copies === undefined || copy.listen === undefined || token === undefined ? undefined : { source: copies.source, token, listen: copy.listen, configFiles: configFilesOf({ copy, use: loaded.use, texts: loaded.texts, configHash: configHash(config.config) }) };
   const exchange = copies?.loop === undefined ? {} : { loop: copies.loop };
-  // The listener of the intake is on the loopback address. The runtime makes the file tell.token at its first start with the entry.
+  // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
-    tellIntake === undefined || tellConfig === undefined ? undefined : { intake: tellIntake, token: await tellToken(home), port: tellConfig.port, ...(positionIntake === undefined ? {} : { position: positionIntake }) };
+    tellIntake === undefined || tellConfig === undefined
+      ? undefined
+      : {
+          intake: tellIntake,
+          token: await tellToken(home),
+          port: tellConfig.port,
+          ...(positionIntake === undefined ? {} : { position: positionIntake }),
+          ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
+        };
   const host = exchangePart === undefined && tellPart === undefined ? undefined : runtimeHost({ ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) });
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
+  if (tellPart?.report !== undefined) out.log("The intake of the reports of local producers is on the same listener, with its own token.");
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
 
   // The built local page. The line tells the state of the page, and it holds no path.
@@ -564,7 +577,17 @@ function contextKeyOf(home: string, checked: CheckedStart): string {
   const config = checked.parsed;
   const tellConfig = config.config.tell;
   const tell = tellConfig === undefined ? undefined : createTellIntake({ config: tellConfig, recipients: config.recipients, now: () => wallClock().now() });
-  const options = { config, secret: envSecrets(checked.keys), transport: fetchTransport({ userAgent: userAgent(config.config.contact) }), transit: openTransitCache(join(home, TRANSIT_FILE)), copy: checked.copy, ...(tell === undefined ? {} : { tell }) };
+  // The source report comes with the entry tell, as at a start. Thus the key of this mode is the key of the start.
+  const report = tellConfig === undefined ? undefined : createReportIntake({ recipients: config.recipients, now: () => wallClock().now() });
+  const options = {
+    config,
+    secret: envSecrets(checked.keys),
+    transport: fetchTransport({ userAgent: userAgent(config.config.contact) }),
+    transit: openTransitCache(join(home, TRANSIT_FILE)),
+    copy: checked.copy,
+    ...(tell === undefined ? {} : { tell }),
+    ...(report === undefined ? {} : { report }),
+  };
   return instanceContextKey(options, realClock, wallClock());
 }
 

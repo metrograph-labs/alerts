@@ -2043,6 +2043,30 @@ These are the limits of the intake:
 - The intake is on the loopback address of one copy. Thus a message that needs the operator has no second copy. When that copy or its channel is down, the message does not come.
 - AL-95 moves the procedure onto the procedures host of the service. AL-96 gives each session of the operator one command for its messages.
 
+### A report of a local producer (AL-242)
+
+A local producer gives one report of the core to the procedure `alerts.report`. The runtime takes it as an observation of the source `report`. The module `report-intake.ts` gives its rules. The core names no topic of a report.
+
+- The procedure is on the listener of `alerts.tell`, at the same port and the same path `/tell`. It opens only with the entry `tell` of `config.json`.
+- Each call needs the token of the file `report.token` of the home. The runtime makes the file at its first start with the entry `tell`, with the mode 0600.
+- The token of `tell.token` gets no call of `alerts.report`. The token of `report.token` gets only calls of `alerts.report`. The two files have different tokens.
+- The call is `POST http://127.0.0.1:<port>/tell/alerts/report`, with the header `Authorization: Bearer <token>` and the header `content-type: application/json`.
+- The body is one report in the shape of `reportSchema`, with no field `observation`. The intake gives the observation.
+- The field `source` of the report is `report`. The field `id` is `reportId({ source: "report", key, sent })` of the core.
+- A report with subjects in `about` and no area goes to each person who watches the system of a subject. The routes need no other rule.
+- A private report names its persons in `addresses`. The intake refuses a person that the configuration does not have. The text of a refusal names no person.
+- The answer is `{ "id": <report id>, "observation": <observation id> }`. The body of the observation is the canonical JSON of the report.
+- Thus the same report gives the same observation, and the merge keeps one report for each id. A second call with the same report changes nothing.
+- A report with a problem gets the status 400 (`BAD_REQUEST`). A full buffer of 1000 reports gets the status 429 (`TOO_MANY_REQUESTS`). A bad token gets the status 401.
+- When the runtime is down, the call fails at once. Thus a producer marks a report as sent only after the call passes.
+- `reportCall({ port, token })` of the runtime gives this call for a producer in TypeScript.
+
+These are the limits of the intake:
+
+- The buffer is in memory. A stop of the runtime before the next fetch loses the reports of the buffer. The producer does not know of this loss.
+- A producer that calls again with each open report after a restart of the runtime closes this gap. The second call of a report that the log has changes nothing.
+- The source `report` fetches each 15 seconds. Thus a report comes up to 15 seconds after its call, plus the time of the pass.
+
 ### Drills
 
 The fakes and the fault cases of CI test the code. Only a drill tests the live path: the provider, the phone and the person (AL-43). The module `drill.ts` of the core gives the drills as data and as pure functions. The functions read no clock.
