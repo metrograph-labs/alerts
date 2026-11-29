@@ -2045,7 +2045,7 @@
     "id": "us-electric-utilities",
     "name": "The electric utilities of the US, on their outage maps and in their reports",
     "issues": null,
-    "note": "PowerOutage.us, EAGLE-I and ODIN collect the outage data of the utilities. The CPUC page lists the shutoffs of the utilities of California."
+    "note": "PowerOutage.us, EAGLE-I and ODIN collect the outage data of the utilities. The CPUC page and the CPUC event map list the shutoffs of the utilities of California."
   },
   {
     "id": "us-federal-agencies",
@@ -2931,6 +2931,38 @@
     "issues": [
       "infra.power.psps"
     ],
-    "note": "The records of sce-psps-partner-portal name this issuer."
+    "note": "The records of sce-psps-partner-portal and sce-psps-powi-view name this issuer."
+  },
+  {
+    "id": "northwestern-energy",
+    "name": "NorthWestern Energy",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of nwe-psps-incidents name this issuer."
+  },
+  {
+    "id": "idaho-power",
+    "name": "Idaho Power",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of idaho-power-psps-areas name this issuer."
+  },
+  {
+    "id": "liberty-utilities",
+    "name": "Liberty Utilities (California)",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of liberty-psps-zones name this issuer."
+  },
+  {
+    "id": "portland-general-electric",
+    "name": "Portland General Electric",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of portland-general-psps-areas name this issuer."
   }
 ]
