@@ -2016,6 +2016,12 @@
     "note": "The host of the feed of kisa-krcert-security-notices."
   },
   {
+    "id": "www.bom.gov.au",
+    "name": "www.bom.gov.au",
+    "kind": "host",
+    "note": "The host of the page of icao-swx-acfj."
+  },
+  {
     "id": "www.caida.org",
     "name": "www.caida.org",
     "kind": "host",
@@ -2328,6 +2334,12 @@
     "note": "The host of the feed of ic3-psa-rss."
   },
   {
+    "id": "www.ilmailusaa.fi",
+    "name": "www.ilmailusaa.fi",
+    "kind": "host",
+    "note": "The host of the page of icao-swx-pecasus."
+  },
+  {
     "id": "www.imis.bfs.de",
     "name": "www.imis.bfs.de",
     "kind": "host",
@@ -2494,6 +2506,12 @@
     "name": "www.nhc.noaa.gov",
     "kind": "host",
     "note": "The host of the feed of nhc-rss."
+  },
+  {
+    "id": "www.nmdb.eu",
+    "name": "www.nmdb.eu",
+    "kind": "host",
+    "note": "The host of the files of nmdb-realtime."
   },
   {
     "id": "www.nrc.gov",

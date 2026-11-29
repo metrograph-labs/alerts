@@ -8,7 +8,7 @@ import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 
 import { checkCanary } from "./check.ts";
-import { censusBody, createGdeltFetch, cursorOf, eventFilePath, headBody, LAST_UPDATE_PATH, nearPlaces, readCursor, readEventFile, readLastUpdate, stampsToRead } from "./fetch.ts";
+import { censusBody, watchedCountries, createGdeltFetch, cursorOf, eventFilePath, headBody, LAST_UPDATE_PATH, nearPlaces, readCursor, readEventFile, readLastUpdate, stampsToRead } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
 import { addedTime, eventOf } from "./row.ts";
 
@@ -178,6 +178,42 @@ describe("the census of the regions (AL-142)", () => {
     const readings = outcome.ok ? mapObservation(outcome.observations[0]!) : undefined;
     expect(readings?.problems).toEqual([]);
     expect(readings?.readings?.map((reading) => [reading.series, reading.value, reading.at])).toEqual([["TX", 1, addedTime(STAMP)]]);
+  });
+});
+
+describe("the census of the countries (AL-162)", () => {
+  // Neutral places: a country code and a subdivision code, with no position.
+  const countryPlace = (id: string, ...codes: string[]): WatchedPlace => ({ id: id as PlaceId, codes: codes.map((code) => ({ system: "iso3166", code })), bufferKm: 0 });
+  // The count of the events of `countEvent` in Haiti (FIPS HA, ISO HT) in the fixture.
+  const COUNTED = 1;
+
+  it("gives the ISO 3166-1 countries of the places, also of a subdivision, with no United States", () => {
+    expect(watchedCountries([countryPlace("b", "HT"), countryPlace("a", "UA-18"), countryPlace("c", "HT", "FR"), statePlace("austin", "TX")])).toEqual(["FR", "HT", "UA"]);
+    expect(watchedCountries([statePlace("austin", "TX"), countryPlace("x", "USA", "U"), countryPlace("y", "us")])).toEqual([]);
+  });
+
+  it("counts the events of a country by the ISO code of its FIPS 10-4 code, and gives 0 to a country with no event", () => {
+    const archive = archiveOf(STAMP);
+    const file = readEventFile(archive, STAMP, undefined, () => true, [], ["FR", "HT"]);
+    expect(typeof file === "object" ? file.countries : file).toEqual({ FR: 0, HT: COUNTED });
+    const none = readEventFile(archive, STAMP);
+    expect(typeof none === "object" ? none.countries : none).toEqual({});
+  });
+
+  it("writes the countries in order, and no field for a census with no country", () => {
+    expect(censusBody(STAMP, { TX: 1 }, { HT: 2, FR: 0 })).toBe(`{"census":"${STAMP}","regions":{"TX":1},"countries":{"FR":0,"HT":2}}`);
+    expect(censusBody(STAMP, {}, {})).toBe(`{"census":"${STAMP}","regions":{}}`);
+  });
+
+  it("gives one census for a watch with a country only, and its readings meet the place of the country", async () => {
+    const routes = new Map<string, Reply>();
+    publish(routes, STAMP);
+    const { fetch } = fetchWith(routes, { places: [countryPlace("abroad", "HT")] });
+    const outcome = await fetch();
+    expect(bodiesOf(outcome)[0]).toEqual({ census: STAMP, regions: {}, countries: { HT: COUNTED } });
+    const readings = outcome.ok ? mapObservation(outcome.observations[0]!) : undefined;
+    expect(readings?.problems).toEqual([]);
+    expect(readings?.readings?.map((reading) => [reading.series, reading.value, reading.area])).toEqual([["iso3166:HT", COUNTED, { type: "code", system: "iso3166", code: "HT" }]]);
   });
 });
 
