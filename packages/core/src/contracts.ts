@@ -953,8 +953,9 @@ export interface BalanceRead {
  * - `config`: the other copy has a different hash of the configuration. Then the copies can route an alert in two ways.
  * - `unread`: no read of the log of the other copy passed for the maximum age. Then the two copies can both send.
  * - `unsteady`: the other copy did not get steady for `COPY_STEADY_LIMIT` (AL-108). It starts again and again, and it sends nothing.
+ * - `dark`: the other copy started no own fetch round for `DARK_ROUNDS` of its poll periods (AL-236). Then its imports stop.
  */
-export type CopyStage = "skew" | "config" | "unread" | "unsteady";
+export type CopyStage = "skew" | "config" | "unread" | "unsteady" | "dark";
 
 /** One read of the log of another copy that passed. */
 export interface CopyRead {
@@ -1049,6 +1050,13 @@ export interface CopyWatch {
    * failed read keeps it. A copy with no mark, or of an older build, tells nothing, thus its watch has none.
    */
   readonly deployUntil?: Instant;
+  /**
+   * The start of the last own fetch round of the other copy, on the clock of this copy (AL-236). The last read that passed
+   * gives it. A failed read keeps it. A copy of an older build tells nothing, thus its watch has none.
+   */
+  readonly fetched?: Instant;
+  /** The poll period of the other copy (`pollPeriod`), as its last read that passed tells it (AL-236). */
+  readonly period?: Duration;
   /**
    * The last billing read of the host of the copy in this stage `unread` (AL-70). The watch reads only when the copy has a
    * billing read in `copy.json`. A read that passes for the copy ends the billing read.

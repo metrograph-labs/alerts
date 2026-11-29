@@ -1,5 +1,5 @@
 import { fakeWallClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { COPY_SUBJECT, copyStages, join, reportId, SYSTEM_SOURCE, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PlaceId, type Report, type ReportId, type SourceId, type SourceProcedures, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
+import { COPY_SUBJECT, copyStages, join, lastRound, reportId, SYSTEM_SOURCE, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PlaceId, type Report, type ReportId, type SourceId, type SourceProcedures, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { CLOCK_SKEW_LIMIT, COPY_MAX_AGE, EXCHANGE_LIMIT } from "./copy.ts";
@@ -13,6 +13,8 @@ import { EMPTY_RUNTIME, fold, rebuild, type FoldContext, type RuntimeState } fro
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
+// The sleep of the host of a copy in the tests of the stage dark (AL-236): six hours.
+const SLEEP = 6 * 60 * MINUTE;
 const API = "api" as SourceId;
 const PUSHOVER = "pushover" as ChannelId;
 const PERSON = "person-1" as PersonId;
@@ -880,6 +882,50 @@ describe("two runtimes", () => {
       expect(bad.watches()[0]!.read).toBeDefined();
       // The source with no mark gives no field.
       expect(serveEntries({ runtime: b.runtime, clock, configHash: HASH, deployUntil: () => undefined }, { after: 0 })).not.toHaveProperty("deployUntil");
+    });
+
+    it("reaches the stage dark when the fetch rounds of a copy stop for 6 h, and keeps the round on the clock of the reader (AL-236)", async () => {
+      const clock = fakeWallClock(T0);
+      const a = open("a", [], clock);
+      const b = open("b", [], clock);
+      await b.runtime.pass();
+      let fail = false;
+      let period: unknown = MINUTE;
+      // The copy b is 2 s ahead of a. Thus its round is 2 s later on its own clock.
+      const call: ExchangeCall = async (_peer, input) => {
+        if (fail) throw new Error("The copy sleeps.");
+        const answer = wire(serveEntries({ runtime: b.runtime, clock, configHash: HASH, fetched: () => lastRound(b.runtime.state().fetched), period: MINUTE }, input)) as Record<string, unknown>;
+        return { ...answer, time: (answer["time"] as number) + 2 * SECOND, fetched: (answer["fetched"] as number) + 2 * SECOND, period };
+      };
+      const worker = workerOf(a.runtime, call, clock);
+      await worker.round();
+      expect(worker.watches()[0]).toMatchObject({ fetched: T0, period: MINUTE });
+      expect(stagesOf(worker, T0)).toEqual([]);
+      // The host of b sleeps 6 h. Its server answers at a short wake, but no fetch round started.
+      await clock.advance(SLEEP);
+      await worker.round();
+      expect(stagesOf(worker, T0 + SLEEP)).toEqual(["dark"]);
+      // A failed read keeps the round, thus the copy stays dark, and it is unread too.
+      fail = true;
+      await clock.advance(MINUTE);
+      await worker.round();
+      expect(stagesOf(worker, T0 + SLEEP + MINUTE)).toEqual(["unread", "dark"]);
+      worker.shift(-4 * SECOND);
+      expect(worker.watches()[0]).toMatchObject({ fetched: T0 - 4 * SECOND });
+      // A new fetch round of b ends the stage.
+      fail = false;
+      await b.runtime.pass();
+      await worker.round();
+      expect(stagesOf(worker, clock.now())).toEqual([]);
+      // A period that is not a finite number above 0 gives none, and the read still passes.
+      period = 0;
+      expect((await worker.round()).problems).toEqual([]);
+      expect(worker.watches()[0]).not.toHaveProperty("period");
+      // A copy of an older build tells no round.
+      const old = workerOf(a.runtime, async (_peer, input) => wire(serveEntries({ runtime: b.runtime, clock, configHash: HASH }, input)), clock);
+      await old.round();
+      expect(old.watches()[0]).not.toHaveProperty("fetched");
+      expect(old.watches()[0]!.read).toBeDefined();
     });
 
     it("keeps the end of the last run of a copy in its read, on the clock of that copy (AL-222)", async () => {
