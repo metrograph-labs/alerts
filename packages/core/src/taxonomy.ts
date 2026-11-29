@@ -394,6 +394,7 @@ export const TAXONOMY: Readonly<Record<string, KindEntry>> = {
   "market.prediction.resolution": entry("Market resolution", "A market closes and resolves to an outcome, which confirms an event."),
   "market.prediction.threshold": entry("Probability crosses a set level", "The probability of an outcome passes a level that the person chose."),
   "market.prediction.volume": entry("Volume surge", "Trading volume in a market rises far above its normal rate, which can tell of private information."),
+  "market.listing": entry("New listing", "A new offer for sale, for example of a property or a product, passes the rules of the watch of a person."),
   "market.price": entry("Price and rate moves", "A price that touches a person's costs or savings moves sharply."),
   "market.price.commodity": entry("Commodity price shock", "The price of crude oil, natural gas or another commodity moves sharply."),
   "market.price.fuel": entry("Fuel price change", "Retail gasoline or diesel prices in a region rise past a level or by a set amount."),
