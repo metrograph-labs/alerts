@@ -5,7 +5,7 @@ import { matchPlaces, type Near, type PlaceId, type WatchedPlace } from "@mark1r
 import { writeZipEntries } from "@mark1russell7/files/archive";
 import type { GtfsFeed, StaticFetch, StaticFetched } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { afterEach, describe, expect, it } from "vitest";
-import { entryPlaces, keepTransitPlaces, openTransitPlacesCache, placesKey, PLACES_REFRESH, PLACES_RETRY, placesReport, type PlacesEntry, type PlacesOutcome, TRANSIT_PLACES_FILE } from "./transit-places.ts";
+import { entryPlaces, keepTransitPlaces, openTransitPlacesCache, placesKey, PLACES_REFRESH, PLACES_RETRY, PLACES_START_DELAY, placesReport, type PlacesEntry, type PlacesOutcome, TRANSIT_PLACES_FILE } from "./transit-places.ts";
 
 const place: WatchedPlace = { id: "p" as PlaceId, codes: [], at: [10, 50], bufferKm: 1 };
 const near: Near = (areas) => matchPlaces({ areas }, [place]).length > 0;
@@ -39,7 +39,7 @@ const cacheFile = (): string => {
 };
 
 /** This function makes a keeper whose fetch gives the answers in turn, and then the last answer again. */
-const keeperWith = (answers: readonly StaticFetched[], feeds: readonly GtfsFeed[], entries = new Map<string, PlacesEntry>()) => {
+const keeperWith = (answers: readonly StaticFetched[], feeds: readonly GtfsFeed[], entries = new Map<string, PlacesEntry>(), notBefore?: number) => {
   const path = cacheFile();
   const cache = openTransitPlacesCache(path);
   const asked: { url: string; last: unknown }[] = [];
@@ -52,7 +52,7 @@ const keeperWith = (answers: readonly StaticFetched[], feeds: readonly GtfsFeed[
   };
   let time = Date.parse("2026-11-29T12:00:00Z");
   const outcomes: PlacesOutcome[] = [];
-  const keeper = keepTransitPlaces({ cache, entries, feeds, fetch, now: () => time, near, key: KEY, onPlaces: (outcome) => outcomes.push(outcome) });
+  const keeper = keepTransitPlaces({ cache, entries, feeds, fetch, now: () => time, near, key: KEY, ...(notBefore === undefined ? {} : { notBefore }), onPlaces: (outcome) => outcomes.push(outcome) });
   const pass = async (): Promise<void> => {
     keeper.afterPass();
     await keeper.idle();
@@ -82,6 +82,18 @@ describe("keepTransitPlaces", () => {
     expect(asked[2]).toEqual({ url: "https://files.example.test/2.zip", last: { etag: '"s1"', digest: "d" } });
     expect(entryPlaces(entries, "mdb-2", KEY)).toEqual(PLACES);
     expect(outcomes.at(-1)).toMatchObject({ ok: true, changed: false });
+  });
+
+  it("starts no read before the time notBefore", async () => {
+    const start = Date.parse("2026-11-29T12:00:00Z");
+    const { asked, pass, advance } = keeperWith([{ ok: true, bytes: ZIP }], [feed("mdb-1", ["https://files.example.test/1.zip"])], new Map(), start + PLACES_START_DELAY);
+    await pass();
+    advance(PLACES_START_DELAY - 1);
+    await pass();
+    expect(asked).toHaveLength(0);
+    advance(1);
+    await pass();
+    expect(asked).toHaveLength(1);
   });
 
   it("keeps the old places after a failure, and reads again after the retry wait", async () => {

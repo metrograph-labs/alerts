@@ -95,7 +95,7 @@ import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
 import { shapeReport, zoneCodesText } from "./shapes.ts";
 import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./transit.ts";
-import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE } from "./transit-places.ts";
+import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE, TRANSIT_PLACES_SWITCH } from "./transit-places.ts";
 import { hostFolder, signalWarning } from "./host.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
@@ -498,9 +498,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       if (report !== undefined) out.error(redactSecrets(report, values));
     },
     // The places of the transit feeds come from their static feeds (AL-83). A bad file gives no places, and the keeper reads the feeds again.
-    transitPlaces: openTransitPlacesCache(join(home, TRANSIT_PLACES_FILE), (problem) => out.error(`The places of the transit feeds are not used: ${problem}.`)),
-    // A ZIP file of a static feed is larger than an answer of a source, so its transport has a limit of bytes and a longer time limit.
-    staticTransport: fetchTransport({ userAgent: agent, timeoutMs: STATIC_TIMEOUT_MS, maxBytes: STATIC_MAX_BYTES }),
+    // The variable ALERTS_TRANSIT_PLACES=off stops these reads on one copy. It is not configuration, so the snapshot key does not change.
+    ...(process.env[TRANSIT_PLACES_SWITCH] === "off"
+      ? {}
+      : {
+          transitPlaces: openTransitPlacesCache(join(home, TRANSIT_PLACES_FILE), (problem) => out.error(`The places of the transit feeds are not used: ${problem}.`)),
+          // A ZIP file of a static feed is larger than an answer of a source, so its transport has a limit of bytes and a longer time limit.
+          staticTransport: fetchTransport({ userAgent: agent, timeoutMs: STATIC_TIMEOUT_MS, maxBytes: STATIC_MAX_BYTES }),
+        }),
     onTransitPlaces: (outcome) => {
       const report = placesReport(outcome);
       if (report !== undefined) out.error(redactSecrets(report, values));
