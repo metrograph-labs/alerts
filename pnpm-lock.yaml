@@ -868,7 +868,7 @@ importers:
         version: 1.5.1
       '@mark1russell7/otel-ts':
         specifier: ^0.11.2
-        version: 0.11.2(1d61eed2601efb55251c922e504810a7)
+        version: 0.11.2(6daebfbeb8d03dcafac7302d907873b9)
       '@mark1russell7/quantity':
         specifier: ^0.4.3
         version: 0.4.8(zod@4.6.7)
@@ -880,7 +880,7 @@ importers:
         version: 0.2.32
       '@mark1russell7/service':
         specifier: ^0.13.2
-        version: 0.13.2(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.2(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       '@mark1russell7/sqlite':
         specifier: ^0.7.4
         version: 0.7.4
@@ -902,21 +902,60 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/core':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-logs-otlp-http':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-logs-otlp-proto':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-metrics-otlp-http':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-metrics-otlp-proto':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-proto':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions':
+        specifier: ^1.40.0
+        version: 1.45.0
       '@procedures/client':
         specifier: ^0.68.12
-        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       '@procedures/fs':
         specifier: ^0.68.0
-        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       '@procedures/gh':
         specifier: ^0.68.1
-        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)
+        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)
       '@procedures/peer':
         specifier: ^0.68.12
-        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@mark1russell7/service@0.13.2(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7))
+        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@mark1russell7/service@0.13.2(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7))
       '@procedures/shell':
         specifier: ^0.68.0
-        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       polite-crawler:
         specifier: ^0.7.12
         version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
@@ -933,15 +972,6 @@ importers:
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
-      '@opentelemetry/sdk-logs':
-        specifier: ^3.1.1
-        version: 3.1.1(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-metrics':
-        specifier: ^3.1.1
-        version: 3.1.1(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-trace':
-        specifier: ^3.1.1
-        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.10
@@ -1309,6 +1339,9 @@ importers:
       '@mark1russell7/alerts-source-gcp':
         specifier: workspace:*
         version: link:../source-gcp
+      '@mark1russell7/geo':
+        specifier: ^0.5.22
+        version: 0.5.22
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.5.1
@@ -2328,7 +2361,7 @@ importers:
         version: 1.5.1
       '@mark1russell7/otel-ts':
         specifier: ^0.11.2
-        version: 0.11.2(1d61eed2601efb55251c922e504810a7)
+        version: 0.11.2(6daebfbeb8d03dcafac7302d907873b9)
       '@mark1russell7/quantity':
         specifier: ^0.4.3
         version: 0.4.8(zod@4.6.7)
@@ -2346,7 +2379,7 @@ importers:
         version: 0.1.22(@mark1russell7/rigor-chaos@0.3.5)(@mark1russell7/rigor-generators@0.2.7)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2)
       '@mark1russell7/service':
         specifier: ^0.13.2
-        version: 0.13.2(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.2(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       '@mark1russell7/sqlite':
         specifier: ^0.7.4
         version: 0.7.4
@@ -2358,10 +2391,10 @@ importers:
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@procedures/json':
         specifier: ^0.68.0
-        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       '@procedures/notify':
         specifier: ^0.68.0
-        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.5)(@mark1russell7/rigor-generators@0.2.7)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))
+        version: 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.5)(@mark1russell7/rigor-generators@0.2.7)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))
       ltx:
         specifier: ^3.1.2
         version: 3.1.2
@@ -3472,6 +3505,12 @@ packages:
 
   '@opentelemetry/exporter-metrics-otlp-http@0.301.2':
     resolution: {integrity: sha512-DfnOIyttIFfw+P699WIUyinro4nZUvyYUulIvi/jYmOqNiMmj7FDTbSb0pKQqBvQmN2eXekLhMB11fMqc1RSNw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+
+  '@opentelemetry/exporter-metrics-otlp-proto@0.301.2':
+    resolution: {integrity: sha512-ytTVo6YQgqRXSu5hV4LnqhVYIVlAncqbdmX730pg9g6zAeeIUSmO7/KK3mKjQMT0mPZcoRZlkMHxBqIC78mJLw==}
     engines: {node: '>=22.15.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.10.0
@@ -5830,7 +5869,7 @@ snapshots:
       - vite
       - zone.js
 
-  '@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7)':
+  '@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9)':
     dependencies:
       '@mark1russell7/text': 0.0.20
       '@opentelemetry/api': 1.10.0
@@ -5844,6 +5883,7 @@ snapshots:
       '@opentelemetry/exporter-logs-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-logs-otlp-proto': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-metrics-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-metrics-otlp-proto': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-trace-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-trace-otlp-proto': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation': 0.301.2(@opentelemetry/api@1.10.0)(supports-color@7.2.0)
@@ -5979,7 +6019,7 @@ snapshots:
       fast-check: 4.11.0
       ltx: 3.1.2
 
-  '@mark1russell7/service@0.11.9(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)':
+  '@mark1russell7/service@0.11.9(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.12(zod@4.6.7)
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
@@ -5989,7 +6029,7 @@ snapshots:
       '@mark1russell7/rigor-generators': 0.1.19
       '@mark1russell7/text': 0.0.6
     optionalDependencies:
-      '@mark1russell7/otel-ts': 0.11.2(1d61eed2601efb55251c922e504810a7)
+      '@mark1russell7/otel-ts': 0.11.2(6daebfbeb8d03dcafac7302d907873b9)
       '@opentelemetry/api': 1.10.0
       ws: 8.23.0
       zod: 4.6.7
@@ -6024,7 +6064,7 @@ snapshots:
       ws: 8.23.0
       zod: 4.6.7
 
-  '@mark1russell7/service@0.13.2(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)':
+  '@mark1russell7/service@0.13.2(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.12(zod@4.6.7)
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
@@ -6034,7 +6074,7 @@ snapshots:
       '@mark1russell7/rigor-generators': 0.1.19
       '@mark1russell7/text': 0.0.6
     optionalDependencies:
-      '@mark1russell7/otel-ts': 0.11.2(1d61eed2601efb55251c922e504810a7)
+      '@mark1russell7/otel-ts': 0.11.2(6daebfbeb8d03dcafac7302d907873b9)
       '@opentelemetry/api': 1.10.0
       ws: 8.23.0
       zod: 4.6.7
@@ -6228,6 +6268,13 @@ snapshots:
       '@opentelemetry/otlp-transformer': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-metrics': 3.1.1(@opentelemetry/api@1.10.0)
 
+  '@opentelemetry/exporter-metrics-otlp-proto@0.301.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/exporter-metrics-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-exporter-base': 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.301.2(@opentelemetry/api@1.10.0)
+
   '@opentelemetry/exporter-trace-otlp-http@0.301.2(@opentelemetry/api@1.10.0)':
     dependencies:
       '@opentelemetry/api': 1.10.0
@@ -6391,14 +6438,14 @@ snapshots:
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 
-  '@procedures/client@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))':
+  '@procedures/client@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))':
     dependencies:
       '@mark1russell7/algebra': 0.9.12(zod@4.6.7)
       '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
       '@mark1russell7/collections': 0.10.2(zod@4.6.7)
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
       '@mark1russell7/rigor-generators': 0.2.7
-      '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+      '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       '@opentelemetry/api': 1.10.0
       '@types/ws': 8.18.2
       ws: 8.23.0
@@ -6435,11 +6482,11 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/compiler@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))':
+  '@procedures/compiler@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))':
     dependencies:
       '@cfworker/json-schema': 4.1.6
       '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       zod: 4.6.7
     transitivePeerDependencies:
       - '@grpc/grpc-js'
@@ -6469,11 +6516,11 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/fs@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))':
+  '@procedures/fs@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))':
     dependencies:
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
       '@mark1russell7/files': 0.0.4
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       zod: 4.6.7
     transitivePeerDependencies:
       - '@grpc/grpc-js'
@@ -6486,12 +6533,12 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/gh@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)':
+  '@procedures/gh@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)':
     dependencies:
-      '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
-      '@procedures/http': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
-      '@procedures/shell': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
+      '@procedures/http': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
+      '@procedures/shell': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       zod: 4.6.7
     transitivePeerDependencies:
       - '@grpc/grpc-js'
@@ -6506,9 +6553,9 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@procedures/http@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))':
+  '@procedures/http@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))':
     dependencies:
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       zod: 4.6.7
     transitivePeerDependencies:
       - '@grpc/grpc-js'
@@ -6521,10 +6568,10 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/json@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))':
+  '@procedures/json@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))':
     dependencies:
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
-      '@procedures/compiler': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
+      '@procedures/compiler': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       yaml: 2.9.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -6557,10 +6604,10 @@ snapshots:
       - typescript-api
       - utf-8-validate
 
-  '@procedures/notify@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.5)(@mark1russell7/rigor-generators@0.2.7)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))':
+  '@procedures/notify@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.5)(@mark1russell7/rigor-generators@0.2.7)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))':
     dependencies:
       '@mark1russell7/text': 0.0.6
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       zod: 4.6.7
     optionalDependencies:
       '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.5)(@mark1russell7/rigor-generators@0.2.7)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2)
@@ -6593,11 +6640,11 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/peer@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@mark1russell7/service@0.13.2(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7))':
+  '@procedures/peer@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@mark1russell7/service@0.13.2(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7))':
     dependencies:
       '@mark1russell7/files': 0.0.4
-      '@mark1russell7/service': 0.13.2(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@mark1russell7/service': 0.13.2(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       zod: 4.6.7
     transitivePeerDependencies:
       - '@grpc/grpc-js'
@@ -6610,9 +6657,9 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/shell@0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))':
+  '@procedures/shell@0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))':
     dependencies:
-      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(1d61eed2601efb55251c922e504810a7))
+      '@procedures/client': 0.68.14(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       zod: 4.6.7
     transitivePeerDependencies:
       - '@grpc/grpc-js'

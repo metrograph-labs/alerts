@@ -386,6 +386,8 @@ export const TAXONOMY: Readonly<Record<string, KindEntry>> = {
   "market.halt.suspension": entry("Regulatory trading suspension", "The SEC suspends trading in a security, mostly for doubts about its information."),
   "market.indicator": entry("Economic indicators", "The indicators that tell the state of the economy."),
   "market.indicator.recession": entry("Recession indicator", "A recession indicator crosses its trigger level."),
+  "market.insurer": entry("Insurers", "The insurers that hold the home, car, health and life policies of people."),
+  "market.insurer.insolvency": entry("Insurer insolvency or receivership", "A regulator takes control of an insurer, and its policies can end on a set date, so its holders need new cover."),
   "market.investor": entry("Investor protection", "The warnings and actions of regulators that protect investors."),
   "market.investor.alert": entry("Investor fraud or enforcement alert", "A regulator warns of a fraud or acts against a firm that a person can use."),
   "market.prediction": entry("Prediction market signals", "A forecast market or crowd forecast changes in a way that tells of a coming event."),

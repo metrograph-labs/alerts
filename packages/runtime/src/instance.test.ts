@@ -60,6 +60,7 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
+import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
 import { configFilesOf } from "./config-sync.ts";
@@ -1154,8 +1155,9 @@ describe("openInstance", () => {
     }
     expect(told).toBe(1);
     expect(outcomes.at(-1)).toEqual({ ok: true, refreshed: expect.objectContaining({ stop: "done", failures: [] }) });
-    // The instance keeps the codes of its start. The supervisor starts a new instance with the new codes.
-    expect(instance.runtime.config.places[0]?.codes).toEqual(CONFIG.places[0]?.codes);
+    // The instance keeps the codes of its start, with the GeoNames codes of its regions (AL-66). The supervisor starts a
+    // new instance with the new codes.
+    expect(instance.runtime.config.places[0]?.codes).toEqual(withRegionAliases(CONFIG).places[0]?.codes);
     await finish(clock, instance.runtime.pass());
     await finish(clock, instance.shapes.idle());
     expect(told).toBe(1);
