@@ -1,12 +1,18 @@
+/**
+ * This module holds the API of the runtime on the loopback address: five read-only routes and the built local page (AL-212).
+ *
+ * - Each route is a procedure of the one procedures host (`runtimeHost`). The path of the route is the key of its procedure.
+ * - The URLs did not change. Thus `deploy.ts`, the page and each reader of an older build need no change.
+ * - Each procedure changes nothing (`effects.writes` is empty), and the face of the API serves only these procedures.
+ */
 import { stat } from "node:fs/promises";
-import { createServer } from "node:http";
 import { join } from "node:path";
 import { packMap, type CopyWatch, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
 import { findFilesAsync } from "@mark1russell7/files";
-import type { ServiceBuilder } from "@mark1russell7/service";
-import { handle, httpTransport } from "@mark1russell7/service/http";
-import { folderHandler } from "@mark1russell7/service/http-folder";
-import { callContext } from "@mark1russell7/service/otel";
+import { createProcedure, type AnyProcedure } from "@procedures/client";
+import { ServerError } from "@procedures/client/server";
+import { FOLDER_CONTENT_SECURITY_POLICY } from "@mark1russell7/service/http-folder";
+import * as z from "zod";
 import type { RuntimeLoop } from "./loop.ts";
 import type { ModeStatus } from "./observe.ts";
 import type { OutageDeployState } from "./outage.ts";
@@ -42,7 +48,8 @@ export interface ApiOptions {
   readonly interests?: (() => InterestsPayload) | undefined;
   /**
    * The folder of the built local page (`pageFolder`). The path `/` gives its file `PAGE_INDEX`. The page and the route
-   * `GET /map` have one origin. Thus the policy of the folder lets the page read the map. Without the folder, the API serves no page.
+   * `GET /map` have one origin. Thus the policy of the page (`PAGE_HEADERS`) lets the page read the map. Without the folder,
+   * the API serves no page.
    */
   readonly page?: string | undefined;
   /** The worker of the deploy of the outage call. The route `GET /status` reads its state. */
@@ -107,7 +114,7 @@ export interface Status {
   readonly copies?: readonly CopyReadLine[];
 }
 
-/** The answer of a route to a request with a bad query. The route gives it with the status 400. */
+/** The problem of a request with a bad query. The route gives its text in an error answer with the status 400. */
 export interface QueryProblem {
   readonly problem: string;
 }
@@ -116,18 +123,23 @@ export interface QueryProblem {
 const WHOLE = /^(0|[1-9][0-9]*)$/;
 
 /**
- * This function reads the query `since` of the history route from the URL of a request. No value gives `null`. A value
- * that is not a whole number of milliseconds, or two values, give a problem.
+ * This function reads the query `since` of the history route: the query of the metadata of the call. No value gives `null`.
+ * A value that is not a whole number of milliseconds, or two values, give a problem.
  */
-export function sinceOf(url: string | undefined): Instant | null | QueryProblem {
-  const values = new URL(url ?? "/", "http://loopback").searchParams.getAll("since");
-  const [value] = values;
+export function sinceOf(query: unknown): Instant | null | QueryProblem {
+  const value = typeof query === "object" && query !== null ? (query as Record<string, unknown>)["since"] : undefined;
   if (value === undefined) return null;
-  if (values.length > 1 || !WHOLE.test(value) || !Number.isSafeInteger(Number(value))) {
+  if (typeof value !== "string" || !WHOLE.test(value) || !Number.isSafeInteger(Number(value))) {
     return { problem: "The query since is one time in milliseconds since the epoch: a whole number with no sign." };
   }
   return Number(value);
 }
+
+/**
+ * The headers of each file of the local page. The page loads only its own scripts, styles, images and fonts, and it connects
+ * only to its own origin. No page shows it in a frame.
+ */
+export const PAGE_HEADERS: Readonly<Record<string, string>> = Object.freeze({ "Content-Security-Policy": FOLDER_CONTENT_SECURITY_POLICY, "X-Frame-Options": "DENY" });
 
 /** The file of the built local page that the path `/` gives. */
 export const PAGE_INDEX = "local.html";
@@ -207,50 +219,54 @@ export function statusOf(loop: RuntimeLoop, outage?: { state(): OutageDeployStat
   };
 }
 
-const s = (value: number) => ({ value, unit: "s" });
+/** The paths of the routes of the API. Each path is also the key of its procedure. The face of the API takes only these paths. */
+export const API_PATHS = ["/status", "/map", "/health", "/history", "/interests"] as const;
+
+/** The path of a route of the API. */
+export type ApiPath = (typeof API_PATHS)[number];
+
+/** This function gives the key of the procedure of a route: its path with no slash. */
+export const apiKeyOf = (path: ApiPath): string => path.slice(1);
+
+/** This function tells if a request is a call of a route of the API: a `GET` on one of `API_PATHS`, with any query. */
+export function isApiRequest(req: { readonly method?: string | undefined; readonly url?: string | undefined }): boolean {
+  if (req.method !== "GET") return false;
+  const url = req.url ?? "";
+  const end = url.indexOf("?");
+  const path = end === -1 ? url : url.slice(0, end);
+  return API_PATHS.some((each) => each === path);
+}
+
+// One read-only procedure of a route: no input, and the payload of the route.
+const route = (path: ApiPath, description: string, reads: string, work: (query: unknown) => unknown): AnyProcedure =>
+  createProcedure()
+    .path([apiKeyOf(path)])
+    .input(z.strictObject({}))
+    .output(z.unknown())
+    .meta({ description, effects: { reads: [reads], writes: [] } })
+    .handler(async (_input, context): Promise<unknown> => work(context.metadata["query"]))
+    .build();
 
 /**
- * This function gives the API to the service of the entry: an HTTP server, its controller and its
- * routes. The API is a component. It does not start the server, and it does not use `run()`.
+ * This function gives the procedures of the routes of the API. The route `GET /status` is always there. Each other route is
+ * there only with its function. A bad query of `GET /history` gives the code `VALIDATION_ERROR`, thus the status 400.
  */
-export const attachApi = (svc: ServiceBuilder, options: ApiOptions): ServiceBuilder => {
-  // The transport has no defaults: the idle close, the sweep of idle connections and the Retry-After of each 503.
-  // Each handler operates in the scope of its request, with the trace of its traceparent header (AL-82). The baggage drops.
-  const http = httpTransport(
-    createServer(),
-    { server_idle_close: s(65), server_idle_sweep_interval: s(1), server_retry_after: s(1) },
-    { listen: { port: options.port, host: LOOPBACK }, callContext },
-  );
-  // Each request of a route goes through the service. Thus the drain waits for it, and the shutdown can cut it.
-  http.mount(handle("api", "GET /status", () => statusOf(options.loop, options.outage, options.start, options.copies)));
-  // Each route declares if a client can send it again.
-  const api = svc.controller("api").route("GET /status", { idempotent: true });
-  const map = options.map;
-  if (map !== undefined) {
+export function apiProcedures(options: ApiOptions): AnyProcedure[] {
+  const { map, health, history, interests } = options;
+  return [
+    route("/status", "The times and the counts of the last pass, with no incident, place or person.", "alerts.status", () => statusOf(options.loop, options.outage, options.start, options.copies)),
     // The answer has one table of the distinct shapes (AL-214). The page unpacks it.
-    http.mount(handle("api", "GET /map", () => packMap(map())));
-    api.route("GET /map", { idempotent: true });
-  }
-  const health = options.health;
-  if (health !== undefined) {
-    http.mount(handle("api", "GET /health", () => health()));
-    api.route("GET /health", { idempotent: true });
-  }
-  const history = options.history;
-  if (history !== undefined) {
-    const work = (req: { readonly url?: string | undefined }): HistoryPayload | QueryProblem => {
-      const since = sinceOf(req.url);
-      return since !== null && typeof since === "object" ? since : history(since);
-    };
-    http.mount(handle("api", "GET /history", work, { done: (value) => ("problem" in value ? { status: 400 } : {}) }));
-    api.route("GET /history", { idempotent: true });
-  }
-  const interests = options.interests;
-  if (interests !== undefined) {
-    http.mount(handle("api", "GET /interests", () => interests()));
-    api.route("GET /interests", { idempotent: true });
-  }
-  // The files of the page come after the routes. A path of no file goes to the next handler, thus it gets 404.
-  if (options.page !== undefined) http.mount(folderHandler(options.page, { index: PAGE_INDEX }));
-  return svc.server("http", http.knobs, http);
-};
+    ...(map === undefined ? [] : [route("/map", "The labels and the positions of the places, and the shapes of the live incidents.", "alerts.map", () => packMap(map()))]),
+    ...(health === undefined ? [] : [route("/health", "The health of each part of the system.", "alerts.health", () => health())]),
+    ...(history === undefined
+      ? []
+      : [
+          route("/history", "The incidents of the history, or the changes at the time of the query since or later.", "alerts.history", (query) => {
+            const since = sinceOf(query);
+            if (since !== null && typeof since === "object") throw new ServerError(since.problem, "VALIDATION_ERROR");
+            return history(since);
+          }),
+        ]),
+    ...(interests === undefined ? [] : [route("/interests", "The rows of the interest graph of each person.", "alerts.interests", () => interests())]),
+  ];
+}
