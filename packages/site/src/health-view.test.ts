@@ -319,6 +319,9 @@ describe("the facts of the delivery", () => {
     expect(facts({ copies: [copy(["unread", "unsteady"])] })).toMatchObject([
       { word: "Not steady", text: "The copy starts again and again, and it sends no alert. This copy is the only copy that sends. No read of the copy passed yet. The two copies can both send an alert." },
     ]);
+    expect(facts({ copies: [copy(["dark"], { skew: 0, sameConfig: true })] })).toMatchObject([
+      { tone: "warn", word: "Dark", text: "The copy started no fetch round for three poll periods, and its imports stopped. This copy is the only copy that fetches." },
+    ]);
     expect(facts({ copies: [copy(["skew", "config", "unread"], { skew: 1000, sameConfig: false })] })).toMatchObject([
       {
         word: "Not read",

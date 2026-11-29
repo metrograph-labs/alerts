@@ -610,6 +610,7 @@ export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescripto
       listing: z.literal("snapshot").exactOptional(),
       canary: z.string().exactOptional(),
       measures: sourceMeasures.exactOptional(),
+      matchesOnMachine: z.literal(true).exactOptional(),
     })
     .readonly(),
 );
@@ -2012,7 +2013,7 @@ export const sourceHealthViewSchema: z.ZodType<SourceHealthView, SourceHealthVie
 );
 
 /** This schema checks a stage of another copy. */
-export const copyStageSchema: z.ZodType<CopyStage, CopyStage> = schemaOf<CopyStage>()(z.enum(["skew", "config", "unread", "unsteady"]));
+export const copyStageSchema: z.ZodType<CopyStage, CopyStage> = schemaOf<CopyStage>()(z.enum(["skew", "config", "unread", "unsteady", "dark"]));
 
 /** This schema checks a block of the event loop that did not end in its run (AL-222). */
 export const lastBlockSchema: z.ZodType<LastBlock, LastBlock> = schemaOf<LastBlock>()(

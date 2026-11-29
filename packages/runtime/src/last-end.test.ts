@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LAST_LINE_LIMIT } from "@mark1russell7/alerts";
+import { supervisorNote } from "@mark1russell7/service/host";
 import { describe, expect, it } from "vitest";
 import { blockWatchLine, phaseLabel } from "./block-watch.ts";
 import { hostFolder } from "./host.ts";
@@ -62,6 +63,22 @@ describe("the end of the last run in the log of the program (AL-222)", () => {
     expect(lastEndOf(`${BEFORE}${line(T0, "A pass ended.")}}\n`).lastLine).toBe("}");
     // The fields do not end a block of the watch.
     expect(lastEndOf(BLOCK_10.trimEnd() + traceFields).block).not.toBeNull();
+  });
+
+  it("gives the stop note of the supervisor as the last line, and keeps the block and the time of the runtime (AL-222)", () => {
+    const stopped = supervisorNote(T0 + 31 * SECOND, "warn", "runtime stopped: it failed its liveness check");
+    const again = supervisorNote(T0 + 32 * SECOND, "info", "runtime starts again in 1000 ms");
+    // A liveness stop in a block: the note does not end the block, and the time is the time of the last line of the runtime.
+    expect(lastEndOf(BEFORE + BLOCK_20 + stopped + again)).toEqual({
+      lastLineAt: T0 + 20 * SECOND,
+      block: { at: T0, size: 20 * SECOND, phase: phaseLabel(RUN_PHASE) },
+      lastLine: stopped.trim(),
+    });
+    // A note at the level info tells no stop. Then the last line is the last line of the runtime.
+    expect(lastEndOf(BEFORE + again).lastLine).toBe(BEFORE.trim());
+    // A stop note of an earlier run, with later lines of the runtime, is not the stop of the last run.
+    expect(lastEndOf(stopped + again + BEFORE).lastLine).toBe(BEFORE.trim());
+    expect(lastEndOf(`${stopped}Error: a fault\n`).lastLine).toBe("Error: a fault");
   });
 
   it("ignores a cut first line, also when the cut leaves a line of the watch with no time", () => {

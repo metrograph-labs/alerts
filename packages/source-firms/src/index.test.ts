@@ -1,7 +1,7 @@
 import { checkWith, sourceDescriptorSchema } from "@mark1russell7/alerts";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { createFirmsSource, FETCH_INTERVAL_MS, FIRMS_DESCRIPTOR, FIRMS_ORIGIN, HOTSPOT_KIND, MAX_BOXES, MIN_INTERVAL_MS, PRODUCTS, SOURCE_ID } from "./index.ts";
+import { createFirmsSource, FETCH_INTERVAL_MS, FIRMS_DESCRIPTOR, FIRMS_ORIGIN, HOTSPOT_KIND, MIN_INTERVAL_MS, PRODUCTS, SOURCE_ID } from "./index.ts";
 
 const clock = { now: () => 0, sleep: async () => {} };
 
@@ -38,9 +38,9 @@ describe("createFirmsSource", () => {
     expect(FIRMS_DESCRIPTOR.canary).toBeTypeOf("string");
   });
 
-  it("sends at most 49 requests in one interval, far below the limit of 5000 transactions in 10 minutes", () => {
-    const requests = 1 + MAX_BOXES * PRODUCTS.length;
-    expect(requests).toBe(49);
+  it("sends 4 requests in one interval, far below the limit of 5000 transactions in 10 minutes", () => {
+    const requests = 1 + PRODUCTS.length;
+    expect(requests).toBe(4);
     expect(requests * MIN_INTERVAL_MS).toBeLessThan(FETCH_INTERVAL_MS);
   });
 });
