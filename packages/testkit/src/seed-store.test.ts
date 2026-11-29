@@ -167,6 +167,14 @@ describe("seedStore", () => {
     expect(events.some((event) => event.type === "mode")).toBe(false);
   });
 
+  it("stops at the count of the option events, with the first events of the log of the same options (CAP-111)", async () => {
+    const count = Math.floor(first.events / 2);
+    const cut = await seedStore(join(dir, "i"), { log: SIZE, seed: "al-103", retention: RETENTION, events: count });
+    expect(cut.events).toBe(count);
+    expect(eventsOf(cut.path)).toEqual(events.slice(0, count));
+    await expect(seedStore(join(dir, "j"), { log: SIZE, seed: 1, events: 0 })).rejects.toThrow(/not a whole number, 1 or more/u);
+  });
+
   it("refuses a size that is not above 0", async () => {
     await expect(seedStore(join(dir, "d"), { log: 0, seed: 1 })).rejects.toThrow(/not a finite number above 0/u);
   });

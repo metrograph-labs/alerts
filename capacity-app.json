@@ -68,6 +68,15 @@
       "scale": "linear"
     },
     {
+      "id": "tail",
+      "title": "The events of the log after the snapshot of the start: 0 gives no snapshot, and the start folds the whole log",
+      "kind": "level",
+      "unit": "{event}",
+      "min": 0,
+      "max": 10000000,
+      "scale": "linear"
+    },
+    {
       "id": "eventBytes",
       "title": "The bytes of the description of one version of an alert",
       "kind": "request",
@@ -127,7 +136,7 @@
       "env": {}
     },
     "seed": {
-      "argv": ["node", "scripts/seed-home.ts", "{store}", "{variable.log}", "{variable.feeds}", "{variable.persons}", "{variable.incidents}", "{variable.gdelt}", "{variable.score}", "{variable.chain}"],
+      "argv": ["node", "scripts/seed-home.ts", "{store}", "{variable.log}", "{variable.feeds}", "{variable.persons}", "{variable.incidents}", "{variable.gdelt}", "{variable.score}", "{variable.chain}", "{variable.tail}"],
       "cwd": "packages/testkit",
       "env": {}
     },

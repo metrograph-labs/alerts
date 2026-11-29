@@ -42,7 +42,8 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["package.json", "packages/*/package.json"]
+    # .changeset/*.md: the merge of a changeset opens or updates the version pull request
+    paths: ["package.json", "packages/*/package.json", ".changeset/*.md"]
   workflow_dispatch:
 
 permissions: {}
@@ -65,9 +66,25 @@ jobs:
     permissions:
       contents: read
 
+  # Changesets wait: open or update the pull request "Version the packages", and publish nothing. The
+  # merge of that pull request removes the changesets, so the run of the merge publishes (RELEASING.md
+  # of the template, "Changesets"). This repository has no App for the version pull request, so the
+  # job starts the checks of that pull request with workflow_dispatch, and a person merges it.
+  version:
+    name: Version pull request
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode == 'version' }}
+    uses: mark1russell7/template/.github/workflows/reusable-release-version.yml@5d70553c6998c5f6f0fed13dc4528f6a207f2f4a # main
+    permissions:
+      # The branch changeset-release/main and the pull request
+      contents: write
+      pull-requests: write
+
   publish:
     name: Publish to npm
     needs: build
+    # In the mode "version", the build packs nothing, so nothing is published.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode != 'version' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -92,7 +109,7 @@ jobs:
     name: Git tag and GitHub release
     needs: [build, publish]
     # Also after a failed publish: each version that it published before the failure gets its tag.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode != 'version' }}
     uses: mark1russell7/template/.github/workflows/reusable-release-tag.yml@5d70553c6998c5f6f0fed13dc4528f6a207f2f4a # main
     permissions:
       contents: write
