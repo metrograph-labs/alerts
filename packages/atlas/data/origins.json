@@ -2543,7 +2543,7 @@
     "id": "alaska-dec",
     "name": "The Alaska Department of Environmental Conservation (DEC)",
     "issues": null,
-    "note": "Its Drinking Water Program enters each notice in SDWIS, and the map service shows it."
+    "note": "Its Drinking Water Program enters each notice in SDWIS, and the map service shows it. The record of alaska-dec-spills also names this issuer."
   },
   {
     "id": "nl-water-resources",
@@ -2819,7 +2819,7 @@
     "id": "cal-oes",
     "name": "The California Governor's Office of Emergency Services (Cal OES)",
     "issues": null,
-    "note": "Cal OES collects the active outages from the outage maps of the utilities. The record of caloes-power-outages names this issuer."
+    "note": "Cal OES collects the active outages from the outage maps of the utilities, and the State Warning Center takes the spill calls. The records of caloes-power-outages and caloes-spill-releases name this issuer."
   },
   {
     "id": "recaap-isc",
@@ -3012,5 +3012,29 @@
       "env.pest-quarantine"
     ],
     "note": "The contracting parties of the IPPC send their pest reports to its site. The record of ippc-pest-reports names this body."
+  },
+  {
+    "id": "wisconsin-dnr",
+    "name": "The Wisconsin Department of Natural Resources (DNR)",
+    "issues": null,
+    "note": "The spill coordinators of the DNR track each reported spill in SERTS. The record of wi-dnr-open-spills names this issuer."
+  },
+  {
+    "id": "nd-deq",
+    "name": "The North Dakota Department of Environmental Quality (DEQ)",
+    "issues": null,
+    "note": "The spill program of the DEQ takes the environmental incident reports of the state. The record of nd-deq-incident-reports names this issuer."
+  },
+  {
+    "id": "aer",
+    "name": "The Alberta Energy Regulator (AER)",
+    "issues": null,
+    "note": "The AER regulates the wells, facilities and pipelines of Alberta and records their incidents. The record of aer-incidents names this issuer."
+  },
+  {
+    "id": "cdfw-ospr",
+    "name": "The Office of Spill Prevention and Response (OSPR) of the California Department of Fish and Wildlife",
+    "issues": null,
+    "note": "The field teams of the OSPR record the oil spills of California. The record of cdfw-ospr-incident-tracking names this issuer."
   }
 ]

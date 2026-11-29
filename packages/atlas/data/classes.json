@@ -632,7 +632,7 @@
       "FEMA lifelines: Hazardous Materials",
       "CAP 1.2: Env"
     ],
-    "gap": "Round 1 found 1 adopted or planned source with no risk: noaa-incidentnews. nrc-uscg-reports is later: see the reason of each. Round 34: losco-active-spills is later, because its layer gives no licence.",
+    "gap": null,
     "round": 1
   },
   {
@@ -1302,7 +1302,7 @@
       "FEMA Lifelines: Energy > Fuel",
       "EM-DAT: Technological > Industrial > Explosion"
     ],
-    "gap": "One source: cer-pipeline-incidents, for the pipelines that the CER regulates in Canada. Round 37: the PHMSA pages gave 403, so phmsa-incidents stays later.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3398,7 +3398,7 @@
       "FEMA Lifelines: Transportation > Railway",
       "UNDRR-ISC HIPs 2025: TL04 transport accidents"
     ],
-    "gap": "Both are records after the fact, not live alerts. Round 39: the RAIB notices come 19 to 36 days after the event, and TSB Canada returned 403. Round 53: the NTSB page of investigations loads its list by a script from a path that robots.txt disallows, so the round did not read the list.",
+    "gap": "Both are records after the fact, not live alerts. Round 39: the RAIB notices come 19 to 36 days after the event, and TSB Canada returned 403. Round 53: the NTSB page of investigations loads its list by a script from a path that robots.txt disallows, so the round did not read the list. Round 62: nrc-uscg-reports is a plan, with the railroad events that the NRC gets. It is the only live source of the class.",
     "round": 1
   },
   {
