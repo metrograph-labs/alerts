@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONFIG_FILE, openMeasuredRuntime, openRuntimeLog, RUNTIME_METRICS } from "@mark1russell7/alerts-runtime";
+import { CONFIG_FILE, FOLD_TYPES, openMeasuredRuntime, openRuntimeLog, RUNTIME_METRICS, type RuntimeEvent } from "@mark1russell7/alerts-runtime";
 import { wallClock } from "@mark1russell7/algebra/clock";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -123,26 +123,30 @@ describe("seedHome with a tail", { timeout: 60_000 }, () => {
     const tailed = await seedHome(home, { log: 300_000, seed: "al-126", files: FILES, levels: { ...LEVELS, tail: TAIL } });
     expect(tailed.events).toBe(leveled.events + 1);
     expect(readSeedRecord(home)).toMatchObject({ events: leveled.events + 1, levels: { ...DEFAULT_LEVELS, ...LEVELS, tail: TAIL } });
-    const ids = (path: string): string[] => {
+    const eventsOf = (path: string): RuntimeEvent[] => {
       const log = openRuntimeLog(path);
       try {
-        return [...log.read()].map((event) => event.id);
+        return [...log.read()];
       } finally {
         log.close();
       }
     };
     // The log of the tail is the log of the same levels with no tail, and one started event before the last TAIL events.
     // The start of the levels home in a test before this one appended its events. The seed wrote the first ones.
-    const full = ids(join(dir, "levels", "runtime.sqlite")).slice(0, leveled.events);
-    const log = ids(join(home, "runtime.sqlite"));
+    const events = eventsOf(join(dir, "levels", "runtime.sqlite")).slice(0, leveled.events);
+    const full = events.map((event) => event.id);
+    const log = eventsOf(join(home, "runtime.sqlite")).map((event) => event.id);
     expect(log.slice(0, full.length - TAIL)).toEqual(full.slice(0, full.length - TAIL));
     expect(log[full.length - TAIL]).toMatch(/^started:/u);
     expect(log.slice(full.length - TAIL + 1)).toEqual(full.slice(full.length - TAIL));
+    // The start does not fold an observation (FOLD_TYPES). Thus it folds the events of the tail with the other types.
+    const folded = events.slice(full.length - TAIL).filter((event) => FOLD_TYPES.includes(event.type)).length;
+    expect(folded).toBeGreaterThan(0);
     const record = readSeedRecord(home);
     const measured = await openMeasuredRuntime(home, { wall: wallClock({ start: record.end }), startSnapshot: true, transitLimit: record.levels.feeds });
     try {
       expect(measured.instance.runtime.start.snapshot?.seq).toBe(full.length - TAIL + 1);
-      expect(measured.instance.runtime.start.events).toBe(TAIL);
+      expect(measured.instance.runtime.start.events).toBe(folded);
       // The state of the snapshot and the tail gives the routes of the full fold.
       const hazards = (measured.first.delivery?.routes ?? []).filter((route) => !route.incident.kind.code.startsWith("system."));
       expect(hazards).toHaveLength(LEVELS.persons * LEVELS.incidents);

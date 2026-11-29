@@ -167,7 +167,8 @@ export interface SeedLevels {
   readonly chain: number;
   /**
    * The events of the log after the snapshot of the start (CAP-111). With 0, the home has no snapshot, and the start folds the
-   * whole log. With more, the start reads the snapshot and folds these events. The count is fewer than the events of the log.
+   * whole log. With more, the start reads the snapshot and folds these events, but not the observations (`FOLD_TYPES`). The
+   * count is fewer than the events of the log.
    */
   readonly tail: number;
 }
