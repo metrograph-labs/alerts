@@ -17,7 +17,8 @@
  *
  * The levels of the seed record set the size of the start (AL-126). The count of the feeds near the place is the limit of the
  * transit feeds of the start. Thus each feed is one polled source, also past the limit of a live copy. The ready line gives
- * the feeds, the persons and the open incidents of the start, and the routes of its first pass.
+ * the feeds, the persons and the open incidents of the start, and the routes of its first pass. It also gives the events that the
+ * start folded, and if the start read a snapshot (CAP-111). With the level `tail`, the start folds the tail after the snapshot.
  *
  * The runtime gets a meter of the OpenTelemetry SDK (AL-132). After the ready line and after each pass line, the script
  * collects the meter with the reader of `@mark1russell7/otel-ts/pull` (AL-135). Then it writes one line `lab-readings` with the readings of the series of `capacity-app.json` at the wall time.
@@ -79,6 +80,8 @@ line({
   persons: record.levels.persons,
   incidents: record.levels.incidents,
   routes: measured.first.delivery?.routes.length ?? 0,
+  folded: measured.instance.runtime.start.events,
+  snapshot: measured.instance.runtime.start.snapshot !== undefined,
 });
 amounts(measured.first.delivery?.routes.length ?? 0);
 await readings();
