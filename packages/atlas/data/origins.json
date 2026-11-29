@@ -681,7 +681,7 @@
     "id": "faa",
     "name": "US Federal Aviation Administration",
     "issues": null,
-    "note": "The records of faa-nas-status, faa-notam-api, faa-flight-prohibitions, faa-preliminary-accident-notices name this issuer."
+    "note": "The records of faa-nas-status, faa-notam-api, faa-flight-prohibitions, faa-preliminary-accident-notices and faa-accident-statements name this issuer."
   },
   {
     "id": "fbi-ic3",
@@ -3036,5 +3036,11 @@
     "name": "The Office of Spill Prevention and Response (OSPR) of the California Department of Fish and Wildlife",
     "issues": null,
     "note": "The field teams of the OSPR record the oil spills of California. The record of cdfw-ospr-incident-tracking names this issuer."
+  },
+  {
+    "id": "nsia",
+    "name": "The Norwegian Safety Investigation Authority (NSIA)",
+    "issues": null,
+    "note": "The NSIA investigates the accidents of aviation, rail, road, sea and defence in Norway. The record of nsia-investigations-rss names this issuer."
   }
 ]
