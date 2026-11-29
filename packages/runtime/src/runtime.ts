@@ -801,28 +801,36 @@ export function openRuntime(options: RuntimeOptions): Runtime {
 
       const at = clock.now();
       // The breadth of the indicator signals at the time of the view. A fault of the store gives no breadth, and the pass continues.
-      const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
-      const breadth = signals === undefined ? undefined : indicatorBreadth(signals, places, zones);
-      // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
-      // A fault of the store gives no surprise or no write, and the pass continues.
-      const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicatorSurprise(breadth, unitReads.histories(bucketOf(at)), MIN_READS, unitReads.pairs(bucketOf(at))));
-      if (breadth !== undefined) guarded("add", () => unitReads?.record(at, indicatorUnits(breadth)));
-      // Each due drill starts before the view. Thus the system fold of the view gives its run, and the delivery step sends it.
-      const drills = options.drills ?? [];
-      const started = drillStarts(state, drills, self, at);
-      if (started.length > 0) conflicts.push(...append(started));
-      const drilled = drillStep(state, drills, self, at);
-      // Each source with no mode gets its mode before the view (AL-73). The first start seeds the modes, and a later new source observes.
-      const modes = modeEvents(state, config.sources, at);
-      if (modes.length > 0) conflicts.push(...append(modes));
-      // Each new block of the event loop goes into the log before the view (AL-88). A block that the log has changes nothing.
-      const blocks = readBlocks().map((block) => blockEvent(block, options.run)).filter((event) => !log.has(event.id));
-      if (blocks.length > 0) conflicts.push(...append(blocks));
-      const quotas = readQuotas();
-      const stores = readStores();
-      // The persons with a hold of the send limit (AL-81). With no delivery, no person has a hold, and each open line stays.
-      const held = dispatcher === undefined ? undefined : heldOf(at);
-      const stale = options.stale?.(at);
+      // The names of the sections of the pass (AL-222). On 2026-11-29 a small host had blocks of 11 to 18 s in the pass
+      // outside the named steps. Each section has a name, thus the block line names the section that holds the loop.
+      const { breadth, surprise } = within("pass: indicator reads", () => {
+        const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
+        const breadth = signals === undefined ? undefined : indicatorBreadth(signals, places, zones);
+        // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
+        // A fault of the store gives no surprise or no write, and the pass continues.
+        const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicatorSurprise(breadth, unitReads.histories(bucketOf(at)), MIN_READS, unitReads.pairs(bucketOf(at))));
+        if (breadth !== undefined) guarded("add", () => unitReads?.record(at, indicatorUnits(breadth)));
+        return { breadth, surprise };
+      });
+      const { drilled, quotas, stores, held, stale } = within("pass: steps before the view", () => {
+        // Each due drill starts before the view. Thus the system fold of the view gives its run, and the delivery step sends it.
+        const drills = options.drills ?? [];
+        const started = drillStarts(state, drills, self, at);
+        if (started.length > 0) conflicts.push(...append(started));
+        const drilled = drillStep(state, drills, self, at);
+        // Each source with no mode gets its mode before the view (AL-73). The first start seeds the modes, and a later new source observes.
+        const modes = modeEvents(state, config.sources, at);
+        if (modes.length > 0) conflicts.push(...append(modes));
+        // Each new block of the event loop goes into the log before the view (AL-88). A block that the log has changes nothing.
+        const blocks = readBlocks().map((block) => blockEvent(block, options.run)).filter((event) => !log.has(event.id));
+        if (blocks.length > 0) conflicts.push(...append(blocks));
+        const quotas = readQuotas();
+        const stores = readStores();
+        // The persons with a hold of the send limit (AL-81). With no delivery, no person has a hold, and each open line stays.
+        const held = dispatcher === undefined ? undefined : heldOf(at);
+        const stale = options.stale?.(at);
+        return { drilled, quotas, stores, held, stale };
+      });
       const view = within("pass: view of the state", () => systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }) }));
       folds = view.folds;
       const event = systemEvent(view);
@@ -838,43 +846,46 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // The check-ins read the routes of the delivery step: the risk at the places of each person. Their sends are a part of the delivery phase.
       const checked = checkIns === undefined ? undefined : await within("pass: delivery step", () => checkIns.step(at, delivery?.routes ?? []));
       if (checked !== undefined) conflicts.push(...checked.conflicts);
-      // A new or an ended exhaustion goes into the view of the next pass. Thus that pass comes at once, not at the next fetch.
-      // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
-      const changed = delivery !== undefined && JSON.stringify(delivery.exhausted) !== JSON.stringify(exhausted ?? []);
-      if (delivery !== undefined) exhausted = delivery.exhausted;
-      if (delivery !== undefined) routed = delivery.routes.length;
-      // A new person with a hold goes into the view of the next pass. Thus that pass comes at once, and the person gets the notice.
-      const heldChanged = held !== undefined && delivery !== undefined && personsOf(heldOf(clock.now())) !== personsOf(held);
-      // A run that starts to open a line, or an accepted send on a down channel, changes a line in the view of the next pass.
-      const down = delivery !== undefined && channels !== undefined && channels.step(delivery, clock.now(), downChannels(state.lines, self), lastFetchSuccess(state.health));
-      // The calls of the probes and of the step go into the log (AL-147). The placement measures each shared channel from them.
-      const calls = channels?.calls() ?? [];
-      if (calls.length > 0) conflicts.push(...append([callsEvent(self, calls, clock.now(), lastFetchSuccess(state.health))]));
-      // The conditions of the observe mode go into the view of the next pass. A new condition brings that pass at once. A new
-      // reason with the same facts does not, because the system reports keep no reason as a fact.
-      const since = new Map(Object.entries(state.modes).flatMap(([source, track]) => (track.since === undefined ? [] : [[source as SourceId, track.since] as const])));
-      const conditions = observeConditions(observed.verdicts, delivery === undefined ? [] : lifeSafety, state.merge, since);
-      const factsOf = (list: readonly ObserveCondition[] | undefined): string => JSON.stringify((list ?? []).map((entry) => [entry.source, entry.state, entry.incidents]));
-      const observeChanged = factsOf(conditions) !== factsOf(observing);
-      observing = conditions;
-      // The end of the observed time of a source is a timer: its verdict can pass then.
-      const observeEnds = observed.verdicts.map((verdict) => verdict.since + verdict.window).filter((time) => time > at);
+      const { wakeAt, modes } = within("pass: steps after the delivery", () => {
+        // A new or an ended exhaustion goes into the view of the next pass. Thus that pass comes at once, not at the next fetch.
+        // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
+        const changed = delivery !== undefined && JSON.stringify(delivery.exhausted) !== JSON.stringify(exhausted ?? []);
+        if (delivery !== undefined) exhausted = delivery.exhausted;
+        if (delivery !== undefined) routed = delivery.routes.length;
+        // A new person with a hold goes into the view of the next pass. Thus that pass comes at once, and the person gets the notice.
+        const heldChanged = held !== undefined && delivery !== undefined && personsOf(heldOf(clock.now())) !== personsOf(held);
+        // A run that starts to open a line, or an accepted send on a down channel, changes a line in the view of the next pass.
+        const down = delivery !== undefined && channels !== undefined && channels.step(delivery, clock.now(), downChannels(state.lines, self), lastFetchSuccess(state.health));
+        // The calls of the probes and of the step go into the log (AL-147). The placement measures each shared channel from them.
+        const calls = channels?.calls() ?? [];
+        if (calls.length > 0) conflicts.push(...append([callsEvent(self, calls, clock.now(), lastFetchSuccess(state.health))]));
+        // The conditions of the observe mode go into the view of the next pass. A new condition brings that pass at once. A new
+        // reason with the same facts does not, because the system reports keep no reason as a fact.
+        const since = new Map(Object.entries(state.modes).flatMap(([source, track]) => (track.since === undefined ? [] : [[source as SourceId, track.since] as const])));
+        const conditions = observeConditions(observed.verdicts, delivery === undefined ? [] : lifeSafety, state.merge, since);
+        const factsOf = (list: readonly ObserveCondition[] | undefined): string => JSON.stringify((list ?? []).map((entry) => [entry.source, entry.state, entry.incidents]));
+        const observeChanged = factsOf(conditions) !== factsOf(observing);
+        observing = conditions;
+        // The end of the observed time of a source is a timer: its verdict can pass then.
+        const observeEnds = observed.verdicts.map((verdict) => verdict.since + verdict.window).filter((time) => time > at);
 
-      // The old readings go at most once in each interval of the retirements.
-      if (store !== undefined && (pruned === undefined || at - pruned >= kept.every)) {
-        pruned = at;
-        guarded("prune", (readings) => {
-          readings.prune(at - keep);
-          indicatorReads?.pruned(at - keep);
-          unitReads?.pruned(at - keep);
-        });
-      }
+        // The old readings go at most once in each interval of the retirements.
+        if (store !== undefined && (pruned === undefined || at - pruned >= kept.every)) {
+          pruned = at;
+          within("pass: prune of the readings", () => guarded("prune", (readings) => {
+            readings.prune(at - keep);
+            indicatorReads?.pruned(at - keep);
+            unitReads?.pruned(at - keep);
+          }));
+        }
 
-      // A source, a balance watch or a probe of a down channel can come due after `start`, while the fetches of the pass
-      // run. A fetch that runs to its limit of one interval also ends at its next fetch. Such work is due, not a fault:
-      // its wake is the first instant after the pass.
-      const nextWork = earliest([...config.sources.map((descriptor) => nextFetch(state, descriptor)), ...scheduled.map((watch) => watch.nextReadAt()), channels?.wakeAt()]);
-      const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, checked?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged ? at + 1 : undefined]);
+        // A source, a balance watch or a probe of a down channel can come due after `start`, while the fetches of the pass
+        // run. A fetch that runs to its limit of one interval also ends at its next fetch. Such work is due, not a fault:
+        // its wake is the first instant after the pass.
+        const nextWork = earliest([...config.sources.map((descriptor) => nextFetch(state, descriptor)), ...scheduled.map((watch) => watch.nextReadAt()), channels?.wakeAt()]);
+        const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, checked?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged ? at + 1 : undefined]);
+        return { wakeAt, modes: modeStatus(state, observed.verdicts) };
+      });
       const pass: Pass = {
         at,
         fetched: due.map(({ descriptor }) => descriptor.id),
@@ -886,12 +897,13 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         ...(wakeAt === undefined ? {} : { wakeAt }),
         ...(breadth === undefined ? {} : { breadth }),
         ...(surprise === undefined ? {} : { surprise }),
-        modes: modeStatus(state, observed.verdicts),
+        modes,
       };
-      await options.onPass?.(pass);
+      // The work of the host after each pass (the reports, the heartbeats, the reload check) has its own step (AL-222).
+      await within("pass: work after the pass", () => options.onPass?.(pass));
       return pass;
     },
-    share: (after, limit) => sharePage(log, { copy: self, log: logId }, after, limit),
+    share: (after, limit) => within("exchange: share of a page", () => sharePage(log, { copy: self, log: logId }, after, limit)),
     position: (copy) => (positions.get(copy) ?? state.exchanges[copy])?.next ?? 0,
     checkIn: (checkIn, via, duress) => {
       if (!checkInIds.has(checkIn)) return false;

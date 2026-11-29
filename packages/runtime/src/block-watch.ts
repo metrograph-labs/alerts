@@ -38,7 +38,21 @@ export const BLOCK_WORKER_LIMITS = { maxYoungGenerationSizeMb: 1, maxOldGenerati
  * The steps of a pass and of the exchange that `within()` names (AL-222). Each step is synchronous work. A block line of the
  * run thus names the step that holds the loop. A new step goes at the end, thus the code of each phase stays.
  */
-export const PASS_PHASES = ["pass: fetch and fold of a source", "pass: view of the state", "pass: observe step", "pass: delivery step", "exchange: take of a page"] as const;
+export const PASS_PHASES = [
+  "pass: fetch and fold of a source",
+  "pass: view of the state",
+  "pass: observe step",
+  "pass: delivery step",
+  "exchange: take of a page",
+  // On 2026-11-29 the blocks of 10 to 23 s on a small host had the base phase "run after the good start". The steps below
+  // held no name before. Their names show which step holds the loop.
+  "exchange: share of a page",
+  "pass: work after the pass",
+  "pass: indicator reads",
+  "pass: steps before the view",
+  "pass: steps after the delivery",
+  "pass: prune of the readings",
+] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */
 export const BLOCK_PHASES: readonly ["none", "start: files", "start: open and fold of the log", "start: service and first pass", "run after the good start", "fold: write of the snapshot", ...typeof PASS_PHASES] = ["none", "start: files", "start: open and fold of the log", "start: service and first pass", "run after the good start", "fold: write of the snapshot", ...PASS_PHASES];
