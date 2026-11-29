@@ -480,6 +480,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     // The worker of the outage call deploys its Functions 10 minutes after the good start, then once in each day. A failed deploy goes again after a backoff.
     onOutageLog: (line) => out.log(line),
     loopBlocks: () => loopWatch?.blocks() ?? [],
+    // The block line of a step of a pass names the step (AL-222). With no watch, the step runs with no name.
+    phase: (phase, work) => (blockWatch === undefined ? work() : blockWatch.within(phase, work)),
     logIntegrity: () => logCheck.failed(),
     onOutageError: (error, failures) => out.error(`A deploy of the outage call failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
   });

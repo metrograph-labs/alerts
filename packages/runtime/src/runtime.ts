@@ -5,11 +5,12 @@
  * that it gets.
  */
 import { isFrameClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { bucketOf, channelDownPolicy, DEFAULT_SEND_LIMITS, downChannels, heldPersons, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
+import { bucketOf, channelDownPolicy, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
 import type { ChunkOptions, FoldMark, FoldSnapshot } from "@mark1russell7/sqlite";
 import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { BalanceWatch } from "./balance.ts";
+import type { PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
 import type { JointWatch } from "./joint.ts";
 import type { DriftWatch } from "./drift.ts";
@@ -18,7 +19,7 @@ import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
 import { createDispatcher, type DeliveryOptions, type DeliveryStep } from "./delivery.ts";
 import { drillStarts, drillStep, type CopyDrill } from "./drills.ts";
 import { entryIndex } from "./entries.ts";
-import { callsEvent, envelope, EVENT_TYPES, FOLD_TYPES, unknownEvents, type RuntimeEvent } from "./events.ts";
+import { callsEvent, envelope, EVENT_TYPES, FOLD_TYPES, frameTag, unknownEvents, type RuntimeEvent } from "./events.ts";
 import { blockEvent } from "./loop-watch.ts";
 import { importPage, sharePage, type ExchangePage, type ReceivedPage } from "./exchange.ts";
 import { fetchStep } from "./fetch.ts";
@@ -127,6 +128,12 @@ export interface RuntimeOptions {
    * before its view. The system report of the blocks reads the log. A throw writes no block.
    */
   readonly blocks?: () => readonly LoopBlock[];
+  /**
+   * This function names the phase of each step of synchronous work of a pass and of the exchange (AL-222). The block line of
+   * a step then names that step. For an asynchronous step, the name covers only the part before its first wait. With no
+   * function, each step runs with no name.
+   */
+  readonly phase?: PhaseScope;
   /**
    * This function gives the last integrity check of the log when it failed, or `null` (AL-223). A failed check is a line
    * of system reports. With no function, the open line stays open.
@@ -385,6 +392,8 @@ export interface Runtime {
 export function openRuntime(options: RuntimeOptions): Runtime {
   const { clock, log } = options;
   const frame = isFrameClock(clock) ? clock : undefined;
+  // The name of each step of synchronous work (AL-222). With no function, the step runs with no name.
+  const within: PhaseScope = options.phase ?? ((_, work) => work());
   // The fold retires on a cadence of the event time (AL-109). Thus the retention is a part of the context of the fold.
   const config: ViewConfig = { ...options.view, sources: options.sources.map((source) => source.describe()), retention: options.retention ?? {} };
   const ids = config.sources.map((source) => source.id);
@@ -600,6 +609,10 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     own.abort(new Error(`The fetch of ${descriptor.id} ended.`));
     // A failure after the stop is the stop, not a fault of the source. The log keeps no fetch, and the cursor stays.
     if (stopped && !outcome.ok) return [];
+    // The work after the fetch is synchronous: the map, the fold and the write of its events (AL-222).
+    return within("pass: fetch and fold of a source", () => foldFetch(source, descriptor, started, outcome));
+  };
+  const foldFetch = (source: SourceProcedures, descriptor: SourceDescriptor, started: Instant, outcome: FetchOutcome): readonly string[] => {
     const ended = clock.now();
     const fetched = fetchStep({ source: descriptor.id, descriptor, procedures: source, started, ended, outcome, known: (id) => log.has(id), frame: state.steps.length, admit: admission(), ...(ages === undefined ? {} : { canaryAges: ages.ages(descriptor.id) }) });
     if (outcome.ok) waiting.set(descriptor.id, fetched.waiting);
@@ -679,6 +692,17 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     return { size, conflicts };
   };
 
+  // A gap of the own fetch rounds before the pass at `start` goes into the log before the fetches (AL-236). The gap comes
+  // from the own fetch records, not from the merged receipts, because the imports of another copy can fill the receipts.
+  // A step of the wall clock moved the fetch records already, thus a sleep of a Linux host gives a step and no gap.
+  const period = pollPeriod(config.sources);
+  const followGap = (start: Instant): readonly string[] => {
+    const gap = fetchGap(lastRound(state.fetched), start, period);
+    if (gap === undefined) return [];
+    const id = `dark:${String(start)}${frameTag(state.steps.length)}`;
+    return log.has(id) ? [] : append([{ ...envelope("dark", id, start), from: gap.at }]);
+  };
+
   // The close of the sources, one time. A source that throws in its close does not stop the close of the other sources.
   let closed: Promise<void> | undefined;
   // The life of the runtime: the reads in the background use it, not the signal of a pass (AL-139). The scope of a pass
@@ -733,6 +757,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       if (closed !== undefined) throw new Error("The runtime is closed: its sources have no session.");
       const stepped = followStep();
       const start = clock.now();
+      const gapped = followGap(start);
       places = options.places?.(start) ?? config.places;
       const due = options.sources.flatMap((source, at) => {
         const descriptor = config.sources[at]!;
@@ -756,7 +781,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       await options.copies?.ready();
       const failed = settled.find((result) => result.status === "rejected");
       if (failed !== undefined) throw failed.reason;
-      const conflicts = [...stepped.conflicts, ...settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []))];
+      const conflicts = [...stepped.conflicts, ...gapped, ...settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []))];
 
       const at = clock.now();
       // The breadth of the indicator signals at the time of the view. A fault of the store gives no breadth, and the pass continues.
@@ -782,16 +807,17 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // The persons with a hold of the send limit (AL-81). With no delivery, no person has a hold, and each open line stays.
       const held = dispatcher === undefined ? undefined : heldOf(at);
       const stale = options.stale?.(at);
-      const view = systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }) });
+      const view = within("pass: view of the state", () => systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }) }));
       folds = view.folds;
       const event = systemEvent(view);
       if (event !== undefined) conflicts.push(...append([event]));
       // The verdict of each source that observes. A source that passes goes live before the delivery step.
-      const observed = observeStep(state, view.incidents, observeParts, at);
+      const observed = within("pass: observe step", () => observeStep(state, view.incidents, observeParts, at));
       if (observed.events.length > 0) conflicts.push(...append(observed.events));
 
       // The system reports of this pass are incidents too, thus the delivery comes after their write.
-      const delivery = await dispatcher?.step(at);
+      // The name covers only the part of the step before its first wait (AL-222).
+      const delivery = await within("pass: delivery step", () => dispatcher?.step(at));
       if (delivery !== undefined) conflicts.push(...delivery.conflicts);
       // A new or an ended exhaustion goes into the view of the next pass. Thus that pass comes at once, not at the next fetch.
       // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
@@ -847,13 +873,13 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     },
     share: (after, limit) => sharePage(log, { copy: self, log: logId }, after, limit),
     position: (copy) => (positions.get(copy) ?? state.exchanges[copy])?.next ?? 0,
-    take(page) {
+    take: (page) => within("exchange: take of a page", () => {
       const logged = state.exchanges[page.copy];
       const result = importPage(page, { self, position: positions.get(page.copy) ?? logged, logged, now: clock.now() });
       const conflicts = result.events.length === 0 ? [] : append(result.events);
       positions.set(page.copy, result.position);
       return { imports: result.imports, next: result.position.next, problems: result.problems, conflicts };
-    },
+    }),
     entered: () => entries.times(state.own.merge),
     channels: () => channels?.snapshots() ?? [],
     close,

@@ -25,7 +25,7 @@ export const GDELT_DESCRIPTOR: SourceDescriptor = {
     {
       id: CONFLICT_EVENTS_MEASURE,
       dimension: "news-volume",
-      title: "Protests and fights in the news in one 15-minute file, in each US state with a watched place",
+      title: "Protests and fights in the news in one 15-minute file, in each US state and each other country with a watched place",
       unit: "{event}",
       area: "code",
       moves: "rise",

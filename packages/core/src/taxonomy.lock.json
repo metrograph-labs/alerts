@@ -294,6 +294,7 @@
   "system.clock.step",
   "system.copy",
   "system.copy.config",
+  "system.copy.dark",
   "system.copy.skew",
   "system.copy.unread",
   "system.copy.unsteady",
