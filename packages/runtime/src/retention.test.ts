@@ -635,13 +635,15 @@ describe("the retirement in the pass", () => {
     // The first event at T0 + 3 h is one interval after the last step, thus the step before it retires the incident.
     await clock.advance(3 * HOUR);
     await runtime.pass();
-    expect(runtime.state().merge.reports).toEqual([]);
+    // The three hours with no fetch round give the system report of a dark span (AL-236). It is not a report of the source.
+    const sourced = () => runtime.state().merge.reports.filter((entry) => entry.kind.code !== "system.copy.dark");
+    expect(sourced()).toEqual([]);
     expect(runtime.state().own.merge.retired).toEqual([{ report: W1, until: T0 + 9 * HOUR }]);
     expect(retiredEntries(log)).toEqual([]);
     // The feed lists the report again. The tombstone keeps it out.
     await clock.advance(HOUR);
     await runtime.pass();
-    expect(runtime.state().merge.reports).toEqual([]);
+    expect(sourced()).toEqual([]);
     expect(rebuild(log.read(), runtime.config)).toEqual(runtime.state());
     const again = open(log, clock, "run-2");
     expect(again.state().merge).toEqual(runtime.state().merge);
