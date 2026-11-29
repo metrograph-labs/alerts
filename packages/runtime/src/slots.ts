@@ -667,7 +667,13 @@ export function keyStep(runtime: string, home: string, node: string): StageStep 
 export interface StartKeys {
   readonly files: string;
   readonly good: string | null;
+  /** The hash of each part of each key (AL-244). The code of a slot before AL-244 gives no parts. */
+  readonly parts?: { readonly files: Readonly<Record<string, string>>; readonly good: Readonly<Record<string, string>> | null };
 }
+
+// A record of strings, or undefined.
+const partsOf = (value: unknown): Readonly<Record<string, string>> | undefined =>
+  isRecord(value) && Object.values(value).every((each) => typeof each === "string") ? (value as Record<string, string>) : undefined;
 
 /** This function reads the last line of the output of the mode key. An output of another form gives undefined. */
 export function startKeysOf(stdout: string): StartKeys | undefined {
@@ -680,9 +686,11 @@ export function startKeysOf(stdout: string): StartKeys | undefined {
     return undefined;
   }
   if (typeof value !== "object" || value === null) return undefined;
-  const { files, good } = value as Record<string, unknown>;
+  const { files, good, parts } = value as Record<string, unknown>;
   if (typeof files !== "string" || (good !== null && typeof good !== "string")) return undefined;
-  return { files, good };
+  const own = isRecord(parts) ? partsOf(parts["files"]) : undefined;
+  const last = isRecord(parts) ? (parts["good"] === null ? null : partsOf(parts["good"])) : undefined;
+  return own === undefined || last === undefined ? { files, good } : { files, good, parts: { files: own, good: last } };
 }
 
 /**
@@ -698,10 +706,37 @@ export function keyChange(live: StartKeys | undefined, next: StartKeys | undefin
     ...(next.good === null || live.good === next.good ? [] : ["the last good set"]),
   ];
   if (changed.length === 0) return [];
+  const named = live.parts === undefined || next.parts === undefined ? [] : namedChanges(live.parts, next.parts);
   return [
     `The snapshot key changes for ${changed.join(" and ")}: a source, an expectation, the link policy, the retention or the fold version changes.`,
+    ...(named.length === 0 ? [] : [`The parts that change: ${named.join(", ")}.`]),
     "The next start folds the whole log. On a small host, stop the runtime, swap, start `deploy.ts fold`, and then start the runtime.",
   ];
+}
+
+/** The most parts that the line of a key change names. The line gives the count of the others. */
+export const KEY_PARTS_NAMED = 12;
+
+// The names of the parts of each set that change, for each set with a changed key (AL-244).
+function namedChanges(live: NonNullable<StartKeys["parts"]>, next: NonNullable<StartKeys["parts"]>): string[] {
+  const all = [...partChanges(live.files, next.files), ...(live.good === null || next.good === null ? [] : partChanges(live.good, next.good))];
+  const unique = [...new Set(all)];
+  return unique.length <= KEY_PARTS_NAMED ? unique : [...unique.slice(0, KEY_PARTS_NAMED), `and ${String(unique.length - KEY_PARTS_NAMED)} more`];
+}
+
+/**
+ * This function names each part of a context key that changes from `before` to `after` (AL-244). A part only in `after`
+ * is new, a part only in `before` is removed, and a part with another hash changes.
+ */
+export function partChanges(before: Readonly<Record<string, string>>, after: Readonly<Record<string, string>>): string[] {
+  const names: string[] = [];
+  for (const [name, hash] of Object.entries(after)) {
+    const old = before[name];
+    if (old === undefined) names.push(`the new ${name}`);
+    else if (old !== hash) names.push(name === "version" ? `the fold version (${old} to ${hash})` : `the ${name}`);
+  }
+  for (const name of Object.keys(before)) if (!(name in after)) names.push(`the removed ${name}`);
+  return names;
 }
 
 /**
