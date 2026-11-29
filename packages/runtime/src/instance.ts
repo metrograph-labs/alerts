@@ -153,6 +153,7 @@ import { contextKey, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR } from "./start-
 import { addZoneCodes, codesAtFix, keepShapes, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { fixReads, type PositionIntake } from "./position-intake.ts";
+import { reportSource, type ReportIntake } from "./report-intake.ts";
 import { tellSource, type TellIntake } from "./tell-intake.ts";
 import { DELAY_LIMITS, nextFetch } from "./view.ts";
 
@@ -883,6 +884,11 @@ export interface InstanceOptions {
    */
   readonly tell?: TellIntake;
   /**
+   * The intake of the reports of local producers (AL-242, `report-intake.ts`). With it, the instance has the source `report`.
+   * Its fetch gives the observations of the intake, and the merge keeps one report for each id.
+   */
+  readonly report?: ReportIntake;
+  /**
    * The intake of the fixes of the moving places (AL-40, `position-intake.ts`). With it, each pass has each moving place at
    * its last fresh fix, and the health route tells the age of each last fix. The fixes stay on this copy.
    */
@@ -1142,7 +1148,7 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitLimit" | "copy" | "nwwsOpen" | "tell">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
@@ -1220,10 +1226,12 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
       : undefined;
   // The source of the messages of the operator reads the merge state of the runtime at each fetch. The first fetch is after the start.
   const intake = options.tell === undefined ? undefined : tellSource(options.tell, reports, () => wall.now());
+  // The source of the reports of local producers (AL-242). Its fetch only reads the buffer of its intake.
+  const produced = options.report === undefined ? undefined : reportSource(options.report, () => wall.now());
   // A copy does not read a source that it leaves to the other copies (AL-160). The exchange gives it their reports. The
   // pace keeps a place for each made source, thus a left source only gives one more free place.
   const leftSources = new Set<string>(copy.leaveSources ?? []);
-  const made = [...polled, ...(stream === undefined ? [] : [stream]), ...(intake === undefined ? [] : [intake])];
+  const made = [...polled, ...(stream === undefined ? [] : [stream]), ...(intake === undefined ? [] : [intake]), ...(produced === undefined ? [] : [produced])];
   const sources: readonly SourceProcedures[] = made.filter((source) => !leftSources.has(source.describe().id));
 
   const descriptors = sources.map((source) => source.describe());

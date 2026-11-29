@@ -2065,6 +2065,20 @@
     "round": 1
   },
   {
+    "id": "market.listing",
+    "subjectKinds": [
+      "topic"
+    ],
+    "examples": [
+      "A new listing passes the price, size and place rules of a watch"
+    ],
+    "references": [
+      "Owner request"
+    ],
+    "gap": "A local producer sends these reports through the procedure alerts.report. No public feed gives them.",
+    "round": 1
+  },
+  {
     "id": "market.price",
     "subjectKinds": [
       "topic",
