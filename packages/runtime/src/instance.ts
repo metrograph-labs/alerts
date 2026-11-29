@@ -150,7 +150,8 @@ import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker 
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
 import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
-import { contextKey, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR } from "./start-snapshot.ts";
+import type { FoldContext } from "./state.ts";
+import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
 import { addZoneCodes, codesAtFix, keepShapes, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { fixReads, type PositionIntake } from "./position-intake.ts";
@@ -1263,10 +1264,20 @@ export function strayLeavesText(ids: readonly string[]): string | undefined {
  * fold fields of the view as `openInstance` does, with no log and no store. A gate test pins it to the key of the runtime.
  */
 export function instanceContextKey(options: SourceBuildOptions, clock: Clock, wall: WallClock): string {
+  return contextKey(instanceFoldContext(options, clock, wall));
+}
+
+/** This function gives the hash of each part of the context key of an instance with these options (AL-244). */
+export function instanceContextKeyParts(options: SourceBuildOptions, clock: Clock, wall: WallClock): ContextKeyParts {
+  return contextKeyParts(instanceFoldContext(options, clock, wall));
+}
+
+// The fold context of an instance with these options, as `openInstance` gives it to the view.
+function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: WallClock): FoldContext {
   const { descriptors } = instanceSources(options, clock, wall, () => []);
   const { config } = options.config;
   // The runtime adds the descriptors and the retention to the view (`openRuntime`). The instance gives no retention.
-  return contextKey({ sources: descriptors, retention: {}, expectations: instanceExpectations(config.expectations, descriptors), ...(config.link === undefined ? {} : { link: config.link }) });
+  return { sources: descriptors, retention: {}, expectations: instanceExpectations(config.expectations, descriptors), ...(config.link === undefined ? {} : { link: config.link }) };
 }
 
 /**

@@ -89,6 +89,32 @@ export function contextKey(context: FoldContext): string {
   return `${String(FOLD_VERSION)}:${canonicalHash(contextParts(context), { form: "json" })}`;
 }
 
+/** The hash of each part of a context key (AL-244). The name of a part is its key, and the hash of its fields is its value. */
+export type ContextKeyParts = Readonly<Record<string, string>>;
+
+/**
+ * This function gives the hash of each part of the context key of a fold (AL-244). A stage compares the parts of two slots,
+ * and it names each part that changes the key. The parts are the fold version, each source and each expectation. The
+ * other parts are the order of the sources, the order of the expectations, the health options, the retention and the link policy.
+ */
+export function contextKeyParts(context: FoldContext): ContextKeyParts {
+  const parts = contextParts(context);
+  const hash = (value: unknown): string => canonicalHash(value, { form: "json" }).slice(0, 16);
+  const sources = context.sources.map(healthSource);
+  const expectations = context.expectations ?? [];
+  const named: Record<string, string> = {
+    version: String(FOLD_VERSION),
+    health: hash(parts["health"]),
+    retention: hash(parts["retention"]),
+    link: hash(parts["link"]),
+    "source order": hash(sources.map((source) => source.id)),
+    "expectation order": hash(expectations.map((expectation) => expectation.id)),
+  };
+  for (const source of sources) named[`source ${source.id}`] = hash(source);
+  for (const expectation of expectations) named[`expectation ${expectation.id}`] = hash(expectation);
+  return named;
+}
+
 // The parts of the key that the fold context gives.
 function contextParts(context: FoldContext): Record<string, unknown> {
   return {
