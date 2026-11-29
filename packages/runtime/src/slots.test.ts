@@ -18,6 +18,7 @@ import {
   deployMarkEnd,
   deployMarkText,
   foldHeapLimit,
+  foldHeapOf,
   FOLD_HEAP_RESERVE,
   keyChange,
   keyStep,
@@ -486,17 +487,31 @@ describe("the fold version of a slot (AL-153)", () => {
 });
 
 describe("the heap limit of the fold (AL-175)", () => {
-  const MEMINFO = ["MemTotal:         987720 kB", "MemFree:           80000 kB", "MemAvailable:     616448 kB", "SwapTotal:       2097148 kB", "SwapFree:        1837804 kB", ""].join("\n");
+  const MEMINFO = ["MemTotal:        1048576 kB", "MemFree:           80000 kB", "MemAvailable:     616448 kB", "SwapTotal:       2097148 kB", "SwapFree:        1837804 kB", ""].join("\n");
 
   it("reads the available memory and the free swap of /proc/meminfo in MiB", () => {
-    expect(memInfoOf(MEMINFO)).toEqual({ available: 602, swap: 1794 });
+    expect(memInfoOf(MEMINFO)).toEqual({ available: 602, swap: 1794, total: 1024 });
     expect(memInfoOf("MemAvailable:     616448 kB\n")).toEqual({ available: 602, swap: 0 });
-    expect(memInfoOf("MemTotal:         987720 kB\n")).toBeUndefined();
+    expect(memInfoOf("MemTotal:        1048576 kB\n")).toBeUndefined();
   });
 
   it("gives the free memory and swap less the reserve, when that is above the default limit", () => {
     const memory = { available: 602, swap: 1794 };
     expect(foldHeapLimit(memory, 530)).toBe(602 + 1794 - FOLD_HEAP_RESERVE);
+  });
+
+  it("uses at most as much swap as the memory of the host (AL-245)", () => {
+    // The host of 2026-11-29: all the swap gave a heap of more than 2200 MiB, and the fold did not end in 20 min.
+    expect(foldHeapLimit({ available: 602, swap: 1794, total: 1024 }, 530)).toBe(602 + 1024 - FOLD_HEAP_RESERVE);
+    expect(foldHeapLimit({ available: 602, swap: 300, total: 1024 }, 530)).toBe(602 + 300 - FOLD_HEAP_RESERVE);
+  });
+
+  it("reads the heap of the variable of the deploy, and refuses a bad value (AL-245)", () => {
+    expect(foldHeapOf(undefined)).toBeUndefined();
+    expect(foldHeapOf(" ")).toBeUndefined();
+    expect(foldHeapOf("1536")).toBe(1536);
+    expect(() => foldHeapOf("1.5g")).toThrow("ALERTS_FOLD_HEAP");
+    expect(() => foldHeapOf("10")).toThrow("64 or more");
   });
 
   it("keeps the default limit of node when the host gives no more", () => {

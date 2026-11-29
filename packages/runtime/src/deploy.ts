@@ -75,7 +75,10 @@ import {
   deployMarkText,
   FOLD_FILE,
   foldChange,
+  FOLD_HEAP_VARIABLE,
   foldHeapLimit,
+  foldHeapOf,
+  FOLD_TIMEOUT_MS,
   foldStep,
   foldVersionOf,
   foreignLinks,
@@ -226,10 +229,15 @@ async function foldLive(): Promise<void> {
   const sets = (await readText(join(home, GOOD_FILE))) === undefined ? (["files"] as const) : (["files", "good"] as const);
   for (const set of sets) {
     // Each fold reads the memory again: the fold before it gave its memory back (AL-175).
-    const heap = foldHeapLimit(await hostMemory(), Math.floor(getHeapStatistics().heap_size_limit / MIB));
-    if (heap !== undefined) print.line(`The fold ${set} has a heap limit of ${String(heap)} MiB, from the free memory and swap of the host (AL-175).`);
+    // A heap of the variable FOLD_HEAP_VARIABLE goes before the heap from the memory of the host (AL-245).
+    const given = foldHeapOf(process.env[FOLD_HEAP_VARIABLE]);
+    const memory = await hostMemory();
+    const heap = given ?? foldHeapLimit(memory, Math.floor(getHeapStatistics().heap_size_limit / MIB));
+    const source = given === undefined ? "the free memory and swap of the host (AL-175)" : `the variable ${FOLD_HEAP_VARIABLE}`;
+    const free = `${String(memory.available)} MiB of free memory and ${String(memory.swap)} MiB of free swap`;
+    print.line(heap === undefined ? `The fold ${set} has the default heap limit of node. The host has ${free}.` : `The fold ${set} has a heap limit of ${String(heap)} MiB, from ${source}. The host has ${free}.`);
     const fold = foldStep(runtime, home, process.execPath, set, heap);
-    const result = await step(`fold ${set}`, fold.program, fold.args, runtime, fold.env);
+    const result = await step(`fold ${set}`, fold.program, fold.args, runtime, fold.env, FOLD_TIMEOUT_MS);
     print.line(result.stdout.trim().split("\n").slice(-2).join("\n"));
   }
   if (sets.length === 1) print.line(`The home folder has no ${GOOD_FILE}, thus the fold was only for the private files.`);

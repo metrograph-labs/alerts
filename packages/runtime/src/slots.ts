@@ -436,6 +436,26 @@ export function installArgs(page: boolean): readonly string[] {
 /** The time limit of one step of a stage: 20 minutes. */
 export const STEP_TIMEOUT_MS: number = 20 * 60_000;
 
+/**
+ * The time limit of one fold step: 60 minutes (AL-245). The runtime is stopped during the fold. A fold that stops at its
+ * limit gives a start that folds the whole log again, thus a longer limit gives a shorter outage.
+ */
+export const FOLD_TIMEOUT_MS: number = 60 * 60_000;
+
+/** The variable of the environment of a deploy that sets the heap limit of the fold in MiB (AL-245). */
+export const FOLD_HEAP_VARIABLE = "ALERTS_FOLD_HEAP";
+
+/**
+ * This function reads the heap limit of the fold from the value of `FOLD_HEAP_VARIABLE` (AL-245). No value gives
+ * `undefined`. A value that is not a whole number of 64 MiB or more throws, thus a typing error does not start a fold.
+ */
+export function foldHeapOf(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const heap = Number(value);
+  if (!Number.isInteger(heap) || heap < 64) throw new Error(`The variable ${FOLD_HEAP_VARIABLE} is "${value}". Give a whole number of MiB, 64 or more.`);
+  return heap;
+}
+
 /** This interface is one program of a stage: its arguments, and the variables that go over the environment of the stage. */
 export interface StageStep {
   readonly program: string;
@@ -492,6 +512,8 @@ export interface FoldMemory {
   readonly available: number;
   /** The free swap. A host with no reading has 0. */
   readonly swap: number;
+  /** The memory of the host with no swap: `MemTotal` on Linux (AL-245). A host with no reading has no value. */
+  readonly total?: number;
 }
 
 /**
@@ -504,7 +526,8 @@ export function memInfoOf(text: string): FoldMemory | undefined {
     return match?.[1] === undefined ? undefined : Math.floor(Number(match[1]) / 1024);
   };
   const available = mib("MemAvailable");
-  return available === undefined ? undefined : { available, swap: mib("SwapFree") ?? 0 };
+  const total = mib("MemTotal");
+  return available === undefined ? undefined : { available, swap: mib("SwapFree") ?? 0, ...(total === undefined ? {} : { total }) };
 }
 
 /**
@@ -515,9 +538,12 @@ export function memInfoOf(text: string): FoldMemory | undefined {
  * - A heap limit below the need of the fold makes the garbage collector work with no end. On 2026-11-24 a small host
  *   with the default limit of 530 MB did not fold a log of 287 000 events in 12 min.
  * - A limit above the memory of the host moves the end of the heap into swap. That is slow, but the fold ends.
+ * - The limit uses at most as much swap as the memory of the host (AL-245). On 2026-11-29 a heap of 2252 MiB on a small
+ *   host put too much of the heap into swap. The fold did not end in 20 min. A heap of 1536 MiB folded on 11-24 and 11-26.
  */
 export function foldHeapLimit(memory: FoldMemory, defaultLimit: number): number | undefined {
-  const limit = Math.floor(memory.available + memory.swap - FOLD_HEAP_RESERVE);
+  const swap = memory.total === undefined ? memory.swap : Math.min(memory.swap, memory.total);
+  const limit = Math.floor(memory.available + swap - FOLD_HEAP_RESERVE);
   return limit > defaultLimit ? limit : undefined;
 }
 
@@ -708,8 +734,15 @@ export function keyChange(live: StartKeys | undefined, next: StartKeys | undefin
  * This function runs one program of a stage to its end. The variables of `env` go over the environment of this process.
  * A failure throws with the end of the output.
  */
-export async function runStep(name: string, program: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string>> = {}): Promise<CommandResult> {
-  const result = await runCommand(program, { args: [...args], cwd, env: { ...env }, timeout: STEP_TIMEOUT_MS });
+export async function runStep(
+  name: string,
+  program: string,
+  args: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>> = {},
+  timeout: number = STEP_TIMEOUT_MS,
+): Promise<CommandResult> {
+  const result = await runCommand(program, { args: [...args], cwd, env: { ...env }, timeout });
   if (!result.success) {
     const tail = `${result.stderr}\n${result.stdout}`.trim().split("\n").slice(-12).join("\n");
     throw new Error(`The step "${name}" failed with the code ${result.exitCode}${result.timedOut === true ? " (time-out)" : ""}.\n${tail}`);
