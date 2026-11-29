@@ -39,6 +39,22 @@ export interface MapWire extends Omit<MapPayload, "view" | "basemap"> {
 }
 
 /**
+ * The canonical text of each shape object that a pack read (AL-225). A shape is read-only, thus its text does not change. The
+ * store and the keeper of the simplified shapes give the same objects at each read of the map. Thus a pack makes the text
+ * only of the shapes that are new since the last pack. The map holds the text only while the shape object is alive.
+ */
+const SHAPE_TEXTS = new WeakMap<MapShape, string>();
+
+/** This function gives the canonical text of a shape, from `SHAPE_TEXTS` when a pack read the same object before. */
+const shapeText = (shape: MapShape): string => {
+  const known = SHAPE_TEXTS.get(shape);
+  if (known !== undefined) return known;
+  const text = canonicalJson(shape, { form: "json" });
+  SHAPE_TEXTS.set(shape, text);
+  return text;
+};
+
+/**
  * This function gives the wire form of a map payload. Two shapes are equal by reference or by value. Thus the store, the
  * keeper of the simplified shapes and two equal polygons of two messages each give one entry of the table.
  */
@@ -49,7 +65,7 @@ export function packMap(payload: MapPayload): MapWire {
   const refOf = (shape: MapShape): number => {
     const known = byReference.get(shape);
     if (known !== undefined) return known;
-    const text = canonicalJson(shape, { form: "json" });
+    const text = shapeText(shape);
     let at = byText.get(text);
     if (at === undefined) {
       at = shapes.length;
