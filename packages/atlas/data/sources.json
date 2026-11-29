@@ -15275,28 +15275,28 @@
   },
   {
     "id": "nrc-uscg-reports",
-    "name": "National Response Center incident reports (USCG)",
+    "name": "National Response Center incident reports (USCG): the file of the current year",
     "classes": [
       "env.spill",
       "infra.gas.pipeline-incident",
       "transport.rail.accident",
       "cbrne.hazardous-materials"
     ],
-    "url": "https://nrc.uscg.mil/",
+    "url": "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx",
     "access": "file",
     "auth": "none",
     "terms": {
-      "url": null,
+      "url": "https://nrc.uscg.mil/",
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "Initial, unvalidated reports. Real-time notice is only for qualifying government agencies."
+      "redistribution": "allowed",
+      "note": "The home page links the files with no login. It tells that the files hold initial reports that no response agency validated. The data are works of the US government. The robots.txt path goes to an error page. The site policy page of the USCG gave 403."
     },
     "cost": "free",
-    "delay": "unknown (public files by year)",
-    "history": "unknown",
-    "rateLimit": "unknown",
-    "calibration": null,
-    "coverage": "US: pollution and railroad incident reports (oil, chemical and other releases) from 1990.",
+    "delay": "Days. The file of the current year changes about each week. The file of 2026-11-23 held the reports up to 23:01 on 2026-11-22. The web archive has versions of the 2025 file one day to one week apart.",
+    "history": "yes (one file for each year since 1990, each with its incidents, materials, trains and vessels)",
+    "rateLimit": "unknown (the file of 2026-11-23 was 11.6 MB)",
+    "calibration": "None. The reports are the first calls, before a response agency checks them.",
+    "coverage": "The US: the reports of oil, chemical and other releases, pipeline incidents and railroad accidents to the NRC. The file of 2026-11-23 had 19,747 reports of 2026: 5,747 fixed sites, 3,616 vessels, 2,693 unknown sheens, 1,333 pipelines and 2,654 railroad events.",
     "origins": [
       "uscg"
     ],
@@ -15305,13 +15305,15 @@
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "The national record of releases, but the public form is yearly spreadsheets, not a live feed.",
+    "reason": "The national call center of releases gives each report with its place, material, cause and party. The file of the current year changes about each week, with no key.",
     "evidence": [
-      "https://nrc.uscg.mil/"
+      "https://nrc.uscg.mil/",
+      "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx",
+      "https://web.archive.org/cdx/search/cdx?url=nrc.uscg.mil/FOIAFiles/CY25.xlsx&output=json&fl=timestamp,digest,length,statuscode&filter=statuscode:200&collapse=digest&from=2025&to=2025"
     ],
-    "round": 1
+    "round": 62
   },
   {
     "id": "nrcs-awdb-rest",
@@ -28260,5 +28262,240 @@
       "https://www.ippc.int/robots.txt"
     ],
     "round": 61
+  },
+  {
+    "id": "caloes-spill-releases",
+    "name": "Cal OES: the spill release dashboard of the State Warning Center (Veoci)",
+    "classes": [
+      "env.spill",
+      "cbrne.hazardous-materials"
+    ],
+    "url": "https://p.veoci.com/SpillReleases",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.caloes.ca.gov/office-of-the-director/policy-administration/legal-affairs/conditions-of-use/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The conditions of use of Cal OES put the information of the site in the public domain, if a page does not tell otherwise. The dashboard is on Veoci, a hosted service. The robots.txt of veoci.com blocks only the path /veoci/."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Unknown. The dashboard loads its data with a script, so the round did not see the newest report.",
+    "history": "The archive of Cal OES has one spreadsheet for each year from 1993 to 2024. Since 2024-12-31, the reports are on the dashboard only.",
+    "rateLimit": "unknown",
+    "coverage": "California: each spill or release that a caller reports to the State Warning Center of Cal OES.",
+    "origins": [
+      "cal-oes"
+    ],
+    "path": [
+      "veoci.com"
+    ],
+    "decision": "later",
+    "reason": "Each spill call of California comes to this dashboard. But a script loads the data from an API with no documentation, so the round found no stable read.",
+    "evidence": [
+      "https://www.caloes.ca.gov/office-of-the-director/operations/response-operations/fire-rescue/hazardous-materials/spill-release-reporting/",
+      "https://p.veoci.com/SpillReleases",
+      "https://veoci.com/v/p/dashboard/7q4z24sxqb",
+      "https://veoci.com/robots.txt",
+      "https://www.caloes.ca.gov/office-of-the-director/policy-administration/legal-affairs/conditions-of-use/"
+    ]
+  },
+  {
+    "id": "wi-dnr-open-spills",
+    "name": "Wisconsin DNR: the open spill incidents (SERTS)",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://apps.dnr.wi.gov/rrbotw/sp-openspillincidents",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://dnr.wisconsin.gov/legal",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The legal notices give disclaimers of the accuracy of the data, but no licence and no rule on automated access. The robots.txt of apps.dnr.wi.gov permits each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Days. The page tells that the list changes when the DNR gets the information, with delays. On 2026-11-29 the first page had an incident of 2026-11-19.",
+    "history": "no (the list has the open incidents only. A closed spill goes to the BRRTS database.)",
+    "rateLimit": "unknown",
+    "coverage": "Wisconsin: the open spills of hazardous substances that the DNR investigates. The list had 301 open incidents on 2026-11-29.",
+    "origins": [
+      "wisconsin-dnr"
+    ],
+    "path": [
+      "apps.dnr.wi.gov"
+    ],
+    "decision": "later",
+    "reason": "A state list of the open spills, with the date, county, substance and cause. But the CSV comes only from a form, the terms give no licence, and each row names a staff member.",
+    "evidence": [
+      "https://apps.dnr.wi.gov/rrbotw/sp-openspillincidents",
+      "https://dnr.wisconsin.gov/legal",
+      "https://apps.dnr.wi.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "nd-deq-incident-reports",
+    "name": "North Dakota DEQ: the environmental incident reports (HazConnect)",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://northdakota.hazconnect.com/ListIncidentPublic.aspx",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not find the terms, because the list gave 403."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "unknown",
+    "history": "The DEQ keeps the older reports in a second database.",
+    "rateLimit": "unknown",
+    "coverage": "North Dakota: the spills that a party reports to the DEQ, with the oilfield incidents.",
+    "origins": [
+      "nd-deq"
+    ],
+    "path": [
+      "northdakota.hazconnect.com"
+    ],
+    "decision": "later",
+    "reason": "The spill program of the DEQ links this public list. But the list gave 403 with a script check, so the round did not read it.",
+    "evidence": [
+      "https://deq.nd.gov/WQ/4_Spill_Investigations/Reports.aspx",
+      "https://northdakota.hazconnect.com/ListIncidentPublic.aspx"
+    ]
+  },
+  {
+    "id": "alaska-dec-spills",
+    "name": "Alaska DEC: the spill data of the Prevention, Preparedness and Response program",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://dec.alaska.gov/spar/ppr/spill-information/spill-data",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not find the terms, because the page gave 403."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "unknown",
+    "history": "The spill database of Alaska starts on 1995-07-01, from the search results of the round.",
+    "rateLimit": "unknown",
+    "coverage": "Alaska: the spills of oil and hazardous substances that the DEC records.",
+    "origins": [
+      "alaska-dec"
+    ],
+    "path": [
+      "dec.alaska.gov"
+    ],
+    "decision": "later",
+    "reason": "The state records each spill of oil and hazardous substances. But the page gave 403 with a script check, so the round did not read it.",
+    "evidence": [
+      "https://dec.alaska.gov/spar/ppr/spill-information/spill-data"
+    ]
+  },
+  {
+    "id": "aer-incidents",
+    "name": "AER: the field surveillance incident list and the incidents of the Compliance Dashboard",
+    "classes": [
+      "env.spill",
+      "infra.gas.pipeline-incident"
+    ],
+    "url": "https://www1.aer.ca/ProductCatalogue/215.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.aer.ca/copyright-and-disclaimer",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The content of the AER site is under the copyright of the AER. A noncommercial copy is permitted. A copy for commercial redistribution needs the written permission of the AER."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Weeks. The incident list comes each month. The Compliance Dashboard moved to a new version on 2026-02-04, and the round did not read it.",
+    "history": "yes (the incidents since 1975)",
+    "rateLimit": "unknown",
+    "coverage": "Alberta: the releases, pipeline hits and complaints at the wells, facilities and pipelines that the AER regulates.",
+    "origins": [
+      "aer"
+    ],
+    "path": [
+      "www1.aer.ca"
+    ],
+    "decision": "later",
+    "reason": "The list gives each release and pipeline hit with its cause, volume and effects. But it comes each month, and a commercial copy needs a permission.",
+    "evidence": [
+      "https://www1.aer.ca/ProductCatalogue/215.html",
+      "https://www1.aer.ca/compliancedashboard/incidents.html",
+      "https://www.aer.ca/copyright-and-disclaimer"
+    ]
+  },
+  {
+    "id": "cdfw-ospr-incident-tracking",
+    "name": "CDFW OSPR: the oil spill incident tracking layer [ds394]",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://services2.arcgis.com/Uq9r85Potqm3MfRV/arcgis/rest/services/biosds394_fmu/FeatureServer/0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.ca.gov/dataset/oil-spill-incident-tracking-ds3941",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The catalog of the state gives the dataset under the licence Creative Commons Attribution, with no limit on public use."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Years. At the read of 2026-11-29, the layer changed last on 2023-10-24.",
+    "history": "yes (the incidents of the tracking database of the OSPR)",
+    "rateLimit": "unknown (a query gives 2000 records or fewer)",
+    "coverage": "California: the marine and inland oil spills that the field teams of the OSPR record.",
+    "origins": [
+      "cdfw-ospr"
+    ],
+    "path": [
+      "services2.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "decision": "reject",
+    "reason": "The layer has an open licence, but it did not change after 2023-10-24. It is an archive, not a live source.",
+    "evidence": [
+      "https://data.ca.gov/api/3/action/package_search?q=oil%20spill%20incident%20tracking&rows=5",
+      "https://services2.arcgis.com/Uq9r85Potqm3MfRV/arcgis/rest/services/biosds394_fmu/FeatureServer/0?f=json"
+    ]
   }
 ]

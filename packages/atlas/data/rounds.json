@@ -2995,5 +2995,95 @@
       "members": 1757,
       "cause": "Round 61 plans the federal quarantine layer of APHIS and the quarantine layer of California, thus the pest quarantines have no gap and the gaps go to 57. The Pennsylvania layer names no agency, thus the unknown origins go to 16."
     }
+  },
+  {
+    "round": 62,
+    "date": "2026-11-29",
+    "by": "One session, with no subagent.",
+    "method": "The round looked again at the spills, a class with one live source. It read the current file of the NRC, the spill lists of four states and the incident list of the AER. Curl did the reads with the user agent alerts-atlas-research/1.0, one fetch for each URL.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json",
+      "The feature services of ArcGIS Online with the word spill in the title, from the search API of ArcGIS Online",
+      "The yearly files of the National Response Center: https://nrc.uscg.mil/"
+    ],
+    "queries": [
+      "Cal OES hazardous materials spill reports database daily download",
+      "National Response Center NRC current year data download weekly spreadsheet nrc.uscg.mil",
+      "Alberta Energy Regulator incidents data release spill compliance dashboard download open data",
+      "state environmental incident spill reports database public updated daily oil spill list API (North Dakota OR Colorado OR Washington OR Pennsylvania)",
+      "https://www.arcgis.com/sharing/rest/search?q=title%3Aspill%20AND%20type%3A%22Feature%20Service%22&num=100&sortField=modified&sortOrder=desc&f=json",
+      "https://www.arcgis.com/sharing/rest/search?q=(hazmat%20OR%20%22hazardous%20materials%22%20OR%20%22oil%20and%20gas%22)%20(spill%20OR%20release%20OR%20incident)%20AND%20type%3A%22Feature%20Service%22&num=100&sortField=modified&sortOrder=desc&f=json",
+      "https://www.arcgis.com/sharing/rest/content/items/a459381b895b459c8a377b38c5315bd8?f=json",
+      "https://services1.arcgis.com/p0dLjwtOaJHU8zq2/arcgis/rest/services/Spill_Summary_Continuous_Update/FeatureServer/0?f=json",
+      "https://nrc.uscg.mil/",
+      "https://nrc.uscg.mil/robots.txt",
+      "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx (the sheets CALLS and INCIDENT_COMMONS: the count, the newest call and the count of each type)",
+      "https://www.uscg.mil/Disclaim/",
+      "https://web.archive.org/cdx/search/cdx?url=nrc.uscg.mil/FOIAFiles/CY26.xlsx&output=json&fl=timestamp,digest,length,statuscode&limit=100",
+      "https://web.archive.org/cdx/search/cdx?url=nrc.uscg.mil/FOIAFiles/CY25.xlsx&output=json&fl=timestamp,digest,length,statuscode&filter=statuscode:200&collapse=digest&from=2025&to=2025",
+      "https://www.caloes.ca.gov/office-of-the-director/operations/response-operations/fire-rescue/hazardous-materials/spill-release-reporting/",
+      "https://www.caloes.ca.gov/office-of-the-director/policy-administration/legal-affairs/conditions-of-use/",
+      "https://p.veoci.com/SpillReleases",
+      "https://p.veoci.com/robots.txt",
+      "https://veoci.com/api/v2/web/p/links/SpillReleases",
+      "https://veoci.com/v/p/dashboard/7q4z24sxqb",
+      "https://veoci.com/robots.txt",
+      "https://w3.calema.ca.gov/operational/malhaz.nsf/$defaultview",
+      "https://data.ca.gov/api/3/action/package_search?q=oil%20spill%20incident%20tracking&rows=5",
+      "https://services2.arcgis.com/Uq9r85Potqm3MfRV/arcgis/rest/services/biosds394_fmu/FeatureServer/0?f=json",
+      "https://apps.dnr.wi.gov/rrbotw/sp-openspillincidents",
+      "https://apps.dnr.wi.gov/robots.txt",
+      "https://dnr.wisconsin.gov/legal",
+      "https://deq.nd.gov/WQ/4_Spill_Investigations/Reports.aspx",
+      "https://northdakota.hazconnect.com/ListIncidentPublic.aspx",
+      "https://northdakota.hazconnect.com/robots.txt",
+      "https://www.dec.alaska.gov/spar/ppr/spill-information/spill-data",
+      "https://dec.alaska.gov/spar/ppr/spill-information/spill-data",
+      "https://www1.aer.ca/ProductCatalogue/215.html",
+      "https://www1.aer.ca/compliancedashboard/incidents.html",
+      "https://www1.aer.ca/robots.txt",
+      "https://www.aer.ca/copyright-and-disclaimer",
+      "https://response.epa.gov/"
+    ],
+    "notes": [
+      "The NRC posts the file of the current year next to the files of the older years. Round 1 saw only the yearly files.",
+      "The file of 2026 changed on 2026-11-23 at 13:59 UTC. It held 19,747 reports, and the newest call was at 23:01 on 2026-11-22.",
+      "The web archive has versions of the file of 2025 on 2025-04-15, 2025-04-16 and 2025-04-23, and on 2025-09-03, 2025-09-10 and 2025-09-18. Thus the file changes about each week.",
+      "nrc-uscg-reports moves from later to plan. With noaa-incidentnews, the spills have 2 planned sources with no risk. Thus the class has no gap.",
+      "The NRC file also has 1,333 pipeline reports. With cer-pipeline-incidents, the pipeline incidents have 2 planned sources, one in the US and one in Canada. Thus that class also has no gap.",
+      "The NRC file has 2,654 railroad events. nrc-uscg-reports is the first live source of the rail accidents, so that class keeps its gap with 1 source.",
+      "The NRC file names the responsible party of each report, and 1,783 of the parties were private citizens. An adapter does not keep the name of a private citizen.",
+      "Since 2024-12-31, Cal OES shows the spill calls of California on a Veoci dashboard. A script loads the data, so the round did not read the reports.",
+      "The old spill database of Cal OES gave no connection. A second fetch showed the connection error. The round did not try again.",
+      "The Wisconsin DNR lists 301 open spills with a CSV button. Each row names a staff member, so a later adapter does not keep that column.",
+      "The lists of North Dakota and Alaska gave 403 with a script check. The round did not try to get around the check.",
+      "The spill data page of Alaska got a second fetch by a mistake of the script, after a redirect from www.dec.alaska.gov.",
+      "The AER gives its incident list each month, and its terms need a permission for a commercial copy.",
+      "The oil spill layer of the OSPR has an open licence, but it did not change after 2023-10-24.",
+      "The Georgia layer of recent spills holds sewage overflows from the permit system of the state. It fits env.water.sewage-overflow, a class with no gap, so the round made no record.",
+      "The response sites of the EPA list long removal actions, not new spills. The round made no record of them.",
+      "The site policy page of the USCG gave 403. The round did not try again."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 55,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 34,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 62 moves nrc-uscg-reports from later to plan. Thus the spills and the pipeline incidents have no gap, and the gaps go to 55."
+    }
   }
 ]

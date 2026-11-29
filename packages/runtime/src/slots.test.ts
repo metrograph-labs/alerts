@@ -21,6 +21,8 @@ import {
   foldHeapOf,
   FOLD_HEAP_RESERVE,
   keyChange,
+  KEY_PARTS_NAMED,
+  partChanges,
   keyStep,
   startKeysOf,
   foldStep,
@@ -591,6 +593,40 @@ describe("the key step of a stage (AL-169)", () => {
     expect(keyChange(keys, { files: "3:c", good: "3:d" })[0]).toContain("the private files and the last good set");
     expect(keyChange(keys, { files: "3:c", good: "3:d" })[1]).toContain("deploy.ts fold");
     expect(keyChange({ files: "3:a", good: null }, { files: "3:a", good: null })).toEqual([]);
+  });
+
+  it("reads the parts of each key, and keeps the keys of the code before AL-244 with no parts", () => {
+    expect(startKeysOf('{"files":"3:a","good":null,"parts":{"files":{"source a":"1"},"good":null}}')).toEqual({
+      files: "3:a",
+      good: null,
+      parts: { files: { "source a": "1" }, good: null },
+    });
+    expect(startKeysOf('{"files":"3:a","good":null,"parts":{"files":{"source a":1},"good":null}}')).toEqual({ files: "3:a", good: null });
+    expect(startKeysOf('{"files":"3:a","good":null,"parts":"x"}')).toEqual({ files: "3:a", good: null });
+  });
+
+  it("names each part that changes the key: a new, a removed and a changed source, an expectation and the fold version (AL-244)", () => {
+    const before = { version: "7", "source a": "1", "source b": "2", "expectation e": "3" };
+    const after = { version: "8", "source a": "1", "source b": "4", "source c": "5" };
+    expect(partChanges(before, after)).toEqual(["the fold version (7 to 8)", "the source b", "the new source c", "the removed expectation e"]);
+    expect(partChanges(before, before)).toEqual([]);
+    const live = { files: "3:a", good: "3:b", parts: { files: before, good: before } };
+    const next = { files: "3:c", good: "3:d", parts: { files: after, good: after } };
+    const lines = keyChange(live, next);
+    expect(lines[0]).toContain("the private files and the last good set");
+    // The two sets have the same changes. The line names each change one time.
+    expect(lines[1]).toBe("The parts that change: the fold version (7 to 8), the source b, the new source c, the removed expectation e.");
+    expect(lines[2]).toContain("deploy.ts fold");
+    // The live code before AL-244 gives no parts. Then the line of the parts is not there.
+    expect(keyChange({ files: "3:a", good: "3:b" }, next)).toHaveLength(2);
+  });
+
+  it("names at most KEY_PARTS_NAMED parts, and counts the others", () => {
+    const after = Object.fromEntries(Array.from({ length: KEY_PARTS_NAMED + 3 }, (_, index) => [`source s${String(index)}`, "1"]));
+    const [, named] = keyChange({ files: "3:a", good: null, parts: { files: {}, good: null } }, { files: "3:c", good: null, parts: { files: after, good: null } });
+    expect(named).toContain("the new source s0,");
+    expect(named).toContain(`, and 3 more.`);
+    expect(named).not.toContain(`source s${String(KEY_PARTS_NAMED)}`);
   });
 
   it("tells when a slot gave no keys", () => {

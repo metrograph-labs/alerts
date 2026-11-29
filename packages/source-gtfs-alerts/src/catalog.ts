@@ -27,6 +27,8 @@ export const CATALOG_COLUMNS: readonly string[] = [
   "urls.direct_download",
   "urls.authentication_type",
   "urls.license",
+  "urls.latest",
+  "static_reference",
   "location.bounding_box.minimum_latitude",
   "location.bounding_box.maximum_latitude",
   "location.bounding_box.minimum_longitude",
@@ -81,8 +83,21 @@ function boxOf(row: CsvRecord): Box | undefined {
   return { west, south, east, north };
 }
 
+/**
+ * This function gives the URLs of the static feeds of a row of service alerts. Each URL is the field `urls.latest` of a
+ * row of the field `static_reference`, in the order of the field. A reference with no row or no good URL gives no URL.
+ */
+function staticsOf(row: CsvRecord, schedules: ReadonlyMap<string, CsvRecord>): string[] {
+  const urls: string[] = [];
+  for (const reference of (row["static_reference"] ?? "").split("|")) {
+    const url = (schedules.get(reference.trim())?.["urls.latest"] ?? "").trim();
+    if (url !== "" && isFeedUrl(url) && !urls.includes(url)) urls.push(url);
+  }
+  return urls;
+}
+
 /** This function gives the config of a row, or the reason that the reader does not take the row. */
-function feedOf(row: CsvRecord, id: string): GtfsFeed | string {
+function feedOf(row: CsvRecord, id: string, schedules: ReadonlyMap<string, CsvRecord>): GtfsFeed | string {
   const status = (row["status"] ?? "").trim();
   if (status !== "active") return `the status is ${status === "" ? "empty" : JSON.stringify(status)}`;
   const auth = (row["urls.authentication_type"] ?? "").trim();
@@ -95,6 +110,7 @@ function feedOf(row: CsvRecord, id: string): GtfsFeed | string {
   const name = (row["name"] ?? "").replace(/\s+/g, " ").trim();
   const title = provider === "" ? (name === "" ? id : name) : provider;
   const license = (row["urls.license"] ?? "").trim();
+  const statics = staticsOf(row, schedules);
   const feed: GtfsFeed = {
     id,
     title,
@@ -103,6 +119,7 @@ function feedOf(row: CsvRecord, id: string): GtfsFeed | string {
     box,
     // A bad license URL does not stop the feed. The config has no license then.
     ...(license !== "" && isFeedUrl(license) ? { license } : {}),
+    ...(statics.length === 0 ? {} : { statics }),
   };
   const problems = feedProblems(feed);
   return problems.length === 0 ? feed : problems.join(", ");
@@ -131,10 +148,12 @@ export function catalogFeeds(text: string): CatalogFeeds {
   const skipped: CatalogSkip[] = [];
   const ids = new Set<string>();
   const urls = new Map<string, string>();
+  const schedules = new Map<string, CsvRecord>();
+  for (const row of rows) if (row["data_type"] === "gtfs") schedules.set((row["id"] ?? "").trim(), row);
   for (const row of rows) {
     if (!isAlertFeed(row)) continue;
     const id = (row["id"] ?? "").trim();
-    const result = feedOf(row, id);
+    const result = feedOf(row, id, schedules);
     if (typeof result === "string") {
       skipped.push({ id, reason: result });
       continue;
