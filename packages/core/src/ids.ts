@@ -158,3 +158,21 @@ export function messageKey(input: MessageKeyInput): string {
 function digest(fields: readonly (string | number | null)[]): string {
   return canonicalHash([ID_SCHEME, ...fields], { form: "json" });
 }
+
+/** The input of `checkInAnchor`: one cycle or one duress check-in of one check-in of the configuration (AL-68). */
+export interface CheckInAnchorInput {
+  /** The id of the check-in in the configuration. */
+  readonly checkIn: string;
+  /** The start of the cycle: the time of the last check-in, or the start of the check-in. For a duress check-in, its time. */
+  readonly at: Instant;
+  /** `cycle` for the reminders and the messages of a missed check-in. `duress` for the silent messages of a duress check-in. */
+  readonly kind: "cycle" | "duress";
+}
+
+/**
+ * This function gives the anchor of one cycle of a check-in (AL-68). The deliveries and the message keys of the cycle use
+ * it as their incident. Each copy gives the same anchor to the same cycle, thus the ledger of the deliveries stops a repeat.
+ */
+export function checkInAnchor(input: CheckInAnchorInput): ReportId {
+  return digest(["check-in", input.kind, input.checkIn, input.at]) as ReportId;
+}

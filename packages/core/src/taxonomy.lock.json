@@ -160,6 +160,7 @@
   "market.insurer.insolvency",
   "market.investor",
   "market.investor.alert",
+  "market.listing",
   "market.prediction",
   "market.prediction.move",
   "market.prediction.new",

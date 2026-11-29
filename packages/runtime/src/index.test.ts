@@ -10,9 +10,9 @@ import { HEALTH_FORMAT, HISTORY_FORMAT, INTERESTS_FORMAT, MAP_FORMAT, packMap, t
 import { describe, expect, it } from "vitest";
 import { EXCHANGE_FORMAT } from "./exchange.ts";
 import { EXCHANGE_TOKEN_LENGTH } from "./exchange-http.ts";
-import { PROCEDURES_HOST, runtimeHost } from "./procedures-host.ts";
+import { PROCEDURES_HOST, type RuntimeHostOptions } from "./procedures-host.ts";
 import { TELL_TOKEN_LENGTH } from "./tell-intake.ts";
-import { EXCHANGE_WORKER, PAGE_INDEX, PROFILES, STOP_MESSAGE, createLoop, declare, outageDeployWorker, statusOf, type Pass, type Status } from "./index.ts";
+import { EXCHANGE_WORKER, PAGE_INDEX, PROFILES, apiProcedures, isApiRequest, STOP_MESSAGE, createLoop, declare, outageDeployWorker, statusOf, type Pass, type Status } from "./index.ts";
 
 const s = (value: number) => ({ value, unit: "s" });
 
@@ -102,41 +102,52 @@ const freePort = (): Promise<number> =>
     });
   });
 
+// The names of the workers of a declaration.
+const workersOf = (description: ReturnType<ReturnType<typeof declare>["describe"]>): string[] =>
+  description.transports.filter((transport) => transport.kind === "worker").map((transport) => transport.name);
+
+// The declaration has the parts of the one procedures host, and each server is a part of the host.
+const hostOnly = (description: ReturnType<ReturnType<typeof declare>["describe"]>): boolean => {
+  const servers = description.transports.filter((transport) => transport.kind !== "worker").map((transport) => transport.name);
+  return servers.length > 0 && servers.every((name) => name === PROCEDURES_HOST || name.startsWith(`${PROCEDURES_HOST}.`));
+};
+
 describe("the declaration of the service", () => {
   for (const [name, profile] of Object.entries(PROFILES)) {
     it(`passes describe() and lint() with the profile ${name}`, () => {
       // describe() throws when the declaration lacks a policy, the startup budget, the phases or the effect of a second signal
       const description = declare({ port: 0, probePort: 0, profile, loop: loopOf(), log: { close: () => undefined } }).describe();
       expect(description.dependencies.map((dependency) => dependency.name)).toEqual(["home", "log", "log-check", "shapes", "transit", "quotas", "readings", "start-snapshot", "sources"]);
-      expect(description.transports.map((transport) => [transport.kind, transport.name])).toEqual([
-        ["server", "http"],
-        ["worker", "passes"],
-      ]);
+      expect(workersOf(description)).toEqual(["passes"]);
+      // The API is a listener of the one procedures host (AL-212). The service has no other server of its own.
+      expect(hostOnly(description)).toBe(true);
       expect(description.checks.map((check) => [check.name, check.gates])).toEqual([["passes.progress", "liveness"]]);
       // A supervisor on Windows stops the service with a message, because the process cannot catch its signal.
       expect(description.shutdown.messages).toEqual([{ match: STOP_MESSAGE, as: "SIGTERM" }]);
       // each rule holds, and no field of the declaration is missing (a "depends" finding of the rule "declaration")
       const findings = lint(description, POD, [O10, O16]);
-      expect(findings.map((finding) => [finding.rule, finding.verdict])).toEqual([
-        ["O10", "holds"],
-        ["O16", "holds"],
-        ["unit-bound", "holds"],
-        ["close-bound", "holds"],
-      ]);
+      expect(findings.map((finding) => finding.rule)).toEqual(expect.arrayContaining(["O10", "O16", "unit-bound", "close-bound"]));
+      expect(findings.filter((finding) => finding.verdict !== "holds")).toEqual([]);
     });
   }
 
-  it("declares the routes GET /map, GET /health, GET /history and GET /interests only with their functions", () => {
+  it("serves the routes GET /map, GET /health, GET /history and GET /interests only with their functions", () => {
     const routes = (map?: () => MapPayload, health?: () => HealthPayload, history?: (since: Instant | null) => HistoryPayload, interests?: () => InterestsPayload) =>
-      declare({ port: 0, probePort: 0, profile: localDev, loop: loopOf(), log: { close: () => undefined }, map, health, history, interests })
-        .describe()
-        .controllers.map((controller) => [controller.name, Object.keys(controller.routes)]);
-    expect(routes()).toEqual([["api", ["GET /status"]]]);
-    expect(routes(() => EMPTY_MAP)).toEqual([["api", ["GET /status", "GET /map"]]]);
-    expect(routes(undefined, () => EMPTY_HEALTH)).toEqual([["api", ["GET /status", "GET /health"]]]);
-    expect(routes(() => EMPTY_MAP, () => EMPTY_HEALTH)).toEqual([["api", ["GET /status", "GET /map", "GET /health"]]]);
-    expect(routes(undefined, undefined, historyOf)).toEqual([["api", ["GET /status", "GET /history"]]]);
-    expect(routes(undefined, undefined, undefined, () => EMPTY_INTERESTS)).toEqual([["api", ["GET /status", "GET /interests"]]]);
+      apiProcedures({ port: 0, loop: loopOf(), map, health, history, interests }).map((procedure) => procedure.path.join("."));
+    expect(routes()).toEqual(["status"]);
+    expect(routes(() => EMPTY_MAP)).toEqual(["status", "map"]);
+    expect(routes(undefined, () => EMPTY_HEALTH)).toEqual(["status", "health"]);
+    expect(routes(() => EMPTY_MAP, () => EMPTY_HEALTH)).toEqual(["status", "map", "health"]);
+    expect(routes(undefined, undefined, historyOf)).toEqual(["status", "history"]);
+    expect(routes(undefined, undefined, undefined, () => EMPTY_INTERESTS)).toEqual(["status", "interests"]);
+  });
+
+  it("gives the face of the API only a GET of the path of a route, with any query", () => {
+    expect(isApiRequest({ method: "GET", url: "/status" })).toBe(true);
+    expect(isApiRequest({ method: "GET", url: "/history?since=1" })).toBe(true);
+    for (const [method, url] of [["POST", "/status"], ["HEAD", "/map"], ["GET", "/"], ["GET", "/status/"], ["GET", "/statuses"], ["GET", "/assets/app.js"], ["GET", undefined]] as const) {
+      expect(isApiRequest({ method, url }), `${method} ${String(url)}`).toBe(false);
+    }
   });
 
   it("ends the shutdown of each profile with the stage that stops the context of the traces (AL-133)", () => {
@@ -147,11 +158,8 @@ describe("the declaration of the service", () => {
     const loop = loopOf();
     const outage = outageDeployWorker({ deploy: async () => ({ ok: false, stage: "service", errors: ["The test makes no deploy."] }), clock: realClock, wall: wallClock(), limit: loop.times.passLimit });
     const description = declare({ port: 0, probePort: 0, profile: PROFILES["pod"]!, loop, log: { close: () => undefined }, outage }).describe();
-    expect(description.transports.map((transport) => [transport.kind, transport.name])).toEqual([
-      ["server", "http"],
-      ["worker", "passes"],
-      ["worker", "outage"],
-    ]);
+    expect(workersOf(description)).toEqual(["passes", "outage"]);
+    expect(hostOnly(description)).toBe(true);
     const findings = lint(description, POD, [O10, O16]);
     expect(findings.map((finding) => finding.rule)).toContain("unit-bound");
     expect(findings.filter((finding) => finding.verdict !== "holds")).toEqual([]);
@@ -173,20 +181,20 @@ describe("the declaration of the service", () => {
 
   it("declares the worker of the exchange and the one procedures host together, as a copy with peers, a listener and the intake has them", () => {
     // A copy with peers and the address listen has the worker and the listener of the exchange. Each name of a server or a worker is unique in the service.
-    const host = runtimeHost({
+    const hostParts: Pick<RuntimeHostOptions, "exchange" | "tell"> = {
       exchange: {
-      source: {
-        runtime: { share: (after) => ({ format: EXCHANGE_FORMAT, copy: "copy-b", log: "started:run-b", after, next: after, head: after, items: [] }) },
-        clock: fakeWallClock(0),
-        configHash: "0".repeat(64),
-      },
-      token: "t".repeat(EXCHANGE_TOKEN_LENGTH),
-      listen: { host: "127.0.0.1", port: 0 },
+        source: {
+          runtime: { share: (after) => ({ format: EXCHANGE_FORMAT, copy: "copy-b", log: "started:run-b", after, next: after, head: after, items: [] }) },
+          clock: fakeWallClock(0),
+          configHash: "0".repeat(64),
+        },
+        token: "t".repeat(EXCHANGE_TOKEN_LENGTH),
+        listen: { host: "127.0.0.1", port: 0 },
       },
       tell: { intake: { take: () => ({ persons: 1, link: "none" }), drain: () => [] }, token: "u".repeat(TELL_TOKEN_LENGTH), port: 0 },
-    });
+    };
     const loop = loopOf();
-    const description = declare({ port: 0, probePort: 0, profile: PROFILES["pod"]!, loop, log: { close: () => undefined }, exchange: { loop: loopOf().worker }, host }).describe();
+    const description = declare({ port: 0, probePort: 0, profile: PROFILES["pod"]!, loop, log: { close: () => undefined }, exchange: { loop: loopOf().worker }, hostParts }).describe();
     const names = description.transports.map((transport) => transport.name);
     expect(new Set(names).size).toBe(names.length);
     expect(description.transports.filter((transport) => transport.kind === "worker").map((transport) => transport.name)).toEqual(["passes", EXCHANGE_WORKER]);
@@ -267,7 +275,9 @@ describe("the lifecycle of the service", () => {
       for (const query of ["since=-1", "since=1.5", "since=01", "since=", "since=1&since=2", "since=99999999999999999"]) {
         const bad = await fetch(`http://127.0.0.1:${port}/history?${query}`);
         expect(bad.status, query).toBe(400);
-        expect(((await bad.json()) as { problem: string }).problem, query).toContain("since");
+        const answer = (await bad.json()) as { error: string; code: string };
+        expect(answer.error, query).toContain("since");
+        expect(answer.code, query).toBe("VALIDATION_ERROR");
       }
       expect(asked).toEqual([null, 1_800_000_000_000]);
       // The path / gives the page with the policy of the folder. The routes come first, and a path of no file gets 404.
