@@ -27574,5 +27574,244 @@
       "https://agourahillscity.org/home/showpublisheddocument/29044/638315789152730000",
       "https://www.sce.com/outages-safety/outage-preparedness/outage-types/public-safety-power-shutoff-psps"
     ]
+  },
+  {
+    "id": "nwe-psps-incidents",
+    "name": "NorthWestern Energy: the public PSPS incidents (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services5.arcgis.com/p3LWYok68BRlBoNJ/arcgis/rest/services/NWE_PublicSafety_PowerShutoff_Incidents_Public/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://brighthorizonenergy.com/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The terms page of NorthWestern Energy sends a redirect to the terms of its parent. These terms have no rule on robots. They permit only personal, noncommercial use and forbid a copy on a network computer."
+    },
+    "cost": "free",
+    "delay": "unknown: the read of 2026-11-29 had no incident. The item says that the areas are for public communication during a PSPS.",
+    "history": "no (the layer holds the current incidents)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS incidents of NorthWestern Energy: the area, the phase from Monitoring to Closeout, the estimated start and restoration times, the county and the state.",
+    "origins": [
+      "northwestern-energy"
+    ],
+    "path": [
+      "services5.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The read of 2026-11-29 had no incident, so the round did not see the fields of a real event. No page that the round read names the layer."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The layer gives each phase of a PSPS as JSON with no key. But the terms permit only personal, noncommercial use and forbid a copy on a network computer. A runtime keeps a copy on a server.",
+    "evidence": [
+      "https://services5.arcgis.com/p3LWYok68BRlBoNJ/arcgis/rest/services/NWE_PublicSafety_PowerShutoff_Incidents_Public/FeatureServer/0?f=json",
+      "https://www.northwesternenergy.com/safety/wildfire-safety/public-safety-power-shutoff",
+      "https://brighthorizonenergy.com/terms-of-use"
+    ],
+    "round": 59
+  },
+  {
+    "id": "idaho-power-psps-areas",
+    "name": "Idaho Power: the PSPS impact areas (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services1.arcgis.com/A5HVOoaVqcd8etEM/arcgis/rest/services/IPC_PSPS_Public_View%E2%80%99/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.idahopower.com/terms-and-conditions/",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "The terms forbid robots, data mining and the scraping of the site or its content without the written consent of Idaho Power. The item says that the layer is for display on the site."
+    },
+    "cost": "free",
+    "delay": "The PSPS page says that the map changes during an event.",
+    "history": "no (the layer holds the areas of the current wildfire season)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service area of Idaho Power: the PSPS impact areas of the season, each with the status Inactive, Monitoring or Active, and its customers.",
+    "origins": [
+      "idaho-power"
+    ],
+    "path": [
+      "services1.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The terms of Idaho Power forbid robots and scraping without written consent. The status field of the layer is a good model for the adapter of another utility.",
+    "evidence": [
+      "https://services1.arcgis.com/A5HVOoaVqcd8etEM/arcgis/rest/services/IPC_PSPS_Public_View%E2%80%99/FeatureServer/1?f=json",
+      "https://www.idahopower.com/outages-safety/wildfire-safety/psps-event-information/",
+      "https://www.idahopower.com/terms-and-conditions/"
+    ],
+    "round": 59
+  },
+  {
+    "id": "liberty-psps-zones",
+    "name": "Liberty Utilities (California): the PSPS zones (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services3.arcgis.com/wnSb8n6dAEo4BILT/arcgis/rest/services/Liberty_Utilities_PSPS_Zones_Revised_20260605/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://libertyutilities.com/terms-of-use.html",
+      "automated": "forbidden",
+      "redistribution": "limited",
+      "note": "The terms forbid each robot, spider or other automatic device that accesses, copies or monitors a part of the site. They permit a copy for personal, noncommercial use."
+    },
+    "cost": "free",
+    "delay": "The item says that the status of each zone changes before a PSPS.",
+    "history": "no (the layer holds the zones of 2026)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS zones of Liberty Utilities in the Lake Tahoe area: the circuit, the status, the potential start and end, the customers and the county.",
+    "origins": [
+      "liberty-utilities"
+    ],
+    "path": [
+      "services3.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The terms of Liberty Utilities forbid automatic devices. Its PSPS update page gives PDF maps and does not name the layer.",
+    "evidence": [
+      "https://services3.arcgis.com/wnSb8n6dAEo4BILT/arcgis/rest/services/Liberty_Utilities_PSPS_Zones_Revised_20260605/FeatureServer?f=json",
+      "https://california.libertyutilities.com/south-lake-tahoe/residential/emergencies/electrical/public-safety-power-shutoff-update.html",
+      "https://libertyutilities.com/terms-of-use.html"
+    ],
+    "round": 59
+  },
+  {
+    "id": "sce-psps-powi-view",
+    "name": "SCE: a view of the PSPS monitored and planned outage areas (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services6.arcgis.com/7ldwmV3MFwjrElY8/arcgis/rest/services/SCE_PSPS_Monitor_and__Planned_Outage_Areas_POWI_View/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.sce.com/terms-conditions/website-terms-of-use",
+      "automated": "limited",
+      "redistribution": "unclear",
+      "note": "The terms of sce.com forbid bots only when they degrade the site or put a large load on it. The terms do not name layers on ArcGIS Online."
+    },
+    "cost": "free",
+    "delay": "The read of 2026-11-29 had circuits with the status Monitored for an incident of 2026-11-25, with flags for the 48-hour and 72-hour notices.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service area of SCE: each circuit in a PSPS, with the county, the event name, the status, the notice flags, the start, the end and the restoration time.",
+    "origins": [
+      "sce"
+    ],
+    "path": [
+      "services6.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The item has no description and no licence, and the round did not find the owner of the layer. The layer can change with no notice."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The data fits the class, but no SCE page that the round read names the layer. Find the page that names it before a plan.",
+    "evidence": [
+      "https://services6.arcgis.com/7ldwmV3MFwjrElY8/arcgis/rest/services/SCE_PSPS_Monitor_and__Planned_Outage_Areas_POWI_View/FeatureServer?f=json",
+      "https://www.sce.com/terms-conditions/website-terms-of-use"
+    ],
+    "round": 59
+  },
+  {
+    "id": "cpuc-psps-event-map",
+    "name": "CPUC: the PSPS event map since October 2021 (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services2.arcgis.com/VofPZYDe2pLxSP5G/arcgis/rest/services/Consolidated_PSPS_Map20221231_gdb/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The licence text of the item forbids commercial use of the dashboard and its data. It has no rule on robots."
+    },
+    "cost": "free",
+    "delay": "After the event: the layer comes from the post-event reports and the post-season data of the utilities.",
+    "history": "The read of 2026-11-29 had 78 events from 2021-10-11 to 2026-11-06.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The investor-owned utilities of California: the de-energized area, the dates, the utility and the customers of each PSPS event.",
+    "origins": [
+      "us-electric-utilities"
+    ],
+    "path": [
+      "services2.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The events come after the end of each PSPS, so they are records, not alerts. They can calibrate a future adapter.",
+    "evidence": [
+      "https://services2.arcgis.com/VofPZYDe2pLxSP5G/arcgis/rest/services/Consolidated_PSPS_Map20221231_gdb/FeatureServer?f=json"
+    ],
+    "round": 59
+  },
+  {
+    "id": "portland-general-psps-areas",
+    "name": "Portland General Electric: the PSPS areas (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services6.arcgis.com/eqsXlDArbs19VWhn/arcgis/rest/services/PGE_PSPS_Areas_Public/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The item says that the data is the property of PGE and is for information only. The round did not read the site terms."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS areas of Portland General Electric in the Pacific Northwest, with a name and a status for each area.",
+    "origins": [
+      "portland-general-electric"
+    ],
+    "path": [
+      "services6.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The read of 2026-11-29 had no area, and the round did not read the site terms. Read the terms and see the layer in an event before a plan.",
+    "evidence": [
+      "https://services6.arcgis.com/eqsXlDArbs19VWhn/arcgis/rest/services/PGE_PSPS_Areas_Public/FeatureServer?f=json"
+    ],
+    "round": 59
   }
 ]
