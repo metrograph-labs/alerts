@@ -83,11 +83,13 @@ function headlineOf(halt: Halt, scope: "security" | "market-wide"): string {
   return `Trading halt of ${halt.symbol ?? ""}${name}: ${reason}`;
 }
 
-/** This function gives the report of one valid halt. */
+/**
+ * This function gives the report of one valid halt. A resumption code gives the times of the resumption, and the halt
+ * stays until the trades start again. Thus the report ends at the field `expires`, not at its code.
+ */
 function reportOf(observation: Observation, halt: Halt, scope: "security" | "market-wide"): Report {
   const key = haltKey(halt, scope);
   const kind = KIND_OF_CLASS[scope === "market-wide" ? "marketwide" : classOf(halt.reason)];
-  const resumption = halt.reason.kind === "known" && halt.reason.facts.resumption;
   const ended = halt.tradesResume;
   const code = codeText(halt.reason);
   return {
@@ -102,9 +104,9 @@ function reportOf(observation: Observation, halt: Halt, scope: "security" | "mar
     kind: { code: kind, label: kindLabel(kind) },
     categories: [categoryOf(kind)],
     severity: severityOf(halt.reason),
-    urgency: resumption ? "past" : "immediate",
+    urgency: "immediate",
     certainty: "observed",
-    response: resumption ? ["allclear"] : ["monitor"],
+    response: ["monitor"],
     sent: halt.halted,
     received: observation.fetched,
     effective: halt.halted,
