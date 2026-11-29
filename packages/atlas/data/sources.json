@@ -6402,6 +6402,87 @@
     "round": 10
   },
   {
+    "id": "digitraffic-rail-messages",
+    "name": "Digitraffic rail: the passenger information messages (Fintraffic)",
+    "classes": [
+      "transport.transit.service-alert"
+    ],
+    "url": "https://rata.digitraffic.fi/api/v1/passenger-information/active",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.digitraffic.fi/en/terms-of-service/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "CC BY 4.0 with the credit of Fintraffic. The rail limit of 30 requests per minute per IP is shared with digitraffic-rail."
+    },
+    "cost": "free",
+    "delay": "A read at 2026-11-28 gave messages with a creation time of the evening before and a validity to 2026-11-30.",
+    "history": "no (the endpoint gives the active messages)",
+    "rateLimit": "30 requests per minute per IP, shared with digitraffic-rail.",
+    "calibration": "Each message has an id, a version, a validity window, the train number or the stations, and text in Finnish, Swedish and English.",
+    "coverage": "The passenger messages of the trains and stations of Finland.",
+    "origins": [
+      "fintraffic"
+    ],
+    "path": [
+      "rata.digitraffic.fi"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Many messages tell of a change of the cars of a train, not of a disruption. An adapter must sort the messages."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The adapter of digitraffic-rail counts delays. These messages tell the reason and the stations, as JSON with no key, on the same host and licence.",
+    "evidence": [
+      "https://www.digitraffic.fi/en/railway-traffic/",
+      "https://rata.digitraffic.fi/api/v1/passenger-information/active",
+      "https://www.digitraffic.fi/en/terms-of-service/"
+    ],
+    "round": 58
+  },
+  {
+    "id": "amtrak-service-alerts",
+    "name": "Amtrak: service alerts and notices",
+    "classes": [
+      "transport.transit.service-alert"
+    ],
+    "url": "https://www.amtrak.com/service-alerts-and-notices",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms of the site. robots.txt permits the paths of the alerts."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service changes of the intercity trains of the US.",
+    "origins": [
+      "amtrak"
+    ],
+    "path": [
+      "www.amtrak.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The list is HTML with one page for each alert, and the round found no feed."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page lists each alert as a link to its own page. Read the terms and look for a feed before a plan.",
+    "evidence": [
+      "https://www.amtrak.com/service-alerts-and-notices",
+      "https://www.amtrak.com/robots.txt"
+    ],
+    "round": 58
+  },
+  {
     "id": "digitraffic-road",
     "name": "Digitraffic road (Fintraffic)",
     "classes": [
@@ -8618,6 +8699,87 @@
       "https://www.fdic.gov/bank-failures/download-data.csv"
     ],
     "round": 1
+  },
+  {
+    "id": "floir-company-actions",
+    "name": "Florida OIR: recent company actions (receiverships of insurers)",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://floir.gov/resources-and-reports/recent-company-actions",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms page, and the host has no robots.txt (404). The site is a state regulator."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "yes (the page keeps the actions of past years, for example a receivership of 2022)",
+    "rateLimit": "unknown",
+    "calibration": "Each action names the insurer and the order, for example a consent to receivership, and the date that its policies end.",
+    "coverage": "The receiverships and other orders of the insurers that the Florida regulator supervises.",
+    "origins": [
+      "floir"
+    ],
+    "path": [
+      "floir.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A page with no feed: an adapter must find a new action from a change of the page.",
+      "The round did not find the terms of the site."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The regulator of the largest US market of home insurer failures lists each receivership with the end date of its policies. Find the terms of the site before a plan.",
+    "evidence": [
+      "https://floir.gov/",
+      "https://floir.gov/resources-and-reports/recent-company-actions"
+    ],
+    "round": 58
+  },
+  {
+    "id": "ncigf-insolvencies",
+    "name": "NCIGF: the insolvencies of property and casualty insurers",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.ncigf.org/insolvencies-an-overview",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms of the site."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The guaranty funds of the US states for property and casualty insurers.",
+    "origins": [
+      "ncigf"
+    ],
+    "path": [
+      "www.ncigf.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The public pages tell how the process works. The round found no list of the insolvent insurers outside the member site."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The overview page tells the orders of supervision, rehabilitation and liquidation, but it has no list of insurers. Find a public list first.",
+    "evidence": [
+      "https://www.ncigf.org/",
+      "https://www.ncigf.org/insolvencies-an-overview"
+    ],
+    "round": 58
   },
   {
     "id": "fed-fomc-calendar",

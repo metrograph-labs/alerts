@@ -46,6 +46,7 @@ export {
 export type { CloudProvider, OriginRegion } from "./feed.ts";
 export { AUTH_ERROR_CODES, createRadarFetch, errorsDetail, failureOfRequest, isLive, RADAR_LISTS, RADAR_TIMEOUT_MS, readRecords, RECORD_CONTENT_TYPE } from "./fetch.ts";
 export type { RadarFetchInput, RadarFetchOptions, RadarList, RadarListFacts, Records } from "./fetch.ts";
+export { geonamesOfRegion } from "./regions.ts";
 export { CAUSE_WORDS, CERTAINTY_OF_STATUS, HEADLINE_NAMES, mapAnomaly, mapOutage, RADAR_CREDIT, RADAR_SENDER, SCOPE_WORDS, SEVERITY_OF_ANOMALY, SEVERITY_OF_SCOPE } from "./map.ts";
 
 /** The options of the two sources: the options of a fetch with no list. */

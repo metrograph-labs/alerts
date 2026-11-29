@@ -918,6 +918,12 @@
     "note": "The host of the feed of nasa-firms-api."
   },
   {
+    "id": "floir.gov",
+    "name": "floir.gov",
+    "kind": "host",
+    "note": "The host of the page of floir-company-actions."
+  },
+  {
     "id": "ftp.suse.com",
     "name": "ftp.suse.com",
     "kind": "host",
@@ -1791,7 +1797,7 @@
     "id": "rata.digitraffic.fi",
     "name": "rata.digitraffic.fi",
     "kind": "host",
-    "note": "The host of the rail API of digitraffic-rail."
+    "note": "The host of the rail API of digitraffic-rail and digitraffic-rail-messages."
   },
   {
     "id": "tie.digitraffic.fi",
@@ -1972,6 +1978,12 @@
     "name": "www.amd.com",
     "kind": "host",
     "note": "The host of the feed of amd-product-security."
+  },
+  {
+    "id": "www.amtrak.com",
+    "name": "www.amtrak.com",
+    "kind": "host",
+    "note": "The host of the page of amtrak-service-alerts."
   },
   {
     "id": "www.aphis.usda.gov",
@@ -2470,6 +2482,12 @@
     "name": "www.navcen.uscg.gov",
     "kind": "host",
     "note": "The host of the feed of uscg-navcen."
+  },
+  {
+    "id": "www.ncigf.org",
+    "name": "www.ncigf.org",
+    "kind": "host",
+    "note": "The host of the page of ncigf-insolvencies."
   },
   {
     "id": "www.ncsc.gov.ie",

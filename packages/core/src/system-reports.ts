@@ -10,7 +10,7 @@
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { countOf } from "@mark1russell7/text/english";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, CONTEXT_KINDS, COPY_KIND, COVERAGE_KIND, DRILL_KIND, ESCALATION_KIND, hasKind, HEALTH_KIND, DRIFT_KIND, JOINT_KIND, LIMIT_KIND, LOG_KIND, LOOP_KIND, matchPlaces, PERSON_SUBJECT, PLACE_KIND, QUOTA_KIND, REDUNDANCY_KIND, STORE_KIND, USE_KIND } from "./assess.ts";
+import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, CONTEXT_KINDS, COPY_KIND, COVERAGE_KIND, DRILL_KIND, ESCALATION_KIND, hasKind, HEALTH_KIND, DRIFT_KIND, JOINT_KIND, LIFE_SAFETY_KINDS, LIMIT_KIND, LOG_KIND, LOOP_KIND, matchPlaces, PERSON_SUBJECT, PLACE_KIND, QUOTA_KIND, REDUNDANCY_KIND, STORE_KIND, USE_KIND } from "./assess.ts";
 import { isPrivate } from "./audience.ts";
 import type {
   Area,
@@ -450,6 +450,13 @@ export interface SystemSnapshot {
   readonly sources: readonly SourceDescriptor[];
   readonly health: readonly SourceHealth[];
   readonly coverage: readonly Coverage[];
+  /**
+   * This value tells if the gaps of a place are in groups (AL-241). With `true`, the short coverages of a place that are
+   * not life-safety and have one grade are one line, `coverage/<place>/grade:<severity>`. Thus a new source adds no
+   * line for each of its kinds. A life-safety kind always keeps its own line. With no value, each kind has its own line.
+   * In each mode, a new line continues an open line of the other mode with the same kind, so the change sends no new alert.
+   */
+  readonly coverageGroups?: boolean;
   /** The places and the kinds with a live watch or warning. The function `threats` gives them. */
   readonly threats: readonly Threat[];
   /** The lateness of the sources that carry the reports of other sources. Each `late` entry is a condition. */
@@ -841,11 +848,18 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   for (const entry of snapshot.lateness ?? []) {
     if (entry.state === "late") conditions.set(lateName(entry.expectation), lateCondition(entry, titles));
   }
+  const groups = new Map<string, GroupEntry[]>();
   for (const entry of snapshot.coverage) {
     if (!coverageShort(entry)) continue;
     const threatened = snapshot.threats.some((threat) => threat.place === entry.place && hasKind([entry.kind], threat.kind));
-    conditions.set(coverageName(entry.place, entry.kind), coverageCondition(entry, threatened));
+    if (snapshot.coverageGroups !== true || hasKind(LIFE_SAFETY_KINDS, entry.kind)) {
+      conditions.set(coverageName(entry.place, entry.kind), coverageCondition(entry, threatened));
+      continue;
+    }
+    const name = coverageGroupName(entry.place, gapGrade(entry, threatened).severity);
+    groups.set(name, [...(groups.get(name) ?? []), { ...entry, threatened }]);
   }
+  for (const [name, entries] of groups) conditions.set(name, coverageGroupCondition(entries));
   for (const quota of snapshot.quotas ?? []) {
     for (const stage of quotaStages(quota)) conditions.set(quotaName(quota.channel, stage), quotaCondition(quota, stage));
   }
@@ -951,12 +965,17 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   // A stale moving place is a fact of this copy: only this copy takes the fixes of the phone. A place with no person tells nobody.
   for (const entry of snapshot.stale ?? []) if (entry.persons.length > 0) conditions.set(placeName(snapshot.copy, entry.place), staleCondition(entry, snapshot.copy));
   const names = [...new Set([...Object.keys(lines.open), ...conditions.keys()])].sort(compareCodeUnits);
+  // A new coverage line continues an open coverage line of the other mode with the same kind (AL-241).
+  const moves = coverageMoves(lines, conditions);
+  const moved = new Set(moves.values());
   let count = lines.count;
   const open = new Map(Object.entries(lines.open));
   const reports: Report[] = [];
   const observations: Observation[] = [];
   for (const name of names) {
-    const line = lines.open[name];
+    if (moved.has(name)) continue;
+    const from = moves.get(name);
+    const line = lines.open[from ?? name];
     const condition = conditions.get(name);
     if (condition === undefined && snapshot.quotas === undefined && name.startsWith(QUOTA_LINE)) continue;
     if (condition === undefined && snapshot.balances === undefined && name.startsWith(BALANCE_LINE)) continue;
@@ -983,13 +1002,14 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     const draft = condition === undefined ? (line === undefined ? undefined : cancelOf(line)) : condition;
     if (draft === undefined) continue;
     const facts = canonicalJson(draft.facts, { form: "json" });
-    if (line !== undefined && condition !== undefined && line.facts === facts) continue;
+    if (from === undefined && line !== undefined && condition !== undefined && line.facts === facts) continue;
     const op: Operation = condition === undefined ? "cancel" : line === undefined ? "alert" : "update";
     count += 1;
     const key = `${name}#${count}`;
     const observation = observationOf(name, op, draft.facts, at);
     observations.push(observation);
     reports.push(reportOf(draft, { key, op, references: line === undefined ? [] : [line.key], at, observation: observation.id }));
+    if (from !== undefined) open.delete(from);
     if (op === "cancel") open.delete(name);
     else open.set(name, { key, facts, kind: draft.kind, areas: draft.areas, about: draft.about, ...(draft.addresses === undefined ? {} : { addresses: draft.addresses }) });
   }
@@ -1017,6 +1037,9 @@ export function addSystemReports(lines: SystemLines, reports: readonly Report[],
     if (mark < 0 || body === undefined) throw new Error(`The system report ${report.key} has no observation ${report.observation}.`);
     const { facts } = JSON.parse(body) as { readonly facts: Condition["facts"] };
     count = Math.max(count, Number(report.key.slice(mark + 1)));
+    // An update under a new name moves its line (AL-241): the old name ends with no cancel.
+    const before = report.op === "update" && open.get(name)?.key !== report.references[0] ? [...open].find(([, line]) => line.key === report.references[0])?.[0] : undefined;
+    if (before !== undefined) open.delete(before);
     if (report.op === "cancel") open.delete(name);
     else open.set(name, { key: report.key, facts: canonicalJson(facts, { form: "json" }), kind: report.kind, areas: report.areas, about: report.about, ...(report.addresses === undefined ? {} : { addresses: report.addresses }) });
   }
@@ -1173,6 +1196,46 @@ function boundName(bound: StoreBound): string {
 
 function coverageName(place: PlaceId, kind: string): string {
   return `coverage/${encodeURIComponent(place)}/${encodeURIComponent(kind)}`;
+}
+
+/** The name of the group line of the gaps of one place and one grade (AL-241). An encoded kind has no colon, so no kind line has this name. */
+function coverageGroupName(place: PlaceId, severity: Severity): string {
+  return `coverage/${encodeURIComponent(place)}/grade:${severity}`;
+}
+
+/** A short coverage in a group, with the threat of its kind at its place. */
+type GroupEntry = Coverage & { readonly threatened: boolean };
+
+/** This function gives the kinds of the facts of a coverage line, as canonical JSON: one kind, or the kinds of a group. */
+function factsKinds(text: string): readonly string[] {
+  const facts = JSON.parse(text) as { readonly kind?: unknown; readonly kinds?: readonly { readonly kind?: unknown }[] };
+  if (typeof facts.kind === "string") return [facts.kind];
+  return (facts.kinds ?? []).flatMap((entry) => (typeof entry.kind === "string" ? [entry.kind] : []));
+}
+
+/**
+ * This function gives the moves of the coverage lines (AL-241), as the new name and the old name. A coverage condition
+ * with no open line can continue an old line: an open coverage line of the same place with no condition. The two lines
+ * must have a kind in common. The first such line in the order of the names continues, and each old line continues at
+ * most one new line. Thus a change between kind lines and group lines gives updates of the same incidents. The other old
+ * lines end with a cancel, and the runtime sends no message for an end.
+ */
+function coverageMoves(lines: SystemLines, conditions: ReadonlyMap<string, Condition>): Map<string, string> {
+  const moves = new Map<string, string>();
+  const used = new Set<string>();
+  const free = Object.keys(lines.open)
+    .filter((name) => name.startsWith("coverage/") && !conditions.has(name))
+    .sort(compareCodeUnits);
+  for (const [name, condition] of [...conditions].sort(([a], [b]) => compareCodeUnits(a, b))) {
+    if (!name.startsWith("coverage/") || lines.open[name] !== undefined) continue;
+    const place = name.slice(0, name.indexOf("/", "coverage/".length) + 1);
+    const kinds = new Set(factsKinds(canonicalJson(condition.facts, { form: "json" })));
+    const from = free.find((old) => !used.has(old) && old.startsWith(place) && factsKinds(lines.open[old]!.facts).some((kind) => kinds.has(kind)));
+    if (from === undefined) continue;
+    moves.set(name, from);
+    used.add(from);
+  }
+  return moves;
 }
 
 // The start of the name of each line of an exhausted escalation. The copy is not in the name: one copy reports it.
@@ -1623,6 +1686,45 @@ function coverageCondition(entry: Coverage, threatened: boolean): Condition {
       proven: [String(entry.proven)],
       faults: entry.faults,
       sources: entry.sources,
+    },
+  };
+}
+
+/**
+ * This function gives the condition of a group of gaps of one place and one grade (AL-241). A group of one kind gives
+ * the condition of its kind. A larger group has the code `system.coverage`, with the kinds in its facts. Thus a new kind in
+ * the group is an update of the same incident.
+ */
+function coverageGroupCondition(entries: readonly GroupEntry[]): Condition {
+  const sorted = [...entries].sort((a, b) => compareCodeUnits(a.kind, b.kind));
+  const first = sorted[0]!;
+  if (sorted.length === 1) return coverageCondition(first, first.threatened);
+  const grade = gapGrade(first, first.threatened);
+  const none = sorted.filter((entry) => entry.independent === 0);
+  const lines = [
+    ...(none.length === 0 ? [] : [`No source that is up covers ${none.map((entry) => entry.kind).join(", ")} at this place.`]),
+    ...sorted.filter((entry) => entry.independent > 0).map((entry) => `A fault of ${entry.faults.join(", ")} stops each source that covers ${entry.kind} at this place.`),
+    ...(sorted.every((entry) => entry.proven) ? [] : ["The search did not prove each count, so a true count can be smaller."]),
+  ];
+  const union = (pick: (entry: GroupEntry) => readonly string[]): string[] => [...new Set(sorted.flatMap(pick))].sort(compareCodeUnits);
+  return {
+    facts: {
+      place: first.place,
+      ...grade,
+      kinds: sorted.map((entry) => ({ kind: entry.kind, independent: entry.independent, required: entry.required, proven: entry.proven, faults: entry.faults })),
+    },
+    kind: { code: COVERAGE_KIND, label: `Coverage of ${countOf(sorted.length, "kind")}` },
+    ...grade,
+    response: none.length === sorted.length ? ["monitor"] : ["assess"],
+    areas: [{ type: "place", place: first.place }],
+    about: [],
+    headline: `Coverage of ${countOf(sorted.length, "kind")}: fewer independent sources than the policy needs.`,
+    description: lines.join(" "),
+    ...(none.length === 0 ? {} : { instruction: "Use another source of warnings, for example a weather radio." }),
+    parameters: {
+      kinds: sorted.map((entry) => entry.kind),
+      faults: union((entry) => entry.faults),
+      sources: union((entry) => entry.sources),
     },
   };
 }

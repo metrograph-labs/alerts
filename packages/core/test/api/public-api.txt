@@ -4745,6 +4745,7 @@ export interface SystemSnapshot {
   readonly sources: readonly SourceDescriptor[];
   readonly health: readonly SourceHealth[];
   readonly coverage: readonly Coverage[];
+  readonly coverageGroups?: boolean;
   readonly threats: readonly Threat[];
   readonly lateness?: readonly Lateness[];
   readonly quotas?: readonly ChannelQuota[];
