@@ -1933,6 +1933,23 @@
     "round": 1
   },
   {
+    "id": "market.insurer.insolvency",
+    "subjectKinds": [
+      "entity",
+      "place"
+    ],
+    "examples": [
+      "A state regulator takes an insurer into receivership, and its home policies end 30 days later",
+      "A court orders the liquidation of an insurer, and a guaranty fund pays its claims"
+    ],
+    "references": [
+      "UNDRR-ISC HIPs 2025: SO0401 Financial Shock",
+      "CISA sectors: Financial Services"
+    ],
+    "gap": "No plan source. Round 58: the Florida page has no feed and no terms that the round found. The NAIC page gave 403, and the NCIGF overview has no list.",
+    "round": 58
+  },
+  {
     "id": "market.investor.alert",
     "subjectKinds": [
       "entity",

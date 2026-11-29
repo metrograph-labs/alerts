@@ -96,6 +96,12 @@
     "note": "The record of amd-product-security names this issuer."
   },
   {
+    "id": "amtrak",
+    "name": "Amtrak (the National Railroad Passenger Corporation)",
+    "issues": null,
+    "note": "The records of amtrak-service-alerts name this operator."
+  },
+  {
     "id": "apache-software-foundation",
     "name": "The Apache Software Foundation",
     "issues": null,
@@ -738,6 +744,12 @@
     "note": "The records of first-epss-api name this issuer."
   },
   {
+    "id": "floir",
+    "name": "Florida Office of Insurance Regulation",
+    "issues": null,
+    "note": "The records of floir-company-actions name this regulator."
+  },
+  {
     "id": "fmi",
     "name": "FMI (the Finnish Meteorological Institute)",
     "issues": null,
@@ -1204,6 +1216,12 @@
     "name": "Nasdaq",
     "issues": null,
     "note": "The records of nasdaq-halts-rss, nasdaq-system-status name this issuer."
+  },
+  {
+    "id": "ncigf",
+    "name": "NCIGF (the National Conference of Insurance Guaranty Funds)",
+    "issues": null,
+    "note": "The records of ncigf-insolvencies name this body."
   },
   {
     "id": "ncsc-fi",
@@ -2261,7 +2279,7 @@
     "id": "fintraffic",
     "name": "Fintraffic, the operator of the Digitraffic services of Finland",
     "issues": null,
-    "note": "The records of digitraffic-road, digitraffic-rail and digitraffic-marine name this body."
+    "note": "The records of digitraffic-road, digitraffic-rail, digitraffic-rail-messages and digitraffic-marine name this body."
   },
   {
     "id": "fraunhofer-ise",

@@ -384,6 +384,56 @@ describe("the coverage reports", () => {
   });
 });
 
+describe("the groups of the coverage gaps (AL-241)", () => {
+  // Kinds that are not life-safety, as the kinds of a new source: each one has no source that is up.
+  const KINDS = ["cyber.advisory", "market.halt.security", "met.winter", "met.wind"];
+  const gaps = (kinds: readonly string[]): Coverage[] => [gap(), ...kinds.map((kind) => gap({ kind, required: 1 }))];
+  const live = (reports: readonly Report[], at: number) => incidents(normalize({ reports }), at).filter((incident) => incident.live);
+
+  it("gives one line for the gaps of one grade at a place, and a line for each life-safety kind", () => {
+    const step = systemReports(NO_SYSTEM_LINES, snapshot({ coverage: gaps(KINDS), coverageGroups: true }), 100);
+    expect(Object.keys(step.lines.open)).toEqual([`coverage/${encodeURIComponent(KANSAS.id)}/grade:severe`, `coverage/${encodeURIComponent(KANSAS.id)}/${TORNADO}`]);
+    expect(step.reports.map((report) => report.kind.code).sort()).toEqual(["system.coverage", `system.coverage.${TORNADO}`]);
+    const group = step.reports.find((report) => report.kind.code === "system.coverage")!;
+    expect(group.headline).toBe("Coverage of 4 kinds: fewer independent sources than the policy needs.");
+    expect(group.description).toBe(`No source that is up covers ${[...KINDS].sort().join(", ")} at this place.`);
+    // The life-safety kind stays urgent, and the group gets the notice of a gap that is not life-safety.
+    expect(levels(step.reports, NEIGHBOR)).toEqual(["urgent", "notice"]);
+    expect(addSystemReports(NO_SYSTEM_LINES, step.reports, step.observations)).toEqual(step.lines);
+  });
+
+  it("adds no line and no alert for each new kind with a gap: the probe of the cost of a new source", () => {
+    let lines = systemReports(NO_SYSTEM_LINES, snapshot({ coverage: gaps(KINDS.slice(0, 1)), coverageGroups: true }), 100).lines;
+    for (let count = 2; count <= KINDS.length; count += 1) {
+      const step = systemReports(lines, snapshot({ coverage: gaps(KINDS.slice(0, count)), coverageGroups: true }), 100 + count);
+      expect(step.reports.map((report) => report.op)).toEqual(["update"]);
+      expect(Object.keys(step.lines.open)).toHaveLength(2);
+      lines = step.lines;
+    }
+  });
+
+  it("changes from kind lines to a group line with no new alert, and the group continues an incident", () => {
+    const before = systemReports(NO_SYSTEM_LINES, snapshot({ coverage: gaps(KINDS) }), 100);
+    expect(Object.keys(before.lines.open)).toHaveLength(KINDS.length + 1);
+    const after = systemReports(before.lines, snapshot({ coverage: gaps(KINDS), coverageGroups: true }), 200);
+    expect(after.reports.map((report) => report.op).sort()).toEqual(["cancel", "cancel", "cancel", "update"]);
+    const all = [...before.reports, ...after.reports];
+    const anchors = new Set(live(before.reports, 150).map((incident) => incident.anchor));
+    const now = live(all, 250);
+    expect(now).toHaveLength(2);
+    for (const incident of now) expect(anchors.has(incident.anchor)).toBe(true);
+    expect(addSystemReports(before.lines, after.reports, after.observations)).toEqual(after.lines);
+  });
+
+  it("changes back from a group line to kind lines with one new alert for each other kind: the cost of a rollback", () => {
+    const grouped = systemReports(NO_SYSTEM_LINES, snapshot({ coverage: gaps(KINDS), coverageGroups: true }), 100);
+    const back = systemReports(grouped.lines, snapshot({ coverage: gaps(KINDS) }), 200);
+    expect(back.reports.map((report) => report.op).sort()).toEqual(["alert", "alert", "alert", "update"]);
+    expect(live([...grouped.reports, ...back.reports], 250)).toHaveLength(KINDS.length + 1);
+    expect(addSystemReports(grouped.lines, back.reports, back.observations)).toEqual(back.lines);
+  });
+});
+
 describe("the quota reports", () => {
   // Midnight in America/Chicago on 1 December: the end of the window.
   const WINDOW = Date.UTC(2026, 11, 1, 6);
@@ -1991,8 +2041,11 @@ describe("the properties of the fold", () => {
     for (let step = 0; step < 120; step += 1) {
       const health = sources.filter(() => r.chance(0.8)).map((source) => ({ source: source.id, state: r.pick(states), since: step, reason: "" }));
       const coverage = [KANSAS, TEXAS].flatMap((place) =>
-        [TORNADO, "met.winter"].filter(() => r.chance(0.5)).map((kind) => gap({ place: place.id, kind, independent: r.int(0, 2), proven: r.chance(0.9) })),
+        [TORNADO, "met.winter", "met.wind"].filter(() => r.chance(0.5)).map((kind) => gap({ place: place.id, kind, independent: r.int(0, 2), proven: r.chance(0.9) })),
       );
+      // The mode of the gaps changes at random, as at a deploy and a rollback (AL-241).
+      const grouped = r.chance(0.5);
+      const threatList = r.chance(0.3) ? [{ place: KANSAS.id, kind: TORNADO }] : [];
       const late: Lateness[] = r.chance(0.3)
         ? [{ expectation: "a-to-b", from: "a" as SourceId, to: "b" as SourceId, state: "late", limit: { delay: 60_000, misses: 1 }, missed: [`report:${r.int(0, 3)}` as ReportId], since: step }]
         : [];
@@ -2002,7 +2055,7 @@ describe("the properties of the fold", () => {
         : [{ channel: "pushover" as ChannelId, limit: 100, reserve: 10, used: r.int(70, 100), resetAt: 5_000_000, ...(r.chance(0.1) ? { blockedUntil: 5_000_000 } : {}) }];
       // A random floor of the clear time, with no intervals. The line of a source that is up stays open while the source is up for less than the floor.
       const floor = r.pick([0, 20_000, 60_000, 200_000]);
-      const input = snapshot({ sources, health, coverage, lateness: late, threats: r.chance(0.3) ? [{ place: KANSAS.id, kind: TORNADO }] : [], ...(quotas === undefined ? {} : { quotas }), sourceClear: { floor, fetches: 0 } });
+      const input = snapshot({ sources, health, coverage, lateness: late, threats: threatList, coverageGroups: grouped, ...(quotas === undefined ? {} : { quotas }), sourceClear: { floor, fetches: 0 } });
       const before = lines;
       const result = systemReports(lines, input, step * 1_000);
       const label = `seed ${seed} step ${step}`;
@@ -2012,12 +2065,18 @@ describe("the properties of the fold", () => {
       // Each update and cancel references the last key of its line, and an alert starts a line.
       for (const report of result.reports) {
         const name = report.key.slice(0, report.key.lastIndexOf("#"));
-        expect(report.references, label).toEqual(report.op === "alert" ? [] : [before.open[name]!.key]);
+        // A coverage line that moves to a new name references the last key of its old line.
+        const moved = report.op === "update" && before.open[name] === undefined;
+        expect(report.references, label).toEqual(report.op === "alert" ? [] : moved ? [expect.any(String)] : [before.open[name]!.key]);
+        if (moved) expect(Object.values(before.open).map((line) => line.key), label).toContain(report.references[0]);
       }
       // The open lines are the conditions of the snapshot.
       const held = (entry: (typeof health)[number]): boolean => before.open[`health/${entry.source}`] !== undefined && step * 1_000 - entry.since < floor;
       const down = health.filter((entry) => ["failing", "silent", "changed"].includes(entry.state) || held(entry)).length + late.length;
-      const short = coverage.filter((entry) => !entry.proven || entry.independent < entry.required).length;
+      const shortList = coverage.filter((entry) => !entry.proven || entry.independent < entry.required);
+      const own = shortList.filter((entry) => !grouped || entry.kind === TORNADO).length;
+      const threatenedAt = (entry: Coverage) => threatList.some((threat) => threat.place === entry.place && threat.kind === entry.kind);
+      const short = own + new Set(shortList.filter((entry) => grouped && entry.kind !== TORNADO).map((entry) => `${entry.place} ${gapGrade(entry, threatenedAt(entry)).severity}`)).size;
       const staged = quotas === undefined ? Object.keys(before.open).filter((name) => name.startsWith("quota/")).length : quotas.flatMap(quotaStages).length;
       expect(Object.keys(result.lines.open), label).toHaveLength(down + short + staged);
       // The same snapshot again gives no report.

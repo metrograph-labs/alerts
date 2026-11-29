@@ -83,7 +83,7 @@ import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
-import { startBlockWatch, type BlockWatch } from "./block-watch.ts";
+import { monoNow, startBlockWatch, type BlockWatch } from "./block-watch.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
@@ -100,7 +100,7 @@ import { openStartSnapshots, START_SNAPSHOTS_FOLDER, startReadText } from "./sta
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { outputOf, timedLogger } from "./output.ts";
-import { runtimeVersion, startTelemetry } from "./telemetry.ts";
+import { loadOtelEnv, OTEL_ENV_FILE, runtimeExport, runtimeVersion, startTelemetry } from "./telemetry.ts";
 
 // Each line of the runtime starts with the time of the wall clock: the log file of the runtime has no other time (AL-120).
 const out = outputOf(timedLogger());
@@ -190,8 +190,11 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   for (const note of loaded.notes) out.error(note);
   // The settings of this copy of the system, from the files of the start.
   const copy = loaded.copy;
-  // The context of the traces, with the resource of this copy (AL-82). No span leaves the process. The service stops it.
-  const telemetry = startTelemetry({ version: await runtimeVersion(), copy: copy.id });
+  // The context of the traces, with the resource of this copy (AL-82). The service stops it. The spans leave the process only
+  // when the environment or the file otel.env of the private files names an endpoint (telemetry.ts).
+  const otelEnv = await loadOtelEnv(home);
+  if (otelEnv.ignored.length > 0) out.error(`The file ${OTEL_ENV_FILE} has variables with no OTEL_ prefix. The runtime does not set them: ${otelEnv.ignored.join(", ")}.`);
+  const telemetry = startTelemetry({ version: await runtimeVersion(), copy: copy.id, ...(await runtimeExport()) });
   const peers = copy.peers ?? [];
   if (peers.length > 0) out.log(`This runtime is the copy ${copy.id} with rank ${String(copy.rank)}. The other copies: ${peers.map((peer) => peer.id).join(", ")}.`);
   const keys = loaded.keys;
@@ -347,7 +350,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       mono: () => performance.now(),
       wall: () => wall.now(),
       onBlock: (block) => {
-        out.error(blockLine(block));
+        // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
+        out.error(blockLine(block, blockWatch?.phaseOf(monoNow() - (wall.now() - block.at))));
         instance.loop.wake();
       },
     });

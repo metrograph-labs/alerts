@@ -10,8 +10,9 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Address, AssessPolicy, ChannelDescriptor, ChannelId, ContactServices, Duration, EscalationPolicy, Instant, InterestGraph, Level, NodeKey, PersonId, PersonWatch, PlaceId, Position, RegionCode, Near, SourceDescriptor, SourceId, WatchedPlace } from "./contracts.ts";
 import { assess, CHANNEL_KIND, DEFAULT_ASSESS_POLICY, DRILL_KIND, matchPlaces, matchSubjects, reachedAssessment } from "./assess.ts";
 import type { ChannelDownConfig } from "./channel-down.ts";
-import { policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
+import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
+import { checkInProblems, type CheckInConfig } from "./checkin.ts";
 import { composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
 import { optInFields, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
@@ -357,6 +358,11 @@ export interface AlertConfig {
    * list, and a STOP reply removes the number. The list holds phone numbers: keep it out of each public text.
    */
   readonly optIn?: readonly OptInConfig[];
+  /**
+   * The check-ins of the people (AL-68). Without them, the instance has no check-in. A check-in without `live: true`
+   * is dry: the runtime sends nothing for it. The contacts of a check-in are private: keep them out of each public text.
+   */
+  readonly checkIns?: readonly CheckInConfig[];
   /**
    * The policy of a down channel (AL-65): the run of failed calls that opens its line. Without it, 3 failed calls in at
    * least 60 s open a line (`DEFAULT_CHANNEL_DOWN`).
@@ -710,6 +716,8 @@ export interface LoadedConfig {
   readonly problems: readonly string[];
   /** The opt-in list of the texts, with the value of each number. */
   readonly optIn: readonly OptInRecord[];
+  /** The address of each contact of each check-in, with the value of each secret: check-in id, then contact id. Absent with no check-in. */
+  readonly checkIns?: ReadonlyMap<string, ReadonlyMap<string, Address>>;
 }
 
 /**
@@ -730,6 +738,7 @@ export interface LoadedConfig {
  * - a drill of a person who does not watch `DRILL_SUBJECT`
  * - a run or a failure of a drill that sends nothing to its person: no policy of its level, or no step after the rules
  * - each problem of `drillProblems` for each drill
+ * - two check-ins with one id, each problem of `checkInProblems`, and a contact address of a check-in that its channel refuses
  * - each problem of `recipientProblems` for each person.
  *
  * With `services`, the layer `delivery` of each person also takes the services of each contact of the person
@@ -883,13 +892,38 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
     }
     problems.push(...drillProblems(drill, channels, recipient?.watch.quiet));
   }
+  const checkIns = new Map<string, Map<string, Address>>();
+  for (const checkIn of config.checkIns ?? []) {
+    if (checkIns.has(checkIn.id)) problems.push(`Two check-ins have the id ${checkIn.id}.`);
+    const recipient = recipientOf.get(checkIn.person);
+    const personChannels = new Set<string>(addresses.get(checkIn.person)?.keys() ?? []);
+    problems.push(...checkInProblems(checkIn, { channels, policies: recipient?.policies, personChannels }));
+    const resolved = new Map<string, Address>();
+    for (const contact of checkIn.contacts) {
+      const { address, missing } = resolveAddress(contact, secret);
+      for (const { field, name } of missing) problems.push(`The field ${field} of the contact ${contact.id} of the check-in ${checkIn.id} names the secret ${name}, and the secret store has no value for it.`);
+      const channel = channels.find((known) => known.id === contact.channel);
+      if (channel !== undefined && missing.length === 0) {
+        for (const problem of addressProblems(address, channel)) problems.push(`The contact ${contact.id} of the check-in ${checkIn.id}: ${problem}`);
+        for (const field of optInFields(channel)) {
+          const value = address[field.name];
+          if (value !== undefined && !listed.has(value)) problems.push(`The field ${field.name} of the contact ${contact.id} of the check-in ${checkIn.id} is not on the opt-in list. The channel sends nothing to it.`);
+        }
+      }
+      resolved.set(contact.id, address);
+    }
+    for (const secretRef of [checkIn.code, checkIn.duress?.code]) {
+      if (secretRef !== undefined && (secret(secretRef.secret) ?? "") === "") problems.push(`The check-in ${checkIn.id} names the secret ${secretRef.secret} for a code, and the secret store has no value for it.`);
+    }
+    checkIns.set(checkIn.id, resolved);
+  }
   // The report of a down channel goes on each other channel of the person, because the down channel does not carry it.
   const ruled = recipients.map((recipient) => {
     const own = [...(addresses.get(recipient.watch.person)?.keys() ?? [])].sort(compareCodeUnits) as ChannelId[];
     const rules = [...(rulesOf.get(recipient.watch.person) ?? []), ...channelDownRules(own)];
     return rules.length === 0 ? recipient : { ...recipient, channelRules: [...(recipient.channelRules ?? []), ...rules] };
   });
-  return { recipients: ruled, problems, optIn };
+  return { recipients: ruled, problems, optIn, ...(config.checkIns === undefined ? {} : { checkIns }) };
 }
 
 /**
@@ -1032,7 +1066,7 @@ export function contactChannels(
 }
 
 // The address of a contact with the value of each secret, and each field whose secret the store does not have.
-function resolveAddress(contact: ContactConfig, secret: SecretLookup): { readonly address: Address; readonly missing: readonly { readonly field: string; readonly name: string }[] } {
+function resolveAddress(contact: Pick<ContactConfig, "address">, secret: SecretLookup): { readonly address: Address; readonly missing: readonly { readonly field: string; readonly name: string }[] } {
   const fields: [string, string][] = [];
   const missing: { field: string; name: string }[] = [];
   for (const [field, value] of Object.entries(contact.address)) {

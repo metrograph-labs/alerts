@@ -25,7 +25,7 @@ import type {
 } from "./contracts.ts";
 import { ASSESSED_LEVELS } from "./contracts.ts";
 import { assessmentSchema, scorePriorsSchema, shadowScoreSchema } from "./schemas.ts";
-import { expectedOf, PRIORS_FORMAT, shadowDifferences, shadowScore } from "./score.ts";
+import { expectedOf, longestPrefixOf, PRIORS_FORMAT, shadowDifferences, shadowScore } from "./score.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 
@@ -449,5 +449,20 @@ describe("the longest prefix of a kind (AL-136)", () => {
       expect(score).toMatchObject({ read: true, basis: "event", deaths: { from: { key: deaths } }, injuries: { from: { key: injuries } } });
       if (verified !== undefined) expect(score).toMatchObject({ probability: { from: { table: "kinds", key: verified } } });
     }
+  });
+});
+
+describe("longestPrefixOf", () => {
+  const kinds: Readonly<Record<string, { readonly share?: number; readonly deaths?: number }>> = { "met.tropical": { share: 0.1 }, "met.tropical.hurricane": { deaths: 2 }, met: { share: 0.01 } };
+  const share = (prior: { readonly share?: number }): number | undefined => prior.share;
+
+  it("gives the field of the longest prefix of the kind that has the field, and its key", () => {
+    expect(longestPrefixOf(kinds, "met.tropical.hurricane", share)).toEqual({ value: 0.1, key: "met.tropical" });
+    expect(longestPrefixOf(kinds, "met.flood", share)).toEqual({ value: 0.01, key: "met" });
+  });
+
+  it("ends a prefix only at a dot, and gives undefined when no prefix has the field", () => {
+    expect(longestPrefixOf(kinds, "met.tropicalx", share)).toEqual({ value: 0.01, key: "met" });
+    expect(longestPrefixOf(kinds, "geo.quake", share)).toBeUndefined();
   });
 });
