@@ -80,7 +80,7 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
@@ -599,6 +599,11 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
  * start does, with no log and no store. The mode key and the hold of a sync (AL-179) use it.
  */
 function contextKeyOf(home: string, checked: CheckedStart): string {
+  return instanceContextKey(keyOptions(home, checked), realClock, wallClock());
+}
+
+// The options of the sources of a start, with no log and no store, for the key of its fold.
+function keyOptions(home: string, checked: CheckedStart): Parameters<typeof instanceContextKey>[0] {
   const config = checked.parsed;
   const tellConfig = config.config.tell;
   const tell = tellConfig === undefined ? undefined : createTellIntake({ config: tellConfig, recipients: config.recipients, now: () => wallClock().now() });
@@ -613,7 +618,7 @@ function contextKeyOf(home: string, checked: CheckedStart): string {
     ...(tell === undefined ? {} : { tell }),
     ...(report === undefined ? {} : { report }),
   };
-  return instanceContextKey(options, realClock, wallClock());
+  return options;
 }
 
 /**
@@ -627,10 +632,14 @@ async function keyMode(): Promise<void> {
   const checkOf: CheckOf = name === "daemon" ? daemonCheck : instanceCheck;
   const files = privateFiles(home, configPath(process.env, process.cwd()));
   const none = { write: () => Promise.resolve(), remove: () => Promise.resolve() };
-  const keyOf = async (pick: StartUse): Promise<string> => contextKeyOf(home, await startConfig(files, checkOf, none, pick));
+  const keyOf = async (pick: StartUse) => {
+    const options = keyOptions(home, await startConfig(files, checkOf, none, pick));
+    return { key: instanceContextKey(options, realClock, wallClock()), parts: instanceContextKeyParts(options, realClock, wallClock()) };
+  };
   const good = existsSync(join(home, GOOD_FILE)) ? await keyOf("good") : null;
-  // One line of JSON on the standard output. The stage reads the last line.
-  process.stdout.write(`${JSON.stringify({ files: await keyOf("files"), good })}\n`);
+  const own = await keyOf("files");
+  // One line of JSON on the standard output. The stage reads the last line. The parts name each change of a key (AL-244).
+  process.stdout.write(`${JSON.stringify({ files: own.key, good: good?.key ?? null, parts: { files: own.parts, good: good?.parts ?? null } })}\n`);
 }
 
 const MODES = ["supervise", "load", "fold", "key"];

@@ -8,7 +8,7 @@ import { entryIndex } from "./entries.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { importOf, sharedItem } from "./exchange.ts";
 import type { FoldSnapshot } from "@mark1russell7/sqlite";
-import { contextKey, FOLD_VERSION, openStartSnapshot, openStartSnapshots, readSnapshot, snapshotFileName, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, startReadText, type StartSnapshot } from "./start-snapshot.ts";
+import { contextKey, contextKeyParts, FOLD_VERSION, openStartSnapshot, openStartSnapshots, readSnapshot, snapshotFileName, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, startReadText, type StartSnapshot } from "./start-snapshot.ts";
 import { EMPTY_RUNTIME, fold, rebuild, type FoldContext, type RuntimeState } from "./state.ts";
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
@@ -540,5 +540,30 @@ describe("the context key of a fold (AL-169)", () => {
     const linked = { ...base, link: { window: HOUR } as never };
     expect(contextKey(linked)).not.toBe(contextKey(base));
     expect(snapshotKey(linked, log).key).not.toBe(snapshotKey(base, log).key);
+  });
+
+  it("gives a part for each source and each expectation, and a changed part for each change of the key (AL-244)", () => {
+    const source = (id: string, interval = 60_000) => ({ id, interval, slowAfter: 10_000 }) as never;
+    const expectation = { id: "copy-of-a", from: "a", to: "b" } as never;
+    const base = { sources: [source("a"), source("b")], retention: {}, expectations: [expectation] };
+    const parts = contextKeyParts(base);
+    expect(Object.keys(parts).sort()).toEqual(["expectation copy-of-a", "expectation order", "health", "link", "retention", "source a", "source b", "source order", "version"]);
+    expect(parts["version"]).toBe(String(FOLD_VERSION));
+    // Each change of the context key changes one part or more.
+    const changes = [
+      { ...base, sources: [source("a"), source("b", 30_000)] },
+      { ...base, sources: [source("b"), source("a")] },
+      { ...base, retention: { quiet: 2 * HOUR } },
+      { ...base, link: { window: HOUR } as never },
+      { ...base, expectations: [] },
+    ];
+    for (const changed of changes) {
+      expect(contextKey(changed)).not.toBe(contextKey(base));
+      expect(contextKeyParts(changed)).not.toEqual(parts);
+    }
+    // A change of a field that the fold does not read keeps the key and the parts.
+    const kinds = { ...base, sources: [{ ...(source("a") as object), kinds: ["x"] } as never, source("b")] };
+    expect(contextKey(kinds)).toBe(contextKey(base));
+    expect(contextKeyParts(kinds)).toEqual(parts);
   });
 });
