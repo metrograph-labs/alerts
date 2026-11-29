@@ -61,6 +61,16 @@ describe("the wire form of the map (AL-214)", () => {
     }
   });
 
+  it("gives the same wire form at a second pack of the same shape objects, and of equal copies (AL-225)", () => {
+    for (const seed of SEEDS) {
+      const payload = seeded(seed);
+      const first = packMap(payload);
+      expect(packMap(payload), `seed ${String(seed)}`).toEqual(first);
+      // A copy has new shape objects with the same values. The table and the positions stay the same.
+      expect(packMap(structuredClone(payload)), `seed ${String(seed)}`).toEqual(first);
+    }
+  });
+
   it("gives one object to each user of a shape after the unpack", () => {
     const payload = payloadOf([incident("a", [{ type: "code", ...ZONES[2]! }]), incident("b", [{ type: "code", ...ZONES[2]! }])]);
     const read = unpackMap(JSON.parse(JSON.stringify(packMap(payload))));
