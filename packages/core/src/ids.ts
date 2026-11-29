@@ -9,6 +9,7 @@
  * of content hashes. It is pure JavaScript, so the ids are synchronous in Node and in browsers.
  */
 import { canonicalHash } from "@mark1russell7/rigor-generators";
+import { searchKey } from "@mark1russell7/text/search";
 import type { CorrelationKey, Instant, Level, ObservationId, PersonId, ReportId, SourceId } from "./contracts.ts";
 
 /** The version of the id scheme. A change of the input of an id function raises it. */
@@ -110,6 +111,18 @@ export function capMessageKey(input: CapMessageKeyInput): CorrelationKey | undef
   if (sender === "" || identifier === "") return undefined;
   const fields = ["cap-message", sender, identifier, input.sent];
   return { system: CAP_MESSAGE_SYSTEM, id: digest(input.part === undefined ? fields : [...fields, input.part]) };
+}
+
+/**
+ * This function gives the folded form of a name, for the id of a correlation key. Two sources that write one name in
+ * two forms give one folded form, for example `Contoso, Inc.` and `CONTOSO INC`.
+ *
+ * - It applies `searchKey` of `@mark1russell7/text`: NFKC and the full lower case. Thus `ß` and `SS` agree.
+ * - It puts one space for each run of characters that are not letters or digits, and it removes the spaces at the ends.
+ * - A name with no letter and no digit gives an empty text. The caller then gives no key.
+ */
+export function foldName(text: string): string {
+  return searchKey(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 /**

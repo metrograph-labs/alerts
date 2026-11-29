@@ -99,6 +99,7 @@ export function isPageBase(url: string): boolean {
   return parsed.protocol === "https:" && parsed.username === "" && parsed.password === "" && parsed.port === "" && parsed.origin === url;
 }
 
+// copy until @mark1russell7/net-address (AL-240)
 /** This function tells if a text is a domain name in lower case, with two or more labels, for example `github.com`. */
 export function isDomain(text: string): boolean {
   return /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(text);

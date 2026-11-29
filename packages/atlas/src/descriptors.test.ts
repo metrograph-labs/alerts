@@ -2,6 +2,7 @@ import { hasKind, type SourceDescriptor } from "@mark1russell7/alerts";
 import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
 import { BOM_SWS_DESCRIPTOR } from "@mark1russell7/alerts-source-bom-sws";
+import { NOTICE_PROVIDERS, noticeDescriptor } from "@mark1russell7/alerts-source-breach-notices";
 import { ANOMALIES_DESCRIPTOR, OUTAGES_DESCRIPTOR } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { KEV_DESCRIPTOR } from "@mark1russell7/alerts-source-cisa-kev";
 import { CERT_PROVIDERS, certDescriptor } from "@mark1russell7/alerts-source-cert-feeds";
@@ -33,6 +34,7 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-aws": [AWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-azure": [AZURE_DESCRIPTOR],
   "@mark1russell7/alerts-source-bom-sws": [BOM_SWS_DESCRIPTOR],
+  "@mark1russell7/alerts-source-breach-notices": NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
   "@mark1russell7/alerts-source-cloudflare-radar": [OUTAGES_DESCRIPTOR, ANOMALIES_DESCRIPTOR],
   "@mark1russell7/alerts-source-cisa-kev": [KEV_DESCRIPTOR],
   "@mark1russell7/alerts-source-eia-930": [EIA_930_DESCRIPTOR],

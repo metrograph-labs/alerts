@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { claimCorrelation, cleanName, domainOf, foldGroup, foldName, isClaimBody, MAX_NAME } from "./claim.ts";
+import { foldName } from "@mark1russell7/alerts";
+
+import { claimCorrelation, cleanName, domainOf, foldGroup, isClaimBody, MAX_NAME } from "./claim.ts";
 import { readPubDate, readRansomfeed } from "./ransomfeed.ts";
 import { readDiscovered, readRansomLook } from "./ransomlook.ts";
 
