@@ -21007,6 +21007,130 @@
     "round": 6
   },
   {
+    "id": "nmdb-realtime",
+    "name": "NMDB: real-time neutron monitor counts",
+    "classes": [
+      "geo.space-weather.solar-radiation-storm"
+    ],
+    "url": "https://www.nmdb.eu/rt/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nmdb.eu/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The data is the property of each station. It is free for non-commercial use within the limits of each provider, with a credit to NMDB and to each station."
+    },
+    "cost": "free",
+    "delay": "one minute (a file of the last hour)",
+    "history": "yes (the NEST interface gives the archive)",
+    "rateLimit": "unknown",
+    "calibration": "A ground level enhancement (GLE) is a jump of the counts at many stations at the same time. Only the strongest solar particle events give one.",
+    "coverage": "The counts of neutron monitors around the world, each minute, for the last hour.",
+    "origins": [
+      "nmdb"
+    ],
+    "path": [
+      "www.nmdb.eu"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The terms permit non-commercial use only, and each station sets its own limits."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Ground detectors give an origin apart from the GOES satellites. An adapter must find a GLE from the counts of many stations. It sees only the strongest events.",
+    "evidence": [
+      "https://www.nmdb.eu/",
+      "https://www.nmdb.eu/rt/",
+      "https://www.nmdb.eu/nest/help.php",
+      "https://gle.oulu.fi/"
+    ],
+    "round": 57
+  },
+  {
+    "id": "icao-swx-acfj",
+    "name": "ACFJ space weather advisories for aviation (BoM page)",
+    "classes": [
+      "geo.space-weather.radio-blackout",
+      "geo.space-weather.solar-radiation-storm"
+    ],
+    "url": "https://www.bom.gov.au/aviation/space-weather-advisories/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.bom.gov.au/copyright",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "The BoM copyright page forbids automated extraction from its site. Content with no stated licence is for personal use only. The page is for the aviation industry only."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": "The advisories of ICAO tell of HF radio and radiation at flight levels. Four centres issue them, and the SWPC is one of the four.",
+    "coverage": "The ICAO space weather advisories of the ACFJ consortium (Australia, Canada, France and Japan).",
+    "origins": [
+      "bom"
+    ],
+    "path": [
+      "www.bom.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The BoM terms forbid automated extraction from its site, and the page is for the aviation industry only.",
+    "evidence": [
+      "https://www.bom.gov.au/aviation/space-weather-advisories/",
+      "https://www.bom.gov.au/copyright",
+      "https://pecasus.eu/"
+    ],
+    "round": 57
+  },
+  {
+    "id": "icao-swx-pecasus",
+    "name": "PECASUS space weather advisories for aviation (FMI aviation weather)",
+    "classes": [
+      "geo.space-weather.radio-blackout",
+      "geo.space-weather.solar-radiation-storm"
+    ],
+    "url": "https://www.ilmailusaa.fi/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The aviation weather site of the FMI states no terms on its first page. The PECASUS guides are under CC BY 4.0, but the advisories have no stated licence."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": "The advisories of ICAO tell of HF radio and radiation at flight levels. Four centres issue them, and the SWPC is one of the four.",
+    "coverage": "The ICAO space weather advisories of the PECASUS consortium, a European centre that the FMI leads.",
+    "origins": [
+      "pecasus"
+    ],
+    "path": [
+      "www.ilmailusaa.fi"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The site is a JavaScript application. The read gave its menu only, with no advisory text."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The site shows the advisories in a JavaScript application, and the read found no feed. The PECASUS RSS feed has news only, with the last item in 2021.",
+    "evidence": [
+      "https://pecasus.eu/",
+      "https://pecasus.eu/?feed=rss2",
+      "https://www.ilmailusaa.fi/"
+    ],
+    "round": 57
+  },
+  {
     "id": "synology-security-rss",
     "name": "Synology Product Security Advisories RSS",
     "classes": [
