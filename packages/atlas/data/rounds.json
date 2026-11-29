@@ -2661,5 +2661,62 @@
       "members": 1757,
       "cause": "Round 56 adds bls-work-stoppages as a later reference and updates the Cornell tracker. No source closes the gap of the labor actions, thus the gaps stay at 56."
     }
+  },
+  {
+    "round": 57,
+    "date": "2026-11-28",
+    "by": "One session, with no subagent.",
+    "method": "The round looked for a second origin of the radio blackout and the solar radiation storm. Each source of the two classes reads the GOES data of NOAA. The round read national space weather services, the ICAO advisory centres and the neutron monitor network. One node script did the reads, with the user agent alerts-atlas-research/1.0. Two ESA pages had a second read, because the first read cut the text.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json"
+    ],
+    "queries": [
+      "https://sws-data.sws.bom.gov.au/",
+      "https://www.sws.bom.gov.au/",
+      "https://swe.ssa.esa.int/",
+      "https://swe.ssa.esa.int/gen_alm",
+      "https://swe.ssa.esa.int/terms-of-use",
+      "https://spaceweather.rra.go.kr/",
+      "https://gle.oulu.fi/",
+      "https://cosray.phys.uoa.gr/",
+      "https://www.nmdb.eu/",
+      "https://www.nmdb.eu/nest/help.php",
+      "https://www.nmdb.eu/rt/",
+      "https://pecasus.eu/",
+      "https://pecasus.eu/?feed=rss2",
+      "https://www.kso.ac.at/",
+      "https://www.bom.gov.au/aviation/space-weather-advisories/",
+      "https://www.bom.gov.au/copyright",
+      "https://www.ilmailusaa.fi/"
+    ],
+    "notes": [
+      "The Space Weather API of BoM gives magnetic, geophysical and aurora notices only. Round 40 found the same.",
+      "Four centres issue the ICAO space weather advisories: the SWPC, PECASUS, ACFJ and the China and Russia consortium. Only the SWPC centre is in the atlas before this round.",
+      "The BoM copyright page forbids automated extraction from the site. The ACFJ advisory page is for the aviation industry only. Thus the round rejects it.",
+      "NMDB gives a file of the counts of the last hour, each minute, for all stations. The round read the list of files only, not the files.",
+      "The ESA Event Based Alarms list the GLE Alert++ of Athens and the flare alerts of Kanzelhöhe. The host of GLE Alert++ gave no connection. The ESA data policy is a PDF, and the round did not read its text.",
+      "The site of the Korean Space Weather Center failed its TLS check again, as in round 38. The round did not go around the error."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 214,
+      "gaps": 56,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 15,
+      "unknownPaths": 34,
+      "dimensions": 10,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 57 adds nmdb-realtime as a plan, icao-swx-pecasus as later and icao-swx-acfj as a reject. No source closes a gap, thus the gaps stay at 56."
+    }
   }
 ]

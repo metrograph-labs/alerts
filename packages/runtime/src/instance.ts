@@ -141,6 +141,7 @@ import { parseSecrets, requireKey, SECRETS_FILE, type FileText, type InstanceChe
 import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
+import type { PhaseScope } from "./block-watch.ts";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics } from "./metrics.ts";
@@ -1005,7 +1006,9 @@ export interface InstanceOptions {
   readonly onReadingsFault?: RuntimeOptions["onReadingsFault"];
   /**
    * The store of the snapshot of the start (AL-105). The open of the runtime reads it. After the good start, a pass writes it
-   * at most once in each `START_SNAPSHOT_EVERY` of the wall clock. The entry gives the folder `snapshots` next to the log, with one file for each key (AL-169).
+   * at most once in each `START_SNAPSHOT_EVERY` of the wall clock. A start that folded `startSnapshotFloor` events or more after
+   * its snapshot writes at its first pass after the good start (AL-222). The entry gives the folder `snapshots` next to the log,
+   * with one file for each key (AL-169).
    */
   readonly startSnapshot?: RuntimeOptions["startSnapshot"];
   /** The instance gives each fault of a write of the snapshot of the start to this function. The pass continues. */
@@ -1031,6 +1034,8 @@ export interface InstanceOptions {
   readonly onOutageLog?: (line: string) => void;
   /** This function gives the blocks of the event loop of the runtime (AL-88). Each pass writes the new blocks into the log. */
   readonly loopBlocks?: () => readonly LoopBlock[];
+  /** This function names the phase of each step of synchronous work of a pass (AL-222). The block line of a step then names it. */
+  readonly phase?: PhaseScope;
   /** This function gives the last integrity check of the log when it failed, or `null` (AL-223). Its report is a system report. */
   readonly logIntegrity?: () => LogIntegrity | null;
 }
@@ -1474,9 +1479,9 @@ export function openInstance(options: InstanceOptions): Instance {
         }));
   // The start of this instance. Each family of a store gets its first entry in its window after this time (AL-86).
   const startedAt = wall.now();
-  // The wall time of the last write of the snapshot of the start. A start that read a snapshot counts from its start, thus it
-  // writes no copy of the snapshot that it read at its first passes, when the other work of the start is due (AL-115). Before
-  // the first write of a start with no snapshot, it is undefined.
+  // The wall time of the last write of the snapshot of the start. A start that read a fresh snapshot counts from its start, thus
+  // it writes no copy of the snapshot that it read at its first passes, when the other work of the start is due (AL-115). Before
+  // the first write of a start with no snapshot or with an old snapshot, it is undefined.
   let snapshotAt: Instant | undefined;
   // A write of the snapshot is in progress (AL-115). A pass in the write starts no second write.
   let snapshotting = false;
@@ -1526,6 +1531,8 @@ export function openInstance(options: InstanceOptions): Instance {
     stores: () => shapes.fill(startedAt, STORE_FILL_WINDOW, shapeSources(runtime.config.sources).map((source) => source.id)),
     // Each block of the event loop of 1 s or more is a line of system reports (AL-88).
     ...(options.loopBlocks === undefined ? {} : { blocks: options.loopBlocks }),
+    // Each step of a pass names its phase for the watch of long blocks (AL-222).
+    ...(options.phase === undefined ? {} : { phase: options.phase }),
     // A failed integrity check of the log is a line of system reports (AL-223).
     ...(options.logIntegrity === undefined ? {} : { integrity: options.logIntegrity }),
     // Each pass reads the replies of the texts and the spend of Twilio when each read is due.
@@ -1577,7 +1584,10 @@ export function openInstance(options: InstanceOptions): Instance {
     },
     fetchLimit: options.fetchLimit ?? INSTANCE_FETCH_LIMIT,
   });
-  if (runtime.start.snapshot !== undefined) snapshotAt = startedAt;
+  // A start that folded `snapshotFloor` events or more after its snapshot read an old snapshot. It writes at its first pass after
+  // the good start, and does not wait for the period. Thus a runtime that stops before the end of each period still moves its
+  // snapshot, and the next start folds fewer events (AL-222).
+  if (runtime.start.snapshot !== undefined && runtime.start.events < snapshotFloor) snapshotAt = startedAt;
   const loop = createLoop({
     pass: (stop) => runtime.pass(stop),
     clock,
