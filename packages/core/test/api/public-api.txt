@@ -364,6 +364,7 @@ NO_HOLDS: build/index.d.ts#NO_HOLDS
 NO_LABELS: build/index.d.ts#NO_LABELS
 NO_SYSTEM_LINES: build/index.d.ts#NO_SYSTEM_LINES
 NamedPart: build/index.d.ts#NamedPart
+Near: build/index.d.ts#Near
 NearRegion: build/index.d.ts#NearRegion
 Need: build/index.d.ts#Need
 NeedCode: build/index.d.ts#NeedCode
@@ -1029,6 +1030,7 @@ sourceHealthSchema: build/index.d.ts#sourceHealthSchema
 sourceHealthView: build/index.d.ts#sourceHealthView
 sourceHealthViewSchema: build/index.d.ts#sourceHealthViewSchema
 sourceIdSchema: build/index.d.ts#sourceIdSchema
+sourceNear: build/index.d.ts#sourceNear
 sourcePlaces: build/index.d.ts#sourcePlaces
 spendConfigSchema: build/index.d.ts#spendConfigSchema
 staleMovingPlaces: build/index.d.ts#staleMovingPlaces
@@ -3497,6 +3499,9 @@ export interface NamedPart {
   readonly part: ConfigPart;
 }
 
+### build/index.d.ts#Near
+export type Near = (areas: Incident["areas"]) => boolean;
+
 ### build/index.d.ts#NearRegion
 export interface NearRegion {
   readonly region: MapRegion;
@@ -4523,6 +4528,7 @@ export interface SourceDescriptor {
   readonly listing?: "snapshot";
   readonly canary?: string;
   readonly measures?: readonly MeasureDeclaration[];
+  readonly matchesOnMachine?: true;
 }
 
 ### build/index.d.ts#SourceHealth
@@ -4556,6 +4562,7 @@ export interface SourceProcedures {
   fetch(input: {
     readonly watch: Watch;
     readonly cursor?: Cursor;
+    readonly near?: Near;
   }, signal?: FetchSignal): Promise<FetchOutcome>;
   map(input: {
     readonly observation: Observation;
@@ -6269,6 +6276,9 @@ export declare const sourceHealthViewSchema: z.ZodType<SourceHealthView, SourceH
 
 ### build/index.d.ts#sourceIdSchema
 export declare const sourceIdSchema: z.ZodType<SourceId, SourceId>;
+
+### build/index.d.ts#sourceNear
+export declare function sourceNear(config: AlertConfig, source: Pick<SourceDescriptor, "matchesOnMachine">): Near | undefined;
 
 ### build/index.d.ts#sourcePlaces
 export declare function sourcePlaces(config: AlertConfig, source: SourceId): WatchedPlace[];

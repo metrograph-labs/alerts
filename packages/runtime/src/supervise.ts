@@ -80,7 +80,8 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
   const ports = nodeHostPorts({ logger: hooked });
   // The ready window of each start comes from the measured starts of this host, in the file `host/runtime.ready.json` (AL-84).
   // The supervisor reads it at each start of the runtime, and it writes the time of each start that ends.
-  const group = superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath }), ports);
+  // The supervisor also writes its lines about the runtime into the log of the runtime. Thus the next start names the stop (AL-222).
+  const group = superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath }), ports, { notesInLog: true });
   // The discovery file names this process. With it, the remove of the task stops the process tree.
   const discovery = supervisorDiscovery(home);
   // A stop of the Windows boot task ends only its console. Then the input closes, and the supervisor stops the runtime and itself (AL-141).

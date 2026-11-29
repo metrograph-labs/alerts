@@ -616,5 +616,7 @@ if (started === undefined) {
   await blockWatch?.stop();
   process.exit(0);
 }
-await started.run();
+// The runtime starts its own context of the telemetry, thus `run()` starts no second one. The supervisor starts no context,
+// so that its memory on a small host stays the same.
+await started.run(mode === "supervise" ? { telemetry: false } : undefined);
 await blockWatch?.stop();

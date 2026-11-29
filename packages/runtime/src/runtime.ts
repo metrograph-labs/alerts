@@ -5,7 +5,7 @@
  * that it gets.
  */
 import { isFrameClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { bucketOf, channelDownPolicy, DEFAULT_SEND_LIMITS, downChannels, heldPersons, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
+import { bucketOf, channelDownPolicy, DEFAULT_SEND_LIMITS, downChannels, heldPersons, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
 import type { ChunkOptions, FoldMark, FoldSnapshot } from "@mark1russell7/sqlite";
 import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
@@ -64,6 +64,11 @@ export interface RuntimeOptions {
    * only what it needs. The function `sourcePlaces` of the core gives a position only to a source that can have it.
    */
   readonly watch: (source: SourceDescriptor) => Watch;
+  /**
+   * This function gives the match on the machine of the instance for each fetch of a source (AL-229), or `undefined`.
+   * The function `sourceNear` of the core gives it only to a source of `matchesOnMachine`. Absent: no source gets it.
+   */
+  readonly near?: (source: SourceDescriptor) => Near | undefined;
   /** The configuration of the views, other than the descriptors of the sources. */
   readonly view: Omit<ViewConfig, "sources">;
   /**
@@ -589,7 +594,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     if (stop?.aborted === true) onStop();
     else stop?.addEventListener("abort", onStop, { once: true });
     // A fetch that throws at once is a failure of its source too, not a failure of the pass.
-    const work = Promise.resolve().then(() => source.fetch({ watch: options.watch(descriptor), ...(cursor === undefined ? {} : { cursor }) }, own.signal));
+    const work = Promise.resolve().then(() => source.fetch({ watch: options.watch(descriptor), ...(cursor === undefined ? {} : { cursor }), ...nearOf(options, descriptor) }, own.signal));
     const outcome = await bounded(work, options.fetchLimit?.(descriptor) ?? descriptor.interval, clock);
     stop?.removeEventListener("abort", onStop);
     own.abort(new Error(`The fetch of ${descriptor.id} ended.`));
@@ -934,4 +939,10 @@ function driftPart(watch: DriftWatch | undefined): { readonly drift?: readonly D
   if (watch === undefined) return { drift: null };
   const drift = watch.drift();
   return drift === undefined ? {} : { drift };
+}
+
+/** This function gives the field `near` of a fetch input (AL-229), or no field when the source gets no match. */
+function nearOf(options: Pick<RuntimeOptions, "near">, descriptor: SourceDescriptor): { readonly near?: Near } {
+  const near = options.near?.(descriptor);
+  return near === undefined ? {} : { near };
 }
