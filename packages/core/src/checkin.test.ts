@@ -25,7 +25,7 @@ import { CONFIG_FORMAT, loadConfig, type AlertConfig, type SecretLookup } from "
 import type { ChannelDescriptor, ChannelId, Delivery, EscalationPolicy, Instant, PersonId, PlaceId, QuietWindow } from "./contracts.ts";
 import type { DrillConfig } from "./drill.ts";
 import { checkInAnchor, messageKey } from "./ids.ts";
-import { alertConfigSchema, checkInConfigSchema } from "./schemas.ts";
+import { alertConfigSchema, checkInConfigSchema, parseConfig } from "./schemas.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -423,6 +423,11 @@ describe("check-ins in the configuration", () => {
     expect(loaded.problems).toEqual([]);
     expect(loaded.checkIns?.get("daily")?.get("contact-b")).toEqual({ to: "+15555550100" });
     expect(loadConfig({ ...config([]), checkIns: undefined } as unknown as AlertConfig, channels, store).checkIns).toBeUndefined();
+    // The parse of the text gives the same addresses to the runtime.
+    const parsed = parseConfig(JSON.stringify(config([CONFIG])), channels, store);
+    expect(parsed.tag === "ok" ? parsed.value.checkIns?.get("daily")?.get("contact-b") : parsed.error).toEqual({ to: "+15555550100" });
+    const none = parseConfig(JSON.stringify({ ...config([]), checkIns: undefined }), channels, store);
+    expect(none.tag === "ok" ? none.value.checkIns : none.error).toBeUndefined();
   });
 
   it("finds two check-ins with one id, a contact off the opt-in list, a bad address and a missing code", () => {

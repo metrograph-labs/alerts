@@ -8,9 +8,9 @@
  * - A worker thread reads the buffer at each `BLOCK_READ_EVERY`. When the heartbeat is `BLOCK_WATCH_LIMITS[0]` old, and
  *   again at each other limit, the worker writes one line synchronously to the target.
  * - When the heartbeat comes back, the worker writes nothing more. The watch of AL-88 writes the end of the block.
- * - While the heartbeat is `BLOCK_SEEN_AFTER` old, the worker also writes the heartbeat and the phase into a ring of the
- *   buffer. After the end of a block, the main thread reads the phase of the block from the ring (`phaseOf`). Thus the end
- *   line of a block of less than `BLOCK_WATCH_LIMITS[0]` also names its phase (AL-222).
+ * - The main thread also keeps a record of its phases and of its named steps (`within()`), with their times. After the end
+ *   of a block, the main thread reads the phases of the block from that record (`phasesOf`). Thus the end line of each
+ *   block names the time of each phase in the block (AL-222). A ring of heartbeats gave a wrong phase to blocks with no gap.
  *
  * The worker holds no state of the runtime, and it imports only `node:fs` and `node:worker_threads`. Its source is the text of
  * the functions of this module (`blockWatchSource()`), as JavaScript in a `data:` URL. A worker that loads a `.ts` file also
@@ -27,12 +27,6 @@ export const BLOCK_BEAT_EVERY: Duration = 1_000;
 
 /** The time between two reads of the worker. */
 export const BLOCK_READ_EVERY: Duration = 1_000;
-
-/** The age of the heartbeat from which a read of the worker writes the phase into the ring. */
-export const BLOCK_SEEN_AFTER: Duration = 1_500;
-
-/** The count of the entries of the ring. Each block of `BLOCK_SEEN_AFTER` or longer takes one entry. */
-export const BLOCK_RING = 8;
 
 /**
  * The limits of the heap of the worker. The young generation of 1 MiB keeps the resident memory of the worker approximately
@@ -65,13 +59,16 @@ export type PhaseScope = <T>(phase: PassPhase, work: () => T) => T;
 const BEAT = 0;
 /** The index of the code of the phase in the shared buffer. */
 const PHASE = 1;
-/** The index of the next entry of the ring. Only the worker writes it. */
-const NEXT = 2;
-/** The index of the first entry of the ring. Each entry has a heartbeat and the code of a phase. */
-const RING = 3;
+/** The index of the count of the reads of the worker. Only the worker writes it (AL-222). */
+const READS = 2;
+/** The index of the count of the lines that the worker did not write. Only the worker writes it (AL-222). */
+const LOST = 3;
 
 /** This function gives the count of the cells of the shared buffer. */
-export const blockBufferCells = (): number => RING + 2 * BLOCK_RING;
+export const blockBufferCells = (): number => 4;
+
+/** The count of the heartbeats that the main thread keeps with the counts of the worker. At one each second, it is 10 min. */
+export const BEAT_RECORD = 600;
 
 /** This function gives the time of the monotonic clock of the process in milliseconds. Each thread of the process reads the same clock. */
 export const monoNow = (): number => Number(process.hrtime.bigint() / 1_000_000n);
@@ -120,59 +117,111 @@ export function blockWatchLine(wall: number, size: Duration, phase: number): str
 /** The ports of one read of the worker. */
 export interface BlockReadPorts {
   readonly view: BigInt64Array;
-  readonly write: (line: string) => void;
+  /** This function writes a line. It gives `false` when it did not write the line. */
+  readonly write: (line: string) => boolean | void;
   readonly mono: () => number;
   readonly wall: () => number;
   readonly limits?: readonly Duration[];
 }
 
 /**
- * This function writes the phase of a block into the ring. The first read of a block takes the next entry, and each other read
- * of the same block writes the phase again. Thus the entry holds the phase of the last read in the block.
+ * This function gives the read of the worker. Each call reads the shared buffer, and it writes the line of a passed limit. Each
+ * call also adds one to the count of the reads. A line that the worker did not write adds one to the count of the lost lines.
  */
-export function ringWrite(view: BigInt64Array, beat: number, phase: number, last: number | undefined): void {
-  let slot: number;
-  if (last === beat) {
-    slot = (Number(Atomics.load(view, NEXT)) + BLOCK_RING - 1) % BLOCK_RING;
-  } else {
-    slot = Number(Atomics.load(view, NEXT)) % BLOCK_RING;
-    Atomics.store(view, NEXT, BigInt((slot + 1) % BLOCK_RING));
-  }
-  Atomics.store(view, RING + 2 * slot + 1, BigInt(phase));
-  Atomics.store(view, RING + 2 * slot, BigInt(beat));
-}
-
-/** This function gives the read of the worker. Each call reads the shared buffer, and it writes the line of a passed limit. */
 export function blockReader(ports: BlockReadPorts): () => void {
   let state: BlockWatchState = { beat: Number(Atomics.load(ports.view, BEAT)), told: 0 };
-  let ringBeat: number | undefined;
+  const counts = ports.view.length > LOST;
   return () => {
+    if (counts) Atomics.add(ports.view, READS, 1n);
     const beat = Number(Atomics.load(ports.view, BEAT));
     const now = ports.mono();
     const phase = Number(Atomics.load(ports.view, PHASE));
-    if (ports.view.length >= RING + 2 * BLOCK_RING && now - beat >= BLOCK_SEEN_AFTER) {
-      ringWrite(ports.view, beat, phase, ringBeat);
-      ringBeat = beat;
-    }
     const step = blockStep(state, beat, now, ports.limits);
     state = step.state;
-    if (step.size !== undefined) ports.write(blockWatchLine(ports.wall(), step.size, phase));
+    if (step.size !== undefined && ports.write(blockWatchLine(ports.wall(), step.size, phase)) === false && counts) Atomics.add(ports.view, LOST, 1n);
   };
 }
 
+/** The least length of a named step that the record of the phases keeps (AL-222). A block is 1 s or longer. */
+export const STEP_KEPT: Duration = 200;
+
+/** The count of the named steps that the record of the phases keeps. */
+export const STEP_RECORD = 64;
+
+/** The count of the changes of the phase of the runtime that the record keeps. */
+export const PHASE_RECORD = 16;
+
+/** The time of one phase in a block. */
+export interface PhaseShare {
+  readonly phase: BlockPhase;
+  readonly ms: Duration;
+}
+
+/** The record of the phases and of the named steps of the main thread (AL-222). */
+export interface PhaseRecord {
+  /** This function records a change of the phase of the runtime. */
+  phase(phase: BlockPhase): void;
+  /** This function does the work of a named step, and it records the step when it is `STEP_KEPT` or longer. */
+  readonly within: PhaseScope;
+  /** This function gives the time of each phase from `from` to `to`. The longest phase comes first. */
+  phasesOf(from: number, to: number): readonly PhaseShare[];
+}
+
+/** One named step in the record: its phase, and its start and end on the clock of the record. */
+interface StepEntry {
+  readonly phase: PassPhase;
+  readonly from: number;
+  readonly to: number;
+}
+
 /**
- * This function gives the code of the phase of a block from the ring, or `undefined` when no entry matches. The block starts
- * at `start` on the clock of `monoNow()`. The matching entry has the last heartbeat before the start, at most `2 * beatEvery`
- * before it.
+ * This function gives a record of the phases on the clock `now`. The record keeps the last `STEP_RECORD` steps of
+ * `STEP_KEPT` or longer and the last `PHASE_RECORD` changes of the phase. In a block, each time goes to the innermost step
+ * that holds it. A time in no step goes to the phase of the runtime at that time.
  */
-export function ringPhase(view: BigInt64Array, start: number, beatEvery: Duration = BLOCK_BEAT_EVERY): number | undefined {
-  let best: { beat: number; phase: number } | undefined;
-  for (let slot = 0; slot < BLOCK_RING; slot += 1) {
-    const beat = Number(Atomics.load(view, RING + 2 * slot));
-    if (beat <= 0 || beat > start + 50 || beat < start - 2 * beatEvery) continue;
-    if (best === undefined || beat > best.beat) best = { beat, phase: Number(Atomics.load(view, RING + 2 * slot + 1)) };
-  }
-  return best?.phase;
+export function phaseRecord(now: () => number): PhaseRecord {
+  const steps: StepEntry[] = [];
+  const changes: { readonly phase: BlockPhase; readonly at: number }[] = [{ phase: "none", at: Number.NEGATIVE_INFINITY }];
+  const baseAt = (at: number): BlockPhase => {
+    let phase: BlockPhase = "none";
+    for (const change of changes) if (change.at <= at) phase = change.phase;
+    return phase;
+  };
+  return {
+    phase: (phase) => {
+      changes.push({ phase, at: now() });
+      if (changes.length > PHASE_RECORD) changes.splice(1, 1);
+    },
+    within: (phase, work) => {
+      const from = now();
+      try {
+        return work();
+      } finally {
+        const to = now();
+        if (to - from >= STEP_KEPT) {
+          steps.push({ phase, from, to });
+          if (steps.length > STEP_RECORD) steps.shift();
+        }
+      }
+    },
+    phasesOf: (from, to) => {
+      const inside = steps.filter((step) => step.to > from && step.from < to);
+      const cuts = [...new Set([from, to, ...inside.flatMap((step) => [step.from, step.to]), ...changes.map((change) => change.at)])]
+        .filter((at) => at >= from && at <= to)
+        .sort((a, b) => a - b);
+      const shares = new Map<BlockPhase, number>();
+      for (let index = 0; index + 1 < cuts.length; index += 1) {
+        const start = cuts[index]!;
+        const end = cuts[index + 1]!;
+        // The innermost step that holds this part is the step with the latest start. The steps are in the order of their ends.
+        let holder: StepEntry | undefined;
+        for (const step of inside) if (step.from <= start && step.to >= end && (holder === undefined || step.from >= holder.from)) holder = step;
+        const phase = holder?.phase ?? baseAt(start);
+        shares.set(phase, (shares.get(phase) ?? 0) + end - start);
+      }
+      return [...shares].map(([phase, ms]) => ({ phase, ms })).sort((a, b) => b.ms - a.ms);
+    },
+  };
 }
 
 /** The data that the main thread gives to the worker. */
@@ -191,16 +240,17 @@ export type AppendSync = (target: number | string, text: string) => void;
 const WRITE_TRIES = 3;
 
 /** This function gives the write of a line to a target. A failed write writes nothing, because the worker has no other output. */
-export function targetWrite(target: number | string, append: AppendSync): (line: string) => void {
+export function targetWrite(target: number | string, append: AppendSync): (line: string) => boolean {
   return (line) => {
     for (let attempt = 0; attempt < WRITE_TRIES; attempt += 1) {
       try {
         append(target, line);
-        return;
+        return true;
       } catch (error) {
-        if ((error as { code?: unknown }).code !== "EAGAIN") return;
+        if ((error as { code?: unknown }).code !== "EAGAIN") return false;
       }
     }
+    return false;
   };
 }
 
@@ -228,16 +278,14 @@ export function blockWatchSource(): string {
     'import { parentPort, workerData } from "node:worker_threads";',
     `const BEAT = ${String(BEAT)};`,
     `const PHASE = ${String(PHASE)};`,
-    `const NEXT = ${String(NEXT)};`,
-    `const RING = ${String(RING)};`,
-    `const BLOCK_RING = ${String(BLOCK_RING)};`,
-    `const BLOCK_SEEN_AFTER = ${String(BLOCK_SEEN_AFTER)};`,
+    `const READS = ${String(READS)};`,
+    `const LOST = ${String(LOST)};`,
     `const WRITE_TRIES = ${String(WRITE_TRIES)};`,
     `const BLOCK_WATCH_LIMITS = ${JSON.stringify(BLOCK_WATCH_LIMITS)};`,
     `const BLOCK_PHASES = ${JSON.stringify(BLOCK_PHASES)};`,
     `const monoNow = ${monoNow.toString()};`,
     `const sizeText = ${sizeText.toString()};`,
-    ...[blockStep, phaseLabel, blockWatchLine, ringWrite, blockReader, targetWrite, blockWatchWorker].map((part) => part.toString()),
+    ...[blockStep, phaseLabel, blockWatchLine, blockReader, targetWrite, blockWatchWorker].map((part) => part.toString()),
     'blockWatchWorker(workerData, { append: appendFileSync, ready: () => parentPort.postMessage("ready") });',
     "",
   ].join("\n");
@@ -260,14 +308,29 @@ export interface BlockWatchOptions {
   readonly onError?: (error: unknown) => void;
 }
 
+/** The counts of the worker in a block (AL-222). */
+export interface WorkerCounts {
+  readonly reads: number;
+  readonly lost: number;
+}
+
 /** A running watch of long blocks. */
 export interface BlockWatch {
   /** This function sets the phase of the runtime in the shared buffer. */
   phase(phase: BlockPhase): void;
   /** This function names the phase of one step of synchronous work, and then puts back the phase before the step (AL-222). */
   readonly within: PhaseScope;
-  /** This function gives the phase of a block that started at `start` on the clock of `monoNow()`, from the ring (AL-222). */
-  phaseOf(start: number): BlockPhase | undefined;
+  /**
+   * This function gives the time of each phase in a block from `from` to `to` on the clock of `monoNow()` (AL-222). The
+   * times come from the record of the main thread. The longest phase comes first.
+   */
+  phasesOf(from: number, to: number): readonly PhaseShare[];
+  /**
+   * This function gives the counts of the worker in a block from `from` to `to` (AL-222). The counts are its reads and
+   * the lines that it did not write. The counts come from the heartbeats before and after the block. Thus they can include a part of a
+   * second at each end. The result is `undefined` when the main thread has no heartbeat before or after the block.
+   */
+  workerOf(from: number, to: number): WorkerCounts | undefined;
   /** This promise resolves when the worker reads the buffer on its timer. */
   readonly ready: Promise<void>;
   /** This function stops the heartbeat and the worker. A second call does nothing. */
@@ -279,10 +342,15 @@ export interface BlockWatch {
  * process alive. The worker gets no environment and no flag of the process.
  */
 export function startBlockWatch(options: BlockWatchOptions): BlockWatch {
+  const record = phaseRecord(monoNow);
   const buffer = new SharedArrayBuffer(blockBufferCells() * BigInt64Array.BYTES_PER_ELEMENT);
   const view = new BigInt64Array(buffer);
+  const beats: { readonly at: number; readonly reads: number; readonly lost: number }[] = [];
   const beat = (): void => {
-    Atomics.store(view, BEAT, BigInt(monoNow()));
+    const at = monoNow();
+    Atomics.store(view, BEAT, BigInt(at));
+    beats.push({ at, reads: Number(Atomics.load(view, READS)), lost: Number(Atomics.load(view, LOST)) });
+    if (beats.length > BEAT_RECORD) beats.shift();
   };
   beat();
   const timer = setInterval(beat, options.beatEvery ?? BLOCK_BEAT_EVERY);
@@ -311,19 +379,23 @@ export function startBlockWatch(options: BlockWatchOptions): BlockWatch {
   return {
     phase: (phase) => {
       Atomics.store(view, PHASE, BigInt(BLOCK_PHASES.indexOf(phase)));
+      record.phase(phase);
     },
     within: (phase, work) => {
       const before = Atomics.load(view, PHASE);
       Atomics.store(view, PHASE, BigInt(BLOCK_PHASES.indexOf(phase)));
       try {
-        return work();
+        return record.within(phase, work);
       } finally {
         Atomics.store(view, PHASE, before);
       }
     },
-    phaseOf: (start) => {
-      const code = ringPhase(view, start, options.beatEvery ?? BLOCK_BEAT_EVERY);
-      return code === undefined ? undefined : BLOCK_PHASES[code];
+    phasesOf: (from, to) => record.phasesOf(from, to),
+    workerOf: (from, to) => {
+      const before = beats.findLast((each) => each.at <= from);
+      const after = beats.find((each) => each.at >= to);
+      if (before === undefined || after === undefined) return undefined;
+      return { reads: after.reads - before.reads, lost: after.lost - before.lost };
     },
     ready,
     stop,
