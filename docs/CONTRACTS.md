@@ -2065,6 +2065,7 @@ These are the limits of the intake:
 
 - The buffer is in memory. A stop of the runtime before the next fetch loses the reports of the buffer. The producer does not know of this loss.
 - A producer that calls again with each open report after a restart of the runtime closes this gap. The second call of a report that the log has changes nothing.
+- Tracker item AL-243 makes the buffer durable.
 - The source `report` fetches each 15 seconds. Thus a report comes up to 15 seconds after its call, plus the time of the pass.
 
 ### Drills
