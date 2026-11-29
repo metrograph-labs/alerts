@@ -75,8 +75,20 @@ describe("the open of the log with the state file of the check (AL-223)", () => 
     expect(readdirSync(folder).filter((name) => name.includes(".broken-"))).toEqual([]);
   });
 
-  it.each(["running", "failed"] as const)("does the blocking check after %s, and recovers a broken file", (state) => {
-    writeState({ state, at: T0, ...(state === "failed" ? { problems: ["a problem"] } : {}) });
+  it("does no blocking check after running, because a stop of the runtime during the check leaves that state (AL-226)", () => {
+    writeState({ state: "running", at: T0 });
+    breakTypeIndex(path);
+    const opened = open();
+    try {
+      expect(opened.checked).toBe(false);
+      expect(opened.recovered).toBeUndefined();
+    } finally {
+      opened.log.close();
+    }
+  });
+
+  it("does the blocking check after failed, and recovers a broken file", () => {
+    writeState({ state: "failed", at: T0, problems: ["a problem"] });
     breakTypeIndex(path);
     const opened = open();
     try {

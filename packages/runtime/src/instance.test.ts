@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fakeClock, type FakeClock, type WallClock } from "@mark1russell7/algebra/clock";
 import {
+  categoryOf,
   CONFIG_FORMAT,
   COPY_FORMAT,
   escalate,
+  reportId,
   failureMessage,
   HEALTH_FORMAT,
   healthPayloadSchema,
@@ -72,6 +74,7 @@ import type { ShapeKeeper, ShapeOutcome } from "./shapes.ts";
 import { CATALOG_REFRESH, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { nextFetch } from "./view.ts";
 import { createTellIntake, TELL_DESCRIPTOR } from "./tell-intake.ts";
+import { createReportIntake, REPORT_DESCRIPTOR, REPORT_SOURCE, type ReportInput } from "./report-intake.ts";
 import type { TellEvent } from "./tell-message.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { modeEvents } from "./observe.ts";
@@ -2526,6 +2529,57 @@ describe("the messages of the operator (AL-92)", () => {
     expect(told().map((call) => call.fields["url"])).toEqual([`${PHONE}/a/alerts/`]);
     const loopback = /127\.|localhost|\[::|0\.0\.0\.0/u;
     expect(server.calls.filter((call) => loopback.test(`${call.fields["url"] ?? ""} ${call.fields["message"] ?? ""}`))).toEqual([]);
+  });
+});
+
+describe("the reports of local producers (AL-242)", () => {
+  // The person watches the subjects of the system example, and no place. Thus no recorded warning reaches the person.
+  const PRODUCING: AlertConfig = { ...CONFIG, people: [{ watch: { person, places: [], rules: [], subjects: [{ system: "example" }] } }] };
+  const KEY = "example-thing-1";
+  const CODE = "infra.saas.outage";
+  const REPORT: ReportInput = {
+    id: reportId({ source: REPORT_SOURCE, key: KEY, sent: T0 }),
+    source: REPORT_SOURCE,
+    origin: "example",
+    key: KEY,
+    references: [],
+    correlation: [],
+    status: "actual",
+    op: "alert",
+    kind: { code: CODE, label: "Service outage" },
+    categories: [categoryOf(CODE)],
+    severity: "severe",
+    urgency: "immediate",
+    certainty: "observed",
+    response: ["monitor"],
+    sent: T0,
+    received: T0,
+    expires: T0 + 60 * MINUTE,
+    areas: [],
+    about: [{ system: "example", id: "thing" }],
+    sender: "example",
+    headline: "The example thing is down",
+    parameters: {},
+  };
+
+  it("routes a report to the watcher of its subject, and a second call with the same report adds no report and no send", async () => {
+    const intake = createReportIntake({ recipients: [], now: () => T0 });
+    const { instance, clock, server } = open(store(SECRETS), PRODUCING, undefined, undefined, { report: intake });
+    const sent = () => server.calls.filter((call) => (call.fields["title"] ?? "").includes("example thing"));
+    const produced = (result: Awaited<ReturnType<typeof instance.runtime.pass>>) =>
+      result.view.incidents.filter((incident) => incident.kind.code === CODE).map((incident) => [incident.live, incident.reports.length]);
+    intake.take(REPORT);
+    const first = await finish(clock, instance.runtime.pass());
+    expect(first.fetched).toContain(REPORT_SOURCE);
+    expect(produced(first)).toEqual([[true, 1]]);
+    expect(sent()).toHaveLength(1);
+    // The producer calls again with the same report, for example after a lost answer.
+    intake.take(REPORT);
+    await clock.advance(REPORT_DESCRIPTOR.interval);
+    const second = await finish(clock, instance.runtime.pass());
+    expect(second.fetched).toContain(REPORT_SOURCE);
+    expect(produced(second)).toEqual([[true, 1]]);
+    expect(sent()).toHaveLength(1);
   });
 });
 

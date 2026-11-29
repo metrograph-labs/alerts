@@ -28,6 +28,7 @@ export * from "./send-limit.ts";
 export * from "./observe.ts";
 export * from "./throttle.ts";
 export * from "./drill.ts";
+export * from "./checkin.ts";
 export * from "./why.ts";
 export * from "./config.ts";
 export * from "./opt-in.ts";

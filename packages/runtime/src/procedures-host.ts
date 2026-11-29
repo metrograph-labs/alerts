@@ -8,9 +8,10 @@
  *   token of the intake gets no call of the exchange. The message of a refusal holds no token.
  * - The face of the exchange changes nothing (`effects.writes` is empty), as the host of the exchange before.
  * - The base paths and the tokens did not change. Thus the other copies and the clients of the intake need no change.
+ * - The listener of the intake also takes the procedure `alerts.report` (AL-242) with a token of its own. Each token gets only its own procedures.
  */
 import { timingSafeEqual } from "node:crypto";
-import { createRegistry, hostPolicy, ms, type Credentials, type RequestIdentity } from "@procedures/client";
+import { createRegistry, hostPolicy, methodToPath, ms, type Credentials, type Method, type RequestIdentity } from "@procedures/client";
 import { createProcedureHost, httpFace, LOCAL_LISTENER_KNOBS, type HostListener, type ProcedureHost, type ProcedureHostFaces } from "@procedures/peer";
 import type { CopyListen } from "@mark1russell7/alerts";
 import type { ConfigFiles } from "./config-sync.ts";
@@ -18,6 +19,7 @@ import { EXCHANGE_LIMIT } from "./copy.ts";
 import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
 import type { EntriesSource } from "./peers.ts";
 import { basicPrincipal, POSITION_KEY, type PositionIntake } from "./position-intake.ts";
+import { REPORT_KEY, reportProcedures, type ReportIntake } from "./report-intake.ts";
 import { TELL_BASE_PATH, TELL_CALL_LIMIT, TELL_KEY, TELL_TOKEN_LENGTH, tellProcedures, type TellIntake } from "./tell-intake.ts";
 
 /** The name of the host. Its listeners are the parts `procedures.listen.exchange` and `procedures.listen.tell` of the service. */
@@ -44,6 +46,15 @@ export interface TellPart {
   readonly port: number;
   /** The intake of the fixes of the moving places (AL-40). With it, the face of the intake also takes the procedure `alerts.position`. */
   readonly position?: PositionIntake;
+  /** The intake of the reports of local producers (AL-242). With it, the face of the intake also takes the procedure `alerts.report`. */
+  readonly report?: ReportPart;
+}
+
+/** The part of the reports of local producers: the procedure `alerts.report` on the listener of the intake (AL-242). */
+export interface ReportPart {
+  readonly intake: ReportIntake;
+  /** The token of the procedure: the text of the file `report.token`. It is not the token of the intake of the operator. */
+  readonly token: string;
 }
 
 /** The options of `runtimeHost`. The host has one part or the two parts. */
@@ -52,11 +63,18 @@ export interface RuntimeHostOptions {
   readonly tell?: TellPart;
 }
 
-// One face of the host: its listener, its base path, its token and its rules.
+// One token of a face: the principal of its calls and the names of the procedures that it gets.
+interface FaceToken {
+  readonly token: string;
+  readonly principal: string;
+  readonly keys: readonly string[];
+}
+
+// One face of the host: its listener, its base path, its tokens and its rules.
 interface Face {
   readonly name: "exchange" | "tell";
   readonly basePath: string;
-  readonly token: string;
+  readonly tokens: readonly FaceToken[];
   readonly listener: HostListener;
   readonly expose: readonly string[];
   readonly readOnly: boolean;
@@ -75,6 +93,11 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   if (exchange === undefined && tell === undefined) throw new Error("The procedures host needs the part exchange, the part tell, or the two parts.");
   if (exchange !== undefined && exchange.token.length < EXCHANGE_TOKEN_LENGTH) throw new Error(`The token of the exchange has fewer than ${EXCHANGE_TOKEN_LENGTH} characters.`);
   if (tell !== undefined && tell.token.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the intake has fewer than ${TELL_TOKEN_LENGTH} characters.`);
+  const report = tell?.report;
+  if (report !== undefined && report.token.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the reports has fewer than ${TELL_TOKEN_LENGTH} characters.`);
+  if (report !== undefined && report.token === tell?.token) throw new Error("The token of the reports is the token of the intake. Each one needs its own token file.");
+  const tellKeys = tell?.position === undefined ? [TELL_KEY] : [TELL_KEY, POSITION_KEY];
+  const exchangeKeys = exchange?.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY];
   const faces: Face[] = [
     ...(exchange === undefined
       ? []
@@ -82,9 +105,9 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
           {
             name: "exchange" as const,
             basePath: EXCHANGE_BASE_PATH,
-            token: exchange.token,
+            tokens: [{ token: exchange.token, principal: "copy", keys: exchangeKeys }],
             listener: { name: "exchange", host: exchange.listen.host, port: exchange.listen.port, faces: ["exchange"], knobs: LOCAL_LISTENER_KNOBS },
-            expose: exchange.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY],
+            expose: exchangeKeys,
             readOnly: true,
             basic: false,
           },
@@ -95,9 +118,9 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
           {
             name: "tell" as const,
             basePath: TELL_BASE_PATH,
-            token: tell.token,
+            tokens: [{ token: tell.token, principal: "operator", keys: tellKeys }, ...(report === undefined ? [] : [{ token: report.token, principal: "producer", keys: [REPORT_KEY] }])],
             listener: { name: "tell", host: "127.0.0.1", port: tell.port, faces: ["tell"], knobs: LOCAL_LISTENER_KNOBS },
-            expose: tell.position === undefined ? [TELL_KEY] : [TELL_KEY, POSITION_KEY],
+            expose: report === undefined ? tellKeys : [...tellKeys, REPORT_KEY],
             readOnly: false,
             basic: true,
           },
@@ -106,6 +129,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   const procedures = [
     ...(exchange === undefined ? [] : entriesProcedures(exchange.source, exchange.configFiles)),
     ...(tell === undefined ? [] : tellProcedures(tell.intake, tell.position)),
+    ...(report === undefined ? [] : reportProcedures(report.intake)),
   ];
   // The check of the tokens reads the endpoints of the host at each request. A listener has its port only after its start.
   let host: ProcedureHost | undefined;
@@ -118,7 +142,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
     name: PROCEDURES_HOST,
     registry: createRegistry({ name: "alerts-procedures", procedures }),
     policy: hostPolicy({
-      principalOf: (credentials) => identityOf(faceOf(credentials), credentials),
+      principalOf: (credentials, request) => identityOf(faceOf(credentials), credentials, request.method),
       // A caller with the token of its listener is a part of the system: it can set the baggage of the traces.
       trustBaggage: (request) => request.principal?.via === "token",
       strictCalls: true,
@@ -153,12 +177,14 @@ export function faceOfRequest<F extends { readonly basePath: string }>(faces: re
   return faces.find((face) => face.basePath === picked[0]!.path);
 }
 
-// The identity of a request with the token of its face, or undefined, which refuses the request.
-function identityOf(face: Face | undefined, credentials: Credentials): RequestIdentity | undefined {
+// The identity of a request with a token of its face, or undefined, which refuses the request. A token gets only its own procedures.
+function identityOf(face: Face | undefined, credentials: Credentials, method: Method): RequestIdentity | undefined {
   if (face === undefined) return undefined;
   const sent = face.basic ? (basicPrincipal(credentials).bearer ?? credentials.bearer) : credentials.bearer;
-  if (sent === undefined || !sameToken(sent, face.token)) return undefined;
-  return { principal: { id: face.name === "exchange" ? "copy" : "operator", via: "token" } };
+  if (sent === undefined) return undefined;
+  const matched = face.tokens.find((item) => sameToken(sent, item.token));
+  if (matched === undefined || !matched.keys.includes(methodToPath(method).join("."))) return undefined;
+  return { principal: { id: matched.principal, via: "token" } };
 }
 
 // The comparison of two tokens in a time that does not depend on the first different character.

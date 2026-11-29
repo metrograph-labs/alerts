@@ -252,9 +252,25 @@ export function tellCall(options: TellCallOptions): (event: TellEvent, signal?: 
 
 /** This function reads the token of the intake from the home, or gives undefined when the file is absent. */
 export async function readTellToken(home: string): Promise<string | undefined> {
+  return readTokenFile(home, TELL_TOKEN_FILE);
+}
+
+/**
+ * This function gives the token of the intake. When the file `tell.token` is absent, it makes the file with a new token.
+ * Only the user of the file can read it (mode 0600). The flag `wx` keeps a file that another process made first.
+ */
+export async function tellToken(home: string): Promise<string> {
+  return tokenFile(home, TELL_TOKEN_FILE);
+}
+
+/**
+ * This function reads the token of a token file of the home, or gives undefined when the file is absent (AL-242).
+ * @throws Error when the token has fewer than `TELL_TOKEN_LENGTH` characters. The message holds no token.
+ */
+export async function readTokenFile(home: string, file: string): Promise<string | undefined> {
   try {
-    const token = (await readFile(join(home, TELL_TOKEN_FILE), "utf8")).trim();
-    if (token.length < TELL_TOKEN_LENGTH) throw new Error(`The file ${TELL_TOKEN_FILE} has fewer than ${TELL_TOKEN_LENGTH} characters. Remove it, and start the runtime again.`);
+    const token = (await readFile(join(home, file), "utf8")).trim();
+    if (token.length < TELL_TOKEN_LENGTH) throw new Error(`The file ${file} has fewer than ${TELL_TOKEN_LENGTH} characters. Remove it, and start the runtime again.`);
     return token;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
@@ -263,20 +279,20 @@ export async function readTellToken(home: string): Promise<string | undefined> {
 }
 
 /**
- * This function gives the token of the intake. When the file `tell.token` is absent, it makes the file with a new token.
- * Only the user of the file can read it (mode 0600). The flag `wx` keeps a file that another process made first.
+ * This function gives the token of a token file of the home (AL-242). When the file is absent, it makes the file with a new
+ * token. Only the user of the file can read it (mode 0600). The flag `wx` keeps a file that another process made first.
  */
-export async function tellToken(home: string): Promise<string> {
-  const known = await readTellToken(home);
+export async function tokenFile(home: string, file: string): Promise<string> {
+  const known = await readTokenFile(home, file);
   if (known !== undefined) return known;
   const token = randomBytes(32).toString("base64url");
   try {
-    await writeFile(join(home, TELL_TOKEN_FILE), `${token}\n`, { flag: "wx", mode: 0o600 });
+    await writeFile(join(home, file), `${token}\n`, { flag: "wx", mode: 0o600 });
     return token;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    const made = await readTellToken(home);
-    if (made === undefined) throw new Error(`The file ${TELL_TOKEN_FILE} is absent after a write that found it.`);
+    const made = await readTokenFile(home, file);
+    if (made === undefined) throw new Error(`The file ${file} is absent after a write that found it.`);
     return made;
   }
 }
