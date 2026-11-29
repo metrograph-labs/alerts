@@ -13,6 +13,16 @@ import { wilson } from "@mark1russell7/rigor-statistics";
 
 /** The cited counts of each cause, by the prefix of the kind and then by the id of the cause. */
 export const CAUSE_READS: Readonly<Record<string, Readonly<Record<string, readonly CauseRead[]>>>> = {
+  "met.winter": {
+    "co-poisoning": [
+      {
+        deaths: 19,
+        of: 246,
+        source: "Texas Department of State Health Services. February 2021 Winter Storm-Related Deaths, Texas. December 31, 2021",
+        url: "https://www.dshs.texas.gov/sites/default/files/news/updates/SMOC_FebWinterStorm_MortalitySurvReport_12-30-21.pdf",
+      },
+    ],
+  },
   "met.tropical": {
     "co-poisoning": [
       {
