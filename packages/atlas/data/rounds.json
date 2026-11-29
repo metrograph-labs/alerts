@@ -2916,5 +2916,84 @@
       "members": 1757,
       "cause": "Round 60 adds the class met.marine.low-water with the gauges of the Rhine and the Mississippi, thus the classes go to 217. The disruption of supply chains keeps its gap, thus the gaps stay at 58. With pegelonline as a plan, the river levels have 2 live sources, thus the dimensions go to 11."
     }
+  },
+  {
+    "round": 61,
+    "date": "2026-11-29",
+    "by": "One session, with one subagent for the research.",
+    "method": "The round looked again at the pest quarantines, a class with no live source. It searched ArcGIS Online for quarantine layers and read the layers of APHIS, California and Pennsylvania. It also read GOV.UK and the IPPC. Curl did the reads with the user agent alerts-atlas-research/1.0, one fetch for each URL.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json",
+      "The feature services of ArcGIS Online with the word quarantine in the title, from the search API of ArcGIS Online",
+      "The official pest reports of the IPPC: https://www.ippc.int/en/countries/all/pestreport/"
+    ],
+    "queries": [
+      "cdfa.ca.gov \"conditions of use\" copyright information reproduce",
+      "gov.uk \"demarcated area\" plant health statutory notice 2026",
+      "ippc.int pest reports RSS feed official pest report copyright terms of use FAO",
+      "European Commission plant health \"demarcated areas\" Xylella list updated food.ec.europa.eu EUROPHYT outbreaks public data",
+      "https://www.arcgis.com/sharing/rest/search?q=lanternfly%20quarantine%20AND%20type%3A%22Feature%20Service%22&num=50&f=json",
+      "https://www.arcgis.com/sharing/rest/search?q=%22fruit%20fly%22%20quarantine%20AND%20type%3A%22Feature%20Service%22&num=50&f=json",
+      "https://www.arcgis.com/sharing/rest/search?q=title%3Aquarantine%20AND%20type%3A%22Feature%20Service%22&num=100&sortField=modified&sortOrder=desc&f=json",
+      "https://www.arcgis.com/sharing/rest/content/items/e01d35a530304ceb9f31d65e8748f931?f=json",
+      "https://www.arcgis.com/sharing/rest/content/items/03e420ad869e4ef1bbe9eae24a7c7c04?f=json",
+      "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer?f=json",
+      "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1?f=json",
+      "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1/query (the newest 1000 records, and the count and the newest change of each program)",
+      "https://www.arcgis.com/sharing/rest/content/items/18ad33207d004d139fccc155b3db3ac7?f=json",
+      "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0?f=json",
+      "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0/query (all the boundaries, with no geometry)",
+      "https://www.cdfa.ca.gov/use.html",
+      "https://www.ca.gov/use/",
+      "https://www.arcgis.com/sharing/rest/content/items/e37cba4b4d6d4b1599fa9e1c0ce51913?f=json",
+      "https://services5.arcgis.com/n3KaqXoFYDuIhfyz/arcgis/rest/services/Quarantine_SpottedLanternfly/FeatureServer/0?f=json",
+      "https://catalog.data.gov/api/3/action/package_search?q=APHIS%20quarantine&rows=20",
+      "https://data.sa.gov.au/data/api/3/action/package_search?q=fruit%20fly&rows=10",
+      "https://www.gov.uk/api/search.json?q=%22demarcated%20area%22&count=25&order=-public_timestamp&fields=title,link,public_timestamp,format,organisations",
+      "https://www.gov.uk/api/content/guidance/sweet-chestnut-blight-identification-reporting-and-control",
+      "https://www.gov.uk/api/content/guidance/eight-toothed-spruce-bark-beetle-ips-typographus",
+      "https://www.gov.uk/api/content/guidance/eight-toothed-spruce-bark-beetle-ips-typographus-",
+      "https://www.gov.uk/api/content/guidance/eight-toothed-european-spruce-bark-beetle-ips-typographus",
+      "https://www.ippc.int/en/countries/all/pestreport/",
+      "https://www.ippc.int/en/legal/",
+      "https://www.ippc.int/robots.txt"
+    ],
+    "notes": [
+      "The plant protection program of APHIS keeps its federal quarantine areas as a public layer on ArcGIS Online. The layer had 4971 records of 20 programs.",
+      "The two newest federal areas were of 2026-11-16: a European cherry fruit fly area and a Mediterranean fruit fly area.",
+      "A read view of the same APHIS data has a licence for government purposes only. The open layer has a disclaimer only. The plan reads the open layer.",
+      "The APHIS layer has fields of the editor accounts. An adapter does not read the fields Creator and Editor.",
+      "The CDFA layer gives the active quarantine boundaries of California. The newest boundary was of 2026-10-07, for sweet orange scab.",
+      "With the APHIS layer and the CDFA layer, the pest quarantines have 2 planned sources with no risk. Thus the class has no gap.",
+      "The county layer of the spotted lanternfly in Pennsylvania has no licence and did not change after 2025-03-05.",
+      "The GOV.UK pages of the Forestry Commission give the demarcated areas of tree pests, but each pest has its own page. Two guessed page paths gave 404.",
+      "The IPPC pest reports give the status of a pest, not an order. They fit the facts of pests better than a quarantine class.",
+      "The control zones of bird flu stay in health.animal-disease, with defra-avian-influenza-zones. The round did not stretch the pest class to animal diseases.",
+      "The fruit fly dataset of South Australia gives the pest free areas, and it did not change after 2020. The round made no record of it.",
+      "The catalog API of data.gov gave 404. The round did not try again.",
+      "The EU list of the demarcated areas of Xylella is a PDF file with irregular updates. The round made no record of it.",
+      "The round did not read the Federal Register again. Rounds 49 and 51 found few changes of quarantined areas in it."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 57,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 34,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 61 plans the federal quarantine layer of APHIS and the quarantine layer of California, thus the pest quarantines have no gap and the gaps go to 57. The Pennsylvania layer names no agency, thus the unknown origins go to 16."
+    }
   }
 ]
