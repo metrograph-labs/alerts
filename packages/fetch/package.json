@@ -14,7 +14,7 @@
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
     "@mark1russell7/text": "^0.0.18",
-    "polite-crawler": "^0.7.12"
+    "polite-crawler": "^0.8.0"
   },
   "devDependencies": {
     "@mark1russell7/cue": "^2.0.0",

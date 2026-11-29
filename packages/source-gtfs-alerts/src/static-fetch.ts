@@ -16,8 +16,11 @@ export const STATIC_SOURCE = "gtfs-static" as SourceId;
 /** The longest time of one request of a static feed, in milliseconds. A ZIP file of a large network has tens of megabytes. */
 export const STATIC_TIMEOUT_MS = 180_000;
 
-/** The largest ZIP file of a static feed: 128 MiB. The transport of the static feeds gets this limit. */
-export const STATIC_MAX_BYTES: number = 128 * 1_048_576;
+/**
+ * The largest ZIP file of a static feed: 64 MiB. The transport of the static feeds gets this limit. A larger file gives a
+ * failure, and the reports of its feed keep no area. Thus one read cannot fill the memory of a small host.
+ */
+export const STATIC_MAX_BYTES: number = 64 * 1_048_576;
 
 /** The longest line of a file of a static feed, in UTF-16 code units. */
 export const STATIC_MAX_LINE = 65_536;
