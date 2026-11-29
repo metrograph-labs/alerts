@@ -5,7 +5,7 @@
  * that it gets.
  */
 import { isFrameClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { bucketOf, channelDownPolicy, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
+import { bucketOf, channelDownPolicy, type ChannelId, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
 import type { ChunkOptions, FoldMark, FoldSnapshot } from "@mark1russell7/sqlite";
 import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
@@ -16,6 +16,7 @@ import type { JointWatch } from "./joint.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
+import { createCheckIns, tapEvent, type CheckInOptions, type CheckInStep } from "./checkins.ts";
 import { createDispatcher, type DeliveryOptions, type DeliveryStep } from "./delivery.ts";
 import { drillStarts, drillStep, type CopyDrill } from "./drills.ts";
 import { entryIndex } from "./entries.ts";
@@ -182,6 +183,11 @@ export interface RuntimeOptions {
    */
   readonly drillWatches?: readonly DrillWatch[];
   /**
+   * The check-ins of this copy (AL-68). Each pass makes the plan of each check-in after its delivery step. Without the
+   * option, the runtime has no check-in. A check-in that is not live sends nothing.
+   */
+  readonly checkIns?: CheckInOptions;
+  /**
    * The store of the indicator readings. The runtime writes the readings of each fetch before its events. Without a store,
    * the runtime keeps no reading.
    */
@@ -264,6 +270,8 @@ export interface Pass {
   readonly wakeAt?: Instant;
   /** The ids of the events that are different from the events of the log with the same ids. The log kept its events. */
   readonly conflicts: readonly string[];
+  /** The check-in step of the pass, when the runtime has check-ins (AL-68). */
+  readonly checkIns?: CheckInStep;
   /**
    * The size of the step of the wall clock that the start of the pass wrote. A hook with times in memory moves them by
    * this size, as the runtime moves its own times.
@@ -368,6 +376,11 @@ export interface Runtime {
    * write fails. Then the position stays, and the next read gets the page again.
    */
   take(page: ReceivedPage): PageTake;
+  /**
+   * This function writes one tap of the person on the check-in `checkIn` (AL-68), and it starts the next pass. It gives false
+   * for a check-in that the runtime does not have, and then it writes nothing. The caller checks the code before the call.
+   */
+  checkIn(checkIn: string, via: ChannelId | "ui", duress: boolean): boolean;
   /**
    * This function gives the times of entry of the parts of the state on this copy (AL-18). An import gets the time of the
    * read that brought it, not the time of the other copy. The history route reads them.
@@ -696,6 +709,9 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   // from the own fetch records, not from the merged receipts, because the imports of another copy can fill the receipts.
   // A step of the wall clock moved the fetch records already, thus a sleep of a Linux host gives a step and no gap.
   const period = pollPeriod(config.sources);
+  // The check-ins of this copy (AL-68). They read the down spans of the same poll period.
+  const checkIns = options.checkIns === undefined ? undefined : createCheckIns(options.checkIns, { clock, run: options.run, period, state: () => state, append, wake: options.wake });
+  const checkInIds = new Set(options.checkIns?.checkIns.map((entry) => entry.id) ?? []);
   const followGap = (start: Instant): readonly string[] => {
     const gap = fetchGap(lastRound(state.fetched), start, period);
     if (gap === undefined) return [];
@@ -819,6 +835,9 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // The name covers only the part of the step before its first wait (AL-222).
       const delivery = await within("pass: delivery step", () => dispatcher?.step(at));
       if (delivery !== undefined) conflicts.push(...delivery.conflicts);
+      // The check-ins read the routes of the delivery step: the risk at the places of each person. Their sends are a part of the delivery phase.
+      const checked = checkIns === undefined ? undefined : await within("pass: delivery step", () => checkIns.step(at, delivery?.routes ?? []));
+      if (checked !== undefined) conflicts.push(...checked.conflicts);
       // A new or an ended exhaustion goes into the view of the next pass. Thus that pass comes at once, not at the next fetch.
       // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
       const changed = delivery !== undefined && JSON.stringify(delivery.exhausted) !== JSON.stringify(exhausted ?? []);
@@ -855,7 +874,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // run. A fetch that runs to its limit of one interval also ends at its next fetch. Such work is due, not a fault:
       // its wake is the first instant after the pass.
       const nextWork = earliest([...config.sources.map((descriptor) => nextFetch(state, descriptor)), ...scheduled.map((watch) => watch.nextReadAt()), channels?.wakeAt()]);
-      const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged ? at + 1 : undefined]);
+      const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, checked?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged ? at + 1 : undefined]);
       const pass: Pass = {
         at,
         fetched: due.map(({ descriptor }) => descriptor.id),
@@ -863,6 +882,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         conflicts,
         ...(stepped.size === 0 ? {} : { stepped: stepped.size }),
         ...(delivery === undefined ? {} : { delivery }),
+        ...(checked === undefined ? {} : { checkIns: checked }),
         ...(wakeAt === undefined ? {} : { wakeAt }),
         ...(breadth === undefined ? {} : { breadth }),
         ...(surprise === undefined ? {} : { surprise }),
@@ -873,6 +893,12 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     },
     share: (after, limit) => sharePage(log, { copy: self, log: logId }, after, limit),
     position: (copy) => (positions.get(copy) ?? state.exchanges[copy])?.next ?? 0,
+    checkIn: (checkIn, via, duress) => {
+      if (!checkInIds.has(checkIn)) return false;
+      append([tapEvent(checkIn, via, duress, clock.now(), state.steps.length)]);
+      options.wake?.();
+      return true;
+    },
     take: (page) => within("exchange: take of a page", () => {
       const logged = state.exchanges[page.copy];
       const result = importPage(page, { self, position: positions.get(page.copy) ?? logged, logged, now: clock.now() });
