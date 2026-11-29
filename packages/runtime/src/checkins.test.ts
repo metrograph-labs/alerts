@@ -461,8 +461,11 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
 
   // The script of the page in a fake browser: the elements of the page, the fragment of the link and a fetch to the host.
   function openPage(pageUrl: string, hash: string) {
-    const script = /<script>([\s\S]*)<\/script>/u.exec(CHECK_IN_PAGE)?.[1];
-    if (script === undefined) throw new Error("The page has no script.");
+    const lower = CHECK_IN_PAGE.toLowerCase();
+    const open = lower.indexOf("<script>");
+    const close = lower.lastIndexOf("</script");
+    if (open < 0 || close < open) throw new Error("The page has no script.");
+    const script = CHECK_IN_PAGE.slice(open + "<script>".length, close);
     let submit: ((event: { preventDefault(): void }) => Promise<void>) | undefined;
     const form = {
       addEventListener: (type: string, listener: typeof submit) => {
@@ -499,7 +502,7 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
       const html = await page.text();
       expect(html).toBe(CHECK_IN_PAGE);
       expect(html).not.toContain(TOKEN);
-      expect(html).not.toMatch(/<script[^>]*src|<link|<img|@import|url\(|https?:\/\//u);
+      expect(html).not.toMatch(/<script[^>]*src|<link|<img|@import|url\(|https?:\/\//iu);
       const policy = page.headers.get("content-security-policy") ?? "";
       expect(policy).toBe(CHECK_IN_PAGE_POLICY);
       expect(policy).toMatch(/^default-src 'none'; script-src 'sha256-[^']+'; style-src 'sha256-[^']+'; connect-src 'self'/u);
