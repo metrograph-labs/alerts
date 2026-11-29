@@ -18,6 +18,9 @@ on:
     types: [opened, synchronize, reopened, labeled]
   # A person starts a run of the head of a branch with gh workflow run start-gate.yml --ref <branch>.
   workflow_dispatch:
+  # The nightly run measures main with the tail gate only (CAP-111). The start gate runs on each pull request.
+  schedule:
+    - cron: "35 7 * * *"
 
 permissions:
   contents: read
@@ -44,21 +47,68 @@ jobs:
             capacity-app.json
             .github/workflows/start-gate.yml
 
+  # The tail gate (CAP-111, AL-222) starts the runtime from an old snapshot with a tail of 53790 events, and then starts
+  # the same home again. Its jobs take approximately 25 min more, thus it runs only for a change of the start path:
+  # the read of the snapshot, the fold of the tail and the write of a new snapshot. Each pattern names a file, thus a
+  # renamed file breaks the test start-gate-workflow.test.ts of the testkit, and does not leave the path without a gate.
+  tail-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@5d70553c6998c5f6f0fed13dc4528f6a207f2f4a # main
+        with:
+          paths: |
+            packages/runtime/src/instance.ts
+            packages/runtime/src/runtime.ts
+            packages/runtime/src/log.ts
+            packages/runtime/src/events.ts
+            packages/runtime/src/state.ts
+            packages/runtime/src/entries.ts
+            packages/runtime/src/retention.ts
+            packages/runtime/src/fold-mode.ts
+            packages/runtime/src/snapshot.ts
+            packages/runtime/src/snapshot-measure.ts
+            packages/runtime/src/start-snapshot.ts
+            packages/runtime/src/timed-snapshot.ts
+            packages/runtime/src/measured-start.ts
+            packages/testkit/src/seed-home.ts
+            pnpm-lock.yaml
+            capacity-app.json
+            .github/workflows/start-gate.yml
+
   start-gate:
     needs: changes
-    if: needs.changes.outputs.match == 'true'
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@44bf47fdff59acc19006295af0c826ec937cf9e2
+    # The nightly run is for the tail gate only.
+    if: needs.changes.outputs.match == 'true' && github.event_name != 'schedule'
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@171cc9cd92947cc3c555f357f8dc7ae8ce82f8d9
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A dispatch has no base: the empty value keeps the commit of the plan.
       base: ${{ github.event.pull_request.base.sha || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 44bf47fdff59acc19006295af0c826ec937cf9e2
+      capacity: 171cc9cd92947cc3c555f357f8dc7ae8ce82f8d9
+
+  start-gate-tail:
+    needs: tail-changes
+    if: needs.tail-changes.outputs.match == 'true'
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@171cc9cd92947cc3c555f357f8dc7ae8ce82f8d9
+    with:
+      commit: ${{ github.event.pull_request.head.sha || github.sha }}
+      # A dispatch and the nightly run have no base: the empty value keeps the commit of the plan.
+      base: ${{ github.event.pull_request.base.sha || '' }}
+      accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
+      capacity: 171cc9cd92947cc3c555f357f8dc7ae8ce82f8d9
+      limits: alerts-tail-gate.limits.json
 
   summary:
     name: Start gate OK
     if: ${{ !cancelled() }}
-    needs: [changes, start-gate]
+    needs: [changes, tail-changes, start-gate, start-gate-tail]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
