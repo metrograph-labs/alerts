@@ -51,7 +51,7 @@ const CENSUS_REGION = /^[A-Z]{2}$/;
 
 /**
  * The prefix of the series of a country of the census. Thus the series of Georgia (`iso3166:GE`) is not the series of
- * the state GA, and the series of Canada (`iso3166:CA`) is not the series of California (`CA`).
+ * the state GA. The series of Canada (`iso3166:CA`) is not the series of California (`CA`).
  */
 export const COUNTRY_SERIES_PREFIX = "iso3166:";
 

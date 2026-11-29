@@ -104,8 +104,8 @@ export interface EventFile {
 const COUNTRY_CODE = /^([A-Z]{2})(?:-[A-Z0-9]{1,3})?$/;
 
 /**
- * This function gives the countries of the census of the watched places: the ISO 3166-1 codes of their `iso3166` codes,
- * also the country of an ISO 3166-2 code. The countries are in the order of their codes, with no duplicate.
+ * This function gives the countries of the census of the watched places. These are the ISO 3166-1 codes of their
+ * `iso3166` codes, also the country of an ISO 3166-2 code. The countries are in the order of their codes, with no duplicate.
  *
  * The United States is not in the list: the census of its states (`watchedStates`) counts its events at a finer level.
  */
@@ -155,10 +155,11 @@ export function stampsToRead(last: string | undefined, newest: string): { readon
 
 /**
  * This function reads the events of one archive of an event file. It gives the text of the fault when the archive is
- * not one event file. With `expected` of the same time, it also examines the size and the MD5 digest. The function
- * `near` chooses the events of `keepEvent` that give a body. The default chooses each. The census counts the events of
- * `countEvent` in each region of `regions`, and in each country of `countries` by its ISO 3166-1 code. The function does
+ * not one event file. With `expected` of the same time, it also examines the size and the MD5 digest. The function does
  * not throw.
+ *
+ * The function `near` chooses the events of `keepEvent` that give a body. The default chooses each. The census counts
+ * the events of `countEvent` in each region of `regions`, and in each country of `countries` by its ISO 3166-1 code.
  */
 export function readEventFile(
   bytes: Uint8Array,
@@ -211,8 +212,8 @@ export function headBody(stamp: string, file: Pick<EventFile, "lines" | "parsed"
 }
 
 /**
- * This function gives the body of the census of one file: the time of the file, the count of each region and the count
- * of each country. The codes are in their order. A census with no country has no field `countries`, thus its body is
+ * This function gives the body of the census of one file. The body has the time of the file, the count of each region
+ * and the count of each country. The codes are in their order. A census with no country has no field `countries`, thus its body is
  * the body of a census before AL-162.
  */
 export function censusBody(stamp: string, census: Readonly<Record<string, number>>, countries: Readonly<Record<string, number>> = {}): string {
