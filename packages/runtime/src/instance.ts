@@ -102,7 +102,7 @@ import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nw
 import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type NwwsAccount, type OpenSession } from "@mark1russell7/alerts-source-nwws";
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
 import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP30_INDEX, type GfzFetchOptions } from "@mark1russell7/alerts-source-gfz";
-import { createCatalogFetch, createGtfsSource, type CatalogCopy, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
+import { createCatalogFetch, createGtfsSource, createStaticFetch, type CatalogCopy, type FeedPlaces, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { createEnergyChartsSource, ENERGY_CHARTS_DESCRIPTOR } from "@mark1russell7/alerts-source-energy-charts";
 import { createEia930Source, type Eia930FetchOptions } from "@mark1russell7/alerts-source-eia-930";
 import { createFirmsSource, type FirmsFetchOptions } from "@mark1russell7/alerts-source-firms";
@@ -152,6 +152,7 @@ import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type 
 import { contextKey, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR } from "./start-snapshot.ts";
 import { addZoneCodes, codesAtFix, keepShapes, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
+import { entryPlaces, keepTransitPlaces, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
 import { fixReads, type PositionIntake } from "./position-intake.ts";
 import { reportSource, type ReportIntake } from "./report-intake.ts";
 import { tellSource, type TellIntake } from "./tell-intake.ts";
@@ -473,9 +474,13 @@ const tsunamiFactory =
 
 /** This function gives the factory of the source of one transit feed. */
 const transitFactory =
-  (feed: GtfsFeed) =>
-  (options: Omit<GtfsFetchOptions, "feed">): SourceProcedures =>
-    createGtfsSource({ ...options, feed });
+  (feed: GtfsFeed, places: () => FeedPlaces | undefined) =>
+  (options: Omit<GtfsFetchOptions, "feed" | "places">): SourceProcedures =>
+    createGtfsSource({ ...options, feed, places });
+
+/** This function tells if the instance reads the static feeds of its transit feeds (AL-83). */
+const readsStatics = (options: Pick<InstanceOptions, "transit" | "transitPlaces" | "staticTransport">): boolean =>
+  options.transit !== undefined && options.transitPlaces !== undefined && options.staticTransport !== undefined;
 
 /** This function gives the factory of the source of one status page. */
 const statusPageFactory =
@@ -982,6 +987,15 @@ export interface InstanceOptions {
    */
   readonly transit?: TransitCache;
   /**
+   * The cache of the places of the transit feeds (AL-83). The entry gives the file `TRANSIT_PLACES_FILE` of the private
+   * folder. With it and `staticTransport`, the instance reads the static feed of each transit feed, one at a time.
+   */
+  readonly transitPlaces?: TransitPlacesCache;
+  /** The transport of the static feeds. Its limit of bytes and its time limit are larger than those of `transport`. */
+  readonly staticTransport?: Transport;
+  /** The instance gives each read of a static feed to this function. */
+  readonly onTransitPlaces?: (outcome: PlacesOutcome) => void;
+  /**
    * The most transit feeds of the instance. The default is `MAX_TRANSIT_FEEDS`. A measure of the capacity models gives a
    * higher limit. Thus it measures the cost of each polled source past the limit of a live copy (AL-126).
    */
@@ -1148,12 +1162,16 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
   readonly transitCopy: CatalogCopy | undefined;
   readonly chosen: ChosenFeeds;
+  /** The records of the places of the transit feeds (AL-83). The keeper changes the map, and the transit sources read it. */
+  readonly placeEntries: Map<string, PlacesEntry>;
+  /** The key of the places of the configuration (`placesKey`). */
+  readonly placesKey: string;
   readonly pace: Pace & { readonly scheduler: HostScheduler };
   readonly agent: string;
   readonly copy: CopySettings;
@@ -1186,6 +1204,9 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   // The transit feeds come from the copy of the catalog. Only this choice reads the positions of the places, and no request holds them.
   const transitCopy = options.transit?.read();
   const chosen = chooseFeeds(transitCopy, localPlaces(options.config.config), options.transitLimit);
+  // The places of the transit feeds (AL-83). A record with another key of the places gives no places.
+  const placeEntries = new Map(options.transitPlaces?.read() ?? []);
+  const key = placesKey(localPlaces(options.config.config));
   const factories = [
     createNwsSource,
     createIpawsSource,
@@ -1210,10 +1231,11 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
     ...feeds.map((feed) => feed.create),
     ...pages.map((page) => statusPageFactory(page)),
-    ...chosen.feeds.map((feed) => transitFactory(feed)),
+    ...chosen.feeds.map((feed) => transitFactory(feed, () => entryPlaces(placeEntries, feed.id, key))),
   ];
   // The host of the transit catalog has a place of its own in the pace. Thus a read of the catalog does not stop a source.
-  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1));
+  // The hosts of the static feeds have one place of their own too. The keeper reads one static feed at a time.
+  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0));
   // One User-Agent for each request of the instance: the sources and the store of shapes.
   const agent = userAgent(options.config.config.contact);
   const polled = factories.map((make) => make({ pace, transport: options.transport, userAgent: agent }));
@@ -1236,7 +1258,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
 
   const descriptors = sources.map((source) => source.describe());
   const strayLeaves = strayLeaveIds(copy, made.map((source) => source.describe().id));
-  return { transitCopy, chosen, pace, agent, copy, sources, descriptors, strayLeaves };
+  return { transitCopy, chosen, placeEntries, placesKey: key, pace, agent, copy, sources, descriptors, strayLeaves };
 }
 
 /**
@@ -1292,7 +1314,7 @@ export function openInstance(options: InstanceOptions): Instance {
   const { clock } = options;
   // A change of the wall clock of CLOCK_STEP_ABOVE or less is a drift. A larger change is a step of the clock.
   const wall = frameClock(options.wall, clock, { driftLimit: CLOCK_STEP_ABOVE });
-  const { transitCopy, chosen, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
+  const { transitCopy, chosen, placeEntries, placesKey: placesKeyOf, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
   const kinds = [...new Set(descriptors.flatMap((descriptor) => descriptor.kinds))];
 
   const { recipients } = options.config;
@@ -1366,21 +1388,50 @@ export function openInstance(options: InstanceOptions): Instance {
   };
   const shapes = keepShapes({ store, places, onShapes, close: () => cache?.close() });
   const transitCache = options.transit;
-  const transit: InstanceTransit | undefined =
+  // The keeper of the places reads at most one static feed after each pass (AL-83).
+  const placesCache = options.transitPlaces;
+  const staticTransport = options.staticTransport;
+  const placesKeeper =
+    transitCache === undefined || placesCache === undefined || staticTransport === undefined
+      ? undefined
+      : keepTransitPlaces({
+          cache: placesCache,
+          entries: placeEntries,
+          feeds: chosen.feeds,
+          fetch: createStaticFetch({ pace, transport: staticTransport, userAgent: agent }),
+          now: () => wall.now(),
+          near: sourceNear(options.config.config, { matchesOnMachine: true }) ?? (() => false),
+          key: placesKeyOf,
+          onPlaces: options.onTransitPlaces,
+        });
+  const catalogKeeper =
     transitCache === undefined
       ? undefined
+      : keepTransit({
+          cache: transitCache,
+          copy: transitCopy,
+          fetch: createCatalogFetch({ pace, transport: options.transport, userAgent: agent }),
+          now: () => wall.now(),
+          places,
+          opened: feedsKey(chosen.feeds),
+          limit: options.transitLimit,
+          onFeeds: options.onTransitFeeds,
+          onTransit: options.onTransit,
+        });
+  const transit: InstanceTransit | undefined =
+    catalogKeeper === undefined
+      ? undefined
       : {
-          ...keepTransit({
-            cache: transitCache,
-            copy: transitCopy,
-            fetch: createCatalogFetch({ pace, transport: options.transport, userAgent: agent }),
-            now: () => wall.now(),
-            places,
-            opened: feedsKey(chosen.feeds),
-            limit: options.transitLimit,
-            onFeeds: options.onTransitFeeds,
-            onTransit: options.onTransit,
-          }),
+          afterPass() {
+            catalogKeeper.afterPass();
+            placesKeeper?.afterPass();
+          },
+          idle: async () => {
+            await Promise.all([catalogKeeper.idle(), placesKeeper?.idle()]);
+          },
+          close: async () => {
+            await Promise.all([catalogKeeper.close(), placesKeeper?.close()]);
+          },
           chosen,
           copied: transitCopy !== undefined,
         };

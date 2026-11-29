@@ -43,6 +43,8 @@ export {
 export type { AlertBody, CensusBody } from "./map.ts";
 export { decodeFeed, GTFS_REALTIME_DESCRIPTOR } from "./proto.ts";
 export { DEFAULT_STATIC_LIMITS, STATIC_FILES, staticPlaces } from "./static.ts";
+export { createStaticFetch, STATIC_MAX_BYTES, STATIC_MAX_LINE, STATIC_SOURCE, STATIC_TIMEOUT_MS, zipLines } from "./static-fetch.ts";
+export type { StaticFetch, StaticFetched, StaticFetchOptions } from "./static-fetch.ts";
 export type { StaticCounts, StaticFile, StaticLimits, StaticLines, StaticResult } from "./static.ts";
 export type { Alert, EntitySelector, FeedEntity, FeedMessage, TimeRange, TranslatedString, Translation } from "./proto.ts";
 
@@ -57,7 +59,10 @@ export function createGtfsSource(options: GtfsFetchOptions): SourceProcedures {
     describe: () => descriptor,
     // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
     fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(options.feed, observation),
+    map: ({ observation }) => {
+      const places = options.places?.();
+      return mapObservation(places === undefined ? options.feed : { ...options.feed, places }, observation);
+    },
     check: ({ observations }) => checkCanary(observations),
   };
 }
