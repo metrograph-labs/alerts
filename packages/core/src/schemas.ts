@@ -187,6 +187,7 @@ import type { ThrottleConfig } from "./throttle.ts";
 import type { InstalledPackage, SoftwareMatch, SoftwarePart, SoftwareStack } from "./software.ts";
 import type { EscalationEnd, Recipient } from "./delivery.ts";
 import type { DrillConfig, DrillPath } from "./drill.ts";
+import type { CheckInConfig, CheckInConsent, CheckInContactConfig, CheckInDuress, CheckInLadder, CheckInSchedule } from "./checkin.ts";
 import { OPT_IN_WAYS, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { RankDelays } from "./escalation.ts";
 import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
@@ -1752,6 +1753,59 @@ export const drillConfigSchema: z.ZodType<DrillConfig, DrillConfig> = schemaOf<D
     .readonly(),
 );
 
+// The form of the id of a check-in and of a contact of a check-in.
+const CHECK_IN_ID_FORM = /^[a-z0-9][a-z0-9-]{0,31}$/u;
+
+/** This schema checks the schedule of a check-in. `loadConfig` checks the bounds and the order of the intervals. */
+export const checkInScheduleSchema: z.ZodType<CheckInSchedule, CheckInSchedule> = schemaOf<CheckInSchedule>()(
+  z.strictObject({ calm: durationSchema, notice: durationSchema.exactOptional(), urgent: durationSchema.exactOptional(), "life-safety": durationSchema.exactOptional() }).readonly(),
+);
+
+/** This schema checks the times of the ladder of a check-in. `loadConfig` checks their bounds. */
+export const checkInLadderSchema: z.ZodType<Partial<CheckInLadder>, Partial<CheckInLadder>> = schemaOf<Partial<CheckInLadder>>()(
+  z.strictObject({ grace: durationSchema.exactOptional(), resume: durationSchema.exactOptional() }).readonly(),
+);
+
+/** This schema checks the form of the record of the agreement of a contact. `loadConfig` checks the time and the words. */
+export const checkInConsentSchema: z.ZodType<CheckInConsent, CheckInConsent> = schemaOf<CheckInConsent>()(
+  z.strictObject({ at: z.string().min(1), way: z.enum(OPT_IN_WAYS), words: z.string().min(1) }).readonly(),
+);
+
+/** This schema checks one contact of a check-in. `loadConfig` checks the channel, the address and the agreement. */
+export const checkInContactConfigSchema: z.ZodType<CheckInContactConfig, CheckInContactConfig> = schemaOf<CheckInContactConfig>()(
+  z
+    .strictObject({
+      id: z.string().regex(CHECK_IN_ID_FORM, "The id of a contact of a check-in is 1 to 32 lowercase letters, digits and hyphens."),
+      channel: channelIdSchema,
+      address: z.record(z.string(), addressValueSchema).readonly(),
+      agreed: checkInConsentSchema.exactOptional(),
+    })
+    .readonly(),
+);
+
+/** This schema checks the duress code of a check-in and its list of contacts. */
+export const checkInDuressSchema: z.ZodType<CheckInDuress, CheckInDuress> = schemaOf<CheckInDuress>()(
+  z.strictObject({ code: secretRefSchema, contacts: z.array(z.string().min(1)).readonly().exactOptional() }).readonly(),
+);
+
+/** This schema checks one check-in of the configuration (AL-68). `loadConfig` checks the person, the policies and the contacts. */
+export const checkInConfigSchema: z.ZodType<CheckInConfig, CheckInConfig> = schemaOf<CheckInConfig>()(
+  z
+    .strictObject({
+      id: z.string().regex(CHECK_IN_ID_FORM, "The id of a check-in is 1 to 32 lowercase letters, digits and hyphens."),
+      person: personIdSchema,
+      name: z.string().min(1),
+      zone: z.string().min(1),
+      live: z.boolean().exactOptional(),
+      schedule: checkInScheduleSchema.exactOptional(),
+      ladder: checkInLadderSchema.exactOptional(),
+      code: secretRefSchema.exactOptional(),
+      contacts: z.array(checkInContactConfigSchema).readonly(),
+      duress: checkInDuressSchema.exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks a table of rank delays: a duration for some levels. `loadConfig` checks the bounds of each value. */
 export const rankDelaysSchema: z.ZodType<RankDelays, RankDelays> = schemaOf<RankDelays>()(
   z.strictObject({ digest: durationSchema.exactOptional(), notice: durationSchema.exactOptional(), urgent: durationSchema.exactOptional(), "life-safety": durationSchema.exactOptional() }).readonly(),
@@ -1859,6 +1913,7 @@ export const alertConfigSchema: z.ZodType<AlertConfig, AlertConfig> = schemaOf<A
       assess: assessPolicySchema.exactOptional(),
       drills: z.array(drillConfigSchema).readonly().exactOptional(),
       optIn: z.array(optInConfigSchema).readonly().exactOptional(),
+      checkIns: z.array(checkInConfigSchema).readonly().exactOptional(),
       channelDown: channelDownConfigSchema.exactOptional(),
       sourceClear: sourceClearConfigSchema.exactOptional(),
       sendLimit: sendLimitConfigSchema.exactOptional(),

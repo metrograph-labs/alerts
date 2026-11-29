@@ -2109,6 +2109,130 @@ The next steps are these:
 - A drill of the outage call.
 - Later: a view of the plan of each person on the page. No page shows a plan today. That view also shows the steps that the channel rules remove (`Route.ruled`).
 
+### Check-ins (AL-68)
+
+A person taps one check-in on a schedule. When the person does not check in, the system reminds the person, and then tells the contacts that the person chose (AL-68). The module `checkin.ts` of the core gives the check-ins as data and as pure functions. The functions read no clock and no channel.
+
+The design is not live. A check-in has `live: false` by default, and the runtime does not run check-ins yet. The person approves this design, and each contact agrees, before a live use.
+
+#### The data
+
+- A check-in (`CheckInConfig`) has an id, a person, the name of the person for the contacts, a time zone and a list of contacts. The field `checkIns` of the configuration holds the list (AL-17).
+- `live` is `false` by default. Then `checkInPlan` gives a plan with `dry: true`, and the runtime sends nothing for it.
+- `schedule` gives the interval at each level of risk. Its default is `DEFAULT_CHECK_IN_SCHEDULE`.
+- `ladder` gives the cancel window `grace` and the time `resume` after a down span. Its default is `DEFAULT_CHECK_IN_LADDER`.
+- `code` and `duress.code` name secrets. The codes stay in the secret store, and the configuration holds only their names.
+- The schema `checkInConfigSchema` checks the form. `checkInProblems` and `loadConfig` check the rest.
+
+#### The levels and the intervals
+
+The risk of a cycle is the highest level of a live incident at the places of the person. The runtime gives the spans of the risk (`RiskSpan`).
+
+| Risk | Default interval | Level of the reminders |
+| --- | --- | --- |
+| calm (no live incident) | 24 hours | `urgent` |
+| `notice` | the interval of calm | `urgent` |
+| `urgent` (a warning) | 3 hours | `urgent` |
+| `life-safety` (a severe event) | 1 hour | `life-safety` |
+
+- A level with no entry in the schedule takes the interval of the level below it.
+- Each interval is from 15 minutes to 7 days. A higher level has an interval that is not longer than the interval of a lower level.
+- A cycle starts at the last check-in, or at the start of the check-in. The due time is the earliest of these times: the start plus the calm interval, and for each risk span, the later of the start and the start of the span, plus the interval of its level.
+- Below `life-safety`, a due time in the quiet window of the person moves to the end of the window. In a life-safety event, the due time does not move.
+
+#### The ladder of a missed check-in
+
+1. At the due time, the reminders start. The steps come from the policy of the person for the subject `alerts.checkin` with the id of the check-in (`reminderPolicy`). Without such a policy, the policy of the level applies.
+2. `escalate` makes the reminders. Thus a reminder uses the rank wait, the rank floors, the ledger and the keys of a usual escalation. A call is a step of the policy.
+3. The cancel window starts after the last step. It ends `grace` after the end of the escalation (the last step plus `exhaustedAfter` of the policy), or `grace` after the first accepted reminder, the later of the two. The default `grace` is 15 minutes.
+4. At the end of the cancel window, each contact with a valid agreement gets one message: the name of the person, the due time and the time of the last check-in.
+5. The reminders continue after the message, until the person checks in.
+6. A check-in ends the cycle. The reminder deliveries of the cycle become cancels. Each contact who got the message of the miss gets a second message: the person checked in.
+
+The ladder has two holds. No contact gets a message in a hold:
+
+- No reminder reached the person: no channel accepted a reminder. A down channel of the person is not a missed check-in. The first accepted reminder starts the cancel window again.
+- The check-in path is down (the next part).
+
+#### The down-system rule
+
+A down system is a different event from a missed check-in. A check-in that the system did not receive can be lost. Thus a contact gets no message from it.
+
+- The runtime gives the down spans of the check-in path (`DownSpan`): the copy did not run, the intake of the check-ins did not answer, or the copy saw a dark host.
+- A span that starts before the contacts got the message moves the due time to the end of the span plus `resume`. The default `resume` is 30 minutes.
+- A span that ends before the due time less `resume` changes nothing.
+- While the span is open, the cycle is `held`. The plan sends no reminder and no message.
+- The reminders from before the span become cancels. The next reminders get new keys (an episode of `messageKey`). The text of a reminder tells the person that the service was down.
+- A span after the message to the contacts does not take the message back.
+
+#### The state machine
+
+`CHECK_IN_MACHINE` is the machine document of one cycle, in the format `mark1russell7.machine/1` of `@mark1russell7/algebra`. Each plan gives the transitions of the ended cycle and of the current cycle, and `replay` of algebra checks them.
+
+| From | Event | To |
+| --- | --- | --- |
+| `waiting` | `timer.due` | `reminding` |
+| `reminding` | `timer.last` | `grace` |
+| `grace` | `timer.tell` | `told`, or `held` when no reminder reached the person |
+| `held` | `app.reached` | `grace` |
+| each state | `app.down` | `held` |
+| `held` | `app.up` | `waiting` |
+| each state | `app.checkin` | `closed` |
+
+#### The messages
+
+- A reminder (`reminderMessage`): "Check in now". The text tells the due time, the end of the cancel window and a down span when it moved the due time.
+- A missed check-in (`contactMessage`, kind `missed`): the name of the person, the due time and the time of the last check-in. The text asks the contact to call the person.
+- A check-in after a miss (kind `clear`): the time of the check-in.
+- A duress check-in (kind `duress`): a silent alarm. The text tells the contact not to reply to the person about it.
+- Each message to a contact tells that it is an automatic message, and that the contact agreed to get it.
+- The times are in the time zone of the check-in.
+
+#### The duress check-in
+
+The duress check-in is optional data. The person enters the duress code in place of the usual code.
+
+- The answer and the view are those of a usual check-in. The cycle ends, and the reminders stop. The plan shows the same state and the same cycle.
+- Each contact of the duress list gets a silent message at once, at the level `life-safety`. Without a list, each contact gets it.
+- No message of a later check-in follows a duress check-in.
+- A duress code needs a usual code too. Then each check-in asks for a code, and the two check-ins look the same. The two codes are different secrets.
+
+#### The consent of the contacts
+
+- A contact is not a person of the configuration. A contact has an id, a channel, an address and the record of the agreement (`agreed`).
+- The record has the time in UTC with seconds, the way (`written` or `spoken`) and the version of the words (`CHECK_IN_WORDS`).
+- A contact with no record, a record of a bad form or a record after the time of the plan gets no message. The plan lists the contact in `refused`.
+- A record of a bad form is a problem of the load. A live check-in with no agreed contact is a problem, because a miss then tells nobody.
+- A channel with an opt-in field (AL-56) also needs the number of the contact on the opt-in list.
+- The ledger keeps each contact as the person `checkin:<check-in>:<contact>` (`contactPerson`). Thus a repeat of a message gives no send, also from the other copy.
+- Each problem names ids, and no address, no name and no code.
+
+#### The drills of the check-in path
+
+A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the reminder channels of a check-in with no drill of the person. A view shows the gaps. A gap is not a problem of the load.
+
+A drill of the full check-in path waits for the runtime: a test check-in that the person misses on purpose, with a test contact who agreed.
+
+#### The fault cases
+
+The tests of `checkin.test.ts` cover these cases:
+
+- The person checks in during the cancel window: no message to a contact.
+- No reminder reached the person: a hold, with no message.
+- A down span before and during the ladder: a new due time, cancels and no message.
+- An open down span: a hold, with no reminder and no message.
+- A copy of rank 1: the same end of the cancel window, and a send after the rank wait.
+- A message that another copy sent: the ledger has it, thus this copy does not send it.
+- A contact with no agreement: no message.
+- A run on the test clock of algebra: the reminders, the message of the miss and the message of the check-in, each at its time.
+
+#### The next steps
+
+- The person approves the defaults: the intervals, the cancel window, the resume time, the messages and the duress check-in.
+- The runtime wiring, off by default: the intake of the taps and the codes, the risk spans from the incidents, the down spans from the log and the sends through the channel layer.
+- A page with one button for the check-in.
+- A drill of the full check-in path.
+
 ## People and places
 
 The contracts carry only ids: `PersonId` and `PlaceId`. The runtime gets people, places, addresses and the night rule of each person from the private configuration.
