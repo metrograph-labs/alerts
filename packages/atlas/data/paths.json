@@ -2961,7 +2961,7 @@
     "id": "services1.arcgis.com",
     "name": "services1.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feed of njdep-hab-sampling."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of njdep-hab-sampling and idaho-power-psps-areas."
   },
   {
     "id": "asrv.avinor.no",
@@ -3298,5 +3298,29 @@
     "name": "www.pge.com",
     "kind": "host",
     "note": "The host of the pages of pge-psps-events."
+  },
+  {
+    "id": "services2.arcgis.com",
+    "name": "services2.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feed of cpuc-psps-event-map."
+  },
+  {
+    "id": "services3.arcgis.com",
+    "name": "services3.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feed of liberty-psps-zones."
+  },
+  {
+    "id": "services5.arcgis.com",
+    "name": "services5.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feed of nwe-psps-incidents."
+  },
+  {
+    "id": "services6.arcgis.com",
+    "name": "services6.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of sce-psps-powi-view and portland-general-psps-areas."
   }
 ]
