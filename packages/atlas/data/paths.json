@@ -1386,12 +1386,6 @@
     "note": "The host of the feed of faa-notam-api."
   },
   {
-    "id": "portwatch.imf.org",
-    "name": "portwatch.imf.org",
-    "kind": "host",
-    "note": "The host of the feed of imf-portwatch."
-  },
-  {
     "id": "poweroutage.us",
     "name": "poweroutage.us",
     "kind": "host",
@@ -2481,7 +2475,7 @@
     "id": "www.navcen.uscg.gov",
     "name": "www.navcen.uscg.gov",
     "kind": "host",
-    "note": "The host of the feed of uscg-navcen."
+    "note": "The host of the feed of uscg-navcen and of the page of uscg-port-status."
   },
   {
     "id": "www.ncigf.org",
@@ -3045,7 +3039,7 @@
     "id": "services9.arcgis.com",
     "name": "services9.arcgis.com",
     "kind": "host",
-    "note": "A host of the feature layers of ArcGIS Online, the feed of losco-active-spills."
+    "note": "A host of the feature layers of ArcGIS Online. The host of the feeds of losco-active-spills and the three records of IMF PortWatch."
   },
   {
     "id": "gis.ecdc.europa.eu",
@@ -3322,5 +3316,23 @@
     "name": "services6.arcgis.com",
     "kind": "host",
     "note": "A host of ArcGIS Online of Esri. The host of the feeds of sce-psps-powi-view and portland-general-psps-areas."
+  },
+  {
+    "id": "pancanal.com",
+    "name": "pancanal.com",
+    "kind": "host",
+    "note": "The host of the feed of panama-canal-advisories."
+  },
+  {
+    "id": "www.suezcanal.gov.eg",
+    "name": "www.suezcanal.gov.eg",
+    "kind": "host",
+    "note": "The host of the page of suez-canal-circulars."
+  },
+  {
+    "id": "www.mpa.gov.sg",
+    "name": "www.mpa.gov.sg",
+    "kind": "host",
+    "note": "The host of the feed of mpa-singapore-releases."
   }
 ]

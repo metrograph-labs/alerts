@@ -1567,7 +1567,7 @@
       "UNDRR-ISC HIPs 2025: TL Supply Chain Failure",
       "WEF Global Risks (not opened)"
     ],
-    "gap": "PortWatch page showed only its title. No other source was opened.",
+    "gap": "No live source. Round 60: the IMF terms forbid bulk download by automated technology. The Panama Canal advisories are PDF files, and the US Coast Guard port status gave 403.",
     "round": 1
   },
   {
@@ -2495,6 +2495,22 @@
     ],
     "gap": null,
     "round": 1
+  },
+  {
+    "id": "met.marine.low-water",
+    "subjectKinds": [
+      "place",
+      "entity"
+    ],
+    "examples": [
+      "The Rhine at Kaub falls below the lowest navigable level",
+      "A gauge of the Mississippi is forecast below its low-water threshold"
+    ],
+    "references": [
+      "NWS National Water Prediction Service: the low-water threshold of a gauge"
+    ],
+    "gap": null,
+    "round": 60
   },
   {
     "id": "met.outlook",
