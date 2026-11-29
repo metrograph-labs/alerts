@@ -3085,5 +3085,68 @@
       "members": 1757,
       "cause": "Round 62 moves nrc-uscg-reports from later to plan. Thus the spills and the pipeline incidents have no gap, and the gaps go to 55."
     }
+  },
+  {
+    "round": 63,
+    "date": "2026-11-29",
+    "by": "One session, with no subagent.",
+    "method": "The round looked again at the air accidents, a class with one live source. It read the accident statements of the FAA and the feeds of the NSIA, with the terms of each. Curl did the reads with the user agent alerts-atlas-research/1.0, one fetch for each URL.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json",
+      "The safety investigation authorities of Norway, Sweden and Japan, from web search"
+    ],
+    "queries": [
+      "Japan Transport Safety Board aircraft accidents under investigation list 調査中 航空事故",
+      "Norwegian Safety Investigation Authority NSIA aviation ongoing investigations RSS",
+      "Statens haverikommission SHK pågående utredningar luftfart RSS",
+      "運輸安全委員会 航空事故 調査中の事案 一覧 jtsb.mlit.go.jp",
+      "faa.gov web policies copyright public domain information on this site",
+      "https://www.faa.gov/newsroom/statements/accident_incidents",
+      "https://www.faa.gov/robots.txt",
+      "https://www.faa.gov/web_policies/",
+      "https://www.faa.gov/web_policies",
+      "https://www.faa.gov/web_policies/disclaimer",
+      "https://nsia.no/Aviation/Current-investigations",
+      "https://nsia.no/robots.txt",
+      "https://nsia.no/rss?lcid=1033&type=0",
+      "https://nsia.no/rss?lcid=1033&type=4",
+      "https://nsia.no/rss?lcid=1044&type=0",
+      "https://nsia.no/Rail/Rail/Investigations/26-719",
+      "https://nsia.no/Aviation/Aviation/Investigations/26-522"
+    ],
+    "notes": [
+      "The FAA gives a statement on the day of each crash that it investigates. The statement tells the type of the aircraft, the place, the local time and the count of people on board.",
+      "The page held 1,199 statements from 2024-04-29 to 2026-11-24. The newest statement told of a crash at 15:30 local time on 2026-11-24.",
+      "faa-accident-statements is a plan. With aaib-deployments-govuk, the air accidents have 2 planned sources with no risk, one in the US and one in the United Kingdom. Thus the class has no gap.",
+      "An adapter keeps only the type, the place, the time and the count of people on board of each statement.",
+      "The web policies of the FAA with a final slash gave a redirect. The round read the page with no final slash. The web policies and the disclaimer give no rule on automated reading.",
+      "The NSIA gives a feed for each mode, with the new investigations and the reports. The date of an item is the date of the latest update of the page, so the first notice can be earlier.",
+      "The NSIA items came 11 and 21 days after the events. This is a record after the fact, as the RAIB notices. Thus nsia-investigations-rss is later.",
+      "The Norwegian feed of the NSIA gave a redirect. The round did not follow it.",
+      "Search results show that the JTSB gives its list of open investigations as a PDF file each month. The round did not read the files.",
+      "The search for the open investigations of the SHK of Sweden found only annual reports and final reports. The round made no record of it.",
+      "The rail accidents keep their gap with 1 source, nrc-uscg-reports."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 54,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 34,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 63 plans the accident statements of the FAA. Thus the air accidents have no gap, and the gaps go to 54."
+    }
   }
 ]

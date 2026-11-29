@@ -28497,5 +28497,88 @@
       "https://data.ca.gov/api/3/action/package_search?q=oil%20spill%20incident%20tracking&rows=5",
       "https://services2.arcgis.com/Uq9r85Potqm3MfRV/arcgis/rest/services/biosds394_fmu/FeatureServer/0?f=json"
     ]
+  },
+  {
+    "id": "faa-accident-statements",
+    "name": "FAA statements on aircraft accidents and incidents",
+    "classes": [
+      "transport.air.accident"
+    ],
+    "url": "https://www.faa.gov/newsroom/statements/accident_incidents",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.faa.gov/web_policies",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The statements are works of the US government, so they are in the public domain in the United States. The robots.txt of www.faa.gov does not block /newsroom/. The web policies and the disclaimer give no rule on automated reading. The disclaimer is the standard notice of a US government system."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 63,
+    "delay": "The same day: the statement of 2026-11-24 told of a crash at 15:30 local time on that day. The page tells that a preliminary report comes on the next business day.",
+    "history": "The page held 1,199 statements from 2024-04-29 to 2026-11-24 in the read of 2026-11-29: 407 in 2024, 479 in 2025 and 313 in 2026.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the crashes and other events of general aviation, commercial aviation, helicopters, drones and commercial space that the FAA investigates. Of the 1,199 statements, 753 were general aviation and 418 commercial aviation.",
+    "origins": [
+      "faa"
+    ],
+    "path": [
+      "www.faa.gov"
+    ],
+    "decision": "plan",
+    "reason": "The FAA tells on the day of the event that an aircraft crashed, with the type, the place and the local time. The page has a heading for each date, so an adapter reads each statement below its heading.",
+    "evidence": [
+      "https://www.faa.gov/newsroom/statements/accident_incidents",
+      "https://www.faa.gov/robots.txt",
+      "https://www.faa.gov/web_policies",
+      "https://www.faa.gov/web_policies/disclaimer"
+    ]
+  },
+  {
+    "id": "nsia-investigations-rss",
+    "name": "NSIA: the RSS feeds of the news and the investigations",
+    "classes": [
+      "transport.air.accident",
+      "transport.rail.accident"
+    ],
+    "url": "https://nsia.no/rss?lcid=1033&type=0",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms of use on the site, only a privacy statement. The robots.txt of nsia.no permits each path. The site gives a feed for each mode."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 63,
+    "delay": "Days to weeks. The item of 2026-11-23 told of a rail accident of 2026-11-12. The item of 2026-09-08 told of an air accident of 2026-08-18.",
+    "history": "no (each feed has its last 10 items. Each investigation page stays on the site.)",
+    "rateLimit": "unknown",
+    "coverage": "Norway: the accidents and serious incidents of aviation, rail, road, sea and defence that the NSIA investigates. The news feed had 10 items from 2026-09-08 to 2026-11-23.",
+    "origins": [
+      "nsia"
+    ],
+    "path": [
+      "nsia.no"
+    ],
+    "decision": "later",
+    "reason": "The NSIA tells of each new investigation in a feed with no key. But an item comes 11 to 21 days after the event, and the site gives no terms of use.",
+    "evidence": [
+      "https://nsia.no/rss?lcid=1033&type=0",
+      "https://nsia.no/rss?lcid=1033&type=4",
+      "https://nsia.no/Aviation/Current-investigations",
+      "https://nsia.no/Rail/Rail/Investigations/26-719",
+      "https://nsia.no/Aviation/Aviation/Investigations/26-522",
+      "https://nsia.no/robots.txt"
+    ]
   }
 ]

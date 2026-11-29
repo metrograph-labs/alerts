@@ -3189,7 +3189,7 @@
     "id": "www.faa.gov",
     "name": "www.faa.gov",
     "kind": "host",
-    "note": "The host of the main site of the FAA, the page of faa-flight-prohibitions."
+    "note": "The host of the main site of the FAA, the pages of faa-flight-prohibitions and faa-accident-statements."
   },
   {
     "id": "www.tsb-bst.gc.ca",
@@ -3370,5 +3370,11 @@
     "name": "www1.aer.ca",
     "kind": "host",
     "note": "The host of the product catalogue of the AER, the list of aer-incidents."
+  },
+  {
+    "id": "nsia.no",
+    "name": "nsia.no",
+    "kind": "host",
+    "note": "The host of the site of the NSIA, the feeds of nsia-investigations-rss."
   }
 ]
