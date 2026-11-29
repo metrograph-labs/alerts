@@ -22,6 +22,6 @@
     "@mark1russell7/alerts": "workspace:*",
     "@mark1russell7/text": "^0.0.18",
     "@procedures/notify": "^0.68.0",
-    "polite-crawler": "^0.8.0"
+    "polite-crawler": "^0.8.1"
   }
 }
