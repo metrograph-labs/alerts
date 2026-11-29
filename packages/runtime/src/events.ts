@@ -228,6 +228,17 @@ export interface LoopEvent extends Envelope<"loop"> {
 }
 
 /**
+ * No own fetch round of this copy started from `from` to `time`, for `DARK_ROUNDS` poll periods or longer (AL-236). The pass
+ * at `time` writes the event before its fetches. The fold keeps the gaps of `DARK_WINDOW`, and a system report tells them.
+ * The event stays in its copy: it is a fact of this runtime. The fold of the fetch events does not change, thus a snapshot
+ * of the old fold gets an exact upgrade.
+ */
+export interface DarkEvent extends Envelope<"dark"> {
+  /** The start of the last own fetch round before the gap. */
+  readonly from: Instant;
+}
+
+/**
  * At the boot, the log file was broken. The runtime moved it into a quarantine folder, and it started a new file with
  * each event that the salvage read. This event comes after the salvaged events. Its fold gives a system report.
  */
@@ -359,7 +370,8 @@ export type RuntimeEvent =
   | RetiredEvent
   | DrillEvent
   | ModeEvent
-  | LoopEvent;
+  | LoopEvent
+  | DarkEvent;
 
 /** The types of the events. */
 export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
@@ -388,6 +400,7 @@ export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
   "drill",
   "mode",
   "loop",
+  "dark",
 ];
 
 /**

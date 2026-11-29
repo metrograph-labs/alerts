@@ -12,6 +12,7 @@
 import { open, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { blockSizeText, LAST_LINE_LIMIT, type Duration, type Instant, type LastEnd, type LastEndReport } from "@mark1russell7/alerts";
+import { SUPERVISOR_NOTE } from "@mark1russell7/service/host";
 import { truncate } from "@mark1russell7/text/length";
 import { hostFolder, RUNTIME_PROGRAM } from "./host.ts";
 
@@ -54,6 +55,9 @@ function blockOf(message: string): LastEnd["block"] | undefined {
 /** The end of a message whose fields follow on more lines, as the console logger writes them. */
 const FIELDS_START = " {";
 
+/** The levels of a note of the supervisor that tell a stop of the program, as `supervisorNote()` writes them. */
+const STOP_LEVELS: readonly string[] = ["warn: ", "error: "];
+
 /** The facts of a log with no line. */
 const NO_END: LastEnd = { lastLineAt: null, block: null, lastLine: null };
 
@@ -79,6 +83,9 @@ export interface LastEndOptions {
  * - `lastLine` is the last line that is not empty, with no control character, at most `LAST_LINE_LIMIT` characters.
  *   A line of the fields of a message is not a `lastLine`. The logger writes these fields, for example the trace ids of
  *   the span, as an object after the message (AL-222). The message ends in ` {`. Then each field has one line, and a line `}` ends the object.
+ * - A note of the supervisor (`supervisorNote()` of `@mark1russell7/service/host`) is not a line of the runtime. It does not
+ *   end a block, and it does not change `lastLineAt`. A note at the level warn or error after the last line of the runtime
+ *   tells the stop. Then that note is the `lastLine`.
  */
 export function lastEndOf(text: string, options: LastEndOptions = {}): LastEnd {
   const start = options.cut === true ? text.indexOf("\n") : -1;
@@ -88,6 +95,8 @@ export function lastEndOf(text: string, options: LastEndOptions = {}): LastEnd {
   let lastLine: string | null = null;
   // This value is `true` after a message that ends in ` {`, up to the line `}` that ends its fields.
   let fields = false;
+  // The last note of the supervisor that tells a stop, after the last line of the runtime.
+  let stop: string | null = null;
   for (const raw of text.slice(start + 1).split("\n")) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
     const timed = TIMED.exec(line);
@@ -97,16 +106,28 @@ export function lastEndOf(text: string, options: LastEndOptions = {}): LastEnd {
     const plain = plainLine(line);
     if (timed === null || at === undefined) {
       if (fields) fields = plain !== "}";
-      else if (plain !== "") lastLine = plain;
+      else if (plain !== "") {
+        lastLine = plain;
+        stop = null;
+      }
       continue;
     }
+    const message = timed[2] ?? "";
+    if (message.startsWith(SUPERVISOR_NOTE)) {
+      const note = message.slice(SUPERVISOR_NOTE.length);
+      if (STOP_LEVELS.some((level) => note.startsWith(level))) stop = plain;
+      fields = false;
+      continue;
+    }
+    stop = null;
     fields = plain.endsWith(FIELDS_START);
     lastLine = fields ? plain.slice(0, -FIELDS_START.length) : plain;
     lastLineAt = at;
     // Each line with a time that is not a line of the watch ends the block before it.
-    block = blockOf(timed[2] ?? "") ?? null;
+    block = blockOf(message) ?? null;
   }
-  return { lastLineAt, block, lastLine: lastLine === null ? null : truncate(lastLine, LAST_LINE_LIMIT) };
+  const last = stop ?? lastLine;
+  return { lastLineAt, block, lastLine: last === null ? null : truncate(last, LAST_LINE_LIMIT) };
 }
 
 /**

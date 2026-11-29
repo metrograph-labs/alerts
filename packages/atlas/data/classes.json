@@ -273,7 +273,7 @@
       "MAX Security: Industrial action",
       "Riskline: strikes"
     ],
-    "gap": "The tracker page showed navigation only. No live feed seen.",
+    "gap": "No live source. Round 56: the MIT and CGSSE strike lists of Italy gave no connection. Cornell data is only by email. BLS is one month late.",
     "round": 1
   },
   {
@@ -976,7 +976,7 @@
       "EM-DAT: Space weather > Radio disturbance",
       "UNDRR-ISC HIPs 2025: ET0103 Solar Flare, ET0102 Ionospheric Disturbance"
     ],
-    "gap": "Round 6 adopts swpc-products-json, the only source with no risk. Its only origin is the NWS. swpc-email and sidc-product-archive are later: see the reason of each. Round 32: the NICT site permits private use only. Round 40: the API of BoM gives only magnetic and aurora products, and no radio product.",
+    "gap": "Round 6 adopts swpc-products-json, the only source with no risk. Its only origin is the NWS. swpc-email and sidc-product-archive are later: see the reason of each. Round 32: the NICT site permits private use only. Round 40: the API of BoM gives only magnetic and aurora products, and no radio product. Round 57: the ICAO advisories of ACFJ are on a BoM page whose terms forbid robots. The PECASUS site has no feed.",
     "round": 1
   },
   {
@@ -991,7 +991,7 @@
       "EM-DAT: Space weather > Energetic particles",
       "UNDRR-ISC HIPs 2025: ET0104 Solar Energetic Particles"
     ],
-    "gap": "Round 6 adopts swpc-products-json, the only source with no risk. Its only origin is the NWS. swpc-email is later: see its reason. Round 32: the NICT site shows the proton flux of GOES, and it permits private use only. Round 38: the site of the Korean Space Weather Center failed its TLS check, and the round did not go around the error.",
+    "gap": "Round 6 adopts swpc-products-json, the only source with no risk. Its only origin is the NWS. swpc-email is later: see its reason. Round 32: the NICT site shows the proton flux of GOES, and it permits private use only. Round 38: the site of the Korean Space Weather Center failed its TLS check, and the round did not go around the error. Round 57: nmdb-realtime is a plan for the strongest events, with non-commercial terms. The ICAO advisories have no usable feed.",
     "round": 1
   },
   {
