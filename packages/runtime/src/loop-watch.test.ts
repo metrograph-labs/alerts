@@ -119,6 +119,7 @@ describe("the watch of the event loop (AL-88)", () => {
     expect(blockEvent(block, "run-1")).toEqual({ id: `loop:run-1:${String(T0)}:12345`, at: new Date(T0).toISOString(), type: "loop", time: T0, size: 12_345 });
     expect(blockLine(block)).toBe("The event loop of the runtime was blocked for 12 s from 2026-04-01T18:00:00.000Z.");
     expect(blockLine({ at: T0, size: 1_450 })).toBe("The event loop of the runtime was blocked for 1.5 s from 2026-04-01T18:00:00.000Z.");
+    expect(blockLine(block, "pass: observe step")).toBe('The event loop of the runtime was blocked for 12 s from 2026-04-01T18:00:00.000Z. The phase of the block was "pass: observe step".');
   });
 
   it("keeps the processor time, the page reads and the pauses of each block in the block, its event and its line (AL-180)", () => {
