@@ -1233,7 +1233,7 @@
     "id": "nrc.uscg.mil",
     "name": "nrc.uscg.mil",
     "kind": "host",
-    "note": "The host of the feed of nrc-uscg-reports."
+    "note": "The host of the files of nrc-uscg-reports."
   },
   {
     "id": "nsm.no",
@@ -2853,7 +2853,7 @@
     "id": "dec.alaska.gov",
     "name": "dec.alaska.gov",
     "kind": "host",
-    "note": "The host of the feed of alaska-dec-boil-water."
+    "note": "The host of the feed of alaska-dec-boil-water and the page of alaska-dec-spills."
   },
   {
     "id": "maps.gov.nl.ca",
@@ -3297,7 +3297,7 @@
     "id": "services2.arcgis.com",
     "name": "services2.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feeds of cpuc-psps-event-map and cdfa-quarantine-boundaries."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of cpuc-psps-event-map, cdfa-quarantine-boundaries and cdfw-ospr-incident-tracking."
   },
   {
     "id": "services3.arcgis.com",
@@ -3346,5 +3346,29 @@
     "name": "www.ippc.int",
     "kind": "host",
     "note": "The host of the site of the IPPC, the page of ippc-pest-reports."
+  },
+  {
+    "id": "veoci.com",
+    "name": "veoci.com",
+    "kind": "host",
+    "note": "The host of Veoci, a hosted service for emergency management. The host of the dashboard of caloes-spill-releases."
+  },
+  {
+    "id": "apps.dnr.wi.gov",
+    "name": "apps.dnr.wi.gov",
+    "kind": "host",
+    "note": "The host of the applications of the Wisconsin DNR, the page of wi-dnr-open-spills."
+  },
+  {
+    "id": "northdakota.hazconnect.com",
+    "name": "northdakota.hazconnect.com",
+    "kind": "host",
+    "note": "The host of the HazConnect system of North Dakota, the list of nd-deq-incident-reports."
+  },
+  {
+    "id": "www1.aer.ca",
+    "name": "www1.aer.ca",
+    "kind": "host",
+    "note": "The host of the product catalogue of the AER, the list of aer-incidents."
   }
 ]
