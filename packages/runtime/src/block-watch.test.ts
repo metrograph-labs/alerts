@@ -108,6 +108,31 @@ describe("the worker of the watch of long blocks (AL-119)", () => {
     }
   });
 
+  it("names the step of a block with within(), and puts back the phase before the step, also after a throw (AL-222)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "block-watch-"));
+    const target = join(dir, "runtime.log");
+    const watch = startBlockWatch({ target, limits: [200, 400], beatEvery: 20, readEvery: 20 });
+    const block = (size: number): void => {
+      const end = performance.now() + size;
+      while (performance.now() < end);
+    };
+    const settle = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 300));
+    try {
+      await watch.ready;
+      watch.phase("run after the good start");
+      expect(watch.within("pass: view of the state", () => (block(500), 7))).toBe(7);
+      await settle();
+      expect(() => watch.within("pass: observe step", () => { throw new Error("a fault of the step"); })).toThrow("a fault of the step");
+      block(500);
+      await settle();
+      const lines = (await readFile(target, "utf8")).split("\n").filter((line) => line !== "");
+      expect(lines.map((line) => /in the phase "([^"]+)"/u.exec(line)?.[1])).toEqual(["pass: view of the state", "pass: view of the state", "run after the good start", "run after the good start"]);
+    } finally {
+      await watch.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("runs in a fresh Node process that strips the types of this module, as the runtime does", { timeout: 30_000 }, async () => {
     const dir = await mkdtemp(join(tmpdir(), "block-watch-"));
     const target = join(dir, "runtime.log");
