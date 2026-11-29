@@ -18,8 +18,13 @@
  * that leaves these sources (AL-160). The source set of the copy is part of the snapshot key. Thus the start `leave-new` has no
  * snapshot of its key and folds the whole log, and the start `leave-snapshot` reads the snapshot of `leave-new`. The gate
  * reads only the start `full`.
+ *
+ * With the environment variable `PROFILE_DIR`, the script takes a CPU profile of the passes after the open of the start
+ * `snapshot` (AL-222). It writes the file `passes-snapshot.cpuprofile` to that folder. One more JSON line gives the functions
+ * with the most time. On 2026-11-29 the passes of a small cloud host had blocks of 10 to 30 s, and this record finds their code.
  */
-import { statSync } from "node:fs";
+import { statSync, writeFileSync } from "node:fs";
+import { Session } from "node:inspector/promises";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PerformanceObserver, type PerformanceEntry } from "node:perf_hooks";
@@ -48,6 +53,56 @@ const leaving: CopySettings = {
   peers: [{ id: "peer", url: "http://127.0.0.1:9" }],
   leaveSources: leave,
 };
+const profileDir = process.env["PROFILE_DIR"] ?? "";
+
+/** One node of a CPU profile of the inspector. */
+interface ProfileNode {
+  readonly id: number;
+  readonly callFrame: { readonly functionName: string; readonly url: string; readonly lineNumber: number };
+  readonly children?: readonly number[];
+}
+
+/** A CPU profile of the inspector: its nodes, and the node and the time delta in microseconds of each sample. */
+interface CpuProfile {
+  readonly nodes: readonly ProfileNode[];
+  readonly samples: readonly number[];
+  readonly timeDeltas: readonly number[];
+}
+
+// The name of a frame: the function, and its file from the folder of its package.
+const frameName = (node: ProfileNode): string => {
+  const url = node.callFrame.url.replace(/^file:\/\//, "").replace(/.*\/(packages\/|node_modules\/\.pnpm\/[^/]+\/node_modules\/)/, "");
+  return `${node.callFrame.functionName === "" ? "(anonymous)" : node.callFrame.functionName} ${url}:${String(node.callFrame.lineNumber + 1)}`;
+};
+
+/** This function gives the frames with the most self time and the most total time of a profile, in milliseconds. */
+function profileTop(profile: CpuProfile, count: number): { readonly ms: number; readonly self: [string, number][]; readonly total: [string, number][] } {
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+  const parents = new Map<number, number>();
+  for (const node of profile.nodes) for (const child of node.children ?? []) parents.set(child, node.id);
+  const self = new Map<string, number>();
+  const total = new Map<string, number>();
+  let all = 0;
+  profile.samples.forEach((id, index) => {
+    const us = profile.timeDeltas[index] ?? 0;
+    all += us;
+    const leaf = nodes.get(id);
+    if (leaf === undefined) return;
+    self.set(frameName(leaf), (self.get(frameName(leaf)) ?? 0) + us);
+    const seen = new Set<string>();
+    for (let at: number | undefined = id; at !== undefined; at = parents.get(at)) {
+      const node = nodes.get(at);
+      if (node === undefined) break;
+      const name = frameName(node);
+      if (seen.has(name)) continue;
+      seen.add(name);
+      total.set(name, (total.get(name) ?? 0) + us);
+    }
+  });
+  const top = (map: Map<string, number>): [string, number][] => [...map].sort((a, b) => b[1] - a[1]).slice(0, count).map(([name, us]) => [name, round(us / 1000)]);
+  return { ms: round(all / 1000), self: top(self), total: top(total) };
+}
+
 const KINDS = leave.length === 0 ? (["full", "snapshot"] as const) : (["full", "snapshot", "leave-new", "leave-snapshot"] as const);
 
 // The timer of the watch ticks at this period. A gap above `LONG_MS` between two ticks is one block of the loop.
@@ -129,7 +184,20 @@ for (const kind of KINDS) {
     await phase("open", phases, async () => {
       measured = await openMeasuredRuntime(dir, { wall: wallClock({ start: seeded.end }), startSnapshot: true, timeSnapshot: true, report: (line) => lines.push(line), ...(kind.startsWith("leave") ? { copy: leaving } : {}) });
     });
+    const session = profileDir !== "" && kind === "snapshot" ? new Session() : undefined;
+    if (session !== undefined) {
+      session.connect();
+      await session.post("Profiler.enable");
+      await session.post("Profiler.setSamplingInterval", { interval: 500 });
+      await session.post("Profiler.start");
+    }
     for (let at = 2; at <= passes; at += 1) await phase(`pass-${String(at)}`, phases, () => measured!.pass());
+    if (session !== undefined) {
+      const { profile } = await session.post("Profiler.stop");
+      session.disconnect();
+      writeFileSync(join(profileDir, "passes-snapshot.cpuprofile"), JSON.stringify(profile));
+      console.log(JSON.stringify({ kind: "profile", start: kind, passes: passes - 1, ...profileTop(profile as unknown as CpuProfile, 40) }));
+    }
   } finally {
     const span = watch.span();
     watch.stop();
