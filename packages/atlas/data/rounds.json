@@ -2826,8 +2826,8 @@
     ],
     "studies": [],
     "measures": {
-      "classes": 215,
-      "gaps": 57,
+      "classes": 216,
+      "gaps": 58,
       "cover": {
         "adopted": 59,
         "paths": 59,
@@ -2843,7 +2843,7 @@
       "dimensions": 10,
       "families": 10,
       "members": 1757,
-      "cause": "Round 59 adds two rejects and four later sources. The shutoffs keep no source with no risk, thus the gaps stay at 57."
+      "cause": "Round 59 adds two rejects and four later sources. The shutoffs keep no source with no risk. The new class market.listing of AL-242 has no source yet, thus the gaps go to 58."
     }
   }
 ]
