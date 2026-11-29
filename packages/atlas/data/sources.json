@@ -13925,20 +13925,23 @@
     "cost": "free",
     "delay": "updated once a minute each trading day",
     "history": "Query strings give historical halts and halts by resumption date.",
-    "rateLimit": "Do not query more than once a minute.",
+    "rateLimit": "Do not query more than once a minute. The adapter asks once each 2 minutes.",
     "calibration": "not applicable (official record)",
     "coverage": "Fetched feed had 23 items with Market NASDAQ and AMEX; fields HaltDate, HaltTime, IssueSymbol, Market, ReasonCode, Resumption dates and times. Reason codes include MWC1, MWC2, MWC3 (market-wide circuit breaker levels), MWC0 (carry-over), LUDP (volatility pause), T1 (news pending), H10 (SEC trading suspension).",
     "origins": [
       "nasdaq"
     ],
     "path": [
-      "www.nasdaqtrader.com"
+      "www.nasdaqtrader.com",
+      "cdn:imperva"
     ],
-    "subjectIds": null,
+    "subjectIds": [
+      "ticker"
+    ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "One free official feed gives market-wide circuit breakers, single-stock halts and SEC suspensions with typed reason codes.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-nasdaq-halts",
+    "reason": "One free official feed gives market-wide circuit breakers, single-stock halts and SEC suspensions with typed reason codes. The adapter gives one report for each halt of a security, with its symbol as the subject, and one report for each breaker.",
     "evidence": [
       "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts",
       "https://www.nasdaqtrader.com/Trader.aspx?id=TradeHalts",
