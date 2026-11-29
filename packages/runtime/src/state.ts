@@ -9,6 +9,7 @@ import {
   blockCause,
   DEFAULT_LINK_POLICY,
   LOOP_BLOCK_WINDOW,
+  DARK_WINDOW,
   EMPTY_STATE,
   join,
   linkRule,
@@ -28,6 +29,7 @@ import {
   type Acknowledgment,
   type ChannelId,
   type ClockStep,
+  type FetchGap,
   type LogRecovery,
   type LoopBlock,
   type Cursor,
@@ -165,6 +167,11 @@ export interface RuntimeState {
    * (AL-88). A later step of the wall clock moves their times.
    */
   readonly blocks: readonly LoopBlock[];
+  /**
+   * The gaps of the own fetch rounds of this copy in `DARK_WINDOW` before the last gap, in the order of the log (AL-236). A
+   * later step of the wall clock moves their times. A state with no gap has no list. Thus a snapshot of the old fold holds.
+   */
+  readonly gaps?: readonly FetchGap[];
   /** The last start of each drill of this copy, by the id of the drill (AL-43). A later step of the wall clock moves them. */
   readonly drills: Readonly<Record<string, Instant>>;
   /**
@@ -659,6 +666,11 @@ function foldRest(state: RuntimeState, event: RuntimeEvent, context: FoldContext
       const blocks = [...state.blocks.filter((block) => event.time - block.at < LOOP_BLOCK_WINDOW), { at: event.time, size: event.size, ...blockCause(event) }];
       return { ...base, blocks };
     }
+    case "dark": {
+      // Only the gaps that end in the window before this gap stay. Thus the list stays short, and a rebuild gives the same list.
+      const gaps = [...(state.gaps ?? []).filter((gap) => event.time - (gap.at + gap.size) < DARK_WINDOW), { at: event.from, size: event.time - event.from }];
+      return { ...base, gaps };
+    }
     case "recovered": {
       const recoveries = [...state.recoveries, { at: event.time, quarantine: event.quarantine, kept: event.added, lost: event.lost, whole: event.whole }];
       // The salvage can lose an import and keep the position after it. Thus the next read of each other copy starts at 0.
@@ -831,6 +843,7 @@ export function shiftState(state: RuntimeState, size: Duration): RuntimeState {
     ...(state.retiredAt === undefined ? {} : { retiredAt: state.retiredAt + size }),
     recoveries: state.recoveries.map((recovery) => ({ ...recovery, at: recovery.at + size })),
     blocks: state.blocks.map((block) => ({ ...block, at: block.at + size })),
+    ...(state.gaps === undefined ? {} : { gaps: state.gaps.map((gap) => ({ ...gap, at: gap.at + size })) }),
     drills: Object.fromEntries(Object.entries(state.drills).map(([drill, at]) => [drill, at + size])),
     modes: Object.fromEntries(
       Object.entries(state.modes).map(([source, track]) => [

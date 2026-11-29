@@ -1397,16 +1397,16 @@ describe("the GDELT source of the instance (AL-19)", () => {
     expect(readsGdelt({ ...CONFIG, places: CONFIG.places.map((one) => ({ ...one, sharePosition: ["nws-api" as SourceId] })) })).toBe(false);
   });
 
-  it("reads FIRMS only when a place shares its position with it and the secrets have its key", () => {
-    const firms: AlertConfig = { ...CONFIG, places: CONFIG.places.map((one) => ({ ...one, sharePosition: ["firms" as SourceId] })) };
-    expect(readsFirms(CONFIG)).toBe(false);
-    expect(readsFirms(sharing)).toBe(false);
-    expect(readsFirms(firms)).toBe(true);
+  it("reads FIRMS when a fixed place has a position and the secrets have its key, with no share (AL-229)", () => {
+    // The match is on the machine of the instance, thus a place does not share its position with FIRMS.
+    expect(readsFirms(CONFIG)).toBe(true);
+    const noPosition: AlertConfig = { ...CONFIG, places: CONFIG.places.map(({ at: _at, ...one }) => one) };
+    expect(readsFirms(noPosition)).toBe(false);
     const ids = (secrets: Readonly<Record<string, string>>, config: AlertConfig) => open(store(secrets), config, 0, TEST_FETCH_LIMIT).instance.runtime.config.sources.map((source) => String(source.id));
     const key = "f".repeat(32);
-    expect(ids({ ...SECRETS, [FIRMS_KEY]: key }, firms)).toContain("firms");
-    expect(ids(SECRETS, firms)).not.toContain("firms");
-    expect(ids({ ...SECRETS, [FIRMS_KEY]: key }, CONFIG)).not.toContain("firms");
+    expect(ids({ ...SECRETS, [FIRMS_KEY]: key }, CONFIG)).toContain("firms");
+    expect(ids(SECRETS, CONFIG)).not.toContain("firms");
+    expect(ids({ ...SECRETS, [FIRMS_KEY]: key }, noPosition)).not.toContain("firms");
   });
 
   it("reads the newest file of GDELT, gives no report far from the places, and no request holds a position", async () => {

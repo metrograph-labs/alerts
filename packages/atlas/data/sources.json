@@ -597,7 +597,9 @@
   {
     "id": "adsb-lol",
     "name": "adsb.lol API",
-    "classes": [],
+    "classes": [
+      "infra.gnss.interference"
+    ],
     "dimensions": [
       "air-traffic",
       "gnss-interference"
@@ -606,10 +608,10 @@
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
+      "url": "https://opendatacommons.org/licenses/odbl/1-0/",
       "automated": "limited",
-      "redistribution": "unclear",
-      "note": "The code is BSD-3. The licence of the data is not confirmed. The rate limits are dynamic."
+      "redistribution": "limited",
+      "note": "The code is BSD-3. The OpenAPI document of the API gives the data the licence ODbL 1.0: attribution and share-alike. The rate limits are dynamic."
     },
     "cost": "free",
     "delay": "unknown",
@@ -629,9 +631,10 @@
     ],
     "decision": "plan",
     "adapter": null,
-    "reason": "World aircraft positions with no key. One adapter gives two dimensions: the aircraft count and the share of aircraft with low NACp.",
+    "reason": "World aircraft positions with no key. One adapter gives two dimensions and one class: the aircraft count, and the share of aircraft that lost GPS (round 55).",
     "evidence": [
-      "https://github.com/adsblol/api"
+      "https://github.com/adsblol/api",
+      "https://api.adsb.lol/api/openapi.json"
     ],
     "round": 10
   },
@@ -2495,6 +2498,46 @@
       "https://www.bls.gov/schedule/news_release/bls.ics"
     ],
     "round": 1
+  },
+  {
+    "id": "bls-work-stoppages",
+    "name": "BLS: Major work stoppages",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.bls.gov/wsp/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.bls.gov/bls/linksite.htm",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "BLS publications are in the public domain, except photographs and illustrations with a copyright. BLS asks for a citation. The emblem is a trademark."
+    },
+    "cost": "free",
+    "delay": "one month or more (a monthly listing)",
+    "history": "yes (monthly listing from 1993, annual listing from 1947)",
+    "rateLimit": "unknown",
+    "calibration": "A late, official count of the US strikes with 1,000 or more workers. It can check the recall of a live source of strikes.",
+    "coverage": "US work stoppages with 1,000 or more workers.",
+    "origins": [
+      "bls"
+    ],
+    "path": [
+      "www.bls.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The listing is one month late and has only large US strikes, thus it does not give a live alert. It is a reference for the recall of a live source.",
+    "evidence": [
+      "https://www.bls.gov/wsp/",
+      "https://www.bls.gov/web/wkstp/monthly-listing.xlsx",
+      "https://www.bls.gov/feed/wsp_latest.rss",
+      "https://www.bls.gov/bls/linksite.htm"
+    ],
+    "round": 56
   },
   {
     "id": "bluesky-jetstream",
@@ -5213,20 +5256,20 @@
       "civic.labor-action"
     ],
     "url": "https://striketracker.ilr.cornell.edu/",
-    "access": "page",
+    "access": "email",
     "auth": "none",
     "terms": {
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The page showed navigation only."
+      "note": "The site states no licence. Round 56: the data is a spreadsheet on request by email, and the site has no download and no API."
     },
     "cost": "unknown",
     "delay": "unknown",
     "history": "unknown",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US strikes (from the Report a Strike link).",
+    "coverage": "US strikes and protests. The record has the employer, the union, the place, the count of workers and the start and end dates.",
     "origins": [
       "cornell-ilr"
     ],
@@ -5237,9 +5280,11 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Tracker of strikes; access form unknown.",
+    "reason": "The data is only on request by email, with no licence. The about page says that the strike data is most accurate as of 2021 (round 56).",
     "evidence": [
-      "https://striketracker.ilr.cornell.edu/"
+      "https://striketracker.ilr.cornell.edu/",
+      "https://striketracker.ilr.cornell.edu/about",
+      "https://striketracker.ilr.cornell.edu/methodology.html"
     ],
     "round": 1
   },
@@ -20416,6 +20461,43 @@
     "families": [
       "first-teams"
     ]
+  },
+  {
+    "id": "stanford-rfi",
+    "name": "Stanford GPS Lab: GNSS interference detection with ADS-B",
+    "classes": [
+      "infra.gnss.interference"
+    ],
+    "url": "https://rfi.stanford.edu/resources",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://rfi.stanford.edu/resources",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The data has the licence CC BY-NC 4.0. Commercial use, also in a product, needs a separate licence from the Office of Technology Licensing of Stanford."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "yes (JSON files for a range of dates)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Jamming and spoofing events and heat maps from ADS-B, worldwide where its data provider has receivers.",
+    "origins": [
+      "stanford-gps-lab"
+    ],
+    "path": [
+      "rfi.stanford.edu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The licence permits no commercial use. A source with such terms does not close a gap (AL-195).",
+    "evidence": [
+      "https://rfi.stanford.edu/resources"
+    ],
+    "round": 55
   },
   {
     "id": "state-511",

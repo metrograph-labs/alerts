@@ -1,12 +1,13 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
-import { type AlertConfig, balanceFloors, CONFIG_FORMAT, CONFIG_PART_FORMAT, configHash, configuredExpectations, channelDownRules, type ContactConfig, contactChannels, drillRules, expectationProblems, loadConfig, localPlaces, mergeParts, type NamedPart, type PersonConfig, type PlaceConfig, placeLabels, type SecretLookup, sendCapUsd, sourcePlaces } from "./config.ts";
+import { type AlertConfig, balanceFloors, CONFIG_FORMAT, CONFIG_PART_FORMAT, configHash, configuredExpectations, channelDownRules, type ContactConfig, contactChannels, drillRules, expectationProblems, loadConfig, localPlaces, mergeParts, type NamedPart, type PersonConfig, type PlaceConfig, placeLabels, type SecretLookup, sendCapUsd, sourceNear, sourcePlaces } from "./config.ts";
 import type { ChannelDescriptor, ChannelId, ContactServices, EscalationPolicy, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId, Position, SourceId } from "./contracts.ts";
 import { RANK_DELAY_LIMIT } from "./escalation.ts";
 import { DRILL_SUBJECT } from "./system-reports.ts";
 import type { Expectation } from "./lateness.ts";
 import { composeInterests, placesLayer, servicesLayer, workLayer } from "./interest-defaults.ts";
 import { alertConfigSchema, personConfigSchema, rankDelaysSchema } from "./schemas.ts";
+import { matchPlaces } from "./assess.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const MINUTE = 60_000;
@@ -540,6 +541,36 @@ describe("the places of a configuration", () => {
       { id: home, codes: PLACES[0]!.codes, bufferKm: 5 },
       { id: work, codes: PLACES[1]!.codes, bufferKm: 2 },
     ]);
+  });
+
+  it("give a source of matchesOnMachine the match near with each fixed place, and no position (AL-229)", () => {
+    const near = sourceNear(config(), { matchesOnMachine: true });
+    // The watch of the source keeps the rule of sharePosition: no position for ipaws.
+    expect(sourcePlaces(config(), ipaws).some((place) => place.at !== undefined)).toBe(false);
+    // The match reaches each place with a position, also a place that shares its position with no source.
+    const [homeLon, homeLat] = HOME_AT;
+    const [workLon, workLat] = PLACES[1]!.at!;
+    expect(near?.([{ type: "circle", center: [homeLon, homeLat], radiusKm: 0.2 }])).toBe(true);
+    expect(near?.([{ type: "circle", center: [workLon, workLat], radiusKm: 0.2 }])).toBe(true);
+    expect(near?.([{ type: "circle", center: [homeLon + 10, homeLat], radiusKm: 0.2 }])).toBe(false);
+    // Another source gets no match.
+    expect(sourceNear(config(), {})).toBeUndefined();
+  });
+
+  it("give the same answer with the band of latitude as the full match, also at the edge of the band (AL-229)", () => {
+    const near = sourceNear(config(), { matchesOnMachine: true });
+    const local = localPlaces(config()).filter((place) => place.at !== undefined);
+    const [homeLon, homeLat] = HOME_AT;
+    const kmPerDegree = (6371.0088 * Math.PI) / 180;
+    for (let step = -40; step <= 40; step += 1) {
+      for (const radiusKm of [0, 0.3, 4]) {
+        for (const dLon of [-0.05, 0, 0.05]) {
+          // A step of 0.25 km to the north or the south crosses the edge of the buffer of 5 km and the band.
+          const areas = [{ type: "circle" as const, center: [homeLon + dLon, homeLat + (step * 0.25) / kmPerDegree] as Position, radiusKm }];
+          expect(near?.(areas), `${String(step)} ${String(radiusKm)} ${String(dLon)}`).toBe(matchPlaces({ areas }, local).length > 0);
+        }
+      }
+    }
   });
 
   it("give each position for the matching on the machine of the instance", () => {

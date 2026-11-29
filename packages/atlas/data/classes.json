@@ -273,7 +273,7 @@
       "MAX Security: Industrial action",
       "Riskline: strikes"
     ],
-    "gap": "The tracker page showed navigation only. No live feed seen.",
+    "gap": "No live source. Round 56: the MIT and CGSSE strike lists of Italy gave no connection. Cornell data is only by email. BLS is one month late.",
     "round": 1
   },
   {
@@ -1317,7 +1317,7 @@
     "references": [
       "No hazard list names this class. Found by the search for missing classes."
     ],
-    "gap": "No live source. Round 24: the NAVCEN page of the GPS problem reports returned 403 again. gpsjam has no API and no download. A share of low NACp values from adsb.lol is not studied yet.",
+    "gap": "No live source with no risk. Round 55: adsb.lol is a plan, with the risk of a key. The Stanford data permits no commercial use. NAVCEN returned 403 in round 24.",
     "round": 1
   },
   {
