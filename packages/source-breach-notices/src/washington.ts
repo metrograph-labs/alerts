@@ -4,7 +4,7 @@
  * `datesubmitted`, `datestart`, `dateend`, `washingtoniansaffected`, `databreachcause`, `cyberattacktype` and `industrytype`.
  */
 
-import { isRecord } from "@mark1russell7/optional/read";
+import { isRecord, textOf } from "@mark1russell7/optional/read";
 
 import { cleanText, isoDate, MAX_FIELD, type AnswerRead, type NoticeBody } from "./notice.ts";
 
@@ -27,9 +27,9 @@ export function readCount(value: unknown): number | undefined {
   return Number(text);
 }
 
-/** This function gives a short text of a field, or `undefined` for a field that is not a text or is empty. */
-function textOf(value: unknown): string | undefined {
-  const text = typeof value === "string" ? cleanText(value, MAX_FIELD) : "";
+/** This function gives the clean text of a field of a row, or `undefined` for a field that is not a text or is empty. */
+function fieldText(row: Record<string, unknown>, key: string): string | undefined {
+  const text = cleanText(textOf(row, key) ?? "", MAX_FIELD);
   return text === "" ? undefined : text;
 }
 
@@ -42,9 +42,9 @@ function noticeOf(row: Record<string, unknown>): NoticeBody | undefined {
   const dates = [readSocrataDate(row["datestart"]), readSocrataDate(row["dateend"])].filter((date) => date !== undefined);
   const breach = [...new Set(dates)].sort();
   const residents = readCount(row["washingtoniansaffected"]);
-  const cause = textOf(row["databreachcause"]);
-  const attack = textOf(row["cyberattacktype"]);
-  const industry = textOf(row["industrytype"]);
+  const cause = fieldText(row, "databreachcause");
+  const attack = fieldText(row, "cyberattacktype");
+  const industry = fieldText(row, "industrytype");
   return {
     key: id,
     organization,
