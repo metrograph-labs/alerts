@@ -104,8 +104,8 @@ export function blockEvent(block: LoopBlock, run: string): LoopEvent {
   return { ...envelope("loop", `loop:${run}:${String(block.at)}:${String(block.size)}`, block.at), ...blockCause(block), size: block.size };
 }
 
-/** This function gives the line of the output for a block. */
-export function blockLine(block: LoopBlock): string {
+/** This function gives the line of the output for a block. A known phase of the block goes at the end (AL-222). */
+export function blockLine(block: LoopBlock, phase?: string): string {
   const cause = blockCauseText(block);
-  return `The event loop of the runtime was blocked for ${blockSizeText(block.size)} from ${new Date(block.at).toISOString()}.${cause === undefined ? "" : ` ${cause}`}`;
+  return `The event loop of the runtime was blocked for ${blockSizeText(block.size)} from ${new Date(block.at).toISOString()}.${cause === undefined ? "" : ` ${cause}`}${phase === undefined ? "" : ` The phase of the block was "${phase}".`}`;
 }
