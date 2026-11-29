@@ -2845,5 +2845,76 @@
       "members": 1757,
       "cause": "Round 59 adds two rejects and four later sources. The shutoffs keep no source with no risk. The new class market.listing of AL-242 has no source yet, thus the gaps go to 58."
     }
+  },
+  {
+    "round": 60,
+    "date": "2026-11-29",
+    "by": "One session, with one subagent for the research.",
+    "method": "The round looked again at the disruption of supply chains, a class with no live source. It read the PortWatch layers on ArcGIS Online, the pages of two canal authorities and the gauges of two rivers. Curl did the reads with the user agent alerts-atlas-research/1.0. A fetch tool read the pages, one fetch for each URL.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json",
+      "The feature services of ArcGIS Online with the word PortWatch, from the search API of ArcGIS Online"
+    ],
+    "queries": [
+      "IMF \"Special Terms for Statistical Data\" \"bulk download\" automated technology",
+      "portwatch.imf.org data API terms of use license download disruptions",
+      "pancanal.com advisories to shipping 2026 draft restriction RSS",
+      "site:pancanal.com \"Advisories to Shipping\" list OR \"terms of use\"",
+      "suezcanal.gov.eg navigation circulars notices to shipping page",
+      "Bosphorus strait closed traffic suspended kiyiemniyeti.gov.tr announcement data feed",
+      "PEGELONLINE REST API Nutzungsbedingungen \"Datenlizenz Deutschland\" Zero",
+      "pegelonline.wsv.de Nutzungsbedingungen Rohdaten ungeprüft Lizenz",
+      "USCG Homeport port status port condition Zulu RSS feed \"Port Status\" homeport.uscg.mil",
+      "ReliefWeb API v2 appname pre-approved 2025 terms of use automated",
+      "MPA Singapore port marine notices API data.gov.sg vessel arrivals OR \"port notice\" open data licence",
+      "https://www.arcgis.com/sharing/rest/search?q=portwatch%20AND%20type%3A%22Feature%20Service%22&num=100&f=json",
+      "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0?f=json",
+      "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0?f=json",
+      "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/portwatch_disruptions_database/FeatureServer/0?f=json",
+      "https://www.imf.org/en/about/copyright-and-terms",
+      "https://pancanal.com/en/feed/",
+      "https://pancanal.com/wp-json/wp/v2/media?search=ADV&orderby=date&order=desc",
+      "https://pancanal.com/en/terms-of-use/",
+      "https://www.suezcanal.gov.eg/English/Navigation/NavigationCirculars/Pages/default.aspx",
+      "https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/KAUB.json?includeTimeseries=true&includeCurrentMeasurement=true",
+      "https://pegelonline.wsv.de/gast/nutzungsbedingungen",
+      "https://pegelonline.wsv.de/webservice/faq",
+      "https://api.water.noaa.gov/nwps/v1/gauges/MEMT1",
+      "https://www.weather.gov/disclaimer",
+      "https://waterservices.usgs.gov/nwis/iv/?sites=07010000&parameterCd=00065&format=json",
+      "https://www.navcen.uscg.gov/port-status",
+      "https://www.mpa.gov.sg/feeds/media-releases"
+    ],
+    "notes": [
+      "PortWatch publishes its data as layers on ArcGIS Online with no key. The licence of each item is a link to the IMF terms.",
+      "The IMF terms forbid bulk download by automated technology without explicit permission, thus the three PortWatch records are later. The record imf-portwatch now names the chokepoint layer, not the page.",
+      "The disruption layer of PortWatch holds only the red events of GDACS with the areas of the ports. It did not change after 2026-08-15.",
+      "The low water of a river stops the barges, as a drought stops the ships of a canal. Thus the round plans the gauges of the Rhine at Kaub and of the Mississippi for the class.",
+      "The two plans cover rivers only. The ports, the canals and the straits keep no live source.",
+      "The advisories of the Panama Canal are PDF files, and the terms forbid a commercial copy without approval. The circulars of the Suez Canal are about tolls.",
+      "The port status page of the US Coast Guard gave 403 to curl. The round did not try again. A FEMA copy of the layer gave Service not found.",
+      "The ReliefWeb API needs an approved appname since 2025-11-01, and the round did not ask for one. The round found no feed of the Turkish straits."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 216,
+      "gaps": 57,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 15,
+      "unknownPaths": 34,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 60 plans the gauges of the Rhine and the Mississippi for the disruption of supply chains, thus the gaps go from 58 to 57. With pegelonline as a plan, the river levels have 2 live sources, thus the dimensions go to 11."
+    }
   }
 ]

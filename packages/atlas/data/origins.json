@@ -807,7 +807,7 @@
     "id": "gdacs",
     "name": "GDACS (the European Commission and the United Nations)",
     "issues": null,
-    "note": "The records of gdacs-rss name this issuer."
+    "note": "The records of gdacs-rss and imf-portwatch-disruptions name this issuer."
   },
   {
     "id": "gemini",
@@ -957,7 +957,7 @@
     "id": "imf",
     "name": "The International Monetary Fund",
     "issues": null,
-    "note": "The records of imf-portwatch name this issuer."
+    "note": "The records of imf-portwatch, imf-portwatch-ports and imf-portwatch-disruptions name this issuer."
   },
   {
     "id": "imperva",
@@ -2093,7 +2093,7 @@
     "id": "uscg",
     "name": "US Coast Guard (NAVCEN and the National Response Center)",
     "issues": null,
-    "note": "The records of nrc-uscg-reports, uscg-navcen and uscg-navcen-msi-files name this issuer."
+    "note": "The records of nrc-uscg-reports, uscg-navcen, uscg-navcen-msi-files and uscg-port-status name this issuer."
   },
   {
     "id": "usda-aphis",
@@ -2964,5 +2964,29 @@
       "infra.power.psps"
     ],
     "note": "The records of portland-general-psps-areas name this issuer."
+  },
+  {
+    "id": "panama-canal-authority",
+    "name": "The Panama Canal Authority (ACP)",
+    "issues": [
+      "infra.supply-chain.disruption"
+    ],
+    "note": "The record of panama-canal-advisories names this issuer."
+  },
+  {
+    "id": "suez-canal-authority",
+    "name": "The Suez Canal Authority",
+    "issues": [
+      "infra.supply-chain.disruption"
+    ],
+    "note": "The record of suez-canal-circulars names this issuer."
+  },
+  {
+    "id": "mpa-singapore",
+    "name": "The Maritime and Port Authority of Singapore (MPA)",
+    "issues": [
+      "infra.supply-chain.disruption"
+    ],
+    "note": "The record of mpa-singapore-releases names this issuer."
   }
 ]
