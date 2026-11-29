@@ -865,6 +865,7 @@ liveCanaryLimit: build/index.d.ts#liveCanaryLimit
 loadConfig: build/index.d.ts#loadConfig
 localPlaces: build/index.d.ts#localPlaces
 locateOutcomeSchema: build/index.d.ts#locateOutcomeSchema
+longestPrefixOf: build/index.d.ts#longestPrefixOf
 lowerLevel: build/index.d.ts#lowerLevel
 mapPayload: build/index.d.ts#mapPayload
 mapProblemSchema: build/index.d.ts#mapProblemSchema
@@ -5809,6 +5810,12 @@ export declare function localPlaces(config: AlertConfig): WatchedPlace[];
 
 ### build/index.d.ts#locateOutcomeSchema
 export declare const locateOutcomeSchema: z.ZodType<LocateOutcome, LocateOutcome>;
+
+### build/index.d.ts#longestPrefixOf
+export declare function longestPrefixOf<P, T>(kinds: Readonly<Record<string, P>>, kind: string, pick: (prior: P) => T | undefined): {
+  readonly value: T;
+  readonly key: string;
+} | undefined;
 
 ### build/index.d.ts#lowerLevel
 export declare function lowerLevel(a: AssessedLevel, b: AssessedLevel): AssessedLevel;
