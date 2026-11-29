@@ -154,7 +154,7 @@ import type { FoldContext } from "./state.ts";
 import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
 import { addZoneCodes, codesAtFix, keepShapes, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
-import { entryPlaces, keepTransitPlaces, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
+import { entryPlaces, keepTransitPlaces, PLACES_START_DELAY, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
 import { fixReads, type PositionIntake } from "./position-intake.ts";
 import { reportSource, type ReportIntake } from "./report-intake.ts";
 import { tellSource, type TellIntake } from "./tell-intake.ts";
@@ -1412,6 +1412,7 @@ export function openInstance(options: InstanceOptions): Instance {
           feeds: chosen.feeds,
           fetch: createStaticFetch({ pace, transport: staticTransport, userAgent: agent }),
           now: () => wall.now(),
+          notBefore: wall.now() + PLACES_START_DELAY,
           near: sourceNear(options.config.config, { matchesOnMachine: true }) ?? (() => false),
           key: placesKeyOf,
           onPlaces: options.onTransitPlaces,
