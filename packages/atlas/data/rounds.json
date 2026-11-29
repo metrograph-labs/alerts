@@ -2718,5 +2718,69 @@
       "members": 1757,
       "cause": "Round 57 adds nmdb-realtime as a plan, icao-swx-pecasus as later and icao-swx-acfj as a reject. No source closes a gap, thus the gaps stay at 56."
     }
+  },
+  {
+    "round": 58,
+    "date": "2026-11-28",
+    "by": "One session, with no subagent.",
+    "method": "The round looked for signal classes that the atlas does not have. It compared the 214 classes with the personal risks of money, health and travel. One node script did the reads, with the user agent alerts-atlas-research/1.0.",
+    "lists": [
+      "The classes and sources of the atlas on the branch of round 57: packages/atlas/data/classes.json and sources.json"
+    ],
+    "queries": [
+      "https://rata.digitraffic.fi/api/v1/passenger-information/active",
+      "https://www.digitraffic.fi/en/railway-traffic/",
+      "https://www.digitraffic.fi/en/terms-of-service/",
+      "https://rata.digitraffic.fi/robots.txt",
+      "https://api.trafikinfo.trafikverket.se/",
+      "https://data.trafikverket.se/",
+      "https://www.nationalrail.co.uk/developers/",
+      "https://apiportal.ns.nl/",
+      "https://opentransportdata.swiss/en/cookbook/",
+      "https://developers.deutschebahn.com/db-api-marketplace/apis/",
+      "https://www.amtrak.com/service-alerts-and-notices",
+      "https://www.amtrak.com/robots.txt",
+      "https://americasblood.org/for-donors/americas-blood-supply/",
+      "https://americasblood.org/wp-json/wp/v2/pages/1058",
+      "https://americasblood.org/terms-of-use/",
+      "https://www.blood.ca/en/national-inventory",
+      "https://www.blood.co.uk/why-give-blood/blood-stocks/",
+      "https://www.citizensfla.com/newsroom",
+      "https://floir.gov/",
+      "https://floir.gov/robots.txt",
+      "https://floir.gov/resources-and-reports/recent-company-actions",
+      "https://www.ncigf.org/",
+      "https://www.ncigf.org/insolvencies-an-overview",
+      "https://www.nolhga.com/factsandfigures/main.cfm",
+      "https://content.naic.org/cipr-topics/receivership-and-insurer-insolvency"
+    ],
+    "notes": [
+      "The atlas had no class for the failure of an insurer. A receivership can end the home policies of many people on one date, thus the round adds market.insurer.insolvency and two codes of the core.",
+      "The NAIC page of receiverships gave 403. The round did not go around it. The NOLHGA page of facts gave 404.",
+      "The live rail messages of Finland are a new source of the transit class, not a new class. The rail dimension of digitraffic-rail counts the delays only.",
+      "The rail APIs of the Netherlands, Germany and Great Britain need an account or a key. The atlas has the Swiss platform already (opentransportdata-swiss).",
+      "The blood supply page of America's Blood Centers shows its levels in a widget with no data in the page, and its terms forbid a copy. The pages of Canada and the UK gave 404. The round adds no class for blood supply."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 215,
+      "gaps": 57,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 15,
+      "unknownPaths": 34,
+      "dimensions": 10,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 58 adds the class market.insurer.insolvency with no plan source, thus the gaps are 57. It adds digitraffic-rail-messages as a plan of the transit class."
+    }
   }
 ]
