@@ -459,6 +459,11 @@ export interface SourceDescriptor {
   readonly canary?: string;
   /** The measures of an indicator source. Absent: the source gives only events. */
   readonly measures?: readonly MeasureDeclaration[];
+  /**
+   * True: the source reads the data of the whole Earth, with no place in a request (AL-229). Its fetch then gets `near`,
+   * the match with the places on the machine of the instance. The source gets no position of a place for it.
+   */
+  readonly matchesOnMachine?: true;
 }
 
 /**
@@ -477,6 +482,13 @@ export interface WatchedPlace {
   /** The distance around the place that the system also watches. */
   readonly bufferKm: number;
 }
+
+/**
+ * The match of the areas of a record with the places on the machine of the instance (AL-229). It is true when the areas
+ * reach a place. It holds the positions of all the places, thus a source that has it keeps each request free of places.
+ * It is a function, so it is not in `Watch`, which is data.
+ */
+export type Near = (areas: Incident["areas"]) => boolean;
 
 /** What a fetch asks for. */
 export interface Watch {
@@ -629,7 +641,7 @@ export interface FetchSignal {
  */
 export interface SourceProcedures {
   describe(): SourceDescriptor;
-  fetch(input: { readonly watch: Watch; readonly cursor?: Cursor }, signal?: FetchSignal): Promise<FetchOutcome>;
+  fetch(input: { readonly watch: Watch; readonly cursor?: Cursor; readonly near?: Near }, signal?: FetchSignal): Promise<FetchOutcome>;
   map(input: { readonly observation: Observation }): MapResult;
   check?(input: { readonly observations: readonly Observation[] }): CanaryResult | undefined;
   locate?(input: { readonly at: Position }): Promise<LocateOutcome>;
@@ -941,8 +953,9 @@ export interface BalanceRead {
  * - `config`: the other copy has a different hash of the configuration. Then the copies can route an alert in two ways.
  * - `unread`: no read of the log of the other copy passed for the maximum age. Then the two copies can both send.
  * - `unsteady`: the other copy did not get steady for `COPY_STEADY_LIMIT` (AL-108). It starts again and again, and it sends nothing.
+ * - `dark`: the other copy started no own fetch round for `DARK_ROUNDS` of its poll periods (AL-236). Then its imports stop.
  */
-export type CopyStage = "skew" | "config" | "unread" | "unsteady";
+export type CopyStage = "skew" | "config" | "unread" | "unsteady" | "dark";
 
 /** One read of the log of another copy that passed. */
 export interface CopyRead {
@@ -1037,6 +1050,13 @@ export interface CopyWatch {
    * failed read keeps it. A copy with no mark, or of an older build, tells nothing, thus its watch has none.
    */
   readonly deployUntil?: Instant;
+  /**
+   * The start of the last own fetch round of the other copy, on the clock of this copy (AL-236). The last read that passed
+   * gives it. A failed read keeps it. A copy of an older build tells nothing, thus its watch has none.
+   */
+  readonly fetched?: Instant;
+  /** The poll period of the other copy (`pollPeriod`), as its last read that passed tells it (AL-236). */
+  readonly period?: Duration;
   /**
    * The last billing read of the host of the copy in this stage `unread` (AL-70). The watch reads only when the copy has a
    * billing read in `copy.json`. A read that passes for the copy ends the billing read.

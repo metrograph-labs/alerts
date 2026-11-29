@@ -52,6 +52,13 @@ export interface EntriesOutput {
    * each other copy keeps it in its read. A copy of an older build gives none.
    */
   readonly lastEnd?: LastEndReport;
+  /**
+   * The start of the last own fetch round of the copy, on the clock of its runtime (AL-236). The watch of each other copy
+   * reads it. A copy of an older build or with no fetch gives none.
+   */
+  readonly fetched?: Instant;
+  /** The poll period of the copy (`pollPeriod`) (AL-236). A copy of an older build or with no source gives none. */
+  readonly period?: Duration;
 }
 
 /** The output of the procedure `alerts.log.entries` after its checks on the side of the reader. */
@@ -67,6 +74,10 @@ export interface ReceivedEntries {
   readonly deployUntil?: Instant;
   /** The report of the start of the copy. An answer with no report, or with a report that does not pass its schema, gives none. */
   readonly lastEnd?: LastEndReport;
+  /** The start of the last own fetch round of the copy, on its clock. An answer with a value that is not a finite number gives none. */
+  readonly fetched?: Instant;
+  /** The poll period of the copy. An answer with a value that is not a finite number above 0 gives none. */
+  readonly period?: Duration;
 }
 
 /** The parts of a runtime that serve the procedure `alerts.log.entries`. */
@@ -84,6 +95,10 @@ export interface EntriesSource {
   readonly deployUntil?: () => Instant | undefined;
   /** The report of the start of the runtime (AL-222). Without it, the answer tells nothing. */
   readonly lastEnd?: LastEndReport;
+  /** This function gives the start of the last own fetch round of the runtime (AL-236). Without it, the answer tells nothing. */
+  readonly fetched?: () => Instant | undefined;
+  /** The poll period of the runtime (AL-236). Without it, the answer tells nothing. */
+  readonly period?: Duration;
 }
 
 /** The longest hash of a configuration that a reader accepts. */
@@ -100,6 +115,7 @@ export function serveEntries(source: EntriesSource, input: EntriesInput): Entrie
   if (limit !== undefined && !(Number.isSafeInteger(limit) && limit >= 1 && limit <= EXCHANGE_PAGE)) throw new Error(`The limit is not a whole number from 1 to ${EXCHANGE_PAGE}.`);
   const page = source.runtime.share(after, limit);
   const deployUntil = source.deployUntil?.();
+  const fetched = source.fetched?.();
   return {
     page,
     time: source.clock.now(),
@@ -108,13 +124,15 @@ export function serveEntries(source: EntriesSource, input: EntriesInput): Entrie
     ...(source.steady === undefined ? {} : { steady: source.steady() }),
     ...(deployUntil === undefined ? {} : { deployUntil }),
     ...(source.lastEnd === undefined ? {} : { lastEnd: source.lastEnd }),
+    ...(fetched === undefined ? {} : { fetched }),
+    ...(source.period === undefined ? {} : { period: source.period }),
   };
 }
 
 /** This function checks the output of the procedure `alerts.log.entries` on the side of the reader. A problem holds no value. */
 export function parseEntries(value: unknown): Result<ReceivedEntries, readonly string[]> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return err(["The answer is not an object."]);
-  const { page, time, configHash, drills, steady, deployUntil, lastEnd } = value as Readonly<Record<string, unknown>>;
+  const { page, time, configHash, drills, steady, deployUntil, lastEnd, fetched, period } = value as Readonly<Record<string, unknown>>;
   const problems: string[] = [];
   if (!(typeof time === "number" && Number.isFinite(time))) problems.push("The time of the answer is not a finite number.");
   if (!(typeof configHash === "string" && configHash.length > 0 && configHash.length <= HASH_LENGTH)) problems.push(`The hash of the configuration is not a text of 1 to ${HASH_LENGTH} characters.`);
@@ -127,7 +145,10 @@ export function parseEntries(value: unknown): Result<ReceivedEntries, readonly s
   // A report of the start that does not pass its schema gives none, and the read still passes (AL-222).
   const report = lastEnd === undefined ? undefined : lastEndReportSchema.safeParse(lastEnd);
   const end = report?.success === true ? { lastEnd: report.data } : {};
-  return ok({ page: parsed.value, time: time as Instant, configHash: configHash as string, ...(starts === undefined ? {} : { drills: starts }), ...(typeof steady === "boolean" ? { steady } : {}), ...until, ...end });
+  // A bad time of the last fetch round or a bad poll period gives none, and the read still passes (AL-236).
+  const round = typeof fetched === "number" && Number.isFinite(fetched) ? { fetched: fetched as Instant } : {};
+  const poll = typeof period === "number" && Number.isFinite(period) && period > 0 ? { period: period as Duration } : {};
+  return ok({ page: parsed.value, time: time as Instant, configHash: configHash as string, ...(starts === undefined ? {} : { drills: starts }), ...(typeof steady === "boolean" ? { steady } : {}), ...until, ...end, ...round, ...poll });
 }
 
 // The longest id of a drill, as the schema of the configuration has it.
@@ -260,6 +281,10 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
   const unsteady = new Map<string, Instant>();
   // The end of the deploy mark of the last read that passed, on the clock of this copy, by the id of the copy (AL-208).
   const deploys = new Map<string, Instant>();
+  // The last own fetch round and the poll period of the last read that passed, by the id of the copy (AL-236). The round
+  // is on the clock of this copy. A failed read keeps them, thus a copy that sleeps reaches the stage `dark`.
+  const rounds = new Map<string, Instant>();
+  const periods = new Map<string, Duration>();
   const failures = new Map<string, string>();
   // Each shift moves the times into a new frame. A read with a shift during its call has times of two frames.
   let frames = 0;
@@ -277,6 +302,8 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
       const drills = starts.get(peer.id);
       const unsteadySince = unsteady.get(peer.id);
       const deployUntil = deploys.get(peer.id);
+      const fetched = rounds.get(peer.id);
+      const period = periods.get(peer.id);
       return {
         copy: peer.id,
         skewLimit,
@@ -286,6 +313,8 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
         ...(drills === undefined ? {} : { drills }),
         ...(unsteadySince === undefined ? {} : { unsteadySince }),
         ...(deployUntil === undefined ? {} : { deployUntil }),
+        ...(fetched === undefined ? {} : { fetched }),
+        ...(period === undefined ? {} : { period }),
       };
     });
   // A new start of a drill of a copy changes the watch of the drills, thus it is a change of the round.
@@ -373,6 +402,11 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
         // The end of the mark moves to the clock of this copy by the skew. A failed read keeps the last end (AL-208).
         if (entries.deployUntil === undefined) deploys.delete(peer.id);
         else deploys.set(peer.id, entries.deployUntil - (entries.time - at));
+        // The last fetch round moves to the clock of this copy by the skew, as the end of the mark (AL-236).
+        if (entries.fetched === undefined) rounds.delete(peer.id);
+        else rounds.set(peer.id, entries.fetched - (entries.time - at));
+        if (entries.period === undefined) periods.delete(peer.id);
+        else periods.set(peer.id, entries.period);
       }
       if (take.next >= entries.page.head || take.next === after) return result(false);
     }
@@ -406,6 +440,7 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
       for (const [copy, read] of reads) reads.set(copy, { ...read, at: read.at + size, skew: read.skew - size });
       for (const [copy, at] of unsteady) unsteady.set(copy, at + size);
       for (const [copy, at] of deploys) deploys.set(copy, at + size);
+      for (const [copy, at] of rounds) rounds.set(copy, at + size);
       frames += 1;
     },
     ready() {

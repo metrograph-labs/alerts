@@ -118,6 +118,9 @@ CoverageInput: build/index.d.ts#CoverageInput
 CoverageNeed: build/index.d.ts#CoverageNeed
 CoveragePolicy: build/index.d.ts#CoveragePolicy
 Cursor: build/index.d.ts#Cursor
+DARK_CAUSES: build/index.d.ts#DARK_CAUSES
+DARK_ROUNDS: build/index.d.ts#DARK_ROUNDS
+DARK_WINDOW: build/index.d.ts#DARK_WINDOW
 DEFAULT_ASSESS_POLICY: build/index.d.ts#DEFAULT_ASSESS_POLICY
 DEFAULT_BASELINE: build/index.d.ts#DEFAULT_BASELINE
 DEFAULT_CHANNEL_DOWN: build/index.d.ts#DEFAULT_CHANNEL_DOWN
@@ -146,6 +149,9 @@ DRILL_PROBES: build/index.d.ts#DRILL_PROBES
 DRILL_SUBJECT: build/index.d.ts#DRILL_SUBJECT
 DRILL_WATCH_GRACE: build/index.d.ts#DRILL_WATCH_GRACE
 DailyTime: build/index.d.ts#DailyTime
+DarkCause: build/index.d.ts#DarkCause
+DarkFacts: build/index.d.ts#DarkFacts
+DarkSpan: build/index.d.ts#DarkSpan
 DecideState: build/index.d.ts#DecideState
 DecideStep: build/index.d.ts#DecideStep
 Decision: build/index.d.ts#Decision
@@ -209,6 +215,7 @@ FUNCTION_SUBJECT: build/index.d.ts#FUNCTION_SUBJECT
 FeedLag: build/index.d.ts#FeedLag
 FeedLagOptions: build/index.d.ts#FeedLagOptions
 FetchFailure: build/index.d.ts#FetchFailure
+FetchGap: build/index.d.ts#FetchGap
 FetchOutcome: build/index.d.ts#FetchOutcome
 FetchRecord: build/index.d.ts#FetchRecord
 FetchSignal: build/index.d.ts#FetchSignal
@@ -364,6 +371,7 @@ NO_HOLDS: build/index.d.ts#NO_HOLDS
 NO_LABELS: build/index.d.ts#NO_LABELS
 NO_SYSTEM_LINES: build/index.d.ts#NO_SYSTEM_LINES
 NamedPart: build/index.d.ts#NamedPart
+Near: build/index.d.ts#Near
 NearRegion: build/index.d.ts#NearRegion
 Need: build/index.d.ts#Need
 NeedCode: build/index.d.ts#NeedCode
@@ -680,6 +688,7 @@ contactChannels: build/index.d.ts#contactChannels
 contactConfigSchema: build/index.d.ts#contactConfigSchema
 contextSource: build/index.d.ts#contextSource
 copyBillingConfigSchema: build/index.d.ts#copyBillingConfigSchema
+copyDarkAt: build/index.d.ts#copyDarkAt
 copyHealthSchema: build/index.d.ts#copyHealthSchema
 copyIdSchema: build/index.d.ts#copyIdSchema
 copyListenSchema: build/index.d.ts#copyListenSchema
@@ -703,6 +712,8 @@ coverageShort: build/index.d.ts#coverageShort
 cursorSchema: build/index.d.ts#cursorSchema
 dailyInstant: build/index.d.ts#dailyInstant
 dailyTimeProblems: build/index.d.ts#dailyTimeProblems
+darkEndAt: build/index.d.ts#darkEndAt
+darkSpans: build/index.d.ts#darkSpans
 decide: build/index.d.ts#decide
 decideStep: build/index.d.ts#decideStep
 defaultEdgeId: build/index.d.ts#defaultEdgeId
@@ -754,6 +765,7 @@ failureDomains: build/index.d.ts#failureDomains
 failureMessage: build/index.d.ts#failureMessage
 feedLags: build/index.d.ts#feedLags
 fetchFailureSchema: build/index.d.ts#fetchFailureSchema
+fetchGap: build/index.d.ts#fetchGap
 fetchOutcomeSchema: build/index.d.ts#fetchOutcomeSchema
 fetchRecordSchema: build/index.d.ts#fetchRecordSchema
 fitsWhy: build/index.d.ts#fitsWhy
@@ -783,6 +795,7 @@ historyTimes: build/index.d.ts#historyTimes
 historyView: build/index.d.ts#historyView
 holdKey: build/index.d.ts#holdKey
 holdPlaces: build/index.d.ts#holdPlaces
+hostSleeps: build/index.d.ts#hostSleeps
 inAudience: build/index.d.ts#inAudience
 inQuietWindow: build/index.d.ts#inQuietWindow
 incidentLineSchema: build/index.d.ts#incidentLineSchema
@@ -826,6 +839,7 @@ knownKind: build/index.d.ts#knownKind
 knowsReport: build/index.d.ts#knowsReport
 lastBlockSchema: build/index.d.ts#lastBlockSchema
 lastEndReportSchema: build/index.d.ts#lastEndReportSchema
+lastRound: build/index.d.ts#lastRound
 lastRun: build/index.d.ts#lastRun
 lateRetirements: build/index.d.ts#lateRetirements
 lateSources: build/index.d.ts#lateSources
@@ -928,6 +942,7 @@ policyFor: build/index.d.ts#policyFor
 policyName: build/index.d.ts#policyName
 policyWithPriors: build/index.d.ts#policyWithPriors
 policyWithSoftware: build/index.d.ts#policyWithSoftware
+pollPeriod: build/index.d.ts#pollPeriod
 positionSchema: build/index.d.ts#positionSchema
 probabilitySchema: build/index.d.ts#probabilitySchema
 providerBalanceSchema: build/index.d.ts#providerBalanceSchema
@@ -1029,6 +1044,7 @@ sourceHealthSchema: build/index.d.ts#sourceHealthSchema
 sourceHealthView: build/index.d.ts#sourceHealthView
 sourceHealthViewSchema: build/index.d.ts#sourceHealthViewSchema
 sourceIdSchema: build/index.d.ts#sourceIdSchema
+sourceNear: build/index.d.ts#sourceNear
 sourcePlaces: build/index.d.ts#sourcePlaces
 spendConfigSchema: build/index.d.ts#spendConfigSchema
 staleMovingPlaces: build/index.d.ts#staleMovingPlaces
@@ -1760,7 +1776,7 @@ export interface CopySounderDevice {
 }
 
 ### build/index.d.ts#CopyStage
-export type CopyStage = "skew" | "config" | "unread" | "unsteady";
+export type CopyStage = "skew" | "config" | "unread" | "unsteady" | "dark";
 
 ### build/index.d.ts#CopyTime
 export interface CopyTime {
@@ -1778,6 +1794,8 @@ export interface CopyWatch {
   readonly drills?: Readonly<Record<string, Instant>>;
   readonly unsteadySince?: Instant;
   readonly deployUntil?: Instant;
+  readonly fetched?: Instant;
+  readonly period?: Duration;
   readonly billing?: CopyBilling;
 }
 
@@ -1832,6 +1850,15 @@ export interface CoveragePolicy {
 
 ### build/index.d.ts#Cursor
 export type Cursor = Readonly<Record<string, string>>;
+
+### build/index.d.ts#DARK_CAUSES
+export declare const DARK_CAUSES: readonly DarkCause[];
+
+### build/index.d.ts#DARK_ROUNDS
+export declare const DARK_ROUNDS = 3;
+
+### build/index.d.ts#DARK_WINDOW
+export declare const DARK_WINDOW: Duration;
 
 ### build/index.d.ts#DEFAULT_ASSESS_POLICY
 export declare const DEFAULT_ASSESS_POLICY: AssessPolicy;
@@ -2050,6 +2077,24 @@ export declare const DRILL_WATCH_GRACE: Duration;
 export interface DailyTime {
   readonly zone: string;
   readonly time: string;
+}
+
+### build/index.d.ts#DarkCause
+export type DarkCause = "fetch" | "step" | "block";
+
+### build/index.d.ts#DarkFacts
+export interface DarkFacts {
+  readonly gaps: readonly FetchGap[];
+  readonly steps: readonly ClockStep[];
+  readonly blocks: readonly LoopBlock[];
+  readonly period: Duration | undefined;
+}
+
+### build/index.d.ts#DarkSpan
+export interface DarkSpan {
+  readonly at: Instant;
+  readonly size: Duration;
+  readonly causes: readonly DarkCause[];
 }
 
 ### build/index.d.ts#DecideState
@@ -2485,6 +2530,12 @@ export type FetchFailure = {
   readonly kind: "auth" | "refused";
   readonly message: string;
 };
+
+### build/index.d.ts#FetchGap
+export interface FetchGap {
+  readonly at: Instant;
+  readonly size: Duration;
+}
 
 ### build/index.d.ts#FetchOutcome
 export type FetchOutcome = {
@@ -3496,6 +3547,9 @@ export interface NamedPart {
   readonly name: string;
   readonly part: ConfigPart;
 }
+
+### build/index.d.ts#Near
+export type Near = (areas: Incident["areas"]) => boolean;
 
 ### build/index.d.ts#NearRegion
 export interface NearRegion {
@@ -4523,6 +4577,7 @@ export interface SourceDescriptor {
   readonly listing?: "snapshot";
   readonly canary?: string;
   readonly measures?: readonly MeasureDeclaration[];
+  readonly matchesOnMachine?: true;
 }
 
 ### build/index.d.ts#SourceHealth
@@ -4556,6 +4611,7 @@ export interface SourceProcedures {
   fetch(input: {
     readonly watch: Watch;
     readonly cursor?: Cursor;
+    readonly near?: Near;
   }, signal?: FetchSignal): Promise<FetchOutcome>;
   map(input: {
     readonly observation: Observation;
@@ -4702,6 +4758,8 @@ export interface SystemSnapshot {
   readonly recoveries?: readonly LogRecovery[];
   readonly integrity?: LogIntegrity | null;
   readonly blocks?: readonly LoopBlock[];
+  readonly gaps?: readonly FetchGap[];
+  readonly period?: Duration;
   readonly stores?: readonly StoreFill[];
   readonly bounds?: readonly StoreBound[];
   readonly routes?: RouteLoad;
@@ -5212,6 +5270,9 @@ export declare function contextSource(source: SourceDescriptor): boolean;
 ### build/index.d.ts#copyBillingConfigSchema
 export declare const copyBillingConfigSchema: z.ZodType<CopyBillingConfig, CopyBillingConfig>;
 
+### build/index.d.ts#copyDarkAt
+export declare function copyDarkAt(watch: CopyWatch): Instant | undefined;
+
 ### build/index.d.ts#copyHealthSchema
 export declare const copyHealthSchema: z.ZodType<CopyHealth, CopyHealth>;
 
@@ -5280,6 +5341,12 @@ export declare function dailyInstant(daily: DailyTime, at: Instant, next?: boole
 
 ### build/index.d.ts#dailyTimeProblems
 export declare function dailyTimeProblems(daily: DailyTime): string[];
+
+### build/index.d.ts#darkEndAt
+export declare function darkEndAt(spans: readonly DarkSpan[]): Instant | undefined;
+
+### build/index.d.ts#darkSpans
+export declare function darkSpans(facts: DarkFacts, at: Instant): DarkSpan[];
 
 ### build/index.d.ts#decide
 export declare function decide(checks: readonly Carriage[], expectation: string, at: Instant, limitOf: (sample: readonly Duration[]) => Duration | undefined): Decision[];
@@ -5434,6 +5501,9 @@ export declare function feedLags(reports: readonly Report[], options: FeedLagOpt
 ### build/index.d.ts#fetchFailureSchema
 export declare const fetchFailureSchema: z.ZodType<FetchFailure, FetchFailure>;
 
+### build/index.d.ts#fetchGap
+export declare function fetchGap(last: Instant | undefined, start: Instant, period: Duration | undefined): FetchGap | undefined;
+
 ### build/index.d.ts#fetchOutcomeSchema
 export declare const fetchOutcomeSchema: z.ZodType<FetchOutcome, FetchOutcome>;
 
@@ -5526,6 +5596,9 @@ export declare function holdKey(hold: Pick<EscalationHold, "incident" | "level" 
 
 ### build/index.d.ts#holdPlaces
 export declare function holdPlaces(holds: PlaceHolds, incidents: readonly Incident[], places: readonly WatchedPlace[], moving: (place: PlaceId) => boolean): PlaceHolds;
+
+### build/index.d.ts#hostSleeps
+export declare function hostSleeps(steps: readonly ClockStep[], blocks: readonly LoopBlock[], period: Duration | undefined): DarkSpan[];
 
 ### build/index.d.ts#inAudience
 export declare function inAudience(item: Audience, person: PersonId): boolean;
@@ -5655,6 +5728,9 @@ export declare const lastBlockSchema: z.ZodType<LastBlock, LastBlock>;
 
 ### build/index.d.ts#lastEndReportSchema
 export declare const lastEndReportSchema: z.ZodType<LastEndReport, LastEndReport>;
+
+### build/index.d.ts#lastRound
+export declare function lastRound(fetched: Readonly<Record<string, Instant>>): Instant | undefined;
 
 ### build/index.d.ts#lastRun
 export declare function lastRun(runs: readonly DrillRun[], id: string): DrillRun | undefined;
@@ -5967,6 +6043,9 @@ export declare function policyWithPriors(policy: AssessPolicy | undefined, peopl
 ### build/index.d.ts#policyWithSoftware
 export declare function policyWithSoftware(policy: AssessPolicy | undefined, software: SoftwareStack | undefined): AssessPolicy | undefined;
 
+### build/index.d.ts#pollPeriod
+export declare function pollPeriod(sources: readonly Pick<HealthSource, "interval">[]): Duration | undefined;
+
 ### build/index.d.ts#positionSchema
 export declare const positionSchema: z.ZodType<Position, Position>;
 
@@ -6269,6 +6348,9 @@ export declare const sourceHealthViewSchema: z.ZodType<SourceHealthView, SourceH
 
 ### build/index.d.ts#sourceIdSchema
 export declare const sourceIdSchema: z.ZodType<SourceId, SourceId>;
+
+### build/index.d.ts#sourceNear
+export declare function sourceNear(config: AlertConfig, source: Pick<SourceDescriptor, "matchesOnMachine">): Near | undefined;
 
 ### build/index.d.ts#sourcePlaces
 export declare function sourcePlaces(config: AlertConfig, source: SourceId): WatchedPlace[];
