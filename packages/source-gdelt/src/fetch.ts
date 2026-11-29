@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { matchPlaces, observationId, watchedStates, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
 import { createRequester } from "@mark1russell7/alerts-fetch";
 import { readZipEntries, type ArchiveLimits } from "@mark1russell7/files/archive";
+import { countryOfFips } from "@mark1russell7/geo/fips";
 import { isRecord } from "@mark1russell7/optional/read";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Pace, Transport } from "polite-crawler/api";
@@ -91,6 +92,26 @@ export interface EventFile {
    * region of the census has a count, also a count of 0.
    */
   readonly census: Readonly<Record<string, number>>;
+  /**
+   * The count of the events of `countEvent` in each country of the census, by its ISO 3166-1 code (AL-162). GDELT names
+   * the country of an event by its FIPS 10-4 code, and `countryOfFips` of `@mark1russell7/geo/fips` gives the ISO code.
+   * Each country of the census has a count, also a count of 0.
+   */
+  readonly countries: Readonly<Record<string, number>>;
+}
+
+/** The form of a code of a country in the system `iso3166`, and of the country part of an ISO 3166-2 code. */
+const COUNTRY_CODE = /^([A-Z]{2})(?:-[A-Z0-9]{1,3})?$/;
+
+/**
+ * This function gives the countries of the census of the watched places: the ISO 3166-1 codes of their `iso3166` codes,
+ * also the country of an ISO 3166-2 code. The countries are in the order of their codes, with no duplicate.
+ *
+ * The United States is not in the list: the census of its states (`watchedStates`) counts its events at a finer level.
+ */
+export function watchedCountries(places: readonly WatchedPlace[]): readonly string[] {
+  const codes = places.flatMap((place) => place.codes.flatMap((code) => (code.system === "iso3166" ? [COUNTRY_CODE.exec(code.code)?.[1]] : [])));
+  return [...new Set(codes.filter((code): code is string => code !== undefined && code !== "US"))].sort(compareCodeUnits);
 }
 
 /** The pattern of the line of the event file in `lastupdate.txt`: the size, the MD5 digest and the URL. */
@@ -136,7 +157,8 @@ export function stampsToRead(last: string | undefined, newest: string): { readon
  * This function reads the events of one archive of an event file. It gives the text of the fault when the archive is
  * not one event file. With `expected` of the same time, it also examines the size and the MD5 digest. The function
  * `near` chooses the events of `keepEvent` that give a body. The default chooses each. The census counts the events of
- * `countEvent` in each region of `regions`. The function does not throw.
+ * `countEvent` in each region of `regions`, and in each country of `countries` by its ISO 3166-1 code. The function does
+ * not throw.
  */
 export function readEventFile(
   bytes: Uint8Array,
@@ -144,6 +166,7 @@ export function readEventFile(
   expected?: LastUpdate,
   near: (event: GdeltEvent) => boolean = () => true,
   regions: readonly string[] = [],
+  countries: readonly string[] = [],
 ): EventFile | string {
   if (expected !== undefined && expected.stamp === stamp) {
     if (bytes.byteLength !== expected.size) return `the archive has ${bytes.byteLength} bytes, and lastupdate.txt gives ${expected.size}`;
@@ -159,6 +182,7 @@ export function readEventFile(
   const events = lines.map(eventOf);
   const bodies: string[] = [];
   const census = new Map(regions.map((region) => [region, 0]));
+  const nations = new Map(countries.map((country) => [country, 0]));
   let parsed = 0;
   let reported = 0;
   for (const event of events) {
@@ -169,11 +193,16 @@ export function readEventFile(
       const count = state === undefined ? undefined : census.get(state);
       if (state !== undefined && count !== undefined) census.set(state, count + 1);
     }
+    if (nations.size > 0 && countEvent(event)) {
+      const country = countryOfFips(event.country)?.iso3166;
+      const count = country === undefined ? undefined : nations.get(country);
+      if (country !== undefined && count !== undefined) nations.set(country, count + 1);
+    }
     if (!keepEvent(event)) continue;
     reported += 1;
     if (near(event)) bodies.push(eventBody(event));
   }
-  return { lines: lines.length, parsed, reported, bodies, census: Object.fromEntries(census) };
+  return { lines: lines.length, parsed, reported, bodies, census: Object.fromEntries(census), countries: Object.fromEntries(nations) };
 }
 
 /** This function gives the body of the head of a fetch: the newest file that the fetch read, and its counts. */
@@ -182,12 +211,13 @@ export function headBody(stamp: string, file: Pick<EventFile, "lines" | "parsed"
 }
 
 /**
- * This function gives the body of the census of one file: the time of the file and the count of each region. The
- * regions are in the order of their codes.
+ * This function gives the body of the census of one file: the time of the file, the count of each region and the count
+ * of each country. The codes are in their order. A census with no country has no field `countries`, thus its body is
+ * the body of a census before AL-162.
  */
-export function censusBody(stamp: string, census: Readonly<Record<string, number>>): string {
-  const regions = Object.keys(census).sort(compareCodeUnits);
-  return JSON.stringify({ census: stamp, regions: Object.fromEntries(regions.map((region) => [region, census[region]])) });
+export function censusBody(stamp: string, census: Readonly<Record<string, number>>, countries: Readonly<Record<string, number>> = {}): string {
+  const ordered = (counts: Readonly<Record<string, number>>) => Object.fromEntries(Object.keys(counts).sort(compareCodeUnits).map((code) => [code, counts[code]]));
+  return JSON.stringify({ census: stamp, regions: ordered(census), ...(Object.keys(countries).length === 0 ? {} : { countries: ordered(countries) }) });
 }
 
 /**
@@ -285,6 +315,7 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
     let lastHead = kept.head;
     const near = nearPlaces(input.watch.places);
     const regions = watchedStates(input.watch.places);
+    const countries = watchedCountries(input.watch.places);
     const listed = await requester.get({ path: LAST_UPDATE_PATH, what: "the list of the newest files" }, signal);
     if (!listed.ok) return { ok: false, failure: listed.failure };
     const newest = readLastUpdate(listed.answer.reply.body);
@@ -307,7 +338,7 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
         if (read === 0 && lastHead === undefined) return { ok: false, failure: requested.answer?.reply.status === 404 ? missingUpstream(url) : requested.failure };
         break;
       }
-      const file = readEventFile(requested.answer.reply.bytes ?? new Uint8Array(), stamp, newest, near, regions);
+      const file = readEventFile(requested.answer.reply.bytes ?? new Uint8Array(), stamp, newest, near, regions, countries);
       if (typeof file === "string") {
         if (read === 0 && lastHead === undefined) return { ok: false, failure: { kind: "network", message: `${file}: ${url}` } };
         complete = false;
@@ -315,7 +346,7 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
       }
       read += 1;
       for (const body of file.bodies) observations.push(observe(body, url, requested.answer.reply.status, requested.latency));
-      if (regions.length > 0) observations.push(observe(censusBody(stamp, file.census), url, requested.answer.reply.status, requested.latency));
+      if (regions.length > 0 || countries.length > 0) observations.push(observe(censusBody(stamp, file.census, file.countries), url, requested.answer.reply.status, requested.latency));
       lastStamp = stamp;
       lastHead = { stamp, body: headBody(stamp, file) };
     }

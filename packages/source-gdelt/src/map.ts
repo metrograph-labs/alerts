@@ -41,12 +41,19 @@ export const GDELT_CREDIT = "The GDELT Project, https://www.gdeltproject.org/";
 /** The terms of use of GDELT: free use and redistribution, with a citation and a link. */
 /**
  * The id of the measure of the census (AL-142). Each value is the count of the protests and the fights in one file of 15
- * minutes, in one US state with a watched place. Thus an event with only the place of a state also counts.
+ * minutes, in one US state with a watched place. Thus an event with only the place of a state also counts. Since AL-162,
+ * the census also counts each other country with a watched place, by its ISO 3166-1 code.
  */
 export const CONFLICT_EVENTS_MEASURE = "conflict-events";
 
-/** The form of the code of a region of the census: a US state in the system `state`. */
+/** The form of the code of a region of the census: a US state in the system `state`, or a country in the system `iso3166`. */
 const CENSUS_REGION = /^[A-Z]{2}$/;
+
+/**
+ * The prefix of the series of a country of the census. Thus the series of Georgia (`iso3166:GE`) is not the series of
+ * the state GA, and the series of Canada (`iso3166:CA`) is not the series of California (`CA`).
+ */
+export const COUNTRY_SERIES_PREFIX = "iso3166:";
 
 export const GDELT_TERMS_URL = "https://www.gdeltproject.org/about.html#termsofuse";
 
@@ -111,10 +118,13 @@ export function severityOf(code: string, root: string): Severity {
   return "minor";
 }
 
-/** This function gives the readings of the census of one file: one reading for each region, at the time of the file. */
-function censusReadings(observation: Observation, stamp: string, regions: unknown): MapResult {
+/**
+ * This function gives the readings of the census of one file: one reading for each region and each country, at the time
+ * of the file. A census with no field `countries` has no country.
+ */
+function censusReadings(observation: Observation, stamp: string, regions: unknown, countries: unknown = {}): MapResult {
   const at = addedTime(stamp);
-  if (at === undefined || !isRecord(regions)) return { reports: [], problems: [{ path: "census", message: "the census has no time or no regions", fatal: true }], readings: [] };
+  if (at === undefined || !isRecord(regions) || !isRecord(countries)) return { reports: [], problems: [{ path: "census", message: "the census has no time or no regions", fatal: true }], readings: [] };
   const readings: Reading[] = [];
   const problems: { path: string; message: string; fatal: boolean }[] = [];
   for (const [region, value] of Object.entries(regions)) {
@@ -123,6 +133,14 @@ function censusReadings(observation: Observation, stamp: string, regions: unknow
       continue;
     }
     readings.push({ source: SOURCE_ID, measure: CONFLICT_EVENTS_MEASURE, series: region, at, value, area: { type: "code", system: "state", code: region }, observation: observation.id });
+  }
+  for (const [country, value] of Object.entries(countries)) {
+    if (!CENSUS_REGION.test(country) || typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+      problems.push({ path: `countries.${country}`, message: "the census has a country or a count that is not valid", fatal: false });
+      continue;
+    }
+    const area = { type: "code", system: "iso3166", code: country } as const;
+    readings.push({ source: SOURCE_ID, measure: CONFLICT_EVENTS_MEASURE, series: `${COUNTRY_SERIES_PREFIX}${country}`, at, value, area, observation: observation.id });
   }
   return { reports: [], problems, readings };
 }
@@ -157,7 +175,7 @@ function mapOrThrow(observation: Observation): MapResult {
     return { reports: [], problems: [{ path: "", message: "the body is not JSON", fatal: true }] };
   }
   // The census of a file gives one reading for each region, and no report.
-  if (isRecord(fields) && typeof fields["census"] === "string") return censusReadings(observation, fields["census"], fields["regions"]);
+  if (isRecord(fields) && typeof fields["census"] === "string") return censusReadings(observation, fields["census"], fields["regions"], fields["countries"] ?? {});
   // The head of a fetch names the newest file for the canary. It gives no report.
   if (isRecord(fields) && typeof fields["file"] === "string" && !Object.hasOwn(fields, "id")) return { reports: [], problems: [] };
   if (!isRecord(fields) || !EVENT_FIELDS.every((name) => Object.hasOwn(fields, name))) {

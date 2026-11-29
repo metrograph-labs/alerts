@@ -1648,6 +1648,9 @@ importers:
       '@mark1russell7/files':
         specifier: ^0.0.8
         version: 0.0.8
+      '@mark1russell7/geo':
+        specifier: ^0.5.22
+        version: 0.5.22
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.5.1
@@ -2796,6 +2799,10 @@ packages:
 
   '@mark1russell7/geo@0.5.20':
     resolution: {integrity: sha512-uTIYLJ7/u5G1RdFwV799vd6aPYQKrzs+8wKI5KyHe09vwcsgP5T7Zplk2eZfNZo9pw4GFSNL6yU/YMyeF+/ojA==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/geo@0.5.22':
+    resolution: {integrity: sha512-p5seW+mf/9uz5PJqhSI+nY1jRedpxoSvXrMNpLmw+zXpSkzJfYdZR9SAHqOZ/VRwE0Ak/zQCdyuaDolRJWa9ng==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/guidebook@0.5.2':
@@ -5391,6 +5398,11 @@ snapshots:
   '@mark1russell7/files@0.0.8': {}
 
   '@mark1russell7/geo@0.5.20':
+    dependencies:
+      '@mark1russell7/optional': 1.5.1
+      '@mark1russell7/predicates': 0.1.5
+
+  '@mark1russell7/geo@0.5.22':
     dependencies:
       '@mark1russell7/optional': 1.5.1
       '@mark1russell7/predicates': 0.1.5
