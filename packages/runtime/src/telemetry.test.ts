@@ -152,11 +152,7 @@ describe("the export of the runtime", () => {
       expect(await loadOtelEnv(home, {})).toEqual({ set: [], kept: [], ignored: [] });
       await writeFile(
         join(home, OTEL_ENV_FILE),
-        "# The sink of this computer.
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4328
-OTEL_EXPORTER_OTLP_PROTOCOL=http/json
-PORT=1
-",
+        "# The sink of this computer.\nOTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4328\nOTEL_EXPORTER_OTLP_PROTOCOL=http/json\nPORT=1\n",
       );
       const env: NodeJS.ProcessEnv = { OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf" };
       expect(await loadOtelEnv(home, env)).toEqual({ set: ["OTEL_EXPORTER_OTLP_ENDPOINT"], kept: ["OTEL_EXPORTER_OTLP_PROTOCOL"], ignored: ["PORT"] });
