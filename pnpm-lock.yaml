@@ -275,6 +275,9 @@ importers:
       '@mark1russell7/alerts-source-ipaws':
         specifier: workspace:*
         version: link:../source-ipaws
+      '@mark1russell7/alerts-source-nasdaq-halts':
+        specifier: workspace:*
+        version: link:../source-nasdaq-halts
       '@mark1russell7/alerts-source-ndw':
         specifier: workspace:*
         version: link:../source-ndw
@@ -821,6 +824,9 @@ importers:
       '@mark1russell7/alerts-source-ipaws':
         specifier: workspace:*
         version: link:../source-ipaws
+      '@mark1russell7/alerts-source-nasdaq-halts':
+        specifier: workspace:*
+        version: link:../source-nasdaq-halts
       '@mark1russell7/alerts-source-ndw':
         specifier: workspace:*
         version: link:../source-ndw
