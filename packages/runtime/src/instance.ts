@@ -66,7 +66,7 @@ import {
   type SourceProcedures,
   type SpendConfig,
 } from "@mark1russell7/alerts";
-import { placeContaining } from "./containing.ts";
+import { placeContaining, withRegionAliases } from "./containing.ts";
 import {
   CHANNEL_ID as TWILIO_CHANNEL,
   createTwilioCallChannel,
@@ -1278,7 +1278,9 @@ export function openInstance(options: InstanceOptions): Instance {
   const { transitCopy, chosen, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
   const kinds = [...new Set(descriptors.flatMap((descriptor) => descriptor.kinds))];
 
-  const { config, recipients } = options.config;
+  const { recipients } = options.config;
+  // Each place gets the GeoNames codes of its regions (AL-66). Thus a report of a region by its GeoNames id reaches it.
+  const config = withRegionAliases(options.config.config);
   const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy);
   if (problems.length > 0) throw new Error(`The instance does not start. The configuration has these problems:\n- ${problems.join("\n- ")}`);
   const token = options.secret(PUSHOVER_TOKEN) ?? "";
