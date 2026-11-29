@@ -2064,15 +2064,25 @@ A local producer gives one report of the core to the procedure `alerts.report`. 
 - A private report names its persons in `addresses`. The intake refuses a person that the configuration does not have. The text of a refusal names no person.
 - The answer is `{ "id": <report id>, "observation": <observation id> }`. The body of the observation is the canonical JSON of the report.
 - Thus the same report gives the same observation, and the merge keeps one report for each id. A second call with the same report changes nothing.
-- A report with a problem gets the status 400 (`BAD_REQUEST`). A full buffer of 1000 reports gets the status 429 (`TOO_MANY_REQUESTS`). A bad token gets the status 401.
+- A report with a problem gets the status 400 (`BAD_REQUEST`). A bad token gets the status 401.
+- A full buffer of 1000 reports gets the status 429 (`TOO_MANY_REQUESTS`). A full file of 8 MiB also gets the status 429.
 - When the runtime is down, the call fails at once. Thus a producer marks a report as sent only after the call passes.
 - `reportCall({ port, token })` of the runtime gives this call for a producer in TypeScript.
 
+The file `reports.ndjson` of the home keeps the buffer over a stop or a crash (AL-243):
+
+- Each new report adds one JSON line to the file: `{ "format": "alerts-report-file/1", "taken": <time>, "body": <body of the observation> }`.
+- The runtime writes the line to the disk (fsync) before the answer. Thus a report with an answer stays after a crash. A failed write fails the call.
+- Each fetch of the source `report` gives each report of the buffer that the log does not have. Thus a failed write of the log loses no report.
+- After the log has the observation of a report, the next fetch drops the report from the buffer. Then an atomic write removes its line from the file.
+- At the start, the runtime reads the file into the buffer. It drops each report that the log has. A second line of a report adds nothing.
+- A broken line gives a problem in the output of the runtime, and the start goes on. The next write of the file drops the broken line.
+- The file holds at most 1000 reports and 8 MiB. The file has the mode 0600: only the user of the runtime reads it.
+- A report that the log has gets its answer, and the runtime adds no line for it.
+
 These are the limits of the intake:
 
-- The buffer is in memory. A stop of the runtime before the next fetch loses the reports of the buffer. The producer does not know of this loss.
-- A producer that calls again with each open report after a restart of the runtime closes this gap. The second call of a report that the log has changes nothing.
-- Tracker item AL-243 makes the buffer durable.
+- The intake is on one copy. When that copy is down, a call fails, and the producer calls again later.
 - The source `report` fetches each 15 seconds. Thus a report comes up to 15 seconds after its call, plus the time of the pass.
 
 ### Drills
