@@ -12,7 +12,7 @@ import { observationId, type FetchOutcome, type FetchSignal, type Instant, type 
 import { createRequester } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
-import { sourceIdOf, type GtfsFeed } from "./feed.ts";
+import { sourceIdOf, type FeedPlaces, type GtfsFeed } from "./feed.ts";
 import { alertText, censusText, ended, inEffect, NO_SERVICE, stableAlert } from "./map.ts";
 import { decodeFeed, type FeedMessage } from "./proto.ts";
 
@@ -39,6 +39,11 @@ export interface GtfsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `FEED_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /**
+   * This function gives the places of the feed at each map (AL-83). Thus a new read of the static feed needs no new start.
+   * When it gives `undefined`, the map uses the field `places` of the feed.
+   */
+  readonly places?: () => FeedPlaces | undefined;
 }
 
 /** The input of the fetch function, as the contract gives it. */
