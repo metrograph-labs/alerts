@@ -13,6 +13,12 @@ const line = (at: number, text: string): string => `${new Date(at).toISOString()
 
 const answer = (over: Partial<ReceivedEntries> = {}): ReceivedEntries => ({ page: { entries: [], next: 0 } as unknown as ReceivedEntries["page"], time: T0, configHash: "h", steady: true, ...over });
 const good = (copy: string): DirectRead => ({ copy, answer: answer() });
+// A copy of an older build gives no steady value: the field is absent.
+const olderBuild = (): ReceivedEntries => {
+  const { steady, ...rest } = answer();
+  void steady;
+  return rest;
+};
 
 // The loop of the cloud copy on 2026-11-30: a ready start, then a liveness stop, three times in 13 minutes.
 const LOOP = ready(T0) + stop(T0 + 6 * MINUTE) + ready(T0 + 7 * MINUTE) + stop(T0 + 8 * MINUTE) + line(T0 + 8 * MINUTE, "The pass ran.") + ready(T0 + 9 * MINUTE) + stop(T0 + 13 * MINUTE);
@@ -35,7 +41,7 @@ describe("the facts of the runtime from the notes of the supervisor (AL-238)", (
   });
 
   it("reads lines that end with a carriage return", () => {
-    expect(runFactsOf(stop(T0).replace("\n", "\r\n")).stops).toEqual([T0]);
+    expect(runFactsOf(stop(T0).replaceAll("\n", "\r\n")).stops).toEqual([T0]);
   });
 });
 
@@ -57,7 +63,7 @@ describe("the rule of a stop of a runtime that loops", () => {
 
   it("stops a runtime that loops when each other copy reads good", () => {
     expect(loopStopRefusal(facts, NOW, [good("b")], false)).toBeUndefined();
-    expect(loopStopRefusal(facts, NOW, [good("b"), { copy: "c", answer: answer({ steady: undefined }) }], false)).toBeUndefined();
+    expect(loopStopRefusal(facts, NOW, [good("b"), { copy: "c", answer: olderBuild() }], false)).toBeUndefined();
   });
 
   it("refuses a runtime that does not loop", () => {
