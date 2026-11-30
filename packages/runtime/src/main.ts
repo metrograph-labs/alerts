@@ -102,7 +102,7 @@ import { hostFolder, signalWarning } from "./host.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
-import { openStartSnapshots, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText } from "./start-snapshot.ts";
+import { openStartSnapshots, SNAPSHOT_UPGRADES, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText } from "./start-snapshot.ts";
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { outputOf, timedLogger } from "./output.ts";
@@ -726,7 +726,9 @@ async function keyMode(): Promise<void> {
   const good = existsSync(join(home, GOOD_FILE)) ? await keyOf("good") : null;
   const own = await keyOf("files");
   // One line of JSON on the standard output. The stage reads the last line. The parts name each change of a key (AL-244).
-  process.stdout.write(`${JSON.stringify({ files: own.key, good: good?.key ?? null, parts: { files: own.parts, good: good?.parts ?? null } })}\n`);
+  // The upgrades tell the stage which old snapshot the next start reads with no fold (AL-239).
+  const upgrades = Object.fromEntries(Object.entries(SNAPSHOT_UPGRADES).map(([version, upgrade]) => [version, upgrade.since]));
+  process.stdout.write(`${JSON.stringify({ files: own.key, good: good?.key ?? null, parts: { files: own.parts, good: good?.parts ?? null }, upgrades })}\n`);
 }
 
 const MODES = ["supervise", "load", "fold", "key"];

@@ -91,6 +91,7 @@ import {
   liveRoot,
   installArgs,
   keyChange,
+  keyFolds,
   keyStep,
   loadStep,
   memInfoOf,
@@ -537,9 +538,9 @@ async function tellKeys(from: SlotName, to: SlotName, run: StepRun): Promise<boo
       return undefined;
     }
   };
-  const lines = keyChange(await keysOf(from), await keysOf(to));
-  for (const line of lines) print.line(line);
-  return lines.length > 0;
+  const [live, next] = [await keysOf(from), await keysOf(to)];
+  for (const line of keyChange(live, next)) print.line(line);
+  return keyFolds(live, next);
 }
 
 /** This function reads the live slot, or throws when the live path is not a link to a slot. */
@@ -621,10 +622,11 @@ async function stage(commit: string, page: boolean): Promise<Staged> {
   await writeMarks(withMark(await readMarks(), slot, { sha, at: new Date().toISOString(), checks: [...STAGE_CHECKS] }));
   print.line(`Slot ${slot} is staged at ${sha.slice(0, 7)}: ${STAGE_CHECKS.join(", ")} passed.`);
   await tellSupervisor(live, slot);
-  const version = await tellFold(live, slot);
-  const keys = await tellKeys(live, slot, heavy);
+  await tellFold(live, slot);
+  // The fold version is a part of each context key. Thus the keys tell the fold, also for a version with an exact upgrade (AL-239).
+  const fold = await tellKeys(live, slot, heavy);
   print.line(`Start \`deploy.ts swap ${slot} ${sha.slice(0, 7)}\` to put it live.`);
-  return { slot, sha, fold: version || keys };
+  return { slot, sha, fold };
 }
 
 /** This function gives the package links of a slot that resolve outside the slot (AL-144). */
