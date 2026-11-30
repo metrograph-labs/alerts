@@ -57,9 +57,13 @@ import { valueIn } from "@mark1russell7/quantity";
 import { nodeHostPorts, probeOnce, startService, stopService, type ServiceOutcome } from "@mark1russell7/service/host";
 import { errorMessage } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
-import { alertsHome, CONFIG_FILE, configPath, PARTS_FOLDER, readText as readFileText } from "./config.ts";
+import { alertsHome, CONFIG_FILE, configPath, parseSecrets, PARTS_FOLDER, readText as readFileText, SECRETS_FILE } from "./config.ts";
 import { heldTexts, SYNC_HELD_FOLDER, syncPlan } from "./config-sync.ts";
-import { COPY_MAX_AGE, EXCHANGE_LIMIT } from "./copy.ts";
+import { COPY_FILE, COPY_MAX_AGE, COPY_TOKEN_KEY, EXCHANGE_LIMIT, readCopySettings } from "./copy.ts";
+import { EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
+import { programLogPath, readLogTail } from "./last-end.ts";
+import { LOOP_LOG_BYTES, loopsAt, loopStopRefusal, runFactsOf, type DirectRead } from "./loop-deploy.ts";
+import { parseEntries } from "./peers.ts";
 import { HOST_PORTS, hostFileText, hostFolder, hostReadyWindow, hostTask, PROBE_TIMEOUT, readinessProbe, supervisorDiscovery } from "./host.ts";
 import { GOOD_FILE, privateFiles, readStartTexts } from "./reload.ts";
 import { EVENTS_FILE, eventTypesOf, newEventTypes, parseSwapRecord, SWAP_FILE, swapRecordText } from "./swap-back.ts";
@@ -307,8 +311,42 @@ async function checkCopies(alone: boolean): Promise<void> {
     await sleep(2000);
     copies = await liveCopies();
   }
-  const refusal = stopRefusal(copies, Date.now(), COPY_MAX_AGE, alone, readAfter);
+  // A runtime that loops gives no good status. Then the deploy reads the notes of the supervisor and the other copies itself (AL-238).
+  const refusal = copies === undefined ? await loopRefusal(alone) : stopRefusal(copies, Date.now(), COPY_MAX_AGE, alone, readAfter);
   if (refusal !== undefined) throw new Error(refusal);
+}
+
+/**
+ * This function gives the refusal of a stop of a runtime with no good status (AL-238). It reads the end of the log of the
+ * runtime. When the runtime loops, it reads each other copy with the call of the exchange: one entry of its log.
+ */
+async function loopRefusal(alone: boolean): Promise<string | undefined> {
+  const tail = await readLogTail(programLogPath(home), LOOP_LOG_BYTES);
+  const facts = tail === null ? { stops: [], lastReady: null } : runFactsOf(tail.text, tail.cut);
+  const now = Date.now();
+  if (!loopsAt(facts, now)) return loopStopRefusal(facts, now, [], alone);
+  const copy = await readCopySettings(home);
+  if (copy.tag === "err") return `The status of the live runtime has no good list of the other copies, and ${COPY_FILE} does not read: ${copy.error.join(" ")}`;
+  const peers = copy.value.peers ?? [];
+  const secrets = parseSecrets(await readFileText(() => readFile(join(home, SECRETS_FILE), "utf8")));
+  const token = secrets.tag === "ok" ? secrets.value[COPY_TOKEN_KEY] : undefined;
+  if (peers.length > 0 && (token === undefined || token.length < EXCHANGE_TOKEN_LENGTH)) {
+    return `The status of the live runtime has no good list of the other copies, and ${SECRETS_FILE} has no good ${COPY_TOKEN_KEY} for a read of the other copies.`;
+  }
+  const call = token === undefined ? undefined : exchangeCall({ token });
+  const reads = await Promise.all(
+    peers.map(async (peer): Promise<DirectRead> => {
+      if (call === undefined) return { copy: peer.id, problem: "no token" };
+      try {
+        const answer = parseEntries(await call(peer, { after: 0, limit: 1 }, AbortSignal.timeout(EXCHANGE_LIMIT)));
+        // A problem names no address and no value of the answer.
+        return answer.tag === "ok" ? { copy: peer.id, answer: answer.value } : { copy: peer.id, problem: "its answer is not valid" };
+      } catch {
+        return { copy: peer.id, problem: "it gave no answer" };
+      }
+    }),
+  );
+  return loopStopRefusal(facts, now, reads, alone);
 }
 
 /** This function stops the runtime and keeps it stopped, after the check of the other copies (AL-186). */
