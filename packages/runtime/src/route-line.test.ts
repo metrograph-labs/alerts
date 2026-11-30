@@ -20,12 +20,18 @@ describe("routeLine (AL-249)", () => {
     const line = routeLine(268_435_456);
     expect(line.limit).toBe(40_000);
     expect(line.point).toBeUndefined();
-    expect(routeLineText(line)).toBe("The heap limit of this process is 268435456 bytes, and the capacity line has no point for it. The route line of this copy stays at 40000 routes.");
+    expect(routeLineText(line)).toEqual({
+      warn: true,
+      text: "The heap limit of this process is 268435456 bytes, and the capacity line has no point for it. The route line of this copy stays at 40000 routes, with no measurement.",
+    });
   });
 
   it("gives the highest hold for a very large heap limit, with no slope past the last point", () => {
     expect(routeLine(68_719_476_736).limit).toBe(408_000);
-    expect(routeLineText(routeLine(68_719_476_736))).toBeUndefined();
+    expect(routeLineText(routeLine(68_719_476_736))).toEqual({
+      warn: false,
+      text: "The heap limit of this process is 68719476736 bytes. The route line of this copy is 408000 routes, from the point at 2348810240 bytes.",
+    });
   });
 
   it("reads the points in any order", () => {

@@ -1,0 +1,237 @@
+/**
+ * This module holds the memory status file of the runtime child (AL-256). The child writes the file next to the log of the
+ * program one time in each minute. The file is small JSON. An operator reads it on a host with little free memory, where a
+ * read of the whole log is not possible.
+ *
+ * - The memory of the host comes from `/proc/meminfo` and `/proc/vmstat`. A host with no `/proc` gives no field of the host.
+ * - The memory of the child comes from `process.memoryUsage()` and the heap limit of V8.
+ * - The blocks come from the tally of the blocks of the main thread (`blockTally()` of `block-watch.ts`).
+ *
+ * This file only shows the memory. It changes no setting of the runtime.
+ */
+import { join } from "node:path";
+import type { Duration, Instant } from "@mark1russell7/alerts";
+import type { Clock } from "@mark1russell7/algebra/clock";
+import { workerLoop, type WorkerLoop } from "@mark1russell7/service";
+import { BLOCK_TALLY_LEAST, type BlockTally, type PhaseScope } from "./block-watch.ts";
+import { hostFolder, RUNTIME_PROGRAM } from "./host.ts";
+
+/** The name of the memory status file in the folder of the logs of the host. */
+export const MEMORY_STATUS_FILE: string = `${RUNTIME_PROGRAM}-memory.json`;
+
+/** This function gives the path of the memory status file: next to the log of the program, in `host/logs`. */
+export const memoryStatusPath = (home: string): string => join(hostFolder(home), "logs", MEMORY_STATUS_FILE);
+
+/** The time between two writes of the file. */
+export const MEMORY_STATUS_EVERY: Duration = 60_000;
+
+/** The largest size of the text of the file in bytes. */
+export const MEMORY_STATUS_LIMIT = 2_048;
+
+/** The count of the phases with blocks that the file names. The other phases go into one count. */
+export const MEMORY_STATUS_PHASES = 8;
+
+/** The path of the memory counts of a Linux host. */
+export const MEMINFO_PATH = "/proc/meminfo";
+
+/** The path of the counts of the virtual memory of a Linux host. */
+export const VMSTAT_PATH = "/proc/vmstat";
+
+/**
+ * This function reads the numbers of the named fields from the text of a file of `/proc`. It reads the lines of
+ * `/proc/meminfo` (`MemTotal:  1024 kB`) and of `/proc/vmstat` (`pswpin 10`). A value in kB becomes a value in bytes. A
+ * field with no line has no value.
+ */
+export function procFields<N extends string>(text: string, names: readonly N[]): Partial<Record<N, number>> {
+  const fields: Partial<Record<N, number>> = {};
+  for (const line of text.split("\n")) {
+    const match = /^(\w+):?\s+(\d+)(\s+kB)?\s*$/.exec(line);
+    if (match === null) continue;
+    const name = match[1] as N;
+    if (!names.includes(name)) continue;
+    fields[name] = Number(match[2]) * (match[3] === undefined ? 1 : 1024);
+  }
+  return fields;
+}
+
+/** The fields of `/proc/meminfo` that the file holds, in bytes. */
+export const MEMINFO_FIELDS = ["MemAvailable", "MemTotal", "SwapTotal", "SwapFree", "Cached"] as const;
+
+/** The fields of `/proc/vmstat` that the file holds: the pages of swap in and of swap out since the start of the host. */
+export const VMSTAT_FIELDS = ["pswpin", "pswpout"] as const;
+
+/** The memory of the host in bytes, and the pages of swap in and out since the last write. Each field can be absent. */
+export type HostMemory = Partial<Record<(typeof MEMINFO_FIELDS)[number], number>> & {
+  readonly swapInPages?: number;
+  readonly swapOutPages?: number;
+};
+
+/** The memory of the child in bytes: the fields of `process.memoryUsage()` and the heap limit of V8. */
+export interface ChildMemory {
+  readonly rss: number;
+  readonly heapUsed: number;
+  readonly heapTotal: number;
+  readonly external: number;
+  readonly arrayBuffers: number;
+  readonly heapLimit: number;
+}
+
+/** The text of the memory status file. Each time is an ISO 8601 text. */
+export interface MemoryStatus {
+  readonly format: 1;
+  /** The time of the write on the wall clock. */
+  readonly at: string;
+  /** The start of the child. */
+  readonly startedAt: string;
+  /** The good start of the child: the startup of the service and one pass. A child that is not ready has no value. */
+  readonly readyAt?: string;
+  /** The memory of the host. A host with no `/proc` has no value. */
+  readonly host?: HostMemory;
+  readonly child: ChildMemory;
+  readonly blocks: {
+    /** The least size of a block in each count. */
+    readonly least: Duration;
+    /** The count of the blocks of each phase, for the `MEMORY_STATUS_PHASES` phases with the most blocks. */
+    readonly counts: Readonly<Record<string, number>>;
+    /** The count of the blocks of the other phases. */
+    readonly others: number;
+    /** The longest blocks since the good start, the longest first. */
+    readonly longest: readonly { readonly phase: string; readonly ms: Duration; readonly at: string }[];
+  };
+}
+
+/** The data of one write of the file. */
+export interface MemoryStatusInput {
+  readonly at: Instant;
+  readonly startedAt: Instant;
+  readonly readyAt?: Instant;
+  readonly host?: HostMemory;
+  readonly child: ChildMemory;
+  readonly blocks: Pick<BlockTally, "counts" | "longest">;
+}
+
+/** This function gives the text of the file. The text is one line of JSON and a line end. */
+export function memoryStatusText(input: MemoryStatusInput): string {
+  const counts = input.blocks.counts();
+  const named = counts.slice(0, MEMORY_STATUS_PHASES);
+  const status: MemoryStatus = {
+    format: 1,
+    at: iso(input.at),
+    startedAt: iso(input.startedAt),
+    ...(input.readyAt === undefined ? {} : { readyAt: iso(input.readyAt) }),
+    ...(input.host === undefined ? {} : { host: input.host }),
+    child: input.child,
+    blocks: {
+      least: BLOCK_TALLY_LEAST,
+      counts: Object.fromEntries(named.map((each) => [each.phase, each.count])),
+      others: counts.slice(MEMORY_STATUS_PHASES).reduce((total, each) => total + each.count, 0),
+      longest: input.blocks.longest().map((block) => ({ phase: block.phase, ms: block.ms, at: iso(block.at) })),
+    },
+  };
+  return `${JSON.stringify(status)}\n`;
+}
+
+/** The ports of the reads of one write. */
+export interface MemoryStatusPorts {
+  /** This function reads a small file synchronously. A file that is not there gives `undefined`. */
+  readonly read: (path: string) => string | undefined;
+  readonly usage: () => Omit<ChildMemory, "heapLimit">;
+  readonly heapLimit: () => number;
+  readonly wall: () => Instant;
+  readonly startedAt: Instant;
+  readonly readyAt: () => Instant | undefined;
+  readonly blocks: Pick<BlockTally, "counts" | "longest">;
+  /** This function names the reads and the text for the watch of long blocks. The step has the phase `status: memory file`. */
+  readonly within?: PhaseScope;
+}
+
+/**
+ * This function gives the reader of the text of the file. Each call reads `/proc/meminfo` and `/proc/vmstat` one time. The
+ * pages of swap of a call are the change since the last call. The first base is the read when the reader starts.
+ */
+export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
+  const swapOf = (): Partial<Record<(typeof VMSTAT_FIELDS)[number], number>> => procFields(ports.read(VMSTAT_PATH) ?? "", VMSTAT_FIELDS);
+  let last = swapOf();
+  const within: PhaseScope = ports.within ?? ((_phase, work) => work());
+  const text = (): string => {
+    const meminfo = ports.read(MEMINFO_PATH);
+    const swap = swapOf();
+    const since = (field: (typeof VMSTAT_FIELDS)[number]): number | undefined => {
+      const now = swap[field];
+      const before = last[field];
+      return now === undefined || before === undefined ? undefined : Math.max(0, now - before);
+    };
+    const swapIn = since("pswpin");
+    const swapOut = since("pswpout");
+    last = swap;
+    const host: HostMemory | undefined =
+      meminfo === undefined
+        ? undefined
+        : { ...procFields(meminfo, MEMINFO_FIELDS), ...(swapIn === undefined ? {} : { swapInPages: swapIn }), ...(swapOut === undefined ? {} : { swapOutPages: swapOut }) };
+    const usage = ports.usage();
+    const readyAt = ports.readyAt();
+    return memoryStatusText({
+      at: ports.wall(),
+      startedAt: ports.startedAt,
+      ...(readyAt === undefined ? {} : { readyAt }),
+      ...(host === undefined ? {} : { host }),
+      child: { rss: usage.rss, heapUsed: usage.heapUsed, heapTotal: usage.heapTotal, external: usage.external, arrayBuffers: usage.arrayBuffers, heapLimit: ports.heapLimit() },
+      blocks: ports.blocks,
+    });
+  };
+  return () => within("status: memory file", text);
+}
+
+/** The options of `memoryStatusLoop()`. */
+export interface MemoryStatusLoopOptions {
+  /** The monotonic clock of the service. */
+  readonly clock: Clock;
+  /** This function gives the text of one write. */
+  readonly text: () => string;
+  /** This function replaces the file in one step. */
+  readonly write: (text: string) => Promise<void>;
+  /** This function gets the error of a failed write. The next write tries again. */
+  readonly onError: (error: unknown) => void;
+  /** The time between two writes. The default is `MEMORY_STATUS_EVERY`. */
+  readonly every?: Duration;
+  readonly random?: () => number;
+}
+
+/**
+ * This function gives the worker loop of the file. The service operates it as the worker `MEMORY_STATUS_WORKER` of `index.ts`. Each
+ * iteration writes the file one time. A failed write goes to `onError`, and the loop continues.
+ */
+export function memoryStatusLoop(options: MemoryStatusLoopOptions): WorkerLoop {
+  const every = options.every ?? MEMORY_STATUS_EVERY;
+  return workerLoop(
+    {
+      worker_sleep: ms(every),
+      unit_processing_time: ms(every),
+      retry_base: ms(every),
+      retry_cap: ms(every),
+      // The close does not wait for a write: the next start writes the file again.
+      close_bound: ms(0),
+      concurrency: { value: 1, unit: "count" },
+    },
+    {
+      clock: options.clock,
+      ...(options.random === undefined ? {} : { random: options.random }),
+      iteration: async () => {
+        try {
+          await options.write(options.text());
+        } catch (error) {
+          options.onError(error);
+        }
+        return undefined;
+      },
+    },
+  );
+}
+
+function ms(value: Duration): { readonly value: number; readonly unit: "ms" } {
+  return { value, unit: "ms" };
+}
+
+function iso(at: Instant): string {
+  return new Date(at).toISOString();
+}

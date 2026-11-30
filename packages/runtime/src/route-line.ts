@@ -20,9 +20,10 @@ export interface RoutePoint {
 /**
  * The measured points of the route line, in the order of their `ceiling`. The capacity project measured them.
  *
- * The points come from the repository `mark1russell7/capacity`, the file `packages/capacity/limits/alerts-routes.line.json`,
+ * The points come from the repository `metrograph-labs/capacity`, the file `packages/capacity/limits/alerts-routes.line.json`,
  * the commit `9fda98f0b9dfeb5cc99b4922064a3c11632bf4be`, the format `capacity-line/1`. The capacity package is not on npm.
- * After its first publish, this constant changes to an import of that file.
+ * This constant is a copy of the capacity file `limits/alerts-routes.line.json` at `9fda98f`. The copy ends at CAP-116 of the
+ * capacity project: after the first publish of `@mark1russell7/capacity`, the runtime imports that file (AL-258).
  */
 export const ROUTE_POINTS: readonly RoutePoint[] = [
   { ceiling: 556_269_568, hold: 60_480, fail: 68_000 },
@@ -51,12 +52,15 @@ export function routeLine(heapLimit: number, points: readonly RoutePoint[] = ROU
 }
 
 /**
- * This function gives the line of the start log for a route line with no measured point, or `undefined`. The owner of the copy
- * then asks the capacity project for a measure of that heap limit.
+ * This function gives the line of the start log for a route line. The owner of the copy sends the bytes to the capacity project.
+ * A route line with no measured point is a warning: no run measured a route count at that heap limit.
  */
-export function routeLineText(line: RouteLine): string | undefined {
-  if (line.point !== undefined) return undefined;
-  return `The heap limit of this process is ${String(line.heapLimit)} bytes, and the capacity line has no point for it. The route line of this copy stays at ${String(line.limit)} routes.`;
+export function routeLineText(line: RouteLine): { readonly warn: boolean; readonly text: string } {
+  const heap = `The heap limit of this process is ${String(line.heapLimit)} bytes`;
+  if (line.point === undefined) {
+    return { warn: true, text: `${heap}, and the capacity line has no point for it. The route line of this copy stays at ${String(line.limit)} routes, with no measurement.` };
+  }
+  return { warn: false, text: `${heap}. The route line of this copy is ${String(line.limit)} routes, from the point at ${String(line.point.ceiling)} bytes.` };
 }
 
 /** This function gives the heap limit of this process in bytes, from `heap_size_limit` of V8. */

@@ -119,6 +119,8 @@ export interface Options {
   readonly outage?: OutageDeployWorker;
   /** The worker of the receiver of the mesh channel (AL-41-wire). The service operates it as the worker `MESH_WORKER`, beside the passes. */
   readonly mesh?: WorkerLoop;
+  /** The worker of the memory status file (AL-256). The service operates it as the worker `MEMORY_STATUS_WORKER`, beside the passes. */
+  readonly memoryStatus?: WorkerLoop;
   /** The files of the start. The route `GET /status` gives them. */
   readonly start?: StartStatus;
   /** The watches of the other copies. The route `GET /status` gives the time of the last read of each copy (AL-186). */
@@ -163,6 +165,9 @@ export const holdingPasses = (profile: Profile, passLimit: Duration): Profile =>
 const withOutage = (svc: ServiceBuilder, outage: OutageDeployWorker | undefined): ServiceBuilder =>
   outage === undefined ? svc : svc.worker("outage", outage.worker.knobs, outage.worker);
 
+/** The name of the worker of the memory status file (AL-256). */
+export const MEMORY_STATUS_WORKER = "memory-status";
+
 /** The name of the worker of the receiver of the mesh channel (AL-41-wire). */
 export const MESH_WORKER = "mesh";
 
@@ -179,7 +184,9 @@ const withTelemetry = (svc: ServiceBuilder, telemetry: Options["telemetry"]): Se
  */
 export const declare = (options: Options): ServiceBuilder => {
   // The worker of the mesh receiver stops before the log closes, as the worker of the exchange does.
-  const svc = withMesh(parts(options), options.mesh);
+  const meshed = withMesh(parts(options), options.mesh);
+  // The memory status file has no dependency. Its writes go on through the whole run (AL-256).
+  const svc = options.memoryStatus === undefined ? meshed : meshed.worker(MEMORY_STATUS_WORKER, options.memoryStatus.knobs, options.memoryStatus);
   const exchange = options.exchange;
   // The worker of the exchange stops before the log closes, because the service closes each worker before its dependencies.
   const withWorker = exchange?.loop === undefined ? svc : svc.worker(EXCHANGE_WORKER, exchange.loop.knobs, exchange.loop);

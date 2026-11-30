@@ -721,7 +721,18 @@ export interface StartKeys {
   readonly good: string | null;
   /** The hash of each part of each key (AL-244). The code of a slot before AL-244 gives no parts. */
   readonly parts?: { readonly files: Readonly<Record<string, string>>; readonly good: Readonly<Record<string, string>> | null };
+  /**
+   * This field holds the snapshot upgrades of the code of the slot (AL-239). For each old version, it gives the event types
+   * that only the new fold reads (`SNAPSHOT_UPGRADES`). The code of a slot before AL-239 gives no upgrades.
+   */
+  readonly upgrades?: Readonly<Record<string, readonly string[]>>;
 }
+
+// A record of lists of strings, or undefined.
+const upgradesOf = (value: unknown): Readonly<Record<string, readonly string[]>> | undefined =>
+  isRecord(value) && Object.values(value).every((each) => Array.isArray(each) && each.every((type) => typeof type === "string"))
+    ? (value as Record<string, readonly string[]>)
+    : undefined;
 
 // A record of strings, or undefined.
 const partsOf = (value: unknown): Readonly<Record<string, string>> | undefined =>
@@ -738,12 +749,40 @@ export function startKeysOf(stdout: string): StartKeys | undefined {
     return undefined;
   }
   if (typeof value !== "object" || value === null) return undefined;
-  const { files, good, parts } = value as Record<string, unknown>;
+  const { files, good, parts, upgrades } = value as Record<string, unknown>;
   if (typeof files !== "string" || (good !== null && typeof good !== "string")) return undefined;
   const own = isRecord(parts) ? partsOf(parts["files"]) : undefined;
   const last = isRecord(parts) ? (parts["good"] === null ? null : partsOf(parts["good"])) : undefined;
-  return own === undefined || last === undefined ? { files, good } : { files, good, parts: { files: own, good: last } };
+  const known = upgradesOf(upgrades);
+  return { files, good, ...(own === undefined || last === undefined ? {} : { parts: { files: own, good: last } }), ...(known === undefined ? {} : { upgrades: known }) };
 }
+
+// The fold version and the rest of a context key `<version>:<hash>`, or undefined for a key of another form.
+const keyVersion = (key: string): { readonly version: string; readonly rest: string } | undefined => {
+  const match = /^(\d+):(.+)$/u.exec(key);
+  return match?.[1] === undefined || match[2] === undefined ? undefined : { version: match[1], rest: match[2] };
+};
+
+/**
+ * This function gives the old fold version that the new code upgrades exactly, or undefined (AL-239). The keys of the two
+ * slots must differ only in the fold version. The new code must upgrade a snapshot of the live version with no new event
+ * type. An upgrade with new event types is exact only for a log with no such event, thus the stage still folds for it.
+ */
+export function exactUpgrade(live: StartKeys, next: StartKeys): string | undefined {
+  const sets = [[live.files, next.files], ...(next.good === null ? [] : [[live.good, next.good]])] as const;
+  const read = sets.map(([before, after]) => (before === null || after === null ? undefined : [keyVersion(before), keyVersion(after)] as const));
+  const from = keyVersion(live.files)?.version;
+  if (from === undefined || next.upgrades?.[from]?.length !== 0) return undefined;
+  const same = read.every((pair) => pair !== undefined && pair[0] !== undefined && pair[1] !== undefined && pair[0].version === from && pair[1].version !== from && pair[0].rest === pair[1].rest);
+  return same ? from : undefined;
+}
+
+/**
+ * This function tells if the next start can fold the whole log (AL-239). This occurs when a key changes with no exact
+ * upgrade, or when a slot gave no key.
+ */
+export const keyFolds = (live: StartKeys | undefined, next: StartKeys | undefined): boolean =>
+  keyChange(live, next).length > 0 && (live === undefined || next === undefined || exactUpgrade(live, next) === undefined);
 
 /**
  * This function gives the lines about the context keys of the fold from the live slot to the other slot (AL-169). A changed
@@ -758,6 +797,12 @@ export function keyChange(live: StartKeys | undefined, next: StartKeys | undefin
     ...(next.good === null || live.good === next.good ? [] : ["the last good set"]),
   ];
   if (changed.length === 0) return [];
+  const upgraded = exactUpgrade(live, next);
+  if (upgraded !== undefined) {
+    const to = keyVersion(next.files)?.version ?? "none";
+    // This line has no text of the line of a changed key, thus a script that looks for that line does not fold.
+    return [`The fold version goes from ${upgraded} to ${to}, and the new code upgrades each snapshot of version ${upgraded} exactly. The next start reads the old snapshot, thus no fold is necessary.`];
+  }
   const named = live.parts === undefined || next.parts === undefined ? [] : namedChanges(live.parts, next.parts);
   return [
     `The snapshot key changes for ${changed.join(" and ")}: a source, an expectation, the link policy, the retention or the fold version changes.`,

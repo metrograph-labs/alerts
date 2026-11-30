@@ -22,7 +22,9 @@ import {
   hostReserveOf,
   foldHeapOf,
   FOLD_HEAP_RESERVE,
+  exactUpgrade,
   keyChange,
+  keyFolds,
   KEY_PARTS_NAMED,
   partChanges,
   keyStep,
@@ -653,6 +655,45 @@ describe("the key step of a stage (AL-169)", () => {
   it("tells when a slot gave no keys", () => {
     expect(keyChange(undefined, { files: "3:a", good: null })[0]).toContain("cannot tell");
     expect(keyChange({ files: "3:a", good: null }, undefined)[0]).toContain("gave no key");
+    expect(keyFolds(undefined, { files: "3:a", good: null })).toBe(true);
+    expect(keyFolds({ files: "3:a", good: null }, undefined)).toBe(true);
+  });
+
+  it("reads the upgrades of the new code, and keeps the keys of the code before AL-239 with no upgrades", () => {
+    expect(startKeysOf('{"files":"9:a","good":null,"upgrades":{"8":[],"7":["checkin"]}}')).toEqual({ files: "9:a", good: null, upgrades: { "8": [], "7": ["checkin"] } });
+    expect(startKeysOf('{"files":"9:a","good":null,"upgrades":{"8":[1]}}')).toEqual({ files: "9:a", good: null });
+  });
+});
+
+describe("a fold version change with an exact upgrade (AL-239)", () => {
+  const live = { files: "8:a", good: "8:b" };
+  const upgrades = { "8": [], "7": ["checkin"] };
+
+  it("gives no fold step for a version change with an exact upgrade from the live version", () => {
+    const next = { files: "9:a", good: "9:b", upgrades };
+    expect(exactUpgrade(live, next)).toBe("8");
+    expect(keyFolds(live, next)).toBe(false);
+    const lines = keyChange(live, next);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("upgrades each snapshot of version 8 exactly");
+    // A script of the deploy folds on the text of a changed key. The line of an upgrade does not hold that text.
+    expect(lines[0]).not.toContain("snapshot key changes");
+    expect(keyFolds({ files: "8:a", good: null }, { files: "9:a", good: null, upgrades })).toBe(false);
+  });
+
+  it("gives the fold step for a version change with no upgrade, an upgrade with new event types, or no upgrades", () => {
+    expect(keyFolds(live, { files: "9:a", good: "9:b", upgrades: { "7": [] } })).toBe(true);
+    expect(keyFolds({ files: "7:a", good: "7:b" }, { files: "9:a", good: "9:b", upgrades })).toBe(true);
+    expect(keyFolds(live, { files: "9:a", good: "9:b" })).toBe(true);
+  });
+
+  it("gives the fold step when another part of a key changes too", () => {
+    expect(keyFolds(live, { files: "9:c", good: "9:b", upgrades })).toBe(true);
+    expect(keyFolds(live, { files: "9:a", good: "9:c", upgrades })).toBe(true);
+    // The live code has no good set, and the new code has one: the next start has no old snapshot of that set.
+    expect(keyFolds({ files: "8:a", good: null }, { files: "9:a", good: "9:b", upgrades })).toBe(true);
+    // The same version, a changed source: no upgrade.
+    expect(exactUpgrade(live, { files: "8:c", good: "8:b", upgrades })).toBeUndefined();
   });
 });
 
