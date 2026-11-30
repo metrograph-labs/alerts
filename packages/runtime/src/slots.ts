@@ -560,11 +560,11 @@ export const FOLD_HEAP_FLOOR = 512;
 
 /**
  * This function reads the reserve of the host from the value of `HOST_RESERVE_VARIABLE` (AL-255). No value gives `undefined`:
- * then the fold leaves `FOLD_HEAP_RESERVE`. A value that is not a whole number of 0 MiB or more throws, thus a typing
+ * then the fold leaves `FOLD_HEAP_RESERVE`. A value that is not a whole number of 0 MiB or more throws. Thus a typing
  * error stops the deploy before the stop of the runtime.
  *
- * - A shared computer can need a large reserve. On 2026-11-30 the disk of such a computer failed under heavy paging below
- *   about 2 GB of free memory, and the default heap limit of node there was more than the free memory.
+ * - A shared computer can need a large reserve. On 2026-11-30 the disk of such a computer failed under heavy paging. This
+ *   occurred below approximately 2 GB of free memory. The default heap limit of node there was more than the free memory.
  */
 export function hostReserveOf(value: string | undefined): number | undefined {
   if (value === undefined || value.trim() === "") return undefined;
