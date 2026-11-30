@@ -285,7 +285,7 @@
     "id": "cdc",
     "name": "US Centers for Disease Control and Prevention",
     "issues": null,
-    "note": "The records of cdc-han, cdc-nwss, cdc-travel-notices, cdc-foodborne-investigations name this issuer."
+    "note": "The records of cdc-han, cdc-nwss, cdc-travel-notices, cdc-foodborne-investigations, cdc-outbreaks-us-rss and cdc-pathogen-outbreak-rss name this issuer."
   },
   {
     "id": "census",
@@ -573,7 +573,7 @@
     "id": "ecdc",
     "name": "ECDC (the European Centre for Disease Prevention and Control)",
     "issues": null,
-    "note": "The records of ecdc-threats name this issuer."
+    "note": "The records of ecdc-threats and ecdc-risk-assessments-rss name this issuer."
   },
   {
     "id": "ecrime-ch",
@@ -645,7 +645,7 @@
     "id": "eu-commission",
     "name": "The European Commission, with the authorities of the member states",
     "issues": null,
-    "note": "The records of eu-safety-gate name this issuer."
+    "note": "The records of eu-safety-gate, eu-adis-weekly and rasff-window name this issuer."
   },
   {
     "id": "eu-jrc",
@@ -699,7 +699,7 @@
     "id": "fda",
     "name": "US Food and Drug Administration",
     "issues": null,
-    "note": "The records of fda-core-investigations, openfda-drug-shortages, openfda-enforcement name this issuer."
+    "note": "The records of fda-core-investigations, openfda-drug-shortages, openfda-enforcement and fda-outbreaks-rss name this issuer."
   },
   {
     "id": "fdic",

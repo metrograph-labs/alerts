@@ -2199,7 +2199,7 @@
     "id": "www.ecdc.europa.eu",
     "name": "www.ecdc.europa.eu",
     "kind": "host",
-    "note": "The host of the feed of ecdc-threats."
+    "note": "The host of the feeds of ecdc-threats and ecdc-risk-assessments-rss."
   },
   {
     "id": "www.ema.europa.eu",
@@ -2241,7 +2241,7 @@
     "id": "www.fda.gov",
     "name": "www.fda.gov",
     "kind": "host",
-    "note": "The host of the feed of fda-core-investigations."
+    "note": "The host of the feeds of fda-core-investigations and fda-outbreaks-rss."
   },
   {
     "id": "www.fdic.gov",
@@ -3261,7 +3261,7 @@
     "id": "webgate.ec.europa.eu",
     "name": "webgate.ec.europa.eu",
     "kind": "host",
-    "note": "The host of the ADIS reports of eu-adis-weekly."
+    "note": "The host of the ADIS reports of eu-adis-weekly and of the RASFF Window page of rasff-window."
   },
   {
     "id": "bea.aero",
@@ -3376,5 +3376,17 @@
     "name": "nsia.no",
     "kind": "host",
     "note": "The host of the site of the NSIA, the feeds of nsia-investigations-rss."
+  },
+  {
+    "id": "tools.cdc.gov",
+    "name": "tools.cdc.gov",
+    "kind": "host",
+    "note": "The host of the content API of the CDC Public Health Media Library, the feed of cdc-outbreaks-us-rss."
+  },
+  {
+    "id": "www2c.cdc.gov",
+    "name": "www2c.cdc.gov",
+    "kind": "host",
+    "note": "The host of the old outbreak feeds of the CDC, the feed of cdc-pathogen-outbreak-rss."
   }
 ]
