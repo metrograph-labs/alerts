@@ -21,7 +21,7 @@ export { GTFS_MEASURES, gtfsDescriptor } from "./descriptor.ts";
 export { BODY_TYPE, createGtfsFetch, DIFFERENTIAL, FEED_TIMEOUT_MS, feedBodies } from "./fetch.ts";
 export type { FeedBodies, GtfsFetchInput, GtfsFetchOptions } from "./fetch.ts";
 export { boxArea, DEFAULT_INTERVAL, FEED_ID_PATTERN, feedProblems, intervalOf, isFeedUrl, SOURCE_PREFIX, sourceIdOf } from "./feed.ts";
-export type { Box, GtfsFeed } from "./feed.ts";
+export type { Box, FeedPlaces, GtfsFeed } from "./feed.ts";
 export {
   ACTIVE_ALERTS,
   ALERT_UNIT,
@@ -42,6 +42,10 @@ export {
 } from "./map.ts";
 export type { AlertBody, CensusBody } from "./map.ts";
 export { decodeFeed, GTFS_REALTIME_DESCRIPTOR } from "./proto.ts";
+export { DEFAULT_STATIC_LIMITS, STATIC_FILES, staticPlaces } from "./static.ts";
+export { createStaticFetch, STATIC_MAX_BYTES, STATIC_MAX_LINE, STATIC_SOURCE, STATIC_TIMEOUT_MS, zipLines } from "./static-fetch.ts";
+export type { StaticFetch, StaticFetched, StaticFetchOptions } from "./static-fetch.ts";
+export type { StaticCounts, StaticFile, StaticLimits, StaticLines, StaticResult } from "./static.ts";
 export type { Alert, EntitySelector, FeedEntity, FeedMessage, TimeRange, TranslatedString, Translation } from "./proto.ts";
 
 /**
@@ -55,7 +59,10 @@ export function createGtfsSource(options: GtfsFetchOptions): SourceProcedures {
     describe: () => descriptor,
     // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
     fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(options.feed, observation),
+    map: ({ observation }) => {
+      const places = options.places?.();
+      return mapObservation(places === undefined ? options.feed : { ...options.feed, places }, observation);
+    },
     check: ({ observations }) => checkCanary(observations),
   };
 }

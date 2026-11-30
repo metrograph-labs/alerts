@@ -967,7 +967,7 @@
       "url": "https://devs.alerts.in.ua/",
       "automated": "allowed",
       "redistribution": "limited",
-      "note": "Token by form; 8-12 requests per minute per IP; proxy for public services; not for critical infrastructure; no warranty."
+      "note": "Token by form; 8-12 requests per minute per IP; proxy for public services; not for critical infrastructure; no warranty. Round 65: the robots.txt of api.alerts.in.ua allows only /llms.txt and /v3/alerts/active.md."
     },
     "cost": "free",
     "delay": "may be delayed (no figure)",
@@ -982,12 +982,15 @@
       "api.alerts.in.ua"
     ],
     "subjectIds": null,
-    "risks": [],
+    "risks": [
+      "Round 65: the robots.txt of api.alerts.in.ua disallows each path but /llms.txt and /v3/alerts/active.md. Thus it disallows the /v1 paths of the token API."
+    ],
     "decision": "plan",
     "adapter": null,
     "reason": "Machine feed of official air raid alerts in Ukraine.",
     "evidence": [
-      "https://devs.alerts.in.ua/"
+      "https://devs.alerts.in.ua/",
+      "https://api.alerts.in.ua/robots.txt"
     ],
     "round": 1
   },
@@ -6402,6 +6405,88 @@
     "round": 10
   },
   {
+    "id": "digitraffic-rail-messages",
+    "name": "Digitraffic rail: the passenger information messages (Fintraffic)",
+    "classes": [
+      "transport.transit.service-alert",
+      "transport.rail.accident"
+    ],
+    "url": "https://rata.digitraffic.fi/api/v1/passenger-information/active",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.digitraffic.fi/en/terms-of-service/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "CC BY 4.0 with the credit of Fintraffic. The rail limit of 30 requests per minute per IP is shared with digitraffic-rail."
+    },
+    "cost": "free",
+    "delay": "A read at 2026-11-28 gave messages with a creation time of the evening before and a validity to 2026-11-30.",
+    "history": "no (the endpoint gives the active messages)",
+    "rateLimit": "30 requests per minute per IP, shared with digitraffic-rail.",
+    "calibration": "Each message has an id, a version, a validity window, the train number or the stations, and text in Finnish, Swedish and English.",
+    "coverage": "The passenger messages of the trains and stations of Finland. Round 67: a message of 2026-11-30 gave the reason of a delay as an animal collision.",
+    "origins": [
+      "fintraffic"
+    ],
+    "path": [
+      "rata.digitraffic.fi"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Many messages tell of a change of the cars of a train, not of a disruption. An adapter must sort the messages."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The adapter of digitraffic-rail counts delays. These messages tell the reason and the stations, as JSON with no key, on the same host and licence.",
+    "evidence": [
+      "https://www.digitraffic.fi/en/railway-traffic/",
+      "https://rata.digitraffic.fi/api/v1/passenger-information/active",
+      "https://www.digitraffic.fi/en/terms-of-service/"
+    ],
+    "round": 58
+  },
+  {
+    "id": "amtrak-service-alerts",
+    "name": "Amtrak: service alerts and notices",
+    "classes": [
+      "transport.transit.service-alert"
+    ],
+    "url": "https://www.amtrak.com/service-alerts-and-notices",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms of the site. robots.txt permits the paths of the alerts."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service changes of the intercity trains of the US.",
+    "origins": [
+      "amtrak"
+    ],
+    "path": [
+      "www.amtrak.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The list is HTML with one page for each alert, and the round found no feed."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page lists each alert as a link to its own page. Read the terms and look for a feed before a plan.",
+    "evidence": [
+      "https://www.amtrak.com/service-alerts-and-notices",
+      "https://www.amtrak.com/robots.txt"
+    ],
+    "round": 58
+  },
+  {
     "id": "digitraffic-road",
     "name": "Digitraffic road (Fintraffic)",
     "classes": [
@@ -8471,23 +8556,24 @@
     "name": "UK FCDO travel advice (GOV.UK Content API)",
     "classes": [
       "security.terrorism",
-      "security.travel-advisory"
+      "security.travel-advisory",
+      "security.curfew"
     ],
     "url": "https://www.gov.uk/api/content/foreign-travel-advice",
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "JSON index with each country's api_url and public_updated_at; email sign-up per country. License not seen."
+      "url": "https://www.gov.uk/help/terms-conditions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "Round 68: most GOV.UK content is under the Open Government Licence v3.0. The terms tell that GOV.UK gives most content through feeds for other websites and applications. The robots.txt blocks only print pages and site search."
     },
     "cost": "free",
-    "delay": "unknown",
-    "history": "unknown",
+    "delay": "Hours: the change note on the curfew in Washington came at 21:20 UTC on 2021-01-06. The curfew started at 18:00 local time, 23:00 UTC.",
+    "history": "The field change_history of each country gives each change note since 2018. The history of Nigeria has 250 notes.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "World: UK travel advice for each country.",
+    "coverage": "World: UK travel advice for each country. Round 68: the index gives the latest change note of each of 226 countries. 41 of the 1320 change notes of 5 countries name a curfew.",
     "origins": [
       "uk-fcdo"
     ],
@@ -8498,10 +8584,16 @@
     "risks": [],
     "decision": "plan",
     "adapter": null,
-    "reason": "Machine-readable advice with update times.",
+    "reason": "Machine-readable advice with update times and change notes. Round 68: the change notes name new curfews with their places, for example Rivers State in 2021 and Marsabit County in 2022.",
     "evidence": [
       "https://www.gov.uk/api/content/foreign-travel-advice",
-      "https://www.gov.uk/foreign-travel-advice"
+      "https://www.gov.uk/foreign-travel-advice",
+      "https://www.gov.uk/help/terms-conditions",
+      "https://www.gov.uk/robots.txt",
+      "https://www.gov.uk/api/content/foreign-travel-advice/nigeria",
+      "https://www.gov.uk/api/content/foreign-travel-advice/kenya",
+      "https://www.gov.uk/api/content/foreign-travel-advice/usa",
+      "https://www.gov.uk/api/search.json?filter_format=travel_advice&q=curfew&count=100&fields=title,link,public_timestamp,description"
     ],
     "round": 1
   },
@@ -8618,6 +8710,87 @@
       "https://www.fdic.gov/bank-failures/download-data.csv"
     ],
     "round": 1
+  },
+  {
+    "id": "floir-company-actions",
+    "name": "Florida OIR: recent company actions (receiverships of insurers)",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://floir.gov/resources-and-reports/recent-company-actions",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms page, and the host has no robots.txt (404). The site is a state regulator."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "yes (the page keeps the actions of past years, for example a receivership of 2022)",
+    "rateLimit": "unknown",
+    "calibration": "Each action names the insurer and the order, for example a consent to receivership, and the date that its policies end.",
+    "coverage": "The receiverships and other orders of the insurers that the Florida regulator supervises.",
+    "origins": [
+      "floir"
+    ],
+    "path": [
+      "floir.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A page with no feed: an adapter must find a new action from a change of the page.",
+      "The round did not find the terms of the site."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The regulator of the largest US market of home insurer failures lists each receivership with the end date of its policies. Find the terms of the site before a plan.",
+    "evidence": [
+      "https://floir.gov/",
+      "https://floir.gov/resources-and-reports/recent-company-actions"
+    ],
+    "round": 58
+  },
+  {
+    "id": "ncigf-insolvencies",
+    "name": "NCIGF: the insolvencies of property and casualty insurers",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.ncigf.org/insolvencies-an-overview",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms of the site."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The guaranty funds of the US states for property and casualty insurers.",
+    "origins": [
+      "ncigf"
+    ],
+    "path": [
+      "www.ncigf.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The public pages tell how the process works. The round found no list of the insolvent insurers outside the member site."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The overview page tells the orders of supervision, rehabilitation and liquidation, but it has no list of insurers. Find a public list first.",
+    "evidence": [
+      "https://www.ncigf.org/",
+      "https://www.ncigf.org/insolvencies-an-overview"
+    ],
+    "round": 58
   },
   {
     "id": "fed-fomc-calendar",
@@ -9545,7 +9718,8 @@
     "id": "gac-travel-advice",
     "name": "Global Affairs Canada travel advice (open data JSON)",
     "classes": [
-      "security.travel-advisory"
+      "security.travel-advisory",
+      "security.curfew"
     ],
     "url": "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json",
     "access": "file",
@@ -9561,7 +9735,7 @@
     "history": "unknown",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "The world: the advisory level from 0 to 3 of each country and territory, its text in English and French, and the time of its last change.",
+    "coverage": "The world: the advisory level from 0 to 3 of each country and territory, its text in English and French, and the time of its last change. Round 68: the field recent-updates of index-updated.json gives the latest note of each country. The note for Mauritius of 2026-11-03 tells of removed information on curfews.",
     "origins": [
       "global-affairs-canada"
     ],
@@ -9572,10 +9746,12 @@
     "risks": [],
     "decision": "plan",
     "adapter": null,
-    "reason": "One open JSON file with no key gives the level and the change time of the advice of Canada for each country. With fcdo-travel-advice-api, the class has 2 sources.",
+    "reason": "One open JSON file with no key gives the level and the change time of the advice of Canada for each country. With fcdo-travel-advice-api, the class has 2 sources. Round 68: its change notes also name curfews.",
     "evidence": [
       "https://open.canada.ca/data/en/dataset/bef2ebb3-ca9a-485f-aaff-5dc36eb89426",
-      "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json"
+      "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json",
+      "https://data.international.gc.ca/travel-voyage/index-updated.json",
+      "https://open.canada.ca/data/api/action/package_show?id=bef2ebb3-ca9a-485f-aaff-5dc36eb89426"
     ],
     "round": 24
   },
@@ -11266,43 +11442,46 @@
   },
   {
     "id": "imf-portwatch",
-    "name": "IMF PortWatch",
+    "name": "IMF PortWatch: the daily transits of the chokepoints (ArcGIS feature layer)",
     "classes": [
       "infra.supply-chain.disruption"
     ],
     "dimensions": [
       "port-activity"
     ],
-    "url": "https://portwatch.imf.org/",
-    "access": "page",
+    "url": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer",
+    "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "The page showed only its title."
+      "url": "https://www.imf.org/en/about/copyright-and-terms",
+      "automated": "forbidden",
+      "redistribution": "limited",
+      "note": "The licence of each item is a link to the IMF terms. These terms forbid bulk download by automated technology without explicit permission. A systematic copy needs written permission. A commercial reuse of IMF data needs permission."
     },
-    "cost": "unknown",
-    "delay": "unknown",
-    "history": "unknown",
-    "rateLimit": "unknown",
+    "cost": "free",
+    "delay": "Weekly. The read of 2026-11-29 had data to 2026-11-22, and the layer changed on 2026-11-24.",
+    "history": "yes (80724 daily records at the read of 2026-11-29)",
+    "rateLimit": "unknown (a query gives 10000 records or fewer)",
     "calibration": null,
-    "coverage": "unknown",
+    "coverage": "28 chokepoints of the world, with the Suez Canal, the Panama Canal and the Bosporus: the transits of each day for each type of ship, and the capacity.",
     "origins": [
       "imf"
     ],
     "path": [
-      "portwatch.imf.org"
+      "services9.arcgis.com",
+      "provider:arcgis-online"
     ],
     "subjectIds": null,
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Known port and chokepoint monitor; facts not seen.",
+    "reason": "The daily transits are the best data for the class. But the IMF terms forbid automated bulk download and a systematic copy without permission.",
     "evidence": [
+      "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0?f=json",
+      "https://www.arcgis.com/home/item.html?id=3da2b9ca97684916b75c4013f95d18ab",
+      "https://www.imf.org/en/about/copyright-and-terms",
       "https://worldbank.github.io/alternative-data-for-crisis/notebooks/disruptions-business-trade/chokepoints-monitor.html",
-      "https://worldbank.github.io/alternative-data-for-crisis/notebooks/disruptions-business-trade/maritime-port-activity.html",
-      "https://www.imf.org/en/about/copyright-and-terms"
+      "https://worldbank.github.io/alternative-data-for-crisis/notebooks/disruptions-business-trade/maritime-port-activity.html"
     ],
     "round": 1
   },
@@ -15113,28 +15292,28 @@
   },
   {
     "id": "nrc-uscg-reports",
-    "name": "National Response Center incident reports (USCG)",
+    "name": "National Response Center incident reports (USCG): the file of the current year",
     "classes": [
       "env.spill",
       "infra.gas.pipeline-incident",
       "transport.rail.accident",
       "cbrne.hazardous-materials"
     ],
-    "url": "https://nrc.uscg.mil/",
+    "url": "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx",
     "access": "file",
     "auth": "none",
     "terms": {
-      "url": null,
+      "url": "https://nrc.uscg.mil/",
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "Initial, unvalidated reports. Real-time notice is only for qualifying government agencies."
+      "redistribution": "allowed",
+      "note": "The home page links the files with no login. It tells that the files hold initial reports that no response agency validated. The data are works of the US government. The robots.txt path goes to an error page. The site policy page of the USCG gave 403."
     },
     "cost": "free",
-    "delay": "unknown (public files by year)",
-    "history": "unknown",
-    "rateLimit": "unknown",
-    "calibration": null,
-    "coverage": "US: pollution and railroad incident reports (oil, chemical and other releases) from 1990.",
+    "delay": "Days. The file of the current year changes about each week. The file of 2026-11-23 held the reports up to 23:01 on 2026-11-22. The web archive has versions of the 2025 file one day to one week apart.",
+    "history": "yes (one file for each year since 1990, each with its incidents, materials, trains and vessels)",
+    "rateLimit": "unknown (the file of 2026-11-23 was 11.6 MB)",
+    "calibration": "None. The reports are the first calls, before a response agency checks them.",
+    "coverage": "The US: the reports of oil, chemical and other releases, pipeline incidents and railroad accidents to the NRC. The file of 2026-11-23 had 19,747 reports of 2026: 5,747 fixed sites, 3,616 vessels, 2,693 unknown sheens, 1,333 pipelines and 2,654 railroad events.",
     "origins": [
       "uscg"
     ],
@@ -15143,13 +15322,15 @@
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "The national record of releases, but the public form is yearly spreadsheets, not a live feed.",
+    "reason": "The national call center of releases gives each report with its place, material, cause and party. The file of the current year changes about each week, with no key.",
     "evidence": [
-      "https://nrc.uscg.mil/"
+      "https://nrc.uscg.mil/",
+      "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx",
+      "https://web.archive.org/cdx/search/cdx?url=nrc.uscg.mil/FOIAFiles/CY25.xlsx&output=json&fl=timestamp,digest,length,statuscode&filter=statuscode:200&collapse=digest&from=2025&to=2025"
     ],
-    "round": 1
+    "round": 62
   },
   {
     "id": "nrcs-awdb-rest",
@@ -15437,23 +15618,24 @@
     "name": "NOAA National Water Prediction Service API",
     "classes": [
       "met.flood",
-      "met.flood.river"
+      "met.flood.river",
+      "met.marine.low-water"
     ],
-    "url": "https://api.water.noaa.gov/nwps/v1/docs/",
+    "url": "https://api.water.noaa.gov/nwps/v1/gauges/MEMT1",
     "access": "api",
-    "auth": "unknown",
+    "auth": "none",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "The Swagger page showed only its title to the fetch tool."
+      "url": "https://www.weather.gov/disclaimer",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The NWS disclaimer puts the information of NWS pages in the public domain, unless the page tells otherwise. It asks for retries at intervals of one minute or more, and NWS can block addresses. The disclaimer does not name NWPS."
     },
-    "cost": "unknown",
-    "delay": "unknown",
-    "history": "unknown",
+    "cost": "free",
+    "delay": "The read of 2026-11-29 had the stage of Memphis at 09:00Z and a forecast to 2026-12-05.",
+    "history": "The gauge gives its past low waters and crests.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US river gauges with flood stages and forecasts (to verify).",
+    "coverage": "The river gauges of the US, with the Mississippi: the observed and forecast stage, the flood categories and a low-water threshold for each gauge.",
     "origins": [
       "nws"
     ],
@@ -15462,11 +15644,13 @@
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "River forecasts give hours of warning before a flood warning; verify in round 2. The decision is later because the auth is unknown.",
+    "reason": "The low water of the Mississippi stops the barges. The gauge gives a low-water threshold and a forecast, with no key.",
     "evidence": [
-      "https://api.water.noaa.gov/nwps/v1/docs/"
+      "https://api.water.noaa.gov/nwps/v1/docs/",
+      "https://api.water.noaa.gov/nwps/v1/gauges/MEMT1",
+      "https://www.weather.gov/disclaimer"
     ],
     "round": 1
   },
@@ -16569,15 +16753,15 @@
     "terms": {
       "url": "https://www.fema.gov/about/openfema/terms-conditions",
       "automated": "allowed",
-      "redistribution": "unclear",
-      "note": "No key. 200 requests per 5 minutes per IP (100 for IPAWS Archived Alerts); 2 concurrent. Terms and Conditions page not opened."
+      "redistribution": "allowed",
+      "note": "No key. 200 requests per 5 minutes per IP (100 for IPAWS Archived Alerts), 2 concurrent. Round 68: each product states that it uses the OpenFEMA API and that FEMA does not endorse it. The robots.txt asks a crawl delay of 15 seconds."
     },
     "cost": "free",
-    "delay": "unknown",
+    "delay": "IPAWS Archived Alerts: the newest alert in the read at 09:42 UTC on 2026-11-30 was sent at 06:29 UTC on 2026-11-29. The metadata names a refresh each 2 minutes.",
     "history": "unknown",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US: FEMA datasets including IPAWS Archived Alerts and disaster declarations.",
+    "coverage": "US: FEMA datasets including IPAWS Archived Alerts and disaster declarations. Round 68: the archive has the curfew notices of the police of Los Angeles of 2025-06-11 and 2025-06-12, as Law Enforcement Warnings (LEW).",
     "origins": [
       "fema"
     ],
@@ -16590,7 +16774,11 @@
     "adapter": null,
     "reason": "The official disaster declarations of the US, as JSON with no key.",
     "evidence": [
-      "https://www.fema.gov/about/openfema/api"
+      "https://www.fema.gov/about/openfema/api",
+      "https://www.fema.gov/about/openfema/terms-conditions",
+      "https://www.fema.gov/robots.txt",
+      "https://www.fema.gov/api/open/v1/DataSets?$filter=name%20eq%20%27IpawsArchivedAlerts%27",
+      "https://www.fema.gov/api/open/v1/IpawsArchivedAlerts?$filter=sent%20ge%20%272025-06-10T18:00:00.000Z%27%20and%20sent%20le%20%272025-06-12T12:00:00.000Z%27&$select=sent,info&$top=1000"
     ],
     "round": 1
   },
@@ -17234,26 +17422,27 @@
     "id": "pegelonline",
     "name": "PEGELONLINE (Germany, WSV)",
     "classes": [
-      "met.flood.river"
+      "met.flood.river",
+      "met.marine.low-water"
     ],
     "dimensions": [
       "river-levels"
     ],
-    "url": "https://www.pegelonline.wsv.de/webservice/guideRestapi",
+    "url": "https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations.json",
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": "https://www.pegelonline.wsv.de/webservice/guideRestapi",
+      "url": "https://pegelonline.wsv.de/gast/nutzungsbedingungen",
       "automated": "unclear",
       "redistribution": "allowed",
-      "note": "The licence is dl-de/zero-2.0, the Data licence Germany, zero."
+      "note": "The licence is dl-de/zero-2.0, the Data licence Germany, zero. The FAQ says that the data is free and that use needs no registration. No page sets a limit on automated requests."
     },
     "cost": "free",
-    "delay": "unknown",
+    "delay": "Each 15 minutes. The read of 2026-11-29 had the level of Kaub at 10:45 local time. The service gives an ETag and a 304 when no data changes.",
     "history": "yes",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "Germany, federal waterways",
+    "coverage": "Germany, the federal waterways, with the Rhine at Kaub: the level, the discharge and a state of each level against the mean low water and the lowest navigable water.",
     "origins": [
       "wsv"
     ],
@@ -17262,11 +17451,15 @@
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "Water levels of the German federal waterways under dl-de/zero-2.0, with no key. The ranking of round 10 puts other sources first.",
+    "reason": "The low water of the Rhine at Kaub stops the barges, and the API gives the state of each level against the lowest navigable water, with no key.",
     "evidence": [
-      "https://www.pegelonline.wsv.de/webservice/guideRestapi"
+      "https://www.pegelonline.wsv.de/webservice/guideRestapi",
+      "https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/KAUB.json?includeTimeseries=true&includeCurrentMeasurement=true",
+      "https://pegelonline.wsv.de/webservice/dokuRestapi",
+      "https://pegelonline.wsv.de/gast/nutzungsbedingungen",
+      "https://pegelonline.wsv.de/webservice/faq"
     ],
     "round": 10
   },
@@ -19666,39 +19859,44 @@
     "id": "seattle-fire-911",
     "name": "Seattle Real Time Fire 911 Calls",
     "classes": [
-      "fire.structure"
+      "fire.structure",
+      "rescue.search-and-rescue",
+      "cbrne.explosion"
     ],
     "dimensions": [
       "emergency-calls"
     ],
-    "url": "https://catalog.data.gov/dataset/seattle-real-time-fire-911-calls",
+    "url": "https://data.seattle.gov/resource/kzjm-xkqj.json",
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "The pages read state no terms."
+      "url": "https://data.seattle.gov/api/views/kzjm-xkqj.json",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "Round 66: the metadata of the dataset gives the licence Public Domain. The robots.txt of data.seattle.gov allows the /resource/ paths, with a crawl delay of 1 second."
     },
     "cost": "free",
-    "delay": "unknown",
+    "delay": "Minutes: the metadata tells of an update each 5 minutes. In the read of 2026-11-30, the last update of the rows came in the minute of the latest dispatch.",
     "history": "yes",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "one US city",
+    "coverage": "Seattle, a US city: each fire dispatch with its type, address, point and time. The 271 types include water, rope, trench, confined space, ice and tunnel rescues, and explosions.",
     "origins": [
       "seattle-fire-department"
     ],
     "path": [
-      "unknown"
+      "data.seattle.gov"
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "Fire dispatches of one US city through Socrata. Other cities with the same kind of dataset are not checked.",
+    "reason": "The fire department gives each 911 dispatch through the Socrata API of the city, with no key and in the public domain. Its rescue and explosion types give these classes.",
     "evidence": [
-      "https://catalog.data.gov/dataset/seattle-real-time-fire-911-calls"
+      "https://catalog.data.gov/dataset/seattle-real-time-fire-911-calls",
+      "https://data.seattle.gov/api/views/kzjm-xkqj.json",
+      "https://data.seattle.gov/resource/kzjm-xkqj.json?$select=type,count(*)&$group=type&$order=count(*)%20DESC&$limit=400",
+      "https://data.seattle.gov/robots.txt"
     ],
     "round": 10
   },
@@ -20558,7 +20756,7 @@
     "history": "The JSON gives the publication time and the last update of each advisory.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "World: the level of each country from 1 to 4, with its risks. In the read of 2026-11-25, 36 advisories named kidnapping as a risk.",
+    "coverage": "World: the level of each country from 1 to 4, with its risks. In the read of 2026-11-25, 36 advisories named kidnapping as a risk. Round 68: 7 advisories name curfews, but only as standing limits on the personnel of the US government.",
     "origins": [
       "us-state-department"
     ],
@@ -21010,6 +21208,130 @@
     "round": 6
   },
   {
+    "id": "nmdb-realtime",
+    "name": "NMDB: real-time neutron monitor counts",
+    "classes": [
+      "geo.space-weather.solar-radiation-storm"
+    ],
+    "url": "https://www.nmdb.eu/rt/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nmdb.eu/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The data is the property of each station. It is free for non-commercial use within the limits of each provider, with a credit to NMDB and to each station."
+    },
+    "cost": "free",
+    "delay": "one minute (a file of the last hour)",
+    "history": "yes (the NEST interface gives the archive)",
+    "rateLimit": "unknown",
+    "calibration": "A ground level enhancement (GLE) is a jump of the counts at many stations at the same time. Only the strongest solar particle events give one.",
+    "coverage": "The counts of neutron monitors around the world, each minute, for the last hour.",
+    "origins": [
+      "nmdb"
+    ],
+    "path": [
+      "www.nmdb.eu"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The terms permit non-commercial use only, and each station sets its own limits."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Ground detectors give an origin apart from the GOES satellites. An adapter must find a GLE from the counts of many stations. It sees only the strongest events.",
+    "evidence": [
+      "https://www.nmdb.eu/",
+      "https://www.nmdb.eu/rt/",
+      "https://www.nmdb.eu/nest/help.php",
+      "https://gle.oulu.fi/"
+    ],
+    "round": 57
+  },
+  {
+    "id": "icao-swx-acfj",
+    "name": "ACFJ space weather advisories for aviation (BoM page)",
+    "classes": [
+      "geo.space-weather.radio-blackout",
+      "geo.space-weather.solar-radiation-storm"
+    ],
+    "url": "https://www.bom.gov.au/aviation/space-weather-advisories/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.bom.gov.au/copyright",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "The BoM copyright page forbids automated extraction from its site. Content with no stated licence is for personal use only. The page is for the aviation industry only."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": "The advisories of ICAO tell of HF radio and radiation at flight levels. Four centres issue them, and the SWPC is one of the four.",
+    "coverage": "The ICAO space weather advisories of the ACFJ consortium (Australia, Canada, France and Japan).",
+    "origins": [
+      "bom"
+    ],
+    "path": [
+      "www.bom.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The BoM terms forbid automated extraction from its site, and the page is for the aviation industry only.",
+    "evidence": [
+      "https://www.bom.gov.au/aviation/space-weather-advisories/",
+      "https://www.bom.gov.au/copyright",
+      "https://pecasus.eu/"
+    ],
+    "round": 57
+  },
+  {
+    "id": "icao-swx-pecasus",
+    "name": "PECASUS space weather advisories for aviation (FMI aviation weather)",
+    "classes": [
+      "geo.space-weather.radio-blackout",
+      "geo.space-weather.solar-radiation-storm"
+    ],
+    "url": "https://www.ilmailusaa.fi/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The aviation weather site of the FMI states no terms on its first page. The PECASUS guides are under CC BY 4.0, but the advisories have no stated licence."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": "The advisories of ICAO tell of HF radio and radiation at flight levels. Four centres issue them, and the SWPC is one of the four.",
+    "coverage": "The ICAO space weather advisories of the PECASUS consortium, a European centre that the FMI leads.",
+    "origins": [
+      "pecasus"
+    ],
+    "path": [
+      "www.ilmailusaa.fi"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The site is a JavaScript application. The read gave its menu only, with no advisory text."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The site shows the advisories in a JavaScript application, and the read found no feed. The PECASUS RSS feed has news only, with the last item in 2021.",
+    "evidence": [
+      "https://pecasus.eu/",
+      "https://pecasus.eu/?feed=rss2",
+      "https://www.ilmailusaa.fi/"
+    ],
+    "round": 57
+  },
+  {
     "id": "synology-security-rss",
     "name": "Synology Product Security Advisories RSS",
     "classes": [
@@ -21351,10 +21673,10 @@
     "access": "api",
     "auth": "key",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "The pages read state no terms."
+      "url": "https://www.trafikverket.se/e-tjanster/trafikverkets-oppna-api-for-trafikinformation/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "Round 67: the API page links the licence CC0 1.0. A user registers, accepts the licence and gets a key. Trafikverket watches the traffic of each key against the limits of its documentation."
     },
     "cost": "free",
     "delay": "unknown",
@@ -21372,10 +21694,12 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Train delays, cancellations and road situations for Sweden, with a free key. The licence was not found.",
+    "reason": "Train messages, delays and road situations for Sweden under CC0, with a free key after a registration. The round did not register, so it read no train message.",
     "evidence": [
       "https://www.trafiklab.se/api/trafiklab-apis/trafikverket/",
-      "https://bransch.trafikverket.se/en/startpage/operations/Operations-road/Traffic-information/Real-time-traffic-information/How-to-subscribe---Real-time-traffic-information"
+      "https://bransch.trafikverket.se/en/startpage/operations/Operations-road/Traffic-information/Real-time-traffic-information/How-to-subscribe---Real-time-traffic-information",
+      "https://www.trafikverket.se/e-tjanster/trafikverkets-oppna-api-for-trafikinformation/",
+      "https://creativecommons.org/publicdomain/zero/1.0/deed.sv"
     ],
     "round": 10
   },
@@ -22066,8 +22390,10 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Official GPS test and interference notices; access to be checked.",
-    "evidence": [],
+    "reason": "The page gives the official notices of GPS tests and interference. Round 1 did not check its access. Round 71: the robots.txt of www.navcen.uscg.gov gave 403. Thus the round read no other path of the host.",
+    "evidence": [
+      "https://www.navcen.uscg.gov/robots.txt"
+    ],
     "round": 1
   },
   {
@@ -24001,7 +24327,8 @@
     "id": "dma-niord-warnings",
     "name": "Danish Maritime Authority navigational warnings and notices (Niord REST, JSON)",
     "classes": [
-      "transport.sea.navigational-warning"
+      "transport.sea.navigational-warning",
+      "infra.gnss.interference"
     ],
     "url": "https://niord.dma.dk/rest/public/v1/messages?lang=en",
     "access": "api",
@@ -24010,22 +24337,26 @@
       "url": "https://www.dma.dk/safety-at-sea/navigational-information/download-data",
       "automated": "allowed",
       "redistribution": "unclear",
-      "note": "The download page of the DMA names the Niord REST service. The page of its conditions returned 404 on 2026-11-25. A search snippet tells of credit to the DMA."
+      "note": "The download page of the DMA names the Niord REST service. The page of its conditions returned 404 on 2026-11-25. A search snippet tells of credit to the DMA. Round 71: the page of the conditions gave 404 at www.dma.dk. The robots.txt of admin.dma.dk disallows each path, so the round did not read that host."
     },
     "delay": "The newest warning of one read on 2026-11-25 was about 1 hour old.",
     "history": "unknown (the answer holds the messages in force)",
     "rateLimit": "unknown",
-    "coverage": "Danish waters: coastal and local navigational warnings, firing warnings and notices to mariners, each with GeoJSON. On 2026-11-25 the answer had 209 messages, 37 of them warnings, and the newest was 1 hour old.",
+    "coverage": "Danish waters: coastal and local navigational warnings, firing warnings and notices to mariners, each with GeoJSON. On 2026-11-25 the answer had 209 messages, 37 of them warnings, and the newest was 1 hour old. Round 71: on 2026-11-30 the answer had 211 messages, 34 of them warnings. One notice in force tells of interference to GNSS and AIS signals.",
     "origins": [
       "dma"
     ],
     "path": [
       "niord.dma.dk"
     ],
-    "reason": "A live list of the warnings in force, with a shape for each, and no key. Niord is open-source software, so other authorities can publish the same form.",
+    "reason": "A live list of the warnings in force, with a shape for each, and no key. Niord is open-source software, so other authorities can publish the same form. Round 71: a notice in force tells of GNSS and AIS interference in Danish waters, so the source also gives the class of GNSS interference.",
     "evidence": [
       "https://niord.dma.dk/rest/public/v1/messages?lang=en",
-      "https://admin.dma.dk/safety-at-sea/navigational-information/download-data"
+      "https://admin.dma.dk/safety-at-sea/navigational-information/download-data",
+      "https://niord.dma.dk/robots.txt",
+      "https://www.dma.dk/robots.txt",
+      "https://admin.dma.dk/robots.txt",
+      "https://www.dma.dk/safety-at-sea/navigational-information/download-data/conditions-for-the-use-of-data"
     ]
   },
   {
@@ -25706,7 +26037,8 @@
       "security.explosive-ordnance",
       "security.active-threat",
       "safety.national-emergency",
-      "infra.telecom.outage"
+      "infra.telecom.outage",
+      "security.air-raid"
     ],
     "url": "https://warnung.bund.de/api31/mowas/mapData.json",
     "access": "api",
@@ -25726,7 +26058,7 @@
     "path": [
       "warnung.bund.de"
     ],
-    "reason": "The BBK gives the warnings of MoWaS and of the police as JSON with no key. Each warning has a CAP form with an event code of the BBK. The bomb finds, the police warnings of attacks, the federal warnings and the warnings of phone network outages give these classes.",
+    "reason": "The BBK gives the warnings of MoWaS and of the police as JSON with no key. Each warning has a CAP form with an event code of the BBK. The bomb finds, the police warnings of attacks, the federal warnings and the warnings of phone network outages give these classes. Round 65: the BBK warns of attacks by air through MoWaS, so the source also gives the air raid warnings of Germany.",
     "evidence": [
       "https://nina.api.bund.dev/",
       "https://github.com/bundesAPI/nina-api",
@@ -25736,7 +26068,9 @@
       "https://www.bbk.bund.de/DE/Warnung-Vorsorge/Bundesweiter-Warntag/bundesweiter-warntag_node.html",
       "https://www.sonntagsblatt.de/artikel/medien/nina-warnt-jetzt-auch-vor-amoklaeufen-und-bombendrohungen-was-die-notfall-app-kann",
       "https://winfuture.de/news,134527.html",
-      "https://www.boerse-online.de/dpa-afx/roundup-2-stoerung-im-mobilfunk-bei-o2-auch-notrufe-teils-nicht-anwaehlbar-246643.html"
+      "https://www.boerse-online.de/dpa-afx/roundup-2-stoerung-im-mobilfunk-bei-o2-auch-notrufe-teils-nicht-anwaehlbar-246643.html",
+      "https://www.gesetze-im-internet.de/zsg/__6.html",
+      "https://www.berlin.de/bevoelkerungsschutz/zivile-verteidigung/warnung/warnung-der-bevoelkerung-1362402.php"
     ]
   },
   {
@@ -25857,7 +26191,7 @@
     "path": [
       "tfr.faa.gov"
     ],
-    "reason": "The FAA gives each temporary flight restriction with its NOTAM number, its type, its facility and its place as JSON with no key. The class has 1 source, so its gap stays.",
+    "reason": "The FAA gives each temporary flight restriction with its NOTAM number, its type, its facility and its place as JSON with no key. The class has 1 source, so its gap stays. Round 70: ais-fi-bulletins is a second planned source, so the gap closes.",
     "evidence": [
       "https://tfr.faa.gov/tfrapi/exportTfrList",
       "https://tfr.faa.gov/robots.txt",
@@ -25971,10 +26305,11 @@
     "path": [
       "alerts.ncdr.nat.gov.tw"
     ],
-    "reason": "The feed answered that a member login is necessary. A source that needs an account does not close a gap (AL-195), so the round did not log in.",
+    "reason": "The feed answered that a member login is necessary. A source that needs an account does not close a gap (AL-195), so the round did not log in. Round 69: the round did not read the feed again. The KMZ file of the same dataset needs no login, see dgpa-closures-kmz.",
     "evidence": [
       "https://data.gov.tw/api/v2/rest/dataset/20457",
-      "https://alerts.ncdr.nat.gov.tw/RssAtomFeed.ashx?AlertType=33"
+      "https://alerts.ncdr.nat.gov.tw/RssAtomFeed.ashx?AlertType=33",
+      "https://alerts.ncdr.nat.gov.tw/DownLoadNewAssistData.ashx/81"
     ]
   },
   {
@@ -25998,21 +26333,25 @@
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The research found no terms. The robots.txt of wvde.state.wv.us blocks only the paths of the site software."
+      "note": "The research found no terms. Round 69: each path of wvde.state.wv.us redirects to wvde.us, and then to wveis.k12.wv.us. The robots.txt of wveis.k12.wv.us disallows each path for each agent."
     },
     "delay": "unknown",
     "history": "unknown",
-    "coverage": "West Virginia: the closings and delays of the schools of each county, according to a search result.",
+    "coverage": "West Virginia: the closings and delays of the schools of each county, according to a search result. Round 69: according to a search result, each feed gives the closings of the current day and of later days.",
     "origins": [
       "wvde"
     ],
     "path": [
-      "wvde.state.wv.us"
+      "wvde.state.wv.us",
+      "wveis.k12.wv.us"
     ],
-    "reason": "A search result names XML feeds of the school closings of West Virginia. The documentation page gave 404, so the round did not find the feed.",
+    "reason": "A search result names XML feeds of the school closings of West Virginia. The documentation page gave 404, so the round did not find the feed. Round 69: a search result gives the reference page and the statewide feed at /closings/xml. Both now redirect to wveis.k12.wv.us, whose robots.txt disallows each path. Thus the round did not read the feed.",
     "evidence": [
       "https://wvde.state.wv.us/closings/xml-fields.php",
-      "https://wvde.state.wv.us/robots.txt"
+      "https://wvde.state.wv.us/robots.txt",
+      "https://wvde.state.wv.us/closings/xml",
+      "https://wvde.us/robots.txt",
+      "https://wveis.k12.wv.us/robots.txt"
     ]
   },
   {
@@ -27290,6 +27629,2466 @@
     "evidence": [
       "https://agourahillscity.org/home/showpublisheddocument/29044/638315789152730000",
       "https://www.sce.com/outages-safety/outage-preparedness/outage-types/public-safety-power-shutoff-psps"
+    ]
+  },
+  {
+    "id": "nwe-psps-incidents",
+    "name": "NorthWestern Energy: the public PSPS incidents (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services5.arcgis.com/p3LWYok68BRlBoNJ/arcgis/rest/services/NWE_PublicSafety_PowerShutoff_Incidents_Public/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://brighthorizonenergy.com/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The terms page of NorthWestern Energy sends a redirect to the terms of its parent. These terms have no rule on robots. They permit only personal, noncommercial use and forbid a copy on a network computer."
+    },
+    "cost": "free",
+    "delay": "unknown: the read of 2026-11-29 had no incident. The item says that the areas are for public communication during a PSPS.",
+    "history": "no (the layer holds the current incidents)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS incidents of NorthWestern Energy: the area, the phase from Monitoring to Closeout, the estimated start and restoration times, the county and the state.",
+    "origins": [
+      "northwestern-energy"
+    ],
+    "path": [
+      "services5.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The read of 2026-11-29 had no incident, so the round did not see the fields of a real event. No page that the round read names the layer."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The layer gives each phase of a PSPS as JSON with no key. But the terms permit only personal, noncommercial use and forbid a copy on a network computer. A runtime keeps a copy on a server.",
+    "evidence": [
+      "https://services5.arcgis.com/p3LWYok68BRlBoNJ/arcgis/rest/services/NWE_PublicSafety_PowerShutoff_Incidents_Public/FeatureServer/0?f=json",
+      "https://www.northwesternenergy.com/safety/wildfire-safety/public-safety-power-shutoff",
+      "https://brighthorizonenergy.com/terms-of-use"
+    ],
+    "round": 59
+  },
+  {
+    "id": "idaho-power-psps-areas",
+    "name": "Idaho Power: the PSPS impact areas (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services1.arcgis.com/A5HVOoaVqcd8etEM/arcgis/rest/services/IPC_PSPS_Public_View%E2%80%99/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.idahopower.com/terms-and-conditions/",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "The terms forbid robots, data mining and the scraping of the site or its content without the written consent of Idaho Power. The item says that the layer is for display on the site."
+    },
+    "cost": "free",
+    "delay": "The PSPS page says that the map changes during an event.",
+    "history": "no (the layer holds the areas of the current wildfire season)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service area of Idaho Power: the PSPS impact areas of the season, each with the status Inactive, Monitoring or Active, and its customers.",
+    "origins": [
+      "idaho-power"
+    ],
+    "path": [
+      "services1.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The terms of Idaho Power forbid robots and scraping without written consent. The status field of the layer is a good model for the adapter of another utility.",
+    "evidence": [
+      "https://services1.arcgis.com/A5HVOoaVqcd8etEM/arcgis/rest/services/IPC_PSPS_Public_View%E2%80%99/FeatureServer/1?f=json",
+      "https://www.idahopower.com/outages-safety/wildfire-safety/psps-event-information/",
+      "https://www.idahopower.com/terms-and-conditions/"
+    ],
+    "round": 59
+  },
+  {
+    "id": "liberty-psps-zones",
+    "name": "Liberty Utilities (California): the PSPS zones (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services3.arcgis.com/wnSb8n6dAEo4BILT/arcgis/rest/services/Liberty_Utilities_PSPS_Zones_Revised_20260605/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://libertyutilities.com/terms-of-use.html",
+      "automated": "forbidden",
+      "redistribution": "limited",
+      "note": "The terms forbid each robot, spider or other automatic device that accesses, copies or monitors a part of the site. They permit a copy for personal, noncommercial use."
+    },
+    "cost": "free",
+    "delay": "The item says that the status of each zone changes before a PSPS.",
+    "history": "no (the layer holds the zones of 2026)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS zones of Liberty Utilities in the Lake Tahoe area: the circuit, the status, the potential start and end, the customers and the county.",
+    "origins": [
+      "liberty-utilities"
+    ],
+    "path": [
+      "services3.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The terms of Liberty Utilities forbid automatic devices. Its PSPS update page gives PDF maps and does not name the layer.",
+    "evidence": [
+      "https://services3.arcgis.com/wnSb8n6dAEo4BILT/arcgis/rest/services/Liberty_Utilities_PSPS_Zones_Revised_20260605/FeatureServer?f=json",
+      "https://california.libertyutilities.com/south-lake-tahoe/residential/emergencies/electrical/public-safety-power-shutoff-update.html",
+      "https://libertyutilities.com/terms-of-use.html"
+    ],
+    "round": 59
+  },
+  {
+    "id": "sce-psps-powi-view",
+    "name": "SCE: a view of the PSPS monitored and planned outage areas (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services6.arcgis.com/7ldwmV3MFwjrElY8/arcgis/rest/services/SCE_PSPS_Monitor_and__Planned_Outage_Areas_POWI_View/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.sce.com/terms-conditions/website-terms-of-use",
+      "automated": "limited",
+      "redistribution": "unclear",
+      "note": "The terms of sce.com forbid bots only when they degrade the site or put a large load on it. The terms do not name layers on ArcGIS Online."
+    },
+    "cost": "free",
+    "delay": "The read of 2026-11-29 had circuits with the status Monitored for an incident of 2026-11-25, with flags for the 48-hour and 72-hour notices.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service area of SCE: each circuit in a PSPS, with the county, the event name, the status, the notice flags, the start, the end and the restoration time.",
+    "origins": [
+      "sce"
+    ],
+    "path": [
+      "services6.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The item has no description and no licence, and the round did not find the owner of the layer. The layer can change with no notice."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The data fits the class, but no SCE page that the round read names the layer. Find the page that names it before a plan.",
+    "evidence": [
+      "https://services6.arcgis.com/7ldwmV3MFwjrElY8/arcgis/rest/services/SCE_PSPS_Monitor_and__Planned_Outage_Areas_POWI_View/FeatureServer?f=json",
+      "https://www.sce.com/terms-conditions/website-terms-of-use"
+    ],
+    "round": 59
+  },
+  {
+    "id": "cpuc-psps-event-map",
+    "name": "CPUC: the PSPS event map since October 2021 (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services2.arcgis.com/VofPZYDe2pLxSP5G/arcgis/rest/services/Consolidated_PSPS_Map20221231_gdb/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The licence text of the item forbids commercial use of the dashboard and its data. It has no rule on robots."
+    },
+    "cost": "free",
+    "delay": "After the event: the layer comes from the post-event reports and the post-season data of the utilities.",
+    "history": "The read of 2026-11-29 had 78 events from 2021-10-11 to 2026-11-06.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The investor-owned utilities of California: the de-energized area, the dates, the utility and the customers of each PSPS event.",
+    "origins": [
+      "us-electric-utilities"
+    ],
+    "path": [
+      "services2.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The events come after the end of each PSPS, so they are records, not alerts. They can calibrate a future adapter.",
+    "evidence": [
+      "https://services2.arcgis.com/VofPZYDe2pLxSP5G/arcgis/rest/services/Consolidated_PSPS_Map20221231_gdb/FeatureServer?f=json"
+    ],
+    "round": 59
+  },
+  {
+    "id": "portland-general-psps-areas",
+    "name": "Portland General Electric: the PSPS areas (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services6.arcgis.com/eqsXlDArbs19VWhn/arcgis/rest/services/PGE_PSPS_Areas_Public/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The item says that the data is the property of PGE and is for information only. The round did not read the site terms."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS areas of Portland General Electric in the Pacific Northwest, with a name and a status for each area.",
+    "origins": [
+      "portland-general-electric"
+    ],
+    "path": [
+      "services6.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The read of 2026-11-29 had no area, and the round did not read the site terms. Read the terms and see the layer in an event before a plan.",
+    "evidence": [
+      "https://services6.arcgis.com/eqsXlDArbs19VWhn/arcgis/rest/services/PGE_PSPS_Areas_Public/FeatureServer?f=json"
+    ],
+    "round": 59
+  },
+  {
+    "id": "imf-portwatch-ports",
+    "name": "IMF PortWatch: the daily port calls, imports and exports (ArcGIS feature layer)",
+    "classes": [
+      "infra.supply-chain.disruption"
+    ],
+    "dimensions": [
+      "port-activity"
+    ],
+    "url": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.imf.org/en/about/copyright-and-terms",
+      "automated": "forbidden",
+      "redistribution": "limited",
+      "note": "The licence of each item is a link to the IMF terms. These terms forbid bulk download by automated technology without explicit permission. A systematic copy needs written permission. A commercial reuse of IMF data needs permission."
+    },
+    "cost": "free",
+    "delay": "Weekly. The read of 2026-11-29 had data to 2026-11-20, and the layer changed on 2026-11-24.",
+    "history": "yes (5966551 daily records at the read of 2026-11-29)",
+    "rateLimit": "unknown (a query gives 1000 records or fewer)",
+    "calibration": null,
+    "coverage": "The ports of the world: the port calls, the imports and the exports of each day for each type of ship.",
+    "origins": [
+      "imf"
+    ],
+    "path": [
+      "services9.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A fall of the port calls shows a closed port. But the IMF terms forbid automated bulk download and a systematic copy without permission.",
+    "evidence": [
+      "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0?f=json",
+      "https://www.imf.org/en/about/copyright-and-terms"
+    ],
+    "round": 60
+  },
+  {
+    "id": "imf-portwatch-disruptions",
+    "name": "IMF PortWatch: the disruptions of ports by disasters (ArcGIS feature layer)",
+    "classes": [
+      "infra.supply-chain.disruption"
+    ],
+    "url": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/portwatch_disruptions_database/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.imf.org/en/about/copyright-and-terms",
+      "automated": "forbidden",
+      "redistribution": "limited",
+      "note": "The licence of the item is a link to the IMF terms, and it adds the terms of GDACS. The IMF terms forbid bulk download by automated technology without explicit permission."
+    },
+    "cost": "free",
+    "delay": "The read of 2026-11-29 had its newest event on 2026-08-14, and the layer changed last on 2026-08-15.",
+    "history": "yes (132 events at the read of 2026-11-29)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: each red event of GDACS with the ports in its area, the dates and the population.",
+    "origins": [
+      "imf",
+      "gdacs"
+    ],
+    "path": [
+      "services9.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The layer did not change for 3.5 months at the read of 2026-11-29."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The layer joins the red events of GDACS with the areas of the ports. GDACS gives the events directly, and the IMF terms forbid automated bulk download.",
+    "evidence": [
+      "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/portwatch_disruptions_database/FeatureServer/0?f=json",
+      "https://www.imf.org/en/about/copyright-and-terms"
+    ],
+    "round": 60
+  },
+  {
+    "id": "panama-canal-advisories",
+    "name": "Panama Canal Authority: the advisories to shipping (WordPress API)",
+    "classes": [
+      "infra.supply-chain.disruption"
+    ],
+    "url": "https://pancanal.com/wp-json/wp/v2/media?search=ADV&orderby=date&order=desc",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://pancanal.com/en/terms-of-use/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The terms forbid a copy, a distribution or a publication for commercial purposes without the express approval of the Authority. They have no rule on robots. The robots file sets a crawl delay of 10 seconds."
+    },
+    "cost": "free",
+    "delay": "The read of 2026-11-29 had its newest advisory on 2026-11-26.",
+    "history": "yes (the advisories of past years)",
+    "rateLimit": "A crawl delay of 10 seconds (robots file).",
+    "calibration": null,
+    "coverage": "The Panama Canal: the advisories to shipping, with the draft restrictions and the transit slots.",
+    "origins": [
+      "panama-canal-authority"
+    ],
+    "path": [
+      "pancanal.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Each advisory is a PDF, so an adapter must read the text of a PDF."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The advisories tell the draft restrictions of the canal first. But they are PDF files, and the terms forbid a commercial copy without approval.",
+    "evidence": [
+      "https://pancanal.com/wp-json/wp/v2/media?search=ADV&orderby=date&order=desc",
+      "https://pancanal.com/en/feed/",
+      "https://pancanal.com/en/advisories-to-shipping/",
+      "https://pancanal.com/en/terms-of-use/"
+    ],
+    "round": 60
+  },
+  {
+    "id": "suez-canal-circulars",
+    "name": "Suez Canal Authority: the navigation circulars",
+    "classes": [
+      "infra.supply-chain.disruption"
+    ],
+    "url": "https://www.suezcanal.gov.eg/English/Navigation/NavigationCirculars/Pages/default.aspx",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms. The robots file gave 404."
+    },
+    "cost": "free",
+    "delay": "The read of 2026-11-29 had its newest circular on 2026-11-15.",
+    "history": "yes",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The Suez Canal: the circulars of the Authority, most of them about tolls and rebates.",
+    "origins": [
+      "suez-canal-authority"
+    ],
+    "path": [
+      "www.suezcanal.gov.eg"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The circulars are about tolls, not closures. The site has no feed and no terms.",
+    "evidence": [
+      "https://www.suezcanal.gov.eg/English/Navigation/NavigationCirculars/Pages/default.aspx"
+    ],
+    "round": 60
+  },
+  {
+    "id": "uscg-port-status",
+    "name": "US Coast Guard: the port status (NAVCEN)",
+    "classes": [
+      "infra.supply-chain.disruption"
+    ],
+    "url": "https://www.navcen.uscg.gov/port-status",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page gave 403 to the curl read of 2026-11-29, so the round did not read it."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The ports of the US: the port condition of each port, as a search says.",
+    "origins": [
+      "uscg"
+    ],
+    "path": [
+      "www.navcen.uscg.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The port condition is the right signal for the US. But the page gave 403, and a FEMA copy of the layer gave Service not found.",
+    "evidence": [
+      "https://www.navcen.uscg.gov/port-status"
+    ],
+    "round": 60
+  },
+  {
+    "id": "mpa-singapore-releases",
+    "name": "MPA Singapore: the media releases and the port marine notices (RSS)",
+    "classes": [
+      "infra.supply-chain.disruption"
+    ],
+    "url": "https://www.mpa.gov.sg/feeds/media-releases",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms page gave 404 at the read of 2026-11-29."
+    },
+    "cost": "free",
+    "delay": "The read of 2026-11-29 had its newest item on 2026-11-26.",
+    "history": "no (the feed holds 50 items)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The port of Singapore: the media releases and the port marine notices of the MPA.",
+    "origins": [
+      "mpa-singapore"
+    ],
+    "path": [
+      "www.mpa.gov.sg"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The notices of the read were about local works, not closures. The round did not find the terms.",
+    "evidence": [
+      "https://www.mpa.gov.sg/feeds/media-releases"
+    ],
+    "round": 60
+  },
+  {
+    "id": "aphis-ppq-federal-quarantine",
+    "name": "USDA APHIS PPQ: the federal plant quarantine areas (ArcGIS feature layer)",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.arcgis.com/home/item.html?id=e01d35a530304ceb9f31d65e8748f931",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The item calls the layer an open data layer. Its licence text is a disclaimer: the maps are not legal documents, and the data change. It sets no limit on use. The data are works of the US government. A second item, a read view of the same data, has a licence for government purposes only. The plan reads the open layer, not that view."
+    },
+    "cost": "free",
+    "delay": "Days. At the read of 2026-11-29, the layer changed last on 2026-11-20. The two newest areas had the established date 2026-11-16 and edits on 2026-11-19 and 2026-11-20.",
+    "history": "yes (4971 records at the read of 2026-11-29, each with its established, modified and removed dates and the status active, modified or rescinded)",
+    "rateLimit": "unknown (a query gives 1000 records or fewer)",
+    "calibration": null,
+    "coverage": "The US: the federal plant quarantines of 20 programs, for example the fruit flies, spongy moth, box tree moth, citrus greening and imported fire ant. Each record is a county or a part of a county.",
+    "origins": [
+      "usda-aphis"
+    ],
+    "path": [
+      "services7.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The plant protection program of APHIS gives each federal quarantine area as a polygon with its pest, its status and its dates. The layer is public, with no key.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/e01d35a530304ceb9f31d65e8748f931?f=json",
+      "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1?f=json",
+      "https://services7.arcgis.com/2C1NQ7u6M6SXoa8p/arcgis/rest/services/PPQ_GIS_Federal_Quarantine_Feature_Layer/FeatureServer/1/query?where=1%3D1&outFields=Quarantine_State_Abbr,Quarantine_County,Quarantine_Program,Quarantine_Status,Quarantine_Unit,Quarantine_Name,Quarantine_Established_Date,Quarantine_Modified_Date,Quarantine_Removed_Date,Quarantine_Reg_Doc,Quarantine_Reg_Doc_Link,EditDate&returnGeometry=false&orderByFields=Quarantine_Modified_Date%20DESC&resultRecordCount=1000&f=json",
+      "https://www.arcgis.com/sharing/rest/content/items/03e420ad869e4ef1bbe9eae24a7c7c04?f=json"
+    ],
+    "round": 61
+  },
+  {
+    "id": "cdfa-quarantine-boundaries",
+    "name": "CDFA: the active quarantine boundaries of California (ArcGIS feature layer)",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ca.gov/use/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The item has no licence text. The footer of the CDFA site links to the conditions of use of the State of California. These conditions put the information of the state in the public domain, if a page does not tell otherwise. They give no rule on automated access."
+    },
+    "cost": "free",
+    "delay": "Days. At the read of 2026-11-29, the layer changed last on 2026-10-07. The newest boundary was active on 2026-10-07, two days after its approval.",
+    "history": "yes (819 boundaries at the read of 2026-11-29, each with the status A for active, S for superseded or C for completed)",
+    "rateLimit": "unknown (a query gives 1000 records or fewer)",
+    "calibration": null,
+    "coverage": "California: the quarantine boundaries of the pests with the rating A, for example the fruit flies, light brown apple moth, citrus greening and sweet orange scab.",
+    "origins": [
+      "cdfa"
+    ],
+    "path": [
+      "services2.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The state sets its own quarantines, for example for a fruit fly. The layer gives each boundary with its pest, its status and its dates, with no key.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/18ad33207d004d139fccc155b3db3ac7?f=json",
+      "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0?f=json",
+      "https://services2.arcgis.com/rFh2EpMO892UxQuz/arcgis/rest/services/Quarantine_Boundaries_view_layer_for_public_use/FeatureServer/0/query?where=1%3D1&outFields=PDR_NUMBER,QB_STATUS,PROJECT_NA,ORGANISM,QB_TYPE,ACTIVE_DAT,APPROVED_D,SUPERSD_DA,COMPLETED_,AREA_SQMI&returnGeometry=false&orderByFields=ACTIVE_DAT%20DESC&resultRecordCount=1000&f=json",
+      "https://www.ca.gov/use/"
+    ],
+    "round": 61
+  },
+  {
+    "id": "pa-slf-quarantine-counties",
+    "name": "The spotted lanternfly quarantine of the counties of Pennsylvania (ArcGIS feature layer)",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://services5.arcgis.com/n3KaqXoFYDuIhfyz/arcgis/rest/services/Quarantine_SpottedLanternfly/FeatureServer/0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.arcgis.com/home/item.html?id=e37cba4b4d6d4b1599fa9e1c0ce51913",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The item has no licence text, no description and no access information."
+    },
+    "cost": "free",
+    "delay": "Months. At the read of 2026-11-29, the layer changed last on 2025-03-05.",
+    "history": "no (one status for each county)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Pennsylvania: 67 counties, with 56 of them in the quarantine at the read of 2026-11-29.",
+    "origins": [
+      "unknown"
+    ],
+    "path": [
+      "services5.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A county map of the quarantine of one state. But the item names no agency and has no licence, and the last change was in 2025-03.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/e37cba4b4d6d4b1599fa9e1c0ce51913?f=json",
+      "https://services5.arcgis.com/n3KaqXoFYDuIhfyz/arcgis/rest/services/Quarantine_SpottedLanternfly/FeatureServer/0?f=json"
+    ],
+    "round": 61
+  },
+  {
+    "id": "govuk-plant-health-guidance",
+    "name": "GOV.UK content API: the plant health guidance pages of the Forestry Commission",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://www.gov.uk/api/content/guidance/sweet-chestnut-blight-identification-reporting-and-control",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gov.uk/help/terms-conditions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The content of GOV.UK is under the Open Government Licence v3.0. The atlas already reads other GOV.UK content API pages."
+    },
+    "cost": "free",
+    "delay": "Days. On 2026-11-10 the page of sweet chestnut blight added a new plant health notice and a map of the demarcated area.",
+    "history": "The change history of each page holds each change, with a note.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "England: the tree pests of the Forestry Commission, for example sweet chestnut blight and Ips typographus. Each pest has its own page.",
+    "origins": [
+      "forestry-commission"
+    ],
+    "path": [
+      "www.gov.uk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The pages give the demarcated areas under an open licence. But each pest has its own page, and many change notes are about grants, blogs and maps, not orders.",
+    "evidence": [
+      "https://www.gov.uk/api/content/guidance/sweet-chestnut-blight-identification-reporting-and-control",
+      "https://www.gov.uk/api/content/guidance/eight-toothed-european-spruce-bark-beetle-ips-typographus",
+      "https://www.gov.uk/api/search.json?q=%22demarcated%20area%22&count=25&order=-public_timestamp&fields=title,link,public_timestamp,format,organisations"
+    ],
+    "round": 61
+  },
+  {
+    "id": "ippc-pest-reports",
+    "name": "IPPC: the official pest reports of the countries",
+    "classes": [
+      "env.pest-quarantine"
+    ],
+    "url": "https://www.ippc.int/en/countries/all/pestreport/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ippc.int/en/legal/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The legal page tells users to get legal advice on copyright before a use. It gives no licence for the reports. The robots.txt does not block the path."
+    },
+    "cost": "free",
+    "delay": "Weeks or more. At the read of 2026-11-29, the newest report was of 2026-10-23. The list had 43 reports in the last 12 months.",
+    "history": "yes (1111 reports since 2006 in the list)",
+    "rateLimit": "unknown",
+    "calibration": "None. Each report gives the pest, its hosts and its status under ISPM 8.",
+    "coverage": "The pest reports of the contracting parties of the IPPC under Article VIII.1a of the convention.",
+    "origins": [
+      "ippc"
+    ],
+    "path": [
+      "www.ippc.int"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "A report gives the status of a pest in a country, not a quarantine order or zone. The site has no feed of the reports, and the terms give no licence.",
+    "evidence": [
+      "https://www.ippc.int/en/countries/all/pestreport/",
+      "https://www.ippc.int/en/legal/",
+      "https://www.ippc.int/robots.txt"
+    ],
+    "round": 61
+  },
+  {
+    "id": "caloes-spill-releases",
+    "name": "Cal OES: the spill release dashboard of the State Warning Center (Veoci)",
+    "classes": [
+      "env.spill",
+      "cbrne.hazardous-materials"
+    ],
+    "url": "https://p.veoci.com/SpillReleases",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.caloes.ca.gov/office-of-the-director/policy-administration/legal-affairs/conditions-of-use/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The conditions of use of Cal OES put the information of the site in the public domain, if a page does not tell otherwise. The dashboard is on Veoci, a hosted service. The robots.txt of veoci.com blocks only the path /veoci/."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Unknown. The dashboard loads its data with a script, so the round did not see the newest report.",
+    "history": "The archive of Cal OES has one spreadsheet for each year from 1993 to 2024. Since 2024-12-31, the reports are on the dashboard only.",
+    "rateLimit": "unknown",
+    "coverage": "California: each spill or release that a caller reports to the State Warning Center of Cal OES.",
+    "origins": [
+      "cal-oes"
+    ],
+    "path": [
+      "veoci.com"
+    ],
+    "decision": "later",
+    "reason": "Each spill call of California comes to this dashboard. But a script loads the data from an API with no documentation, so the round found no stable read.",
+    "evidence": [
+      "https://www.caloes.ca.gov/office-of-the-director/operations/response-operations/fire-rescue/hazardous-materials/spill-release-reporting/",
+      "https://p.veoci.com/SpillReleases",
+      "https://veoci.com/v/p/dashboard/7q4z24sxqb",
+      "https://veoci.com/robots.txt",
+      "https://www.caloes.ca.gov/office-of-the-director/policy-administration/legal-affairs/conditions-of-use/"
+    ]
+  },
+  {
+    "id": "wi-dnr-open-spills",
+    "name": "Wisconsin DNR: the open spill incidents (SERTS)",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://apps.dnr.wi.gov/rrbotw/sp-openspillincidents",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://dnr.wisconsin.gov/legal",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The legal notices give disclaimers of the accuracy of the data, but no licence and no rule on automated access. The robots.txt of apps.dnr.wi.gov permits each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Days. The page tells that the list changes when the DNR gets the information, with delays. On 2026-11-29 the first page had an incident of 2026-11-19.",
+    "history": "no (the list has the open incidents only. A closed spill goes to the BRRTS database.)",
+    "rateLimit": "unknown",
+    "coverage": "Wisconsin: the open spills of hazardous substances that the DNR investigates. The list had 301 open incidents on 2026-11-29.",
+    "origins": [
+      "wisconsin-dnr"
+    ],
+    "path": [
+      "apps.dnr.wi.gov"
+    ],
+    "decision": "later",
+    "reason": "A state list of the open spills, with the date, county, substance and cause. But the CSV comes only from a form, the terms give no licence, and each row names a staff member.",
+    "evidence": [
+      "https://apps.dnr.wi.gov/rrbotw/sp-openspillincidents",
+      "https://dnr.wisconsin.gov/legal",
+      "https://apps.dnr.wi.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "nd-deq-incident-reports",
+    "name": "North Dakota DEQ: the environmental incident reports (HazConnect)",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://northdakota.hazconnect.com/ListIncidentPublic.aspx",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not find the terms, because the list gave 403."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "unknown",
+    "history": "The DEQ keeps the older reports in a second database.",
+    "rateLimit": "unknown",
+    "coverage": "North Dakota: the spills that a party reports to the DEQ, with the oilfield incidents.",
+    "origins": [
+      "nd-deq"
+    ],
+    "path": [
+      "northdakota.hazconnect.com"
+    ],
+    "decision": "later",
+    "reason": "The spill program of the DEQ links this public list. But the list gave 403 with a script check, so the round did not read it.",
+    "evidence": [
+      "https://deq.nd.gov/WQ/4_Spill_Investigations/Reports.aspx",
+      "https://northdakota.hazconnect.com/ListIncidentPublic.aspx"
+    ]
+  },
+  {
+    "id": "alaska-dec-spills",
+    "name": "Alaska DEC: the spill data of the Prevention, Preparedness and Response program",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://dec.alaska.gov/spar/ppr/spill-information/spill-data",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not find the terms, because the page gave 403."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "unknown",
+    "history": "The spill database of Alaska starts on 1995-07-01, from the search results of the round.",
+    "rateLimit": "unknown",
+    "coverage": "Alaska: the spills of oil and hazardous substances that the DEC records.",
+    "origins": [
+      "alaska-dec"
+    ],
+    "path": [
+      "dec.alaska.gov"
+    ],
+    "decision": "later",
+    "reason": "The state records each spill of oil and hazardous substances. But the page gave 403 with a script check, so the round did not read it.",
+    "evidence": [
+      "https://dec.alaska.gov/spar/ppr/spill-information/spill-data"
+    ]
+  },
+  {
+    "id": "aer-incidents",
+    "name": "AER: the field surveillance incident list and the incidents of the Compliance Dashboard",
+    "classes": [
+      "env.spill",
+      "infra.gas.pipeline-incident"
+    ],
+    "url": "https://www1.aer.ca/ProductCatalogue/215.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.aer.ca/copyright-and-disclaimer",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The content of the AER site is under the copyright of the AER. A noncommercial copy is permitted. A copy for commercial redistribution needs the written permission of the AER."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Weeks. The incident list comes each month. The Compliance Dashboard moved to a new version on 2026-02-04, and the round did not read it.",
+    "history": "yes (the incidents since 1975)",
+    "rateLimit": "unknown",
+    "coverage": "Alberta: the releases, pipeline hits and complaints at the wells, facilities and pipelines that the AER regulates.",
+    "origins": [
+      "aer"
+    ],
+    "path": [
+      "www1.aer.ca"
+    ],
+    "decision": "later",
+    "reason": "The list gives each release and pipeline hit with its cause, volume and effects. But it comes each month, and a commercial copy needs a permission.",
+    "evidence": [
+      "https://www1.aer.ca/ProductCatalogue/215.html",
+      "https://www1.aer.ca/compliancedashboard/incidents.html",
+      "https://www.aer.ca/copyright-and-disclaimer"
+    ]
+  },
+  {
+    "id": "cdfw-ospr-incident-tracking",
+    "name": "CDFW OSPR: the oil spill incident tracking layer [ds394]",
+    "classes": [
+      "env.spill"
+    ],
+    "url": "https://services2.arcgis.com/Uq9r85Potqm3MfRV/arcgis/rest/services/biosds394_fmu/FeatureServer/0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.ca.gov/dataset/oil-spill-incident-tracking-ds3941",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The catalog of the state gives the dataset under the licence Creative Commons Attribution, with no limit on public use."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 62,
+    "delay": "Years. At the read of 2026-11-29, the layer changed last on 2023-10-24.",
+    "history": "yes (the incidents of the tracking database of the OSPR)",
+    "rateLimit": "unknown (a query gives 2000 records or fewer)",
+    "coverage": "California: the marine and inland oil spills that the field teams of the OSPR record.",
+    "origins": [
+      "cdfw-ospr"
+    ],
+    "path": [
+      "services2.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "decision": "reject",
+    "reason": "The layer has an open licence, but it did not change after 2023-10-24. It is an archive, not a live source.",
+    "evidence": [
+      "https://data.ca.gov/api/3/action/package_search?q=oil%20spill%20incident%20tracking&rows=5",
+      "https://services2.arcgis.com/Uq9r85Potqm3MfRV/arcgis/rest/services/biosds394_fmu/FeatureServer/0?f=json"
+    ]
+  },
+  {
+    "id": "faa-accident-statements",
+    "name": "FAA statements on aircraft accidents and incidents",
+    "classes": [
+      "transport.air.accident"
+    ],
+    "url": "https://www.faa.gov/newsroom/statements/accident_incidents",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.faa.gov/web_policies",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The statements are works of the US government, so they are in the public domain in the United States. The robots.txt of www.faa.gov does not block /newsroom/. The web policies and the disclaimer give no rule on automated reading. The disclaimer is the standard notice of a US government system."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 63,
+    "delay": "The same day: the statement of 2026-11-24 told of a crash at 15:30 local time on that day. The page tells that a preliminary report comes on the next business day.",
+    "history": "The page held 1,199 statements from 2024-04-29 to 2026-11-24 in the read of 2026-11-29: 407 in 2024, 479 in 2025 and 313 in 2026.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the crashes and other events of general aviation, commercial aviation, helicopters, drones and commercial space that the FAA investigates. Of the 1,199 statements, 753 were general aviation and 418 commercial aviation.",
+    "origins": [
+      "faa"
+    ],
+    "path": [
+      "www.faa.gov"
+    ],
+    "decision": "plan",
+    "reason": "The FAA tells on the day of the event that an aircraft crashed, with the type, the place and the local time. The page has a heading for each date, so an adapter reads each statement below its heading.",
+    "evidence": [
+      "https://www.faa.gov/newsroom/statements/accident_incidents",
+      "https://www.faa.gov/robots.txt",
+      "https://www.faa.gov/web_policies",
+      "https://www.faa.gov/web_policies/disclaimer"
+    ]
+  },
+  {
+    "id": "nsia-investigations-rss",
+    "name": "NSIA: the RSS feeds of the news and the investigations",
+    "classes": [
+      "transport.air.accident",
+      "transport.rail.accident"
+    ],
+    "url": "https://nsia.no/rss?lcid=1033&type=0",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms of use on the site, only a privacy statement. The robots.txt of nsia.no permits each path. The site gives a feed for each mode."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 63,
+    "delay": "Days to weeks. The item of 2026-11-23 told of a rail accident of 2026-11-12. The item of 2026-09-08 told of an air accident of 2026-08-18.",
+    "history": "no (each feed has its last 10 items. Each investigation page stays on the site.)",
+    "rateLimit": "unknown",
+    "coverage": "Norway: the accidents and serious incidents of aviation, rail, road, sea and defence that the NSIA investigates. The news feed had 10 items from 2026-09-08 to 2026-11-23.",
+    "origins": [
+      "nsia"
+    ],
+    "path": [
+      "nsia.no"
+    ],
+    "decision": "later",
+    "reason": "The NSIA tells of each new investigation in a feed with no key. But an item comes 11 to 21 days after the event, and the site gives no terms of use.",
+    "evidence": [
+      "https://nsia.no/rss?lcid=1033&type=0",
+      "https://nsia.no/rss?lcid=1033&type=4",
+      "https://nsia.no/Aviation/Current-investigations",
+      "https://nsia.no/Rail/Rail/Investigations/26-719",
+      "https://nsia.no/Aviation/Aviation/Investigations/26-522",
+      "https://nsia.no/robots.txt"
+    ]
+  },
+  {
+    "id": "cdc-outbreaks-us-rss",
+    "name": "CDC Outbreaks - US Based: the RSS feed of the Public Health Media Library",
+    "classes": [
+      "health.outbreak",
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://tools.cdc.gov/api/v2/resources/media/285676.rss",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://tools.cdc.gov/medialibrary/index.aspx#/usageguidelines/info",
+      "automated": "allowed",
+      "redistribution": "unclear",
+      "note": "The handbook of the media library tells users to add the URL of a feed to a feed reader. The robots.txt of tools.cdc.gov does not block /api/. The usage guidelines are on a script page, and their copy on digitalmedia.hhs.gov returned 403. Thus the round did not read them."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "Days: the item of the alfalfa sprout outbreak came on 2026-08-21. The FDA table had its row from 2026-08-19.",
+    "history": "no (the feed held 4 items in the read of 2026-11-29: 2 foodborne outbreaks of 2026, the measles outbreaks of 2025 and COVID-19.)",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the outbreaks that the CDC follows, with the multistate foodborne outbreaks. The raw oyster outbreak of 2026-10-20 had no row in the FDA table.",
+    "origins": [
+      "cdc"
+    ],
+    "path": [
+      "tools.cdc.gov"
+    ],
+    "decision": "plan",
+    "reason": "The CDC tells of each multistate foodborne outbreak in a feed with no key. The title gives the pathogen and the food. It is a second origin next to the FDA table.",
+    "evidence": [
+      "https://tools.cdc.gov/api/v2/resources/media/285676.rss",
+      "https://tools.cdc.gov/api/v2/resources/media/766713.json",
+      "https://tools.cdc.gov/api/v2/resources/media?mediatype=Feed&max=200",
+      "https://tools.cdc.gov/api/docs/info.aspx",
+      "https://tools.cdc.gov/medialibrary/docs/PHMLSystemHandbook.pdf",
+      "https://tools.cdc.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "cdc-pathogen-outbreak-rss",
+    "name": "CDC outbreak update feeds of E. coli, Salmonella and Listeria",
+    "classes": [
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://www2c.cdc.gov/podcasts/createrss.asp?c=280&t=r",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round read only the E. coli feed. The robots.txt of www2c.cdc.gov does not block /podcasts/."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The E. coli feed has no item after 2021-02-02."
+    ],
+    "adapter": null,
+    "round": 64,
+    "delay": "The feed stopped. Its newest item is of 2021-02-02.",
+    "history": "The E. coli feed held 29 items up to 2021-02-02.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the E. coli outbreaks that the CDC investigated up to 2021.",
+    "origins": [
+      "cdc"
+    ],
+    "path": [
+      "www2c.cdc.gov"
+    ],
+    "decision": "reject",
+    "reason": "The E. coli feed stopped in 2021. The content API gives 2018-05-22 as the last change of the records of the Salmonella and Listeria feeds. The US outbreak feed of the CDC replaces them.",
+    "evidence": [
+      "https://www2c.cdc.gov/podcasts/createrss.asp?c=280&t=r",
+      "https://www2c.cdc.gov/robots.txt",
+      "https://tools.cdc.gov/api/v2/resources/media?mediatype=Feed&max=200"
+    ]
+  },
+  {
+    "id": "fda-outbreaks-rss",
+    "name": "FDA Outbreaks RSS Feed",
+    "classes": [
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/fda-outbreaks/rss.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.fda.gov/about-fda/about-website/website-policies",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "Round 50 read the website policies: the content of www.fda.gov is in the public domain. The feed is on the list of the FDA feeds."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "The date of an item is the date of the latest edit of a page, not the date of an outbreak.",
+    "history": "The feed held 20 items from 2025-03-26 to 2026-10-06. 18 items were the pages of outbreaks from 2020 to 2024.",
+    "rateLimit": "In round 50, the robots.txt of www.fda.gov asked for 30 s between two requests.",
+    "coverage": "The pages of the FDA on the outbreaks of the foods that the FDA regulates, and on the CORE network.",
+    "origins": [
+      "fda"
+    ],
+    "path": [
+      "www.fda.gov"
+    ],
+    "decision": "later",
+    "reason": "The feed tells of the edits of the pages of old investigations, not of new outbreaks. The CORE table of fda-core-investigations gives the new outbreaks of the FDA.",
+    "evidence": [
+      "https://www.fda.gov/about-fda/contact-fda/subscribe-podcasts-and-news-feeds",
+      "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/fda-outbreaks/rss.xml"
+    ]
+  },
+  {
+    "id": "ecdc-risk-assessments-rss",
+    "name": "ECDC risk assessments RSS",
+    "classes": [
+      "health.outbreak",
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://www.ecdc.europa.eu/en/taxonomy/term/1295/feed",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ecdc.europa.eu/en/ecdc-intellectual-property-notices",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "Round 50 read the intellectual property notices: the content of ECDC is under CC BY 4.0, also for a commercial use. The robots.txt of www.ecdc.europa.eu does not block the feed paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "Weeks to months. The assessment of 2026-06-25 told of 109 cases from January to May 2026, after the recalls.",
+    "history": "no (the feed holds its last 10 items, from 2026-02-19 to 2026-10-23.)",
+    "rateLimit": "unknown",
+    "coverage": "The EU/EEA: the rapid risk assessments and the rapid outbreak assessments of ECDC. 2 of the 10 items told of multi-country foodborne events.",
+    "origins": [
+      "ecdc"
+    ],
+    "path": [
+      "www.ecdc.europa.eu"
+    ],
+    "decision": "later",
+    "reason": "ECDC tells of each multi-country foodborne outbreak with the food, under CC BY 4.0. But an assessment comes months after the first cases, often after the recalls.",
+    "evidence": [
+      "https://www.ecdc.europa.eu/en/rss-feeds",
+      "https://www.ecdc.europa.eu/en/taxonomy/term/1295/feed",
+      "https://www.ecdc.europa.eu/en/publications-data/rapid-outbreak-assessment-multi-country-outbreak-salmonella-bovismorbificans",
+      "https://www.ecdc.europa.eu/robots.txt"
+    ]
+  },
+  {
+    "id": "rasff-window",
+    "name": "RASFF Window: the public notifications of the Rapid Alert System for Food and Feed",
+    "classes": [
+      "health.outbreak.foodborne",
+      "safety.recall.food"
+    ],
+    "url": "https://webgate.ec.europa.eu/rasff-window/screen/list",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://commission.europa.eu/legal-notice_en",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "Round 47 read the legal notice: the content of the Commission is under CC BY 4.0. In round 64 the legal notice returned 429, and the round did not try again. The robots.txt of webgate.ec.europa.eu returned 404."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The members of the RASFF network: the notifications of risks in food and feed, by the notifying country.",
+    "origins": [
+      "eu-commission"
+    ],
+    "path": [
+      "webgate.ec.europa.eu"
+    ],
+    "decision": "later",
+    "reason": "The page is a script app of 1,391 bytes. Its list comes from a backend with no public documentation, so the round did not call it.",
+    "evidence": [
+      "https://webgate.ec.europa.eu/rasff-window/screen/list",
+      "https://commission.europa.eu/legal-notice_en"
+    ]
+  },
+  {
+    "id": "alerts-in-ua-sitrep",
+    "name": "alerts.in.ua: the live situation report of the air raid warnings of Ukraine (Markdown)",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://api.alerts.in.ua/v3/alerts/active.md",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://alerts.in.ua/llms.txt",
+      "automated": "allowed",
+      "redistribution": "unclear",
+      "note": "The robots.txt of api.alerts.in.ua allows this path for each agent. The llms.txt tells agents that a direct fetch is safe, with no token. The round found no licence of the report."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "Seconds to minutes: the report of the read of 2026-11-30 had the time of the read.",
+    "history": "no (the report gives the current warnings, the warnings that ended recently and the counts of today and the day before.)",
+    "rateLimit": "unknown",
+    "coverage": "Ukraine: the air raid and shelling warnings of each oblast, raion and hromada, with the alert level. The read listed 41 areas in 7 oblasts.",
+    "origins": [
+      "ua"
+    ],
+    "path": [
+      "api.alerts.in.ua"
+    ],
+    "decision": "plan",
+    "reason": "The report gives each current warning of Ukraine with its area, type, level and start, with no token. The robots.txt allows the path.",
+    "evidence": [
+      "https://api.alerts.in.ua/v3/alerts/active.md",
+      "https://alerts.in.ua/llms.txt",
+      "https://api.alerts.in.ua/robots.txt",
+      "https://alerts.in.ua/robots.txt",
+      "https://devs.alerts.in.ua/"
+    ]
+  },
+  {
+    "id": "ukrainealarm-api",
+    "name": "UkraineAlarm API: the API of the app Air Alert of Ukraine",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://api.ukrainealarm.com/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host returned 403 to the root and to robots.txt. Thus the round read no terms."
+    },
+    "cost": "unknown",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Ukraine: the air raid alerts of the regions, from the search results only.",
+    "origins": [
+      "ua"
+    ],
+    "path": [
+      "api.ukrainealarm.com"
+    ],
+    "decision": "later",
+    "reason": "The host returned 403 to each read. A search found a request form for a token. The round did not ask for a token.",
+    "evidence": [
+      "https://api.ukrainealarm.com/",
+      "https://api.ukrainealarm.com/robots.txt"
+    ]
+  },
+  {
+    "id": "tzofar-api",
+    "name": "Tzofar (Tzeva Adom): a private copy of the alerts of the Home Front Command of Israel",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://www.tzevaadom.co.il/en/terms/",
+    "access": "api",
+    "auth": "unknown",
+    "terms": {
+      "url": "https://www.tzevaadom.co.il/en/terms/",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "Section 10 of the terms forbids scraping, monitoring, copying and redistribution of the information of the API without written consent. The robots.txt disallows the /alerts/ paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Israel: the alerts of the Home Front Command, copied by a private service.",
+    "origins": [
+      "israel-home-front-command"
+    ],
+    "path": [
+      "www.tzevaadom.co.il"
+    ],
+    "decision": "reject",
+    "reason": "The terms forbid a bot or a service on the API without written consent. Tzofar tells that it is not an official alert system.",
+    "evidence": [
+      "https://www.tzevaadom.co.il/en/terms/",
+      "https://www.tzevaadom.co.il/robots.txt",
+      "https://www.tzevaadom.co.il/en/systems/"
+    ]
+  },
+  {
+    "id": "sr-vma-api",
+    "name": "Sveriges Radio: the API of the Important Public Announcements (VMA) of Sweden (CAP)",
+    "classes": [
+      "safety.local-emergency",
+      "safety.shelter-in-place"
+    ],
+    "url": "https://vmaapi.sr.se/index.html",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.sverigesradio.se/artikel/api-villkor",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms of the open API of Sveriges Radio permit only links and streams in Sweden, and forbid storage and copies. The VMA API page does not tell whether these terms apply to it."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Sweden: each VMA, with the quarterly tests of the outdoor sirens as status Exercise. The read of 2026-11-30 had no current VMA.",
+    "origins": [
+      "se-vma"
+    ],
+    "path": [
+      "vmaapi.sr.se"
+    ],
+    "decision": "later",
+    "reason": "The round read it for the air raids. Sweden gives a flyglarm by the outdoor sirens, and the API documents name only the VMA. The terms are unclear.",
+    "evidence": [
+      "https://vmaapi.sr.se/swagger/v3.0/swagger.json",
+      "https://vmaapi.sr.se/api/v2/alerts",
+      "https://www.sverigesradio.se/artikel/api-villkor",
+      "https://www.krisinformation.se/varningssystem/vma-flyglarm-och-beredskapslarm/sa-later-de-olika-varningssignalerna/"
+    ]
+  },
+  {
+    "id": "krisinformation-api",
+    "name": "Krisinformation.se API v3: the news and the VMA of the Swedish authorities (JSON)",
+    "classes": [
+      "safety.local-emergency",
+      "safety.shelter-in-place"
+    ],
+    "url": "https://www.krisinformation.se/om-krisinformation.se/oppen-data/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.krisinformation.se/globalassets/om-krisinformation.se/oppen-data/anvandarvillkor-for-krisinformations-api.pdf",
+      "automated": "allowed",
+      "redistribution": "unclear",
+      "note": "The terms give the API for the reuse of the information in applications. The rights of reuse follow from the law. The open data page asks for the name of the source."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "The news of the last 7 days by default, and more with the parameter days.",
+    "rateLimit": "unknown",
+    "coverage": "Sweden: the VMA and the crisis news of the authorities, by county. The read of 2026-11-30 had no current VMA and no news.",
+    "origins": [
+      "se-vma"
+    ],
+    "path": [
+      "api.krisinformation.se"
+    ],
+    "decision": "later",
+    "reason": "The round read it for the air raids. The pages name a flyglarm only as a siren signal, not as an item of the API.",
+    "evidence": [
+      "https://api.krisinformation.se/v3/vmas",
+      "https://api.krisinformation.se/v3/news",
+      "https://www.krisinformation.se/om-krisinformation.se/oppen-data/",
+      "https://www.krisinformation.se/globalassets/om-krisinformation.se/oppen-data/anvandarvillkor-for-krisinformations-api.pdf",
+      "https://www.krisinformation.se/varningssystem/vma-flyglarm-och-beredskapslarm/viktigt-meddelande-till-allmanheten-sa-funkar-det/"
+    ]
+  },
+  {
+    "id": "kr-disaster-text-api",
+    "name": "Ministry of the Interior and Safety of Korea: the open API of the emergency disaster texts",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://www.safetydata.go.kr/disaster-data/view?dataSn=228",
+    "access": "api",
+    "auth": "account",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page tells that the open API needs a membership of the platform and an application. The robots.txt of www.safetydata.go.kr allows each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "South Korea: the emergency disaster texts to phones. In 2023 the city of Seoul sent an air raid alert as such a text.",
+    "origins": [
+      "kr-mois"
+    ],
+    "path": [
+      "www.safetydata.go.kr"
+    ],
+    "decision": "later",
+    "reason": "The API needs an account and an application. A source that needs an account does not close a gap (AL-195), so the round did not apply.",
+    "evidence": [
+      "https://www.safetydata.go.kr/disaster-data/view?dataSn=228",
+      "https://www.safetydata.go.kr/robots.txt",
+      "https://www.globalsecurity.org/space/library/news/2023/space-230531-voa01.htm"
+    ]
+  },
+  {
+    "id": "polisen-events",
+    "name": "Polisen: the event notices of the Swedish Police Authority (API over polisens händelser, JSON)",
+    "classes": [
+      "rescue.search-and-rescue",
+      "security.missing-person"
+    ],
+    "url": "https://polisen.se/api/events",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://polisen.se/om-polisen/om-webbplatsen/oppna-data/regler-for-oppna-data/",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The rules ask for a user agent and HTTPS, at least 10 seconds between calls, and 60 calls each hour at most. They forbid web scraping. The copyright page permits the use of parts of the text, and asks for a contact before a publication. The robots.txt blocks no path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "Hours: the API page tells that the notices come in the hours after the event. Some notices change later.",
+    "history": "The 500 latest notices. The read of 2026-11-30 went back to 2026-11-21.",
+    "rateLimit": "At least 10 seconds between calls, 60 calls each hour and 1440 calls each day.",
+    "coverage": "Sweden: a selection of the call-outs of the police, each with its type and its county or municipality. The read had 44 types, with 1 mountain rescue and 7 missing persons.",
+    "origins": [
+      "se-police"
+    ],
+    "path": [
+      "polisen.se"
+    ],
+    "decision": "plan",
+    "reason": "The police lead the mountain rescues of Sweden, and each notice of the type Fjällräddning is one. The API gives JSON with no key, and the rules permit automated calls with limits.",
+    "evidence": [
+      "https://polisen.se/api/events",
+      "https://polisen.se/om-polisen/om-webbplatsen/oppna-data/api-over-polisens-handelser/",
+      "https://polisen.se/om-polisen/om-webbplatsen/oppna-data/regler-for-oppna-data/",
+      "https://polisen.se/om-polisen/om-webbplatsen/bild-och-text-upphovsratt/",
+      "https://polisen.se/robots.txt",
+      "https://polisen.se/om-polisen/polisens-arbete/fjallraddarna/"
+    ]
+  },
+  {
+    "id": "rnli-launches-api",
+    "name": "RNLI Web API: the latest lifeboat launches of the UK and Ireland (JSON)",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://services.rnli.org/api/launches",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The API page states no terms, and services.rnli.org returned 404 to robots.txt. The GIS Open Data Licence of the RNLI covers only the datasets of its open data site."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "Round 66: the API page tells that a new platform replaces the endpoint. It gives no date and no new URL."
+    ],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "The 50 latest launches at most, with the parameter numberOfShouts.",
+    "rateLimit": "unknown",
+    "coverage": "The UK and Ireland: each launch of a lifeboat of the RNLI, with the station, the time and the lifeboat. A launch has no cause and no point of the casualty.",
+    "origins": [
+      "rnli"
+    ],
+    "path": [
+      "services.rnli.org"
+    ],
+    "decision": "plan",
+    "reason": "Each launch of a lifeboat is a search and rescue call near its station. The API gives JSON with no key. The page announces the end of the endpoint, so the source has a risk.",
+    "evidence": [
+      "https://services.rnli.org/",
+      "https://services.rnli.org/api/launches?numberOfShouts=20",
+      "https://services.rnli.org/robots.txt",
+      "https://data-rnli.opendata.arcgis.com/api/search/v1/collections/all/items?limit=20"
+    ]
+  },
+  {
+    "id": "politiloggen",
+    "name": "Politiloggen: the live log of the incident messages of the Norwegian police",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://www.politiet.no/politiloggen",
+    "access": "page",
+    "auth": "unknown",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.politiet.no disallows the /api/ paths. The round found no terms of the log and no open API."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Norway: the incident messages of the 12 police districts, by theme. The themes include rescue (Redning), sea (Sjø) and missing persons (Savnet).",
+    "origins": [
+      "no-police"
+    ],
+    "path": [
+      "www.politiet.no"
+    ],
+    "decision": "later",
+    "reason": "The page loads the messages by a script, and api.politiet.no refused the connection. A search found no open API, and the robots.txt disallows the /api/ paths.",
+    "evidence": [
+      "https://www.politiet.no/politiloggen",
+      "https://www.politiet.no/robots.txt",
+      "https://politiet.no/globalassets/dokumenter-strategier-og-horinger/pod/presse-og-nyheter/nasjonal-retningslinje-for-publisering-pa-politiloggen.pdf"
+    ]
+  },
+  {
+    "id": "vicemergency-events",
+    "name": "VicEmergency: the incidents and warnings of Victoria (GeoJSON of the public site)",
+    "classes": [
+      "rescue.search-and-rescue",
+      "infra.structure.collapse"
+    ],
+    "url": "https://emergency.vic.gov.au/public/events-geojson.json",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://emergency.vic.gov.au/about-this-site/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The terms permit only limited copies under the Copyright Act. They forbid a copy or a communication to the public without written permission. The robots.txt blocks no path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "no (the file gives the current incidents and warnings.)",
+    "rateLimit": "unknown",
+    "coverage": "Victoria, Australia: the incidents and warnings of the emergency services. The read had 33 items, with 1 rescue of a structure collapse and 1 washaway.",
+    "origins": [
+      "emv-vic"
+    ],
+    "path": [
+      "emergency.vic.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The file names rescues and structure collapses with a point. But the terms forbid a copy to the public without written permission. A support page in a search tells that the feed is not public.",
+    "evidence": [
+      "https://emergency.vic.gov.au/public/events-geojson.json",
+      "https://emergency.vic.gov.au/about-this-site/terms-of-use",
+      "https://emergency.vic.gov.au/robots.txt",
+      "https://support.emergency.vic.gov.au/hc/en-gb/articles/235717508-How-do-I-access-the-VicEmergency-data-feed"
+    ]
+  },
+  {
+    "id": "sa-cfs-incidents",
+    "name": "The emergency services of South Australia: the current incidents of the CFS (JSON)",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://data.eso.sa.gov.au/prod/cfs/criimson/cfs_current_incidents.json",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of data.eso.sa.gov.au disallows each path for each agent but some named bots. The round read no terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "South Australia: the current incidents of the Country Fire Service. The file was not available in the read of 2026-11-30.",
+    "origins": [
+      "sa-emergency-services"
+    ],
+    "path": [
+      "data.eso.sa.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The robots.txt disallows the path for each agent but some named bots. The round did not go around the rule.",
+    "evidence": [
+      "https://data.eso.sa.gov.au/robots.txt"
+    ]
+  },
+  {
+    "id": "uscg-news-releases",
+    "name": "US Coast Guard News: the press releases of the districts",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://www.news.uscg.mil/Press-Releases/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows the tag, category and search paths of the site. The round found no feed link on the list of the releases."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "The list pages go back some years.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the releases of the districts, with the searches and rescues of the Coast Guard as text.",
+    "origins": [
+      "uscg"
+    ],
+    "path": [
+      "www.news.uscg.mil"
+    ],
+    "decision": "later",
+    "reason": "The releases tell of searches and rescues as text, with no type and no point. The robots.txt disallows the tag list of search and rescue.",
+    "evidence": [
+      "https://www.news.uscg.mil/Press-Releases/",
+      "https://www.news.uscg.mil/robots.txt"
+    ]
+  },
+  {
+    "id": "digitraffic-rail-causes",
+    "name": "Digitraffic rail: the cause codes of the train delays of Finland, with the accident category O (Fintraffic)",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://rata.digitraffic.fi/api/v1/trains/2026-11-30",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.digitraffic.fi/en/terms-of-service/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "CC BY 4.0 with the credit of Fintraffic. The rail limit of 30 requests per minute per IP is shared with digitraffic-rail. The robots.txt allows the /api/ paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "Hours or less: the read at 08:12 UTC on 2026-11-30 had an animal collision of a train that passed its station at 05:53 UTC.",
+    "history": "The trains of each departure date. The round read the 4 dates from 2026-11-27 to 2026-11-30.",
+    "rateLimit": "30 requests per minute per IP, shared with digitraffic-rail.",
+    "coverage": "Finland: each train with the cause codes of its delays at each station. The 6475 trains of the read had 6 accident causes: 2 personal injuries and 4 animal collisions.",
+    "origins": [
+      "fintraffic"
+    ],
+    "path": [
+      "rata.digitraffic.fi"
+    ],
+    "decision": "plan",
+    "reason": "The category O of the cause codes is the accidents: personal injury, animal collision, level crossing accident, derailment and collision. The API gives JSON with no key under CC BY 4.0.",
+    "evidence": [
+      "https://rata.digitraffic.fi/api/v1/metadata/cause-category-codes",
+      "https://rata.digitraffic.fi/api/v1/metadata/detailed-cause-category-codes",
+      "https://rata.digitraffic.fi/api/v1/metadata/third-cause-category-codes",
+      "https://rata.digitraffic.fi/api/v1/trains/2026-11-30",
+      "https://www.digitraffic.fi/en/terms-of-service/",
+      "https://rata.digitraffic.fi/robots.txt"
+    ]
+  },
+  {
+    "id": "rijdendetreinen-disruptions",
+    "name": "Rijden de Treinen: the open data of the train disruptions of the Netherlands (a CSV file for each year)",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://www.rijdendetreinen.nl/en/open-data/disruptions",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.rijdendetreinen.nl/en/open-data/disruptions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The dataset has the licence CC BY 4.0, with Rijden de Treinen as the source. The robots.txt of opendata.rijdendetreinen.nl blocks no path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "Months: the page tells that the data comes once each year. The file of 2025 ends on 2025-12-31.",
+    "history": "Since 2011, one CSV file for each year.",
+    "rateLimit": "unknown",
+    "coverage": "The Netherlands: each disruption that NS announced, with its lines, stations, cause, cause group and times. The file of 2025 has 6676 disruptions, with 443 in the group accidents.",
+    "origins": [
+      "ns"
+    ],
+    "path": [
+      "opendata.rijdendetreinen.nl"
+    ],
+    "decision": "later",
+    "reason": "The files give the cause of each disruption, with the group accidents for collisions and derailments. But a file comes once each year, so it is a record after the fact.",
+    "evidence": [
+      "https://www.rijdendetreinen.nl/en/open-data/disruptions",
+      "https://opendata.rijdendetreinen.nl/public/disruptions/disruptions-2025.csv",
+      "https://www.rijdendetreinen.nl/en/statistics/causes",
+      "https://opendata.rijdendetreinen.nl/robots.txt"
+    ]
+  },
+  {
+    "id": "rijdendetreinen-live",
+    "name": "Rijden de Treinen: the page of the current train disruptions of the Netherlands",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://www.rijdendetreinen.nl/en/disruptions",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt allows the page for each agent. The round found no terms of use on the site, only a privacy page."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "Minutes: in the read of 2026-11-30, each of the 8 disruptions had its start time and the time of its last update.",
+    "history": "no (the page gives the current disruptions. The archive is on other pages.)",
+    "rateLimit": "unknown",
+    "coverage": "The Netherlands: the current disruptions of the rail network, each with its lines, cause and expected end. The causes include collisions, derailments and a person hit by a train.",
+    "origins": [
+      "ns"
+    ],
+    "path": [
+      "www.rijdendetreinen.nl"
+    ],
+    "decision": "later",
+    "reason": "The page gives the cause of each current disruption within minutes. But it is a page with no terms of use, and the round found no public API of the disruptions.",
+    "evidence": [
+      "https://www.rijdendetreinen.nl/en/disruptions",
+      "https://www.rijdendetreinen.nl/robots.txt",
+      "https://www.rijdendetreinen.nl/en/statistics/causes"
+    ]
+  },
+  {
+    "id": "odpt-train-information",
+    "name": "ODPT: the train operation information of the Public Transportation Open Data Center of Japan (odpt:TrainInformation)",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://api.odpt.org/api/v4/odpt:TrainInformation",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://www.odpt.org/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The home page tells that a user registers for free on the developer site and obeys its conditions of use. The developer site needs JavaScript, so the round did not read the conditions."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Japan: the operation information of the rail operators that give data to the center. The round read no item.",
+    "origins": [
+      "odpt"
+    ],
+    "path": [
+      "api.odpt.org"
+    ],
+    "decision": "later",
+    "reason": "The API answered \"Require acl:consumerKey.\" to a request with no key. The key needs a registration, and the round did not register.",
+    "evidence": [
+      "https://www.odpt.org/",
+      "https://api.odpt.org/api/v4/odpt:TrainInformation",
+      "https://developer.odpt.org/"
+    ]
+  },
+  {
+    "id": "gdelt-events-curfew",
+    "name": "GDELT 2.0 Event Database: the events with the CAMEO code 1723, impose curfew",
+    "classes": [
+      "security.curfew"
+    ],
+    "url": "https://www.gdeltproject.org/data.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gdeltproject.org/about.html#termsofuse",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms permit unlimited and unrestricted use of each dataset with no fee, and redistribution in any form. Each use or redistribution cites the GDELT Project with a link to its site."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "Most events of the code are not new curfews. In the read, 2 of 15 articles told of a new curfew, and many others told of road closures and crashes. An adapter must confirm each event."
+    ],
+    "adapter": null,
+    "round": 68,
+    "delay": "every 15 minutes",
+    "history": "The files of 15 minutes. The round read the 95 files from 2026-11-29 10:00 UTC to 2026-11-30 09:45 UTC. One more file gave 404.",
+    "rateLimit": "No published limit. The adapter of gdelt-events asks once each 15 minutes.",
+    "coverage": "World: the news events that GDELT codes as 1723, impose curfew. The 95 files had 25 such events in 65005 events, from 15 articles.",
+    "origins": [
+      "news-media"
+    ],
+    "path": [
+      "data.gdeltproject.org"
+    ],
+    "decision": "plan",
+    "reason": "The code 1723 is the curfews, and the event files give it with a place and no key. But the code is noisy, so an adapter must confirm each event with a second source.",
+    "evidence": [
+      "https://data.gdeltproject.org/documentation/CAMEO.Manual.1.1b3.pdf",
+      "https://www.gdeltproject.org/data.html",
+      "https://www.gdeltproject.org/about.html#termsofuse",
+      "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "https://data.gdeltproject.org/gdeltv2/20261130071500.export.CSV.zip",
+      "https://www.gdeltproject.org/robots.txt"
+    ]
+  },
+  {
+    "id": "us-embassy-alerts",
+    "name": "The security alerts of the US embassies and consulates (the sites of usembassy.gov)",
+    "classes": [
+      "security.curfew"
+    ],
+    "url": "https://www.usembassy.gov/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.usembassy.gov and of three embassy hosts gave 403 with a page titled Technical Difficulties. Section 105 of title 17 of the US Code gives no copyright to a work of the US government."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 68,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "World: the security alerts of the US embassies. These alerts tell of curfews, demonstrations and other local events. The round read no alert.",
+    "origins": [
+      "us-state-department"
+    ],
+    "path": [
+      "www.usembassy.gov"
+    ],
+    "decision": "later",
+    "reason": "Each request of the round got 403, also each robots.txt. The round did not go around the block.",
+    "evidence": [
+      "https://www.usembassy.gov/robots.txt",
+      "https://ht.usembassy.gov/robots.txt",
+      "https://ng.usembassy.gov/robots.txt",
+      "https://ke.usembassy.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "smartraveller-destinations",
+    "name": "Smartraveller: the travel advice of Australia for each destination (destinations-export JSON, DFAT)",
+    "classes": [
+      "security.travel-advisory"
+    ],
+    "url": "https://www.smartraveller.gov.au/destinations-export",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.smartraveller.gov.au/copyright",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The copyright page gives all material under the latest Creative Commons Attribution licence, except the arms, the logos and the trademarks. The resources page has a section RSS feeds and APIs. The robots.txt does not block the export."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 68,
+    "delay": "Days: in the read of 2026-11-30, 21 of 180 destinations had a change in the last 7 days.",
+    "history": "no (the export gives the current advice of each destination)",
+    "rateLimit": "unknown",
+    "coverage": "World: 180 destinations, each with its advice level, its latest update and the time of its change. Round 68: the latest update of 4 destinations names curfews, but only as standing advice.",
+    "origins": [
+      "dfat-australia"
+    ],
+    "path": [
+      "www.smartraveller.gov.au"
+    ],
+    "decision": "plan",
+    "reason": "One JSON file with no key gives the advice level and the latest update of Australia for each destination, under CC BY. Its text names curfews only as standing advice, so it does not get the curfews.",
+    "evidence": [
+      "https://www.smartraveller.gov.au/destinations-export",
+      "https://www.smartraveller.gov.au/copyright",
+      "https://www.smartraveller.gov.au/our-role/resources",
+      "https://www.smartraveller.gov.au/robots.txt"
+    ]
+  },
+  {
+    "id": "dgpa-closures-kmz",
+    "name": "DGPA of Taiwan: the closures of work and classes for natural disasters (KMZ file on the NCDR host)",
+    "classes": [
+      "civic.school-closure",
+      "civic.government-operating-status"
+    ],
+    "url": "https://alerts.ncdr.nat.gov.tw/DownLoadNewAssistData.ashx/81",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.gov.tw/license",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset 20457 of data.gov.tw is under the Open Government Data License, version 1.0. It permits each use with attribution, and it is compatible with CC BY 4.0. The licence tells nothing of automated reading. The robots.txt address of the host sends a redirect to a page, so the host gives no robots rules."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "unknown: the read at 11:38 UTC on 2026-11-30 gave a file with the update time 2026-10-25 19:17:37 local time. The last closures of Taipei were on 2026-10-23 and 2026-10-24.",
+    "history": "no (the file gives the current state of each city and county)",
+    "rateLimit": "unknown",
+    "coverage": "Taiwan: the 22 cities and counties, each with its state of work and classes and the time of the update. In the read, each of the 22 had the text no announcement yet.",
+    "origins": [
+      "dgpa"
+    ],
+    "path": [
+      "alerts.ncdr.nat.gov.tw"
+    ],
+    "decision": "plan",
+    "reason": "One KMZ file with no key gives the closures of work and classes of each city and county of Taiwan. The closures apply to the government offices and the schools, so the file also gives the government operating status. The RSS feed of the same dataset needs a member login, but the KMZ file does not.",
+    "evidence": [
+      "https://data.gov.tw/api/v2/rest/dataset/20457",
+      "https://alerts.ncdr.nat.gov.tw/DownLoadNewAssistData.ashx/81",
+      "https://data.gov.tw/license",
+      "https://alerts.ncdr.nat.gov.tw/robots.txt",
+      "https://data.taipei/api/dataset/83b013c2-35f3-4470-98d7-03dd68a372cb/resource/7a0b00b7-988e-4a45-9f4b-c1f910fea57c/download"
+    ]
+  },
+  {
+    "id": "taipei-closure-history",
+    "name": "Taipei City: the history of the closures of work and classes for natural disasters (CSV)",
+    "classes": [
+      "civic.school-closure",
+      "civic.government-operating-status"
+    ],
+    "url": "https://data.taipei/api/dataset/83b013c2-35f3-4470-98d7-03dd68a372cb/resource/7a0b00b7-988e-4a45-9f4b-c1f910fea57c/download",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.gov.tw/license",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The open data platform of Taiwan lists the dataset 132177 under the Open Government Data License, version 1.0. The robots.txt of data.taipei has no rules."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "Weeks: the dataset changed on 2026-11-24, and its last rows are the closures of 2026-10-23 and 2026-10-24.",
+    "history": "Since 1998: 128 rows, one for each announcement of each day.",
+    "rateLimit": "unknown",
+    "coverage": "Taipei: each announcement of a closure of work and classes for a typhoon or an earthquake, with its date and its text.",
+    "origins": [
+      "taipei-city-government"
+    ],
+    "path": [
+      "data.taipei"
+    ],
+    "decision": "later",
+    "reason": "The file comes weeks after each closure, so it is not a live path. It can check the KMZ file of dgpa-closures-kmz after each typhoon.",
+    "evidence": [
+      "https://data.gov.tw/api/v2/rest/dataset/132177",
+      "https://data.taipei/api/dataset/83b013c2-35f3-4470-98d7-03dd68a372cb/resource/7a0b00b7-988e-4a45-9f4b-c1f910fea57c/download",
+      "https://data.taipei/robots.txt"
+    ]
+  },
+  {
+    "id": "east-sussex-school-closures",
+    "name": "East Sussex County Council: the school closures (API)",
+    "classes": [
+      "civic.school-closure"
+    ],
+    "url": "https://new.eastsussex.gov.uk/api/schools/GetSchoolClosures",
+    "access": "api",
+    "auth": "unknown",
+    "terms": {
+      "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The listing on data.gov.uk names the UK Open Government Licence, with the date 2022-03-08. The round did not read the robots.txt of the host, because the TLS check failed."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "East Sussex in England: the closures of its schools, according to the listing on data.gov.uk.",
+    "origins": [
+      "east-sussex-county-council"
+    ],
+    "path": [
+      "new.eastsussex.gov.uk"
+    ],
+    "decision": "later",
+    "reason": "The TLS check of new.eastsussex.gov.uk and of www.eastsussex.gov.uk failed with the error UNABLE_TO_VERIFY_LEAF_SIGNATURE. The round did not go around the error.",
+    "evidence": [
+      "https://www.data.gov.uk/dataset/5ea5ab68-e562-4450-8929-3e82a140287c/east-sussex-county-council-school-closures",
+      "https://new.eastsussex.gov.uk/robots.txt",
+      "https://www.eastsussex.gov.uk/robots.txt"
+    ]
+  },
+  {
+    "id": "bradford-school-closures",
+    "name": "Bradford Council: the emergency school closures (page)",
+    "classes": [
+      "civic.school-closure"
+    ],
+    "url": "https://www.bradford.gov.uk/education-and-skills/school-holidays-and-term-dates/school-closures/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms page. The robots.txt of www.bradford.gov.uk blocks only the paths of the site software."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "unknown",
+    "history": "no (the page gives the current closures)",
+    "rateLimit": "unknown",
+    "coverage": "Bradford in England: the count and the list of the emergency closures of its schools. The read found 0 closures.",
+    "origins": [
+      "bradford-council"
+    ],
+    "path": [
+      "www.bradford.gov.uk"
+    ],
+    "decision": "later",
+    "reason": "The page gives the emergency closures and an email sign-up, but the round found no feed. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.bradford.gov.uk/education-and-skills/school-holidays-and-term-dates/school-closures/",
+      "https://www.bradford.gov.uk/robots.txt",
+      "https://bso.bradford.gov.uk/council/schools/schoolclosures.aspx"
+    ]
+  },
+  {
+    "id": "ais-fi-bulletins",
+    "name": "Fintraffic ANS (AIS Finland): the pre-flight information bulletins of the Helsinki FIR and of the nearby FIRs (HTML pages)",
+    "classes": [
+      "transport.air.notam",
+      "infra.gnss.interference"
+    ],
+    "url": "https://www.ais.fi/bulletins/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ais.fi/en/about-website",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The about page permits the further refining and research of the published aeronautical data with no fee and no agreement. The resale of the products as such needs an agreement. The page names no rule on automated reading, and the robots.txt of www.ais.fi permits each path. Thus the round takes the reuse permission as a limited consent. The CC BY 4.0 licence of the open data of Fintraffic names the traffic services, not the AIS products."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 70,
+    "delay": "Half an hour: the bulletins of the Helsinki FIR update each half hour, and the other bulletins each hour. The read at 13:26 UTC on 2026-11-30 gave files of 13:01 UTC.",
+    "history": "no (each bulletin gives the NOTAM that are valid from its time for 7 days)",
+    "rateLimit": "unknown",
+    "coverage": "Finland: the IFR and VFR bulletins of the Helsinki FIR, with 144 NOTAM in the IFR bulletin of the read. The index also lists bulletins of the FIRs of Sweden, Norway, Tallinn, Riga and Vilnius. Round 71: the bulletins of 17:01 UTC on 2026-11-30 had GNSS NOTAM for the Helsinki, Tallinn, Riga, Vilnius and Sweden FIRs.",
+    "origins": [
+      "fintraffic-ans"
+    ],
+    "path": [
+      "www.ais.fi"
+    ],
+    "decision": "plan",
+    "reason": "Fintraffic ANS gives the EAD bulletins of the Helsinki FIR as HTML pages with no key. Each NOTAM has its id, its lower and upper limits and its times. The terms permit further refining with no agreement. Round 71: the bulletins also give the GNSS NOTAM of the Baltic FIRs, so the source also gives the class of GNSS interference.",
+    "evidence": [
+      "https://www.ais.fi/en/pre-flight-information-bulletins",
+      "https://www.ais.fi/bulletins/",
+      "https://www.ais.fi/bulletins/efinen.htm",
+      "https://www.ais.fi/bulletins/wrng.htm",
+      "https://www.ais.fi/bulletins/esaavfr.htm",
+      "https://www.ais.fi/en/about-website",
+      "https://www.ais.fi/robots.txt",
+      "https://www.fintraffic.fi/en/fintraffic/terms-use",
+      "https://www.ais.fi/bulletins/eettvfr.htm",
+      "https://www.ais.fi/bulletins/evrrvfr.htm",
+      "https://www.ais.fi/bulletins/eyvlvfr.htm",
+      "https://www.ais.fi/bulletins/enorvfr.htm"
+    ]
+  },
+  {
+    "id": "nats-pib-xml",
+    "name": "NATS: the contingency pre-flight information bulletin of the United Kingdom (XML file)",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://pibs.nats.co.uk/operational/pibs/PIB.xml",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nats.aero/home/terms-and-conditions/",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "The terms give a limited licence for non-commercial use only. The licence excludes the download of the contents and the use of robots, spiders, crawlers or similar tools. pibs.nats.co.uk has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The page tells that the file has no declared schema and that its format can change with little notice."
+    ],
+    "adapter": null,
+    "round": 70,
+    "delay": "One hour: the contingency bulletins update each hour. The read at 13:21 UTC on 2026-11-30 gave a file of 13:01 UTC.",
+    "history": "no (the file gives the NOTAM that are valid at its time and in the next 7 days)",
+    "rateLimit": "unknown",
+    "coverage": "The United Kingdom: the FIRs EGTT and EGPX and the oceanic FIR EGGX. The read had 1381 NOTAM and 180 aerodromes.",
+    "origins": [
+      "nats"
+    ],
+    "path": [
+      "pibs.nats.co.uk"
+    ],
+    "decision": "reject",
+    "reason": "The XML file gives each NOTAM of the United Kingdom with no key. But the terms of NATS permit only non-commercial use, and they forbid robots and the download of the contents.",
+    "evidence": [
+      "https://www.nats.aero/do-it-online/pre-flight-information-bulletins/",
+      "https://pibs.nats.co.uk/operational/pibs/PIB.xml",
+      "https://www.nats.aero/home/terms-and-conditions/",
+      "https://pibs.nats.co.uk/robots.txt",
+      "https://drones.napier.ac.uk/docs/api/nats-notam-api/"
+    ]
+  },
+  {
+    "id": "enaire-notam-geospatial",
+    "name": "ENAIRE: the NOTAM geospatial service of Spain (ArcGIS REST)",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://servais.enaire.es/insigniads/rest/services/DINAMIC/Aero_SRV_NOTAM_data_v3/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.enaire.es/Legal-notice",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "Section 11.1 of the legal notice permits the reuse of the public AIS data with attribution, also through REST services. But it excludes the content of the Ícaro XXI system. The registry page of the service gave 403."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The legal notice excludes the content of the Ícaro XXI system, and the update table of the service names the service nomtamsIcaro."
+    ],
+    "adapter": null,
+    "round": 70,
+    "delay": "Minutes: at 13:22 UTC on 2026-11-30, the update table gave a last update at 13:20:51 UTC and the next one at 13:22:51 UTC.",
+    "history": "no (the layers give the current NOTAM)",
+    "rateLimit": "unknown",
+    "coverage": "Spain: 930 NOTAM areas, 492 NOTAM points and 747 NOTAM areas for drones in the read. Each has its id, its items A to G, its Q code and its FIR.",
+    "origins": [
+      "enaire"
+    ],
+    "path": [
+      "servais.enaire.es"
+    ],
+    "decision": "later",
+    "reason": "The REST service gives each NOTAM of Spain as map features with no key, and it updates each 2 minutes. But the legal notice excludes the NOTAM system, and the registry names a prior authorization.",
+    "evidence": [
+      "https://servais.enaire.es/insigniads/rest/services?f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC?f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC/Aero_SRV_NOTAM_data_v3/FeatureServer?f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC/Aero_SRV_NOTAM_data_v3/FeatureServer/2/query?where=1%3D1&outFields=*&f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC/UAS_NOTAM_SRV_DATA_V1/FeatureServer?f=json",
+      "https://www.enaire.es/Legal-notice",
+      "https://servais.enaire.es/robots.txt",
+      "https://eur-registry.swim.aero/services/enaire-notam-geospatial-service-010000/service-access-and-use-conditions-276031"
+    ]
+  },
+  {
+    "id": "faa-notam-search",
+    "name": "FAA NOTAM Search (notams.aim.faa.gov)",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://notams.aim.faa.gov/notamSearch/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The FAA is an agency of the US government, so its works are in the public domain in the United States. The app shows a disclaimer that each user must accept. A search result quotes an older FAA page: the site is not for server connections or screen scraping."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The app asks each user to accept a disclaimer before a search."
+    ],
+    "adapter": null,
+    "round": 70,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The United States.",
+    "origins": [
+      "faa"
+    ],
+    "path": [
+      "notams.aim.faa.gov"
+    ],
+    "decision": "later",
+    "reason": "The site gives the NOTAM of the United States through a JavaScript app with a disclaimer step. The page notamWFS also needs an agreement, according to search results. faa-notam-api is the documented path, and it needs an account.",
+    "evidence": [
+      "https://notams.aim.faa.gov/notamSearch/",
+      "https://notams.aim.faa.gov/notamWFS/",
+      "https://notams.aim.faa.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "nasa-dip-notam",
+    "name": "NASA Digital Information Platform: the NOTAM service",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://dip.amesaero.nasa.gov/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The catalog page is a JavaScript app, and the round found no terms in it. According to search results, each service needs its own API key."
+    },
+    "cost": "unknown",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 70,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The United States, according to search results.",
+    "origins": [
+      "faa"
+    ],
+    "path": [
+      "dip.amesaero.nasa.gov"
+    ],
+    "decision": "later",
+    "reason": "According to search results, the platform gives the NOTAM of the FAA SWIM feed again, with one API key for each service. The round did not ask for a key.",
+    "evidence": [
+      "https://dip.amesaero.nasa.gov/",
+      "https://dip.amesaero.nasa.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "sjofartsverket-navvarn",
+    "name": "Sjöfartsverket: the Swedish navigational warnings and the NAVTEX warnings in force (HTML pages)",
+    "classes": [
+      "transport.sea.navigational-warning",
+      "infra.gnss.interference"
+    ],
+    "url": "https://navvarn.sjofartsverket.se/en/Navigationsvarningar/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms for the warnings. navvarn.sjofartsverket.se has no robots.txt, and the robots.txt of www.sjofartsverket.se permits each path. A search result gives a chart licence that needs a permit for spread."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 71,
+    "delay": "unknown (each warning has its time of issue)",
+    "history": "no (the pages give the warnings in force)",
+    "rateLimit": "unknown",
+    "coverage": "Swedish waters and the Baltic Sea sub-area. On 2026-11-30 the pages had BALTIC SEA NAV WARN 030/26 about GNSS, AIS, radar and DGPS interference in most of the Baltic Sea.",
+    "origins": [
+      "sjofartsverket"
+    ],
+    "path": [
+      "navvarn.sjofartsverket.se"
+    ],
+    "decision": "later",
+    "reason": "The pages give each warning in force with its area and its time, with no key. But they have no feed, and the round found no terms for automated reading.",
+    "evidence": [
+      "https://navvarn.sjofartsverket.se/en/Navigationsvarningar/",
+      "https://navvarn.sjofartsverket.se/en/Navigationsvarningar/Navtex",
+      "https://navvarn.sjofartsverket.se/en/Index",
+      "https://navvarn.sjofartsverket.se/robots.txt",
+      "https://www.sjofartsverket.se/robots.txt"
+    ]
+  },
+  {
+    "id": "digitraffic-nautical-warnings",
+    "name": "Fintraffic Digitraffic: the nautical warnings of the marine API (JSON)",
+    "classes": [
+      "transport.sea.navigational-warning",
+      "infra.gnss.interference"
+    ],
+    "url": "https://meri.digitraffic.fi/api/nautical-warning/v1/warnings/active",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.digitraffic.fi/en/terms-of-service/",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The open data of Fintraffic has the licence CC BY 4.0. The instructions limit a client with no Digitraffic-User header to 60 requests each minute for each IP address."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 71,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "60 requests each minute for each IP address, with no Digitraffic-User header",
+    "coverage": "Finland: the nautical warnings of Finnish waters, according to search results. The round got no data.",
+    "origins": [
+      "fintraffic"
+    ],
+    "path": [
+      "meri.digitraffic.fi"
+    ],
+    "decision": "reject",
+    "reason": "The path of the active nautical warnings gave 404. The marine page of Digitraffic and the OpenAPI document of meri.digitraffic.fi list no path of nautical warnings.",
+    "evidence": [
+      "https://meri.digitraffic.fi/robots.txt",
+      "https://meri.digitraffic.fi/api/nautical-warning/v1/warnings/active",
+      "https://meri.digitraffic.fi/swagger/",
+      "https://meri.digitraffic.fi/swagger/openapi.json",
+      "https://www.digitraffic.fi/en/marine-traffic/",
+      "https://www.digitraffic.fi/en/support/instructions/",
+      "https://www.digitraffic.fi/en/terms-of-service/"
+    ]
+  },
+  {
+    "id": "traficom-gnss-statistics",
+    "name": "Traficom: the statistics of the satellite navigation interference in Finland (HTML page with charts)",
+    "classes": [
+      "infra.gnss.interference"
+    ],
+    "url": "https://tieto.traficom.fi/en/statistics/satellite-navigation-service-interferences-finland",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not find a terms page for the statistics. The robots.txt of tieto.traficom.fi permits each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 71,
+    "delay": "One month or more: the chart gives a count for each month. The page had an update on 2026-11-12.",
+    "history": "yes (the chart gives the months of 2024, 2025 and 2026)",
+    "rateLimit": "unknown",
+    "coverage": "Finland: the count of the GNSS incident reports of waterway transport for each month.",
+    "origins": [
+      "traficom"
+    ],
+    "path": [
+      "tieto.traficom.fi"
+    ],
+    "decision": "reject",
+    "reason": "The page gives counts for each month in a chart, not a notice of each event. Thus it gives no live event of the class.",
+    "evidence": [
+      "https://tieto.traficom.fi/robots.txt",
+      "https://tieto.traficom.fi/en/statistics/satellite-navigation-service-interferences-finland"
     ]
   }
 ]

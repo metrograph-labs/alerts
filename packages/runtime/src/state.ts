@@ -28,6 +28,7 @@ import {
   startHealth,
   type Acknowledgment,
   type ChannelId,
+  type CheckInRecord,
   type ClockStep,
   type FetchGap,
   type LogRecovery,
@@ -54,7 +55,7 @@ import {
   type Tombstone,
 } from "@mark1russell7/alerts";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import type { ImportEvent, RefusalKind, RetiredEvent, RuntimeEvent, SharedEvent } from "./events.ts";
+import type { CheckInEvent, ImportEvent, RefusalKind, RetiredEvent, RuntimeEvent, SharedEvent } from "./events.ts";
 import { retention, retiredEvent, RETIRE_EVERY, type RetentionOptions } from "./retention.ts";
 
 /** What the fold reads from the configuration: the descriptors of the sources, the options of the health and the retention. */
@@ -172,6 +173,18 @@ export interface RuntimeState {
    * later step of the wall clock moves their times. A state with no gap has no list. Thus a snapshot of the old fold holds.
    */
   readonly gaps?: readonly FetchGap[];
+  /**
+   * The check-ins of this copy, by the id of the check-in (AL-68). Each record has the first start and the last `CHECK_IN_TAPS`
+   * taps, in the order of the log. A later step of the wall clock moves their times. A state with no check-in has no record. Thus a
+   * snapshot of the old fold holds.
+   */
+  readonly checkIns?: Readonly<Record<string, CheckInTrack>>;
+  /**
+   * The check-ins of the other copies, by the id of the check-in (AL-68-runtime-2): the imports of their events `checkin`.
+   * Each record has the first start and the last `CHECK_IN_TAPS` taps of the imports. The instants come from the clocks of
+   * the other copies, thus a step of the clock of this copy does not move them. A state with no import of a check-in has no record.
+   */
+  readonly importedCheckIns?: Readonly<Record<string, CheckInTrack>>;
   /** The last start of each drill of this copy, by the id of the drill (AL-43). A later step of the wall clock moves them. */
   readonly drills: Readonly<Record<string, Instant>>;
   /**
@@ -185,6 +198,17 @@ export interface RuntimeState {
    */
   readonly retiredAt?: Instant;
 }
+
+/** The facts of one check-in of this copy (AL-68). */
+export interface CheckInTrack {
+  /** The first start of the check-in in this copy. It is the start of the first cycle. */
+  readonly since: Instant;
+  /** The last taps of the person, in the order of the log. */
+  readonly taps: readonly CheckInRecord[];
+}
+
+/** The count of the taps of each check-in that the fold keeps. The plan reads only the last usual tap and the recent duress taps. */
+export const CHECK_IN_TAPS = 16;
 
 /** The mode of one source (`ModeEvent`). */
 export interface SourceModeTrack {
@@ -666,6 +690,11 @@ function foldRest(state: RuntimeState, event: RuntimeEvent, context: FoldContext
       const blocks = [...state.blocks.filter((block) => event.time - block.at < LOOP_BLOCK_WINDOW), { at: event.time, size: event.size, ...blockCause(event) }];
       return { ...base, blocks };
     }
+    case "checkin": {
+      const track = state.checkIns?.[event.checkIn];
+      const next = withCheckIn(track, event);
+      return next === track ? base : { ...base, checkIns: { ...state.checkIns, [event.checkIn]: next } };
+    }
     case "dark": {
       // Only the gaps that end in the window before this gap stay. Thus the list stays short, and a rebuild gives the same list.
       const gaps = [...(state.gaps ?? []).filter((gap) => event.time - (gap.at + gap.size) < DARK_WINDOW), { at: event.from, size: event.time - event.from }];
@@ -697,9 +726,9 @@ function foldRest(state: RuntimeState, event: RuntimeEvent, context: FoldContext
 }
 
 /**
- * The change of an import other than the merge. It changes only the shared state: the cancels, the ends of the
- * escalations and the refusals of a delivered key. The time of the state stays, because the instants of the import come
- * from the clock of another copy.
+ * The change of an import other than the merge. It changes only the shared state. That state is the cancels, the ends of the
+ * escalations, the refusals of a delivered key and the check-ins of the other copies. The time of the state stays, because
+ * the instants of the import come from the clock of another copy.
  */
 function foldImport(state: RuntimeState, { event }: ImportEvent): RuntimeState {
   switch (event.type) {
@@ -708,6 +737,12 @@ function foldImport(state: RuntimeState, { event }: ImportEvent): RuntimeState {
     case "cancelled":
       // The instants of the import come from another clock. Thus the time of entry is the own time of the state.
       return hasCancel(state, event.delivery) ? state : { ...state, ...withCancel(state, event.delivery, state.time) };
+    case "checkin": {
+      // The record of the other copies. The instants come from another clock, thus they stay apart from the own record.
+      const track = state.importedCheckIns?.[event.checkIn];
+      const next = withCheckIn(track, event);
+      return next === track ? state : { ...state, importedCheckIns: { ...state.importedCheckIns, [event.checkIn]: next } };
+    }
     case "escalation-end": {
       if (isRetired(state.own.merge.retired, event.end.incident)) return state;
       const imported = { ...state.imported, escalationEnds: [...state.imported.escalationEnds, event.end] };
@@ -716,6 +751,14 @@ function foldImport(state: RuntimeState, { event }: ImportEvent): RuntimeState {
     default:
       return state;
   }
+}
+
+// The record of a check-in after one of its events. The first start stays, and the record keeps the last `CHECK_IN_TAPS` taps.
+// A start after the first start gives the same record.
+function withCheckIn(track: CheckInTrack | undefined, event: CheckInEvent): CheckInTrack {
+  if (event.kind === "start") return track !== undefined && track.since <= event.time ? track : { since: event.time, taps: track?.taps ?? [] };
+  const tap: CheckInRecord = { checkIn: event.checkIn, at: event.time, via: event.via ?? "ui", ...(event.duress === true ? { duress: true as const } : {}) };
+  return { since: track?.since ?? event.time, taps: [...(track?.taps ?? []), tap].slice(-CHECK_IN_TAPS) };
 }
 
 /**
@@ -844,6 +887,9 @@ export function shiftState(state: RuntimeState, size: Duration): RuntimeState {
     recoveries: state.recoveries.map((recovery) => ({ ...recovery, at: recovery.at + size })),
     blocks: state.blocks.map((block) => ({ ...block, at: block.at + size })),
     ...(state.gaps === undefined ? {} : { gaps: state.gaps.map((gap) => ({ ...gap, at: gap.at + size })) }),
+    ...(state.checkIns === undefined
+      ? {}
+      : { checkIns: Object.fromEntries(Object.entries(state.checkIns).map(([id, track]) => [id, { since: track.since + size, taps: track.taps.map((tap) => ({ ...tap, at: tap.at + size })) }])) }),
     drills: Object.fromEntries(Object.entries(state.drills).map(([drill, at]) => [drill, at + size])),
     modes: Object.fromEntries(
       Object.entries(state.modes).map(([source, track]) => [

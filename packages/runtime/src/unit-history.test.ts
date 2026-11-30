@@ -132,6 +132,33 @@ describe("the history of the signal units (AL-24)", () => {
     expect(unitHistory(store).histories(T0 + 4 * HOUR)).toEqual(history.histories(T0 + 4 * HOUR));
   });
 
+  it("keeps the history after the write of the bucket of the pass and after a delete of no held hour (AL-222)", () => {
+    const store = openStore();
+    const history = unitHistory(store);
+    for (let hour = 0; hour < 3; hour += 1) history.record(T0 + hour * HOUR, units(hour === 1));
+    const bound = T0 + 3 * HOUR;
+    const first = history.histories(bound);
+    const pairs = history.pairs(bound);
+    // The pass of the bucket of the bound writes that bucket. The history before the bound stays the same.
+    history.record(bound, units(true));
+    history.record(bound + 10_000, units(false));
+    expect(history.histories(bound)).toBe(first);
+    expect(history.pairs(bound)).toBe(pairs);
+    // A delete of no bucket of the history keeps it. A delete of a held bucket reads the store again.
+    store.prune(T0);
+    history.pruned(T0);
+    expect(history.histories(bound)).toBe(first);
+    store.prune(T0 + HOUR);
+    history.pruned(T0 + HOUR);
+    const after = history.histories(bound);
+    expect(after).not.toBe(first);
+    expect(after.find((item) => item.unit === RAIL)).toEqual({ unit: RAIL, reads: 2, signals: 1 });
+    // A write of a bucket before the bound reads the store again.
+    history.record(T0, units(true));
+    expect(history.histories(bound)).not.toBe(after);
+    expect(history.histories(bound)).toEqual(unitHistory(store).histories(bound));
+  });
+
   it("puts each time of one hour in one bucket", () => {
     expect(bucketOf(T0 + HOUR - 1)).toBe(T0);
     expect(() => unitHistory(openStore(), 0)).toThrow(RangeError);

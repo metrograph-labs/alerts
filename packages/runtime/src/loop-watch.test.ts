@@ -119,6 +119,24 @@ describe("the watch of the event loop (AL-88)", () => {
     expect(blockEvent(block, "run-1")).toEqual({ id: `loop:run-1:${String(T0)}:12345`, at: new Date(T0).toISOString(), type: "loop", time: T0, size: 12_345 });
     expect(blockLine(block)).toBe("The event loop of the runtime was blocked for 12 s from 2026-04-01T18:00:00.000Z.");
     expect(blockLine({ at: T0, size: 1_450 })).toBe("The event loop of the runtime was blocked for 1.5 s from 2026-04-01T18:00:00.000Z.");
+    expect(blockLine(block, [{ phase: "pass: observe step", ms: 12_345 }])).toBe(
+      'The event loop of the runtime was blocked for 12 s from 2026-04-01T18:00:00.000Z. The phase of the block was "pass: observe step" for 12 s.',
+    );
+    // The line names at most 3 other phases of 100 ms or more.
+    const phases = [
+      { phase: "pass: view of the state", ms: 6_100 },
+      { phase: "run after the good start", ms: 3_000 },
+      { phase: "pass: observe step", ms: 2_000 },
+      { phase: "pass: delivery step", ms: 1_000 },
+      { phase: "exchange: take of a page", ms: 900 },
+      { phase: "pass: fetch and fold of a source", ms: 50 },
+    ];
+    expect(blockLine(block, [], { reads: 0, lost: 2 })).toBe(
+      "The event loop of the runtime was blocked for 12 s from 2026-04-01T18:00:00.000Z. The worker of the watch did 0 reads in the block, and it lost 2 lines.",
+    );
+    expect(blockLine(block, phases)).toBe(
+      'The event loop of the runtime was blocked for 12 s from 2026-04-01T18:00:00.000Z. The phase of the block was "pass: view of the state" for 6.1 s. The other phases were "run after the good start" for 3.0 s, "pass: observe step" for 2.0 s, "pass: delivery step" for 1.0 s.',
+    );
   });
 
   it("keeps the processor time, the page reads and the pauses of each block in the block, its event and its line (AL-180)", () => {

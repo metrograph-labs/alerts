@@ -157,6 +157,13 @@ describe("mapObservation", () => {
     const certainties = (feature: Record<string, unknown>): string[] => mapAll(feature).map((report) => report.certainty);
     expect(new Set(certainties(withProperties(PAZARCIK, { status: "automatic" })))).toEqual(new Set(["likely"]));
     expect(new Set(certainties(withProperties(PAZARCIK, { status: "reviewed" })))).toEqual(new Set(["observed"]));
+    // Some networks write the status in upper case (AL-210). The status is the same, and the map gives no problem.
+    const upper = mapObservation(observationOf(withProperties(PAZARCIK, { status: "REVIEWED" })));
+    expect(new Set(upper.reports.map((report) => report.certainty))).toEqual(new Set(["observed"]));
+    expect(upper.problems).toEqual([]);
+    expect(new Set(certainties(withProperties(PAZARCIK, { status: "Automatic" })))).toEqual(new Set(["likely"]));
+    // A key of the prototype of an object is not a status.
+    expect(mapObservation(observationOf(withProperties(PAZARCIK, { status: "constructor" }))).problems.map((problem) => problem.path)).toEqual(["status"]);
     const result = mapObservation(observationOf(withProperties(PAZARCIK, { status: "preliminary" })));
     expect(result.reports.map((report) => report.certainty)).toEqual(["unknown", "unknown", "unknown", "unknown"]);
     expect(result.problems).toEqual([{ path: "status", message: 'the status "preliminary" is not known: the certainty is unknown', fatal: false, lossy: true }]);

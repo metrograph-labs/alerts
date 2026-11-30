@@ -8,8 +8,12 @@
  *
  * Thus a pass reads from the store only the series of these events. The list of the reads is the list of `readSignals`,
  * which reads each series at each time. A seeded test holds this.
+ *
+ * The first call after a start reads each series of the store. On a small host this read took 6 to 11 s of processor
+ * time, and the block stopped the runtime (AL-222). Thus a call with a budget stops after the series that passes the
+ * budget. The next call reads the rest, and `pending()` gives the count of the series that wait.
  */
-import { DEFAULT_BASELINE, readSeries, staleTime, type BaselinePolicy, type Instant, type MeasureDeclaration, type Reading, type SeriesSignal, type SourceDescriptor } from "@mark1russell7/alerts";
+import { DEFAULT_BASELINE, indicatorBreadth, indicatorSurprise, MIN_READS, readSeries, staleTime, type BaselinePolicy, type Duration, type IndicatorBreadth, type IndicatorSurprise, type Instant, type MeasureDeclaration, type PairHistory, type Reading, type SeriesSignal, type SignalHistory, type SourceDescriptor, type WatchedPlace, type ZoneRegions } from "@mark1russell7/alerts";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { ReadingStore, SeriesRef } from "./readings.ts";
 
@@ -20,6 +24,13 @@ export interface SeriesReadOptions {
   readonly sources: readonly SourceDescriptor[];
   /** The policy of the baseline. The default is `DEFAULT_BASELINE`. */
   readonly policy?: BaselinePolicy;
+  /**
+   * The processor time of one call of `signals`, in milliseconds. After the series that passes it, the call stops, and the
+   * rest wait for the next call. Each call reads at least one series. With no budget, a call reads each changed series.
+   */
+  readonly budget?: Duration;
+  /** The clock of the budget, in milliseconds. The default is `performance.now()`. */
+  readonly clock?: () => number;
 }
 
 /** The reads of the series between the passes. */
@@ -30,10 +41,16 @@ export interface SeriesReads {
   pruned(before: Instant): void;
   /**
    * This function gives the read of each series of the store at `now`, in the order of the keys. It reads only the changed
-   * series from the store. When the store throws, the function throws, and the next call reads the series again.
+   * series from the store. When the store throws, the function throws, and the next call reads the series again. A call
+   * that reads no series gives the same list as the call before it. Thus a memo of the breadth can use the list as its key.
    */
-  signals(now: Instant): SeriesSignal[];
+  signals(now: Instant): readonly SeriesSignal[];
+  /** This function gives the count of the series that wait for a read. A count above 0 tells that the last list is not complete. */
+  pending(): number;
 }
+
+/** The processor time of the series reads of one pass of the runtime (AL-222). A pass of a small host reads the rest of a start in its next passes. */
+export const SERIES_READ_BUDGET: Duration = 200;
 
 // The read of one series, with the times that end it.
 interface Entry {
@@ -126,8 +143,11 @@ export function seriesReads(options: SeriesReadOptions): SeriesReads {
   const policy = options.policy ?? DEFAULT_BASELINE;
   const entries = new Map<string, Entry>();
   const changed = new Map<string, SeriesRef>();
+  const clock = options.clock ?? (() => performance.now());
   let listed = false;
   let last: Instant | undefined;
+  // The list of the last call. A call that reads no series gives the same list, with no copy and no sort (AL-222).
+  let list: SeriesSignal[] | undefined;
   return {
     note(readings) {
       for (const reading of readings) changed.set(keyOf(reading), refOf(reading));
@@ -148,15 +168,75 @@ export function seriesReads(options: SeriesReadOptions): SeriesReads {
         listed = true;
       }
       for (const [key, entry] of entries) if (now >= entry.until) changed.set(key, entry.ref);
-      // A series leaves the list of the changes only after its read. Thus a throw leaves the rest for the next call.
+      // A series leaves the list of the changes only after its read. Thus a throw, or the end of the budget, leaves the rest for the next call.
+      const started = clock();
       for (const [key, ref] of changed) {
         const entry = readOne(store, ref, measures, now, policy);
+        list = undefined;
         if (entry === undefined) entries.delete(key);
         else entries.set(key, entry);
         changed.delete(key);
+        if (options.budget !== undefined && clock() - started >= options.budget) break;
       }
       last = now;
-      return [...entries.values()].map((entry) => entry.signal).sort(bySeries);
+      list ??= [...entries.values()].map((entry) => entry.signal).sort(bySeries);
+      return list;
+    },
+    pending: () => changed.size,
+  };
+}
+
+/** The calculations of the memo of the indicator reads. The defaults are `indicatorBreadth` and `indicatorSurprise` with `MIN_READS`. */
+export interface IndicatorParts {
+  readonly breadth: (series: readonly SeriesSignal[], places: readonly WatchedPlace[], zones: readonly ZoneRegions[]) => IndicatorBreadth;
+  readonly surprise: (breadth: IndicatorBreadth, histories: readonly SignalHistory[], pairs: readonly PairHistory[]) => IndicatorSurprise;
+}
+
+/** The memo of the breadth and of the surprise of the indicator reads of a pass (AL-222). */
+export interface IndicatorMemo {
+  /** This function gives the breadth of the series. The same list, places and zones as the last call give the last breadth. */
+  breadth(series: readonly SeriesSignal[], places: readonly WatchedPlace[], zones: readonly ZoneRegions[]): IndicatorBreadth;
+  /** This function gives the surprise of a breadth. The same breadth and histories as the last call give the last surprise. */
+  surprise(breadth: IndicatorBreadth, histories: readonly SignalHistory[], pairs: readonly PairHistory[]): IndicatorSurprise;
+}
+
+const DEFAULT_PARTS: IndicatorParts = {
+  breadth: indicatorBreadth,
+  surprise: (breadth, histories, pairs) => indicatorSurprise(breadth, histories, MIN_READS, pairs),
+};
+
+/**
+ * This function makes the memo of the indicator reads (AL-222). The breadth is a function of the series, the places and the
+ * zones. The surprise is a function of the breadth and of the histories. The list of `seriesReads` and the histories of
+ * `unitHistory` stay the same objects until they change. Thus most passes do not calculate the breadth and the surprise again.
+ *
+ * - The key of the series and of the zones is their object. A new list with the same series calculates again.
+ * - The key of the places is their object, or else their JSON text. The moving places get new objects at each pass.
+ */
+export function indicatorMemo(parts: IndicatorParts = DEFAULT_PARTS): IndicatorMemo {
+  let breadthKey: { readonly series: readonly SeriesSignal[]; readonly places: readonly WatchedPlace[]; readonly placesText: string | undefined; readonly zones: readonly ZoneRegions[]; readonly breadth: IndicatorBreadth } | undefined;
+  let surpriseKey: { readonly breadth: IndicatorBreadth; readonly histories: readonly SignalHistory[]; readonly pairs: readonly PairHistory[]; readonly surprise: IndicatorSurprise } | undefined;
+  return {
+    breadth(series, places, zones) {
+      const last = breadthKey;
+      if (last !== undefined && last.series === series && last.zones === zones) {
+        if (last.places === places) return last.breadth;
+        const text = JSON.stringify(places);
+        if (text === (last.placesText ?? JSON.stringify(last.places))) {
+          breadthKey = { ...last, places, placesText: text };
+          return last.breadth;
+        }
+      }
+      const breadth = parts.breadth(series, places, zones);
+      breadthKey = { series, places, placesText: undefined, zones, breadth };
+      return breadth;
+    },
+    surprise(breadth, histories, pairs) {
+      const last = surpriseKey;
+      if (last !== undefined && last.breadth === breadth && last.histories === histories && last.pairs === pairs) return last.surprise;
+      const surprise = parts.surprise(breadth, histories, pairs);
+      surpriseKey = { breadth, histories, pairs, surprise };
+      return surprise;
     },
   };
 }

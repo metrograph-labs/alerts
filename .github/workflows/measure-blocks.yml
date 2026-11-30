@@ -32,6 +32,12 @@ on:
       leave:
         description: The source ids with commas that a copy leaves (AL-160). Two more starts open the home as that copy.
         default: ""
+      profile:
+        description: With true, each run keeps CPU profiles of the open and the passes of the start that reads the snapshot (AL-222)
+        default: "false"
+      levels:
+        description: 'The seed levels as JSON, for example {"feeds":10,"persons":10,"incidents":10,"tail":53790}. A tail has no gate.'
+        default: ""
 
 permissions:
   contents: read
@@ -89,6 +95,8 @@ jobs:
           SIZE: ${{ inputs.size || '192' }}
           PASSES: ${{ inputs.passes || '4' }}
           LEAVE_SOURCES: ${{ inputs.leave || '' }}
+          PROFILE_DIR: ${{ inputs.profile == 'true' && format('{0}/blocks', github.workspace) || '' }}
+          SEED_LEVELS: ${{ inputs.levels || '' }}
           # The longest part of a snapshot write between two pauses, in ms. The script exits with 1 above it, and with 1
           # when the start that folds the whole log has no snapshot write. A run with no record is no read, not a pass.
           BLOCK_LIMIT_MS: "33"

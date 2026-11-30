@@ -60,6 +60,9 @@ export const ANSS_AUTHORS: ReadonlySet<string> = new Set(["NEIC", "US", "AK", "A
 /**
  * The certainty of each event type, in the codes of the ISC that EMSC uses. The value `none` is an explosion or a
  * landslide, and it gives no report. A code with no entry gives a report with the certainty `unknown` and a problem.
+ *
+ * The answer of 2026-11-26 had `ue` (AL-210). Its second letter `e` is an earthquake, and its first letter gives no
+ * certainty. Thus `ue` has the certainty `unknown`, as `uk`. The map reads a code in lower case.
  */
 export const EVENT_TYPES: Readonly<Record<string, Certainty | "none">> = {
   ke: "observed",
@@ -71,6 +74,7 @@ export const EVENT_TYPES: Readonly<Record<string, Certainty | "none">> = {
   si: "likely",
   sr: "likely",
   uk: "unknown",
+  ue: "unknown",
   km: "none",
   sm: "none",
   kh: "none",
@@ -133,7 +137,8 @@ function pointOf(fields: Fields, problems: Problems): readonly [number, number] 
 function certaintyOf(fields: Fields, problems: Problems): Certainty | "none" {
   const type = fields["evtype"];
   // `Object.hasOwn`, so a type such as `constructor` is a plain unknown code.
-  if (typeof type === "string" && Object.hasOwn(EVENT_TYPES, type)) return EVENT_TYPES[type]!;
+  const code = typeof type === "string" ? type.toLowerCase() : undefined;
+  if (code !== undefined && Object.hasOwn(EVENT_TYPES, code)) return EVENT_TYPES[code]!;
   problems.add("evtype", `the event type ${JSON.stringify(type)} is not known: the certainty is unknown`);
   return "unknown";
 }

@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import { BLOCK_PHASES, BLOCK_TALLY_LONGEST, blockTally } from "./block-watch.ts";
+import { MEMINFO_FIELDS, MEMINFO_PATH, MEMORY_STATUS_LIMIT, MEMORY_STATUS_PHASES, memoryStatusPath, memoryStatusReader, memoryStatusText, procFields, VMSTAT_FIELDS, VMSTAT_PATH, type HostMemory, type MemoryStatus } from "./memory-status.ts";
+
+const KIB = 1024;
+const AT = Date.UTC(2026, 10, 30, 12);
+const STARTED = AT - 600_000;
+
+// Made-up round numbers. They are not the memory of a real host.
+const MEMINFO = ["MemTotal:        1000000 kB", "MemFree:           50000 kB", "MemAvailable:     200000 kB", "Cached:           100000 kB", "SwapCached:        10000 kB", "SwapTotal:       2000000 kB", "SwapFree:        1500000 kB", ""].join("\n");
+const vmstat = (pswpin: number, pswpout: number): string => [`nr_free_pages 12500`, `pswpin ${String(pswpin)}`, `pswpout ${String(pswpout)}`, `pgfault 900000`, ""].join("\n");
+
+const CHILD = { rss: 300_000_000, heapUsed: 150_000_000, heapTotal: 200_000_000, external: 10_000_000, arrayBuffers: 5_000_000 };
+
+describe("the memory status file of the child (AL-256)", () => {
+  it("is next to the log of the program", () => {
+    expect(memoryStatusPath("/data/alerts").replaceAll("\\", "/")).toBe("/data/alerts/host/logs/runtime-memory.json");
+  });
+
+  it("reads the named fields of /proc/meminfo in bytes, and of /proc/vmstat as counts", () => {
+    expect(procFields(MEMINFO, MEMINFO_FIELDS)).toEqual({ MemTotal: 1_000_000 * KIB, MemAvailable: 200_000 * KIB, Cached: 100_000 * KIB, SwapTotal: 2_000_000 * KIB, SwapFree: 1_500_000 * KIB });
+    expect(procFields(vmstat(40, 70), VMSTAT_FIELDS)).toEqual({ pswpin: 40, pswpout: 70 });
+    expect(procFields("", MEMINFO_FIELDS)).toEqual({});
+    expect(procFields("MemTotal: some text\nMemAvailable:\n", MEMINFO_FIELDS)).toEqual({});
+  });
+
+  it("gives one line of JSON with the format, the times, the memory and the blocks", () => {
+    const tally = blockTally();
+    tally.add({ phase: "pass: view of the state", ms: 3_000, at: AT - 5_000 });
+    const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: STARTED + 60_000, host: { MemAvailable: 1_000 }, child: { ...CHILD, heapLimit: 500_000_000 }, blocks: tally });
+    expect(text.endsWith("}\n")).toBe(true);
+    expect(text.split("\n")).toHaveLength(2);
+    const status = JSON.parse(text) as MemoryStatus;
+    expect(status).toEqual({
+      format: 1,
+      at: "2026-11-30T12:00:00.000Z",
+      startedAt: "2026-11-30T11:50:00.000Z",
+      readyAt: "2026-11-30T11:51:00.000Z",
+      host: { MemAvailable: 1_000 },
+      child: { ...CHILD, heapLimit: 500_000_000 },
+      blocks: { least: 2_000, counts: { "pass: view of the state": 1 }, others: 0, longest: [{ phase: "pass: view of the state", ms: 3_000, at: "2026-11-30T11:59:55.000Z" }] },
+    });
+  });
+
+  it("stays under the limit with a block in each phase and the longest labels", () => {
+    const tally = blockTally();
+    const long = [...BLOCK_PHASES].sort((a, b) => b.length - a.length);
+    BLOCK_PHASES.forEach((phase, code) => {
+      for (let count = 0; count <= code; count += 1) tally.add({ phase, ms: 2_500, at: AT - code * 1_000 });
+    });
+    for (const phase of long.slice(0, BLOCK_TALLY_LONGEST)) tally.add({ phase, ms: 123_456, at: AT });
+    const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999]]) as HostMemory;
+    const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11 }, blocks: tally });
+    expect(Buffer.byteLength(text)).toBeLessThan(MEMORY_STATUS_LIMIT);
+    const status = JSON.parse(text) as MemoryStatus;
+    expect(Object.keys(status.blocks.counts)).toHaveLength(MEMORY_STATUS_PHASES);
+    // The phases with the most blocks come first, and the file adds the other counts into one count.
+    const total = (BLOCK_PHASES.length * (BLOCK_PHASES.length + 1)) / 2 + BLOCK_TALLY_LONGEST;
+    expect(Object.values(status.blocks.counts).reduce((sum, count) => sum + count, 0) + status.blocks.others).toBe(total);
+    // The last phase of the list has the most blocks.
+    expect(status.blocks.counts[BLOCK_PHASES[BLOCK_PHASES.length - 1]!]).toBe(BLOCK_PHASES.length);
+    expect(status.blocks.longest).toHaveLength(BLOCK_TALLY_LONGEST);
+  });
+
+  it("reads /proc one time in each write, and gives the pages of swap since the last write", () => {
+    let swap = vmstat(1_000, 2_000);
+    const reads: string[] = [];
+    let ready: number | undefined;
+    const read = memoryStatusReader({
+      read: (path) => {
+        reads.push(path);
+        return path === MEMINFO_PATH ? MEMINFO : path === VMSTAT_PATH ? swap : undefined;
+      },
+      usage: () => CHILD,
+      heapLimit: () => 500_000_000,
+      wall: () => AT,
+      startedAt: STARTED,
+      readyAt: () => ready,
+      blocks: blockTally(),
+    });
+    expect(reads).toEqual([VMSTAT_PATH]);
+    swap = vmstat(1_040, 2_010);
+    const first = JSON.parse(read()) as MemoryStatus;
+    expect(reads).toEqual([VMSTAT_PATH, MEMINFO_PATH, VMSTAT_PATH]);
+    expect(first.readyAt).toBeUndefined();
+    expect(first.host).toMatchObject({ MemAvailable: 200_000 * KIB, swapInPages: 40, swapOutPages: 10 });
+    swap = vmstat(1_040, 2_010);
+    ready = STARTED + 60_000;
+    const second = JSON.parse(read()) as MemoryStatus;
+    expect(second.host).toMatchObject({ swapInPages: 0, swapOutPages: 0 });
+    expect(second.readyAt).toBe("2026-11-30T11:51:00.000Z");
+    expect(second.child).toEqual({ ...CHILD, heapLimit: 500_000_000 });
+  });
+
+  it("writes the file with no field of the host on a host with no /proc", () => {
+    const read = memoryStatusReader({ read: () => undefined, usage: () => CHILD, heapLimit: () => 1, wall: () => AT, startedAt: STARTED, readyAt: () => undefined, blocks: blockTally() });
+    const status = JSON.parse(read()) as MemoryStatus;
+    expect(status.host).toBeUndefined();
+    expect(status.child.rss).toBe(CHILD.rss);
+  });
+
+  it("names the reads with the phase of the file", () => {
+    const phases: string[] = [];
+    const read = memoryStatusReader({
+      read: () => undefined,
+      usage: () => CHILD,
+      heapLimit: () => 1,
+      wall: () => AT,
+      startedAt: STARTED,
+      readyAt: () => undefined,
+      blocks: blockTally(),
+      within: (phase, work) => {
+        phases.push(phase);
+        return work();
+      },
+    });
+    read();
+    expect(phases).toEqual(["status: memory file"]);
+  });
+});
+
+describe("the tally of the blocks (AL-256)", () => {
+  it("counts the blocks over 2 s of each phase, and keeps the 5 longest blocks", () => {
+    const tally = blockTally();
+    tally.add({ phase: "pass: observe step", ms: 1_500, at: AT });
+    tally.add({ phase: "pass: observe step", ms: 2_000, at: AT + 1 });
+    tally.add({ phase: "pass: observe step", ms: 2_001, at: AT + 2 });
+    tally.add({ phase: "api: map", ms: 9_000, at: AT + 3 });
+    tally.add({ phase: "api: map", ms: 4_000, at: AT + 4 });
+    tally.add({ phase: "unknown phase" as never, ms: 3_000, at: AT + 5 });
+    tally.add({ phase: "api: health", ms: 8_000, at: AT + 6 });
+    expect(tally.counts()).toEqual([
+      { phase: "api: map", count: 2 },
+      { phase: "none", count: 1 },
+      { phase: "pass: observe step", count: 1 },
+      { phase: "api: health", count: 1 },
+    ]);
+    expect(tally.longest().map((block) => [block.phase, block.ms])).toEqual([
+      ["api: map", 9_000],
+      ["api: health", 8_000],
+      ["api: map", 4_000],
+      ["none", 3_000],
+      ["pass: observe step", 2_001],
+    ]);
+  });
+});

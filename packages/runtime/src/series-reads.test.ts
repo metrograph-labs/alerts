@@ -1,11 +1,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_BASELINE, type BaselinePolicy, type IndicatorArea, type MeasureDeclaration, type ObservationId, type Reading, type SourceDescriptor, type SourceId } from "@mark1russell7/alerts";
+import { DEFAULT_BASELINE, indicatorBreadth, type BaselinePolicy, type IndicatorArea, type IndicatorBreadth, type IndicatorSurprise, type WatchedPlace, type MeasureDeclaration, type ObservationId, type Reading, type SourceDescriptor, type SourceId } from "@mark1russell7/alerts";
 import { random, seedsFrom, type Random } from "@mark1russell7/rigor-generators";
 import { afterEach, describe, expect, it } from "vitest";
 import { openReadingStore, READINGS_FILE, type FileReadingStore, type ReadingStore } from "./readings.ts";
-import { readSignals, seriesReads, type SeriesReadOptions } from "./series-reads.ts";
+import { indicatorMemo, readSignals, seriesReads, type SeriesReadOptions } from "./series-reads.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
@@ -165,6 +165,26 @@ describe("the reads of the series between the passes", () => {
     expect(readSignals({ store, sources: [], policy: POLICY }, T0)).toEqual([]);
   });
 
+  it("stop a call after the series that passes the budget, and read the rest at the next call (AL-222)", () => {
+    const store = openStore();
+    store.add([...history("station-1"), ...history("station-2"), ...history("station-3")]);
+    // Each read of the clock moves it 10 ms. Thus each series of a call passes the budget of 10 ms.
+    let tick = 0;
+    const options: SeriesReadOptions = { store, sources: [SOURCE], policy: POLICY };
+    const reads = seriesReads({ ...options, budget: 10, clock: () => (tick += 10) });
+    expect(reads.pending()).toBe(0);
+    expect(reads.signals(T0)).toHaveLength(1);
+    expect(reads.pending()).toBe(2);
+    expect(reads.signals(T0)).toHaveLength(2);
+    expect(reads.pending()).toBe(1);
+    expect(reads.signals(T0)).toEqual(readSignals(options, T0));
+    expect(reads.pending()).toBe(0);
+    // With no budget, one call reads each series.
+    const all = seriesReads({ ...options, clock: () => (tick += 10) });
+    expect(all.signals(T0)).toEqual(readSignals(options, T0));
+    expect(all.pending()).toBe(0);
+  });
+
   it("throw when the store throws, and read the series again at the next call", () => {
     const store = openStore();
     store.add(history("station-1"));
@@ -180,5 +200,62 @@ describe("the reads of the series between the passes", () => {
     expect(() => reads.signals(T0)).toThrow("The disk is full.");
     broken = false;
     expect(reads.signals(T0).map((signal) => signal.read.kind)).toEqual(["score"]);
+  });
+});
+
+describe("the list of the reads and the memo of the indicator reads (AL-222)", () => {
+  it("gives the same list when a call reads no series, and a new list after a change", () => {
+    const store = openStore();
+    store.add([...history("station-1"), ...history("station-2")]);
+    const options: SeriesReadOptions = { store, sources: [SOURCE], policy: POLICY };
+    const reads = seriesReads(options);
+    const first = reads.signals(T0);
+    expect(reads.signals(T0 + MINUTE)).toBe(first);
+    const late = level("station-1", T0 + 2 * MINUTE, 1.3, "station-1-late");
+    store.add([late]);
+    reads.note([late]);
+    const second = reads.signals(T0 + 3 * MINUTE);
+    expect(second).not.toBe(first);
+    expect(second).toEqual(readSignals(options, T0 + 3 * MINUTE));
+    expect(reads.signals(T0 + 3 * MINUTE)).toBe(second);
+  });
+
+  it("calculates the breadth again only for a new list, new zones or places with a new text, and the surprise only for a new breadth or history", () => {
+    const counts = { breadth: 0, surprise: 0 };
+    const memo = indicatorMemo({
+      breadth: (series, places, zones) => {
+        counts.breadth += 1;
+        return indicatorBreadth(series, places, zones);
+      },
+      surprise: (): IndicatorSurprise => {
+        counts.surprise += 1;
+        return { world: { units: [], rate: undefined }, places: [] } as unknown as IndicatorSurprise;
+      },
+    });
+    const store = openStore();
+    store.add(history("station-1"));
+    const list = seriesReads({ store, sources: [SOURCE], policy: POLICY }).signals(T0);
+    const place: WatchedPlace = { id: "place-a", label: "Topeka", codes: [], at: [-95.68, 39.05], bufferKm: 10 } as unknown as WatchedPlace;
+    const places = [place];
+    const zones: never[] = [];
+    const breadth: IndicatorBreadth = memo.breadth(list, places, zones);
+    expect(breadth).toEqual(indicatorBreadth(list, places, zones));
+    expect(memo.breadth(list, places, zones)).toBe(breadth);
+    // A moving place gets a new object at each pass. The same text keeps the breadth.
+    expect(memo.breadth(list, [{ ...place }], zones)).toBe(breadth);
+    expect(counts.breadth).toBe(1);
+    expect(memo.breadth(list, [{ ...place, bufferKm: 20 }], zones)).not.toBe(breadth);
+    memo.breadth([...list], [{ ...place, bufferKm: 20 }], zones);
+    memo.breadth(list, places, []);
+    expect(counts.breadth).toBe(4);
+    const histories: never[] = [];
+    const pairs: never[] = [];
+    const surprise = memo.surprise(breadth, histories, pairs);
+    expect(memo.surprise(breadth, histories, pairs)).toBe(surprise);
+    expect(counts.surprise).toBe(1);
+    memo.surprise(breadth, [], pairs);
+    memo.surprise(breadth, histories, []);
+    memo.surprise({ ...breadth }, histories, pairs);
+    expect(counts.surprise).toBe(4);
   });
 });

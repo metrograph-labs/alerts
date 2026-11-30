@@ -42,7 +42,8 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["package.json", "packages/*/package.json"]
+    # .changeset/*.md: the merge of a changeset opens or updates the version pull request
+    paths: ["package.json", "packages/*/package.json", ".changeset/*.md"]
   workflow_dispatch:
 
 permissions: {}
@@ -61,13 +62,35 @@ jobs:
   build:
     name: Build and pack
     needs: verify
-    uses: mark1russell7/template/.github/workflows/reusable-release-build.yml@5d70553c6998c5f6f0fed13dc4528f6a207f2f4a # main
+    uses: mark1russell7/template/.github/workflows/reusable-release-build.yml@d15870a3cf885acf80dd4c1d404d417d74e425ee # main
     permissions:
       contents: read
+
+  # Changesets wait: open or update the pull request "Version the packages", and publish nothing. The
+  # merge of that pull request removes the changesets, so the run of the merge publishes (RELEASING.md
+  # of the template, "Changesets"). This repository has no App for the version pull request, so the
+  # job starts the checks of that pull request with workflow_dispatch, and a person merges it.
+  version:
+    name: Version pull request
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode == 'version' }}
+    uses: mark1russell7/template/.github/workflows/reusable-release-version.yml@d15870a3cf885acf80dd4c1d404d417d74e425ee # main
+    permissions:
+      # The branch changeset-release/main and the pull request
+      contents: write
+      pull-requests: write
+    # The version App (template scripts/release/version-app-setup.ts): its push of the version pull request starts the
+    # checks with no approval. With no variable, app-id is empty, and the job uses the workflow token.
+    with:
+      app-id: ${{ vars.VERSION_PR_APP_ID }}
+    secrets:
+      app-key: ${{ secrets.VERSION_PR_APP_KEY }}
 
   publish:
     name: Publish to npm
     needs: build
+    # In the mode "version", the build packs nothing, so nothing is published.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode != 'version' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -86,14 +109,14 @@ jobs:
       # the pin. Renovate does not move it: the release session moves it at a quiet time, because a
       # workflow change between a version merge and its tag job makes GitHub refuse the tag (HTTP 403).
       - id: publish
-        uses: mark1russell7/template/.github/actions/npm-publish@5d70553c6998c5f6f0fed13dc4528f6a207f2f4a # main
+        uses: mark1russell7/template/.github/actions/npm-publish@d15870a3cf885acf80dd4c1d404d417d74e425ee # main
 
   tag:
     name: Git tag and GitHub release
     needs: [build, publish]
     # Also after a failed publish: each version that it published before the failure gets its tag.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
-    uses: mark1russell7/template/.github/workflows/reusable-release-tag.yml@5d70553c6998c5f6f0fed13dc4528f6a207f2f4a # main
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode != 'version' }}
+    uses: mark1russell7/template/.github/workflows/reusable-release-tag.yml@d15870a3cf885acf80dd4c1d404d417d74e425ee # main
     permissions:
       contents: write
     with:

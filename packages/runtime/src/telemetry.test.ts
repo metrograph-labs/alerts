@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fakeClock, type WallClock } from "@mark1russell7/algebra/clock";
 import { startScriptedServer, type ScriptedServer } from "@mark1russell7/rigor-testkit/http";
 import { captureTelemetry, type TelemetryCapture } from "@mark1russell7/rigor-testkit/otel";
@@ -9,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createLoop, type LoopTimes } from "./loop.ts";
 import { outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
-import { runtimeVersion, SERVICE_NAME, startTelemetry } from "./telemetry.ts";
+import { loadOtelEnv, OTEL_ENV_FILE, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry } from "./telemetry.ts";
 
 const SECOND = 1000;
 const T0 = Date.UTC(2026, 3, 1, 18);
@@ -137,5 +140,34 @@ describe("the context of the traces of the runtime", () => {
 
   it("gives the version of the runtime package", async () => {
     expect(await runtimeVersion()).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+/);
+  });
+});
+
+// The settings of the export (telemetry.ts): the file otel.env of the private files, and processors only with an endpoint.
+// No test sends a span: the processors are made, then stopped.
+describe("the export of the runtime", () => {
+  it("sets only the OTEL_* variables of otel.env, keeps each variable of the environment, and sets nothing with no file", async () => {
+    const home = await mkdtemp(join(tmpdir(), "alerts-otel-env-"));
+    try {
+      expect(await loadOtelEnv(home, {})).toEqual({ set: [], kept: [], ignored: [] });
+      await writeFile(
+        join(home, OTEL_ENV_FILE),
+        "# The sink of this computer.\nOTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4328\nOTEL_EXPORTER_OTLP_PROTOCOL=http/json\nPORT=1\n",
+      );
+      const env: NodeJS.ProcessEnv = { OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf" };
+      expect(await loadOtelEnv(home, env)).toEqual({ set: ["OTEL_EXPORTER_OTLP_ENDPOINT"], kept: ["OTEL_EXPORTER_OTLP_PROTOCOL"], ignored: ["PORT"] });
+      expect(env).toEqual({ OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4328", OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf" });
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  it("gives no processor with no endpoint or with OTEL_TRACES_EXPORTER=none, and the processors of the export with an endpoint", async () => {
+    expect(await runtimeExport({})).toEqual({});
+    const env = { OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:9", OTEL_EXPORTER_OTLP_PROTOCOL: "http/json" };
+    const { spanProcessors = [] } = await runtimeExport(env);
+    expect(spanProcessors.length).toBeGreaterThan(0);
+    await Promise.all(spanProcessors.map((processor) => processor.shutdown()));
+    expect((await runtimeExport({ ...env, OTEL_TRACES_EXPORTER: "none" })).spanProcessors).toEqual([]);
   });
 });
