@@ -1,7 +1,7 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { describe, expect, it } from "vitest";
-import { assess, DEFAULT_ASSESS_POLICY, foreignIncidents, reachedAssessment } from "./assess.ts";
+import { assess, DEFAULT_ASSESS_POLICY, foreignIncidents, reachedAssessment, withAssessments } from "./assess.ts";
 import { LEVELS, type ChannelDescriptor, type ChannelId, type Delivery, type EscalationPolicy, type Incident, type Instant, type Level, type PersonId, type PlaceId, type QuietWindow, type Report, type ReportId, type WatchedPlace } from "./contracts.ts";
 import { policyFor, route, type EscalationHold, type Recipient } from "./delivery.ts";
 import { planDigests, type DigestEntry, type DigestInput, type DigestPlan, type DigestSend } from "./digest.ts";
@@ -140,7 +140,32 @@ describe("assess with the memory of the last time (AL-222)", () => {
   // A copy of each incident is a new key of the memory. Thus its assessment and its routes have no memory.
   const fresh = (input: DigestInput): DigestInput => ({ ...input, incidents: input.incidents.map((incident) => ({ ...incident })) });
 
-  it("gives the assessment of a first call after calls at other times and with the other value of foreign", () => {
+  it("keeps no assessment outside a scope", () => {
+    const input = seededInput(SEEDS[0]!);
+    const incident = input.incidents[0]!;
+    const watch = input.recipients[0]!.watch;
+    const first = assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now);
+    expect(assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now)).not.toBe(first);
+    const inside = withAssessments(() => [assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now), assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now)]);
+    expect(inside[1]).toBe(inside[0]);
+    expect(inside[0]).toEqual(first);
+    expect(assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now)).not.toBe(inside[0]);
+  });
+
+  it("ends the memory when the promise of the scope settles", async () => {
+    const input = seededInput(SEEDS[0]!);
+    const incident = input.incidents[0]!;
+    const watch = input.recipients[0]!.watch;
+    let held: unknown;
+    await withAssessments(async () => {
+      held = assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now);
+      await Promise.resolve();
+      expect(assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now)).toBe(held);
+    });
+    expect(assess(incident, watch, places, DEFAULT_ASSESS_POLICY, input.now)).not.toBe(held);
+  });
+
+  it("gives the assessment of a first call after calls at other times and with the other value of foreign", () => withAssessments(() => {
     for (const seed of SEEDS) {
       const input = seededInput(seed);
       const copies = fresh(input).incidents;
@@ -155,9 +180,9 @@ describe("assess with the memory of the last time (AL-222)", () => {
         }
       }
     }
-  });
+  }));
 
-  it("gives the routes and the digests of incidents with no memory, also after earlier calls of the step", () => {
+  it("gives the routes and the digests of incidents with no memory, also after earlier calls of the step", () => withAssessments(() => {
     for (const seed of SEEDS) {
       const input = seededInput(seed);
       const routeInput = { state: input.state, incidents: input.incidents, recipients: input.recipients, places, starts: [], cancelled: new Set<string>(), channels: CHANNELS, now: input.now };
@@ -172,7 +197,7 @@ describe("assess with the memory of the last time (AL-222)", () => {
       const later = input.now + 3 * HOUR;
       expect(route({ ...routeInput, now: later })).toEqual(route({ ...routeInput, incidents: fresh(input).incidents, now: later }));
     }
-  });
+  }));
 });
 
 // The code of `planDigests` before the index (AL-222), as the model of the tests. Each incident filters each delivery of the person.

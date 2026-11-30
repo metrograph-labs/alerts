@@ -693,9 +693,9 @@ export function reachedAssessment(assessment: Assessment): Assessment {
  * the risk of the rule (`scoreRuleResult`). The rule raises the table level of the incident and of each line, before the
  * rules of the person. The reason `score` follows the reason `table`.
  *
- * The function keeps the assessment of the last time of each incident, person, list of places and policy (AL-222). The
- * inputs do not change, thus a second call with the same inputs gives the same assessment. One delivery step assesses
- * each live incident for each person in the routes and in the digest, and again after each write of the step.
+ * Inside `withAssessments`, the function keeps the assessment of the last time of each incident, person, list of places and
+ * policy (AL-222). The inputs do not change, thus a second call with the same inputs gives the same assessment. Outside it,
+ * the function keeps nothing.
  */
 export function assess(
   incident: Incident,
@@ -705,6 +705,7 @@ export function assess(
   at?: Instant,
   foreign = false,
 ): Assessment {
+  if (ASSESSMENTS === undefined) return assessOnce(incident, person, places, policy, at, foreign);
   let byPerson = ASSESSMENTS.get(incident);
   if (byPerson === undefined) ASSESSMENTS.set(incident, (byPerson = new WeakMap()));
   let byPlaces = byPerson.get(person);
@@ -727,8 +728,34 @@ interface HeldAssessments {
   readonly values: [Assessment | undefined, Assessment | undefined];
 }
 
-// The assessments of the last time of each incident, person, list of places and policy. Each entry lives while its keys live.
-const ASSESSMENTS = new WeakMap<Incident, WeakMap<PersonWatch, WeakMap<readonly WatchedPlace[], WeakMap<AssessPolicy, HeldAssessments>>>>();
+// The assessments of the last time of each incident, person, list of places and policy, while a scope of `withAssessments` is
+// open. The memory ends with the last scope: a memory for each live incident and person doubled the heap of a live alert.
+let ASSESSMENTS: WeakMap<Incident, WeakMap<PersonWatch, WeakMap<readonly WatchedPlace[], WeakMap<AssessPolicy, HeldAssessments>>>> | undefined;
+let openScopes = 0;
+
+/**
+ * This function does `work` with a memory of the assessments (AL-222). One delivery step assesses each live incident for
+ * each person in the routes and in the digest, and again after each write of the step. Inside the scope, each pair gets one
+ * assessment for each time. The memory ends when the last open scope ends: at once for a value, or when a promise settles.
+ */
+export function withAssessments<T>(work: () => T): T {
+  if (openScopes === 0) ASSESSMENTS = new WeakMap();
+  openScopes += 1;
+  const release = (): void => {
+    openScopes -= 1;
+    if (openScopes === 0) ASSESSMENTS = undefined;
+  };
+  let result: T;
+  try {
+    result = work();
+  } catch (error) {
+    release();
+    throw error;
+  }
+  if (result instanceof Promise) return result.finally(release) as T;
+  release();
+  return result;
+}
 
 /** This function gives the assessment of `assess`, with no memory of an earlier call. */
 function assessOnce(incident: Incident, person: PersonWatch, places: readonly WatchedPlace[], policy: AssessPolicy, at: Instant | undefined, foreign: boolean): Assessment {

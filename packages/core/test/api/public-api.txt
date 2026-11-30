@@ -1134,6 +1134,7 @@ watchedStates: build/index.d.ts#watchedStates
 whyLimitSchema: build/index.d.ts#whyLimitSchema
 whyLine: build/index.d.ts#whyLine
 whyRecordSchema: build/index.d.ts#whyRecordSchema
+withAssessments: build/index.d.ts#withAssessments
 workLayer: build/index.d.ts#workLayer
 
 ## ./priors (build/priors.d.ts): names
@@ -6776,6 +6777,9 @@ export declare function whyLine(record: WhyRecord, labels: WhyLabels, limit: Why
 
 ### build/index.d.ts#whyRecordSchema
 export declare const whyRecordSchema: z.ZodType<WhyRecord, WhyRecord>;
+
+### build/index.d.ts#withAssessments
+export declare function withAssessments<T>(work: () => T): T;
 
 ### build/index.d.ts#workLayer
 export declare function workLayer(works: readonly string[], table?: Readonly<Record<string, WorkDefaults>>, date?: string): readonly InterestEdge[];
