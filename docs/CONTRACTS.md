@@ -1851,6 +1851,25 @@ The module `host.ts` gives the host of the live instance as data. A boot task st
 
 A lock keeps one runtime on the computer. The live instance runs from a checkout of its own, not from a working copy. Thus a change of branch does not change the code that runs.
 
+#### The memory status file (AL-256)
+
+The runtime with the profile `daemon` writes `host/logs/runtime-memory.json` one time in each minute (`memory-status.ts`). The file is one line of JSON of less than 2 KB. An operator reads it on a small host with little free memory, where a read of the log is not possible. The worker `memory-status` of the service writes it with a write and a rename.
+
+| Field | Value |
+| --- | --- |
+| `format` | `1`. A change that a reader cannot read gets a new number. |
+| `at` | The time of the write on the wall clock. |
+| `startedAt` | The start of the process. |
+| `readyAt` | The good start: the startup of the service and one pass. A runtime that is not ready has no value. |
+| `host` | `MemAvailable`, `MemTotal`, `SwapTotal`, `SwapFree` and `Cached` of `/proc/meminfo` in bytes. `swapInPages` and `swapOutPages` are the change of `pswpin` and `pswpout` of `/proc/vmstat` since the last write. A host with no `/proc` has no value. |
+| `child` | `rss`, `heapUsed`, `heapTotal`, `external` and `arrayBuffers` of `process.memoryUsage()`, and `heapLimit` of V8, in bytes. |
+| `blocks.least` | The least size of a counted block: 2000 ms. |
+| `blocks.counts` | The count of the blocks over `least` of each phase, for the 8 phases with the most blocks. The phase of a block is its longest phase. |
+| `blocks.others` | The count of the blocks of the other phases. |
+| `blocks.longest` | The 5 longest blocks, each with its phase, its size `ms` and its start `at`. |
+
+The counts and the longest blocks start at the good start, when the watch of the event loop starts. The file only shows the memory. It changes no setting of the runtime.
+
 ### The deploy of new code (AL-89)
 
 The live path of the checkout is a link to one of two checkouts, the slots `<live>-a` and `<live>-b` (`slots.ts`). `deploy.ts` changes the live code through them. Its header tells each command.
