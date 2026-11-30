@@ -107,6 +107,7 @@ import {
   type Severity,
   type ShadowScore,
   type Significance,
+  type PersonPrior,
   type UnderPrior,
   type SourceDescriptor,
   type SourceHealth,
@@ -1175,9 +1176,14 @@ export const estimateSchema: z.ZodType<Estimate, Estimate> = estimateIn(0, Numbe
 /** This schema checks a kind of area of an alert. */
 export const alertAreaSchema: z.ZodType<AlertArea, AlertArea> = schemaOf<AlertArea>()(z.enum(["county", "zone"]));
 
+/** This schema checks the harm to one person in one area under one active alert. */
+export const personPriorSchema: z.ZodType<PersonPrior, PersonPrior> = schemaOf<PersonPrior>()(
+  z.strictObject({ deaths: estimateSchema, injuries: estimateSchema, year: z.int().min(1900).max(9999), sources: z.array(z.string().min(1)).min(1).readonly() }).readonly(),
+);
+
 /** This schema checks the harm in one area under one active alert. */
 export const underPriorSchema: z.ZodType<UnderPrior, UnderPrior> = schemaOf<UnderPrior>()(
-  z.strictObject({ deaths: estimateSchema, injuries: estimateSchema, area: alertAreaSchema }).readonly(),
+  z.strictObject({ deaths: estimateSchema, injuries: estimateSchema, area: alertAreaSchema, perPerson: personPriorSchema.exactOptional() }).readonly(),
 );
 
 /** This schema checks the id of a cause of deaths: lowercase words with a hyphen between them, for example `co-poisoning`. */

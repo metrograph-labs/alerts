@@ -10,6 +10,7 @@ import {
   MARINE_PHENOMENA,
   NATIONAL_NUMBERS,
   nationalNumber,
+  peopleMap,
   numberingDoubts,
   readWatchwarn,
   WATCHWARN_PARAMS,
@@ -183,6 +184,29 @@ describe("the count of the alerts", () => {
       },
       faults: { key: 1, ugc: 3 },
     });
+  });
+
+  it("sums the people of each area with a read, and leaves out an area with no read", () => {
+    const lookup = { year: 2025, sources: ["census.pep-county", "nws.zone-county"], people: { KSC173: 1000, KSZ083: 400 } };
+    const tally = new AlertTally({ first: 2024, last: 2025 }, lookup);
+    tally.add({ rows: [row(), row(), row({ ugc: "KSZ083" }), row({ ugc: "KSC177" }), row({ year: 2025, eventId: 7 })], faults: {} });
+    const counts = tally.counts();
+    expect(counts.areas["TO.W"]).toEqual({
+      counties: { "2024": 2, "2025": 1 },
+      zones: { "2024": 1, "2025": 0 },
+      people: {
+        counties: { "2024": { areas: 1, people: 1000 }, "2025": { areas: 1, people: 1000 } },
+        zones: { "2024": { areas: 1, people: 400 }, "2025": { areas: 0, people: 0 } },
+      },
+    });
+    expect(counts.people).toEqual({ year: 2025, sources: ["census.pep-county", "nws.zone-county"] });
+  });
+
+  it("refuses a lookup of the people with no source or a bad value", () => {
+    expect(() => new AlertTally({ first: 2024, last: 2025 }, { year: 2025, sources: [], people: {} })).toThrow(/no source/);
+    expect(() => peopleMap({ year: 2025, sources: ["s"], people: { KSC173: -1 } })).toThrow(/-1 people for KSC173/);
+    expect(() => peopleMap({ year: 2025, sources: ["s"], people: { KSC173: Number.NaN } })).toThrow(/NaN people/);
+    expect(peopleMap({ year: 2025, sources: ["s"], people: { KSC173: 0 } }).get("KSC173")).toBe(0);
   });
 
   it("counts an area one time when two rows give it, in the year of the alert", () => {

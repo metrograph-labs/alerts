@@ -1669,6 +1669,23 @@ export interface UnderPrior {
   readonly injuries: Estimate;
   /** The kind of area of the measure. The measure takes the kind of area that has most of the events of the kind. */
   readonly area: AlertArea;
+  /** The harm to one person in one area under one alert. It is absent when the measure has no read of the people. */
+  readonly perPerson?: PersonPrior;
+}
+
+/**
+ * The harm to one person in one area under one active alert. It is the harm in the areas with a read of their people,
+ * over the sum of the people of those areas. The year and the sources of the people are data.
+ */
+export interface PersonPrior {
+  /** The deaths of one person in one area under one alert. */
+  readonly deaths: Estimate;
+  /** The injuries of one person in one area under one alert. */
+  readonly injuries: Estimate;
+  /** The year of the estimates of the people, for example 2025. */
+  readonly year: number;
+  /** The ids of the sources of the people, for example `census.pep-county`. */
+  readonly sources: readonly string[];
 }
 
 /**

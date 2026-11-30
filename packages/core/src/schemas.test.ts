@@ -533,6 +533,7 @@ const SCHEMA_NAMES = [
   "ownBaselineSchema",
   "personConfigSchema",
   "personIdSchema",
+  "personPriorSchema",
   "personWatchSchema",
   "placeConfigSchema",
   "placeIdSchema",
@@ -640,6 +641,17 @@ describe("the JSON Schema of each schema", () => {
 });
 
 describe("the round trip of real values", () => {
+  it("accepts the harm to one person under an alert, with its year and sources", () => {
+    const estimate = { value: 2e-6, low: 1e-6, high: 4e-6 };
+    const under = { deaths: estimate, injuries: estimate, area: "county" };
+    const perPerson = { deaths: estimate, injuries: estimate, year: 2025, sources: ["census.pep-county"] };
+    holds(schemas.underPriorSchema, under);
+    holds(schemas.underPriorSchema, { ...under, perPerson });
+    fails(schemas.underPriorSchema, { ...under, perPerson: { ...perPerson, sources: [] } });
+    fails(schemas.underPriorSchema, { ...under, perPerson: { ...perPerson, year: 25 } });
+    fails(schemas.underPriorSchema, { ...under, perPerson: { ...perPerson, extra: 1 } });
+  });
+
   it("accepts the values of the source and the channel contracts", () => {
     holds(sourceDescriptorSchema, DESCRIPTOR);
     holds(sourceDescriptorSchema, { ...DESCRIPTOR, coverage: "global", maxQuiet: HOUR });

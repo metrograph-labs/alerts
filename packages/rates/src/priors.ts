@@ -17,14 +17,14 @@
  * A field with no prior is absent. Then the shadow score of a kind with that field has no read. It does not take 0.
  */
 
-import { PRIORS_FORMAT, type AlertArea, type Certainty, type Estimate, type KindPrior, type ScorePriors, type Significance, type UnderPrior } from "@mark1russell7/alerts";
+import { PRIORS_FORMAT, type AlertArea, type Certainty, type Estimate, type KindPrior, type PersonPrior, type ScorePriors, type Significance, type UnderPrior } from "@mark1russell7/alerts";
 import { SIGNIFICANCE } from "@mark1russell7/alerts-format-nws";
 import { bootstrap, poissonInterval } from "@mark1russell7/rigor-statistics";
 
 import { CAUSE_READS, causeSharesOf } from "./causes.ts";
 import { BOOTSTRAP_RUNS, LEVEL, type RatesFile, type Share } from "./rates.ts";
-import type { AreaType, UnderKind, UnderRate } from "./under.ts";
-import { ALERT_SIGNIFICANCES } from "./watchwarn.ts";
+import type { AreaRate, AreaType, UnderKind, UnderRate } from "./under.ts";
+import { ALERT_SIGNIFICANCES, type PeopleSource } from "./watchwarn.ts";
 import { eachYear } from "./years.ts";
 
 /** The CAP certainty words, in the order of the contract. */
@@ -112,11 +112,25 @@ export function areaTypeOf(kind: UnderKind, rate: UnderRate): AreaType {
 }
 
 /**
+ * This function gives the harm to one person in one area under one alert. The value is the harm in the areas with a
+ * read of their people, over the sum of their people. It gives undefined when the area has no read of the people.
+ */
+function personOf(area: AreaRate, source: PeopleSource | undefined, years: readonly string[], seed: string): PersonPrior | undefined {
+  if (area.people === undefined || source === undefined) return undefined;
+  const { people, harm } = area.people;
+  const counts = years.map((year) => ({ units: people[year]?.people ?? 0, deaths: harm[year]?.deaths ?? 0, injuries: harm[year]?.injuries ?? 0 }));
+  const deaths = perUnitOf(counts, "deaths", `${seed}/deaths`);
+  const injuries = perUnitOf(counts, "injuries", `${seed}/injuries`);
+  if (deaths === undefined || injuries === undefined) return undefined;
+  return { deaths, injuries, year: source.year, sources: [...source.sources] };
+}
+
+/**
  * This function gives the harm in one area under one active alert of a kind, for each significance with one or more
  * areas. The harm is that of the NCEI kind in the areas of one type, over the areas of that type (`areaTypeOf`). A kind
  * with no NCEI kind gives no prior: NCEI does not measure its harm, and 0 is not a measure.
  */
-function underOf(kind: string, under: UnderKind, years: readonly string[]): Partial<Record<Significance, UnderPrior>> | undefined {
+function underOf(kind: string, under: UnderKind, years: readonly string[], source: PeopleSource | undefined): Partial<Record<Significance, UnderPrior>> | undefined {
   if (under.nceiKind === null) return undefined;
   const priors: Partial<Record<Significance, UnderPrior>> = {};
   for (const letter of ALERT_SIGNIFICANCES) {
@@ -129,7 +143,9 @@ function underOf(kind: string, under: UnderKind, years: readonly string[]): Part
     const counts = years.map((year) => ({ units: area.areas[year] ?? 0, deaths: area.harm[year]?.deaths ?? 0, injuries: area.harm[year]?.injuries ?? 0 }));
     const deaths = perUnitOf(counts, "deaths", `priors/${kind}/under/${word}/deaths`);
     const injuries = perUnitOf(counts, "injuries", `priors/${kind}/under/${word}/injuries`);
-    if (deaths !== undefined && injuries !== undefined) priors[word] = { deaths, injuries, area: AREA_OF[type] };
+    if (deaths === undefined || injuries === undefined) continue;
+    const perPerson = personOf(area, source, years, `priors/${kind}/under/${word}/person`);
+    priors[word] = perPerson === undefined ? { deaths, injuries, area: AREA_OF[type] } : { deaths, injuries, area: AREA_OF[type], perPerson };
   }
   return Object.keys(priors).length === 0 ? undefined : priors;
 }
@@ -167,7 +183,7 @@ export function priorsOf(rates: RatesFile): ScorePriors {
 
   const underYears = eachYear(rates.under.years).map(String);
   for (const [kind, under] of Object.entries(rates.under.kinds)) {
-    const priors = underOf(kind, under, underYears);
+    const priors = underOf(kind, under, underYears, rates.under.people);
     if (priors !== undefined) entry(kind).under = priors;
   }
 
