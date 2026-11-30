@@ -180,6 +180,22 @@ export interface SwapBackWatch {
   settled(): Promise<void>;
 }
 
+/**
+ * The longest wait of a start of the runtime for the swap back (AL-252). The swap back waits for the lock of the deploys, and a
+ * deploy holds that lock for minutes. After this time the start goes on, with the code that the link names at that time.
+ */
+export const SWAP_BACK_START_LIMIT = { value: 60, unit: "s" } as const;
+
+/**
+ * This function gives the hook before each start of the runtime (AL-252). The hook waits for the work of each entry of the
+ * watch so far. On 2026-11-29 the next start came 2.5 s after the third stop, before the swap back, and it started the bad code.
+ */
+export function startAfterSwapBack(watch: () => SwapBackWatch | undefined): () => Promise<void> {
+  return async () => {
+    await watch()?.settled();
+  };
+}
+
 /** This function makes the watch of the swap back. The work of the entries goes in sequence. */
 export function swapBackWatch(options: SwapBackOptions): SwapBackWatch {
   const path = join(options.hostFolder, SWAP_FILE);

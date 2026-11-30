@@ -25,7 +25,7 @@ import { WEBHOOK_USER_AGENT } from "./instance.ts";
 import { loopNotifier, loopReceiver, type LoopNotifier } from "./loop-notice.ts";
 import { outputOf, timedLogger, type Output } from "./output.ts";
 import { checkoutOf, DEPLOY_LOCK_FILE, entryRoot, slotsOfCheckout, withDeployLock } from "./slots.ts";
-import { swapBackEntry, swapBackWatch, type SwapBackWatch } from "./swap-back.ts";
+import { startAfterSwapBack, SWAP_BACK_START_LIMIT, swapBackEntry, swapBackWatch, type SwapBackWatch } from "./swap-back.ts";
 
 // The folder of the package. The runtime starts from the same checkout as the supervisor, through the path of the command
 // line. Thus a live path that is a link to a slot gives each start the slot that the link names at that time (AL-89).
@@ -81,7 +81,12 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
   // The ready window of each start comes from the measured starts of this host, in the file `host/runtime.ready.json` (AL-84).
   // The supervisor reads it at each start of the runtime, and it writes the time of each start that ends.
   // The supervisor also writes its lines about the runtime into the log of the runtime. Thus the next start names the stop (AL-222).
-  const group = superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath }), ports, { notesInLog: true });
+  // Each start waits for the swap back after the stops so far. Thus a start after the last stop runs the good code (AL-252).
+  const group = superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath }), ports, {
+    notesInLog: true,
+    beforeStart: startAfterSwapBack(() => swapBack),
+    beforeStartLimit: SWAP_BACK_START_LIMIT,
+  });
   // The discovery file names this process. With it, the remove of the task stops the process tree.
   const discovery = supervisorDiscovery(home);
   // A stop of the Windows boot task ends only its console. Then the input closes, and the supervisor stops the runtime and itself (AL-141).
