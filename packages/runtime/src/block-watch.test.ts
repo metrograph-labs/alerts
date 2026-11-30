@@ -58,6 +58,21 @@ describe("the decision of the watch of long blocks (AL-119)", () => {
     expect(phaseLabel(BLOCK_PHASES.length)).toBe(`code ${String(BLOCK_PHASES.length)}`);
   });
 
+  // A new phase goes at the end. Thus the code of each phase in an old line stays the same (AL-222).
+  it("keeps the code of each phase, and adds the parts of the work after a pass at the end", () => {
+    expect(BLOCK_PHASES.indexOf("pass: work after the pass")).toBe(12);
+    expect(BLOCK_PHASES.indexOf("loop watch: report of a block")).toBe(38);
+    expect(BLOCK_PHASES.slice(39)).toEqual([
+      "after pass: keep of the pass",
+      "snapshot: due check of the write",
+      "snapshot: counts of the log",
+      "snapshot: cut of the state",
+      "snapshot: start of the write",
+      "snapshot: chunk of the write",
+      "checkpoint: note of the worker",
+    ]);
+  });
+
   it("reads the shared buffer with a fake clock", () => {
     const view = new BigInt64Array(new SharedArrayBuffer(16));
     let mono = 5_000;

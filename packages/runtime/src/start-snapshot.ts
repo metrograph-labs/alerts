@@ -16,7 +16,8 @@ import { join } from "node:path";
 import { DEFAULT_LINK_POLICY, healthSource, type Duration } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
-import { openFoldSnapshot, openOrQuarantine, type FoldKey, type FoldMark, type FoldRow, type FoldSnapshotFile, type Quarantined } from "@mark1russell7/sqlite";
+import { foldSnapshot, openDatabase, openOrQuarantine, setAutocheckpoint, type FoldKey, type FoldMark, type FoldRow, type FoldSnapshotFile, type Quarantined } from "@mark1russell7/sqlite";
+import { WAL_AUTO_CHECKPOINT, type AutoCheckpointing } from "./checkpoint-worker.ts";
 import type { EntrySnapshot } from "./entries.ts";
 import type { RuntimeEvent } from "./events.ts";
 import { retention } from "./retention.ts";
@@ -279,7 +280,7 @@ export function startReadText(start: StartRead): string {
 /** The store of the snapshot of the start in its file. */
 export interface OpenedStartSnapshot {
   /** The store. It is undefined when the file did not open. Then each start folds the whole log. */
-  readonly store?: FoldSnapshotFile;
+  readonly store?: SnapshotFile;
   /** The quarantine of a broken file. Then the store starts empty, and the next start folds the whole log. */
   readonly quarantined?: Quarantined;
   /** The name of the error of a file that did not open. */
@@ -292,7 +293,7 @@ export interface OpenedStartSnapshot {
  */
 export function openStartSnapshot(path: string): OpenedStartSnapshot {
   try {
-    const { value: store, quarantined } = openOrQuarantine(path, (file) => openFoldSnapshot(file, { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true }));
+    const { value: store, quarantined } = openOrQuarantine(path, openSnapshotFile);
     return quarantined === undefined ? { store } : { store, quarantined };
   } catch (error) {
     return { fault: error instanceof Error ? error.name : typeof error };
@@ -326,6 +327,33 @@ export function snapshotFileName(key: FoldKey): string {
 }
 
 const SNAPSHOT_OPTIONS = { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true } as const;
+
+/** The store of the snapshots in one file or in a folder of files, with the limit of the automatic checkpoint of each connection (AL-222). */
+export interface SnapshotFile extends FoldSnapshotFile, AutoCheckpointing {}
+
+/**
+ * This function opens one file of snapshots, as `openFoldSnapshot` of `@mark1russell7/sqlite` does, and it keeps the connection.
+ * With the automatic checkpoint off, a write in chunks does no checkpoint after each chunk: the worker of checkpoints does them (AL-222).
+ */
+function openSnapshotFile(file: string): SnapshotFile {
+  const db = openDatabase(file, SNAPSHOT_OPTIONS);
+  try {
+    const snapshot = foldSnapshot(db);
+    let pages = WAL_AUTO_CHECKPOINT;
+    return {
+      ...snapshot,
+      writeInChunks: (key, mark, rows, chunks) => snapshot.writeInChunks(key, mark, rows, pages === 0 ? { checkpoint: false, ...chunks } : chunks),
+      autoCheckpoint: (value) => {
+        setAutocheckpoint(db, value);
+        pages = value;
+      },
+      close: () => db.close(),
+    };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
 // The files of SQLite next to a database file.
 const SIDE_FILES = ["", "-wal", "-shm", "-journal"];
 
@@ -352,22 +380,25 @@ export function openStartSnapshots(home: string, options: StartSnapshotsOptions 
 
 interface OpenFile {
   readonly path: string;
-  readonly store: FoldSnapshotFile;
+  readonly store: SnapshotFile;
 }
 
-function keyedSnapshots(folder: string, legacy: OpenFile | undefined, options: StartSnapshotsOptions): FoldSnapshotFile {
+function keyedSnapshots(folder: string, legacy: OpenFile | undefined, options: StartSnapshotsOptions): SnapshotFile {
   const keep = options.keep ?? START_SNAPSHOT_KEEP;
   if (!Number.isInteger(keep) || keep < 1) throw new RangeError("The store keeps 1 or more keys.");
   mkdirSync(folder, { recursive: true });
   const files = new Map<string, OpenFile>();
   let old = legacy;
-  const fileOf = (key: FoldKey, make: boolean): FoldSnapshotFile | undefined => {
+  // The limit of the automatic checkpoint of each connection, also of a file that opens later (AL-222).
+  let pages = WAL_AUTO_CHECKPOINT;
+  const fileOf = (key: FoldKey, make: boolean): SnapshotFile | undefined => {
     const path = join(folder, snapshotFileName(key));
     const known = files.get(path);
     if (known !== undefined) return known.store;
     if (!make && !existsSync(path)) return undefined;
-    const { value: store, quarantined } = openOrQuarantine(path, (file) => openFoldSnapshot(file, SNAPSHOT_OPTIONS));
+    const { value: store, quarantined } = openOrQuarantine(path, openSnapshotFile);
     if (quarantined !== undefined) options.onQuarantine?.(quarantined);
+    if (pages !== WAL_AUTO_CHECKPOINT) store.autoCheckpoint(pages);
     files.set(path, { path, store });
     return store;
   };
@@ -405,12 +436,12 @@ function keyedSnapshots(folder: string, legacy: OpenFile | undefined, options: S
       return own !== undefined ? own : old?.store.read(key, log, work);
     },
     write(key, mark, rows) {
-      const count = (fileOf(key, true) as FoldSnapshotFile).write(key, mark, rows);
+      const count = (fileOf(key, true) as SnapshotFile).write(key, mark, rows);
       prune(join(folder, snapshotFileName(key)));
       return count;
     },
     async writeInChunks(key, mark, rows, chunks) {
-      const count = await (fileOf(key, true) as FoldSnapshotFile).writeInChunks(key, mark, rows, chunks);
+      const count = await (fileOf(key, true) as SnapshotFile).writeInChunks(key, mark, rows, chunks);
       prune(join(folder, snapshotFileName(key)));
       return count;
     },
@@ -419,6 +450,11 @@ function keyedSnapshots(folder: string, legacy: OpenFile | undefined, options: S
       files.clear();
       for (const name of readdirSync(folder)) rmSync(join(folder, name), { force: true });
       old?.store.clear();
+    },
+    autoCheckpoint(value) {
+      for (const file of files.values()) file.store.autoCheckpoint(value);
+      old?.store.autoCheckpoint(value);
+      pages = value;
     },
     close: closeAll,
   };
