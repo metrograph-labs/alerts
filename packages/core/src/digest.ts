@@ -146,13 +146,17 @@ export function planDigests(input: DigestInput): DigestPlan {
     const before = dailyInstant(daily, at - 1);
     const mine = state.deliveries.filter((delivery) => delivery.person === person);
     const holds = (input.holds ?? []).filter((hold) => hold.person === person && hold.at <= at && (before === undefined || hold.at > before));
+    // The deliveries and the holds of the person for each report id (AL-222). Thus each incident reads only its own
+    // items, not each delivery of the person. A scan of the deliveries for each incident costs incidents × deliveries for each step.
+    const mineOf = itemsByReport(mine);
+    const holdsOf = itemsByReport(holds);
     digest.steps.forEach((step, index) => {
       // Another copy, or this copy before a restart, sent the digest of this time and step. Its record is in the shared ledger.
       if (mine.some((delivery) => delivery.level === "digest" && delivery.step === index && delivery.at >= at)) return;
       const entries: DigestEntry[] = [];
       for (const incident of input.incidents) {
         const reports = new Set<string>([incident.anchor, ...incident.reports]);
-        const own = mine.filter((delivery) => reports.has(delivery.incident));
+        const own = mineOf(reports);
         const told = own.filter((delivery) => delivery.level === "digest" && delivery.step === index);
         const louder = own.filter((delivery) => delivery.level !== "digest");
         const night = louder.filter(
@@ -162,7 +166,7 @@ export function planDigests(input: DigestInput): DigestPlan {
           if (!told.some((delivery) => delivery.at >= at)) entries.push({ incident, level: highest(night.map((delivery) => delivery.level)) });
           continue;
         }
-        const held = louder.length === 0 ? holds.filter((hold) => reports.has(hold.incident)) : [];
+        const held = louder.length === 0 ? holdsOf(reports) : [];
         if (held.length > 0) {
           if (!told.some((delivery) => delivery.at >= at)) entries.push({ incident, level: highest(held.map((hold) => hold.level)) });
           continue;
@@ -221,6 +225,24 @@ export function digestDeliveries(send: DigestSend, accepted: Instant, receipt?: 
     at: accepted,
     ...(receipt === undefined ? {} : { receipt }),
   }));
+}
+
+/**
+ * This function gives a reader of the items of a set of report ids. The reader gives the items in the order of the list.
+ * Thus its value is equal to a filter of the list by the set.
+ */
+function itemsByReport<T extends { readonly incident: string }>(items: readonly T[]): (reports: ReadonlySet<string>) => T[] {
+  const index = new Map<string, number[]>();
+  items.forEach((item, at) => {
+    const held = index.get(item.incident);
+    if (held === undefined) index.set(item.incident, [at]);
+    else held.push(at);
+  });
+  return (reports) => {
+    const found: number[] = [];
+    for (const report of reports) for (const at of index.get(report) ?? []) found.push(at);
+    return found.sort((a, b) => a - b).map((at) => items[at]!);
+  };
 }
 
 const nonNegative = (value: number | undefined): number => (value !== undefined && Number.isFinite(value) && value > 0 ? value : 0);
