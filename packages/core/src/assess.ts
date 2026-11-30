@@ -692,6 +692,10 @@ export function reachedAssessment(assessment: Assessment): Assessment {
  * A person with a score rule (`PersonWatch.score`, AL-31) gets `life-safety` when the expected deaths of the score reach
  * the risk of the rule (`scoreRuleResult`). The rule raises the table level of the incident and of each line, before the
  * rules of the person. The reason `score` follows the reason `table`.
+ *
+ * The function keeps the assessment of the last time of each incident, person, list of places and policy (AL-222). The
+ * inputs do not change, thus a second call with the same inputs gives the same assessment. One delivery step assesses
+ * each live incident for each person in the routes and in the digest, and again after each write of the step.
  */
 export function assess(
   incident: Incident,
@@ -701,6 +705,33 @@ export function assess(
   at?: Instant,
   foreign = false,
 ): Assessment {
+  let byPerson = ASSESSMENTS.get(incident);
+  if (byPerson === undefined) ASSESSMENTS.set(incident, (byPerson = new WeakMap()));
+  let byPlaces = byPerson.get(person);
+  if (byPlaces === undefined) byPerson.set(person, (byPlaces = new WeakMap()));
+  let byPolicy = byPlaces.get(places);
+  if (byPolicy === undefined) byPlaces.set(places, (byPolicy = new WeakMap()));
+  let held = byPolicy.get(policy);
+  if (held === undefined || !Object.is(held.at, at)) byPolicy.set(policy, (held = { at, values: [undefined, undefined] }));
+  const slot = foreign ? 1 : 0;
+  const known = held.values[slot];
+  if (known !== undefined) return known;
+  const value = assessOnce(incident, person, places, policy, at, foreign);
+  held.values[slot] = value;
+  return value;
+}
+
+/** The assessments of one time, with the value `foreign` false at index 0 and true at index 1. */
+interface HeldAssessments {
+  readonly at: Instant | undefined;
+  readonly values: [Assessment | undefined, Assessment | undefined];
+}
+
+// The assessments of the last time of each incident, person, list of places and policy. Each entry lives while its keys live.
+const ASSESSMENTS = new WeakMap<Incident, WeakMap<PersonWatch, WeakMap<readonly WatchedPlace[], WeakMap<AssessPolicy, HeldAssessments>>>>();
+
+/** This function gives the assessment of `assess`, with no memory of an earlier call. */
+function assessOnce(incident: Incident, person: PersonWatch, places: readonly WatchedPlace[], policy: AssessPolicy, at: Instant | undefined, foreign: boolean): Assessment {
   // A private incident reaches only the persons of its addresses (AL-92, `audience.ts`).
   if (!inAudience(incident, person.person)) {
     return { incident: incident.anchor, person: person.person, level: "none", places: [], reasons: [{ kind: "not-addressed" }] };
