@@ -8556,23 +8556,24 @@
     "name": "UK FCDO travel advice (GOV.UK Content API)",
     "classes": [
       "security.terrorism",
-      "security.travel-advisory"
+      "security.travel-advisory",
+      "security.curfew"
     ],
     "url": "https://www.gov.uk/api/content/foreign-travel-advice",
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "JSON index with each country's api_url and public_updated_at; email sign-up per country. License not seen."
+      "url": "https://www.gov.uk/help/terms-conditions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "Round 68: most GOV.UK content is under the Open Government Licence v3.0. The terms tell that GOV.UK gives most content through feeds for other websites and applications. The robots.txt blocks only print pages and site search."
     },
     "cost": "free",
-    "delay": "unknown",
-    "history": "unknown",
+    "delay": "Hours: the change note on the curfew in Washington came at 21:20 UTC on 2021-01-06. The curfew started at 18:00 local time, 23:00 UTC.",
+    "history": "The field change_history of each country gives each change note since 2018. The history of Nigeria has 250 notes.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "World: UK travel advice for each country.",
+    "coverage": "World: UK travel advice for each country. Round 68: the index gives the latest change note of each of 226 countries. 41 of the 1320 change notes of 5 countries name a curfew.",
     "origins": [
       "uk-fcdo"
     ],
@@ -8583,10 +8584,16 @@
     "risks": [],
     "decision": "plan",
     "adapter": null,
-    "reason": "Machine-readable advice with update times.",
+    "reason": "Machine-readable advice with update times and change notes. Round 68: the change notes name new curfews with their places, for example Rivers State in 2021 and Marsabit County in 2022.",
     "evidence": [
       "https://www.gov.uk/api/content/foreign-travel-advice",
-      "https://www.gov.uk/foreign-travel-advice"
+      "https://www.gov.uk/foreign-travel-advice",
+      "https://www.gov.uk/help/terms-conditions",
+      "https://www.gov.uk/robots.txt",
+      "https://www.gov.uk/api/content/foreign-travel-advice/nigeria",
+      "https://www.gov.uk/api/content/foreign-travel-advice/kenya",
+      "https://www.gov.uk/api/content/foreign-travel-advice/usa",
+      "https://www.gov.uk/api/search.json?filter_format=travel_advice&q=curfew&count=100&fields=title,link,public_timestamp,description"
     ],
     "round": 1
   },
@@ -9711,7 +9718,8 @@
     "id": "gac-travel-advice",
     "name": "Global Affairs Canada travel advice (open data JSON)",
     "classes": [
-      "security.travel-advisory"
+      "security.travel-advisory",
+      "security.curfew"
     ],
     "url": "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json",
     "access": "file",
@@ -9727,7 +9735,7 @@
     "history": "unknown",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "The world: the advisory level from 0 to 3 of each country and territory, its text in English and French, and the time of its last change.",
+    "coverage": "The world: the advisory level from 0 to 3 of each country and territory, its text in English and French, and the time of its last change. Round 68: the field recent-updates of index-updated.json gives the latest note of each country. The note for Mauritius of 2026-11-03 tells of removed information on curfews.",
     "origins": [
       "global-affairs-canada"
     ],
@@ -9738,10 +9746,12 @@
     "risks": [],
     "decision": "plan",
     "adapter": null,
-    "reason": "One open JSON file with no key gives the level and the change time of the advice of Canada for each country. With fcdo-travel-advice-api, the class has 2 sources.",
+    "reason": "One open JSON file with no key gives the level and the change time of the advice of Canada for each country. With fcdo-travel-advice-api, the class has 2 sources. Round 68: its change notes also name curfews.",
     "evidence": [
       "https://open.canada.ca/data/en/dataset/bef2ebb3-ca9a-485f-aaff-5dc36eb89426",
-      "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json"
+      "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json",
+      "https://data.international.gc.ca/travel-voyage/index-updated.json",
+      "https://open.canada.ca/data/api/action/package_show?id=bef2ebb3-ca9a-485f-aaff-5dc36eb89426"
     ],
     "round": 24
   },
@@ -16740,15 +16750,15 @@
     "terms": {
       "url": "https://www.fema.gov/about/openfema/terms-conditions",
       "automated": "allowed",
-      "redistribution": "unclear",
-      "note": "No key. 200 requests per 5 minutes per IP (100 for IPAWS Archived Alerts); 2 concurrent. Terms and Conditions page not opened."
+      "redistribution": "allowed",
+      "note": "No key. 200 requests per 5 minutes per IP (100 for IPAWS Archived Alerts), 2 concurrent. Round 68: each product states that it uses the OpenFEMA API and that FEMA does not endorse it. The robots.txt asks a crawl delay of 15 seconds."
     },
     "cost": "free",
-    "delay": "unknown",
+    "delay": "IPAWS Archived Alerts: the newest alert in the read at 09:42 UTC on 2026-11-30 was sent at 06:29 UTC on 2026-11-29. The metadata names a refresh each 2 minutes.",
     "history": "unknown",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US: FEMA datasets including IPAWS Archived Alerts and disaster declarations.",
+    "coverage": "US: FEMA datasets including IPAWS Archived Alerts and disaster declarations. Round 68: the archive has the curfew notices of the police of Los Angeles of 2025-06-11 and 2025-06-12, as Law Enforcement Warnings (LEW).",
     "origins": [
       "fema"
     ],
@@ -16761,7 +16771,11 @@
     "adapter": null,
     "reason": "The official disaster declarations of the US, as JSON with no key.",
     "evidence": [
-      "https://www.fema.gov/about/openfema/api"
+      "https://www.fema.gov/about/openfema/api",
+      "https://www.fema.gov/about/openfema/terms-conditions",
+      "https://www.fema.gov/robots.txt",
+      "https://www.fema.gov/api/open/v1/DataSets?$filter=name%20eq%20%27IpawsArchivedAlerts%27",
+      "https://www.fema.gov/api/open/v1/IpawsArchivedAlerts?$filter=sent%20ge%20%272025-06-10T18:00:00.000Z%27%20and%20sent%20le%20%272025-06-12T12:00:00.000Z%27&$select=sent,info&$top=1000"
     ],
     "round": 1
   },
@@ -20739,7 +20753,7 @@
     "history": "The JSON gives the publication time and the last update of each advisory.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "World: the level of each country from 1 to 4, with its risks. In the read of 2026-11-25, 36 advisories named kidnapping as a risk.",
+    "coverage": "World: the level of each country from 1 to 4, with its risks. In the read of 2026-11-25, 36 advisories named kidnapping as a risk. Round 68: 7 advisories name curfews, but only as standing limits on the personnel of the US government.",
     "origins": [
       "us-state-department"
     ],
@@ -29435,6 +29449,130 @@
       "https://www.odpt.org/",
       "https://api.odpt.org/api/v4/odpt:TrainInformation",
       "https://developer.odpt.org/"
+    ]
+  },
+  {
+    "id": "gdelt-events-curfew",
+    "name": "GDELT 2.0 Event Database: the events with the CAMEO code 1723, impose curfew",
+    "classes": [
+      "security.curfew"
+    ],
+    "url": "https://www.gdeltproject.org/data.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gdeltproject.org/about.html#termsofuse",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms permit unlimited and unrestricted use of each dataset with no fee, and redistribution in any form. Each use or redistribution cites the GDELT Project with a link to its site."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "Most events of the code are not new curfews. In the read, 2 of 15 articles told of a new curfew, and many others told of road closures and crashes. An adapter must confirm each event."
+    ],
+    "adapter": null,
+    "round": 68,
+    "delay": "every 15 minutes",
+    "history": "The files of 15 minutes. The round read the 95 files from 2026-11-29 10:00 UTC to 2026-11-30 09:45 UTC. One more file gave 404.",
+    "rateLimit": "No published limit. The adapter of gdelt-events asks once each 15 minutes.",
+    "coverage": "World: the news events that GDELT codes as 1723, impose curfew. The 95 files had 25 such events in 65005 events, from 15 articles.",
+    "origins": [
+      "news-media"
+    ],
+    "path": [
+      "data.gdeltproject.org"
+    ],
+    "decision": "plan",
+    "reason": "The code 1723 is the curfews, and the event files give it with a place and no key. But the code is noisy, so an adapter must confirm each event with a second source.",
+    "evidence": [
+      "https://data.gdeltproject.org/documentation/CAMEO.Manual.1.1b3.pdf",
+      "https://www.gdeltproject.org/data.html",
+      "https://www.gdeltproject.org/about.html#termsofuse",
+      "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "https://data.gdeltproject.org/gdeltv2/20261130071500.export.CSV.zip",
+      "https://www.gdeltproject.org/robots.txt"
+    ]
+  },
+  {
+    "id": "us-embassy-alerts",
+    "name": "The security alerts of the US embassies and consulates (the sites of usembassy.gov)",
+    "classes": [
+      "security.curfew"
+    ],
+    "url": "https://www.usembassy.gov/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.usembassy.gov and of three embassy hosts gave 403 with a page titled Technical Difficulties. Section 105 of title 17 of the US Code gives no copyright to a work of the US government."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 68,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "World: the security alerts of the US embassies. These alerts tell of curfews, demonstrations and other local events. The round read no alert.",
+    "origins": [
+      "us-state-department"
+    ],
+    "path": [
+      "www.usembassy.gov"
+    ],
+    "decision": "later",
+    "reason": "Each request of the round got 403, also each robots.txt. The round did not go around the block.",
+    "evidence": [
+      "https://www.usembassy.gov/robots.txt",
+      "https://ht.usembassy.gov/robots.txt",
+      "https://ng.usembassy.gov/robots.txt",
+      "https://ke.usembassy.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "smartraveller-destinations",
+    "name": "Smartraveller: the travel advice of Australia for each destination (destinations-export JSON, DFAT)",
+    "classes": [
+      "security.travel-advisory"
+    ],
+    "url": "https://www.smartraveller.gov.au/destinations-export",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.smartraveller.gov.au/copyright",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The copyright page gives all material under the latest Creative Commons Attribution licence, except the arms, the logos and the trademarks. The resources page has a section RSS feeds and APIs. The robots.txt does not block the export."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 68,
+    "delay": "Days: in the read of 2026-11-30, 21 of 180 destinations had a change in the last 7 days.",
+    "history": "no (the export gives the current advice of each destination)",
+    "rateLimit": "unknown",
+    "coverage": "World: 180 destinations, each with its advice level, its latest update and the time of its change. Round 68: the latest update of 4 destinations names curfews, but only as standing advice.",
+    "origins": [
+      "dfat-australia"
+    ],
+    "path": [
+      "www.smartraveller.gov.au"
+    ],
+    "decision": "plan",
+    "reason": "One JSON file with no key gives the advice level and the latest update of Australia for each destination, under CC BY. Its text names curfews only as standing advice, so it does not get the curfews.",
+    "evidence": [
+      "https://www.smartraveller.gov.au/destinations-export",
+      "https://www.smartraveller.gov.au/copyright",
+      "https://www.smartraveller.gov.au/our-role/resources",
+      "https://www.smartraveller.gov.au/robots.txt"
     ]
   }
 ]

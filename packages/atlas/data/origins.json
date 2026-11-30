@@ -1275,7 +1275,7 @@
     "id": "news-media",
     "name": "The news media that GDELT reads",
     "issues": null,
-    "note": "GDELT codes events from the articles of the news media."
+    "note": "GDELT codes events from the articles of the news media. The records of gdelt-events and gdelt-events-curfew name this origin."
   },
   {
     "id": "nga",
@@ -2069,7 +2069,7 @@
     "id": "us-state-department",
     "name": "US Department of State",
     "issues": null,
-    "note": "The records of state-dept-advisories name this issuer."
+    "note": "The records of state-dept-advisories and us-embassy-alerts name this issuer."
   },
   {
     "id": "us-treasury",
@@ -3096,5 +3096,11 @@
     "name": "The Association for Open Data of Public Transportation (ODPT), with the rail operators of Japan",
     "issues": null,
     "note": "The association operates the Public Transportation Open Data Center. The record of odpt-train-information names this issuer."
+  },
+  {
+    "id": "dfat-australia",
+    "name": "The Department of Foreign Affairs and Trade of Australia (DFAT), with its Smartraveller service",
+    "issues": null,
+    "note": "The record of smartraveller-destinations names this issuer."
   }
 ]
