@@ -19841,39 +19841,44 @@
     "id": "seattle-fire-911",
     "name": "Seattle Real Time Fire 911 Calls",
     "classes": [
-      "fire.structure"
+      "fire.structure",
+      "rescue.search-and-rescue",
+      "cbrne.explosion"
     ],
     "dimensions": [
       "emergency-calls"
     ],
-    "url": "https://catalog.data.gov/dataset/seattle-real-time-fire-911-calls",
+    "url": "https://data.seattle.gov/resource/kzjm-xkqj.json",
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "The pages read state no terms."
+      "url": "https://data.seattle.gov/api/views/kzjm-xkqj.json",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "Round 66: the metadata of the dataset gives the licence Public Domain. The robots.txt of data.seattle.gov allows the /resource/ paths, with a crawl delay of 1 second."
     },
     "cost": "free",
-    "delay": "unknown",
+    "delay": "Minutes: the metadata tells of an update each 5 minutes. In the read of 2026-11-30, the last update of the rows came in the minute of the latest dispatch.",
     "history": "yes",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "one US city",
+    "coverage": "Seattle, a US city: each fire dispatch with its type, address, point and time. The 271 types include water, rope, trench, confined space, ice and tunnel rescues, and explosions.",
     "origins": [
       "seattle-fire-department"
     ],
     "path": [
-      "unknown"
+      "data.seattle.gov"
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "Fire dispatches of one US city through Socrata. Other cities with the same kind of dataset are not checked.",
+    "reason": "The fire department gives each 911 dispatch through the Socrata API of the city, with no key and in the public domain. Its rescue and explosion types give these classes.",
     "evidence": [
-      "https://catalog.data.gov/dataset/seattle-real-time-fire-911-calls"
+      "https://catalog.data.gov/dataset/seattle-real-time-fire-911-calls",
+      "https://data.seattle.gov/api/views/kzjm-xkqj.json",
+      "https://data.seattle.gov/resource/kzjm-xkqj.json?$select=type,count(*)&$group=type&$order=count(*)%20DESC&$limit=400",
+      "https://data.seattle.gov/robots.txt"
     ],
     "round": 10
   },
@@ -29027,6 +29032,246 @@
       "https://www.safetydata.go.kr/disaster-data/view?dataSn=228",
       "https://www.safetydata.go.kr/robots.txt",
       "https://www.globalsecurity.org/space/library/news/2023/space-230531-voa01.htm"
+    ]
+  },
+  {
+    "id": "polisen-events",
+    "name": "Polisen: the event notices of the Swedish Police Authority (API over polisens händelser, JSON)",
+    "classes": [
+      "rescue.search-and-rescue",
+      "security.missing-person"
+    ],
+    "url": "https://polisen.se/api/events",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://polisen.se/om-polisen/om-webbplatsen/oppna-data/regler-for-oppna-data/",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The rules ask for a user agent and HTTPS, at least 10 seconds between calls, and 60 calls each hour at most. They forbid web scraping. The copyright page permits the use of parts of the text, and asks for a contact before a publication. The robots.txt blocks no path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "Hours: the API page tells that the notices come in the hours after the event. Some notices change later.",
+    "history": "The 500 latest notices. The read of 2026-11-30 went back to 2026-11-21.",
+    "rateLimit": "At least 10 seconds between calls, 60 calls each hour and 1440 calls each day.",
+    "coverage": "Sweden: a selection of the call-outs of the police, each with its type and its county or municipality. The read had 44 types, with 1 mountain rescue and 7 missing persons.",
+    "origins": [
+      "se-police"
+    ],
+    "path": [
+      "polisen.se"
+    ],
+    "decision": "plan",
+    "reason": "The police lead the mountain rescues of Sweden, and each notice of the type Fjällräddning is one. The API gives JSON with no key, and the rules permit automated calls with limits.",
+    "evidence": [
+      "https://polisen.se/api/events",
+      "https://polisen.se/om-polisen/om-webbplatsen/oppna-data/api-over-polisens-handelser/",
+      "https://polisen.se/om-polisen/om-webbplatsen/oppna-data/regler-for-oppna-data/",
+      "https://polisen.se/om-polisen/om-webbplatsen/bild-och-text-upphovsratt/",
+      "https://polisen.se/robots.txt",
+      "https://polisen.se/om-polisen/polisens-arbete/fjallraddarna/"
+    ]
+  },
+  {
+    "id": "rnli-launches-api",
+    "name": "RNLI Web API: the latest lifeboat launches of the UK and Ireland (JSON)",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://services.rnli.org/api/launches",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The API page states no terms, and services.rnli.org returned 404 to robots.txt. The GIS Open Data Licence of the RNLI covers only the datasets of its open data site."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "Round 66: the API page tells that a new platform replaces the endpoint. It gives no date and no new URL."
+    ],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "The 50 latest launches at most, with the parameter numberOfShouts.",
+    "rateLimit": "unknown",
+    "coverage": "The UK and Ireland: each launch of a lifeboat of the RNLI, with the station, the time and the lifeboat. A launch has no cause and no point of the casualty.",
+    "origins": [
+      "rnli"
+    ],
+    "path": [
+      "services.rnli.org"
+    ],
+    "decision": "plan",
+    "reason": "Each launch of a lifeboat is a search and rescue call near its station. The API gives JSON with no key. The page announces the end of the endpoint, so the source has a risk.",
+    "evidence": [
+      "https://services.rnli.org/",
+      "https://services.rnli.org/api/launches?numberOfShouts=20",
+      "https://services.rnli.org/robots.txt",
+      "https://data-rnli.opendata.arcgis.com/api/search/v1/collections/all/items?limit=20"
+    ]
+  },
+  {
+    "id": "politiloggen",
+    "name": "Politiloggen: the live log of the incident messages of the Norwegian police",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://www.politiet.no/politiloggen",
+    "access": "page",
+    "auth": "unknown",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.politiet.no disallows the /api/ paths. The round found no terms of the log and no open API."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Norway: the incident messages of the 12 police districts, by theme. The themes include rescue (Redning), sea (Sjø) and missing persons (Savnet).",
+    "origins": [
+      "no-police"
+    ],
+    "path": [
+      "www.politiet.no"
+    ],
+    "decision": "later",
+    "reason": "The page loads the messages by a script, and api.politiet.no refused the connection. A search found no open API, and the robots.txt disallows the /api/ paths.",
+    "evidence": [
+      "https://www.politiet.no/politiloggen",
+      "https://www.politiet.no/robots.txt",
+      "https://politiet.no/globalassets/dokumenter-strategier-og-horinger/pod/presse-og-nyheter/nasjonal-retningslinje-for-publisering-pa-politiloggen.pdf"
+    ]
+  },
+  {
+    "id": "vicemergency-events",
+    "name": "VicEmergency: the incidents and warnings of Victoria (GeoJSON of the public site)",
+    "classes": [
+      "rescue.search-and-rescue",
+      "infra.structure.collapse"
+    ],
+    "url": "https://emergency.vic.gov.au/public/events-geojson.json",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://emergency.vic.gov.au/about-this-site/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The terms permit only limited copies under the Copyright Act. They forbid a copy or a communication to the public without written permission. The robots.txt blocks no path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "no (the file gives the current incidents and warnings.)",
+    "rateLimit": "unknown",
+    "coverage": "Victoria, Australia: the incidents and warnings of the emergency services. The read had 33 items, with 1 rescue of a structure collapse and 1 washaway.",
+    "origins": [
+      "emv-vic"
+    ],
+    "path": [
+      "emergency.vic.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The file names rescues and structure collapses with a point. But the terms forbid a copy to the public without written permission. A support page in a search tells that the feed is not public.",
+    "evidence": [
+      "https://emergency.vic.gov.au/public/events-geojson.json",
+      "https://emergency.vic.gov.au/about-this-site/terms-of-use",
+      "https://emergency.vic.gov.au/robots.txt",
+      "https://support.emergency.vic.gov.au/hc/en-gb/articles/235717508-How-do-I-access-the-VicEmergency-data-feed"
+    ]
+  },
+  {
+    "id": "sa-cfs-incidents",
+    "name": "The emergency services of South Australia: the current incidents of the CFS (JSON)",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://data.eso.sa.gov.au/prod/cfs/criimson/cfs_current_incidents.json",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of data.eso.sa.gov.au disallows each path for each agent but some named bots. The round read no terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "South Australia: the current incidents of the Country Fire Service. The file was not available in the read of 2026-11-30.",
+    "origins": [
+      "sa-emergency-services"
+    ],
+    "path": [
+      "data.eso.sa.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The robots.txt disallows the path for each agent but some named bots. The round did not go around the rule.",
+    "evidence": [
+      "https://data.eso.sa.gov.au/robots.txt"
+    ]
+  },
+  {
+    "id": "uscg-news-releases",
+    "name": "US Coast Guard News: the press releases of the districts",
+    "classes": [
+      "rescue.search-and-rescue"
+    ],
+    "url": "https://www.news.uscg.mil/Press-Releases/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows the tag, category and search paths of the site. The round found no feed link on the list of the releases."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 66,
+    "delay": "unknown",
+    "history": "The list pages go back some years.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the releases of the districts, with the searches and rescues of the Coast Guard as text.",
+    "origins": [
+      "uscg"
+    ],
+    "path": [
+      "www.news.uscg.mil"
+    ],
+    "decision": "later",
+    "reason": "The releases tell of searches and rescues as text, with no type and no point. The robots.txt disallows the tag list of search and rescue.",
+    "evidence": [
+      "https://www.news.uscg.mil/Press-Releases/",
+      "https://www.news.uscg.mil/robots.txt"
     ]
   }
 ]
