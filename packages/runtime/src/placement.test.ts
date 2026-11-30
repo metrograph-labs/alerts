@@ -17,6 +17,9 @@ import {
   choiceCount,
   computeMeter,
   countryFragment,
+  DEFAULT_METRO_KM,
+  metroFragment,
+  readPoints,
   distinctRows,
   fixedSlotId,
   fragmentInput,
@@ -52,6 +55,7 @@ interface OfferSpec {
   readonly term?: "on-demand" | "spot";
   readonly currency?: string;
   readonly country?: string;
+  readonly point?: { readonly lat: number; readonly lon: number };
 }
 
 function offer(spec: OfferSpec): MeteredObservation {
@@ -64,7 +68,7 @@ function offer(spec: OfferSpec): MeteredObservation {
       source: spec.provider,
       sourceId: `${spec.plan}/${spec.region}/${term}`,
       title: `${spec.provider} ${spec.plan}`,
-      location: { provider: spec.provider, region: spec.region, ...(spec.country === undefined ? {} : { country: spec.country }) },
+      location: { provider: spec.provider, region: spec.region, ...(spec.country === undefined ? {} : { country: spec.country }), ...(spec.point === undefined ? {} : { point: spec.point }) },
       term: { kind: term },
       specs: [{ name: "memory", value: spec.memory ?? "2048 MiB" }],
     },
@@ -420,6 +424,91 @@ describe("the country of each copy (AL-146)", () => {
     const bad: readonly FixedCopy[] = [{ kind: "cloud", provider: "provider-a", region: "region-1", country: "nl" }];
     expect(() => placementLayer(input(offers, { chances, fixed: bad }))).toThrow(RangeError);
     expect(() => fragmentInput(CHANCES, countryFragment("NL"))).toThrow(RangeError);
+  });
+});
+
+describe("the metro of each copy (AL-201)", () => {
+  // Made-up points. provider-a and provider-b are about 15 km apart, provider-c is far from both.
+  const near = { lat: 10, lon: 10 };
+  const offers = [
+    offer({ provider: "provider-a", region: "region-1", plan: "small", hourly: 0.01, point: near }),
+    offer({ provider: "provider-b", region: "region-1", plan: "small", hourly: 0.01, point: { lat: 10.1, lon: 10.1 } }),
+    offer({ provider: "provider-c", region: "region-1", plan: "small", hourly: 0.01, point: { lat: 30, lon: 40 } }),
+  ];
+  const chances: PlacementChances = { ...CHANCES, metro: { works: 0.995, kind: "assumed", source: "a test input" } };
+  const sharedIds = (build: ReturnType<typeof placementLayer>): readonly string[] => (build.layer.shared ?? []).map((each) => each.id);
+  const usesOf = (build: ReturnType<typeof placementLayer>, slot: number, key: string): readonly string[] =>
+    build.layer.slots[slot]?.candidates.find((candidate) => candidate.key === key)?.uses ?? [];
+
+  it("adds no metro fragment without a metro input", () => {
+    const build = placementLayer(input(offers));
+    expect(sharedIds(build).some((id) => id.startsWith("metro:"))).toBe(false);
+    expect(build.unpointed).toEqual([]);
+  });
+
+  it("puts two near regions in one metro, and a far region in its own metro", () => {
+    const build = placementLayer(input(offers, { chances }));
+    const one = metroFragment("provider-a/region-1");
+    expect(sharedIds(build).filter((id) => id.startsWith("metro:")).sort()).toEqual([one, metroFragment("provider-c/region-1")]);
+    expect(usesOf(build, 0, "provider-a/region-1")).toContain(one);
+    expect(usesOf(build, 0, "provider-b/region-1")).toContain(one);
+    expect(usesOf(build, 0, "provider-c/region-1")).toContain(metroFragment("provider-c/region-1"));
+    expect(fragmentInput(chances, one)).toBe(chances.metro);
+    expect(checkPlacement(build.layer, build.base).filter((fault) => fault.level === "error")).toEqual([]);
+  });
+
+  it("splits the two near regions with a step shorter than their distance", () => {
+    const build = placementLayer(input(offers, { chances, metroKm: 5 }));
+    expect(sharedIds(build).filter((id) => id.startsWith("metro:"))).toHaveLength(3);
+    expect(DEFAULT_METRO_KM).toBe(100);
+  });
+
+  it("gives two copies in two metros a larger chance than two copies in one metro at the same cost", () => {
+    const rows = distinctRows(planCopies(placementLayer(input(offers, { chances })), TODAY).front);
+    const two = rows.filter((row) => Object.values(row.choice).every((value) => value !== null));
+    expect(two.length).toBeGreaterThan(0);
+    expect(two.every((row) => Object.values(row.choice).some((value) => value?.startsWith("provider-c/") === true))).toBe(true);
+  });
+
+  it("gives a site its point from the points input, and the metro of a near region", () => {
+    const fixed: readonly FixedCopy[] = [{ kind: "site", site: "home" }];
+    const site = { works: 0.99, kind: "assumed" as const, source: "a test input" };
+    const build = placementLayer(input(offers, { chances: { ...chances, site }, fixed, copies: 1, points: { "site/home": { lat: 10.05, lon: 10.05 } } }));
+    // The site is near provider-a and provider-b, so the three share one metro. Its id is the first sorted key.
+    const metro = metroFragment("provider-a/region-1");
+    expect(build.layer.slots[0]?.candidates[0]?.uses).toContain(metro);
+    expect(usesOf(build, 1, "provider-a/region-1")).toContain(metro);
+    expect(usesOf(build, 1, "provider-b/region-1")).toContain(metro);
+    expect(build.unpointed).toEqual([]);
+  });
+
+  it("lets a point of the points input replace the point of the offers", () => {
+    const build = placementLayer(input(offers, { chances, points: { "provider-c/region-1": near } }));
+    expect(usesOf(build, 0, "provider-c/region-1")).toContain(metroFragment("provider-a/region-1"));
+  });
+
+  it("lists each copy and candidate with no point, and gives them no metro fragment", () => {
+    const more = [...offers, offer({ provider: "provider-d", region: "region-2", plan: "small", hourly: 0.01 })];
+    const fixed: readonly FixedCopy[] = [{ kind: "site", site: "home" }];
+    const site = { works: 0.99, kind: "assumed" as const, source: "a test input" };
+    const build = placementLayer(input(more, { chances: { ...chances, site }, fixed, copies: 1 }));
+    expect(build.unpointed).toEqual(["provider-d/region-2", "site/home"]);
+    expect(usesOf(build, 1, "provider-d/region-2").some((id) => id.startsWith("metro:"))).toBe(false);
+    expect((build.layer.slots[0]?.candidates[0]?.uses ?? []).some((id) => id.startsWith("metro:"))).toBe(false);
+  });
+
+  it("refuses a bad step, and a metro fragment with no input", () => {
+    expect(() => placementLayer(input(offers, { chances, metroKm: -1 }))).toThrow(RangeError);
+    expect(() => placementLayer(input(offers, { chances, metroKm: Number.NaN }))).toThrow(RangeError);
+    expect(() => fragmentInput(CHANCES, metroFragment("provider-a/region-1"))).toThrow(RangeError);
+  });
+
+  it("reads a points file, and refuses a bad point", () => {
+    expect(readPoints({ home: { lat: 1.5, lon: -2.5 } })).toEqual({ home: { lat: 1.5, lon: -2.5 } });
+    expect(readPoints({})).toEqual({});
+    for (const bad of [[], { home: { lat: 91, lon: 0 } }, { home: { lat: 0, lon: 181 } }, { home: { lat: 0 } }, { home: { lat: 0, lon: 0, name: "x" } }, { home: { lat: "0", lon: 0 } }]) {
+      expect(typeof readPoints(bad)).toBe("string");
+    }
   });
 });
 
