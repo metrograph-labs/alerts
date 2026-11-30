@@ -48,6 +48,7 @@
     "@mark1russell7/alerts-source-tsunami": "workspace:*",
     "@mark1russell7/alerts-source-usgs": "workspace:*",
     "@mark1russell7/algebra": "^0.9.9",
+    "@mark1russell7/capacity": "^0.1.0",
     "@mark1russell7/files": "^0.0.9",
     "@mark1russell7/geo": "^0.5.23",
     "@mark1russell7/lag": "^0.5.4",
