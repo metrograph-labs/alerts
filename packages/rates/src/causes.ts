@@ -13,6 +13,29 @@ import { wilson } from "@mark1russell7/rigor-statistics";
 
 /** The cited counts of each cause, by the prefix of the kind and then by the id of the cause. */
 export const CAUSE_READS: Readonly<Record<string, Readonly<Record<string, readonly CauseRead[]>>>> = {
+  // Each death of these floods has a cause in its report, and no report names CO poisoning. A short count can miss a CO death after the flood.
+  "met.flood": {
+    "co-poisoning": [
+      {
+        deaths: 0,
+        of: 43,
+        source: "Donnell HD, Hamm R. Flood-Related Mortality -- Missouri, 1993. MMWR, 1993",
+        url: "https://www.cdc.gov/mmwr/preview/mmwrhtml/00022339.htm",
+      },
+      {
+        deaths: 0,
+        of: 30,
+        source: "CDC. Flood-Related Mortality -- Georgia, July 4-14, 1994. MMWR, 1994",
+        url: "https://www.cdc.gov/mmwr/preview/mmwrhtml/00032058.htm",
+      },
+      {
+        deaths: 0,
+        of: 31,
+        source: "CDC. Storm-Related Mortality -- Central Texas, October 17-31, 1998. MMWR 49(7), 2000",
+        url: "https://www.cdc.gov/mmwr/preview/mmwrhtml/mm4907a1.htm",
+      },
+    ],
+  },
   "met.winter": {
     "co-poisoning": [
       {
