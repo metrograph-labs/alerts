@@ -82,6 +82,8 @@ import {
   FOLD_HEAP_VARIABLE,
   foldHeapLimit,
   foldHeapOf,
+  HOST_RESERVE_VARIABLE,
+  hostReserveOf,
   FOLD_TIMEOUT_MS,
   foldStep,
   foldVersionOf,
@@ -235,9 +237,12 @@ async function foldLive(): Promise<void> {
     // Each fold reads the memory again: the fold before it gave its memory back (AL-175).
     // A heap of the variable FOLD_HEAP_VARIABLE goes before the heap from the memory of the host (AL-245).
     const given = foldHeapOf(process.env[FOLD_HEAP_VARIABLE]);
+    // The reserve of the host comes from the variable HOST_RESERVE_VARIABLE (AL-255).
+    const reserve = hostReserveOf(process.env[HOST_RESERVE_VARIABLE]);
     const memory = await hostMemory();
-    const heap = given ?? foldHeapLimit(memory, Math.floor(getHeapStatistics().heap_size_limit / MIB));
-    const source = given === undefined ? "the free memory and swap of the host (AL-175)" : `the variable ${FOLD_HEAP_VARIABLE}`;
+    const heap = given ?? foldHeapLimit(memory, Math.floor(getHeapStatistics().heap_size_limit / MIB), reserve);
+    const left = reserve === undefined ? "" : `, less the reserve of ${String(reserve)} MiB of the variable ${HOST_RESERVE_VARIABLE}`;
+    const source = given === undefined ? `the free memory and swap of the host${left} (AL-175)` : `the variable ${FOLD_HEAP_VARIABLE}`;
     const free = `${String(memory.available)} MiB of free memory and ${String(memory.swap)} MiB of free swap`;
     print.line(heap === undefined ? `The fold ${set} has the default heap limit of node. The host has ${free}.` : `The fold ${set} has a heap limit of ${String(heap)} MiB, from ${source}. The host has ${free}.`);
     const fold = foldStep(runtime, home, process.execPath, set, heap);
@@ -382,6 +387,9 @@ async function restartLive(): Promise<void> {
  */
 async function deploy(args: DeployArgs): Promise<void> {
   const began = Date.now();
+  // A bad value of a variable of the fold throws here, before the stop of the runtime (AL-255).
+  foldHeapOf(process.env[FOLD_HEAP_VARIABLE]);
+  hostReserveOf(process.env[HOST_RESERVE_VARIABLE]);
   let running = (await liveCopies()) !== "down";
   let stopped = false;
   let sha = "";

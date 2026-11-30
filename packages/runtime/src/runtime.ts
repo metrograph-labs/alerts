@@ -754,19 +754,23 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       if (closed !== undefined) throw new Error("The runtime is closed: it writes no snapshot.");
       if (snapshotWrite !== undefined) throw new Error("A write of the snapshot is in progress.");
       // The mark is the last event of the log. Each write of the log goes through `append`, thus the state has each event up to it.
-      const head = log.head();
-      const last = [...log.entries({ after: head - 1, types: EVENT_TYPES, limit: 1 })][0];
-      const first = firstEventId(log);
-      if (last === undefined || last.seq !== head || first === undefined) throw new Error("The last event of the log has a type that this build does not know.");
-      const key = snapshotKey(config, { first, recoveries: log.counts().get("recovered") ?? 0 });
+      // The count of each type reads the whole index of the types of the log, thus it has its own name (AL-222).
+      const recoveries = within("snapshot: counts of the log", () => log.counts().get("recovered") ?? 0);
       // The cut: the mark, the state and a copy of the index, in this turn of the loop. A fold gives a new state and does not
       // change the state before it, thus the rows of the cut do not change in the pauses of the write. The folds of a pass
       // change the records of each source of the last state in place (AL-136). Thus the cut ends the record scratch of the
       // pass: the next fold copies each record one time, and the records of the cut do not change.
-      if (passRecords !== undefined) passRecords = recordScratch();
-      const mark: FoldMark = { seq: head, id: last.event.id };
-      const cut = { state, entries: entries.snapshot() };
-      const write = store.writeInChunks(key, mark, snapshotRows(cut), chunks);
+      const { key, mark, cut } = within("snapshot: cut of the state", () => {
+        const head = log.head();
+        const last = [...log.entries({ after: head - 1, types: EVENT_TYPES, limit: 1 })][0];
+        const first = firstEventId(log);
+        if (last === undefined || last.seq !== head || first === undefined) throw new Error("The last event of the log has a type that this build does not know.");
+        if (passRecords !== undefined) passRecords = recordScratch();
+        const mark: FoldMark = { seq: head, id: last.event.id };
+        return { key: snapshotKey(config, { first, recoveries }), mark, cut: { state, entries: entries.snapshot() } };
+      });
+      // The name covers the part of the write before its first pause: the first transaction (AL-222).
+      const write = within("snapshot: start of the write", () => store.writeInChunks(key, mark, snapshotRows(cut), chunks));
       snapshotWrite = write;
       try {
         const count = await write;
@@ -820,14 +824,19 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // turn between the sections, the liveness reply comes between them, and a block is only as long as its longest section.
       await nextTurn();
       const { breadth, surprise } = within("pass: indicator reads", () => {
-        const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
+        // Each read and write of the indicators has its own name (AL-222). On 2026-11-30 a small host waited 15 s in this
+        // section with 0.5 s of CPU, and the name of the section did not tell which store waited.
+        const signals = indicatorReads === undefined ? undefined : within("indicators: signals of the series", () => guarded("read", () => indicatorReads.signals(at)));
         if (signals !== undefined && indicatorReads?.pending() === 0) seriesListed = true;
         // A list before the first complete list gives no breadth. Thus the pass writes no part of the series as the units of an hour.
-        const breadth = signals === undefined || !seriesListed ? undefined : indicators.breadth(signals, places, zones);
+        const breadth = signals === undefined || !seriesListed ? undefined : within("indicators: breadth", () => indicators.breadth(signals, places, zones));
         // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
         // A fault of the store gives no surprise or no write, and the pass continues.
-        const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicators.surprise(breadth, unitReads.histories(bucketOf(at)), unitReads.pairs(bucketOf(at))));
-        if (breadth !== undefined) guarded("add", () => unitReads?.record(at, indicatorUnits(breadth)));
+        const surprise =
+          breadth === undefined || unitReads === undefined
+            ? undefined
+            : within("indicators: histories of the units", () => guarded("read", () => indicators.surprise(breadth, unitReads.histories(bucketOf(at)), unitReads.pairs(bucketOf(at)))));
+        if (breadth !== undefined) within("indicators: record of the units", () => guarded("add", () => unitReads?.record(at, indicatorUnits(breadth))));
         return { breadth, surprise };
       });
       await nextTurn();

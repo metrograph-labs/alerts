@@ -42,7 +42,7 @@
       "CAP 1.2: CBRNE",
       "EM-DAT: Technological > Industrial > Explosion"
     ],
-    "gap": "No live structured source. News and local alerts report these first.",
+    "gap": "No live structured source. News and local alerts report these first. Round 66: seattle-fire-911 is a plan, with the explosion types of the fire dispatches of one city. It is the only live source. Its latest explosion dispatch was on 2024-06-28.",
     "round": 1
   },
   {
@@ -1550,7 +1550,7 @@
       "UNDRR-ISC HIPs 2025: TL Building/Bridge/Tunnel failure",
       "EM-DAT: Technological > Miscellaneous > Collapse"
     ],
-    "gap": "No structured source exists. News and social media report these first.",
+    "gap": "No structured source exists. News and social media report these first. Round 66: the VicEmergency feed has the category Rescue Structure Collapse, but its terms forbid a copy to the public. Thus vicemergency-events is later.",
     "round": 1
   },
   {
@@ -2776,7 +2776,7 @@
       "CAP 1.2: Rescue",
       "FEMA Lifelines: Safety and Security > Search and Rescue"
     ],
-    "gap": "No public structured source was found. Coast Guard news releases are text only.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3160,7 +3160,7 @@
       "MAX Security: Curfew",
       "Riskline"
     ],
-    "gap": "No structured source. Local orders and news report these.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3398,7 +3398,7 @@
       "FEMA Lifelines: Transportation > Railway",
       "UNDRR-ISC HIPs 2025: TL04 transport accidents"
     ],
-    "gap": "Both are records after the fact, not live alerts. Round 39: the RAIB notices come 19 to 36 days after the event, and TSB Canada returned 403. Round 53: the NTSB page of investigations loads its list by a script from a path that robots.txt disallows. Thus the round did not read the list. Round 62: nrc-uscg-reports is a plan, with the railroad events that the NRC gets. It is the only live source of the class. Round 63: the feed of the NSIA tells of rail accidents in Norway, but 11 days after the event. Thus nsia-investigations-rss is later.",
+    "gap": null,
     "round": 1
   },
   {

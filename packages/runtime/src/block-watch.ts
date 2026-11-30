@@ -77,6 +77,20 @@ export const PASS_PHASES = [
   "exchange: report of a round",
   "outage: start of a deploy",
   "loop watch: report of a block",
+  // On 2026-11-30 a small host had two blocks of 25 s in "pass: work after the pass" with 0.4 s of processor time. One
+  // came 30 s after the ready start, and one 30 min later: the times of the write of the snapshot. The steps below are
+  // the parts of that work. Their names show which part waits for the disk.
+  "after pass: keep of the pass",
+  "snapshot: due check of the write",
+  "snapshot: counts of the log",
+  "snapshot: cut of the state",
+  "snapshot: start of the write",
+  "snapshot: chunk of the write",
+  "checkpoint: note of the worker",
+  "indicators: signals of the series",
+  "indicators: breadth",
+  "indicators: histories of the units",
+  "indicators: record of the units",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */

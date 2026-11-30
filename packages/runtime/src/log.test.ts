@@ -272,6 +272,32 @@ describe("a log of a later build", () => {
     log.close();
   });
 
+  // On 2026-11-30 a read of the counts at a write of the snapshot blocked the loop for 23 s (AL-222).
+  it("keeps the counts after each append equal to the counts of the file, also after a duplicate and a rollback", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "alerts-counts-"));
+    const path = join(dir, LOG_FILE);
+    const log = openRuntimeLog(path);
+    const clock = fakeWallClock(T0);
+    await runtimeOn(log, clock, "run-1").pass();
+    const before = new Map(log.counts());
+    const later = { ...envelope("started", "later:2", T0 + MINUTE), type: "later-type" } as unknown as RuntimeEvent;
+    log.appendAll([later, envelope("started", "start:2", T0 + MINUTE) as unknown as RuntimeEvent], () => {});
+    log.appendAll([later], () => {});
+    expect(() =>
+      log.appendAll([envelope("started", "start:3", T0 + 2 * MINUTE) as unknown as RuntimeEvent], () => {
+        throw new Error("a fault in the accept");
+      }),
+    ).toThrow("a fault in the accept");
+    const counts = new Map(log.counts());
+    expect(counts.get("later-type")).toBe(1);
+    expect(counts.get("started")).toBe((before.get("started") ?? 0) + 1);
+    log.close();
+    const again = openRuntimeLog(path);
+    expect(new Map(again.counts())).toEqual(counts);
+    again.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it("gives the same state from the types of the fold as from each type, with no observation", async () => {
     const log = openRuntimeLog(":memory:");
     const clock = fakeWallClock(T0);
