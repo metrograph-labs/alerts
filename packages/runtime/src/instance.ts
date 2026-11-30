@@ -154,7 +154,7 @@ import { channelQuota } from "./quota.ts";
 import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
 import type { FoldContext } from "./state.ts";
 import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
-import { addZoneCodes, codesAtFix, keepShapes, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
+import { addZoneCodes, codesAtFix, keepShapes, phasedCache, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { entryPlaces, keepTransitPlaces, PLACES_START_DELAY, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
 import { fixReads, type PositionIntake } from "./position-intake.ts";
@@ -1340,8 +1340,11 @@ export function openInstance(options: InstanceOptions): Instance {
   // The configuration does not change in a process. Thus the rows of the interests are the same at each read.
   const interests = interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) });
 
+  // Each step of synchronous work outside a pass has a name too (AL-222). With no scope, the step runs with no name.
+  const within: PhaseScope = options.phase ?? ((_, work) => work());
+  const steps = options.phase === undefined ? {} : { steps: options.phase };
   // The store of shapes shares the pace of the sources. Thus its requests to the NWS API keep the rests of that host.
-  const store = options.shapes === undefined ? undefined : createShapeStore({ pace, transport: options.transport, userAgent: agent, cache: options.shapes });
+  const store = options.shapes === undefined ? undefined : createShapeStore({ pace, transport: options.transport, userAgent: agent, cache: phasedCache(options.shapes, within) });
   const cache = options.shapes;
   // The places get the codes of the zones near their positions, from the outlines of the store at the start. The fire zones
   // give the fire zone codes (AL-33). The store gives them only when it has each fire zone of the state.
@@ -1391,16 +1394,18 @@ export function openInstance(options: InstanceOptions): Instance {
     told = true;
     options.onPlaceCodes?.();
   };
-  const onShapes = (outcome: ShapeOutcome): void => {
-    // New outlines can change the codes of a fix.
-    if (outcome.ok && outcome.refreshed.requests > 0) fixCodes = new WeakMap();
-    try {
-      checkCodes(outcome);
-    } finally {
-      options.onShapes?.(outcome);
-    }
-  };
-  const shapes = keepShapes({ store, places, onShapes, close: () => cache?.close() });
+  // The check of the codes reads each outline of the watched states, thus it has a name (AL-222).
+  const onShapes = (outcome: ShapeOutcome): void =>
+    within("shapes: report of a refresh", () => {
+      // New outlines can change the codes of a fix.
+      if (outcome.ok && outcome.refreshed.requests > 0) fixCodes = new WeakMap();
+      try {
+        checkCodes(outcome);
+      } finally {
+        options.onShapes?.(outcome);
+      }
+    });
+  const shapes = keepShapes({ store, places, onShapes, close: () => cache?.close(), ...steps });
   const transitCache = options.transit;
   // The keeper of the places reads at most one static feed after each pass (AL-83).
   const placesCache = options.transitPlaces;
@@ -1418,6 +1423,7 @@ export function openInstance(options: InstanceOptions): Instance {
           near: sourceNear(options.config.config, { matchesOnMachine: true }) ?? (() => false),
           key: placesKeyOf,
           onPlaces: options.onTransitPlaces,
+          ...steps,
         });
   const catalogKeeper =
     transitCache === undefined
@@ -1432,6 +1438,7 @@ export function openInstance(options: InstanceOptions): Instance {
           limit: options.transitLimit,
           onFeeds: options.onTransitFeeds,
           onTransit: options.onTransit,
+          ...steps,
         });
   const transit: InstanceTransit | undefined =
     catalogKeeper === undefined
@@ -1658,9 +1665,9 @@ export function openInstance(options: InstanceOptions): Instance {
       latest = keptPass(pass);
       first ??= { at: pass.at };
       const good = options.startGood?.() ?? true;
-      shapes.afterPass(pass.view.incidents, good ? refreshUntil(runtime.config.sources, (descriptor) => nextFetch(runtime.state(), descriptor)) : undefined);
+      within("shapes: steps after a pass", () => shapes.afterPass(pass.view.incidents, good ? refreshUntil(runtime.config.sources, (descriptor) => nextFetch(runtime.state(), descriptor)) : undefined));
       if (good) {
-        transit?.afterPass();
+        if (transit !== undefined) within("transit: steps after a pass", () => transit.afterPass());
         // The snapshot of the start (AL-105). The first write is at the first pass after the good start, when the log has
         // `snapshotFloor` new events since the last snapshot. The write has short transactions with pauses, thus the loop
         // answers its probes in the write (AL-115). The period counts from the start of the write. A failed write tries again
@@ -1696,8 +1703,10 @@ export function openInstance(options: InstanceOptions): Instance {
   });
   // The map assesses each live incident with the policy of the delivery. Thus the level on the map is the level of the person.
   const people = recipients.map((recipient) => recipient.watch);
-  const map = (): MapPayload => {
-    return mapPayload({
+  // The reads of the API have names (AL-222). The map and the history read each live incident and its shapes.
+  const map = (): MapPayload =>
+    within("api: map", () =>
+      mapPayload({
       at: latest?.at ?? null,
       incidents: latest?.view.incidents ?? [],
       coverage: latest?.view.coverage ?? [],
@@ -1713,11 +1722,12 @@ export function openInstance(options: InstanceOptions): Instance {
       ...(latest?.breadth === undefined ? {} : { breadth: latest.breadth }),
       // The surprise of the signals of the last pass (AL-24). A fault of the history of the units gives none.
       ...(latest?.surprise === undefined ? {} : { surprise: latest.surprise }),
-    });
-  };
+      }),
+    );
   // The health reads the view of the last pass. The watches of the copies, the balances and the channels are at the time of the read.
   const health = (): HealthPayload =>
-    healthPayload({
+    within("api: health", () =>
+      healthPayload({
       at: latest?.at ?? null,
       now: wall.now(),
       sources: latest?.view.health ?? [],
@@ -1736,11 +1746,13 @@ export function openInstance(options: InstanceOptions): Instance {
       channels: runtime.channels(),
       channelDown: channelDownPolicy(runtime.config.channelDown),
       secrets: options.secretValues ?? [],
-    });
+      }),
+    );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.
   const link = linkRule(runtime.config.link ?? DEFAULT_LINK_POLICY);
   const history = (since: Instant | null): HistoryPayload =>
-    historyPayload({
+    within("api: history", () =>
+      historyPayload({
       at: latest?.at ?? null,
       since,
       merge: runtime.state().merge,
@@ -1751,7 +1763,8 @@ export function openInstance(options: InstanceOptions): Instance {
       sources: delivery.sources,
       shape: shapes.display,
       link,
-    });
+      }),
+    );
   // A round that imports an event or changes the stage of a copy starts a pass soon.
   const rounds =
     worker === undefined
@@ -1759,16 +1772,17 @@ export function openInstance(options: InstanceOptions): Instance {
       : exchangeLoop({
           worker,
           clock,
-          onRound: (round) => {
-            if (round.changed) loop.wake();
-            options.onExchange?.(round);
-          },
+          onRound: (round) =>
+            within("exchange: report of a round", () => {
+              if (round.changed) loop.wake();
+              options.onExchange?.(round);
+            }),
         });
   const copies: InstanceCopies | undefined =
     options.exchange === undefined
       ? undefined
       : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), fetched: () => lastRound(runtime.state().fetched), ...periodOf(runtime.config.sources), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
-  const outage = outageWorker(options, loop.times.passLimit);
+  const outage = outageWorker(options, loop.times.passLimit, within);
   return {
     runtime,
     loop,
@@ -1814,20 +1828,22 @@ function useReadsAt(reads: (at: number) => readonly UseRead[], wall: WallClock):
  * This function makes the worker of the deploy of the outage call when the configuration has an outage call. The function
  * `instanceProblems` checked the setup before. The bound of one deploy is the pass limit, because the drain holds it.
  */
-function outageWorker(options: InstanceOptions, limit: Duration): OutageDeployWorker | undefined {
+function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseScope): OutageDeployWorker | undefined {
   const twilio = twilioSetup(options.secret);
   const setup = outageSetup(options.config, options.secret, twilio.tag === "ok" ? twilio.value : undefined);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   const fetch = options.twilio;
   if (fetch === undefined) throw new Error("The configuration has an outage call, and the instance has no fetch for the requests of Twilio.");
   const log = options.onOutageLog;
+  const deploy = outageDeploy(setup.value, {
+    fetch,
+    clock: options.clock,
+    ...(log === undefined ? {} : { log }),
+    ...(options.outageBundles === undefined ? {} : { bundles: options.outageBundles }),
+  });
   return outageDeployWorker({
-    deploy: outageDeploy(setup.value, {
-      fetch,
-      clock: options.clock,
-      ...(log === undefined ? {} : { log }),
-      ...(options.outageBundles === undefined ? {} : { bundles: options.outageBundles }),
-    }),
+    // The part of a deploy before its first wait has a name (AL-222). The requests of a deploy go through the fetch of Twilio.
+    deploy: (signal) => within("outage: start of a deploy", () => deploy(signal)),
     clock: options.clock,
     wall: options.wall,
     limit,

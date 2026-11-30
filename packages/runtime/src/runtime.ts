@@ -5,13 +5,13 @@
  * that it gets.
  */
 import { isFrameClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { bucketOf, channelDownPolicy, type ChannelId, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
+import { bucketOf, channelDownPolicy, type ChannelId, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorUnits, knowsReport, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
 import type { ChunkOptions, FoldMark, FoldSnapshot } from "@mark1russell7/sqlite";
 import { errorMessage } from "@mark1russell7/text";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { BalanceWatch } from "./balance.ts";
-import type { PhaseScope } from "./block-watch.ts";
+import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
 import type { JointWatch } from "./joint.ts";
 import type { DriftWatch } from "./drift.ts";
@@ -31,10 +31,10 @@ import type { RuntimeLog } from "./log.ts";
 import { cutIncidents, modeEvents, modeStatus, observeStep, type ModeStatus, type ObserveParts } from "./observe.ts";
 import { READING_RETENTION, type ReadingStore } from "./readings.ts";
 import { SNAPSHOT_MISSES, snapshotStep } from "./snapshot.ts";
-import { contextKey, FOLD_VERSION, readSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
+import { contextKey, FOLD_VERSION, readSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows as rowsOfSnapshot, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
 import { retention, type RetentionOptions } from "./retention.ts";
 import type { ReadWatch } from "./schedule.ts";
-import { SERIES_READ_BUDGET, seriesReads } from "./series-reads.ts";
+import { indicatorMemo, SERIES_READ_BUDGET, seriesReads } from "./series-reads.ts";
 import { unitHistory } from "./unit-history.ts";
 import { fold, foldScratch, rebuild, recordBatch, recordScratch, type ExchangeCursor, type RecordScratch, type RuntimeState } from "./state.ts";
 import { earliest, nextFetch, systemEvent, systemView, type SystemView, type ViewConfig } from "./view.ts";
@@ -408,6 +408,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   const frame = isFrameClock(clock) ? clock : undefined;
   // The name of each step of synchronous work (AL-222). With no function, the step runs with no name.
   const within: PhaseScope = options.phase ?? ((_, work) => work());
+  // Each row of a start snapshot has a name. The rows go in the pauses of the write, after the step of the pass (AL-222).
+  const snapshotRows = (snapshot: StartSnapshot) => phasedSteps(within, "snapshot: rows of the start snapshot", rowsOfSnapshot(snapshot));
   // The fold retires on a cadence of the event time (AL-109). Thus the retention is a part of the context of the fold.
   const config: ViewConfig = { ...options.view, sources: options.sources.map((source) => source.describe()), retention: options.retention ?? {} };
   const ids = config.sources.map((source) => source.id);
@@ -578,6 +580,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   // The history of the signal units (AL-24): one read of each unit in each hour, in the store of the readings.
   const unitReads = store === undefined ? undefined : unitHistory(store);
   const zones = options.zones ?? [];
+  // The breadth and the surprise of the last pass. A pass with the same series and histories does not calculate them again (AL-222).
+  const indicators = indicatorMemo();
 
   const limit = options.snapshotMisses ?? SNAPSHOT_MISSES;
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`The count of snapshot misses is ${limit}, not an integer of 1 or more.`);
@@ -775,18 +779,22 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     eventsAfterSnapshot: () => log.head() - (snapshotMark?.seq ?? 0),
     async pass(stop) {
       if (closed !== undefined) throw new Error("The runtime is closed: its sources have no session.");
-      const stepped = followStep();
-      const start = clock.now();
-      const gapped = followGap(start);
-      places = options.places?.(start) ?? config.places;
-      const due = options.sources.flatMap((source, at) => {
-        const descriptor = config.sources[at]!;
-        return nextFetch(state, descriptor) <= start ? [{ source, descriptor }] : [];
+      // The work before the fetches has a name too (AL-222): the follow of the clock, the places, and the start of the reads.
+      const { stepped, gapped, due, checks, probes } = within("pass: start of the fetches", () => {
+        const stepped = followStep();
+        const start = clock.now();
+        const gapped = followGap(start);
+        places = options.places?.(start) ?? config.places;
+        const due = options.sources.flatMap((source, at) => {
+          const descriptor = config.sources[at]!;
+          return nextFetch(state, descriptor) <= start ? [{ source, descriptor }] : [];
+        });
+        // A watch reads only when it is due, and its check does not throw. It runs next to the fetches.
+        const checks = Promise.all(scheduled.map((watch) => watch.check(clock, stop, life.signal)));
+        // The probes of the down channels run next to the fetches. A probe does not throw, and it ends at the call limit.
+        const probes = channels?.probe(start, lastFetchSuccess(state.health));
+        return { stepped, gapped, due, checks, probes };
       });
-      // A watch reads only when it is due, and its check does not throw. It runs next to the fetches.
-      const checks = Promise.all(scheduled.map((watch) => watch.check(clock, stop, life.signal)));
-      // The probes of the down channels run next to the fetches. A probe does not throw, and it ends at the call limit.
-      const probes = channels?.probe(start, lastFetchSuccess(state.health));
       // Each fetch ends before the pass ends, also when one of them fails. Thus no fetch of a pass runs on in the next pass.
       // The fetches of the pass share one record scratch (AL-136). Thus n fetches of n sources copy each record of the sources one time, not n times.
       passRecords = recordScratch();
@@ -815,10 +823,10 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
         if (signals !== undefined && indicatorReads?.pending() === 0) seriesListed = true;
         // A list before the first complete list gives no breadth. Thus the pass writes no part of the series as the units of an hour.
-        const breadth = signals === undefined || !seriesListed ? undefined : indicatorBreadth(signals, places, zones);
+        const breadth = signals === undefined || !seriesListed ? undefined : indicators.breadth(signals, places, zones);
         // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
         // A fault of the store gives no surprise or no write, and the pass continues.
-        const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicatorSurprise(breadth, unitReads.histories(bucketOf(at)), MIN_READS, unitReads.pairs(bucketOf(at))));
+        const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicators.surprise(breadth, unitReads.histories(bucketOf(at)), unitReads.pairs(bucketOf(at))));
         if (breadth !== undefined) guarded("add", () => unitReads?.record(at, indicatorUnits(breadth)));
         return { breadth, surprise };
       });

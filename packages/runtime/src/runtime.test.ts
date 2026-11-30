@@ -636,6 +636,7 @@ describe("one pass of the runtime", () => {
     const pass = await runtime.pass();
     // Each section of the pass outside the named steps has a name too. Thus no work of a pass is in the base phase.
     expect(names).toEqual([
+      "pass: start of the fetches",
       "pass: fetch and fold of a source",
       "pass: indicator reads",
       "pass: steps before the view",

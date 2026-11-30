@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
-import { BLOCK_PHASES, BLOCK_WATCH_LIMITS, blockBufferCells, blockReader, phaseRecord, STEP_KEPT, STEP_RECORD, targetWrite, blockWatchSource, blockStep, blockWatchLine, phaseLabel, startBlockWatch, type BlockWatchState } from "./block-watch.ts";
+import { BLOCK_PHASES, BLOCK_WATCH_LIMITS, blockBufferCells, blockReader, markedAnswers, phasedSteps, phaseRecord, type PassPhase, type PhaseScope, STEP_KEPT, STEP_RECORD, targetWrite, blockWatchSource, blockStep, blockWatchLine, phaseLabel, startBlockWatch, type BlockWatchState } from "./block-watch.ts";
 import { timedLogger } from "./output.ts";
 
 const T0 = Date.UTC(2026, 10, 24, 9, 15, 0, 0);
@@ -135,6 +135,36 @@ describe("the worker of the watch of long blocks (AL-119)", () => {
     }
   });
 
+  it("keeps a phase that a step sets after the step, and names the work until the next turn (AL-222)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "block-watch-"));
+    const target = join(dir, "runtime.log");
+    const watch = startBlockWatch({ target, limits: [200, 400], beatEvery: 20, readEvery: 20 });
+    const block = (size: number): void => {
+      const end = performance.now() + size;
+      while (performance.now() < end);
+    };
+    const settle = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 300));
+    try {
+      await watch.ready;
+      watch.phase("start: service and first pass");
+      // The hooks after a pass set the phase of the run inside a step. The phase of the run stays after the step.
+      watch.within("pass: work after the pass", () => watch.phase("run after the good start"));
+      block(500);
+      await settle();
+      watch.untilTurn("host: work after an answer");
+      block(500);
+      await settle();
+      block(500);
+      await settle();
+      const lines = (await readFile(target, "utf8")).split("\n").filter((line) => line !== "");
+      const phases = lines.map((line) => /in the phase "([^"]+)"/u.exec(line)?.[1]);
+      expect(phases.filter((phase, index) => phase !== phases[index - 1])).toEqual(["run after the good start", "host: work after an answer", "run after the good start"]);
+    } finally {
+      await watch.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("runs in a fresh Node process that strips the types of this module, as the runtime does", { timeout: 30_000 }, async () => {
     const dir = await mkdtemp(join(tmpdir(), "block-watch-"));
     const target = join(dir, "runtime.log");
@@ -220,6 +250,22 @@ describe("the record of the phases of the main thread (AL-222)", () => {
     expect(record.phasesOf(thrown, thrown + 1_000)).toEqual([{ phase: "run after the good start", ms: 1_000 }]);
   });
 
+  it("keeps an open step of STEP_KEPT or longer until its end, and no shorter open step (AL-222)", () => {
+    const { record, step, now } = fixture();
+    record.phase("run after the good start");
+    const from = now();
+    const end = record.open("host: work after an answer");
+    step(1_500);
+    end();
+    const short = record.open("host: work after an answer");
+    step(STEP_KEPT - 1);
+    short();
+    expect(record.phasesOf(from, now())).toEqual([
+      { phase: "host: work after an answer", ms: 1_500 },
+      { phase: "run after the good start", ms: STEP_KEPT - 1 },
+    ]);
+  });
+
   it("names the phases of the start before the phase of the run, and none before the first phase", () => {
     const { record, step, now } = fixture();
     const from = now();
@@ -281,5 +327,58 @@ describe("the record of the phases of the main thread (AL-222)", () => {
       await watch.stop();
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the named steps of a generator and of the answers of a host (AL-222)", () => {
+  /** This function gives a scope that keeps the phase of each step. */
+  const scope = (): { within: PhaseScope; seen: PassPhase[] } => {
+    const seen: PassPhase[] = [];
+    return { seen, within: (phase, work) => (seen.push(phase), work()) };
+  };
+
+  it("runs each step of the generator inside the scope, and gives its values and its result", () => {
+    const { within, seen } = scope();
+    function* steps(): Generator<number, string, undefined> {
+      yield 1;
+      yield 2;
+      return "done";
+    }
+    const named = phasedSteps(within, "shapes: step of the basemap build", steps());
+    expect([named.next(), named.next(), named.next()]).toEqual([{ value: 1, done: false }, { value: 2, done: false }, { value: "done", done: true }]);
+    expect(seen).toEqual(["shapes: step of the basemap build", "shapes: step of the basemap build", "shapes: step of the basemap build"]);
+  });
+
+  it("closes the inner generator at an early return, and gives the error of a step", () => {
+    const { within } = scope();
+    let closed = 0;
+    function* steps(): Generator<number, void, undefined> {
+      try {
+        yield 1;
+        yield 2;
+        throw new Error("a fault of a step");
+      } finally {
+        closed += 1;
+      }
+    }
+    const early = phasedSteps(within, "snapshot: rows of the start snapshot", steps());
+    early.next();
+    early.return(undefined);
+    expect(closed).toBe(1);
+    expect(() => [...phasedSteps(within, "snapshot: rows of the start snapshot", steps())]).toThrow("a fault of a step");
+    expect(closed).toBe(2);
+  });
+
+  it("marks each answer before the work of the caller, and no failed call", async () => {
+    const order: string[] = [];
+    const call = markedAnswers(async (ok: boolean) => {
+      if (!ok) throw new Error("no answer");
+      return 7;
+    }, () => order.push("note"));
+    const value = await call(true);
+    order.push("caller");
+    expect(value).toBe(7);
+    await expect(call(false)).rejects.toThrow("no answer");
+    expect(order).toEqual(["note", "caller"]);
   });
 });
