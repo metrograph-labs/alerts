@@ -13,7 +13,7 @@ import {
   expectationProblems,
   foreignIncidents,
   healthPayload,
-  historyPayload,
+  historySteps,
   interestsPayload,
   linkRule,
   localPlaces,
@@ -144,7 +144,8 @@ import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_L
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
 import type { CheckInOptions } from "./checkins.ts";
-import type { PhaseScope } from "./block-watch.ts";
+import { phasedSteps, type PhaseScope } from "./block-watch.ts";
+import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics } from "./metrics.ts";
@@ -1143,7 +1144,7 @@ export interface Instance {
    * This function gives the history payload of the merge state: the changes of each incident at each time of entry on this
    * copy. The value `since` keeps only the incidents with a change at that time or later.
    */
-  readonly history: (since: Instant | null) => HistoryPayload;
+  readonly history: (since: Instant | null) => Promise<HistoryPayload>;
   /** This function gives the rows of the interest graph of each person, from the configuration at the start. */
   readonly interests: () => InterestsPayload;
   /** The worker of the deploy of the outage call, when the configuration has an outage call. The service declares it. */
@@ -1766,9 +1767,10 @@ export function openInstance(options: InstanceOptions): Instance {
     );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.
   const link = linkRule(runtime.config.link ?? DEFAULT_LINK_POLICY);
-  const history = (since: Instant | null): HistoryPayload =>
-    within("api: history", () =>
-      historyPayload({
+  // The steps run in slices with a turn of the event loop between them (AL-266). On 2026-11-30 one read of the full
+  // history held the event loop of a home copy for 3.2 s. The merge state of the read is the state at its start.
+  const history = async (since: Instant | null): Promise<HistoryPayload> => {
+    const steps = historySteps({
       at: latest?.at ?? null,
       since,
       merge: runtime.state().merge,
@@ -1779,8 +1781,9 @@ export function openInstance(options: InstanceOptions): Instance {
       sources: delivery.sources,
       shape: shapes.display,
       link,
-      }),
-    );
+    });
+    return (await runSlices(phasedSteps(within, "api: history", steps))).value;
+  };
   // A round that imports an event or changes the stage of a copy starts a pass soon.
   const rounds =
     worker === undefined

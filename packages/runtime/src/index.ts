@@ -110,7 +110,7 @@ export interface Options {
   /** This function gives the payload of the route `GET /health`. Without it, the API has no health route. */
   readonly health?: (() => HealthPayload) | undefined;
   /** This function gives the payload of the route `GET /history`. Without it, the API has no history route. */
-  readonly history?: ((since: Instant | null) => HistoryPayload) | undefined;
+  readonly history?: ((since: Instant | null) => HistoryPayload | Promise<HistoryPayload>) | undefined;
   /** This function gives the payload of the route `GET /interests` (`ApiOptions.interests`). */
   readonly interests?: (() => InterestsPayload) | undefined;
   /** The folder of the built local page. The API serves its files after its routes (`ApiOptions.page`). */

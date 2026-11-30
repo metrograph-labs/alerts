@@ -148,6 +148,20 @@ export interface HistoryInput {
  * `since` or later is only the read of its times.
  */
 export function historyPayload(input: HistoryInput): HistoryPayload {
+  const steps = historySteps(input);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/**
+ * This function gives the work of `historyPayload` as short steps (AL-266). Each `yield` ends a step: after the groups of the
+ * reports, after each time of a change and after each incident. A caller does the steps in slices, with a turn of the event
+ * loop between two slices. On 2026-11-30 one read of the full history held the event loop of a home copy for 3.2 s.
+ * The input must not change while the steps run. The merge state of the runtime is a new value at each change.
+ */
+export function* historySteps(input: HistoryInput): Generator<void, HistoryPayload, undefined> {
   const since = input.since ?? null;
   const policy = input.policy ?? DEFAULT_ASSESS_POLICY;
   const mutes = input.people.flatMap((person) => (person.interests?.mutes ?? []).flatMap((mute) => (mute.until === undefined ? [] : [mute.until])));
@@ -179,7 +193,9 @@ export function historyPayload(input: HistoryInput): HistoryPayload {
   let next: Instant | null = null;
   const shown: HistoryIncident[] = [];
   // The groups of the reports do not read the time. Thus the time of the current incidents changes nothing.
-  for (const incident of incidents(state, input.at ?? 0, options)) {
+  const groups = incidents(state, input.at ?? 0, options);
+  yield;
+  for (const incident of groups) {
     const own = incident.reports.flatMap((id) => byId.get(id) ?? []);
     const ownMarks = incident.reports.flatMap((id) => marks.get(id) ?? []);
     const entryTimes = [...own.map((report) => entries.get(report.id)!), ...ownMarks.map((mark) => mark.at)];
@@ -205,8 +221,10 @@ export function historyPayload(input: HistoryInput): HistoryPayload {
       // A time edge with no new fact gives a change only when the view changes.
       if (!fact && previous !== undefined && sameView(previous, change)) continue;
       changes.push(change);
+      yield;
     }
     shown.push({ anchor: incident.anchor, reports: incident.reports, status: incident.status, kind: incident.kind, changes });
+    yield;
   }
 
   const regions = new Map<string, HistoryRegion>();
