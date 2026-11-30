@@ -36,7 +36,10 @@ export interface RuntimeLog {
   read(types?: readonly RuntimeEvent["type"][], after?: number): Iterable<RuntimeEvent>;
   /** This function gives the count of the events of the log. */
   count(): number;
-  /** This function gives the count of the events of each type, also of the types that this build does not know. It parses no event. */
+  /**
+   * This function gives the count of the events of each type, also of the types that this build does not know. It parses no
+   * event. The first call reads the index of the types, and each append after it adds its events to the counts (AL-222).
+   */
   counts(): ReadonlyMap<string, number>;
   /** This function gives the entries of the log after a position, in their order. */
   entries(options: EntriesOptions): Iterable<RuntimeLogEntry>;
@@ -161,20 +164,27 @@ function fileOptions(options: RuntimeLogOptions): { readonly makeFolder: true; r
 
 // The log of the runtime on an event log file.
 function runtimeLog(log: EventLogFile<RuntimeEvent>): RuntimeLog & AutoCheckpointing {
+  // The count of each type reads the whole index of the types. On a small host with little free memory, the disk cache
+  // does not hold that index, and on 2026-11-30 the read blocked the loop for 23 s with 0.4 s of CPU (AL-222). Thus the
+  // first call reads the counts, and each append adds to them. Only this connection writes the log.
+  let held: Map<string, number> | undefined;
   return {
     // The filter is on the type of the row, thus the parse does not get a type that this build does not know.
     read: (types = EVENT_TYPES, after) => log.read({ types, after }),
     count: () => log.count(),
-    counts: () => log.counts(),
+    counts: () => (held ??= new Map(log.counts())),
     entries: (options) => log.entries(options),
     head: () => log.head(),
     has: (id) => log.get(id) !== undefined,
     get: (id) => log.get(id),
     appendAll(events, accept) {
       let results;
+      // The events that the transaction writes. A rollback writes none of them, thus the counts change only after a commit.
+      const written: RuntimeEvent[] = [];
       try {
         results = log.appendAll(events, (event) => {
           accept(event);
+          written.push(event);
           return undefined;
         });
       } catch (error) {
@@ -182,6 +192,7 @@ function runtimeLog(log: EventLogFile<RuntimeEvent>): RuntimeLog & AutoCheckpoin
         log.recover();
         throw error;
       }
+      if (held !== undefined) for (const { type } of written) held.set(type, (held.get(type) ?? 0) + 1);
       return results.flatMap((result, at) => (result.kind === "conflict" ? [events[at]!.id] : []));
     },
     autoCheckpoint: (pages) => log.setAutocheckpoint(pages),
