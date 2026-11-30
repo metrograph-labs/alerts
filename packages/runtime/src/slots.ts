@@ -696,8 +696,8 @@ export interface StartKeys {
   /** The hash of each part of each key (AL-244). The code of a slot before AL-244 gives no parts. */
   readonly parts?: { readonly files: Readonly<Record<string, string>>; readonly good: Readonly<Record<string, string>> | null };
   /**
-   * The upgrades of the snapshots of old folds in the code of the slot (AL-239): for each old version, the event types that
-   * only the new fold reads (`SNAPSHOT_UPGRADES`). The code of a slot before AL-239 gives no upgrades.
+   * This field holds the snapshot upgrades of the code of the slot (AL-239). For each old version, it gives the event types
+   * that only the new fold reads (`SNAPSHOT_UPGRADES`). The code of a slot before AL-239 gives no upgrades.
    */
   readonly upgrades?: Readonly<Record<string, readonly string[]>>;
 }
@@ -739,7 +739,7 @@ const keyVersion = (key: string): { readonly version: string; readonly rest: str
 
 /**
  * This function gives the old fold version that the new code upgrades exactly, or undefined (AL-239). The keys of the two
- * slots must differ only in the fold version, and the new code must upgrade a snapshot of the live version with no new event
+ * slots must differ only in the fold version. The new code must upgrade a snapshot of the live version with no new event
  * type. An upgrade with new event types is exact only for a log with no such event, thus the stage still folds for it.
  */
 export function exactUpgrade(live: StartKeys, next: StartKeys): string | undefined {
@@ -751,7 +751,10 @@ export function exactUpgrade(live: StartKeys, next: StartKeys): string | undefin
   return same ? from : undefined;
 }
 
-/** This function tells if the next start can fold the whole log: a key changes with no exact upgrade, or a slot gave no key (AL-239). */
+/**
+ * This function tells if the next start can fold the whole log (AL-239). This occurs when a key changes with no exact
+ * upgrade, or when a slot gave no key.
+ */
 export const keyFolds = (live: StartKeys | undefined, next: StartKeys | undefined): boolean =>
   keyChange(live, next).length > 0 && (live === undefined || next === undefined || exactUpgrade(live, next) === undefined);
 
