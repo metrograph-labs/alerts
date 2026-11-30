@@ -675,7 +675,7 @@
     "id": "data.gdeltproject.org",
     "name": "data.gdeltproject.org",
     "kind": "host",
-    "note": "The host of the feed of gdelt-events."
+    "note": "The host of the feed of gdelt-events and gdelt-events-curfew."
   },
   {
     "id": "data.humdata.org",
@@ -3472,5 +3472,17 @@
     "name": "api.odpt.org",
     "kind": "host",
     "note": "The host of the API of the Public Transportation Open Data Center of Japan, the API of odpt-train-information."
+  },
+  {
+    "id": "www.usembassy.gov",
+    "name": "www.usembassy.gov",
+    "kind": "host",
+    "note": "The host of the list of the sites of the US embassies, the pages of us-embassy-alerts. Each embassy has a host under usembassy.gov."
+  },
+  {
+    "id": "www.smartraveller.gov.au",
+    "name": "www.smartraveller.gov.au",
+    "kind": "host",
+    "note": "The host of Smartraveller, the export of smartraveller-destinations."
   }
 ]
