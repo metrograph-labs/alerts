@@ -19,9 +19,11 @@
  * snapshot of its key and folds the whole log, and the start `leave-snapshot` reads the snapshot of `leave-new`. The gate
  * reads only the start `full`.
  *
- * With the environment variable `PROFILE_DIR`, the script takes a CPU profile of the passes after the open of the start
- * `snapshot` (AL-222). It writes the file `passes-snapshot.cpuprofile` to that folder. One more JSON line gives the functions
- * with the most time. On 2026-11-29 the passes of a small cloud host had blocks of 10 to 30 s, and this record finds their code.
+ * With the environment variable `PROFILE_DIR`, the script takes two CPU profiles of the start `snapshot` (AL-222): one of
+ * the open, and one of the passes after the open. It writes the files `open-snapshot.cpuprofile` and
+ * `passes-snapshot.cpuprofile` to that folder. One more JSON line for each profile gives the functions with the most time.
+ * On 2026-11-29 the passes of a small cloud host had blocks of 10 to 30 s. One block of the open is approximately 60 % of
+ * its time to ready (capacity CAP-109). These records find the code of both.
  */
 import { statSync, writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
@@ -103,6 +105,27 @@ function profileTop(profile: CpuProfile, count: number): { readonly ms: number; 
   return { ms: round(all / 1000), self: top(self), total: top(total) };
 }
 
+/**
+ * This function takes a CPU profile of one part of the start `snapshot` when `PROFILE_DIR` is set. It writes the file
+ * `<part>-snapshot.cpuprofile` and one JSON line with the functions with the most time. Each other start has no profile.
+ */
+async function profiled<T>(start: string, part: string, work: () => Promise<T>): Promise<T> {
+  if (profileDir === "" || start !== "snapshot") return work();
+  const session = new Session();
+  session.connect();
+  await session.post("Profiler.enable");
+  await session.post("Profiler.setSamplingInterval", { interval: 500 });
+  await session.post("Profiler.start");
+  try {
+    return await work();
+  } finally {
+    const { profile } = await session.post("Profiler.stop");
+    session.disconnect();
+    writeFileSync(join(profileDir, `${part}-snapshot.cpuprofile`), JSON.stringify(profile));
+    console.log(JSON.stringify({ kind: "profile", start, part, ...(part === "passes" ? { passes: passes - 1 } : {}), ...profileTop(profile as unknown as CpuProfile, 40) }));
+  }
+}
+
 const KINDS = leave.length === 0 ? (["full", "snapshot"] as const) : (["full", "snapshot", "leave-new", "leave-snapshot"] as const);
 
 // The timer of the watch ticks at this period. A gap above `LONG_MS` between two ticks is one block of the loop.
@@ -182,22 +205,11 @@ for (const kind of KINDS) {
   const lines: string[] = [];
   try {
     await phase("open", phases, async () => {
-      measured = await openMeasuredRuntime(dir, { wall: wallClock({ start: seeded.end }), startSnapshot: true, timeSnapshot: true, report: (line) => lines.push(line), ...(kind.startsWith("leave") ? { copy: leaving } : {}) });
+      measured = await profiled(kind, "open", () => openMeasuredRuntime(dir, { wall: wallClock({ start: seeded.end }), startSnapshot: true, timeSnapshot: true, report: (line) => lines.push(line), ...(kind.startsWith("leave") ? { copy: leaving } : {}) }));
     });
-    const session = profileDir !== "" && kind === "snapshot" ? new Session() : undefined;
-    if (session !== undefined) {
-      session.connect();
-      await session.post("Profiler.enable");
-      await session.post("Profiler.setSamplingInterval", { interval: 500 });
-      await session.post("Profiler.start");
-    }
-    for (let at = 2; at <= passes; at += 1) await phase(`pass-${String(at)}`, phases, () => measured!.pass());
-    if (session !== undefined) {
-      const { profile } = await session.post("Profiler.stop");
-      session.disconnect();
-      writeFileSync(join(profileDir, "passes-snapshot.cpuprofile"), JSON.stringify(profile));
-      console.log(JSON.stringify({ kind: "profile", start: kind, passes: passes - 1, ...profileTop(profile as unknown as CpuProfile, 40) }));
-    }
+    await profiled(kind, "passes", async () => {
+      for (let at = 2; at <= passes; at += 1) await phase(`pass-${String(at)}`, phases, () => measured!.pass());
+    });
   } finally {
     const span = watch.span();
     watch.stop();

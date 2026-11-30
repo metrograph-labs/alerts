@@ -651,6 +651,26 @@ describe("one pass of the runtime", () => {
     log.close();
   });
 
+  // On 2026-11-29 one block of a small host held the indicator reads, the view and the delivery step, and the liveness
+  // check stopped the child. A turn of the event loop between the sections lets the liveness reply come between them.
+  it("gives the event loop one turn between each two sections of the synchronous work of a pass (AL-222)", async () => {
+    const names: string[] = [];
+    const phase: PhaseScope = (name, work) => {
+      names.push(name);
+      setImmediate(() => names.push("turn"));
+      return work();
+    };
+    const good = scripted(WEA, async () => ({ ok: true, observations: [observation(WEA, "w1", T0, { key: "w1", issued: T0 })], complete: true }));
+    const { runtime, log } = open([good], { phase, delivery: { recipients: [], pollEvery: 30_000, retry: 15_000, callLimit: 10_000, flightLimit: 40_000, channels: [] } });
+    await runtime.pass();
+    const sections = names.slice(names.indexOf("pass: indicator reads"));
+    const named = sections.filter((name) => name !== "turn");
+    expect(named).toEqual(["pass: indicator reads", "pass: steps before the view", "pass: view of the state", "pass: observe step", "pass: delivery step", "pass: steps after the delivery", "pass: work after the pass"]);
+    // Each section after the first comes after the turn that the section before it asked for.
+    for (const name of named.slice(1)) expect(sections[sections.indexOf(name) - 1], name).toBe("turn");
+    log.close();
+  });
+
   it("writes each new block of the event loop into the log, opens its line, and wakes at the end of its window (AL-88)", async () => {
     let blocks: readonly LoopBlock[] = [];
     const loopReports = (pass: Pass) => pass.view.step.reports.filter((report) => report.kind.code === "system.loop.block").map((report) => report.op);

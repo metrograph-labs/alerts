@@ -8,6 +8,7 @@ import { isFrameClock, type WallClock } from "@mark1russell7/algebra/clock";
 import { bucketOf, channelDownPolicy, type ChannelId, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
 import type { ChunkOptions, FoldMark, FoldSnapshot } from "@mark1russell7/sqlite";
 import { errorMessage } from "@mark1russell7/text";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { BalanceWatch } from "./balance.ts";
 import type { PhaseScope } from "./block-watch.ts";
@@ -806,6 +807,10 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // The breadth of the indicator signals at the time of the view. A fault of the store gives no breadth, and the pass continues.
       // The names of the sections of the pass (AL-222). On 2026-11-29 a small host had blocks of 11 to 18 s in the pass
       // outside the named steps. Each section has a name, thus the block line names the section that holds the loop.
+      // Each section starts after one turn of the event loop (AL-222). On 2026-11-29 one block of a small host held the
+      // indicator reads, the view and the delivery step with no turn, and the liveness check stopped the child. With a
+      // turn between the sections, the liveness reply comes between them, and a block is only as long as its longest section.
+      await nextTurn();
       const { breadth, surprise } = within("pass: indicator reads", () => {
         const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
         if (signals !== undefined && indicatorReads?.pending() === 0) seriesListed = true;
@@ -817,6 +822,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         if (breadth !== undefined) guarded("add", () => unitReads?.record(at, indicatorUnits(breadth)));
         return { breadth, surprise };
       });
+      await nextTurn();
       const { drilled, quotas, stores, held, stale } = within("pass: steps before the view", () => {
         // Each due drill starts before the view. Thus the system fold of the view gives its run, and the delivery step sends it.
         const drills = options.drills ?? [];
@@ -836,21 +842,26 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         const stale = options.stale?.(at);
         return { drilled, quotas, stores, held, stale };
       });
+      await nextTurn();
       const view = within("pass: view of the state", () => systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }) }));
       folds = view.folds;
       const event = systemEvent(view);
       if (event !== undefined) conflicts.push(...append([event]));
       // The verdict of each source that observes. A source that passes goes live before the delivery step.
+      await nextTurn();
       const observed = within("pass: observe step", () => observeStep(state, view.incidents, observeParts, at));
       if (observed.events.length > 0) conflicts.push(...append(observed.events));
 
       // The system reports of this pass are incidents too, thus the delivery comes after their write.
       // The name covers only the part of the step before its first wait (AL-222).
+      await nextTurn();
       const delivery = await within("pass: delivery step", () => dispatcher?.step(at));
       if (delivery !== undefined) conflicts.push(...delivery.conflicts);
       // The check-ins read the routes of the delivery step: the risk at the places of each person. Their sends are a part of the delivery phase.
+      if (checkIns !== undefined) await nextTurn();
       const checked = checkIns === undefined ? undefined : await within("pass: delivery step", () => checkIns.step(at, delivery?.routes ?? []));
       if (checked !== undefined) conflicts.push(...checked.conflicts);
+      await nextTurn();
       const { wakeAt, modes } = within("pass: steps after the delivery", () => {
         // A new or an ended exhaustion goes into the view of the next pass. Thus that pass comes at once, not at the next fetch.
         // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
@@ -905,6 +916,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         modes,
       };
       // The work of the host after each pass (the reports, the heartbeats, the reload check) has its own step (AL-222).
+      await nextTurn();
       await within("pass: work after the pass", () => options.onPass?.(pass));
       return pass;
     },
