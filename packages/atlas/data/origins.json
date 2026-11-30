@@ -3150,5 +3150,47 @@
     "name": "Traficom, the Finnish Transport and Communications Agency",
     "issues": null,
     "note": "The record of traficom-gnss-statistics names this issuer. Traficom monitors the GNSS frequencies in Finland."
+  },
+  {
+    "id": "twc",
+    "name": "The Texas Workforce Commission (TWC)",
+    "issues": null,
+    "note": "The records of twc-warn-listings and texas-open-data-warn name this issuer. Employers in Texas send their WARN notices to TWC."
+  },
+  {
+    "id": "ca-edd",
+    "name": "The California Employment Development Department (EDD)",
+    "issues": null,
+    "note": "The record of edd-warn-report names this issuer. Employers in California send their WARN notices to the EDD."
+  },
+  {
+    "id": "wa-esd",
+    "name": "The Washington Employment Security Department (ESD)",
+    "issues": null,
+    "note": "The record of wa-esd-warn-database names this issuer."
+  },
+  {
+    "id": "dila",
+    "name": "DILA, the directorate of legal and administrative information of France",
+    "issues": null,
+    "note": "The records of dila-bodacc-pcl and bodacc-ods-api name this issuer. The DILA publishes the BODACC, the official bulletin of civil and commercial notices."
+  },
+  {
+    "id": "eurofound",
+    "name": "Eurofound, the European Foundation for the Improvement of Living and Working Conditions",
+    "issues": null,
+    "note": "The record of eurofound-erm-events names this body. Its monitor records large restructuring events from media reports."
+  },
+  {
+    "id": "uk-gazette",
+    "name": "The Gazette, the official public record of the United Kingdom",
+    "issues": null,
+    "note": "The record of uk-gazette-insolvency names this issuer."
+  },
+  {
+    "id": "quebec-mtess",
+    "name": "The ministry of labour, employment and social solidarity of Quebec (MTESS)",
+    "issues": null,
+    "note": "The record of quebec-collective-layoff-lists names this issuer. Employers in Quebec send their notices of collective layoff to it."
   }
 ]
