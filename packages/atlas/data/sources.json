@@ -22387,8 +22387,10 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Official GPS test and interference notices; access to be checked.",
-    "evidence": [],
+    "reason": "The page gives the official notices of GPS tests and interference. Round 1 did not check its access. Round 71: the robots.txt of www.navcen.uscg.gov gave 403. Thus the round read no other path of the host.",
+    "evidence": [
+      "https://www.navcen.uscg.gov/robots.txt"
+    ],
     "round": 1
   },
   {
@@ -24322,7 +24324,8 @@
     "id": "dma-niord-warnings",
     "name": "Danish Maritime Authority navigational warnings and notices (Niord REST, JSON)",
     "classes": [
-      "transport.sea.navigational-warning"
+      "transport.sea.navigational-warning",
+      "infra.gnss.interference"
     ],
     "url": "https://niord.dma.dk/rest/public/v1/messages?lang=en",
     "access": "api",
@@ -24331,22 +24334,26 @@
       "url": "https://www.dma.dk/safety-at-sea/navigational-information/download-data",
       "automated": "allowed",
       "redistribution": "unclear",
-      "note": "The download page of the DMA names the Niord REST service. The page of its conditions returned 404 on 2026-11-25. A search snippet tells of credit to the DMA."
+      "note": "The download page of the DMA names the Niord REST service. The page of its conditions returned 404 on 2026-11-25. A search snippet tells of credit to the DMA. Round 71: the page of the conditions gave 404 at www.dma.dk. The robots.txt of admin.dma.dk disallows each path, so the round did not read that host."
     },
     "delay": "The newest warning of one read on 2026-11-25 was about 1 hour old.",
     "history": "unknown (the answer holds the messages in force)",
     "rateLimit": "unknown",
-    "coverage": "Danish waters: coastal and local navigational warnings, firing warnings and notices to mariners, each with GeoJSON. On 2026-11-25 the answer had 209 messages, 37 of them warnings, and the newest was 1 hour old.",
+    "coverage": "Danish waters: coastal and local navigational warnings, firing warnings and notices to mariners, each with GeoJSON. On 2026-11-25 the answer had 209 messages, 37 of them warnings, and the newest was 1 hour old. Round 71: on 2026-11-30 the answer had 211 messages, 34 of them warnings. One notice in force tells of interference to GNSS and AIS signals.",
     "origins": [
       "dma"
     ],
     "path": [
       "niord.dma.dk"
     ],
-    "reason": "A live list of the warnings in force, with a shape for each, and no key. Niord is open-source software, so other authorities can publish the same form.",
+    "reason": "A live list of the warnings in force, with a shape for each, and no key. Niord is open-source software, so other authorities can publish the same form. Round 71: a notice in force tells of GNSS and AIS interference in Danish waters, so the source also gives the class of GNSS interference.",
     "evidence": [
       "https://niord.dma.dk/rest/public/v1/messages?lang=en",
-      "https://admin.dma.dk/safety-at-sea/navigational-information/download-data"
+      "https://admin.dma.dk/safety-at-sea/navigational-information/download-data",
+      "https://niord.dma.dk/robots.txt",
+      "https://www.dma.dk/robots.txt",
+      "https://admin.dma.dk/robots.txt",
+      "https://www.dma.dk/safety-at-sea/navigational-information/download-data/conditions-for-the-use-of-data"
     ]
   },
   {
@@ -29744,7 +29751,8 @@
     "id": "ais-fi-bulletins",
     "name": "Fintraffic ANS (AIS Finland): the pre-flight information bulletins of the Helsinki FIR and of the nearby FIRs (HTML pages)",
     "classes": [
-      "transport.air.notam"
+      "transport.air.notam",
+      "infra.gnss.interference"
     ],
     "url": "https://www.ais.fi/bulletins/",
     "access": "page",
@@ -29764,7 +29772,7 @@
     "delay": "Half an hour: the bulletins of the Helsinki FIR update each half hour, and the other bulletins each hour. The read at 13:26 UTC on 2026-11-30 gave files of 13:01 UTC.",
     "history": "no (each bulletin gives the NOTAM that are valid from its time for 7 days)",
     "rateLimit": "unknown",
-    "coverage": "Finland: the IFR and VFR bulletins of the Helsinki FIR, with 144 NOTAM in the IFR bulletin of the read. The index also lists bulletins of the FIRs of Sweden, Norway, Tallinn, Riga and Vilnius.",
+    "coverage": "Finland: the IFR and VFR bulletins of the Helsinki FIR, with 144 NOTAM in the IFR bulletin of the read. The index also lists bulletins of the FIRs of Sweden, Norway, Tallinn, Riga and Vilnius. Round 71: the bulletins of 17:01 UTC on 2026-11-30 had GNSS NOTAM for the Helsinki, Tallinn, Riga, Vilnius and Sweden FIRs.",
     "origins": [
       "fintraffic-ans"
     ],
@@ -29772,7 +29780,7 @@
       "www.ais.fi"
     ],
     "decision": "plan",
-    "reason": "Fintraffic ANS gives the EAD bulletins of the Helsinki FIR as HTML pages with no key. Each NOTAM has its id, its lower and upper limits and its times. The terms permit further refining with no agreement.",
+    "reason": "Fintraffic ANS gives the EAD bulletins of the Helsinki FIR as HTML pages with no key. Each NOTAM has its id, its lower and upper limits and its times. The terms permit further refining with no agreement. Round 71: the bulletins also give the GNSS NOTAM of the Baltic FIRs, so the source also gives the class of GNSS interference.",
     "evidence": [
       "https://www.ais.fi/en/pre-flight-information-bulletins",
       "https://www.ais.fi/bulletins/",
@@ -29781,7 +29789,11 @@
       "https://www.ais.fi/bulletins/esaavfr.htm",
       "https://www.ais.fi/en/about-website",
       "https://www.ais.fi/robots.txt",
-      "https://www.fintraffic.fi/en/fintraffic/terms-use"
+      "https://www.fintraffic.fi/en/fintraffic/terms-use",
+      "https://www.ais.fi/bulletins/eettvfr.htm",
+      "https://www.ais.fi/bulletins/evrrvfr.htm",
+      "https://www.ais.fi/bulletins/eyvlvfr.htm",
+      "https://www.ais.fi/bulletins/enorvfr.htm"
     ]
   },
   {
@@ -29950,6 +29962,130 @@
     "evidence": [
       "https://dip.amesaero.nasa.gov/",
       "https://dip.amesaero.nasa.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "sjofartsverket-navvarn",
+    "name": "Sjöfartsverket: the Swedish navigational warnings and the NAVTEX warnings in force (HTML pages)",
+    "classes": [
+      "transport.sea.navigational-warning",
+      "infra.gnss.interference"
+    ],
+    "url": "https://navvarn.sjofartsverket.se/en/Navigationsvarningar/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms for the warnings. navvarn.sjofartsverket.se has no robots.txt, and the robots.txt of www.sjofartsverket.se permits each path. A search result gives a chart licence that needs a permit for spread."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 71,
+    "delay": "unknown (each warning has its time of issue)",
+    "history": "no (the pages give the warnings in force)",
+    "rateLimit": "unknown",
+    "coverage": "Swedish waters and the Baltic Sea sub-area. On 2026-11-30 the pages had BALTIC SEA NAV WARN 030/26 about GNSS, AIS, radar and DGPS interference in most of the Baltic Sea.",
+    "origins": [
+      "sjofartsverket"
+    ],
+    "path": [
+      "navvarn.sjofartsverket.se"
+    ],
+    "decision": "later",
+    "reason": "The pages give each warning in force with its area and its time, with no key. But they have no feed, and the round found no terms for automated reading.",
+    "evidence": [
+      "https://navvarn.sjofartsverket.se/en/Navigationsvarningar/",
+      "https://navvarn.sjofartsverket.se/en/Navigationsvarningar/Navtex",
+      "https://navvarn.sjofartsverket.se/en/Index",
+      "https://navvarn.sjofartsverket.se/robots.txt",
+      "https://www.sjofartsverket.se/robots.txt"
+    ]
+  },
+  {
+    "id": "digitraffic-nautical-warnings",
+    "name": "Fintraffic Digitraffic: the nautical warnings of the marine API (JSON)",
+    "classes": [
+      "transport.sea.navigational-warning",
+      "infra.gnss.interference"
+    ],
+    "url": "https://meri.digitraffic.fi/api/nautical-warning/v1/warnings/active",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.digitraffic.fi/en/terms-of-service/",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The open data of Fintraffic has the licence CC BY 4.0. The instructions limit a client with no Digitraffic-User header to 60 requests each minute for each IP address."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 71,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "60 requests each minute for each IP address, with no Digitraffic-User header",
+    "coverage": "Finland: the nautical warnings of Finnish waters, according to search results. The round got no data.",
+    "origins": [
+      "fintraffic"
+    ],
+    "path": [
+      "meri.digitraffic.fi"
+    ],
+    "decision": "reject",
+    "reason": "The path of the active nautical warnings gave 404. The marine page of Digitraffic and the OpenAPI document of meri.digitraffic.fi list no path of nautical warnings.",
+    "evidence": [
+      "https://meri.digitraffic.fi/robots.txt",
+      "https://meri.digitraffic.fi/api/nautical-warning/v1/warnings/active",
+      "https://meri.digitraffic.fi/swagger/",
+      "https://meri.digitraffic.fi/swagger/openapi.json",
+      "https://www.digitraffic.fi/en/marine-traffic/",
+      "https://www.digitraffic.fi/en/support/instructions/",
+      "https://www.digitraffic.fi/en/terms-of-service/"
+    ]
+  },
+  {
+    "id": "traficom-gnss-statistics",
+    "name": "Traficom: the statistics of the satellite navigation interference in Finland (HTML page with charts)",
+    "classes": [
+      "infra.gnss.interference"
+    ],
+    "url": "https://tieto.traficom.fi/en/statistics/satellite-navigation-service-interferences-finland",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not find a terms page for the statistics. The robots.txt of tieto.traficom.fi permits each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 71,
+    "delay": "One month or more: the chart gives a count for each month. The page had an update on 2026-11-12.",
+    "history": "yes (the chart gives the months of 2024, 2025 and 2026)",
+    "rateLimit": "unknown",
+    "coverage": "Finland: the count of the GNSS incident reports of waterway transport for each month.",
+    "origins": [
+      "traficom"
+    ],
+    "path": [
+      "tieto.traficom.fi"
+    ],
+    "decision": "reject",
+    "reason": "The page gives counts for each month in a chart, not a notice of each event. Thus it gives no live event of the class.",
+    "evidence": [
+      "https://tieto.traficom.fi/robots.txt",
+      "https://tieto.traficom.fi/en/statistics/satellite-navigation-service-interferences-finland"
     ]
   }
 ]
