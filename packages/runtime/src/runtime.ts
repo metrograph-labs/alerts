@@ -754,19 +754,23 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       if (closed !== undefined) throw new Error("The runtime is closed: it writes no snapshot.");
       if (snapshotWrite !== undefined) throw new Error("A write of the snapshot is in progress.");
       // The mark is the last event of the log. Each write of the log goes through `append`, thus the state has each event up to it.
-      const head = log.head();
-      const last = [...log.entries({ after: head - 1, types: EVENT_TYPES, limit: 1 })][0];
-      const first = firstEventId(log);
-      if (last === undefined || last.seq !== head || first === undefined) throw new Error("The last event of the log has a type that this build does not know.");
-      const key = snapshotKey(config, { first, recoveries: log.counts().get("recovered") ?? 0 });
+      // The count of each type reads the whole index of the types of the log, thus it has its own name (AL-222).
+      const recoveries = within("snapshot: counts of the log", () => log.counts().get("recovered") ?? 0);
       // The cut: the mark, the state and a copy of the index, in this turn of the loop. A fold gives a new state and does not
       // change the state before it, thus the rows of the cut do not change in the pauses of the write. The folds of a pass
       // change the records of each source of the last state in place (AL-136). Thus the cut ends the record scratch of the
       // pass: the next fold copies each record one time, and the records of the cut do not change.
-      if (passRecords !== undefined) passRecords = recordScratch();
-      const mark: FoldMark = { seq: head, id: last.event.id };
-      const cut = { state, entries: entries.snapshot() };
-      const write = store.writeInChunks(key, mark, snapshotRows(cut), chunks);
+      const { key, mark, cut } = within("snapshot: cut of the state", () => {
+        const head = log.head();
+        const last = [...log.entries({ after: head - 1, types: EVENT_TYPES, limit: 1 })][0];
+        const first = firstEventId(log);
+        if (last === undefined || last.seq !== head || first === undefined) throw new Error("The last event of the log has a type that this build does not know.");
+        if (passRecords !== undefined) passRecords = recordScratch();
+        const mark: FoldMark = { seq: head, id: last.event.id };
+        return { key: snapshotKey(config, { first, recoveries }), mark, cut: { state, entries: entries.snapshot() } };
+      });
+      // The name covers the part of the write before its first pause: the first transaction (AL-222).
+      const write = within("snapshot: start of the write", () => store.writeInChunks(key, mark, snapshotRows(cut), chunks));
       snapshotWrite = write;
       try {
         const count = await write;

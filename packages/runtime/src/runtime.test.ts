@@ -290,6 +290,25 @@ describe("a restart from the snapshot of the start (AL-105)", () => {
     }
   }, 120_000);
 
+  // On 2026-11-30 two blocks of 25 s at the writes of the snapshot had the name "pass: work after the pass" only.
+  it("names each part of the write of the snapshot before its first pause (AL-222)", async () => {
+    const place = folder();
+    const store = openFoldSnapshot(join(place, "snapshot.sqlite"));
+    const log = openRuntimeLog(join(place, "runtime.sqlite"));
+    const names: string[] = [];
+    const phase: PhaseScope = (name, work) => (names.push(name), work());
+    try {
+      const runtime = openRuntime({ log, clock: fakeWallClock(T0), sources: [], watch: () => ({ places: [KANSAS], kinds: ["met"] }), view: VIEW, run: "run-0", startSnapshot: store, phase });
+      await runtime.pass();
+      names.length = 0;
+      expect(await runtime.writeStartSnapshot()).toBeGreaterThan(0);
+      expect(names.slice(0, 3)).toEqual(["snapshot: counts of the log", "snapshot: cut of the state", "snapshot: start of the write"]);
+    } finally {
+      log.close();
+      store.close();
+    }
+  });
+
   it("folds the whole log when the snapshot has another key, and writes no snapshot with no store", async () => {
     const place = folder();
     const path = join(place, "runtime.sqlite");
