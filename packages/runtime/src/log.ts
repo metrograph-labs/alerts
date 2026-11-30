@@ -7,6 +7,7 @@ import { basename } from "node:path";
 import type { Instant } from "@mark1russell7/alerts";
 import { listRecoveries, openCheckedEventLog, openEventLog, type EventLogFile, type RecoveryEntry } from "@mark1russell7/sqlite";
 import { envelope, EVENT_TYPES, parseEvent, type RecoveredEvent, type RuntimeEvent } from "./events.ts";
+import type { AutoCheckpointing } from "./checkpoint-worker.ts";
 import { blockingCheckDue, logCheckPath, readLogCheckFile } from "./log-check.ts";
 
 /** One event of the log with its position. The position of a later event is larger. */
@@ -78,7 +79,8 @@ export interface CheckedLogOptions extends RuntimeLogOptions {
 
 /** The result of `openCheckedRuntimeLog`. */
 export interface CheckedLog {
-  readonly log: RuntimeLog;
+  /** The log. The worker of checkpoints turns the automatic checkpoint of its connection off (AL-222). */
+  readonly log: RuntimeLog & AutoCheckpointing;
   /** This value is the event of the recovery, or `undefined` when the file passed its check. */
   readonly recovered: RecoveredEvent | undefined;
   /**
@@ -158,7 +160,7 @@ function fileOptions(options: RuntimeLogOptions): { readonly makeFolder: true; r
 }
 
 // The log of the runtime on an event log file.
-function runtimeLog(log: EventLogFile<RuntimeEvent>): RuntimeLog {
+function runtimeLog(log: EventLogFile<RuntimeEvent>): RuntimeLog & AutoCheckpointing {
   return {
     // The filter is on the type of the row, thus the parse does not get a type that this build does not know.
     read: (types = EVENT_TYPES, after) => log.read({ types, after }),
@@ -182,6 +184,7 @@ function runtimeLog(log: EventLogFile<RuntimeEvent>): RuntimeLog {
       }
       return results.flatMap((result, at) => (result.kind === "conflict" ? [events[at]!.id] : []));
     },
+    autoCheckpoint: (pages) => log.setAutocheckpoint(pages),
     close: () => log.close(),
   };
 }

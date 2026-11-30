@@ -54,7 +54,7 @@ import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
 import type { ServiceBuilder } from "@mark1russell7/service";
 import { nodeHostPorts } from "@mark1russell7/service/host";
-import { checkIntegrityInBackground } from "@mark1russell7/sqlite";
+import { checkIntegrityInBackground, type FoldSnapshot } from "@mark1russell7/sqlite";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { SqliteHostStateStore } from "polite-crawler";
@@ -87,6 +87,7 @@ import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
+import { checkpointNoteLine, startCheckpointWorker, WAL_AUTO_CHECKPOINT, type CheckpointWorker } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
@@ -100,7 +101,7 @@ import { hostFolder, signalWarning } from "./host.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
-import { openStartSnapshots, SNAPSHOT_UPGRADES, START_SNAPSHOTS_FOLDER, startReadText } from "./start-snapshot.ts";
+import { openStartSnapshots, SNAPSHOT_UPGRADES, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText } from "./start-snapshot.ts";
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { outputOf, timedLogger } from "./output.ts";
@@ -342,10 +343,45 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   let marked = false;
   // The watch of the event loop starts at the good start (AL-88). A start folds the log in one block, and the ready window of the supervisor measures it.
   let loopWatch: LoopWatch | undefined;
+  // The worker of checkpoints (AL-222). It starts at the good start, thus the start has no more threads.
+  let checkpoints: CheckpointWorker | undefined;
+  // The automatic checkpoint of the main connections of the log, the readings and the snapshots: 0 while the worker operates.
+  const autoCheckpoint = (pages: number): void => {
+    try {
+      log.autoCheckpoint(pages);
+      readings.autoCheckpoint(pages);
+      opened?.autoCheckpoint(pages);
+    } catch (error) {
+      out.error(`The limit of the automatic checkpoint did not change: ${errorMessage(error)}`);
+    }
+  };
+  const startCheckpoints = (): void => {
+    try {
+      checkpoints = startCheckpointWorker({
+        files: [logPath, join(home, READINGS_FILE), join(home, START_SNAPSHOT_FILE)],
+        folders: [join(home, START_SNAPSHOTS_FOLDER)],
+        onNote: (note) => within("checkpoint: note of the worker", () => out.error(checkpointNoteLine(note))),
+        // A worker that ends with no stop gives the checkpoints back to the main connections. Thus each WAL file stays small.
+        onEnd: (error) => {
+          out.error(`The worker of checkpoints stopped${error === undefined ? "" : `: ${errorMessage(error)}`}. The main thread does the checkpoints again.`);
+          autoCheckpoint(WAL_AUTO_CHECKPOINT);
+        },
+      });
+    } catch (error) {
+      out.error(`The worker of checkpoints did not start: ${errorMessage(error)}`);
+      return;
+    }
+    checkpoints.ready.then(
+      () => autoCheckpoint(0),
+      (error: unknown) => out.error(`The worker of checkpoints did not start: ${errorMessage(error)}`),
+    );
+  };
   // The work of the good start: the check of the log, the loop watch, the outage call and the notes of the start.
   const goodStart = (): void => {
     // The integrity check of the log operates in a worker thread, at most one time in a day (AL-223).
     void logCheck.step();
+    // The checkpoints of the WAL files operate in a worker thread (AL-222).
+    startCheckpoints();
     // Each block of 1 s or more goes to the output at once, and the next pass writes it into the log. Thus a stop after a
     // block has its cause on file.
     loopWatch = startLoopWatch({
@@ -421,7 +457,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (recovered !== undefined) snapshot.store?.clear();
   // Each write of the snapshot gives one line with its time (AL-123). Thus a block of the event loop at a write has its cause in the log.
   const opened = snapshot.store;
-  const startStore = opened === undefined ? undefined : { ...timedSnapshot(opened, (write) => out.log(snapshotWriteLine(write))), close: () => opened.close() };
+  // Each part of the write after a pause has a name up to the next turn of the event loop (AL-222).
+  const chunkPause = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => blockWatch?.untilTurn("snapshot: chunk of the write"));
+  const namedChunks = (store: FoldSnapshot): FoldSnapshot => ({ ...store, writeInChunks: (key, mark, rows, chunks) => store.writeInChunks(key, mark, rows, { pause: chunkPause, ...chunks }) });
+  const startStore = opened === undefined ? undefined : { ...namedChunks(timedSnapshot(opened, (write) => out.log(snapshotWriteLine(write)))), close: () => opened.close() };
   // A broken file of shapes goes into quarantine, and the store starts empty. Then the outlines come again from the NWS API.
   const shapes = openShapeCache(join(home, SHAPES_FILE));
   if (shapes.quarantined !== undefined) out.error(`The file ${SHAPES_FILE} was broken. It is in quarantine, and the store of shapes starts empty.`);
@@ -607,7 +646,13 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     profile,
     loop: instance.loop,
     log,
-    logCheck: { close: () => logStop.abort(new Error("The runtime stops.")) },
+    // The stop ends the worker of checkpoints and does not wait for it (AL-222).
+    logCheck: {
+      close: () => {
+        logStop.abort(new Error("The runtime stops."));
+        void checkpoints?.stop();
+      },
+    },
     shapes: instance.shapes,
     ...(instance.transit === undefined ? {} : { transit: instance.transit }),
     quotas,

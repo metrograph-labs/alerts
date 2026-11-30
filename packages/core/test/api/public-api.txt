@@ -1726,6 +1726,7 @@ export interface CheckInConfig {
   readonly name: string;
   readonly zone: string;
   readonly live?: boolean;
+  readonly drill?: boolean;
   readonly schedule?: CheckInSchedule;
   readonly ladder?: Partial<CheckInLadder>;
   readonly code?: SecretRef;

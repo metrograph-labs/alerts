@@ -1662,9 +1662,12 @@ export function openInstance(options: InstanceOptions): Instance {
     // the simplified shapes of the regions of the incidents, not their full outlines (AL-176). Before the good start, no
     // refresh starts.
     onPass: async (pass) => {
-      latest = keptPass(pass);
-      first ??= { at: pass.at };
-      const good = options.startGood?.() ?? true;
+      // Each part of this work has a name (AL-222). Two blocks of 25 s in "pass: work after the pass" had no other name.
+      const good = within("after pass: keep of the pass", () => {
+        latest = keptPass(pass);
+        first ??= { at: pass.at };
+        return options.startGood?.() ?? true;
+      });
       within("shapes: steps after a pass", () => shapes.afterPass(pass.view.incidents, good ? refreshUntil(runtime.config.sources, (descriptor) => nextFetch(runtime.state(), descriptor)) : undefined));
       if (good) {
         if (transit !== undefined) within("transit: steps after a pass", () => transit.afterPass());
@@ -1672,7 +1675,8 @@ export function openInstance(options: InstanceOptions): Instance {
         // `snapshotFloor` new events since the last snapshot. The write has short transactions with pauses, thus the loop
         // answers its probes in the write (AL-115). The period counts from the start of the write. A failed write tries again
         // at the next pass.
-        if (options.startSnapshot !== undefined && !snapshotting && (snapshotAt === undefined || wall.now() >= snapshotAt + START_SNAPSHOT_EVERY) && runtime.eventsAfterSnapshot() >= snapshotFloor) {
+        const snapshotDue = within("snapshot: due check of the write", () => options.startSnapshot !== undefined && !snapshotting && (snapshotAt === undefined || wall.now() >= snapshotAt + START_SNAPSHOT_EVERY) && runtime.eventsAfterSnapshot() >= snapshotFloor);
+        if (snapshotDue) {
           const before = snapshotAt;
           snapshotAt = wall.now();
           snapshotting = true;
