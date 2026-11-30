@@ -17,7 +17,7 @@ import { BLOCK_TALLY_LEAST, type BlockTally, type PhaseScope } from "./block-wat
 import { hostFolder, RUNTIME_PROGRAM } from "./host.ts";
 
 /** The name of the memory status file in the folder of the logs of the host. */
-export const MEMORY_STATUS_FILE = `${RUNTIME_PROGRAM}-memory.json`;
+export const MEMORY_STATUS_FILE: string = `${RUNTIME_PROGRAM}-memory.json`;
 
 /** This function gives the path of the memory status file: next to the log of the program, in `host/logs`. */
 export const memoryStatusPath = (home: string): string => join(hostFolder(home), "logs", MEMORY_STATUS_FILE);
