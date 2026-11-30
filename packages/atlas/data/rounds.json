@@ -4262,12 +4262,13 @@
       "The DOC API of GDELT gave 429 with the text of its limit to two topic queries, 17 seconds apart. The round made no new record of GDELT.",
       "The dataset of PNNL joins DOE-417 and EAGLE-I for 2014 to 2023, and the LADWP dataset gives counts for each year. Both are rejects.",
       "The class still has no planned source. Its gap stays, with the facts of this round.",
-      "The cover is empty: no country has a live source of this class. The best lead is the OE-417 data of the DOE, when its host answers."
+      "The cover is empty: no country has a live source of this class. The best lead is the OE-417 data of the DOE, when its host answers.",
+      "The robots.txt of ukpowernetworks.opendatasoft.com disallows /api/ for each agent. Thus the planned UK Power Networks source of round 26 is later, and infra.power.outage has a gap again."
     ],
     "studies": [],
     "measures": {
       "classes": 217,
-      "gaps": 44,
+      "gaps": 45,
       "cover": {
         "adopted": 59,
         "paths": 59,

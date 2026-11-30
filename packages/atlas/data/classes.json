@@ -1484,7 +1484,7 @@
       "FEMA Lifelines: Energy > Power Grid",
       "EM-DAT: Technological > Miscellaneous"
     ],
-    "gap": null,
+    "gap": "Round 73: the robots.txt of ukpowernetworks.opendatasoft.com disallows /api/ for each agent. Thus the UK Power Networks source is later. ODIN of ORNL is the only plan, and it covers only the 159 US utilities that report to it.",
     "round": 1
   },
   {
