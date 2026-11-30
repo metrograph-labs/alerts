@@ -2279,7 +2279,7 @@
     "id": "fintraffic",
     "name": "Fintraffic, the operator of the Digitraffic services of Finland",
     "issues": null,
-    "note": "The records of digitraffic-road, digitraffic-rail, digitraffic-rail-messages and digitraffic-marine name this body."
+    "note": "The records of digitraffic-road, digitraffic-rail, digitraffic-rail-messages, digitraffic-rail-causes and digitraffic-marine name this body."
   },
   {
     "id": "fraunhofer-ise",
@@ -3084,5 +3084,17 @@
     "name": "The emergency services of South Australia, with the Country Fire Service (CFS)",
     "issues": null,
     "note": "The record of sa-cfs-incidents names this issuer."
+  },
+  {
+    "id": "ns",
+    "name": "NS (Nederlandse Spoorwegen), the main passenger rail operator of the Netherlands",
+    "issues": null,
+    "note": "NS announces the disruptions of the rail network of the Netherlands. The records of rijdendetreinen-disruptions and rijdendetreinen-live name this issuer."
+  },
+  {
+    "id": "odpt",
+    "name": "The Association for Open Data of Public Transportation (ODPT), with the rail operators of Japan",
+    "issues": null,
+    "note": "The association operates the Public Transportation Open Data Center. The record of odpt-train-information names this issuer."
   }
 ]
