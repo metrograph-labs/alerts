@@ -2777,7 +2777,7 @@
     "id": "dgpa",
     "name": "The Directorate-General of Personnel Administration of Taiwan (DGPA)",
     "issues": null,
-    "note": "The DGPA announces the closures of work and schools for natural disasters. The record of dgpa-closures names this issuer."
+    "note": "The DGPA announces the closures of work and schools for natural disasters. The records of dgpa-closures and dgpa-closures-kmz name this issuer."
   },
   {
     "id": "wvde",
@@ -3102,5 +3102,23 @@
     "name": "The Department of Foreign Affairs and Trade of Australia (DFAT), with its Smartraveller service",
     "issues": null,
     "note": "The record of smartraveller-destinations names this issuer."
+  },
+  {
+    "id": "taipei-city-government",
+    "name": "Taipei City Government",
+    "issues": null,
+    "note": "The record of taipei-closure-history names this issuer."
+  },
+  {
+    "id": "east-sussex-county-council",
+    "name": "East Sussex County Council",
+    "issues": null,
+    "note": "The record of east-sussex-school-closures names this issuer."
+  },
+  {
+    "id": "bradford-council",
+    "name": "City of Bradford Metropolitan District Council",
+    "issues": null,
+    "note": "The record of bradford-school-closures names this issuer."
   }
 ]
