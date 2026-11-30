@@ -43,7 +43,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { getHeapStatistics } from "node:v8";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { configHash, LOOP_BLOCK_LIMIT, type LastEndReport } from "@mark1russell7/alerts";
@@ -86,7 +87,8 @@ import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
-import { markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
+import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
+import { memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
 import { checkpointNoteLine, startCheckpointWorker, WAL_AUTO_CHECKPOINT, type CheckpointWorker } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
@@ -124,8 +126,9 @@ const within: PhaseScope = (phase, work) => (blockWatch === undefined ? work() :
  */
 const namedAnswers = <A extends readonly unknown[], R>(call: (...args: A) => Promise<R>): ((...args: A) => Promise<R>) => markedAnswers(call, () => blockWatch?.untilTurn("host: work after an answer"));
 
-// The text of the deploy mark of the host, or undefined (AL-208). Each answer of the exchange reads the small file again, thus a new mark shows at once.
-const markText = (path: string): string | undefined => {
+// The text of a small file, or undefined: the file `DEPLOY_MARK_FILE` of the host (AL-208) and the files of `/proc` (AL-256).
+// Each answer of the exchange reads `DEPLOY_MARK_FILE` again, thus a new deploy shows at once.
+const smallText = (path: string): string | undefined => {
   try {
     return readFileSync(path, "utf8");
   } catch {
@@ -342,6 +345,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The start is good after the startup of the service and one pass. Then the start writes the last good set, and it removes the
   // start marker. A stop before that point gives way to the last good set at the next start with the same files.
   let marked = false;
+  // The time of the good start and the tally of the blocks, for the memory status file (AL-256).
+  let readyAt: number | undefined;
+  const blocks = blockTally();
   // The watch of the event loop starts at the good start (AL-88). A start folds the log in one block, and the ready window of the supervisor measures it.
   let loopWatch: LoopWatch | undefined;
   // The worker of checkpoints (AL-222). It starts at the good start, thus the start has no more threads.
@@ -393,7 +399,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
         within("loop watch: report of a block", () => {
           // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
           const from = monoNow() - (wall.now() - block.at);
-          out.error(blockLine(block, blockWatch?.phasesOf(from, from + block.size), blockWatch?.workerOf(from, from + block.size)));
+          const phases = blockWatch?.phasesOf(from, from + block.size);
+          // The tally of the memory status file gets the longest phase of each block (AL-256).
+          blocks.add({ phase: phases?.[0]?.phase ?? "none", ms: block.size, at: block.at });
+          out.error(blockLine(block, phases, blockWatch?.workerOf(from, from + block.size)));
           instance.loop.wake();
         }),
     });
@@ -422,6 +431,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     within("after pass: lag report", () => lagReport.update(pass.view.at, () => instance.runtime.state().merge.reports));
     if (marked || service.lifecycle?.state !== "running") return;
     marked = true;
+    readyAt = wall.now();
     blockWatch?.phase("run after the good start");
     within("after pass: steps of the good start", goodStart);
   };
@@ -534,7 +544,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     ...(tellIntake === undefined ? {} : { tell: tellIntake }),
     ...(reportIntake === undefined ? {} : { report: reportIntake }),
     ...(positionIntake === undefined ? {} : { position: positionIntake }),
-    ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(markText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }) }, onExchange }),
+    ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(smallText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }) }, onExchange }),
     onPass,
     // The output gets no secret, also when an error quotes a request.
     onError: (error, failures) => out.error(`A pass failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
@@ -643,6 +653,30 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const page = pageFolder(runtimeRoot);
   out.log(pageWarning(await readPageState(runtimeRoot)) ?? "The API serves the local page at the path /.");
 
+  // The memory status file next to the log of the program (AL-256). Only the profile daemon has a supervisor and that log.
+  const statusPath = memoryStatusPath(home);
+  const memoryStatus =
+    name === "daemon"
+      ? memoryStatusLoop({
+          clock: realClock,
+          text: memoryStatusReader({
+            read: smallText,
+            usage: () => process.memoryUsage(),
+            heapLimit: () => getHeapStatistics().heap_size_limit,
+            wall: () => wall.now(),
+            startedAt: Math.round(performance.timeOrigin),
+            readyAt: () => readyAt,
+            blocks,
+            within,
+          }),
+          write: async (text) => {
+            await mkdir(dirname(statusPath), { recursive: true, mode: 0o700 });
+            await writeFileAtomic(statusPath, text, { mode: 0o600 });
+          },
+          onError: (error) => out.error(`A write of the memory status file failed: ${error instanceof Error ? error.name : typeof error}.`),
+        })
+      : undefined;
+
   // The service closes the log, the store of shapes and the sessions of the sources in its shutdown.
   const service = declare({
     port: port("PORT", 8080),
@@ -670,6 +704,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     page,
     ...(instance.outage === undefined ? {} : { outage: instance.outage }),
     ...(instance.mesh === undefined ? {} : { mesh: instance.mesh }),
+    ...(memoryStatus === undefined ? {} : { memoryStatus }),
     start: { use: loaded.use, reasons: loaded.fallback.length },
     ...(instance.copies?.worker === undefined ? {} : { copies: instance.copies.worker }),
     exchange,

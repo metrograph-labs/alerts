@@ -91,6 +91,8 @@ export const PASS_PHASES = [
   "indicators: breadth",
   "indicators: histories of the units",
   "indicators: record of the units",
+  // The memory status file of the child (AL-256): the reads of `/proc` and the text of the file, one time in each minute.
+  "status: memory file",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */
@@ -323,6 +325,58 @@ export function phaseRecord(now: () => number): PhaseRecord {
       }
       return [...shares].map(([phase, ms]) => ({ phase, ms })).sort((a, b) => b.ms - a.ms);
     },
+  };
+}
+
+/** The least size of a block that the tally counts (AL-256). A shorter block goes only into the longest blocks. */
+export const BLOCK_TALLY_LEAST: Duration = 2_000;
+
+/** The count of the longest blocks that the tally keeps (AL-256). */
+export const BLOCK_TALLY_LONGEST = 5;
+
+/** One block in the tally: the longest phase of the block, its size and its start on the wall clock. */
+export interface TalliedBlock {
+  readonly phase: BlockPhase;
+  readonly ms: Duration;
+  readonly at: number;
+}
+
+/** The phase of the blocks and their count. */
+export interface PhaseCount {
+  readonly phase: BlockPhase;
+  readonly count: number;
+}
+
+/** The tally of the blocks of the main thread (AL-256). Its memory has a fixed size. */
+export interface BlockTally {
+  /** This function adds one block with its longest phase. An unknown phase counts as `none`. */
+  add(block: TalliedBlock): void;
+  /** This function gives the count of the blocks over `BLOCK_TALLY_LEAST` of each phase with one block or more. The largest count comes first. */
+  counts(): readonly PhaseCount[];
+  /** This function gives the `BLOCK_TALLY_LONGEST` longest blocks. The longest block comes first. */
+  longest(): readonly TalliedBlock[];
+}
+
+/**
+ * This function gives an empty tally of blocks. The tally has one count for each phase of `BLOCK_PHASES` and at most
+ * `BLOCK_TALLY_LONGEST` blocks. Thus its memory does not grow with the count of the blocks.
+ */
+export function blockTally(): BlockTally {
+  const counts = BLOCK_PHASES.map(() => 0);
+  let longest: TalliedBlock[] = [];
+  return {
+    add: (block) => {
+      const code = BLOCK_PHASES.indexOf(block.phase);
+      const known: TalliedBlock = code < 0 ? { ...block, phase: "none" } : block;
+      if (known.ms > BLOCK_TALLY_LEAST) counts[Math.max(code, 0)]! += 1;
+      longest = [...longest, known].sort((a, b) => b.ms - a.ms || a.at - b.at).slice(0, BLOCK_TALLY_LONGEST);
+    },
+    counts: () =>
+      counts
+        .map((count, code) => ({ phase: BLOCK_PHASES[code]!, count }))
+        .filter((each) => each.count > 0)
+        .sort((a, b) => b.count - a.count),
+    longest: () => longest,
   };
 }
 
