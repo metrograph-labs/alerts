@@ -588,7 +588,8 @@ The heap of a start grows with the count of the routes (AL-154). A route is one 
 - CAP-108 measures the limit of a host with a larger heap.
 - Each instance takes its limit from its heap limit (AL-249). The input is `heap_size_limit` of V8 in the process of the copy, not the memory of the host.
 - The limit is the `hold` of the highest point of the capacity line with a `ceiling` at the heap limit or less. The line has no slope between two points.
-- A heap limit below the lowest point keeps `ROUTE_LIMIT`. The start writes one line with the heap limit in bytes and continues.
+- Each start writes one line with the heap limit in bytes and the route line. The owner sends the bytes to capacity.
+- A heap limit below the lowest point keeps `ROUTE_LIMIT`, with no measurement. Its line is a warning, and the start continues.
 - The runtime counts the routes of each delivery step. The view of the next pass gives a `RouteLoad` with the count and the limit.
 
 A route report has no area. Its kind is `system.store.routes`, with the severity `moderate` and the urgency `expected`. Thus it gets `notice` at most:

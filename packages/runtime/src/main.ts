@@ -586,9 +586,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (instance.zones !== undefined) out.log(zoneCodesText(instance.zones));
   const strays = strayLeavesText(instance.strayLeaves);
   if (strays !== undefined) out.error(strays);
-  // A heap limit below the lowest point of the capacity line keeps the fixed route line (AL-249). The owner asks capacity for a measure.
+  // The start logs the heap limit and the route line of this copy (AL-249). The owner sends the bytes to capacity.
   const routeNote = routeLineText(instance.routeLine);
-  if (routeNote !== undefined) out.log(routeNote);
+  if (routeNote.warn) out.warn(routeNote.text);
+  else out.log(routeNote.text);
   if (instance.transit !== undefined) out.log(transitText(instance.transit.chosen, instance.transit.copied));
   out.log(startReadText(instance.runtime.start));
   // The read position of each other copy at the start (AL-222). Two starts with the same position read the same pages again.
