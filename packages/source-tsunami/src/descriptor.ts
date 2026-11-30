@@ -19,7 +19,8 @@ export function descriptorOf(center: TsunamiCenter): SourceDescriptor {
     id: center.id,
     title: `${center.title}: the latest tsunami message`,
     origins: [NWS_ORIGIN],
-    dependsOn: ["provider:tsunami-gov"],
+    // The site answers through the Akamai network (www.tsunami.gov), as api.weather.gov does.
+    dependsOn: ["provider:tsunami-gov", "cdn:akamai"],
     uses: ["internet", "dns", "power"],
     kinds: [TSUNAMI_KIND],
     coverage,
