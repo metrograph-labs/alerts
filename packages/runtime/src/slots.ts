@@ -770,7 +770,7 @@ const keyVersion = (key: string): { readonly version: string; readonly rest: str
  */
 export function exactUpgrade(live: StartKeys, next: StartKeys): string | undefined {
   const sets = [[live.files, next.files], ...(next.good === null ? [] : [[live.good, next.good]])] as const;
-  const read = sets.map(([before, after]) => (before === null ? undefined : [keyVersion(before), keyVersion(after)] as const));
+  const read = sets.map(([before, after]) => (before === null || after === null ? undefined : [keyVersion(before), keyVersion(after)] as const));
   const from = keyVersion(live.files)?.version;
   if (from === undefined || next.upgrades?.[from]?.length !== 0) return undefined;
   const same = read.every((pair) => pair !== undefined && pair[0] !== undefined && pair[1] !== undefined && pair[0].version === from && pair[1].version !== from && pair[0].rest === pair[1].rest);
