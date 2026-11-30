@@ -116,3 +116,5 @@ jobs:
       - uses: mark1russell7/template/.github/actions/gate-summary@5d70553c6998c5f6f0fed13dc4528f6a207f2f4a # main
         with:
           needs: ${{ toJSON(needs) }}
+          # The job start-gate-tail runs only when tail-changes finds a file of the tail gate. Its skip is not a fail.
+          allow-skip: start-gate-tail

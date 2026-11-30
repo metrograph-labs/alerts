@@ -37,6 +37,15 @@ const patternsOf = (job: string): readonly string[] => {
   return paths.split("\n").map((line) => line.trim()).filter((line) => line !== "");
 };
 
+/** This function gives the patterns of the changes step of a job, or `undefined` when the job has no such step. */
+const patternsOrNone = (job: string): readonly string[] | undefined => {
+  try {
+    return patternsOf(job);
+  } catch {
+    return undefined;
+  }
+};
+
 /** This function tells if a file selects a job, with the rule of on.pull_request.paths: the last pattern that matches a file decides. */
 const selects = (patterns: readonly string[], file: string): boolean =>
   patterns.reduce((match, pattern) => (pattern.startsWith("!") ? (matchesGlob(file, pattern.slice(1)) ? false : match) : matchesGlob(file, pattern) || match), false);
@@ -89,5 +98,24 @@ describe("the jobs of the start gate workflow", () => {
 
   it("wait in the summary for each job of the two gates", () => {
     expect(recordAt("jobs", "summary")["needs"]).toEqual(["changes", "tail-changes", "start-gate", "start-gate-tail"]);
+  });
+
+  // On 2026-11-30 the summary failed on the skip of start-gate-tail when tail-changes found no file (PR 713). The input
+  // changes of the summary covers only the job changes. Thus each job behind another filter must be in allow-skip.
+  it("let the summary pass the skip of each job that a filter other than the job changes selects", () => {
+    const jobs = recordAt("jobs");
+    const filters = Object.keys(jobs).filter((job) => job !== "changes" && patternsOrNone(job) !== undefined);
+    const needs = recordAt("jobs", "summary")["needs"];
+    const filtered = (Array.isArray(needs) ? needs : []).filter((job): job is string => {
+      if (typeof job !== "string" || !isRecord(jobs[job])) return false;
+      const own = jobs[job]["needs"];
+      const list = Array.isArray(own) ? own : [own];
+      return list.some((need) => typeof need === "string" && filters.includes(need));
+    });
+    expect(filtered).toEqual(["start-gate-tail"]);
+    const steps = recordAt("jobs", "summary")["steps"];
+    const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
+    const allowed = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["allow-skip"] ?? "").split(/\s+/) : [];
+    for (const job of filtered) expect(allowed, job).toContain(job);
   });
 });
