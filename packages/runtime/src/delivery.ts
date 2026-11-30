@@ -425,8 +425,18 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       if (context.moving !== undefined) holds = holdPlaces(holds, merged, context.places, context.moving);
       // The routes at the time of the step, after the send limit of each person and the throttle of each channel. The new
       // holds and suppressions go to the log in step 2.
+      // The routes of the last call, with the state, the count of the writes of the step and the count of the sends in flight
+      // at that call (AL-222). With no change of the three, a call gives the same routes. On 2026-11-29 the routes of a quiet
+      // step on a small host took 3 to 9 s, and a quiet step computed them two times.
+      let lastRoutes: { readonly state: RuntimeState; readonly writes: number; readonly flying: number; readonly value: { readonly routes: readonly Route[]; readonly holds: readonly EscalationHold[]; readonly suppressions: readonly Suppression[] } } | undefined;
       const routesNow = (): { readonly routes: readonly Route[]; readonly holds: readonly EscalationHold[]; readonly suppressions: readonly Suppression[] } => {
         const state = context.state();
+        if (lastRoutes !== undefined && lastRoutes.state === state && lastRoutes.writes === writes && lastRoutes.flying === flying.size) return lastRoutes.value;
+        const value = routesOf(state);
+        lastRoutes = { state, writes, flying: flying.size, value };
+        return value;
+      };
+      const routesOf = (state: RuntimeState): { readonly routes: readonly Route[]; readonly holds: readonly EscalationHold[]; readonly suppressions: readonly Suppression[] } => {
         const routes = route({
           state: state.merge,
           incidents: found,
@@ -456,8 +466,12 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       };
       const failures: DeliveryFailure[] = [];
       const conflicts: string[] = [];
+      // The count of the writes of this step. Each write can change the routes.
+      let writes = 0;
       const write = (events: readonly RuntimeEvent[]): void => {
-        if (events.length > 0) conflicts.push(...context.append(events));
+        if (events.length === 0) return;
+        writes += 1;
+        conflicts.push(...context.append(events));
       };
       const fail = (call: DeliveryFailure["call"], target: { readonly key: string; readonly channel: ChannelId; readonly copy?: string }, kind: string, message: string, after?: Duration): Instant => {
         // A refused send backs off: its wait doubles after each refusal of its key in a row, up to the refusal limit.

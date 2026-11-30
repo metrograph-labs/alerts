@@ -83,6 +83,25 @@ describe("liveCanaryLimit (AL-207)", () => {
     expect(liveCanaryLimit(ages, HAND)).toBe(61 * MINUTE);
   });
 
+  // On 2026-11-29 a keepalive canary failed four times at the age of a missed keepalive, with no fault (AL-250).
+  it("passes the age of a missed keepalive at a fetch later in the gap than each measured fetch", () => {
+    // A keepalive each 10 minutes, with each 4th one missed: a gap of 20 minutes. A fetch each minute, 5 s after the keepalive.
+    // The gaps are common, thus the bound of the ages is the largest sampled age of a gap, as on the live canary.
+    const hand = 15 * MINUTE;
+    const sent: number[] = [];
+    for (let at = 0, count = 0; sent.length < 200; at += 10 * MINUTE, count += 1) if (count % 4 !== 3) sent.push(at);
+    const ages: number[] = [];
+    for (let fetch = 5_000; fetch < sent.at(-1)!; fetch += MINUTE) ages.push(fetch - sent.findLast((time) => time <= fetch)!);
+    const window = ages.slice(-CANARY_AGE_WINDOW);
+    expect(Math.max(...window)).toBe(19 * MINUTE + 5_000);
+    const limit = liveCanaryLimit(window, hand);
+    // A fetch 55 s after the keepalive, at the end of the gap, sees an age of 19 min 55 s. Thus the live limit holds it.
+    expect(limit).toBeGreaterThanOrEqual(19 * MINUTE + 55_000);
+    expect(judgeCanary({ pass: false, reason: "late", late: true, age: 19 * MINUTE + 55_000, limit: hand }, limit).pass).toBe(true);
+    // The limit holds one step past the gap, not a second missed keepalive.
+    expect(limit).toBeLessThan(25 * MINUTE);
+  });
+
   it("ignores each age that is not a finite number of 0 or more", () => {
     const ages = [...Array.from({ length: 368 }, () => 62 * MINUTE), Number.NaN, -1, Number.POSITIVE_INFINITY];
     expect(liveCanaryLimit(ages, HAND)).toBe(62 * MINUTE);

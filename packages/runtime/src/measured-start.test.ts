@@ -146,6 +146,33 @@ describe("openMeasuredRuntime", { timeout: 30_000 }, () => {
     expect(again.snapshotWrites).toHaveLength(1);
   });
 
+  it("writes the snapshot at the first pass of a start that read an old snapshot: the probe of the class (AL-222)", async () => {
+    // A runtime that stops before the end of each period must still move its snapshot. Else each start folds more events.
+    const start = Date.now();
+    const first = await openMeasuredRuntime(home, { startSnapshot: true, snapshotFloor: 1 });
+    opened.push(first);
+    await first.pass();
+    await first.close();
+    // The second start reads the fresh snapshot. Its passes 10 minutes later add events, and it stops in the period.
+    const second = await openMeasuredRuntime(home, { wall: fakeWallClock(start + 10 * MINUTE), startSnapshot: true, timeSnapshot: true, snapshotFloor: 1 });
+    opened.push(second);
+    await second.pass();
+    expect(second.snapshotWrites).toEqual([]);
+    const after = second.instance.runtime.eventsAfterSnapshot();
+    expect(after).toBeGreaterThan(0);
+    await second.close();
+    const again = await openMeasuredRuntime(home, { wall: fakeWallClock(start + 20 * MINUTE), startSnapshot: true, timeSnapshot: true, snapshotFloor: after });
+    opened.push(again);
+    expect(again.instance.runtime.start.snapshot).toBeDefined();
+    expect(again.instance.runtime.start.events).toBeGreaterThanOrEqual(after);
+    // The first pass writes, with no time of the wall clock after the start.
+    await again.pass();
+    expect(again.snapshotWrites).toHaveLength(1);
+    // The write starts a period. A pass in it does not write again.
+    await again.pass();
+    expect(again.snapshotWrites).toHaveLength(1);
+  });
+
   it("writes no snapshot before the log has the floor of new events (AL-115)", async () => {
     const measured = await openMeasuredRuntime(home, { startSnapshot: true, timeSnapshot: true });
     opened.push(measured);

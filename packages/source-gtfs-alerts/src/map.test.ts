@@ -3,6 +3,7 @@ import { checkWith, DEFAULT_ASSESS_POLICY, observationId, readingProblems, readi
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { gtfsDescriptor } from "./descriptor.ts";
+import { createGtfsSource } from "./index.ts";
 import { boxArea, sourceIdOf, type GtfsFeed } from "./feed.ts";
 import { BODY_TYPE, feedBodies } from "./fetch.ts";
 import {
@@ -148,6 +149,17 @@ describe("mapObservation of the real feeds", () => {
     const [route] = observationsOf(feed, ZDITM).slice(1).flatMap((observation) => mapObservation(feed, observation).reports);
     expect(route?.areas).toEqual([boxArea({ west: 14.5, south: 53.4, east: 14.6, north: 53.45 })]);
     expect(checkWith(reportSchema, route).tag).toBe("ok");
+  });
+
+  it("reads the places of the getter at each map, so new places need no new source (AL-83)", () => {
+    let places: GtfsFeed["places"];
+    const source = createGtfsSource({ feed: ZDITM_FEED, pace: { scheduler: { schedule: async () => undefined } as never, now: () => 0 }, transport: async () => ({ status: 503, statusText: "Unavailable", headers: {}, body: "" }), userAgent: "alerts-tests", places: () => places });
+    const [observation] = observationsOf(ZDITM_FEED, ZDITM).slice(1);
+    if (observation === undefined) throw new Error("no observation");
+    const areas = (): unknown => source.map({ observation }).reports[0]?.areas;
+    expect(areas()).toEqual([]);
+    places = { routes: { "85": { west: 14.5, south: 53.4, east: 14.6, north: 53.45 } } };
+    expect(areas()).toEqual([boxArea({ west: 14.5, south: 53.4, east: 14.6, north: 53.45 })]);
   });
 });
 

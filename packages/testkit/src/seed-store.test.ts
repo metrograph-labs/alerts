@@ -23,6 +23,10 @@ const FREQUENT_TYPES = ["escalation", "delivery", "hold", "attempt", "cancelled"
 // 36 hours, the worst ratio was 3.4 (2026-11-21). A log has approximately 3 outages of the cell, and most system lines
 // and escalations come at an outage. Thus the rates of a log change much between the seeds, as the days of the live log do.
 const RATE_FACTOR = 4;
+// The frequent types with no floor on their rate. The live log of 2026-11-21 comes from before the coverage groups (AL-241).
+// On the seed of the steady log, the groups cut the holds of the send limit from 83 to 11. AL-264 reads the live log again and
+// puts back the floor.
+const NO_FLOOR: readonly string[] = ["hold"];
 // A mix with more refusals and stops, so that a log of a few hours has each rare type of the delivery path.
 const STRESS_MIX = { ...LIVE_MIX, delivery: { ...LIVE_MIX.delivery!, refusal: 0.5, crash: 0.5 } };
 
@@ -109,7 +113,7 @@ describe("seedStore", () => {
     const hours = (steady.end - steady.start) / 3_600_000;
     for (const type of FREQUENT_TYPES) {
       const ratio = (steady.types[type]?.count ?? 0) / hours / ((LIVE_TYPES[type]?.count ?? 0) / (LIVE_MIX.days * 24));
-      expect(ratio, type).toBeGreaterThan(1 / RATE_FACTOR);
+      if (!NO_FLOOR.includes(type)) expect(ratio, type).toBeGreaterThan(1 / RATE_FACTOR);
       expect(ratio, type).toBeLessThan(RATE_FACTOR);
     }
   });
@@ -165,6 +169,14 @@ describe("seedStore", () => {
       [1, 2, 3, 4].map((feed) => [`gtfs-seed-${String(feed)}`, "observe", observed.start]),
     );
     expect(events.some((event) => event.type === "mode")).toBe(false);
+  });
+
+  it("stops at the count of the option events, with the first events of the log of the same options (CAP-111)", async () => {
+    const count = Math.floor(first.events / 2);
+    const cut = await seedStore(join(dir, "i"), { log: SIZE, seed: "al-103", retention: RETENTION, events: count });
+    expect(cut.events).toBe(count);
+    expect(eventsOf(cut.path)).toEqual(events.slice(0, count));
+    await expect(seedStore(join(dir, "j"), { log: SIZE, seed: 1, events: 0 })).rejects.toThrow(/not a whole number, 1 or more/u);
   });
 
   it("refuses a size that is not above 0", async () => {

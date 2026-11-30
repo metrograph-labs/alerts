@@ -61,14 +61,34 @@ export const CANARY_AGE_WINDOW: number = 4 * quantileSamples(CANARY_LIMITS.quant
 export const CANARY_LIMIT_CEILING = 2;
 
 /**
+ * This function gives the step of the measured ages: the upper bound of the quantile of the growth of the age between two
+ * fetches (AL-250). A fetch samples the age, thus the true largest age of a gap can be one step above each sampled age.
+ * A record with too few steps for an upper bound gives `undefined`.
+ */
+function ageStep(ages: readonly Duration[], options: DelayLimitOptions): Duration | undefined {
+  const steps: Duration[] = [];
+  for (let index = 1; index < ages.length; index += 1) {
+    const step = ages[index]! - ages[index - 1]!;
+    if (step > 0) steps.push(step);
+  }
+  return delayLimit(steps, options);
+}
+
+/**
  * This function gives the live age limit of a canary from the measured ages of the newest item at each fetch (AL-207). The
- * limit is the upper bound of the quantile of the ages. The hand limit of the check is the floor, and
- * `CANARY_LIMIT_CEILING` times the hand limit is the ceiling. With too few ages for an upper bound, the limit is the hand limit.
- * The floor makes sure that a live limit does not add a failure at any time.
+ * limit is the upper bound of the quantile of the ages, plus the step of the ages (AL-250). The hand limit of the check
+ * is the floor, and `CANARY_LIMIT_CEILING` times the hand limit is the ceiling. With too few ages for an upper bound, the
+ * limit is the hand limit. The floor makes sure that a live limit does not add a failure at any time.
+ *
+ * On 2026-11-29 the bound of a keepalive canary was 20 minutes, the age of a missed keepalive at the sampled fetch.
+ * A fetch later in the same gap saw an age above 20 minutes, and the check failed four times with no fault. The step
+ * holds the part of the gap after the last sample.
  */
 export function liveCanaryLimit(ages: readonly Duration[], hand: Duration, options: DelayLimitOptions = CANARY_LIMITS): Duration {
-  const bound = delayLimit(ages.filter((age) => Number.isFinite(age) && age >= 0), options);
-  return bound === undefined ? hand : Math.min(Math.max(bound, hand), CANARY_LIMIT_CEILING * hand);
+  const kept = ages.filter((age) => Number.isFinite(age) && age >= 0);
+  const bound = delayLimit(kept, options);
+  if (bound === undefined) return hand;
+  return Math.min(Math.max(bound + (ageStep(kept, options) ?? 0), hand), CANARY_LIMIT_CEILING * hand);
 }
 
 /**

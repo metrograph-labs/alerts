@@ -29,6 +29,7 @@ import type { Meter } from "@opentelemetry/api";
 import { SqliteHostStateStore } from "polite-crawler";
 import { fetchTransport, quotaGate, type Transport } from "polite-crawler/api";
 import { CONFIG_FILE, envSecrets, type FileText } from "./config.ts";
+import { writeFold } from "./fold-mode.ts";
 import { holdHome } from "./home-lock.ts";
 import { instanceCheck, openInstance, PUSHOVER_TOKEN, TWILIO_KEYS, TWILIO_TEXT_FROM_KEY, WEBHOOK_SECRET_KEY, type Instance } from "./instance.ts";
 import { openCheckedRuntimeLog, type RuntimeLog } from "./log.ts";
@@ -303,6 +304,76 @@ const noCall: TwilioFetch = () => Promise.reject(new TypeError(NO_NETWORK));
  * @throws RangeError when a base URL of `services` is not an HTTP URL on `127.0.0.1` or `localhost`. Then the start takes no lock.
  */
 export async function openMeasuredRuntime(home: string, options: MeasuredOptions = {}): Promise<MeasuredRuntime> {
+  const opened = await openMeasured(home, options);
+  const { instance, log, snapshotWrites } = opened;
+  try {
+    // A live start reads the log and folds its state in openInstance. Its probe /readiness passes soon after this point.
+    const at = performance.now();
+    const first = await instance.runtime.pass();
+    opened.good();
+    let closed = false;
+    return {
+      instance,
+      log,
+      opened: at,
+      first,
+      snapshotWrites,
+      pass: () => instance.runtime.pass(),
+      async close() {
+        if (closed) return;
+        closed = true;
+        try {
+          await instance.runtime.close();
+          for (const close of opened.files) await close();
+        } finally {
+          await opened.release();
+        }
+      },
+    };
+  } catch (error) {
+    await opened.release();
+    throw error;
+  }
+}
+
+/** The result of `foldMeasuredHome`. */
+export interface MeasuredFold {
+  /** The count of the rows of the snapshot. */
+  readonly rows: number;
+  /** The count of the events that the open folded. */
+  readonly events: number;
+}
+
+/**
+ * This function opens the home folder `home` as `openMeasuredRuntime` does, and writes the snapshot of the start of its fold.
+ * It does no pass, as the mode `fold` of the entry (AL-153). Thus the mark of the snapshot is the last event of the log.
+ * Then it closes the runtime and each file. A seed uses it to give a start an old snapshot (CAP-111).
+ *
+ * @throws {Error} when `openMeasuredRuntime` throws, or when the write of the snapshot fails. Then it closes each file first.
+ */
+export async function foldMeasuredHome(home: string, options: Omit<MeasuredOptions, "startSnapshot" | "timeSnapshot" | "onSnapshotWrite"> = {}): Promise<MeasuredFold> {
+  const opened = await openMeasured(home, { ...options, startSnapshot: true });
+  const { runtime } = opened.instance;
+  const events = runtime.start.events;
+  const rows = await writeFold({ runtime, closes: [...opened.files, opened.release] });
+  return { rows, events };
+}
+
+/** The parts of an open home of a measure, before its first pass. */
+interface OpenedMeasure {
+  readonly instance: Instance;
+  readonly log: RuntimeLog;
+  readonly snapshotWrites: readonly SnapshotWriteTime[];
+  /** This function marks the start as good. Then the stores of shapes and of the transit catalog start their work. */
+  good(): void;
+  /** The closes of the files after the close of the runtime, in their sequence. */
+  readonly files: readonly (() => void | Promise<void>)[];
+  /** This function frees the lock of the home folder. It goes after the closes of the files. */
+  release(): Promise<void>;
+}
+
+// The open of a measured home: the check of its private files, the log, the stores and the instance, with no pass.
+async function openMeasured(home: string, options: MeasuredOptions): Promise<OpenedMeasure> {
   const report = options.report ?? ((): void => undefined);
   const feeds = options.services?.feeds === undefined ? undefined : fakeBase(options.services.feeds, "feeds");
   const channels = options.services?.channels === undefined ? undefined : fakeBase(options.services.channels, "channels");
@@ -361,33 +432,15 @@ export async function openMeasuredRuntime(home: string, options: MeasuredOptions
       onStartSnapshotFault: (error) => report(`A write of the snapshot of the start failed: ${error instanceof Error ? error.name : typeof error}.`),
       onError: (error, failures) => report(`A pass failed (${String(failures)} in sequence): ${error instanceof Error ? error.name : typeof error}.`),
     });
-    // A live start reads the log and folds its state in openInstance. Its probe /readiness passes soon after this point.
-    const opened = performance.now();
-    const first = await instance.runtime.pass();
-    ready = true;
-    let closed = false;
     return {
       instance,
       log,
-      opened,
-      first,
       snapshotWrites,
-      pass: () => instance.runtime.pass(),
-      async close() {
-        if (closed) return;
-        closed = true;
-        try {
-          await instance.runtime.close();
-          await instance.shapes.close();
-          await instance.transit?.close();
-          quotas.close();
-          readings.close();
-          snapshot.store?.close();
-          log.close();
-        } finally {
-          await held.lock.release();
-        }
+      good: () => {
+        ready = true;
       },
+      files: [() => instance.shapes.close(), () => instance.transit?.close(), () => quotas.close(), () => readings.close(), () => snapshot.store?.close(), () => log.close()],
+      release: () => held.lock.release(),
     };
   } catch (error) {
     await held.lock.release();

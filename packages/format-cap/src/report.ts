@@ -253,7 +253,7 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
     op: message.op,
     kind,
     categories,
-    // The problem at `info` tells of a message with no info block, so its absent values give no more problems.
+    // A message with no info block has no such values. CAP 1.2 permits it, so its absent values give no problem.
     severity: info === undefined ? "unknown" : capValue<Severity>(info.severity, CAP_SEVERITY, "unknown", `${at}.severity`, problems),
     urgency: info === undefined ? "unknown" : capValue<Urgency>(info.urgency, CAP_URGENCY, "unknown", `${at}.urgency`, problems),
     certainty: info === undefined ? "unknown" : capCertainty(info.certainty, `${at}.certainty`, problems),
@@ -271,13 +271,40 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
 }
 
 /**
+ * This function maps a CAP message with no info block. CAP 1.2 permits such a message.
+ *
+ * An update or a cancel needs only its references. IPAWS sends a cancel so (AL-181), and a tsunami center sent an
+ * update so on 2026-11-30 (AL-251). The report has the references and no kind and no area, so the merge ends each
+ * referenced report. The update puts no info in force, so its report expires at its sent time. Thus its incident is
+ * not live, and the incident retires.
+ *
+ * An alert with no info block, or an update or a cancel with no reference, states nothing. The map gives no report and
+ * a skip. A report with no area and a reference can empty the places of an incident, so the map gives no such report.
+ */
+function noInfoReports(alert: CapAlert, message: Message, observation: Observation, options: CapReportOptions, problems: ProblemSink): Report[] {
+  if (message.op === "alert" || message.references.length === 0) {
+    const type = JSON.stringify(alert.msgType.trim());
+    problems.add("info", `the message of the type ${type} has no info block, and it updates or cancels no earlier message, so the map gives no report`, "skip");
+    return [];
+  }
+  // An update with no info block has no new content. A report of it replaces each referenced report with no area, and
+  // that ends a live incident with no cancel. Thus the map gives no report, and the referenced reports stay live.
+  if (message.op === "update") {
+    problems.add("info", "the update has no info block, so the map gives no report and the referenced reports stay as they are", "skip");
+    return [];
+  }
+  return [blockReport(alert, message, undefined, undefined, observation, options, problems)];
+}
+
+/**
  * This function maps one CAP message to its reports: one report for each info block in the chosen language.
  *
  * - An acknowledgment or an error gives no report.
  * - A message with no identifier or no valid sent time gives no report and a fatal problem.
  * - A message with a scope other than `Public` gives no report and a note. The note does not change the health of the source.
- * - A message with no info block gives one report with no kind and no area, and a lossy problem.
- * - A cancel with references and no info block gives one report and no problem. CAP 1.2 permits it, and it loses no value.
+ * - A cancel with references and no info block gives one report and no problem (AL-181).
+ * - An update with references and no info block gives no report and a skip. The referenced reports stay live (AL-251).
+ * - A different message with no info block gives no report and a skip. The skip does not change the health of the source.
  * - A value of the message that a report does not hold is a lossy problem.
  */
 export function capReports(alert: CapAlert, observation: Observation, options: CapReportOptions, problems: ProblemSink): Report[] {
@@ -312,12 +339,7 @@ export function capReports(alert: CapAlert, observation: Observation, options: C
     references: [...references],
   };
   const chosen = chooseInfo(alert.infos, options.languages);
-  if (chosen === undefined) {
-    // A cancel needs only its references: CAP 1.2 permits it with no info block, and IPAWS sends it so (AL-181). The
-    // report ends the referenced incidents, so the map loses no value.
-    if (alert.infos.length > 0 || message.op !== "cancel" || message.references.length === 0) problems.add("info", "the message has no info block: the report has no kind and no area");
-    return [blockReport(alert, message, undefined, undefined, observation, options, problems)];
-  }
+  if (chosen === undefined) return noInfoReports(alert, message, observation, options, problems);
   const language = chosen.info.language.toLowerCase();
   const blocks = alert.infos.flatMap((info, index): Block[] => (info.language.toLowerCase() === language ? [{ info, index }] : []));
   return blocks.map((block) => blockReport(alert, message, block, blocks.length > 1 ? `info[${String(block.index)}]` : undefined, observation, options, problems));

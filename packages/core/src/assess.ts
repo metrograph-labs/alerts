@@ -357,8 +357,20 @@ export interface TableResult {
 
 /** This function gives the first class of the policy with a prefix of a kind, or `undefined`. */
 export function classOf(policy: AssessPolicy, kind: string): KindClass | undefined {
-  return policy.classes.find((candidate) => hasKind(candidate.kinds, kind));
+  // The classes of a policy do not change, thus the class of each kind comes from one search of the list (AL-222).
+  let known = CLASS_OF.get(policy.classes);
+  if (known === undefined) {
+    known = new Map();
+    CLASS_OF.set(policy.classes, known);
+  }
+  if (known.has(kind)) return known.get(kind);
+  const found = policy.classes.find((candidate) => hasKind(candidate.kinds, kind));
+  known.set(kind, found);
+  return found;
 }
+
+// The class of each kind for each list of classes. A list that is gone takes its entries with it.
+const CLASS_OF = new WeakMap<readonly KindClass[], Map<string, KindClass | undefined>>();
 
 /**
  * This function tells if the policy sends an incident of this status and kind. The class of the kind

@@ -106,4 +106,17 @@ describe("the WEA copies of a real event, through the maps of the two sources an
     expect(api[0]?.parameters["WEAHandling"]).toBeUndefined();
     expect(checksOf([...api, ...ipaws], [NEW])).toEqual([]);
   });
+
+  it("expects no copy of a cancel with WEAHandling", () => {
+    // The measure of 2026-11-30 found two cancels of a snow squall warning with `WEAHandling` and no IPAWS copy.
+    const { api, ipaws } = reportsOf([NEW, EXT], (feature) => {
+      if (Date.parse(feature.properties.sent) === EXT.sent) feature.properties.messageType = "Cancel";
+    });
+    expect(api.map((report) => report.op)).toEqual(["alert", "cancel"]);
+    expect(api[1]?.parameters["WEAHandling"]).toEqual(["Imminent Threat"]);
+    const kept = ipaws.filter((report) => report.sent === NEW.sent);
+    expect(checksOf([...api, ...kept], [NEW, EXT])).toEqual([
+      { expectation: WEA_EXPECTATION.id, report: api[0]?.id, started: NEW.sent + 20_000, arrived: NEW.sent + 40_000 },
+    ]);
+  });
 });

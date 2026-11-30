@@ -10,9 +10,10 @@
 import { basemapToleranceKm, simplifyBasemapSteps, type AlertConfig, type Duration, type Incident, type Instant, type MapRegion, type MapShape, type PlaceConfig, type Position, type RegionCode, type ShapeLookup, type SourceDescriptor, type SourceId, type StoreFill, type WatchedPlace } from "@mark1russell7/alerts";
 import { runSlices, type SliceOptions } from "@mark1russell7/service/slices";
 import { stateOfCode } from "@mark1russell7/alerts-format-nws";
-import { compareCodes, ZONE_KINDS, zoneCodesNear, zoneKindOf, type Refreshed, type ShapeStore, type Wanted, type ZoneKind } from "@mark1russell7/alerts-shapes-nws";
+import { compareCodes, ZONE_KINDS, zoneCodesNear, zoneKindOf, type Refreshed, type ShapeCache, type ShapeStore, type Wanted, type ZoneKind } from "@mark1russell7/alerts-shapes-nws";
 import { NWS_PROVIDER } from "@mark1russell7/alerts-source-nws-api";
 import { countOf, errorMessage } from "@mark1russell7/text";
+import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 
 /**
  * The outcome of one refresh of the outlines: its result, or the error that it threw. The step `basemap` tells that the
@@ -287,6 +288,23 @@ export interface ShapeKeeperOptions {
   readonly close?: (() => void) | undefined;
   /** The slices of the build of the basemap (AL-213). The default is the slice time of `runSlices`, on the real clock. */
   readonly slices?: Omit<SliceOptions, "signal"> | undefined;
+  /** This function names each step of the build of the basemap for the watch of long blocks (AL-222). */
+  readonly steps?: PhaseScope | undefined;
+}
+
+/**
+ * This function gives the cache with a named step for each read and write (AL-222). A write holds the JSON text of the
+ * outlines and a transaction of SQLite. The close does not change.
+ */
+export function phasedCache(cache: ShapeCache, within: PhaseScope): ShapeCache {
+  const phase = "shapes: read or write of the cache";
+  return {
+    load: () => within(phase, () => cache.load()),
+    outline: (key) => within(phase, () => cache.outline(key)),
+    putList: (list, drops) => within(phase, () => cache.putList(list, drops)),
+    putZone: (zone) => within(phase, () => cache.putZone(zone)),
+    close: () => cache.close(),
+  };
 }
 
 // The count of the entries of each family of the store in the watched states. A fire zone counts only with each outline of its state.
@@ -418,7 +436,8 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
     const keys = new Set<string>();
     for (const region of [...ownList, ...otherList]) if (shown.get(codeKey(region.code))?.raw !== region.shapes) keys.add(codeKey(region.code));
     pending = keys;
-    building = runSlices(buildSteps(ownList, otherList), { ...options.slices, signal: stop.signal })
+    const steps = buildSteps(ownList, otherList);
+    building = runSlices(options.steps === undefined ? steps : phasedSteps(options.steps, "shapes: step of the basemap build", steps), { ...options.slices, signal: stop.signal })
       .then(
         () => undefined,
         // The close aborts the build. That abort is not a fault.

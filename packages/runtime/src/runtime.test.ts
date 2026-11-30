@@ -6,10 +6,12 @@ import { reportId, type CanaryResult, type ChannelId, type ChannelProcedures, ty
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { openFoldSnapshot, type FoldSnapshot } from "@mark1russell7/sqlite";
 import { afterEach, describe, expect, it } from "vitest";
+import type { PhaseScope } from "./block-watch.ts";
 import { balanceWatch, type BalanceReading } from "./balance.ts";
 import { openCanaryAges } from "./canary-ages.ts";
 import { limitWatch, type UseReading } from "./use.ts";
 import { DRIFT_LIMIT, driftWatch, type DriftRunner } from "./drift.ts";
+import { JOINT_EVERY, jointWatch, uptimeWindows, type Flip, type JointReading } from "./joint.ts";
 import { envelope, EVENT_TYPES, FOLD_TYPES, type RuntimeEvent } from "./events.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import type { ReadingStore } from "./readings.ts";
@@ -288,6 +290,25 @@ describe("a restart from the snapshot of the start (AL-105)", () => {
       }
     }
   }, 120_000);
+
+  // On 2026-11-30 two blocks of 25 s at the writes of the snapshot had the name "pass: work after the pass" only.
+  it("names each part of the write of the snapshot before its first pause (AL-222)", async () => {
+    const place = folder();
+    const store = openFoldSnapshot(join(place, "snapshot.sqlite"));
+    const log = openRuntimeLog(join(place, "runtime.sqlite"));
+    const names: string[] = [];
+    const phase: PhaseScope = (name, work) => (names.push(name), work());
+    try {
+      const runtime = openRuntime({ log, clock: fakeWallClock(T0), sources: [], watch: () => ({ places: [KANSAS], kinds: ["met"] }), view: VIEW, run: "run-0", startSnapshot: store, phase });
+      await runtime.pass();
+      names.length = 0;
+      expect(await runtime.writeStartSnapshot()).toBeGreaterThan(0);
+      expect(names.slice(0, 3)).toEqual(["snapshot: counts of the log", "snapshot: cut of the state", "snapshot: start of the write"]);
+    } finally {
+      log.close();
+      store.close();
+    }
+  });
 
   it("folds the whole log when the snapshot has another key, and writes no snapshot with no store", async () => {
     const place = folder();
@@ -627,6 +648,50 @@ describe("one pass of the runtime", () => {
     log.close();
   });
 
+  it("names each step of synchronous work of a pass for the watch of long blocks (AL-222)", async () => {
+    const names: string[] = [];
+    const phase: PhaseScope = (name, work) => (names.push(name), work());
+    const good = scripted(WEA, async () => ({ ok: true, observations: [observation(WEA, "w1", T0, { key: "w1", issued: T0 })], complete: true }));
+    const { runtime, log } = open([good], { phase, delivery: { recipients: [], pollEvery: 30_000, retry: 15_000, callLimit: 10_000, flightLimit: 40_000, channels: [] } });
+    const pass = await runtime.pass();
+    // Each section of the pass outside the named steps has a name too. Thus no work of a pass is in the base phase.
+    expect(names).toEqual([
+      "pass: start of the fetches",
+      "pass: fetch and fold of a source",
+      "pass: indicator reads",
+      "pass: steps before the view",
+      "pass: view of the state",
+      "pass: observe step",
+      "pass: delivery step",
+      "pass: steps after the delivery",
+      "pass: work after the pass",
+    ]);
+    // The steps give their results through the scope: the fetch is in the log and in the pass.
+    expect(fetchesOf(log)).toHaveLength(1);
+    expect(pass.fetched).toEqual([WEA]);
+    log.close();
+  });
+
+  // On 2026-11-29 one block of a small host held the indicator reads, the view and the delivery step, and the liveness
+  // check stopped the child. A turn of the event loop between the sections lets the liveness reply come between them.
+  it("gives the event loop one turn between each two sections of the synchronous work of a pass (AL-222)", async () => {
+    const names: string[] = [];
+    const phase: PhaseScope = (name, work) => {
+      names.push(name);
+      setImmediate(() => names.push("turn"));
+      return work();
+    };
+    const good = scripted(WEA, async () => ({ ok: true, observations: [observation(WEA, "w1", T0, { key: "w1", issued: T0 })], complete: true }));
+    const { runtime, log } = open([good], { phase, delivery: { recipients: [], pollEvery: 30_000, retry: 15_000, callLimit: 10_000, flightLimit: 40_000, channels: [] } });
+    await runtime.pass();
+    const sections = names.slice(names.indexOf("pass: indicator reads"));
+    const named = sections.filter((name) => name !== "turn");
+    expect(named).toEqual(["pass: indicator reads", "pass: steps before the view", "pass: view of the state", "pass: observe step", "pass: delivery step", "pass: steps after the delivery", "pass: work after the pass"]);
+    // Each section after the first comes after the turn that the section before it asked for.
+    for (const name of named.slice(1)) expect(sections[sections.indexOf(name) - 1], name).toBe("turn");
+    log.close();
+  });
+
   it("writes each new block of the event loop into the log, opens its line, and wakes at the end of its window (AL-88)", async () => {
     let blocks: readonly LoopBlock[] = [];
     const loopReports = (pass: Pass) => pass.view.step.reports.filter((report) => report.kind.code === "system.loop.block").map((report) => report.op);
@@ -744,6 +809,31 @@ describe("one pass of the runtime", () => {
     await watch.settled();
     expect(driftReports(await runtime.pass())).toEqual([["cancel", "system.drift.changed", "Drift of a copy host: the condition ended."]]);
     expect(runs).toBe(2);
+    log.close();
+  });
+
+  it("writes each flip of the shared check one time, and the shares of each read (AL-261)", async () => {
+    const down: Flip = { at: T0 - 60 * 60_000, up: false };
+    const up: Flip = { at: T0 - 56 * 60_000, up: true };
+    const reading = (flips: readonly Flip[]): JointReading => ({ ok: true, down: 4 * 60_000, spans: 1, flips, windows: uptimeWindows({ flips, status: "up", lag: 0, at: T0 }) });
+    let next = reading([down, up]);
+    const watch = jointWatch({ read: async () => next });
+    const { clock, runtime, log } = open([], { joint: watch });
+    const ids = () => [...log.read(["flip", "uptime"])].map((event) => event.id);
+    await runtime.pass();
+    const first = ids();
+    expect(first.slice(0, 2)).toEqual([`flip:joint:${String(down.at)}:down`, `flip:joint:${String(up.at)}:up`]);
+    expect(first.slice(2)).toEqual([expect.stringMatching(/^uptime:joint:[0-9]+$/)]);
+    // A pass with no new read writes nothing.
+    await clock.advance(60_000);
+    await runtime.pass();
+    expect(ids()).toEqual(first);
+    // The next read has the old flips and one new flip: only the new flip and the new shares go into the log.
+    const later: Flip = { at: T0 + 30 * 60_000, up: false };
+    next = reading([down, up, later]);
+    await clock.advance(JOINT_EVERY);
+    await runtime.pass();
+    expect(ids().slice(first.length)).toEqual([`flip:joint:${String(later.at)}:down`, expect.stringMatching(/^uptime:joint:[0-9]+$/)]);
     log.close();
   });
 

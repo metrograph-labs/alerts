@@ -55,7 +55,10 @@ export const EVENT_FIELDS = ["id", "ids", "time", "mag", "magType", "place", "ti
  */
 export const REPORT_LIFE_MS = 86_400_000;
 
-/** The certainty of each status of a solution. A solution that a person reviewed is `observed`. */
+/**
+ * The certainty of each status of a solution. A solution that a person reviewed is `observed`. Some networks write
+ * the status in upper case, for example `REVIEWED` (AL-210). Thus the map reads the status in lower case.
+ */
 const CERTAINTY: Readonly<Record<string, Certainty>> = { reviewed: "observed", automatic: "likely" };
 
 /** This function reads a text field. A different value is a fatal problem. */
@@ -135,7 +138,8 @@ function mapEvent(fields: Fields, observation: Observation, problems: Problems):
     return disc === undefined ? [] : [{ ...band, shape: "disc", radiusKm: disc.radiusKm, areas: [{ type: "circle", center: [lon, lat], radiusKm: disc.radiusKm }] }];
   });
   const status = fields["status"];
-  const certainty = typeof status === "string" ? CERTAINTY[status] : undefined;
+  const key = typeof status === "string" ? status.toLowerCase() : undefined;
+  const certainty = key !== undefined && Object.hasOwn(CERTAINTY, key) ? CERTAINTY[key] : undefined;
   if (certainty === undefined) problems.add("status", `the status ${JSON.stringify(status)} is not known: the certainty is unknown`);
   const ids = typeof fields["ids"] === "string" ? eventIds(fields["ids"]) : [];
   const correlation = [...new Set([id, ...ids])].sort().map((each) => ({ system: EVENT_SYSTEM, id: each }));

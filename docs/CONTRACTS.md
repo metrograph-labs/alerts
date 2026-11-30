@@ -487,6 +487,7 @@ A joint report (AL-148) tells the joint down time of the copies: the time in a w
 | `unread` | No read passed for the maximum age or longer (`jointUnreadAt`) | `moderate`, `expected` |
 
 - The target is 0.999 of each 7 days in which some copy can tell the person. Thus the limit is 10 minutes of joint down time in 7 days.
+- The headline of `over` gives the down time and the up share of the window (AL-261). The script `measure-uptime.ts` gives the same share.
 - The copies share the loud check of Healthchecks.io (see "The outside heartbeat"). It gets only success pings. Thus it is down only when no copy can tell the person.
 - The runtime reads the flips of the loud check with the management API, once in each hour (`JOINT_EVERY`). A failed read tries again after 15 minutes.
 - A down span starts at its down flip less the period and the grace of the check. It ends at the next up flip, or at the read. The window clips it.
@@ -498,6 +499,15 @@ A joint report (AL-148) tells the joint down time of the copies: the time in a w
 - With two copies, only one copy reports `over` (see "The facts of a shared account"). Each copy reports its own `unread`.
 - A message names no key, no ping URL and no id of a check. The health route shows the read as `joint down time`.
 - A person gets the joint reports only when the person watches `{ system: "alerts.copy" }`.
+
+The history of the up time stays in the log of each copy (AL-261). Healthchecks.io keeps the flips of a check for a short time only.
+
+- Each read that passes gives the up share of 24 hours, 3 days and 7 days (`uptimeWindows`). Each window has the rules of the joint down time.
+- The pass writes one event `flip` for each flip of the 7 days. Its id is `flip:joint:<time of the flip>:<up|down>`. Thus each copy keeps one event for each flip.
+- The pass writes one event `uptime` for each read, with the share, the down time and the count of the spans of each window.
+- The fold changes only the time of the state for these events. Thus they need no new version of the fold.
+- A build before AL-261 does not know these types. Thus after the first deploy with them, the watch of the swap does not swap back.
+- The script `scripts/measure-uptime.ts` gives the shares of each check of `secrets.env`. It gives the exit code 1 when the joint down time of 7 days is longer than the limit.
 
 A drift report (AL-139) tells that a copy host does not agree with its code, or that its daily check cannot read. A drift report has no area. Its subject is `{ system: "alerts.copy", id: <name of the check> }` (`COPY_SUBJECT`). Its kind is `system.drift.<stage>`, and it gets `notice` at most. `driftStages` gives the stages of a `DriftCheck` at a time:
 
@@ -586,6 +596,10 @@ The heap of a start grows with the count of the routes (AL-154). A route is one 
 - The default limit is `ROUTE_LIMIT` (40,000 routes), and the runtime option `routeLimit` replaces it.
 - Capacity CAP-99 measured the start on a host with 1 GB and a heap of 556 MB. Each start was ready at 40,000 routes, 19 of 20 at 70,000, and no start at 100,000.
 - CAP-108 measures the limit of a host with a larger heap.
+- Each instance takes its limit from its heap limit (AL-249). The input is `heap_size_limit` of V8 in the process of the copy, not the memory of the host.
+- The limit is the `hold` of the highest point of the capacity line with a `ceiling` at the heap limit or less. The line has no slope between two points.
+- Each start writes one line with the heap limit in bytes and the route line. The owner sends the bytes to capacity.
+- A heap limit below the lowest point keeps `ROUTE_LIMIT`, with no measurement. Its line is a warning, and the start continues.
 - The runtime counts the routes of each delivery step. The view of the next pass gives a `RouteLoad` with the count and the limit.
 
 A route report has no area. Its kind is `system.store.routes`, with the severity `moderate` and the urgency `expected`. Thus it gets `notice` at most:
@@ -963,6 +977,13 @@ Each copy loads the same configuration: `config.json` and the parts. The sync of
 Without `copy.json`, the runtime is the only copy. It has rank 0 and no exchange. The key `COPY_TOKEN` of `secrets.env` gives the token of the exchange, the same for each copy. The check of the profile `daemon` needs it when the copy has other copies.
 
 The runtime reads `copy.json` at its start, and the reload hook watches it with `config.json` and `secrets.env`. A change that passes the check restarts the runtime. A file with problems gives way to the last good set of the private files, and a problem holds no address and no URL.
+
+The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spans of one copy, for example `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL`. The runtime reads it at its start, before the context of the traces:
+
+- It sets only the variables with the prefix `OTEL_`. A variable of the environment keeps its value.
+- The runtime does not set a variable with no `OTEL_` prefix, and the log tells its name. Thus the file changes no port and no key.
+- With no endpoint, the runtime loads no exporter, and no span leaves the process. A missing file is not a problem.
+- The reload hook does not watch the file. A change needs a restart of the runtime.
 
 ### The channels that a copy leaves
 
@@ -1840,6 +1861,25 @@ The module `host.ts` gives the host of the live instance as data. A boot task st
 
 A lock keeps one runtime on the computer. The live instance runs from a checkout of its own, not from a working copy. Thus a change of branch does not change the code that runs.
 
+#### The memory status file (AL-256)
+
+The runtime with the profile `daemon` writes `host/logs/runtime-memory.json` one time in each minute (`memory-status.ts`). The file is one line of JSON of less than 2 KB. An operator reads it on a small host with little free memory, where a read of the log is not possible. The worker `memory-status` of the service writes it with a write and a rename.
+
+| Field | Value |
+| --- | --- |
+| `format` | `1`. A change that a reader cannot read gets a new number. |
+| `at` | The time of the write on the wall clock. |
+| `startedAt` | The start of the process. |
+| `readyAt` | The good start: the startup of the service and one pass. A runtime that is not ready has no value. |
+| `host` | `MemAvailable`, `MemTotal`, `SwapTotal`, `SwapFree` and `Cached` of `/proc/meminfo` in bytes. `swapInPages` and `swapOutPages` are the change of `pswpin` and `pswpout` of `/proc/vmstat` since the last write. A host with no `/proc` has no value. |
+| `child` | `rss`, `heapUsed`, `heapTotal`, `external` and `arrayBuffers` of `process.memoryUsage()`, and `heapLimit` of V8, in bytes. |
+| `blocks.least` | The least size of a counted block: 2000 ms. |
+| `blocks.counts` | The count of the blocks over `least` of each phase, for the 8 phases with the most blocks. The phase of a block is its longest phase. |
+| `blocks.others` | The count of the blocks of the other phases. |
+| `blocks.longest` | The 5 longest blocks, each with its phase, its size `ms` and its start `at`. |
+
+The counts and the longest blocks start at the good start, when the watch of the event loop starts. The file only shows the memory. It changes no setting of the runtime.
+
 ### The deploy of new code (AL-89)
 
 The live path of the checkout is a link to one of two checkouts, the slots `<live>-a` and `<live>-b` (`slots.ts`). `deploy.ts` changes the live code through them. Its header tells each command.
@@ -2043,6 +2083,41 @@ These are the limits of the intake:
 - The intake is on the loopback address of one copy. Thus a message that needs the operator has no second copy. When that copy or its channel is down, the message does not come.
 - AL-95 moves the procedure onto the procedures host of the service. AL-96 gives each session of the operator one command for its messages.
 
+### A report of a local producer (AL-242)
+
+A local producer gives one report of the core to the procedure `alerts.report`. The runtime takes it as an observation of the source `report`. The module `report-intake.ts` gives its rules. The core names no topic of a report.
+
+- The procedure is on the listener of `alerts.tell`, at the same port and the same path `/tell`. It opens only with the entry `tell` of `config.json`.
+- Each call needs the token of the file `report.token` of the home. The runtime makes the file at its first start with the entry `tell`, with the mode 0600.
+- The token of `tell.token` gets no call of `alerts.report`. The token of `report.token` gets only calls of `alerts.report`. The two files have different tokens.
+- The call is `POST http://127.0.0.1:<port>/tell/alerts/report`, with the header `Authorization: Bearer <token>` and the header `content-type: application/json`.
+- The body is one report in the shape of `reportSchema`, with no field `observation`. The intake gives the observation.
+- The field `source` of the report is `report`. The field `id` is `reportId({ source: "report", key, sent })` of the core.
+- A report with subjects in `about` and no area goes to each person who watches the system of a subject. The routes need no other rule.
+- A private report names its persons in `addresses`. The intake refuses a person that the configuration does not have. The text of a refusal names no person.
+- The answer is `{ "id": <report id>, "observation": <observation id> }`. The body of the observation is the canonical JSON of the report.
+- Thus the same report gives the same observation, and the merge keeps one report for each id. A second call with the same report changes nothing.
+- A report with a problem gets the status 400 (`BAD_REQUEST`). A bad token gets the status 401.
+- A full buffer of 1000 reports gets the status 429 (`TOO_MANY_REQUESTS`). A full file of 8 MiB also gets the status 429.
+- When the runtime is down, the call fails at once. Thus a producer marks a report as sent only after the call passes.
+- `reportCall({ port, token })` of the runtime gives this call for a producer in TypeScript.
+
+The file `reports.ndjson` of the home keeps the buffer over a stop or a crash (AL-243):
+
+- Each new report adds one JSON line to the file: `{ "format": "alerts-report-file/1", "taken": <time>, "body": <body of the observation> }`.
+- The runtime writes the line to the disk (fsync) before the answer. Thus a report with an answer stays after a crash. A failed write fails the call.
+- Each fetch of the source `report` gives each report of the buffer that the log does not have. Thus a failed write of the log loses no report.
+- After the log has the observation of a report, the next fetch drops the report from the buffer. Then an atomic write removes its line from the file.
+- At the start, the runtime reads the file into the buffer. It drops each report that the log has. A second line of a report adds nothing.
+- A broken line gives a problem in the output of the runtime, and the start goes on. The next write of the file drops the broken line.
+- The file holds at most 1000 reports and 8 MiB. The file has the mode 0600: only the user of the runtime reads it.
+- A report that the log has gets its answer, and the runtime adds no line for it.
+
+These are the limits of the intake:
+
+- The intake is on one copy. When that copy is down, a call fails, and the producer calls again later.
+- The source `report` fetches each 15 seconds. Thus a report comes up to 15 seconds after its call, plus the time of the pass.
+
 ### Drills
 
 The fakes and the fault cases of CI test the code. Only a drill tests the live path: the provider, the phone and the person (AL-43). The module `drill.ts` of the core gives the drills as data and as pure functions. The functions read no clock.
@@ -2101,6 +2176,173 @@ The next steps are these:
 
 - A drill of the outage call.
 - Later: a view of the plan of each person on the page. No page shows a plan today. That view also shows the steps that the channel rules remove (`Route.ruled`).
+
+### Check-ins (AL-68)
+
+A person taps one check-in on a schedule. When the person does not check in, the system reminds the person, and then tells the contacts that the person chose (AL-68). The module `checkin.ts` of the core gives the check-ins as data and as pure functions. The functions read no clock and no channel.
+
+The design is not live. A check-in has `live: false` by default, and then the runtime sends nothing for it. The runtime runs check-ins only when the configuration has the entry `checkIns` (the part "The runtime"). The person approved the defaults and the duress check-in on 2026-11-29. Each contact agrees before a live use.
+
+#### The data
+
+- A check-in (`CheckInConfig`) has an id, a person, the name of the person for the contacts, a time zone and a list of contacts. The field `checkIns` of the configuration holds the list (AL-17).
+- `live` is `false` by default. Then `checkInPlan` gives a plan with `dry: true`, and the runtime sends nothing for it.
+- `schedule` gives the interval at each level of risk. Its default is `DEFAULT_CHECK_IN_SCHEDULE`.
+- `ladder` gives the cancel window `grace` and the time `resume` after a down span. Its default is `DEFAULT_CHECK_IN_LADDER`.
+- `code` and `duress.code` name secrets. The codes stay in the secret store, and the configuration holds only their names.
+- The schema `checkInConfigSchema` checks the form. `checkInProblems` and `loadConfig` check the rest.
+
+#### The levels and the intervals
+
+The risk of a cycle is the highest level of a live incident at the places of the person. The runtime gives the spans of the risk (`RiskSpan`).
+
+| Risk | Default interval | Level of the reminders |
+| --- | --- | --- |
+| calm (no live incident) | 24 hours | `urgent` |
+| `notice` | the interval of calm | `urgent` |
+| `urgent` (a warning) | 3 hours | `urgent` |
+| `life-safety` (a severe event) | 1 hour | `life-safety` |
+
+- A level with no entry in the schedule takes the interval of the level below it.
+- Each interval is from 15 minutes to 7 days. A higher level has an interval that is not longer than the interval of a lower level.
+- A cycle starts at the last check-in, or at the start of the check-in. The due time is the earliest of these times: the start plus the calm interval, and for each risk span, the later of the start and the start of the span, plus the interval of its level.
+- Below `life-safety`, a due time in the quiet window of the person moves to the end of the window. In a life-safety event, the due time does not move.
+
+#### The ladder of a missed check-in
+
+1. At the due time, the reminders start. The steps come from the policy of the person for the subject `alerts.checkin` with the id of the check-in (`reminderPolicy`). Without such a policy, the policy of the level applies.
+2. `escalate` makes the reminders. Thus a reminder uses the rank wait, the rank floors, the ledger and the keys of a usual escalation. A call is a step of the policy.
+3. The cancel window starts after the last step. It ends `grace` after the end of the escalation (the last step plus `exhaustedAfter` of the policy), or `grace` after the first accepted reminder, the later of the two. The default `grace` is 15 minutes.
+4. At the end of the cancel window, each contact with a valid agreement gets one message: the name of the person, the due time and the time of the last check-in.
+5. The reminders continue after the message, until the person checks in.
+6. A check-in ends the cycle. The reminder deliveries of the cycle become cancels. Each contact who got the message of the miss gets a second message: the person checked in.
+
+The ladder has two holds. No contact gets a message in a hold:
+
+- No reminder reached the person: no channel accepted a reminder. A down channel of the person is not a missed check-in. The first accepted reminder starts the cancel window again.
+- The check-in path is down (the next part).
+
+#### The down-system rule
+
+A down system is a different event from a missed check-in. A check-in that the system did not receive can be lost. Thus a contact gets no message from it.
+
+- The runtime gives the down spans of the check-in path (`DownSpan`): the copy did not run, the intake of the check-ins did not answer, or the copy saw a dark host.
+- A span that starts before the contacts got the message moves the due time to the end of the span plus `resume`. The default `resume` is 30 minutes.
+- A span that ends before the due time less `resume` changes nothing.
+- While the span is open, the cycle is `held`. The plan sends no reminder and no message.
+- The reminders from before the span become cancels. The next reminders get new keys (an episode of `messageKey`). The text of a reminder tells the person that the service was down.
+- A span after the message to the contacts does not take the message back.
+
+#### The state machine
+
+`CHECK_IN_MACHINE` is the machine document of one cycle, in the format `mark1russell7.machine/1` of `@mark1russell7/algebra`. Each plan gives the transitions of the ended cycle and of the current cycle, and `replay` of algebra checks them.
+
+| From | Event | To |
+| --- | --- | --- |
+| `waiting` | `timer.due` | `reminding` |
+| `reminding` | `timer.last` | `grace` |
+| `grace` | `timer.tell` | `told`, or `held` when no reminder reached the person |
+| `held` | `app.reached` | `grace` |
+| each state | `app.down` | `held` |
+| `held` | `app.up` | `waiting` |
+| each state | `app.checkin` | `closed` |
+
+#### The messages
+
+- A reminder (`reminderMessage`): "Check in now". The text tells the due time, the end of the cancel window and a down span when it moved the due time.
+- A missed check-in (`contactMessage`, kind `missed`): the name of the person, the due time and the time of the last check-in. The text asks the contact to call the person.
+- A check-in after a miss (kind `clear`): the time of the check-in.
+- A duress check-in (kind `duress`): a silent alarm. The text tells the contact not to reply to the person about it.
+- Each message to a contact tells that it is an automatic message, and that the contact agreed to get it.
+- The times are in the time zone of the check-in.
+
+#### The duress check-in
+
+The duress check-in is optional data. The person enters the duress code in place of the usual code.
+
+- The answer and the view are those of a usual check-in. The cycle ends, and the reminders stop. The plan shows the same state and the same cycle.
+- Each contact of the duress list gets a silent message at once, at the level `life-safety`. Without a list, each contact gets it.
+- No message of a later check-in follows a duress check-in.
+- A duress code needs a usual code too. Then each check-in asks for a code, and the two check-ins look the same. The two codes are different secrets.
+
+#### The consent of the contacts
+
+- A contact is not a person of the configuration. A contact has an id, a channel, an address and the record of the agreement (`agreed`).
+- The record has the time in UTC with seconds, the way (`written` or `spoken`) and the version of the words (`CHECK_IN_WORDS`).
+- A contact with no record, a record of a bad form or a record after the time of the plan gets no message. The plan lists the contact in `refused`.
+- A record of a bad form is a problem of the load. A live check-in with no agreed contact is a problem, because a miss then tells nobody.
+- A channel with an opt-in field (AL-56) also needs the number of the contact on the opt-in list.
+- The ledger keeps each contact as the person `checkin:<check-in>:<contact>` (`contactPerson`). Thus a repeat of a message gives no send, also from the other copy.
+- Each problem names ids, and no address, no name and no code.
+
+#### The drills of the check-in path
+
+A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the reminder channels of a check-in with no drill of the person. A view shows the gaps. A gap is not a problem of the load.
+
+A check-in with `drill: true` is a drill of the full path. Each reminder and each message to a contact starts with "This is a drill of the check-in service", and its title starts with "Drill:". The message to a contact asks for no action, in place of a call or help.
+
+The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-drill: a test check-in that the person misses on purpose, with a test contact who agreed.
+
+#### The runtime
+
+The module `checkins.ts` of the runtime runs the plans (AL-68-runtime). With no entry `checkIns` in the configuration, the runtime has no check-in.
+
+- Each pass makes the plan of each check-in after the delivery step. The first pass writes the event `checkin` of the kind `start`. Its time is the start of the first cycle.
+- The risk spans come from the routes of the delivery step: each real incident of the level `urgent` or `life-safety` at the places of the person.
+- The down spans come from the dark spans of the copy (`darkSpans`): the gaps of its fetch rounds and the sleeps of its host.
+- A plan that is not dry sends its reminders and its messages through the channels of the delivery. Each accepted send writes the event `delivery` with the id `delivery:<key>`. The plan reads that ledger, thus a restart sends no key two times.
+- The step cancels the reminders of an ended cycle by their receipts, and it writes the event `cancelled`.
+- A failed send goes again after the retry time of the delivery. A send that passes its time limit stays in flight, thus no second send of its key starts.
+- The procedure `alerts.checkin` takes a tap on the listener of the intake of the operator, with the token of that intake. Its input is `{ checkIn, code? }`.
+- The procedure compares the hash of the code with the hash of each secret in a constant time. A duress tap and a usual tap get the same answer. A refusal tells no code.
+- Each tap is the event `checkin` of the kind `tap`. The fold keeps the first start and the last 16 taps of each check-in (fold version 8).
+- The copies share the starts and the taps, as they share the ledger (AL-68-runtime-2). The import id has the id of the copy first.
+- The fold keeps the check-ins of the other copies apart (`importedCheckIns`, fold version 9). A step of the clock of this copy does not move them.
+- The plan reads the two records: the earliest start, and the taps of each copy. Thus a tap on one copy ends the cycle on each copy.
+- Each copy with an intake of the operator operates the check-ins. A copy with no intake operates no check-in, because the person cannot check in there.
+- A copy of rank 1 waits its rank before each send: the longer rank delay of the levels `urgent` and `life-safety`, or the rank floor of an exclusive channel.
+- In that wait, the delivery of the copy of rank 0 comes by the exchange. Then the ledger has it, and no second send goes.
+- A channel in the field `leaveChannels` of the copy gets no send and no cancel of its check-ins.
+- A broken exchange shows no taps of the other copy. Then a copy of rank 1 can send a message after its rank wait, also after a tap on the other copy.
+
+#### The check-in page
+
+The listener of the intake serves the check-in page at `/checkin` (AL-68-runtime-2). The page has one button and a field for the code.
+
+- The page is one constant text. It holds no token, no check-in id and no value of the configuration.
+- The link of the person is `/checkin#token=<token>&checkin=<id>`. A browser does not send the fragment after `#` to the server.
+- Thus the request line, the logs of the host and a proxy do not get the token.
+- The script of the page reads the fragment. It posts `{ checkIn, code }` to the procedure `alerts.checkin`, with the token in the header `Authorization`.
+- The call sends no cookie and no referrer. The browser keeps no copy of the page (`Cache-Control: no-store`).
+- A usual tap and a duress tap show the same text. A refusal shows one fixed text, with no code. The page clears the code field after each tap.
+- The page has no external script, style, font or image. It works on the width of a phone, in the light and dark modes.
+- The policy of its content is `default-src 'none'`, with the hashes of its own script and style, and `connect-src 'self'`.
+- The policy also has `frame-ancestors 'none'`, `form-action 'none'` and `base-uri 'none'`.
+
+#### The fault cases
+
+The tests of `checkin.test.ts` cover these cases:
+
+- The person checks in during the cancel window: no message to a contact.
+- No reminder reached the person: a hold, with no message.
+- A down span before and during the ladder: a new due time, cancels and no message.
+- An open down span: a hold, with no reminder and no message.
+- A copy of rank 1: the same end of the cancel window, and a send after the rank wait.
+- A message that another copy sent: the ledger has it, thus this copy does not send it.
+- A contact with no agreement: no message.
+- A run on the test clock of algebra: the reminders, the message of the miss and the message of the check-in, each at its time.
+
+The tests of `checkins.test.ts` of the runtime also cover two copies that share the taps (AL-68-runtime-2):
+
+- A tap on copy A ends the cycle on copy B.
+- Copy B of rank 1 sends only after its rank wait, and it sends nothing when copy A of rank 0 sent.
+- A duress tap that copy A shares with copy B gives no later message from the two copies.
+
+#### The next steps
+
+- AL-68-drill: a drill of the full check-in path on the live channels, and the drill gaps of each check-in in the view. It waits for the contacts, who agree first.
+- AL-68-runtime-3, decided on 2026-11-29: with a broken exchange, the copy of rank 1 sends the message of a miss after its rank wait. A false miss is the less bad failure, because a hold can delay a true miss.
+  The check-in page and the shared taps are done. The drill is the open rest of the item.
 
 ## People and places
 

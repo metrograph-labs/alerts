@@ -23,6 +23,7 @@
  */
 
 import { isDomain } from "@mark1russell7/alerts-source-statuspage";
+import { groupsWithinKm, type LatLon } from "@mark1russell7/geo";
 import { meteredCost, type MeteredObservation, type PriceTerm } from "@mark1russell7/market";
 import { arrayOf, isRecord, numberOf, textOf } from "@mark1russell7/optional/read";
 import { OBJECTIVE_STEPS, PLACEMENT_SCHEMA, planPlacement, type Candidate, type PlacementLayer, type PlacementPlan, type PlacementRow, type PlanOptions, type Shared } from "@mark1russell7/stack-placement";
@@ -94,6 +95,11 @@ export interface PlacementChances {
    * fragment. With it, each copy with a known country needs the fragment of its country.
    */
   readonly country?: ChanceInput | undefined;
+  /**
+   * The chance that a metro area does not stop a copy: its power grid, its floods and its storms (AL-201). Without it, a
+   * copy has no metro fragment. With it, each copy with a known point needs the fragment of its metro.
+   */
+  readonly metro?: ChanceInput | undefined;
   /** The inputs of single providers or regions. */
   readonly overrides?: readonly ChanceOverride[] | undefined;
   /** The joint measure of the live copies (AL-147). With it, each copy needs the common cause of the live copies. */
@@ -205,6 +211,28 @@ export interface SharedCause {
 /** This function gives the id of the shared fragment of a cause: `cause:`, the kind, a slash and the id. */
 export function causeFragment(cause: SharedCause): string {
   return `cause:${cause.kind}/${cause.id}`;
+}
+
+/**
+ * This function reads the points of the copies from a private file (AL-201). The file is an object: each key is the key
+ * of a copy (`provider/region`, or `site/<site>` for a site: `fixedKey`), and each value is `{ "lat": <degrees>, "lon": <degrees> }` on
+ * WGS84. The private file keeps the point of each site.
+ *
+ * @returns The points, or the text of the problem.
+ */
+export function readPoints(value: unknown): Readonly<Record<string, LatLon>> | string {
+  if (!isRecord(value)) return "The points file is not an object.";
+  const points: Record<string, LatLon> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const lat = isRecord(item) ? item["lat"] : undefined;
+    const lon = isRecord(item) ? item["lon"] : undefined;
+    const fields = isRecord(item) ? Object.keys(item) : [];
+    if (typeof lat !== "number" || typeof lon !== "number" || fields.length !== 2 || !(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) {
+      return `The point of ${key} needs only lat from -90 to 90 and lon from -180 to 180.`;
+    }
+    points[key] = { lat, lon };
+  }
+  return points;
 }
 
 /**
@@ -426,7 +454,17 @@ export interface PlacementInput {
    * candidate needs the fragment of each cause.
    */
   readonly causes?: readonly SharedCause[] | undefined;
+  /**
+   * The points of copies and regions on WGS84, by the key of a copy (AL-201): `provider/region`, or `site/<site>` for a site.
+   * A point here replaces the point of the offers. A site of a fixed copy gets its point only here, from a private file.
+   */
+  readonly points?: Readonly<Record<string, LatLon>> | undefined;
+  /** The longest step of a chain of points in one metro, in kilometres. The default is `DEFAULT_METRO_KM`. */
+  readonly metroKm?: number | undefined;
 }
+
+/** The default longest step of a chain of points in one metro: 100 km. */
+export const DEFAULT_METRO_KM = 100;
 
 /** The reasons to skip an offer. */
 export const SKIP_REASONS: readonly ["term", "currency", "memory", "meter", "dearer"] = ["term", "currency", "memory", "meter", "dearer"];
@@ -454,6 +492,11 @@ export interface PlacementBuild {
    * Such a copy has no country fragment, thus the front counts it as independent of each country.
    */
   readonly unplaced: readonly string[];
+  /**
+   * The keys of the candidates and the fixed copies with no point, sorted. With no metro input, the list is empty. Such
+   * a copy has no metro fragment, thus the front counts it as independent of each metro.
+   */
+  readonly unpointed: readonly string[];
 }
 
 /** This function gives the id of the slot of the copy `index`, from 0: `copy-1`, `copy-2` and so on. */
@@ -484,6 +527,11 @@ export function providerFragment(provider: string): string {
 /** This function gives the id of the shared fragment of a country: `country:` and the code of ISO 3166-1 alpha-2. */
 export function countryFragment(country: string): string {
   return `country:${country}`;
+}
+
+/** This function gives the id of the shared fragment of a metro: `metro:` and the first key of the copies in it, sorted. */
+export function metroFragment(key: string): string {
+  return `metro:${key}`;
 }
 
 /** This function gives the id of the shared fragment of a region of a provider. */
@@ -581,10 +629,16 @@ function riskOf(part: string, input: ChanceInput): RiskLayer {
   return { schema: RISK_SCHEMA, goals: [], chances: [{ part, works: input.works, source: sourceOf(input) }] };
 }
 
-function candidateOf(slot: string, pick: OfferPick, chances: PlacementChances, causes: readonly SharedCause[], currency: string): Candidate {
+// The metro fragment of a copy: none without a metro input or without a known point.
+function metroUses(metros: ReadonlyMap<string, string>, key: string): readonly string[] {
+  const metro = metros.get(key);
+  return metro === undefined ? [] : [metro];
+}
+
+function candidateOf(slot: string, pick: OfferPick, chances: PlacementChances, causes: readonly SharedCause[], metros: ReadonlyMap<string, string>, currency: string): Candidate {
   const provider = providerFragment(pick.provider);
   const region = regionFragment(pick.provider, pick.region);
-  const uses = [provider, region, ...countryUses(chances, pick.country), ...causes.map(causeFragment), ...(chances.joint === undefined ? [] : [COMMON_FRAGMENT])];
+  const uses = [provider, region, ...countryUses(chances, pick.country), ...metroUses(metros, `${pick.provider}/${pick.region}`), ...causes.map(causeFragment), ...(chances.joint === undefined ? [] : [COMMON_FRAGMENT])];
   const spend: SpendLayer = { schema: "spend/1", currency, kinds: [], proofDays: 30, services: [{ part: slot, billing: "fixed", price: pick.cost }] };
   return {
     key: `${pick.provider}/${pick.region}`,
@@ -599,9 +653,9 @@ function sharedOf(id: string, kind: string, input: ChanceInput): Shared {
   return { id, stack: { schema: "stack/1", parts: [{ id, kind }], layers: { "risk/1": riskOf(id, input) } } };
 }
 
-function fixedUses(copy: FixedCopy, chances: PlacementChances): readonly string[] {
+function fixedUses(copy: FixedCopy, chances: PlacementChances, metros: ReadonlyMap<string, string>): readonly string[] {
   const own = copy.kind === "cloud" ? [providerFragment(copy.provider), regionFragment(copy.provider, copy.region)] : [siteFragment(copy.site)];
-  return [...own, ...countryUses(chances, copy.country), ...(copy.causes ?? []).map(causeFragment)];
+  return [...own, ...countryUses(chances, copy.country), ...metroUses(metros, fixedKey(copy)), ...(copy.causes ?? []).map(causeFragment)];
 }
 
 // The check of a list of causes: each kind is one word, each id is a text, and no cause is in the list two times.
@@ -617,18 +671,19 @@ function checkCauses(owner: string, causes: readonly SharedCause[]): void {
 
 /**
  * The input of the host of a fixed copy. With a joint measure, the measure of the copy holds each of its causes. Thus the
- * host gets the rest of its own part: the own part over the chance of its fragments, at most 1.
+ * host gets the rest of its own part: the own part over the chance of its fragments, at most 1. The fragments include
+ * the metro of the copy, because a measure of a site also holds the events of its metro.
  */
-function fixedHost(copy: FixedCopy, index: number, chances: PlacementChances, fit: JointFit | undefined): ChanceInput {
+function fixedHost(copy: FixedCopy, index: number, chances: PlacementChances, metros: ReadonlyMap<string, string>, fit: JointFit | undefined): ChanceInput {
   const measure = chances.joint?.works[index];
   const own = fit?.own[index];
   if (measure === undefined || own === undefined) return chances.host;
-  const fragments = fixedUses(copy, chances).reduce((product, fragment) => product * fragmentInput(chances, fragment).works, 1);
+  const fragments = fixedUses(copy, chances, metros).reduce((product, fragment) => product * fragmentInput(chances, fragment).works, 1);
   return { works: fragments > 0 ? Math.min(1, own / fragments) : 1, kind: measure.kind, source: `the own part of ${measure.source}` };
 }
 
-function fixedCandidate(slot: string, copy: FixedCopy, chances: PlacementChances, host: ChanceInput, common: boolean, currency: string): Candidate {
-  const uses = [...fixedUses(copy, chances), ...(common ? [COMMON_FRAGMENT] : [])];
+function fixedCandidate(slot: string, copy: FixedCopy, chances: PlacementChances, metros: ReadonlyMap<string, string>, host: ChanceInput, common: boolean, currency: string): Candidate {
+  const uses = [...fixedUses(copy, chances, metros), ...(common ? [COMMON_FRAGMENT] : [])];
   const spend: SpendLayer = { schema: "spend/1", currency, kinds: [], proofDays: 30, services: [{ part: slot, billing: "fixed", price: 0 }] };
   return {
     key: fixedKey(copy),
@@ -637,6 +692,28 @@ function fixedCandidate(slot: string, copy: FixedCopy, chances: PlacementChances
     source: "a live copy",
     stack: { schema: "stack/1", parts: [{ id: slot, kind: "host", needs: [...uses] }], layers: { "risk/1": riskOf(slot, host), "spend/1": spend } },
   };
+}
+
+// The metro fragment of each key with a point, and the sorted keys with no point. With no metro input, no key has a
+// metro fragment and the list is empty. The id of a metro is the first key of its group, sorted.
+function metroMap(
+  chances: PlacementChances,
+  keys: readonly string[],
+  pointOf: (key: string) => LatLon | undefined,
+  km: number,
+): { readonly of: ReadonlyMap<string, string>; readonly unpointed: readonly string[] } {
+  const of = new Map<string, string>();
+  if (chances.metro === undefined) return { of, unpointed: [] };
+  const sorted = [...new Set(keys)].sort();
+  const placed = sorted.flatMap((key) => {
+    const point = pointOf(key);
+    return point === undefined ? [] : [{ key, point }];
+  });
+  for (const group of groupsWithinKm(placed.map((item) => item.point), km)) {
+    const id = metroFragment(placed[group[0]!]!.key);
+    for (const index of group) of.set(placed[index]!.key, id);
+  }
+  return { of, unpointed: sorted.filter((key) => pointOf(key) === undefined) };
 }
 
 /**
@@ -649,12 +726,16 @@ function fixedCandidate(slot: string, copy: FixedCopy, chances: PlacementChances
  * - The layer has the limit of cost of the input, when it has one.
  * - Each fixed copy is a slot before the new slots. With a fixed copy, each new slot is optional.
  * - With a country input, each candidate and each fixed copy with a known country needs the fragment of its country.
+ * - With a metro input, each candidate and each fixed copy with a point needs the fragment of its metro (AL-201). A
+ *   metro is a group of points that a chain of steps of `metroKm` or less joins (`groupsWithinKm` of geo).
  *
  * @throws RangeError when the count of copies is not a whole number of 1 or more. It also throws when the least memory
  * or the limit of cost is less than 0, or when a chance input is not valid. It also throws when two fixed copies have
  * one key, or when a fixed copy at a site has no site input and no override. It also throws when a joint measure does not
  * have one input for each fixed copy. It also throws when the country of a fixed copy is not two capital letters.
- * It also throws when a cause is not valid, is two times in one copy, or has no input (AL-198).
+ * It also throws when a cause is not valid, is two times in one copy, or has no input (AL-198). It also throws when
+ * the longest step of a metro is not a finite number of 0 or more.
+ * @throws GeoError when a point is not valid.
  */
 export function placementLayer(input: PlacementInput): PlacementBuild {
   const { needs, chances } = input;
@@ -666,6 +747,9 @@ export function placementLayer(input: PlacementInput): PlacementBuild {
   checkChance("host", chances.host);
   if (chances.site !== undefined) checkChance("site", chances.site);
   if (chances.country !== undefined) checkChance("country", chances.country);
+  if (chances.metro !== undefined) checkChance("metro", chances.metro);
+  const metroKm = input.metroKm ?? DEFAULT_METRO_KM;
+  if (!Number.isFinite(metroKm) || metroKm < 0) throw new RangeError("The longest step of a metro is not a finite number of 0 or more.");
   for (const item of chances.overrides ?? []) checkChance(item.id, item);
   for (const [kind, item] of Object.entries(chances.causes ?? {})) checkChance(`cause ${kind}`, item);
   const causes = input.causes ?? [];
@@ -673,9 +757,12 @@ export function placementLayer(input: PlacementInput): PlacementBuild {
   for (const copy of input.fixed ?? []) checkCauses(`the fixed copy ${fixedKey(copy)}`, copy.causes ?? []);
   // The country of each provider and region, from the first offer that tells it.
   const countries = new Map<string, string>();
+  // The point of each provider and region, from the first offer that tells it.
+  const offerPoints = new Map<string, LatLon>();
   for (const { offer } of input.offers) {
     const key = `${offer.location.provider}/${offer.location.region ?? "any"}`;
     if (offer.location.country !== undefined && !countries.has(key)) countries.set(key, offer.location.country);
+    if (offer.location.point !== undefined && !offerPoints.has(key)) offerPoints.set(key, offer.location.point);
   }
   const fixed = (input.fixed ?? []).map((copy): FixedCopy => {
     if (copy.country !== undefined && !/^[A-Z]{2}$/u.test(copy.country)) throw new RangeError(`The country of the fixed copy ${fixedKey(copy)} is not two capital letters.`);
@@ -733,6 +820,8 @@ export function placementLayer(input: PlacementInput): PlacementBuild {
     }
   }
   const picks = [...best.values()].sort((a, b) => (a.provider === b.provider ? (a.region < b.region ? -1 : 1) : a.provider < b.provider ? -1 : 1));
+  const pointOf = (key: string): LatLon | undefined => input.points?.[key] ?? offerPoints.get(key);
+  const metros = metroMap(chances, [...fixed.map(fixedKey), ...picks.map((pick) => `${pick.provider}/${pick.region}`)], pointOf, metroKm);
   const shared: Shared[] = [];
   const seen = new Set<string>();
   const baseIds = new Set((input.base?.stack.parts ?? []).map((part) => part.id));
@@ -752,6 +841,7 @@ export function placementLayer(input: PlacementInput): PlacementBuild {
       add(regionFragment(copy.provider, copy.region), "region");
     }
     for (const fragment of countryUses(chances, copy.country)) add(fragment, "country");
+    for (const fragment of metroUses(metros.of, fixedKey(copy))) add(fragment, "metro");
     for (const cause of copy.causes ?? []) add(causeFragment(cause), cause.kind);
   }
   if (picks.length > 0) for (const cause of causes) add(causeFragment(cause), cause.kind);
@@ -759,6 +849,7 @@ export function placementLayer(input: PlacementInput): PlacementBuild {
     add(providerFragment(pick.provider), "provider");
     add(regionFragment(pick.provider, pick.region), "region");
     for (const fragment of countryUses(chances, pick.country)) add(fragment, "country");
+    for (const fragment of metroUses(metros.of, `${pick.provider}/${pick.region}`)) add(fragment, "metro");
   }
   const unplaced =
     chances.country === undefined
@@ -768,12 +859,12 @@ export function placementLayer(input: PlacementInput): PlacementBuild {
   if (fit !== undefined) add(COMMON_FRAGMENT, "common");
   const fixedSlots = fixed.map((copy, index) => ({
     id: fixedSlotId(index),
-    candidates: [fixedCandidate(fixedSlotId(index), copy, chances, fixedHost(copy, index, chances, fit), fit !== undefined, needs.currency)],
+    candidates: [fixedCandidate(fixedSlotId(index), copy, chances, metros.of, fixedHost(copy, index, chances, metros.of, fit), fit !== undefined, needs.currency)],
   }));
   const newSlots = Array.from({ length: input.copies }, (_, index) => ({
     id: slotId(index),
     ...(index === 0 && fixed.length === 0 ? {} : { optional: true }),
-    candidates: picks.map((pick) => candidateOf(slotId(index), pick, chances, causes, needs.currency)),
+    candidates: picks.map((pick) => candidateOf(slotId(index), pick, chances, causes, metros.of, needs.currency)),
   }));
   const slots = [...fixedSlots, ...newSlots];
   for (const slot of slots) taken(slot.id);
@@ -787,7 +878,7 @@ export function placementLayer(input: PlacementInput): PlacementBuild {
     shared,
     ...(input.costLimit === undefined ? {} : { limits: { cost: input.costLimit, bound: input.costLimit } }),
   };
-  return { layer, base, offers: input.offers.length, skipped, fixed: fixedSlots.map((slot) => slot.id), unplaced };
+  return { layer, base, offers: input.offers.length, skipped, fixed: fixedSlots.map((slot) => slot.id), unplaced, unpointed: metros.unpointed };
 }
 
 /** The base stack with no base input: the function `send` works when some slot works. */
@@ -949,11 +1040,11 @@ export function frontLevels(front: readonly PlacementRow[]): readonly FrontLevel
 
 /**
  * This function gives the chance input of one shared fragment: the override of the fragment, or the input of its kind.
- * A fragment `provider:...` gets the provider input, a fragment `site:...` gets the site input, and a fragment
- * `country:...` gets the country input. A fragment `cause:<kind>/...` gets the input of its kind (AL-198). Each other
- * fragment gets the region input.
+ * A fragment `provider:...` gets the provider input, and a fragment `site:...` gets the site input. A fragment
+ * `country:...` gets the country input, and a fragment `metro:...` gets the metro input. A fragment `cause:<kind>/...`
+ * gets the input of its kind (AL-198). Each other fragment gets the region input.
  *
- * @throws RangeError when a site, country or cause fragment has no override and the chances have no input of its kind.
+ * @throws RangeError when a site, country, metro or cause fragment has no override and the chances have no input of its kind.
  */
 export function fragmentInput(chances: PlacementChances, fragment: string): ChanceInput {
   const override = (chances.overrides ?? []).find((item) => item.id === fragment);
@@ -966,6 +1057,10 @@ export function fragmentInput(chances: PlacementChances, fragment: string): Chan
   if (fragment.startsWith("site:")) {
     if (chances.site === undefined) throw new RangeError(`The site fragment ${fragment} has no input.`);
     return chances.site;
+  }
+  if (fragment.startsWith("metro:")) {
+    if (chances.metro === undefined) throw new RangeError(`The metro fragment ${fragment} has no input.`);
+    return chances.metro;
   }
   if (fragment.startsWith("country:")) {
     if (chances.country === undefined) throw new RangeError(`The country fragment ${fragment} has no input.`);

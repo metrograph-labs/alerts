@@ -96,6 +96,12 @@
     "note": "The record of amd-product-security names this issuer."
   },
   {
+    "id": "amtrak",
+    "name": "Amtrak (the National Railroad Passenger Corporation)",
+    "issues": null,
+    "note": "The records of amtrak-service-alerts name this operator."
+  },
+  {
     "id": "apache-software-foundation",
     "name": "The Apache Software Foundation",
     "issues": null,
@@ -279,7 +285,7 @@
     "id": "cdc",
     "name": "US Centers for Disease Control and Prevention",
     "issues": null,
-    "note": "The records of cdc-han, cdc-nwss, cdc-travel-notices, cdc-foodborne-investigations name this issuer."
+    "note": "The records of cdc-han, cdc-nwss, cdc-travel-notices, cdc-foodborne-investigations, cdc-outbreaks-us-rss and cdc-pathogen-outbreak-rss name this issuer."
   },
   {
     "id": "census",
@@ -567,7 +573,7 @@
     "id": "ecdc",
     "name": "ECDC (the European Centre for Disease Prevention and Control)",
     "issues": null,
-    "note": "The records of ecdc-threats name this issuer."
+    "note": "The records of ecdc-threats and ecdc-risk-assessments-rss name this issuer."
   },
   {
     "id": "ecrime-ch",
@@ -639,7 +645,7 @@
     "id": "eu-commission",
     "name": "The European Commission, with the authorities of the member states",
     "issues": null,
-    "note": "The records of eu-safety-gate name this issuer."
+    "note": "The records of eu-safety-gate, eu-adis-weekly and rasff-window name this issuer."
   },
   {
     "id": "eu-jrc",
@@ -675,7 +681,7 @@
     "id": "faa",
     "name": "US Federal Aviation Administration",
     "issues": null,
-    "note": "The records of faa-nas-status, faa-notam-api, faa-flight-prohibitions, faa-preliminary-accident-notices name this issuer."
+    "note": "The records of faa-nas-status, faa-notam-api, faa-flight-prohibitions, faa-preliminary-accident-notices and faa-accident-statements name this issuer. Round 70: the records of faa-notam-search and nasa-dip-notam also name it."
   },
   {
     "id": "fbi-ic3",
@@ -693,7 +699,7 @@
     "id": "fda",
     "name": "US Food and Drug Administration",
     "issues": null,
-    "note": "The records of fda-core-investigations, openfda-drug-shortages, openfda-enforcement name this issuer."
+    "note": "The records of fda-core-investigations, openfda-drug-shortages, openfda-enforcement and fda-outbreaks-rss name this issuer."
   },
   {
     "id": "fdic",
@@ -736,6 +742,12 @@
     "name": "FIRST (the Forum of Incident Response and Security Teams)",
     "issues": null,
     "note": "The records of first-epss-api name this issuer."
+  },
+  {
+    "id": "floir",
+    "name": "Florida Office of Insurance Regulation",
+    "issues": null,
+    "note": "The records of floir-company-actions name this regulator."
   },
   {
     "id": "fmi",
@@ -795,7 +807,7 @@
     "id": "gdacs",
     "name": "GDACS (the European Commission and the United Nations)",
     "issues": null,
-    "note": "The records of gdacs-rss name this issuer."
+    "note": "The records of gdacs-rss and imf-portwatch-disruptions name this issuer."
   },
   {
     "id": "gemini",
@@ -945,7 +957,7 @@
     "id": "imf",
     "name": "The International Monetary Fund",
     "issues": null,
-    "note": "The records of imf-portwatch name this issuer."
+    "note": "The records of imf-portwatch, imf-portwatch-ports and imf-portwatch-disruptions name this issuer."
   },
   {
     "id": "imperva",
@@ -1041,7 +1053,7 @@
     "id": "israel-home-front-command",
     "name": "The Home Front Command of Israel",
     "issues": null,
-    "note": "The records of oref-alerts name this issuer."
+    "note": "The records of oref-alerts and tzofar-api name this issuer."
   },
   {
     "id": "itrc",
@@ -1206,6 +1218,12 @@
     "note": "The records of nasdaq-halts-rss, nasdaq-system-status name this issuer."
   },
   {
+    "id": "ncigf",
+    "name": "NCIGF (the National Conference of Insurance Guaranty Funds)",
+    "issues": null,
+    "note": "The records of ncigf-insolvencies name this body."
+  },
+  {
     "id": "ncsc-fi",
     "name": "NCSC-FI (Traficom, Finland)",
     "issues": null,
@@ -1257,7 +1275,7 @@
     "id": "news-media",
     "name": "The news media that GDELT reads",
     "issues": null,
-    "note": "GDELT codes events from the articles of the news media."
+    "note": "GDELT codes events from the articles of the news media. The records of gdelt-events and gdelt-events-curfew name this origin."
   },
   {
     "id": "nga",
@@ -1276,6 +1294,12 @@
     "name": "NIST (the National Vulnerability Database)",
     "issues": null,
     "note": "The records of fkie-nvd-json-data-feeds, nvd-cve-api name this issuer."
+  },
+  {
+    "id": "nmdb",
+    "name": "NMDB (the Neutron Monitor Database)",
+    "issues": null,
+    "note": "The records of nmdb-realtime name this issuer. It collects the counts of neutron monitor stations around the world."
   },
   {
     "id": "noaa-nesdis",
@@ -1467,6 +1491,12 @@
     "name": "Palo Alto Networks",
     "issues": null,
     "note": "The record of paloalto-security-advisories-json names this issuer."
+  },
+  {
+    "id": "pecasus",
+    "name": "PECASUS (a European centre of ICAO space weather advisories)",
+    "issues": null,
+    "note": "The records of icao-swx-pecasus name this issuer. The FMI leads the consortium."
   },
   {
     "id": "phishing-database",
@@ -1880,7 +1910,7 @@
     "id": "ua",
     "name": "The civil defense of Ukraine: the air raid alerts of the regional administrations",
     "issues": null,
-    "note": "alerts.in.ua publishes the official air raid alerts again."
+    "note": "alerts.in.ua publishes the official air raid alerts again. The records of alerts-in-ua, alerts-in-ua-sitrep and ukrainealarm-api name this issuer."
   },
   {
     "id": "ubiquiti",
@@ -2015,7 +2045,7 @@
     "id": "us-electric-utilities",
     "name": "The electric utilities of the US, on their outage maps and in their reports",
     "issues": null,
-    "note": "PowerOutage.us, EAGLE-I and ODIN collect the outage data of the utilities. The CPUC page lists the shutoffs of the utilities of California."
+    "note": "PowerOutage.us, EAGLE-I and ODIN collect the outage data of the utilities. The CPUC page and the CPUC event map list the shutoffs of the utilities of California."
   },
   {
     "id": "us-federal-agencies",
@@ -2039,7 +2069,7 @@
     "id": "us-state-department",
     "name": "US Department of State",
     "issues": null,
-    "note": "The records of state-dept-advisories name this issuer."
+    "note": "The records of state-dept-advisories and us-embassy-alerts name this issuer."
   },
   {
     "id": "us-treasury",
@@ -2063,13 +2093,13 @@
     "id": "uscg",
     "name": "US Coast Guard (NAVCEN and the National Response Center)",
     "issues": null,
-    "note": "The records of nrc-uscg-reports, uscg-navcen and uscg-navcen-msi-files name this issuer."
+    "note": "The records of nrc-uscg-reports, uscg-navcen, uscg-navcen-msi-files, uscg-port-status and uscg-news-releases name this issuer."
   },
   {
     "id": "usda-aphis",
     "name": "USDA APHIS (the Animal and Plant Health Inspection Service)",
     "issues": null,
-    "note": "The records of aphis-hpai name this issuer."
+    "note": "The records of aphis-hpai and aphis-ppq-federal-quarantine name this issuer."
   },
   {
     "id": "usda-fsis",
@@ -2249,7 +2279,7 @@
     "id": "fintraffic",
     "name": "Fintraffic, the operator of the Digitraffic services of Finland",
     "issues": null,
-    "note": "The records of digitraffic-road, digitraffic-rail and digitraffic-marine name this body."
+    "note": "The records of digitraffic-road, digitraffic-rail, digitraffic-rail-messages, digitraffic-rail-causes and digitraffic-marine name this body. Round 71: the record of digitraffic-nautical-warnings also names it."
   },
   {
     "id": "fraunhofer-ise",
@@ -2507,13 +2537,13 @@
     "id": "dma",
     "name": "The Danish Maritime Authority (DMA)",
     "issues": null,
-    "note": "The DMA publishes the warnings of Danish waters through Niord, its open-source system."
+    "note": "The DMA publishes the warnings of Danish waters through Niord, its open-source system. Round 71: the record of dma-niord-warnings also gives the class of GNSS interference."
   },
   {
     "id": "alaska-dec",
     "name": "The Alaska Department of Environmental Conservation (DEC)",
     "issues": null,
-    "note": "Its Drinking Water Program enters each notice in SDWIS, and the map service shows it."
+    "note": "Its Drinking Water Program enters each notice in SDWIS, and the map service shows it. The record of alaska-dec-spills also names this issuer."
   },
   {
     "id": "nl-water-resources",
@@ -2723,7 +2753,7 @@
     "id": "de-warning-authorities",
     "name": "The German authorities that warn through MoWaS and NINA: the BBK, the states, the districts and the police",
     "issues": null,
-    "note": "The authorities send their warnings through MoWaS, the warning system of the federal government. The record of bbk-nina-api names this issuer."
+    "note": "The authorities send their warnings through MoWaS, the warning system of the federal government. The BBK also warns of attacks by air through MoWaS. The record of bbk-nina-api names this issuer."
   },
   {
     "id": "canada-alerting-authorities",
@@ -2747,7 +2777,7 @@
     "id": "dgpa",
     "name": "The Directorate-General of Personnel Administration of Taiwan (DGPA)",
     "issues": null,
-    "note": "The DGPA announces the closures of work and schools for natural disasters. The record of dgpa-closures names this issuer."
+    "note": "The DGPA announces the closures of work and schools for natural disasters. The records of dgpa-closures and dgpa-closures-kmz name this issuer."
   },
   {
     "id": "wvde",
@@ -2789,7 +2819,7 @@
     "id": "cal-oes",
     "name": "The California Governor's Office of Emergency Services (Cal OES)",
     "issues": null,
-    "note": "Cal OES collects the active outages from the outage maps of the utilities. The record of caloes-power-outages names this issuer."
+    "note": "Cal OES collects the active outages from the outage maps of the utilities, and the State Warning Center takes the spill calls. The records of caloes-power-outages and caloes-spill-releases name this issuer."
   },
   {
     "id": "recaap-isc",
@@ -2901,6 +2931,224 @@
     "issues": [
       "infra.power.psps"
     ],
-    "note": "The records of sce-psps-partner-portal name this issuer."
+    "note": "The records of sce-psps-partner-portal and sce-psps-powi-view name this issuer."
+  },
+  {
+    "id": "northwestern-energy",
+    "name": "NorthWestern Energy",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of nwe-psps-incidents name this issuer."
+  },
+  {
+    "id": "idaho-power",
+    "name": "Idaho Power",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of idaho-power-psps-areas name this issuer."
+  },
+  {
+    "id": "liberty-utilities",
+    "name": "Liberty Utilities (California)",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of liberty-psps-zones name this issuer."
+  },
+  {
+    "id": "portland-general-electric",
+    "name": "Portland General Electric",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of portland-general-psps-areas name this issuer."
+  },
+  {
+    "id": "panama-canal-authority",
+    "name": "The Panama Canal Authority (ACP)",
+    "issues": [
+      "infra.supply-chain.disruption"
+    ],
+    "note": "The record of panama-canal-advisories names this issuer."
+  },
+  {
+    "id": "suez-canal-authority",
+    "name": "The Suez Canal Authority",
+    "issues": [
+      "infra.supply-chain.disruption"
+    ],
+    "note": "The record of suez-canal-circulars names this issuer."
+  },
+  {
+    "id": "mpa-singapore",
+    "name": "The Maritime and Port Authority of Singapore (MPA)",
+    "issues": [
+      "infra.supply-chain.disruption"
+    ],
+    "note": "The record of mpa-singapore-releases names this issuer."
+  },
+  {
+    "id": "cdfa",
+    "name": "CDFA, the California Department of Food and Agriculture",
+    "issues": [
+      "env.pest-quarantine"
+    ],
+    "note": "The CDFA sets the plant pest quarantines of California. The record of cdfa-quarantine-boundaries names this issuer."
+  },
+  {
+    "id": "forestry-commission",
+    "name": "The Forestry Commission of England",
+    "issues": [
+      "env.pest-quarantine"
+    ],
+    "note": "The Forestry Commission sets the demarcated areas of tree pests in England. The record of govuk-plant-health-guidance names this issuer."
+  },
+  {
+    "id": "ippc",
+    "name": "The Secretariat of the IPPC, the International Plant Protection Convention",
+    "issues": [
+      "env.pest-quarantine"
+    ],
+    "note": "The contracting parties of the IPPC send their pest reports to its site. The record of ippc-pest-reports names this body."
+  },
+  {
+    "id": "wisconsin-dnr",
+    "name": "The Wisconsin Department of Natural Resources (DNR)",
+    "issues": null,
+    "note": "The spill coordinators of the DNR track each reported spill in SERTS. The record of wi-dnr-open-spills names this issuer."
+  },
+  {
+    "id": "nd-deq",
+    "name": "The North Dakota Department of Environmental Quality (DEQ)",
+    "issues": null,
+    "note": "The spill program of the DEQ takes the environmental incident reports of the state. The record of nd-deq-incident-reports names this issuer."
+  },
+  {
+    "id": "aer",
+    "name": "The Alberta Energy Regulator (AER)",
+    "issues": null,
+    "note": "The AER regulates the wells, facilities and pipelines of Alberta and records their incidents. The record of aer-incidents names this issuer."
+  },
+  {
+    "id": "cdfw-ospr",
+    "name": "The Office of Spill Prevention and Response (OSPR) of the California Department of Fish and Wildlife",
+    "issues": null,
+    "note": "The field teams of the OSPR record the oil spills of California. The record of cdfw-ospr-incident-tracking names this issuer."
+  },
+  {
+    "id": "nsia",
+    "name": "The Norwegian Safety Investigation Authority (NSIA)",
+    "issues": null,
+    "note": "The NSIA investigates the accidents of aviation, rail, road, sea and defence in Norway. The record of nsia-investigations-rss names this issuer."
+  },
+  {
+    "id": "se-vma",
+    "name": "The Swedish authorities that ask for an Important Public Announcement (VMA), with SOS Alarm and Sveriges Radio",
+    "issues": null,
+    "note": "An authority asks SOS Alarm for a VMA, and Sveriges Radio writes and sends it. The records of sr-vma-api and krisinformation-api name this issuer."
+  },
+  {
+    "id": "kr-mois",
+    "name": "The Ministry of the Interior and Safety of Korea, with the local governments that send emergency disaster texts",
+    "issues": null,
+    "note": "The record of kr-disaster-text-api names this issuer."
+  },
+  {
+    "id": "se-police",
+    "name": "The Swedish Police Authority (Polismyndigheten)",
+    "issues": null,
+    "note": "The police publish a selection of their call-outs as event notices, and they lead the mountain rescues of Sweden. The record of polisen-events names this issuer."
+  },
+  {
+    "id": "rnli",
+    "name": "The Royal National Lifeboat Institution (RNLI)",
+    "issues": null,
+    "note": "The RNLI operates the lifeboats of the UK and Ireland. The record of rnli-launches-api names this issuer."
+  },
+  {
+    "id": "no-police",
+    "name": "The Norwegian Police Service (politiet)",
+    "issues": null,
+    "note": "The police districts publish their incident messages in Politiloggen. The record of politiloggen names this issuer."
+  },
+  {
+    "id": "emv-vic",
+    "name": "Emergency Management Victoria, with the emergency services of Victoria",
+    "issues": null,
+    "note": "EMV operates VicEmergency for the State of Victoria. The record of vicemergency-events names this issuer."
+  },
+  {
+    "id": "sa-emergency-services",
+    "name": "The emergency services of South Australia, with the Country Fire Service (CFS)",
+    "issues": null,
+    "note": "The record of sa-cfs-incidents names this issuer."
+  },
+  {
+    "id": "ns",
+    "name": "NS (Nederlandse Spoorwegen), the main passenger rail operator of the Netherlands",
+    "issues": null,
+    "note": "NS announces the disruptions of the rail network of the Netherlands. The records of rijdendetreinen-disruptions and rijdendetreinen-live name this issuer."
+  },
+  {
+    "id": "odpt",
+    "name": "The Association for Open Data of Public Transportation (ODPT), with the rail operators of Japan",
+    "issues": null,
+    "note": "The association operates the Public Transportation Open Data Center. The record of odpt-train-information names this issuer."
+  },
+  {
+    "id": "dfat-australia",
+    "name": "The Department of Foreign Affairs and Trade of Australia (DFAT), with its Smartraveller service",
+    "issues": null,
+    "note": "The record of smartraveller-destinations names this issuer."
+  },
+  {
+    "id": "taipei-city-government",
+    "name": "Taipei City Government",
+    "issues": null,
+    "note": "The record of taipei-closure-history names this issuer."
+  },
+  {
+    "id": "east-sussex-county-council",
+    "name": "East Sussex County Council",
+    "issues": null,
+    "note": "The record of east-sussex-school-closures names this issuer."
+  },
+  {
+    "id": "bradford-council",
+    "name": "City of Bradford Metropolitan District Council",
+    "issues": null,
+    "note": "The record of bradford-school-closures names this issuer."
+  },
+  {
+    "id": "fintraffic-ans",
+    "name": "Fintraffic ANS, the air navigation service provider of Finland (NOF Finland)",
+    "issues": null,
+    "note": "The record of ais-fi-bulletins names this issuer. Its bulletins also give the NOTAM of the nearby FIRs, through EAD."
+  },
+  {
+    "id": "nats",
+    "name": "NATS, the air navigation service provider of the United Kingdom",
+    "issues": null,
+    "note": "The record of nats-pib-xml names this issuer."
+  },
+  {
+    "id": "enaire",
+    "name": "ENAIRE, the air navigation service provider of Spain",
+    "issues": null,
+    "note": "The record of enaire-notam-geospatial names this issuer."
+  },
+  {
+    "id": "sjofartsverket",
+    "name": "Sjöfartsverket, the Swedish Maritime Administration",
+    "issues": null,
+    "note": "The record of sjofartsverket-navvarn names this issuer. It is the coordinator of the warnings of the Baltic Sea sub-area."
+  },
+  {
+    "id": "traficom",
+    "name": "Traficom, the Finnish Transport and Communications Agency",
+    "issues": null,
+    "note": "The record of traficom-gnss-statistics names this issuer. Traficom monitors the GNSS frequencies in Finland."
   }
 ]

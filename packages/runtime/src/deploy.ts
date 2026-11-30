@@ -29,7 +29,9 @@
  *   stage on a host with less free memory than `STAGE_MEMORY_FLOOR`. A stop needs a read of each other copy in the last
  *   `COPY_MAX_AGE`, and each other copy must be steady (AL-204). No other copy can deploy (AL-208). A restart takes the runtime down too, thus
  *   the check comes before the swap. A host with no other copy stops only with `--alone`. At the end, the runtime must run
- *   the new commit, with a start after the begin of the deploy. On Windows, a stop and a start change the boot task.
+ *   the new commit, with a start after the begin of the deploy. On Windows, a change of the boot task needs an elevated shell.
+ *   Thus there the deploy writes a hold mark, and the supervisor stops the runtime until the mark goes (AL-259, `hold.ts`).
+ *   A supervisor that gives no answer has older code. Then the deploy stops the boot task.
  * - `files <name> <source> [--alone]` writes one private file of the home folder: `config.json`, `secrets.env`, `copy.json`
  *   or `parts/<name>.json` (AL-220). It stops the runtime with the checks of `deploy`, and folds when the snapshot key changes.
  *   Then it starts the runtime. New files that give no key get the old text back. Do not write these files by hand.
@@ -45,6 +47,7 @@
  * `ALERTS_LIVE=<live> node <other slot>/packages/runtime/src/deploy.ts stage <commit>`, and then `swap`.
  * The exit code is 0 for success, 1 for a refusal or a failed step, and 2 for a wrong command. The output holds no value of a private file.
  */
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { constants, freemem, setPriority, tmpdir, totalmem } from "node:os";
 import { dirname, join } from "node:path";
@@ -57,10 +60,15 @@ import { valueIn } from "@mark1russell7/quantity";
 import { nodeHostPorts, probeOnce, startService, stopService, type ServiceOutcome } from "@mark1russell7/service/host";
 import { errorMessage } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
-import { alertsHome, CONFIG_FILE, configPath, PARTS_FOLDER, readText as readFileText } from "./config.ts";
+import { alertsHome, CONFIG_FILE, configPath, parseSecrets, PARTS_FOLDER, readText as readFileText, SECRETS_FILE } from "./config.ts";
 import { heldTexts, SYNC_HELD_FOLDER, syncPlan } from "./config-sync.ts";
-import { COPY_MAX_AGE, EXCHANGE_LIMIT } from "./copy.ts";
-import { HOST_PORTS, hostFileText, hostFolder, hostReadyWindow, hostTask, PROBE_TIMEOUT, readinessProbe, supervisorDiscovery } from "./host.ts";
+import { COPY_FILE, COPY_MAX_AGE, COPY_TOKEN_KEY, EXCHANGE_LIMIT, readCopySettings } from "./copy.ts";
+import { EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
+import { programLogPath, readLogTail } from "./last-end.ts";
+import { LOOP_LOG_BYTES, loopsAt, loopStopRefusal, runFactsOf, type DirectRead } from "./loop-deploy.ts";
+import { parseEntries } from "./peers.ts";
+import { HOLD_LIMIT_MS, heldPath, heldToken, holdPath, holdText } from "./hold.ts";
+import { HOST_PORTS, hostFileText, hostFolder, hostReadyWindow, hostTask, PROBE_TIMEOUT, readinessProbe, RUNTIME_GRACE, supervisorDiscovery } from "./host.ts";
 import { GOOD_FILE, privateFiles, readStartTexts } from "./reload.ts";
 import { EVENTS_FILE, eventTypesOf, newEventTypes, parseSwapRecord, SWAP_FILE, swapRecordText } from "./swap-back.ts";
 import {
@@ -75,13 +83,19 @@ import {
   deployMarkText,
   FOLD_FILE,
   foldChange,
+  FOLD_HEAP_VARIABLE,
   foldHeapLimit,
+  foldHeapOf,
+  HOST_RESERVE_VARIABLE,
+  hostReserveOf,
+  FOLD_TIMEOUT_MS,
   foldStep,
   foldVersionOf,
   foreignLinks,
   liveRoot,
   installArgs,
   keyChange,
+  keyFolds,
   keyStep,
   loadStep,
   memInfoOf,
@@ -226,10 +240,18 @@ async function foldLive(): Promise<void> {
   const sets = (await readText(join(home, GOOD_FILE))) === undefined ? (["files"] as const) : (["files", "good"] as const);
   for (const set of sets) {
     // Each fold reads the memory again: the fold before it gave its memory back (AL-175).
-    const heap = foldHeapLimit(await hostMemory(), Math.floor(getHeapStatistics().heap_size_limit / MIB));
-    if (heap !== undefined) print.line(`The fold ${set} has a heap limit of ${String(heap)} MiB, from the free memory and swap of the host (AL-175).`);
+    // A heap of the variable FOLD_HEAP_VARIABLE goes before the heap from the memory of the host (AL-245).
+    const given = foldHeapOf(process.env[FOLD_HEAP_VARIABLE]);
+    // The reserve of the host comes from the variable HOST_RESERVE_VARIABLE (AL-255).
+    const reserve = hostReserveOf(process.env[HOST_RESERVE_VARIABLE]);
+    const memory = await hostMemory();
+    const heap = given ?? foldHeapLimit(memory, Math.floor(getHeapStatistics().heap_size_limit / MIB), reserve);
+    const left = reserve === undefined ? "" : `, less the reserve of ${String(reserve)} MiB of the variable ${HOST_RESERVE_VARIABLE}`;
+    const source = given === undefined ? `the free memory and swap of the host${left} (AL-175)` : `the variable ${FOLD_HEAP_VARIABLE}`;
+    const free = `${String(memory.available)} MiB of free memory and ${String(memory.swap)} MiB of free swap`;
+    print.line(heap === undefined ? `The fold ${set} has the default heap limit of node. The host has ${free}.` : `The fold ${set} has a heap limit of ${String(heap)} MiB, from ${source}. The host has ${free}.`);
     const fold = foldStep(runtime, home, process.execPath, set, heap);
-    const result = await step(`fold ${set}`, fold.program, fold.args, runtime, fold.env);
+    const result = await step(`fold ${set}`, fold.program, fold.args, runtime, fold.env, FOLD_TIMEOUT_MS);
     print.line(result.stdout.trim().split("\n").slice(-2).join("\n"));
   }
   if (sets.length === 1) print.line(`The home folder has no ${GOOD_FILE}, thus the fold was only for the private files.`);
@@ -294,13 +316,81 @@ async function checkCopies(alone: boolean): Promise<void> {
     await sleep(2000);
     copies = await liveCopies();
   }
-  const refusal = stopRefusal(copies, Date.now(), COPY_MAX_AGE, alone, readAfter);
+  // A runtime that loops gives no good status. Then the deploy reads the notes of the supervisor and the other copies itself (AL-238).
+  const refusal = copies === undefined ? await loopRefusal(alone) : stopRefusal(copies, Date.now(), COPY_MAX_AGE, alone, readAfter);
   if (refusal !== undefined) throw new Error(refusal);
+}
+
+/**
+ * This function gives the refusal of a stop of a runtime with no good status (AL-238). It reads the end of the log of the
+ * runtime. When the runtime loops, it reads each other copy with the call of the exchange: one entry of its log.
+ */
+async function loopRefusal(alone: boolean): Promise<string | undefined> {
+  const tail = await readLogTail(programLogPath(home), LOOP_LOG_BYTES);
+  const facts = tail === null ? { stops: [], lastReady: null } : runFactsOf(tail.text, tail.cut);
+  const now = Date.now();
+  if (!loopsAt(facts, now)) return loopStopRefusal(facts, now, [], alone);
+  const copy = await readCopySettings(home);
+  if (copy.tag === "err") return `The status of the live runtime has no good list of the other copies, and ${COPY_FILE} does not read: ${copy.error.join(" ")}`;
+  const peers = copy.value.peers ?? [];
+  const secrets = parseSecrets(await readFileText(() => readFile(join(home, SECRETS_FILE), "utf8")));
+  const token = secrets.tag === "ok" ? secrets.value[COPY_TOKEN_KEY] : undefined;
+  if (peers.length > 0 && (token === undefined || token.length < EXCHANGE_TOKEN_LENGTH)) {
+    return `The status of the live runtime has no good list of the other copies, and ${SECRETS_FILE} has no good ${COPY_TOKEN_KEY} for a read of the other copies.`;
+  }
+  const call = token === undefined ? undefined : exchangeCall({ token });
+  const reads = await Promise.all(
+    peers.map(async (peer): Promise<DirectRead> => {
+      if (call === undefined) return { copy: peer.id, problem: "no token" };
+      try {
+        const answer = parseEntries(await call(peer, { after: 0, limit: 1 }, AbortSignal.timeout(EXCHANGE_LIMIT)));
+        // A problem names no address and no value of the answer.
+        return answer.tag === "ok" ? { copy: peer.id, answer: answer.value } : { copy: peer.id, problem: "its answer is not valid" };
+      } catch {
+        return { copy: peer.id, problem: "it gave no answer" };
+      }
+    }),
+  );
+  return loopStopRefusal(facts, now, reads, alone);
+}
+
+// On Windows, a change of the boot task needs an elevated shell. There the deploy stops the runtime with a hold mark (AL-259).
+const HOLD_STOPS = process.platform === "win32";
+// The supervisor reads the mark each 2 s, and its stop of the runtime takes up to RUNTIME_GRACE.
+const HOLD_ANSWER_MS = valueIn(RUNTIME_GRACE, "ms") + 10_000;
+// The kind of the last stop. The start ends the same kind: it removes the hold mark, or it starts the boot task.
+let stoppedBy: "hold" | "task" = "task";
+
+/**
+ * This function stops the runtime with a hold mark (AL-259). It writes the mark and waits for the answer of the supervisor.
+ * A supervisor with no answer has code older than AL-259. Then the function removes the mark and gives false.
+ */
+async function holdLive(): Promise<boolean> {
+  const folder = hostFolder(home);
+  const token = randomUUID();
+  await writeFileAtomic(holdPath(folder), holdText({ token, until: Date.now() + HOLD_LIMIT_MS }));
+  const end = Date.now() + HOLD_ANSWER_MS;
+  for (;;) {
+    if (heldToken((await readText(heldPath(folder))) ?? null) === token) return true;
+    if (Date.now() >= end) break;
+    await sleep(1000);
+  }
+  await rm(holdPath(folder), { force: true });
+  return false;
 }
 
 /** This function stops the runtime and keeps it stopped, after the check of the other copies (AL-186). */
 async function stopLive(alone: boolean): Promise<void> {
   await checkCopies(alone);
+  if (HOLD_STOPS) {
+    if (await holdLive()) {
+      stoppedBy = "hold";
+      print.line("The supervisor holds the runtime stopped. The other copies send the alerts until it is ready again.");
+      return;
+    }
+    print.line("The supervisor gave no answer to the hold mark. Its code is older than AL-259, thus the deploy stops the boot task.");
+  }
+  stoppedBy = "task";
   const problem = outcomeProblem(await stopService(spec, nodeHostPorts(), { discovery: supervisorDiscovery(home) }));
   if (problem !== undefined) throw new Error(`The stop of the runtime failed: ${problem}`);
   print.line("The runtime is stopped. The other copies send the alerts until it is ready again.");
@@ -309,8 +399,14 @@ async function stopLive(alone: boolean): Promise<void> {
 /** This function starts the runtime, and waits for its readiness for the ready window of the host (AL-186). */
 async function startLive(): Promise<void> {
   const ports = nodeHostPorts();
-  const problem = outcomeProblem(await startService(spec, ports));
-  if (problem !== undefined) throw new Error(`The start of the runtime failed: ${problem}`);
+  if (stoppedBy === "hold") {
+    // The supervisor reads the removed mark and starts a new runtime from the live path.
+    await rm(holdPath(hostFolder(home)), { force: true });
+    stoppedBy = "task";
+  } else {
+    const problem = outcomeProblem(await startService(spec, ports));
+    if (problem !== undefined) throw new Error(`The start of the runtime failed: ${problem}`);
+  }
   const window = hostReadyWindow(home, hostFileText).ms;
   const end = Date.now() + window;
   for (;;) {
@@ -336,6 +432,9 @@ async function restartLive(): Promise<void> {
  */
 async function deploy(args: DeployArgs): Promise<void> {
   const began = Date.now();
+  // A bad value of a variable of the fold throws here, before the stop of the runtime (AL-255).
+  foldHeapOf(process.env[FOLD_HEAP_VARIABLE]);
+  hostReserveOf(process.env[HOST_RESERVE_VARIABLE]);
   let running = (await liveCopies()) !== "down";
   let stopped = false;
   let sha = "";
@@ -483,9 +582,9 @@ async function tellKeys(from: SlotName, to: SlotName, run: StepRun): Promise<boo
       return undefined;
     }
   };
-  const lines = keyChange(await keysOf(from), await keysOf(to));
-  for (const line of lines) print.line(line);
-  return lines.length > 0;
+  const [live, next] = [await keysOf(from), await keysOf(to)];
+  for (const line of keyChange(live, next)) print.line(line);
+  return keyFolds(live, next);
 }
 
 /** This function reads the live slot, or throws when the live path is not a link to a slot. */
@@ -567,10 +666,11 @@ async function stage(commit: string, page: boolean): Promise<Staged> {
   await writeMarks(withMark(await readMarks(), slot, { sha, at: new Date().toISOString(), checks: [...STAGE_CHECKS] }));
   print.line(`Slot ${slot} is staged at ${sha.slice(0, 7)}: ${STAGE_CHECKS.join(", ")} passed.`);
   await tellSupervisor(live, slot);
-  const version = await tellFold(live, slot);
-  const keys = await tellKeys(live, slot, heavy);
+  await tellFold(live, slot);
+  // The fold version is a part of each context key. Thus the keys tell the fold, also for a version with an exact upgrade (AL-239).
+  const fold = await tellKeys(live, slot, heavy);
   print.line(`Start \`deploy.ts swap ${slot} ${sha.slice(0, 7)}\` to put it live.`);
-  return { slot, sha, fold: version || keys };
+  return { slot, sha, fold };
 }
 
 /** This function gives the package links of a slot that resolve outside the slot (AL-144). */

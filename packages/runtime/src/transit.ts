@@ -14,6 +14,7 @@ import type { Duration, Instant, WatchedPlace } from "@mark1russell7/alerts";
 import { catalogFeeds, feedsFor, type CatalogCopy, type CatalogFetch, type GtfsFeed } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { writeFileAtomicSync } from "@procedures/fs/files";
+import type { PhaseScope } from "./block-watch.ts";
 import { z } from "zod";
 
 /** The file of the copy of the catalog in the private folder. */
@@ -177,6 +178,8 @@ export interface TransitKeeperOptions {
   readonly onFeeds?: (() => void) | undefined;
   /** The keeper gives the outcome of each read to this function. */
   readonly onTransit?: ((outcome: TransitOutcome) => void) | undefined;
+  /** This function names the use of a new copy for the watch of long blocks (AL-222). The use is the write, the parse and the choice of the feeds. */
+  readonly steps?: PhaseScope | undefined;
 }
 
 /** This function makes the keeper of the copy of the catalog. */
@@ -215,19 +218,24 @@ export function keepTransit(options: TransitKeeperOptions): TransitKeeper {
       report({ ok: false, error: new Error(result.failure.message), step: "fetch" });
       return;
     }
-    try {
-      options.cache.write(result.copy);
-    } catch (error) {
-      // The copy in memory stays current. The next start reads the catalog again.
-      report({ ok: false, error, step: "write" });
-    }
-    copy = result.copy;
-    failedAt = undefined;
-    const chosen = chooseFeeds(copy, options.places, options.limit);
-    report({ ok: true, changed: result.changed, feeds: chosen.feeds.length, cut: chosen.cut.length });
-    if (told || feedsKey(chosen.feeds) === options.opened) return;
-    told = true;
-    options.onFeeds?.();
+    const { copy: copied, changed } = result;
+    const use = (): void => {
+      try {
+        options.cache.write(copied);
+      } catch (error) {
+        // The copy in memory stays current. The next start reads the catalog again.
+        report({ ok: false, error, step: "write" });
+      }
+      copy = copied;
+      failedAt = undefined;
+      const chosen = chooseFeeds(copy, options.places, options.limit);
+      report({ ok: true, changed, feeds: chosen.feeds.length, cut: chosen.cut.length });
+      if (told || feedsKey(chosen.feeds) === options.opened) return;
+      told = true;
+      options.onFeeds?.();
+    };
+    if (options.steps === undefined) use();
+    else options.steps("transit: use of a new catalog", use);
   };
   return {
     afterPass() {

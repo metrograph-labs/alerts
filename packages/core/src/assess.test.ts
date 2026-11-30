@@ -296,6 +296,23 @@ describe("hasKind", () => {
     expect(hasKind(["met.flood.flash"], "met.flood")).toBe(false);
     expect(hasKind(["cbrne"], "cbrne.radiological")).toBe(true);
     expect(hasKind([], "met.tornado")).toBe(false);
+    // A kind that continues the prefix with no dot does not have it.
+    expect(hasKind(["met.flood"], "met.floods")).toBe(false);
+    expect(hasKind(["met.flood"], "met.flood_flash")).toBe(false);
+  });
+});
+
+describe("classOf", () => {
+  // The class of each kind is kept for each list of classes (AL-222). A new list gets its own search.
+  it("gives the same class for a kind each time, and a new list of classes gives its own class", () => {
+    const flood = { ...DEFAULT_ASSESS_POLICY.classes[0]!, id: "flood", kinds: ["met.flood"] };
+    const other = { ...flood, id: "other" };
+    const first: AssessPolicy = { ...DEFAULT_ASSESS_POLICY, classes: [flood] };
+    expect(classOf(first, "met.flood.flash")?.id).toBe("flood");
+    expect(classOf(first, "met.flood.flash")?.id).toBe("flood");
+    expect(classOf(first, "met.tornado")).toBeUndefined();
+    expect(classOf(first, "met.tornado")).toBeUndefined();
+    expect(classOf({ ...first, classes: [other] }, "met.flood.flash")?.id).toBe("other");
   });
 });
 

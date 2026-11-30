@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fakeClock, type FakeClock, type WallClock } from "@mark1russell7/algebra/clock";
 import {
+  categoryOf,
   CONFIG_FORMAT,
   COPY_FORMAT,
   escalate,
+  reportId,
   failureMessage,
   HEALTH_FORMAT,
   healthPayloadSchema,
@@ -60,7 +62,8 @@ import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd,
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
+import { ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
+import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
 import { configFilesOf } from "./config-sync.ts";
@@ -72,10 +75,12 @@ import type { ShapeKeeper, ShapeOutcome } from "./shapes.ts";
 import { CATALOG_REFRESH, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { nextFetch } from "./view.ts";
 import { createTellIntake, TELL_DESCRIPTOR } from "./tell-intake.ts";
+import { createReportIntake, readReportFile, REPORT_DESCRIPTOR, REPORT_FILE, REPORT_SOURCE, type ReportInput } from "./report-intake.ts";
 import type { TellEvent } from "./tell-message.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { modeEvents } from "./observe.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
+import { partChanges } from "./slots.ts";
 
 // The Flood Warning was sent at 14:54 UTC on 2026-11-14, and it expires at 06:00 UTC on 2026-11-15.
 // The keepalive was sent at 22:44:55 UTC. Thus at T0 the warning is active, and the keepalive is recent.
@@ -1168,8 +1173,9 @@ describe("openInstance", () => {
     }
     expect(told).toBe(1);
     expect(outcomes.at(-1)).toEqual({ ok: true, refreshed: expect.objectContaining({ stop: "done", failures: [] }) });
-    // The instance keeps the codes of its start. The supervisor starts a new instance with the new codes.
-    expect(instance.runtime.config.places[0]?.codes).toEqual(CONFIG.places[0]?.codes);
+    // The instance keeps the codes of its start, with the GeoNames codes of its regions (AL-66). The supervisor starts a
+    // new instance with the new codes.
+    expect(instance.runtime.config.places[0]?.codes).toEqual(withRegionAliases(CONFIG).places[0]?.codes);
     await finish(clock, instance.runtime.pass());
     await finish(clock, instance.shapes.idle());
     expect(told).toBe(1);
@@ -1450,6 +1456,14 @@ describe("the GDELT source of the instance (AL-19)", () => {
     expect(other.instance.strayLeaves).toEqual(["no-such-source"]);
     expect(strayLeavesText(other.instance.strayLeaves)).toContain("names no-such-source, and this copy makes no source with that id.");
     expect(strayLeavesText([])).toBeUndefined();
+  });
+
+  it("takes the route line of the copy from the heap limit of its process (AL-249)", () => {
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { heapLimit: 1_174_405_120 }).instance.routeLine).toMatchObject({ heapLimit: 1_174_405_120, limit: 183_000 });
+    // Below the lowest measured point, the copy keeps the fixed line.
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { heapLimit: 268_435_456 }).instance.routeLine).toEqual({ heapLimit: 268_435_456, limit: 40_000 });
+    // With no value, the instance reads the heap limit of this process.
+    expect(open().instance.routeLine.heapLimit).toBeGreaterThan(0);
   });
 
   it("gives the ids of leaveSources that name no made source, in the order of the field (AL-219)", () => {
@@ -2548,6 +2562,106 @@ describe("the messages of the operator (AL-92)", () => {
   });
 });
 
+describe("the reports of local producers (AL-242)", () => {
+  // The person watches the subjects of the system example, and no place. Thus no recorded warning reaches the person.
+  const PRODUCING: AlertConfig = { ...CONFIG, people: [{ watch: { person, places: [], rules: [], subjects: [{ system: "example" }] } }] };
+  const KEY = "example-thing-1";
+  const CODE = "infra.saas.outage";
+  const REPORT: ReportInput = {
+    id: reportId({ source: REPORT_SOURCE, key: KEY, sent: T0 }),
+    source: REPORT_SOURCE,
+    origin: "example",
+    key: KEY,
+    references: [],
+    correlation: [],
+    status: "actual",
+    op: "alert",
+    kind: { code: CODE, label: "Service outage" },
+    categories: [categoryOf(CODE)],
+    severity: "severe",
+    urgency: "immediate",
+    certainty: "observed",
+    response: ["monitor"],
+    sent: T0,
+    received: T0,
+    expires: T0 + 60 * MINUTE,
+    areas: [],
+    about: [{ system: "example", id: "thing" }],
+    sender: "example",
+    headline: "The example thing is down",
+    parameters: {},
+  };
+
+  it("routes a report to the watcher of its subject, and a second call with the same report adds no report and no send", async () => {
+    const intake = createReportIntake({ recipients: [], now: () => T0 });
+    const { instance, clock, server } = open(store(SECRETS), PRODUCING, undefined, undefined, { report: intake });
+    const sent = () => server.calls.filter((call) => (call.fields["title"] ?? "").includes("example thing"));
+    const produced = (result: Awaited<ReturnType<typeof instance.runtime.pass>>) =>
+      result.view.incidents.filter((incident) => incident.kind.code === CODE).map((incident) => [incident.live, incident.reports.length]);
+    await intake.take(REPORT);
+    const first = await finish(clock, instance.runtime.pass());
+    expect(first.fetched).toContain(REPORT_SOURCE);
+    expect(produced(first)).toEqual([[true, 1]]);
+    expect(sent()).toHaveLength(1);
+    // The producer calls again with the same report, for example after a lost answer.
+    await intake.take(REPORT);
+    await clock.advance(REPORT_DESCRIPTOR.interval);
+    const second = await finish(clock, instance.runtime.pass());
+    expect(second.fetched).toContain(REPORT_SOURCE);
+    expect(produced(second)).toEqual([[true, 1]]);
+    expect(sent()).toHaveLength(1);
+  });
+
+  // The runtime of one start of the gate below: the log of the home, and an intake with the file of the home (AL-243).
+  const startAt = async (home: string) => {
+    const log = openRuntimeLog(join(home, "runtime.sqlite"));
+    const path = join(home, REPORT_FILE);
+    const stored = await readReportFile(path);
+    const intake = createReportIntake({ recipients: [], now: () => T0, file: { path, known: (id) => log.has(id), stored } });
+    return { log, intake, stored };
+  };
+
+  it("keeps a report over a stop before the next fetch, and the merge gets it one time after the start (AL-243)", async () => {
+    const home = mkdtempSync(join(tmpdir(), "alerts-report-home-"));
+    const first = await startAt(home);
+    expect(await first.intake.take(REPORT)).toMatchObject({ id: REPORT.id });
+    // The runtime stops after the answer and before the next fetch. No pass reads the buffer.
+    first.log.close();
+    const second = await startAt(home);
+    opened.push({ log: second.log, folder: home });
+    expect(second.stored.problems).toEqual([]);
+    expect(second.intake.size()).toBe(1);
+    const { instance, clock, server } = open(store(SECRETS), PRODUCING, undefined, undefined, { report: second.intake, log: second.log });
+    const pass = await finish(clock, instance.runtime.pass());
+    expect(pass.fetched).toContain(REPORT_SOURCE);
+    expect(pass.view.incidents.filter((incident) => incident.kind.code === CODE).map((incident) => [incident.live, incident.reports.length])).toEqual([[true, 1]]);
+    expect(server.calls.filter((call) => (call.fields["title"] ?? "").includes("example thing"))).toHaveLength(1);
+  });
+
+  it("does not give a report of the file again after a start when the log has its observation (AL-243)", async () => {
+    const home = mkdtempSync(join(tmpdir(), "alerts-report-home-"));
+    const first = await startAt(home);
+    await first.intake.take(REPORT);
+    const run = open(store(SECRETS), PRODUCING, undefined, undefined, { report: first.intake, log: first.log });
+    expect((await finish(run.clock, run.instance.runtime.pass())).fetched).toContain(REPORT_SOURCE);
+    // The pass wrote the observation to the log. The runtime stops before the next drain drops the line of the file.
+    first.log.close();
+    expect(readFileSync(join(home, REPORT_FILE), "utf8").split("\n").filter((line) => line !== "")).toHaveLength(1);
+    const second = await startAt(home);
+    opened.push({ log: second.log, folder: home });
+    expect(second.stored.observations).toHaveLength(1);
+    expect(second.intake.size()).toBe(0);
+    expect(second.intake.drain()).toEqual([]);
+    await second.intake.flush();
+    expect(readFileSync(join(home, REPORT_FILE), "utf8")).toBe("");
+    // A pass of the second start has the report of the log one time, and sends nothing again.
+    const again = open(store(SECRETS), PRODUCING, undefined, undefined, { report: second.intake, log: second.log });
+    const pass = await finish(again.clock, again.instance.runtime.pass());
+    expect(pass.view.incidents.filter((incident) => incident.kind.code === CODE).map((incident) => incident.reports.length)).toEqual([1]);
+    expect(again.server.calls.filter((call) => (call.fields["title"] ?? "").includes("example thing"))).toHaveLength(0);
+  });
+});
+
 describe("the context key of an instance (AL-169)", () => {
   // This function gives the context key of the mode key, and the key of the runtime of an instance with the same options.
   const keys = (secret: SecretLookup) => {
@@ -2568,5 +2682,18 @@ describe("the context key of an instance (AL-169)", () => {
     const withKey = keys(store({ ...SECRETS, [EIA_KEY]: "a".repeat(40) }));
     expect(withKey.mode).toBe(withKey.runtime);
     expect(withKey.mode).not.toBe(without.mode);
+  });
+
+  it("names the new source of a key of secrets.env in the parts of the key (AL-244)", () => {
+    const parts = (secret: SecretLookup) => {
+      const { clock, net } = open(secret);
+      const parsed = parseConfig(JSON.stringify(CONFIG), INSTANCE_CHANNELS, secret);
+      if (parsed.tag === "err") throw new Error(parsed.error.join("\n"));
+      const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
+      return instanceContextKeyParts({ config: parsed.value, secret, transport: net.transport }, clock, wall);
+    };
+    const changes = partChanges(parts(store(SECRETS)), parts(store({ ...SECRETS, [EIA_KEY]: "a".repeat(40) })));
+    expect(changes.filter((change) => change.startsWith("the new source "))).toHaveLength(1);
+    expect(changes).toContain("the source order");
   });
 });
