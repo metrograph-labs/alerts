@@ -11,6 +11,7 @@ import {
   SWAP_BACK_SPAN,
   SWAP_BACK_STOPS,
   SWAP_FILE,
+  startAfterSwapBack,
   swapBackEntry,
   swapBackStep,
   swapBackWatch,
@@ -194,6 +195,16 @@ describe("the watch of the swap back", () => {
     await third.settled();
     expect(await readLive(slots)).toMatchObject({ kind: "link", slot: "a" });
     expect(lines.at(-1)).toContain(`stopped ${String(SWAP_BACK_STOPS)} times`);
+  });
+
+  // On 2026-11-29 the next start came 2.5 s after the third stop, before the swap back (AL-252).
+  it("gives a hook before the start that ends after the swap back", async () => {
+    await writeRecord(record());
+    const watch = watchOf();
+    await startAfterSwapBack(() => undefined)();
+    stops(watch, SWAP_BACK_STOPS);
+    await startAfterSwapBack(() => watch)();
+    expect(await readLive(slots)).toMatchObject({ kind: "link", slot: "a" });
   });
 
   it("starts the count again at a new swap record", async () => {
