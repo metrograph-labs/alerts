@@ -286,6 +286,35 @@
         "value": 0.0025156787017680616,
         "low": 0.0013039194981751098,
         "high": 0.0037296784827024723
+      },
+      "causes": {
+        "co-poisoning": {
+          "share": {
+            "value": 0,
+            "low": 0,
+            "high": 0.03562135437245191
+          },
+          "reads": [
+            {
+              "deaths": 0,
+              "of": 43,
+              "source": "Donnell HD, Hamm R. Flood-Related Mortality -- Missouri, 1993. MMWR, 1993",
+              "url": "https://www.cdc.gov/mmwr/preview/mmwrhtml/00022339.htm"
+            },
+            {
+              "deaths": 0,
+              "of": 30,
+              "source": "CDC. Flood-Related Mortality -- Georgia, July 4-14, 1994. MMWR, 1994",
+              "url": "https://www.cdc.gov/mmwr/preview/mmwrhtml/00032058.htm"
+            },
+            {
+              "deaths": 0,
+              "of": 31,
+              "source": "CDC. Storm-Related Mortality -- Central Texas, October 17-31, 1998. MMWR 49(7), 2000",
+              "url": "https://www.cdc.gov/mmwr/preview/mmwrhtml/mm4907a1.htm"
+            }
+          ]
+        }
       }
     },
     "met.flood.areal": {
@@ -1254,6 +1283,25 @@
             "high": 0.0005185380171652987
           },
           "area": "zone"
+        }
+      }
+    },
+    "met.winter": {
+      "causes": {
+        "co-poisoning": {
+          "share": {
+            "value": 0.07723577235772358,
+            "low": 0.05000061581039402,
+            "high": 0.11747142433136185
+          },
+          "reads": [
+            {
+              "deaths": 19,
+              "of": 246,
+              "source": "Texas Department of State Health Services. February 2021 Winter Storm-Related Deaths, Texas. December 31, 2021",
+              "url": "https://www.dshs.texas.gov/sites/default/files/news/updates/SMOC_FebWinterStorm_MortalitySurvReport_12-30-21.pdf"
+            }
+          ]
         }
       }
     },

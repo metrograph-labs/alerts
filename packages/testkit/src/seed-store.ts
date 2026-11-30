@@ -225,6 +225,11 @@ export interface SeedStoreOptions {
    * the mix with one of these starts. An example is `gtfs-seed-`. The default puts no source in observe mode.
    */
   readonly observe?: readonly string[];
+  /**
+   * The most events of the log (CAP-111). The function stops at this count, also below the size `log`. The events are the
+   * first events of the log of the same options with no count. Thus a seed folds a cut of a log, and its snapshot fits the full log.
+   */
+  readonly events?: number;
 }
 
 /**
@@ -299,6 +304,7 @@ interface SourcePlan {
  */
 export async function seedStore(dir: string, options: SeedStoreOptions): Promise<SeedStoreResult> {
   if (!Number.isFinite(options.log) || options.log <= 0) throw new Error(`The size of the log is ${String(options.log)}, not a finite number above 0.`);
+  if (options.events !== undefined && !(Number.isInteger(options.events) && options.events >= 1)) throw new RangeError(`The count of the events is ${String(options.events)}, not a whole number, 1 or more.`);
   if (options.open !== undefined && !(Number.isInteger(options.open.incidents) && options.open.incidents >= 0)) {
     throw new RangeError(`The count of the open reports is ${String(options.open.incidents)}, not a whole number, 0 or more.`);
   }
@@ -337,8 +343,12 @@ export async function seedStore(dir: string, options: SeedStoreOptions): Promise
   let written = 0;
   let onDisk = 0;
   const chunk = Math.min(4_000_000, Math.max(64_000, options.log / 100));
+  // The count of the events of the log: the cut stops the seed (CAP-111). The events after the cut do not change the events before it.
+  const cap = options.events ?? Number.POSITIVE_INFINITY;
+  const full = (): boolean => written + pending.length >= cap;
   const add = (events: readonly RuntimeEvent[]): void => {
     for (const event of events) {
+      if (full()) return;
       state = fold(state, event, context);
       const bytes = JSON.stringify(event).length;
       const held = (types[event.type] ??= { count: 0, bytes: 0 });
@@ -368,7 +378,7 @@ export async function seedStore(dir: string, options: SeedStoreOptions): Promise
     add([{ ...envelope("started", `started:seed-run-${String(runs)}`, start), run: `seed-run-${String(runs)}` }]);
     const observed = plans.filter((plan) => (options.observe ?? []).some((prefix) => plan.id.startsWith(prefix)));
     add(observed.map((plan): RuntimeEvent => ({ ...envelope("mode", `mode:${plan.id}`, start), source: plan.id, mode: "observe", reason: "seed" })));
-    while (onDisk + pendingBytes < options.log) {
+    while (onDisk + pendingBytes < options.log && !full()) {
       const plan = earliest(plans);
       const at = Math.min(plan.next, nextExchange, nextStart, delivery?.due ?? Number.POSITIVE_INFINITY);
       if (at === delivery?.due) {

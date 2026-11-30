@@ -23,6 +23,7 @@ import type {
   SourceId,
   Suppression,
 } from "@mark1russell7/alerts";
+import type { UptimeWindow } from "./joint.ts";
 
 // The kind of a failed call of a channel has its home in the core. The runtime gives it again, as before.
 export type { ChannelFailureKind };
@@ -239,6 +240,21 @@ export interface DarkEvent extends Envelope<"dark"> {
 }
 
 /**
+ * One fact of a check-in of this copy (AL-68). The kind `start` is the first time that the copy started the check-in. The
+ * kind `tap` is one check-in of the person. The copies share the event (AL-68-runtime-2). Thus a tap on one copy ends the
+ * cycle on each copy.
+ */
+export interface CheckInEvent extends Envelope<"checkin"> {
+  /** The id of the check-in in the configuration. */
+  readonly checkIn: string;
+  readonly kind: "start" | "tap";
+  /** The channel of a tap, or `ui` for the page. */
+  readonly via?: ChannelId | "ui";
+  /** True: the person entered the duress code. */
+  readonly duress?: true;
+}
+
+/**
  * At the boot, the log file was broken. The runtime moved it into a quarantine folder, and it started a new file with
  * each event that the salvage read. This event comes after the salvaged events. Its fold gives a system report.
  */
@@ -315,10 +331,10 @@ export interface SharedFetchEvent extends Envelope<"fetch"> {
 export type SharedDeliveryEvent = Omit<DeliveryEvent, "copy">;
 
 /**
- * An event that a copy of the system gives to the other copies (AL-16): a part of the merge state or of the ledger.
- * Each other event stays in its copy, because each copy has its own sources, health and channels.
+ * An event that a copy of the system gives to the other copies (AL-16). It is a part of the merge state or of the ledger, or a
+ * fact of a check-in (AL-68-runtime-2). Each other event stays in its copy, because each copy has its own sources, health and channels.
  */
-export type SharedEvent = SharedFetchEvent | EndedEvent | BackEvent | SharedDeliveryEvent | AcknowledgmentEvent | CancelledEvent | EscalationEndEvent;
+export type SharedEvent = SharedFetchEvent | EndedEvent | BackEvent | SharedDeliveryEvent | AcknowledgmentEvent | CancelledEvent | EscalationEndEvent | CheckInEvent;
 
 /**
  * A shared event of another copy in the log of this copy. The fold changes only the shared state. The instants of the
@@ -342,6 +358,33 @@ export interface ExchangeEvent extends Envelope<"exchange"> {
   readonly log: string;
   /** The position of the last entry that the read examined. */
   readonly next: number;
+}
+
+/**
+ * One flip of a check of Healthchecks.io (AL-261): the check went up or down. The id is `flip:<check>:<time of the flip>:<up|down>`.
+ * Thus each copy keeps one event for each flip, also after a restart. The time of the event is the time of the write. The fold
+ * changes only the time of the state.
+ */
+export interface FlipEvent extends Envelope<"flip"> {
+  /** The name of the check. The runtime reads only the shared check `joint`. */
+  readonly check: string;
+  /** The value `true` tells that the check went up, and `false` tells that it went down. */
+  readonly up: boolean;
+  /** The time of the flip, in milliseconds of the clock of Healthchecks.io. */
+  readonly flipAt: Instant;
+}
+
+/**
+ * The up share of a check in each window at one read (AL-261). The id is `uptime:<check>:<time of the read>` with the frame tag.
+ * The fold changes only the time of the state.
+ */
+export interface UptimeEvent extends Envelope<"uptime"> {
+  /** The name of the check. */
+  readonly check: string;
+  /** The longest down time in the window of the watch: the gate of the check. */
+  readonly limit: Duration;
+  /** The up share of each window. */
+  readonly windows: readonly UptimeWindow[];
 }
 
 /** One event of the log of the runtime. */
@@ -371,7 +414,10 @@ export type RuntimeEvent =
   | DrillEvent
   | ModeEvent
   | LoopEvent
-  | DarkEvent;
+  | DarkEvent
+  | CheckInEvent
+  | FlipEvent
+  | UptimeEvent;
 
 /** The types of the events. */
 export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
@@ -401,6 +447,9 @@ export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
   "mode",
   "loop",
   "dark",
+  "checkin",
+  "flip",
+  "uptime",
 ];
 
 /**

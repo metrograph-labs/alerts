@@ -56,8 +56,26 @@ describe("the cited table", () => {
     expect(co?.share.value).toBeCloseTo(0.1016, 4);
   });
 
+  it("gives the CO poisoning of winter storms from the count of the Texas storm of 2021", () => {
+    const co = shares.get("met.winter")?.["co-poisoning"];
+    expect(co?.reads.map((r) => [r.deaths, r.of])).toEqual([[19, 246]]);
+    expect(co?.share.value).toBeCloseTo(0.0772, 4);
+    expect(co?.share.low).toBeGreaterThan(0.04);
+    expect(co?.share.high).toBeLessThan(0.12);
+  });
+
+  it("gives the CO poisoning of floods as 0 of the 104 deaths of three counted floods, with an upper bound", () => {
+    const co = shares.get("met.flood")?.["co-poisoning"];
+    expect(co?.reads.map((r) => [r.deaths, r.of])).toEqual([[0, 43], [0, 30], [0, 31]]);
+    expect(co?.share.value).toBe(0);
+    expect(co?.share.low).toBe(0);
+    expect(co?.share.high).toBeCloseTo(0.0356, 4);
+  });
+
   it("goes into the priors of the kind", () => {
     const rates = JSON.parse(readFileSync(new URL("../data/rates.json", import.meta.url), "utf8")) as RatesFile;
     expect(priorsOf(rates).kinds["met.tropical"]?.causes).toEqual(shares.get("met.tropical"));
+    expect(priorsOf(rates).kinds["met.winter"]?.causes).toEqual(shares.get("met.winter"));
+    expect(priorsOf(rates).kinds["met.flood"]?.causes).toEqual(shares.get("met.flood"));
   });
 });

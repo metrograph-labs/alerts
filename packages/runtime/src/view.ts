@@ -74,7 +74,7 @@ import {
   type SystemStep,
   type WatchedPlace,
 } from "@mark1russell7/alerts";
-import { containingCodes } from "@mark1russell7/alerts-format-nws";
+import { placeContaining } from "./containing.ts";
 import { chainStates, type Chain } from "./chain.ts";
 import { envelope, type SystemEvent } from "./events.ts";
 import type { FoldContext, RuntimeState } from "./state.ts";
@@ -133,7 +133,7 @@ function candidatesOf(config: Pick<ViewConfig, "sources" | "places" | "kinds">):
   CANDIDATES.set(config.places, bySources);
   const known = bySources.get(config.sources);
   if (known !== undefined && known.kinds === config.kinds) return known.list;
-  const list = coverageCandidates({ sources: config.sources, places: config.places, kinds: config.kinds, containing: containingCodes });
+  const list = coverageCandidates({ sources: config.sources, places: config.places, kinds: config.kinds, containing: placeContaining });
   bySources.set(config.sources, { kinds: config.kinds, list });
   return list;
 }
@@ -236,8 +236,9 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const found = incidents(state.merge, at, { link: linkRule(config.link ?? DEFAULT_LINK_POLICY) });
   const checks = carriages(state.merge, found, config.expectations);
   const { lateness: late, folds: next } = latenessStep(checks, config.expectations, at, ruleOf(config.delay), folds);
-  const covered = coverage({ sources: config.sources, health, late: lateSources(late), places: config.places, kinds: config.kinds, containing: containingCodes }, config.coverage);
-  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(integrity === undefined ? {} : { integrity }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
+  const covered = coverage({ sources: config.sources, health, late: lateSources(late), places: config.places, kinds: config.kinds, containing: placeContaining }, config.coverage);
+  // The gaps of a place that are not life-safety and have one grade are one line (AL-241). Thus a new source adds no line for each person.
+  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(integrity === undefined ? {} : { integrity }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
   // An incident that expires changes the threats, thus its end is a timer too.
   const ends = found.flatMap((incident) => (incident.live && incident.expires !== undefined && incident.expires > at ? [incident.expires] : []));
   // The handover of the facts of a shared account is a timer too, because this copy then reports a low balance.

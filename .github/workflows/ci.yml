@@ -30,6 +30,8 @@ jobs:
     with:
       # The lowest version is the minimum of engines in package.json: the Node of the oldest live copy.
       node-versions: '["24.21.0", "26"]'
+      # A pull request that changes the published core has a changeset (AL-232). .changeset/README.md tells how.
+      changesets: true
 
   # Each preset of `pnpm package add` makes a package, and that package passes its typecheck and its tests.
   # The tests of the preset service hold its entry to describe() and lint() of @mark1russell7/service (OTH-5).

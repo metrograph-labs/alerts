@@ -182,7 +182,20 @@ const RUN = `run-${T0}`;
 // The microtasks and the callbacks of the promises end before this promise resolves.
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+// More turns of the event loop than a pass has between its sections.
+const PASS_TURNS = 16;
+const turns = async (): Promise<void> => {
+  for (let turn = 0; turn < PASS_TURNS; turn += 1) await settle();
+};
+
 function open(scripts: { readonly pushover?: Script; readonly sms?: Script } = {}, log: RuntimeLog = openRuntimeLog(":memory:"), clock = fakeWallClock(T0), extra: Partial<DeliveryOptions> = {}, wake?: () => void) {
+  // A pass waits for one turn of the event loop before each of its sections (AL-222). The fake clock lets only the
+  // microtasks run before it moves. Thus each move first gives the pass the turns to its next timer.
+  const advance = clock.advance.bind(clock);
+  clock.advance = async (ms: number): Promise<void> => {
+    await turns();
+    await advance(ms);
+  };
   const pushover = channel(PUSHOVER, "poll", () => clock.now(), scripts.pushover);
   const sms = channel(SMS, "none", () => clock.now(), scripts.sms);
   const runtime = openRuntime({
@@ -1061,7 +1074,7 @@ describe("the delivery step of a pass", () => {
     );
     // Six people get a send. Two sends start, and the other four wait for a free place.
     const running = runtime.pass();
-    await settle();
+    await turns();
     expect(pushover.send).toHaveLength(2);
     expect(woken).toEqual([]);
     // The end of the two sends frees their places and wakes the loop one time.

@@ -62,6 +62,20 @@ describe("areaMeetsPlace", () => {
     expect(areaMeetsPlace({ type: "code", system: "ugc", code: "KSZ040" }, capital)).toBe(true);
   });
 
+  it("matches a country to a place with an ISO 3166-2 code of that country, and not the other way (AL-237)", () => {
+    // Neutral places with no position: a subdivision code only, and a country code only.
+    const region: WatchedPlace = { id: "region" as PlaceId, codes: [{ system: "iso3166", code: "UA-18" }], bufferKm: 0 };
+    const country: WatchedPlace = { id: "country" as PlaceId, codes: [{ system: "iso3166", code: "UA" }], bufferKm: 0 };
+    expect(areaMeetsPlace({ type: "code", system: "iso3166", code: "UA" }, region)).toBe(true);
+    expect(areaMeetsPlace({ type: "code", system: "iso3166", code: "UA" }, country)).toBe(true);
+    expect(areaMeetsPlace({ type: "code", system: "iso3166", code: "UA-18" }, country)).toBe(false);
+    expect(areaMeetsPlace({ type: "code", system: "iso3166", code: "U" }, region)).toBe(false);
+    expect(areaMeetsPlace({ type: "code", system: "iso3166", code: "UZ" }, region)).toBe(false);
+    expect(areaMeetsPlace({ type: "code", system: "state", code: "UA" }, region)).toBe(false);
+    const zones: ZoneRegions[] = [{ system: "eic", code: "zone-2", regions: [{ system: "iso3166", code: "UA" }] }];
+    expect(areaMeetsPlace({ type: "zone", system: "eic", code: "zone-2" }, region, zones)).toBe(true);
+  });
+
   it("matches a point, a line and a polygon in the buffer of a place with a position", () => {
     expect(areaMeetsPlace(near, city)).toBe(true);
     expect(areaMeetsPlace(far, city)).toBe(false);

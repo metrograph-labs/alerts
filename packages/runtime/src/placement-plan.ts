@@ -4,7 +4,7 @@
  * machine. It also reads the incident history of the status page of each provider. It reads no other source and opens
  * no account.
  *
- * `node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]`
+ * `node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--assume-metro <p>] [--metro-km <km>] [--points <file>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]`
  *
  * - `--min-memory-mib` is the least memory of a host of a copy, in MiB.
  * - The three `--assume-*` values are assumed chance inputs, from 0 to 1, for each provider, region and host. The script
@@ -25,6 +25,14 @@
  *   with no known country has no such fragment. The output counts these copies. Without it, no copy has a country
  *   fragment.
  * - The country input is always assumed. Thus with it, the front of measured inputs has no row.
+ * - `--assume-metro` is the assumed chance input of each metro area (AL-201). With it, each copy with a known point
+ *   needs the shared fragment of its metro. Thus two copies in one metro share its power grid and its weather. A metro
+ *   is a group of points that a chain of steps of `--metro-km` or less joins. The default is `DEFAULT_METRO_KM`
+ *   (100 km). The point of a region comes from its offers. A copy with no point has no such fragment. The output
+ *   counts these copies. The metro input is always assumed, as the country input.
+ * - `--points` names a private JSON file with the points of copies (`readPoints` of `placement.ts`). A site of a
+ *   fixed copy gets its point only from this file, at the key `site/<site>`. A point of the file replaces the point of
+ *   the offers.
  * - `--site-log` names a copy of the runtime log of the live copy at each site, as `site=file` with commas between
  *   them. The gaps of its fetch events give a measured chance of the site (`measureSite` of `placement-chances.ts`).
  *   This input replaces `--assume-site` for that site. The calls of the channels in these logs also measure each chance
@@ -106,6 +114,8 @@ import {
   jointFit,
   readBase,
   readCauses,
+  readPoints,
+  DEFAULT_METRO_KM,
   readJoint,
   withCauses,
   type PlacementBase,
@@ -124,7 +134,7 @@ import {
 const print = createPrinter({ out: process.stdout, err: process.stderr });
 
 const USAGE =
-  "The command is: node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]";
+  "The command is: node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--assume-metro <p>] [--metro-km <km>] [--points <file>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]";
 
 /** The User-Agent of each request. It names no person and no project. */
 const USER_AGENT = "alerts-placement";
@@ -145,6 +155,8 @@ interface Command {
   readonly base: string | undefined;
   readonly joint: string | undefined;
   readonly causes: string | undefined;
+  readonly points: string | undefined;
+  readonly metroKm: number | undefined;
   readonly siteLogs: readonly { readonly site: string; readonly path: string; readonly window: LogWindow }[];
   /** The index in `fixed` of the live copy whose own part is the host input, or undefined for `--assume-host`. */
   readonly hostOwn: number | undefined;
@@ -165,7 +177,7 @@ function command(args: readonly string[]): Command | string {
     if (name === undefined || !name.startsWith("--") || value === undefined || value.startsWith("--")) return `The argument ${String(name)} has no value.`;
     values.set(name.slice(2), value);
   }
-  const known = new Set(["min-memory-mib", "assume-provider", "assume-region", "assume-host", "assume-site", "assume-country", "fixed", "site-log", "log-window", "host-own", "base", "joint", "causes", "copies", "spend", "terms", "window-days", "azure-sizes", "estimate"]);
+  const known = new Set(["min-memory-mib", "assume-provider", "assume-region", "assume-host", "assume-site", "assume-country", "fixed", "site-log", "log-window", "host-own", "base", "joint", "causes", "points", "assume-metro", "metro-km", "copies", "spend", "terms", "window-days", "azure-sizes", "estimate"]);
   const other = [...values.keys()].find((name) => !known.has(name));
   if (other !== undefined) return `The option --${other} is not known.`;
   const memory = Number(values.get("min-memory-mib"));
@@ -207,6 +219,11 @@ function command(args: readonly string[]): Command | string {
   if (typeof site === "string") return site;
   const country = values.has("assume-country") ? assumed("country") : undefined;
   if (typeof country === "string") return country;
+  const metro = values.has("assume-metro") ? assumed("metro") : undefined;
+  if (typeof metro === "string") return metro;
+  const metroKm = values.has("metro-km") ? Number(values.get("metro-km")) : undefined;
+  if (metroKm !== undefined && !(Number.isFinite(metroKm) && metroKm >= 0)) return "The option --metro-km needs a number of 0 or more.";
+  if ((metroKm !== undefined || values.has("points")) && metro === undefined) return "The options --metro-km and --points need --assume-metro.";
   const windows = new Map<string, LogWindow>();
   for (const item of (values.get("log-window") ?? "").split(",").filter((each) => each !== "")) {
     const window = logWindowOf(item);
@@ -231,8 +248,8 @@ function command(args: readonly string[]): Command | string {
   const terms = (values.get("terms") ?? "on-demand").split(",");
   const bad = terms.find((term) => !TERM_KINDS.some((kind) => kind === term));
   if (bad !== undefined) return `The price term ${bad} is not on-demand, spot or committed.`;
-  const chances = { provider, region, host, ...(site === undefined ? {} : { site }), ...(country === undefined ? {} : { country }) };
-  return { minMemoryMiB: memory, chances, copies, fixed, base: values.get("base"), joint: values.get("joint"), causes: values.get("causes"), siteLogs, hostOwn, spend: values.get("spend"), terms: terms as PriceTerm["kind"][], windowDays, azureSizes, estimate };
+  const chances = { provider, region, host, ...(site === undefined ? {} : { site }), ...(country === undefined ? {} : { country }), ...(metro === undefined ? {} : { metro }) };
+  return { minMemoryMiB: memory, chances, copies, fixed, base: values.get("base"), joint: values.get("joint"), causes: values.get("causes"), points: values.get("points"), metroKm, siteLogs, hostOwn, spend: values.get("spend"), terms: terms as PriceTerm["kind"][], windowDays, azureSizes, estimate };
 }
 
 // The log window of one site from `site=from/to`. Each end is an ISO 8601 time or empty.
@@ -333,6 +350,11 @@ if (typeof parsed === "string") {
   const causeRead = parsed.causes === undefined ? undefined : readCauses(await readConfig(parsed.causes));
   if (typeof causeRead === "string") {
     print.error(`The causes file has a problem: ${causeRead}`);
+    process.exit(2);
+  }
+  const points = parsed.points === undefined ? undefined : readPoints(await readConfig(parsed.points));
+  if (typeof points === "string") {
+    print.error(`The points file has a problem: ${points}`);
     process.exit(2);
   }
   const fixedCopies = causeRead === undefined ? parsed.fixed : withCauses(parsed.fixed, causeRead);
@@ -443,7 +465,7 @@ if (typeof parsed === "string") {
   } else {
     const at = new Date();
     const today = at.toISOString().slice(0, 10);
-    const build = placementLayer({ offers, needs: { minMemoryMiB: parsed.minMemoryMiB, terms: parsed.terms, currency: "USD" }, chances, copies: parsed.copies, fixed: fixedCopies, costLimit, base, causes: causeRead?.fresh ?? [] });
+    const build = placementLayer({ offers, needs: { minMemoryMiB: parsed.minMemoryMiB, terms: parsed.terms, currency: "USD" }, chances, copies: parsed.copies, fixed: fixedCopies, costLimit, base, causes: causeRead?.fresh ?? [], points, metroKm: parsed.metroKm });
     if (causeRead === undefined) print.line("No causes file is named. The copies share only their providers, regions, sites and countries.");
     else print.line(`The causes file gives ${countOf(Object.values(causeRead.fixed).flat().length + causeRead.fresh.length, "shared cause")} of ${countOf(Object.keys(causeRead.chances).length, "kind")}.`);
     if (parsed.fixed.length > 0) print.line(`Fixed slots with no cost: ${countOf(parsed.fixed.length, "live copy", "live copies")}. The first level of the front with the cost 0 is no new copy.`);
@@ -454,6 +476,11 @@ if (typeof parsed === "string") {
     print.line(`The host input is ${chances.host.kind} for each row.`);
     if (chances.country === undefined) print.line("No copy has a country fragment: the command has no --assume-country.");
     else print.line(`${countOf(build.unplaced.length, "copy or candidate", "copies or candidates")} with no known country ${build.unplaced.length === 1 ? "has" : "have"} no country fragment.`);
+    if (chances.metro === undefined) print.line("No copy has a metro fragment: the command has no --assume-metro.");
+    else {
+      const metros = new Set(shared.filter((item) => item.id.startsWith("metro:")).map((item) => item.id)).size;
+      print.line(`The layer has ${countOf(metros, "metro")} of steps of ${String(parsed.metroKm ?? DEFAULT_METRO_KM)} km or less. ${countOf(build.unpointed.length, "copy or candidate", "copies or candidates")} with no point ${build.unpointed.length === 1 ? "has" : "have"} no metro fragment.`);
+    }
     const full = frontOf(build, chances, today, "The full front");
     const onlyMeasured = measuredBuild(build, chances);
     const measured = onlyMeasured === undefined ? null : frontOf(onlyMeasured, chances, today, "The front of measured inputs");
@@ -479,6 +506,8 @@ if (typeof parsed === "string") {
       offers: build.offers,
       skipped: build.skipped,
       unplaced: build.unplaced,
+      unpointed: build.unpointed,
+      metroKm: chances.metro === undefined ? null : (parsed.metroKm ?? DEFAULT_METRO_KM),
       host: chances.host.kind,
       ...full,
       measured,

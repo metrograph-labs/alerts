@@ -26,12 +26,26 @@ import {
 /** The format of a file of priors. */
 export const PRIORS_FORMAT: ScorePriors["format"] = "alerts-priors/2";
 
-// The value of the longest prefix of the kind that gives a value. A prefix ends at a dot, as in `hasKind`. The walk
-// reads each prefix of the kind from the longest, thus its cost is the count of the dots of the kind, not the count of
-// the kinds of the priors (AL-136). The assessment of each person reads the score of each incident.
-function longestPrefix<T>(priors: ScorePriors, kind: string, pick: (prior: KindPrior) => T | undefined): { readonly value: T; readonly key: string } | undefined {
+/**
+ * This function gives the value of the longest prefix of the kind that gives a value, and the key of that prefix. A prefix
+ * ends at a dot, as in `hasKind`. A planner reads the fields of the priors with the rule of the score, for example the
+ * cause shares of `met.tropical` for the kind `met.tropical.hurricane`.
+ *
+ * - The walk reads each prefix of the kind from the longest. Thus its cost is the count of the dots of the kind, not the
+ *   count of the kinds of the priors (AL-136).
+ * - The function `pick` gives the field of one prior, or `undefined` when the prior does not have the field.
+ *
+ * @param kinds - The priors of the kinds, by prefix, as in `ScorePriors.kinds`
+ * @param kind - The kind, for example `met.winter.storm`
+ * @param pick - The field of one prior
+ */
+export function longestPrefixOf<P, T>(
+  kinds: Readonly<Record<string, P>>,
+  kind: string,
+  pick: (prior: P) => T | undefined,
+): { readonly value: T; readonly key: string } | undefined {
   for (let key = kind; ; ) {
-    const prior = Object.hasOwn(priors.kinds, key) ? priors.kinds[key] : undefined;
+    const prior = Object.hasOwn(kinds, key) ? kinds[key] : undefined;
     const value = prior === undefined ? undefined : pick(prior);
     if (value !== undefined) return { value, key };
     const dot = key.lastIndexOf(".");
@@ -42,13 +56,13 @@ function longestPrefix<T>(priors: ScorePriors, kind: string, pick: (prior: KindP
 
 // The field of the longest prefix of the kind that has the field.
 function kindFactor(priors: ScorePriors, kind: string, field: "verified" | "deaths" | "injuries"): ScoreFactor | undefined {
-  const found = longestPrefix(priors, kind, (prior) => prior[field]);
+  const found = longestPrefixOf(priors.kinds, kind, (prior: KindPrior) => prior[field]);
   return found === undefined ? undefined : { estimate: found.value, from: { table: "kinds", key: found.key } };
 }
 
 // The harm under one alert of the significance, from the longest prefix of the kind with that measure.
 function underOf(priors: ScorePriors, kind: string, significance: Significance): { readonly prior: UnderPrior; readonly key: string } | undefined {
-  const found = longestPrefix(priors, kind, (prior) => prior.under?.[significance]);
+  const found = longestPrefixOf(priors.kinds, kind, (prior: KindPrior) => prior.under?.[significance]);
   return found === undefined ? undefined : { prior: found.value, key: found.key };
 }
 

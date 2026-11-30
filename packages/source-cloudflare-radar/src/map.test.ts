@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { incidents, knownKind, matchPlaces, normalize, type Observation, type ObservationId, type PlaceId, type Report } from "@mark1russell7/alerts";
+import { incidents, knownKind, matchPlaces, normalize, placeCodesWithContaining, type Observation, type ObservationId, type PlaceId, type Report } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { ANOMALIES_SOURCE, GRID_COLLAPSE_KIND, OUTAGE_CENTER, OUTAGE_KIND, OUTAGES_SOURCE } from "./feed.ts";
 import { mapAnomaly, mapOutage, RADAR_CREDIT } from "./map.ts";
+import { geonamesOfRegion } from "./regions.ts";
 
 /** The real answers and the pages of chosen real records (`fixtures/README.md`). */
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
@@ -90,10 +91,13 @@ describe("mapOutage", () => {
 
   it("maps an outage of a region with only a GeoNames id to that region and not to its country", () => {
     const report = outageReport(outage("1744"));
-    // Coverage note: no place has a GeoNames code yet, so this report goes to no place. It does not go to each place of the country.
+    // The report does not go to each place of the country. A place with the ISO 3166-2 code of the region gets it through the
+    // crosswalk of AL-66.
     expect(report).toMatchObject({ severity: "moderate", areas: [{ type: "code", system: "geonames", code: "686966" }], about: [] });
     expect(matchPlaces(report, [{ id: "p" as PlaceId, codes: [{ system: "iso3166", code: "UA" }], bufferKm: 0 }])).toEqual([]);
     expect(matchPlaces(report, [{ id: "p" as PlaceId, codes: [{ system: "geonames", code: "686966" }], bufferKm: 0 }])).toHaveLength(1);
+    const region = placeCodesWithContaining([{ system: "iso3166", code: "UA-18" }], geonamesOfRegion);
+    expect(matchPlaces(report, [{ id: "p" as PlaceId, codes: region, bufferKm: 0 }])).toHaveLength(1);
     expect(report.areaText).toBe("Zhytomyr Oblast, Ukraine");
     expect(report.headline).toBe("Cloudflare Radar: regional internet outage (power outage): Zhytomyr Oblast, Ukraine");
   });
