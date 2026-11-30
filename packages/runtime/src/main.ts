@@ -92,6 +92,7 @@ import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
+import { routeLineText } from "./route-line.ts";
 import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
 import { shapeReport, zoneCodesText } from "./shapes.ts";
@@ -585,6 +586,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (instance.zones !== undefined) out.log(zoneCodesText(instance.zones));
   const strays = strayLeavesText(instance.strayLeaves);
   if (strays !== undefined) out.error(strays);
+  // A heap limit below the lowest point of the capacity line keeps the fixed route line (AL-249). The owner asks capacity for a measure.
+  const routeNote = routeLineText(instance.routeLine);
+  if (routeNote !== undefined) out.log(routeNote);
   if (instance.transit !== undefined) out.log(transitText(instance.transit.chosen, instance.transit.copied));
   out.log(startReadText(instance.runtime.start));
   // The read position of each other copy at the start (AL-222). Two starts with the same position read the same pages again.

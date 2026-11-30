@@ -1444,6 +1444,14 @@ describe("the GDELT source of the instance (AL-19)", () => {
     expect(strayLeavesText([])).toBeUndefined();
   });
 
+  it("takes the route line of the copy from the heap limit of its process (AL-249)", () => {
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { heapLimit: 1_174_405_120 }).instance.routeLine).toMatchObject({ heapLimit: 1_174_405_120, limit: 183_000 });
+    // Below the lowest measured point, the copy keeps the fixed line.
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { heapLimit: 268_435_456 }).instance.routeLine).toEqual({ heapLimit: 268_435_456, limit: 40_000 });
+    // With no value, the instance reads the heap limit of this process.
+    expect(open().instance.routeLine.heapLimit).toBeGreaterThan(0);
+  });
+
   it("gives the ids of leaveSources that name no made source, in the order of the field (AL-219)", () => {
     const copy: CopySettings = { ...CLOUD, leaveSources: ["b" as SourceId, "a" as SourceId, "c" as SourceId] };
     expect(strayLeaveIds(copy, ["a"])).toEqual(["b", "c"]);

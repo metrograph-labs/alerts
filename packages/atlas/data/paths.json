@@ -3129,13 +3129,13 @@
     "id": "alerts.ncdr.nat.gov.tw",
     "name": "alerts.ncdr.nat.gov.tw",
     "kind": "host",
-    "note": "The host of the CAP platform of the NCDR of Taiwan, the feed of dgpa-closures."
+    "note": "The host of the CAP platform of the NCDR of Taiwan, the feed of dgpa-closures and the KMZ file of dgpa-closures-kmz."
   },
   {
     "id": "wvde.state.wv.us",
     "name": "wvde.state.wv.us",
     "kind": "host",
-    "note": "The host of the site of the West Virginia Department of Education, the page of wvde-closings."
+    "note": "The host of the site of the West Virginia Department of Education, the page of wvde-closings. Round 69: each path redirects to wvde.us."
   },
   {
     "id": "neo-bolide.ndc.nasa.gov",
@@ -3484,5 +3484,59 @@
     "name": "www.smartraveller.gov.au",
     "kind": "host",
     "note": "The host of Smartraveller, the export of smartraveller-destinations."
+  },
+  {
+    "id": "wveis.k12.wv.us",
+    "name": "wveis.k12.wv.us",
+    "kind": "host",
+    "note": "The host of the school closings of West Virginia after two redirects, the feed of wvde-closings."
+  },
+  {
+    "id": "data.taipei",
+    "name": "data.taipei",
+    "kind": "host",
+    "note": "The host of the open data platform of Taipei, the file of taipei-closure-history."
+  },
+  {
+    "id": "new.eastsussex.gov.uk",
+    "name": "new.eastsussex.gov.uk",
+    "kind": "host",
+    "note": "The host of the API of east-sussex-school-closures."
+  },
+  {
+    "id": "www.bradford.gov.uk",
+    "name": "www.bradford.gov.uk",
+    "kind": "host",
+    "note": "The host of the site of Bradford Council, the page of bradford-school-closures."
+  },
+  {
+    "id": "www.ais.fi",
+    "name": "www.ais.fi",
+    "kind": "host",
+    "note": "The host of the AIS site of Fintraffic ANS, the bulletins of ais-fi-bulletins."
+  },
+  {
+    "id": "pibs.nats.co.uk",
+    "name": "pibs.nats.co.uk",
+    "kind": "host",
+    "note": "The host of the contingency bulletins of NATS, the file of nats-pib-xml."
+  },
+  {
+    "id": "servais.enaire.es",
+    "name": "servais.enaire.es",
+    "kind": "host",
+    "note": "The host of the ArcGIS REST services of ENAIRE, the service of enaire-notam-geospatial."
+  },
+  {
+    "id": "notams.aim.faa.gov",
+    "name": "notams.aim.faa.gov",
+    "kind": "host",
+    "note": "The host of the NOTAM Search of the FAA, the app of faa-notam-search."
+  },
+  {
+    "id": "dip.amesaero.nasa.gov",
+    "name": "dip.amesaero.nasa.gov",
+    "kind": "host",
+    "note": "The host of the Digital Information Platform of NASA, the catalog of nasa-dip-notam."
   }
 ]

@@ -157,7 +157,7 @@ describe("the expectation of the WEA copies, in the core", () => {
       id: "nws-api.ipaws",
       from: "nws-api" as SourceId,
       to: SOURCE_ID,
-      when: { statuses: ["actual"], parameters: ["WEAHandling"] },
+      when: { statuses: ["actual"], ops: ["alert", "update"], parameters: ["WEAHandling"] },
     });
   });
 });
