@@ -30444,5 +30444,317 @@
       "https://cdn-contenu.quebec.ca/robots.txt",
       "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/emploi-solidarite-sociale/publications-adm/documents-administratifs/avis_licenciements_collectifs/LI_licenciement-collectif_2026-10_MESS.pdf"
     ]
+  },
+  {
+    "id": "doe-oe417-summaries",
+    "name": "US DOE: the annual summaries of the electric disturbance events of form OE-417 (Excel files)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://www.oe.netl.doe.gov/OE417_annual_summary.aspx",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.oe.netl.doe.gov/oe417.aspx",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round could not read the host, so it read no terms. Search results tell that the data of Schedule 1 of the form is not confidential. The robots.txt of doe417.pnnl.gov gave the HTML of an application."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "unknown (the host did not answer)",
+    "history": "From 2000, according to search results.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: each event that a utility or a balancing authority reports on form OE-417. Round 23 found that the summaries give the cases of this class.",
+    "origins": [
+      "doe-ceser"
+    ],
+    "path": [
+      "www.oe.netl.doe.gov"
+    ],
+    "decision": "later",
+    "reason": "The summaries give each physical attack on the grid with its date, its area and the customers out. But the connection to the host timed out at three reads.",
+    "evidence": [
+      "https://www.oe.netl.doe.gov/robots.txt",
+      "https://doe417.pnnl.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "eia-major-disturbances",
+    "name": "US EIA: the major disturbances and unusual occurrences (Appendix B of the Electric Power Monthly and its archive)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://www.eia.gov/electricity/data/disturbance/disturb_events_archive.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms of EIA. The robots.txt of www.eia.gov permits the paths of the archive and of the Electric Power Monthly."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "Stopped: the archive page tells of a last update in September 2022.",
+    "history": "The archive gives a file for each year from 1999 to 2022.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the events of form OE-417 up to 2023.",
+    "origins": [
+      "eia"
+    ],
+    "path": [
+      "www.eia.gov"
+    ],
+    "decision": "reject",
+    "reason": "The tables come from form OE-417, but they stopped. The Electric Power Monthly marks Appendix B as suspended, and its newest table is of 2023.",
+    "evidence": [
+      "https://www.eia.gov/robots.txt",
+      "https://www.eia.gov/electricity/data/disturbance/disturb_events_archive.html",
+      "https://www.eia.gov/electricity/monthly/"
+    ]
+  },
+  {
+    "id": "hydro-quebec-bis-outages",
+    "name": "Hydro-Québec: the current outages (the BIS files, JSON)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/information/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.hydroquebec.com/documents-data/open-data/licence.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "Hydro-Québec gives its open data under the licence CC BY-NC 4.0, which forbids commercial use. The licence says nothing about automated reading. The robots.txt of pannes.hydroquebec.com permits the path of the files."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "About 10 minutes: two reads on 2026-11-30 gave the versions of 15:30 and 15:40 local time.",
+    "history": "None: the files hold the current outages.",
+    "rateLimit": "unknown",
+    "coverage": "Quebec: each current outage with the customers out, the start, the estimated end, a point, the status and a cause code. The read of 2026-11-30 had 38 outages.",
+    "origins": [
+      "hydro-quebec"
+    ],
+    "path": [
+      "pannes.hydroquebec.com"
+    ],
+    "decision": "reject",
+    "reason": "The cause codes have groups for equipment, weather, accident or incident, vegetation and animals. No code names an attack, vandalism or theft, so the class gets no signal.",
+    "evidence": [
+      "https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/information/",
+      "https://www.hydroquebec.com/documents-data/open-data/licence.html",
+      "https://pannes.hydroquebec.com/robots.txt",
+      "https://pannes.hydroquebec.com/pannes/donnees/v3_0/bisversion.json",
+      "https://pannes.hydroquebec.com/pannes/donnees/v3_0/bismarkers20261130154008.json"
+    ]
+  },
+  {
+    "id": "dc-pepco-outage-layer",
+    "name": "DC GIS: the Pepco power outages of the District of Columbia (ArcGIS map service)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The description of the service names one use limit: emergency management. The District uses the data of the outage map of Pepco with permission for that use. maps2.dcgis.dc.gov has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "Up to 5 minutes behind the outage map of Pepco, according to the description of the service.",
+    "history": "None: the layer holds the current outages.",
+    "rateLimit": "unknown",
+    "coverage": "The District of Columbia: each outage order of Pepco with its point, the customers out, the start and the cause. Each order also has the crew status and the estimated restoration. The read of 2026-11-30 had 6 records.",
+    "origins": [
+      "pepco"
+    ],
+    "path": [
+      "maps2.dcgis.dc.gov"
+    ],
+    "decision": "reject",
+    "reason": "The service permits only emergency management. The CAUSE field of the read had only the values Under Evaluation and Planned Outage.",
+    "evidence": [
+      "https://maps2.dcgis.dc.gov/robots.txt",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer?f=pjson",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer/0?f=pjson",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer/0/query?where=1%3D1&outFields=CAUSE,OUTAGE_START,KUBRA_TIMESTAMP,CUST_AFFECTED&returnGeometry=false&f=json"
+    ]
+  },
+  {
+    "id": "pnnl-event-correlated-outages",
+    "name": "PNNL: the event-correlated outage dataset of the United States (ZIP files on OpenEI)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://data.openei.org/submissions/6458",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://creativecommons.org/licenses/by/4.0/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The record of the dataset on catalog.data.gov gives the licence CC BY 4.0. The licence says nothing about automated reading. data.openei.org has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "Years: the release of 2025-04-24 ends in 2023.",
+    "history": "2014 to 2023.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the major disturbances of DOE-417, such as extreme weather and physical disruptions, each with the outages of EAGLE-I in its counties.",
+    "origins": [
+      "pnnl"
+    ],
+    "path": [
+      "data.openei.org"
+    ],
+    "decision": "reject",
+    "reason": "The dataset joins the events of DOE-417 and the outages of EAGLE-I for 2014 to 2023. It is a study of past events, not an alert.",
+    "evidence": [
+      "https://catalog.data.gov/harvest_record/0e869740-121d-44c7-aa1f-59989a95e223/raw",
+      "https://data.openei.org/robots.txt"
+    ]
+  },
+  {
+    "id": "ladwp-power-outages",
+    "name": "LADWP: the count of power outages of each fiscal year (Socrata dataset r95y-gwez)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://catalog.data.gov/dataset/ladwp-power-outages",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "http://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The record on catalog.data.gov gives the licence CC0 1.0. The robots.txt of catalog.data.gov has no rule, with a crawl delay of 10 seconds. The round did not read data.lacity.org."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "Years: the dataset had its last update on 2020-11-30.",
+    "history": "A count for each fiscal year.",
+    "rateLimit": "unknown",
+    "coverage": "Los Angeles: the count of the power outages of LADWP for each fiscal year, with no cause of each outage.",
+    "origins": [
+      "ladwp"
+    ],
+    "path": [
+      "data.lacity.org"
+    ],
+    "decision": "reject",
+    "reason": "The dataset gives a count for each year, with no event and no cause. Its last update was in 2020.",
+    "evidence": [
+      "https://catalog.data.gov/robots.txt",
+      "https://catalog.data.gov/dataset/ladwp-power-outages"
+    ]
+  },
+  {
+    "id": "nged-live-power-cuts",
+    "name": "National Grid Electricity Distribution (NGED): the live detailed power cuts (CSV)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The dataset page names the NGED Open Data Licence, and the round did not read it. The robots.txt disallows /api/ and each path with a query, with a crawl delay of 10 seconds. It permits the path of the file."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "Minutes: the file of 2026-11-30 had an upload time 1 minute before the read.",
+    "history": "None: the file holds the current faults.",
+    "rateLimit": "unknown",
+    "coverage": "The East Midlands, West Midlands, South West and South Wales areas of NGED: each fault with its area, category, status, voltage, customers off and point. The read had 20 faults.",
+    "origins": [
+      "nged"
+    ],
+    "path": [
+      "connecteddata.nationalgrid.co.uk"
+    ],
+    "decision": "reject",
+    "reason": "The file gives each live fault with a category such as LV DAMAGE or HV OVERHEAD, and no cause. No field names an attack, vandalism or theft.",
+    "evidence": [
+      "https://connecteddata.nationalgrid.co.uk/robots.txt",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts/datapackage.json",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts/resource/a1365982-4e05-463c-8304-8323a2ba0ccd",
+      "https://connecteddata.nationalgrid.co.uk/dataset/d6672e1e-c684-4cea-bb78-c7e5248b62a2/resource/a1365982-4e05-463c-8304-8323a2ba0ccd/download/live_detailed_power_cuts.csv"
+    ]
+  },
+  {
+    "id": "ssen-power-track",
+    "name": "SSEN: the Power Track real-time outage API (CKAN)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://data-api.ssen.co.uk/dataset/realtime_outage_dataset",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt gave 403 with the text Access restricted to UK for this endpoint. The round read no other path and no terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 73,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The distribution areas of SSEN in the United Kingdom: the live power cuts, according to search results.",
+    "origins": [
+      "ssen"
+    ],
+    "path": [
+      "data-api.ssen.co.uk"
+    ],
+    "decision": "later",
+    "reason": "The host serves only clients in the United Kingdom, so the round could not read the fields. The round did not go around the block.",
+    "evidence": [
+      "https://data-api.ssen.co.uk/robots.txt"
+    ]
   }
 ]
