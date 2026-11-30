@@ -287,8 +287,13 @@ function noInfoReports(alert: CapAlert, message: Message, observation: Observati
     problems.add("info", `the message of the type ${type} has no info block, and it updates or cancels no earlier message, so the map gives no report`, "skip");
     return [];
   }
-  const report = blockReport(alert, message, undefined, undefined, observation, options, problems);
-  return [message.op === "update" ? { ...report, expires: message.sent } : report];
+  // An update with no info block has no new content. A report of it replaces each referenced report with no area, and
+  // that ends a live incident with no cancel. Thus the map gives no report, and the referenced reports stay live.
+  if (message.op === "update") {
+    problems.add("info", "the update has no info block, so the map gives no report and the referenced reports stay as they are", "skip");
+    return [];
+  }
+  return [blockReport(alert, message, undefined, undefined, observation, options, problems)];
 }
 
 /**
@@ -297,7 +302,8 @@ function noInfoReports(alert: CapAlert, message: Message, observation: Observati
  * - An acknowledgment or an error gives no report.
  * - A message with no identifier or no valid sent time gives no report and a fatal problem.
  * - A message with a scope other than `Public` gives no report and a note. The note does not change the health of the source.
- * - An update or a cancel with references and no info block gives one report and no problem (AL-181, AL-251).
+ * - A cancel with references and no info block gives one report and no problem (AL-181).
+ * - An update with references and no info block gives no report and a skip. The referenced reports stay live (AL-251).
  * - A different message with no info block gives no report and a skip. The skip does not change the health of the source.
  * - A value of the message that a report does not hold is a lossy problem.
  */

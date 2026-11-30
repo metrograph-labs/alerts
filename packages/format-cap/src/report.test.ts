@@ -200,20 +200,18 @@ describe("the CAP messages with no info block (AL-251)", () => {
     expect(incidents(normalize({ reports }), at).map((incident) => incident.live)).toEqual([true]);
   });
 
-  it("maps an update with references and no info block to an update of each referenced report, with no problem", () => {
+  it("gives no report and a skip for an update with references and no info block", () => {
     const { reports, problems } = mapText(fixture("update"));
-    // The health reads only the fatal and the lossy counts. Zero and zero is no format change.
-    expect(problems.list).toEqual([]);
-    expect(reports).toHaveLength(1);
-    expect(reports[0]).toMatchObject({ key: "TEST-TSU-2-0001", op: "update", references: ["TEST-TSU-1-0001", "TEST-TSU-0-0001"], areas: [] });
-    expect(reports[0]?.expires).toBe(Date.parse("2026-11-30T11:00:00Z"));
+    // The health reads only the fatal and the lossy counts. A skip is no format change.
+    expect(reports).toEqual([]);
+    expect(problems.list).toEqual([{ path: "info", message: expect.stringContaining("the update has no info block"), fatal: false, skipped: true }]);
   });
 
-  it("ends the referenced advisory in the merge for an update with no info block, and the incident is not live", () => {
+  it("keeps the referenced advisory live in the merge after an update with no info block", () => {
     const merged = incidents(normalize({ reports: [...advisory(), ...mapText(fixture("update")).reports] }), at);
     expect(merged).toHaveLength(1);
-    expect(merged[0]?.live).toBe(false);
-    expect(merged[0]?.areas).toEqual([]);
+    expect(merged[0]?.live).toBe(true);
+    expect(merged[0]?.areas.length).toBeGreaterThan(0);
   });
 
   it("maps a cancel with references and no info block to a cancel of the referenced report, with no problem", () => {
