@@ -6408,7 +6408,8 @@
     "id": "digitraffic-rail-messages",
     "name": "Digitraffic rail: the passenger information messages (Fintraffic)",
     "classes": [
-      "transport.transit.service-alert"
+      "transport.transit.service-alert",
+      "transport.rail.accident"
     ],
     "url": "https://rata.digitraffic.fi/api/v1/passenger-information/active",
     "access": "api",
@@ -6424,7 +6425,7 @@
     "history": "no (the endpoint gives the active messages)",
     "rateLimit": "30 requests per minute per IP, shared with digitraffic-rail.",
     "calibration": "Each message has an id, a version, a validity window, the train number or the stations, and text in Finnish, Swedish and English.",
-    "coverage": "The passenger messages of the trains and stations of Finland.",
+    "coverage": "The passenger messages of the trains and stations of Finland. Round 67: a message of 2026-11-30 gave the reason of a delay as an animal collision.",
     "origins": [
       "fintraffic"
     ],
@@ -21655,10 +21656,10 @@
     "access": "api",
     "auth": "key",
     "terms": {
-      "url": null,
-      "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "The pages read state no terms."
+      "url": "https://www.trafikverket.se/e-tjanster/trafikverkets-oppna-api-for-trafikinformation/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "Round 67: the API page links the licence CC0 1.0. A user registers, accepts the licence and gets a key. Trafikverket watches the traffic of each key against the limits of its documentation."
     },
     "cost": "free",
     "delay": "unknown",
@@ -21676,10 +21677,12 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Train delays, cancellations and road situations for Sweden, with a free key. The licence was not found.",
+    "reason": "Train messages, delays and road situations for Sweden under CC0, with a free key after a registration. The round did not register, so it read no train message.",
     "evidence": [
       "https://www.trafiklab.se/api/trafiklab-apis/trafikverket/",
-      "https://bransch.trafikverket.se/en/startpage/operations/Operations-road/Traffic-information/Real-time-traffic-information/How-to-subscribe---Real-time-traffic-information"
+      "https://bransch.trafikverket.se/en/startpage/operations/Operations-road/Traffic-information/Real-time-traffic-information/How-to-subscribe---Real-time-traffic-information",
+      "https://www.trafikverket.se/e-tjanster/trafikverkets-oppna-api-for-trafikinformation/",
+      "https://creativecommons.org/publicdomain/zero/1.0/deed.sv"
     ],
     "round": 10
   },
@@ -29272,6 +29275,166 @@
     "evidence": [
       "https://www.news.uscg.mil/Press-Releases/",
       "https://www.news.uscg.mil/robots.txt"
+    ]
+  },
+  {
+    "id": "digitraffic-rail-causes",
+    "name": "Digitraffic rail: the cause codes of the train delays of Finland, with the accident category O (Fintraffic)",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://rata.digitraffic.fi/api/v1/trains/2026-11-30",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.digitraffic.fi/en/terms-of-service/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "CC BY 4.0 with the credit of Fintraffic. The rail limit of 30 requests per minute per IP is shared with digitraffic-rail. The robots.txt allows the /api/ paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "Hours or less: the read at 08:12 UTC on 2026-11-30 had an animal collision of a train that passed its station at 05:53 UTC.",
+    "history": "The trains of each departure date. The round read the 4 dates from 2026-11-27 to 2026-11-30.",
+    "rateLimit": "30 requests per minute per IP, shared with digitraffic-rail.",
+    "coverage": "Finland: each train with the cause codes of its delays at each station. The 6475 trains of the read had 6 accident causes: 2 personal injuries and 4 animal collisions.",
+    "origins": [
+      "fintraffic"
+    ],
+    "path": [
+      "rata.digitraffic.fi"
+    ],
+    "decision": "plan",
+    "reason": "The category O of the cause codes is the accidents: personal injury, animal collision, level crossing accident, derailment and collision. The API gives JSON with no key under CC BY 4.0.",
+    "evidence": [
+      "https://rata.digitraffic.fi/api/v1/metadata/cause-category-codes",
+      "https://rata.digitraffic.fi/api/v1/metadata/detailed-cause-category-codes",
+      "https://rata.digitraffic.fi/api/v1/metadata/third-cause-category-codes",
+      "https://rata.digitraffic.fi/api/v1/trains/2026-11-30",
+      "https://www.digitraffic.fi/en/terms-of-service/",
+      "https://rata.digitraffic.fi/robots.txt"
+    ]
+  },
+  {
+    "id": "rijdendetreinen-disruptions",
+    "name": "Rijden de Treinen: the open data of the train disruptions of the Netherlands (a CSV file for each year)",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://www.rijdendetreinen.nl/en/open-data/disruptions",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.rijdendetreinen.nl/en/open-data/disruptions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The dataset has the licence CC BY 4.0, with Rijden de Treinen as the source. The robots.txt of opendata.rijdendetreinen.nl blocks no path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "Months: the page tells that the data comes once each year. The file of 2025 ends on 2025-12-31.",
+    "history": "Since 2011, one CSV file for each year.",
+    "rateLimit": "unknown",
+    "coverage": "The Netherlands: each disruption that NS announced, with its lines, stations, cause, cause group and times. The file of 2025 has 6676 disruptions, with 443 in the group accidents.",
+    "origins": [
+      "ns"
+    ],
+    "path": [
+      "opendata.rijdendetreinen.nl"
+    ],
+    "decision": "later",
+    "reason": "The files give the cause of each disruption, with the group accidents for collisions and derailments. But a file comes once each year, so it is a record after the fact.",
+    "evidence": [
+      "https://www.rijdendetreinen.nl/en/open-data/disruptions",
+      "https://opendata.rijdendetreinen.nl/public/disruptions/disruptions-2025.csv",
+      "https://www.rijdendetreinen.nl/en/statistics/causes",
+      "https://opendata.rijdendetreinen.nl/robots.txt"
+    ]
+  },
+  {
+    "id": "rijdendetreinen-live",
+    "name": "Rijden de Treinen: the page of the current train disruptions of the Netherlands",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://www.rijdendetreinen.nl/en/disruptions",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt allows the page for each agent. The round found no terms of use on the site, only a privacy page."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "Minutes: in the read of 2026-11-30, each of the 8 disruptions had its start time and the time of its last update.",
+    "history": "no (the page gives the current disruptions. The archive is on other pages.)",
+    "rateLimit": "unknown",
+    "coverage": "The Netherlands: the current disruptions of the rail network, each with its lines, cause and expected end. The causes include collisions, derailments and a person hit by a train.",
+    "origins": [
+      "ns"
+    ],
+    "path": [
+      "www.rijdendetreinen.nl"
+    ],
+    "decision": "later",
+    "reason": "The page gives the cause of each current disruption within minutes. But it is a page with no terms of use, and the round found no public API of the disruptions.",
+    "evidence": [
+      "https://www.rijdendetreinen.nl/en/disruptions",
+      "https://www.rijdendetreinen.nl/robots.txt",
+      "https://www.rijdendetreinen.nl/en/statistics/causes"
+    ]
+  },
+  {
+    "id": "odpt-train-information",
+    "name": "ODPT: the train operation information of the Public Transportation Open Data Center of Japan (odpt:TrainInformation)",
+    "classes": [
+      "transport.rail.accident"
+    ],
+    "url": "https://api.odpt.org/api/v4/odpt:TrainInformation",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://www.odpt.org/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The home page tells that a user registers for free on the developer site and obeys its conditions of use. The developer site needs JavaScript, so the round did not read the conditions."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 67,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Japan: the operation information of the rail operators that give data to the center. The round read no item.",
+    "origins": [
+      "odpt"
+    ],
+    "path": [
+      "api.odpt.org"
+    ],
+    "decision": "later",
+    "reason": "The API answered \"Require acl:consumerKey.\" to a request with no key. The key needs a registration, and the round did not register.",
+    "evidence": [
+      "https://www.odpt.org/",
+      "https://api.odpt.org/api/v4/odpt:TrainInformation",
+      "https://developer.odpt.org/"
     ]
   }
 ]
