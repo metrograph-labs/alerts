@@ -26295,10 +26295,11 @@
     "path": [
       "alerts.ncdr.nat.gov.tw"
     ],
-    "reason": "The feed answered that a member login is necessary. A source that needs an account does not close a gap (AL-195), so the round did not log in.",
+    "reason": "The feed answered that a member login is necessary. A source that needs an account does not close a gap (AL-195), so the round did not log in. Round 69: the round did not read the feed again. The KMZ file of the same dataset needs no login, see dgpa-closures-kmz.",
     "evidence": [
       "https://data.gov.tw/api/v2/rest/dataset/20457",
-      "https://alerts.ncdr.nat.gov.tw/RssAtomFeed.ashx?AlertType=33"
+      "https://alerts.ncdr.nat.gov.tw/RssAtomFeed.ashx?AlertType=33",
+      "https://alerts.ncdr.nat.gov.tw/DownLoadNewAssistData.ashx/81"
     ]
   },
   {
@@ -26322,21 +26323,25 @@
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The research found no terms. The robots.txt of wvde.state.wv.us blocks only the paths of the site software."
+      "note": "The research found no terms. Round 69: each path of wvde.state.wv.us redirects to wvde.us, and then to wveis.k12.wv.us. The robots.txt of wveis.k12.wv.us disallows each path for each agent."
     },
     "delay": "unknown",
     "history": "unknown",
-    "coverage": "West Virginia: the closings and delays of the schools of each county, according to a search result.",
+    "coverage": "West Virginia: the closings and delays of the schools of each county, according to a search result. Round 69: according to a search result, each feed gives the closings of the current day and of later days.",
     "origins": [
       "wvde"
     ],
     "path": [
-      "wvde.state.wv.us"
+      "wvde.state.wv.us",
+      "wveis.k12.wv.us"
     ],
-    "reason": "A search result names XML feeds of the school closings of West Virginia. The documentation page gave 404, so the round did not find the feed.",
+    "reason": "A search result names XML feeds of the school closings of West Virginia. The documentation page gave 404, so the round did not find the feed. Round 69: a search result gives the reference page and the statewide feed at /closings/xml. Both now redirect to wveis.k12.wv.us, whose robots.txt disallows each path. Thus the round did not read the feed.",
     "evidence": [
       "https://wvde.state.wv.us/closings/xml-fields.php",
-      "https://wvde.state.wv.us/robots.txt"
+      "https://wvde.state.wv.us/robots.txt",
+      "https://wvde.state.wv.us/closings/xml",
+      "https://wvde.us/robots.txt",
+      "https://wveis.k12.wv.us/robots.txt"
     ]
   },
   {
@@ -29573,6 +29578,166 @@
       "https://www.smartraveller.gov.au/copyright",
       "https://www.smartraveller.gov.au/our-role/resources",
       "https://www.smartraveller.gov.au/robots.txt"
+    ]
+  },
+  {
+    "id": "dgpa-closures-kmz",
+    "name": "DGPA of Taiwan: the closures of work and classes for natural disasters (KMZ file on the NCDR host)",
+    "classes": [
+      "civic.school-closure",
+      "civic.government-operating-status"
+    ],
+    "url": "https://alerts.ncdr.nat.gov.tw/DownLoadNewAssistData.ashx/81",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.gov.tw/license",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset 20457 of data.gov.tw is under the Open Government Data License, version 1.0. It permits each use with attribution, and it is compatible with CC BY 4.0. The licence tells nothing of automated reading. The robots.txt address of the host sends a redirect to a page, so the host gives no robots rules."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "unknown: the read at 11:38 UTC on 2026-11-30 gave a file with the update time 2026-10-25 19:17:37 local time. The last closures of Taipei were on 2026-10-23 and 2026-10-24.",
+    "history": "no (the file gives the current state of each city and county)",
+    "rateLimit": "unknown",
+    "coverage": "Taiwan: the 22 cities and counties, each with its state of work and classes and the time of the update. In the read, each of the 22 had the text no announcement yet.",
+    "origins": [
+      "dgpa"
+    ],
+    "path": [
+      "alerts.ncdr.nat.gov.tw"
+    ],
+    "decision": "plan",
+    "reason": "One KMZ file with no key gives the closures of work and classes of each city and county of Taiwan. The closures apply to the government offices and the schools, so the file also gives the government operating status. The RSS feed of the same dataset needs a member login, but the KMZ file does not.",
+    "evidence": [
+      "https://data.gov.tw/api/v2/rest/dataset/20457",
+      "https://alerts.ncdr.nat.gov.tw/DownLoadNewAssistData.ashx/81",
+      "https://data.gov.tw/license",
+      "https://alerts.ncdr.nat.gov.tw/robots.txt",
+      "https://data.taipei/api/dataset/83b013c2-35f3-4470-98d7-03dd68a372cb/resource/7a0b00b7-988e-4a45-9f4b-c1f910fea57c/download"
+    ]
+  },
+  {
+    "id": "taipei-closure-history",
+    "name": "Taipei City: the history of the closures of work and classes for natural disasters (CSV)",
+    "classes": [
+      "civic.school-closure",
+      "civic.government-operating-status"
+    ],
+    "url": "https://data.taipei/api/dataset/83b013c2-35f3-4470-98d7-03dd68a372cb/resource/7a0b00b7-988e-4a45-9f4b-c1f910fea57c/download",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.gov.tw/license",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The open data platform of Taiwan lists the dataset 132177 under the Open Government Data License, version 1.0. The robots.txt of data.taipei has no rules."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "Weeks: the dataset changed on 2026-11-24, and its last rows are the closures of 2026-10-23 and 2026-10-24.",
+    "history": "Since 1998: 128 rows, one for each announcement of each day.",
+    "rateLimit": "unknown",
+    "coverage": "Taipei: each announcement of a closure of work and classes for a typhoon or an earthquake, with its date and its text.",
+    "origins": [
+      "taipei-city-government"
+    ],
+    "path": [
+      "data.taipei"
+    ],
+    "decision": "later",
+    "reason": "The file comes weeks after each closure, so it is not a live path. It can check the KMZ file of dgpa-closures-kmz after each typhoon.",
+    "evidence": [
+      "https://data.gov.tw/api/v2/rest/dataset/132177",
+      "https://data.taipei/api/dataset/83b013c2-35f3-4470-98d7-03dd68a372cb/resource/7a0b00b7-988e-4a45-9f4b-c1f910fea57c/download",
+      "https://data.taipei/robots.txt"
+    ]
+  },
+  {
+    "id": "east-sussex-school-closures",
+    "name": "East Sussex County Council: the school closures (API)",
+    "classes": [
+      "civic.school-closure"
+    ],
+    "url": "https://new.eastsussex.gov.uk/api/schools/GetSchoolClosures",
+    "access": "api",
+    "auth": "unknown",
+    "terms": {
+      "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The listing on data.gov.uk names the UK Open Government Licence, with the date 2022-03-08. The round did not read the robots.txt of the host, because the TLS check failed."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "East Sussex in England: the closures of its schools, according to the listing on data.gov.uk.",
+    "origins": [
+      "east-sussex-county-council"
+    ],
+    "path": [
+      "new.eastsussex.gov.uk"
+    ],
+    "decision": "later",
+    "reason": "The TLS check of new.eastsussex.gov.uk and of www.eastsussex.gov.uk failed with the error UNABLE_TO_VERIFY_LEAF_SIGNATURE. The round did not go around the error.",
+    "evidence": [
+      "https://www.data.gov.uk/dataset/5ea5ab68-e562-4450-8929-3e82a140287c/east-sussex-county-council-school-closures",
+      "https://new.eastsussex.gov.uk/robots.txt",
+      "https://www.eastsussex.gov.uk/robots.txt"
+    ]
+  },
+  {
+    "id": "bradford-school-closures",
+    "name": "Bradford Council: the emergency school closures (page)",
+    "classes": [
+      "civic.school-closure"
+    ],
+    "url": "https://www.bradford.gov.uk/education-and-skills/school-holidays-and-term-dates/school-closures/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms page. The robots.txt of www.bradford.gov.uk blocks only the paths of the site software."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 69,
+    "delay": "unknown",
+    "history": "no (the page gives the current closures)",
+    "rateLimit": "unknown",
+    "coverage": "Bradford in England: the count and the list of the emergency closures of its schools. The read found 0 closures.",
+    "origins": [
+      "bradford-council"
+    ],
+    "path": [
+      "www.bradford.gov.uk"
+    ],
+    "decision": "later",
+    "reason": "The page gives the emergency closures and an email sign-up, but the round found no feed. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.bradford.gov.uk/education-and-skills/school-holidays-and-term-dates/school-closures/",
+      "https://www.bradford.gov.uk/robots.txt",
+      "https://bso.bradford.gov.uk/council/schools/schoolclosures.aspx"
     ]
   }
 ]

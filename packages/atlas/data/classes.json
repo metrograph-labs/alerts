@@ -243,7 +243,7 @@
       "CISA sectors: Government Services and Facilities",
       "FEMA Lifelines: Safety and Security > Government Service"
     ],
-    "gap": "One source: opm-status, for the DC area only. State and city closures are separate. Round 35: OPM gives its status as JSON, so opm-status moves to plan.",
+    "gap": null,
     "round": 1
   },
   {
@@ -349,7 +349,7 @@
     "references": [
       "No hazard list names this class. Found by the search for missing classes."
     ],
-    "gap": "One source: naad-alerts, for Canada. Round 36: the closures of NSW need a token, and the closures of Taiwan need a member login.",
+    "gap": null,
     "round": 1
   },
   {
