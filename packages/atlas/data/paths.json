@@ -3609,7 +3609,7 @@
     "id": "www.oe.netl.doe.gov",
     "name": "www.oe.netl.doe.gov",
     "kind": "host",
-    "note": "The host of the OE-417 pages of the DOE, the files of doe-oe417-summaries. The connection timed out at three reads in round 73."
+    "note": "The host of the OE-417 pages of the DOE, the files of doe-oe417-summaries. The connection timed out at three reads in round 74."
   },
   {
     "id": "www.eia.gov",
@@ -3639,7 +3639,7 @@
     "id": "data.lacity.org",
     "name": "data.lacity.org",
     "kind": "host",
-    "note": "The Socrata host of the City of Los Angeles, the files of ladwp-power-outages. Round 73 read only the record on catalog.data.gov."
+    "note": "The Socrata host of the City of Los Angeles, the files of ladwp-power-outages. Round 74 read only the record on catalog.data.gov."
   },
   {
     "id": "connecteddata.nationalgrid.co.uk",

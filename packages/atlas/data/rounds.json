@@ -4181,6 +4181,41 @@
   {
     "round": 73,
     "date": "2026-11-30",
+    "by": "One session, from a read of the DNS names of the alert sources by the home cluster.",
+    "method": "The round did no new search. It corrected the path of one source from a DNS read of its host: www.tsunami.gov is a CNAME to edgekey.net, then to akamaiedge.net, with the DNS of Akamai.",
+    "lists": [
+      "The path of tsunami-gov-feeds in packages/atlas/data/sources.json"
+    ],
+    "queries": [],
+    "notes": [
+      "The round lowers a measure because the old path was not complete. A correction of a fact is not a loss of a source.",
+      "The descriptors of the two tsunami adapters also name cdn:akamai."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 44,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 167,
+        "origins": 87
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 33,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 73 adds cdn:akamai to the path of tsunami-gov-feeds. A read of the DNS names showed that www.tsunami.gov is a CNAME into the Akamai network. Thus the source shares the part cdn:akamai with nws-alerts-api, and the total of the layer paths goes to 167."
+    }
+  },
+  {
+    "round": 74,
+    "date": "2026-11-30",
     "by": "One session, with no subagent.",
     "method": "The round looked at the class of physical attacks on the power grid, which had no source record. It read the OE-417 data of the DOE and the cause fields of live outage feeds. One node script did the reads in 8 batches with the built-in fetch and the user agent alerts-atlas-research/1.0, one fetch for each URL.",
     "lists": [
@@ -4276,7 +4311,7 @@
       },
       "total": {
         "adopted": 169,
-        "paths": 168,
+        "paths": 167,
         "origins": 87
       },
       "unknownOrigins": 16,
@@ -4284,7 +4319,7 @@
       "dimensions": 11,
       "families": 10,
       "members": 1757,
-      "cause": "Round 73 adds 8 sources for the class of physical attacks on the power grid, with no plan. Thus the gaps stay at 44."
+      "cause": "Round 74 adds 8 sources for the class of physical attacks on the power grid, with no plan. The UK Power Networks source becomes later, so infra.power.outage has a gap again. Thus the gaps go from 44 to 45."
     }
   }
 ]

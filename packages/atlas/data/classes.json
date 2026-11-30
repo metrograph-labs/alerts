@@ -1484,7 +1484,7 @@
       "FEMA Lifelines: Energy > Power Grid",
       "EM-DAT: Technological > Miscellaneous"
     ],
-    "gap": "Round 73: the robots.txt of ukpowernetworks.opendatasoft.com disallows /api/ for each agent. Thus the UK Power Networks source is later. ODIN of ORNL is the only plan, and it covers only the 159 US utilities that report to it.",
+    "gap": "Round 74: the robots.txt of ukpowernetworks.opendatasoft.com disallows /api/ for each agent. Thus the UK Power Networks source is later. ODIN of ORNL is the only plan, and it covers only the 159 US utilities that report to it.",
     "round": 1
   },
   {
@@ -1500,7 +1500,7 @@
       "CISA sectors: Energy",
       "DOE OE-417: Electric Emergency Incident and Disturbance Report"
     ],
-    "gap": "No live source. The OE-417 reports of the DOE list the physical attacks with a delay. A power outage adapter gives the cut, not its cause. Round 73: the host of the OE-417 summaries did not answer, and EIA suspended its table of these reports after 2023. The cause fields of ODIN, Hydro-Québec, NGED and the Pepco layer named no attack.",
+    "gap": "No live source. The OE-417 reports of the DOE list the physical attacks with a delay. A power outage adapter gives the cut, not its cause. Round 74: the host of the OE-417 summaries did not answer, and EIA suspended its table of these reports after 2023. The cause fields of ODIN, Hydro-Québec, NGED and the Pepco layer named no attack.",
     "round": 23
   },
   {

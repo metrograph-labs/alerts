@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { processHeapLimit, ROUTE_POINTS, routeLine, routeLineText } from "./route-line.ts";
 import { ROUTE_LIMIT } from "./runtime.ts";
 
+describe("the points of the capacity package (AL-258)", () => {
+  it("reads the line file of the package: points in the order of the ceiling, each hold under its fail", () => {
+    expect(ROUTE_POINTS.length).toBeGreaterThan(0);
+    for (const [index, point] of ROUTE_POINTS.entries()) {
+      expect(point.hold).toBeLessThan(point.fail);
+      if (index > 0) expect(point.ceiling).toBeGreaterThan(ROUTE_POINTS[index - 1]!.ceiling);
+    }
+    expect(Object.keys(ROUTE_POINTS[0]!).sort()).toEqual(["ceiling", "fail", "hold"]);
+  });
+});
+
 describe("routeLine (AL-249)", () => {
   it("gives the hold of each measured ceiling exactly", () => {
     expect(routeLine(556_269_568)).toEqual({ heapLimit: 556_269_568, limit: 60_480, point: ROUTE_POINTS[0] });
