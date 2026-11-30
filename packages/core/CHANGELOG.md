@@ -1,5 +1,13 @@
 # @mark1russell7/alerts
 
+## 0.8.3
+
+### Patch Changes
+
+- b2d42a1: The committed priors give the share of CO poisoning in the deaths of a flood: 0 of the 104 deaths of three floods that the CDC counted, with an upper bound of 0.036 (AL-20).
+- 9189f15: The class of each kind comes from one search of the list of classes (AL-222).
+- e0bdae4: The live canary limit adds the step of the measured ages, thus a fetch late in a gap of the canary does not fail (AL-250).
+
 ## 0.8.2
 
 ### Patch Changes
