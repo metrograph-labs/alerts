@@ -487,6 +487,7 @@ A joint report (AL-148) tells the joint down time of the copies: the time in a w
 | `unread` | No read passed for the maximum age or longer (`jointUnreadAt`) | `moderate`, `expected` |
 
 - The target is 0.999 of each 7 days in which some copy can tell the person. Thus the limit is 10 minutes of joint down time in 7 days.
+- The headline of `over` gives the down time and the up share of the window (AL-261). The script `measure-uptime.ts` gives the same share.
 - The copies share the loud check of Healthchecks.io (see "The outside heartbeat"). It gets only success pings. Thus it is down only when no copy can tell the person.
 - The runtime reads the flips of the loud check with the management API, once in each hour (`JOINT_EVERY`). A failed read tries again after 15 minutes.
 - A down span starts at its down flip less the period and the grace of the check. It ends at the next up flip, or at the read. The window clips it.
