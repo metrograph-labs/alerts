@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { CAP_MESSAGE_SYSTEM, incidents, normalize, Problems, reportId, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -145,21 +146,21 @@ describe("the reports of one CAP message", () => {
     expect(problems.list).toEqual([{ path: "info[0].expires", message: "the expires time is before the sent time, so the report is not live", fatal: false }]);
   });
 
-  it("gives one report with no area and a lossy problem for a message with no info block", () => {
+  it("gives no report and a skip for an alert with no info block (AL-251)", () => {
     const { reports, problems } = mapText(messageText("TEST-0", []));
-    expect(reports).toHaveLength(1);
-    expect(reports[0]).toMatchObject({ key: "TEST-0", areas: [], id: reportId({ source: SOURCE, key: "TEST-0", sent: SENT_MS }) });
-    expect(problems.list).toEqual([{ path: "info", message: "the message has no info block: the report has no kind and no area", fatal: false, lossy: true }]);
+    expect(reports).toEqual([]);
+    expect(problems.list).toEqual([{ path: "info", message: expect.stringContaining('"Alert" has no info block'), fatal: false, skipped: true }]);
   });
 
-  it("gives no problem for a cancel with references and no info block, and a lossy problem for a cancel with no references", () => {
+  it("gives no problem for a cancel with references and no info block, and a skip for a cancel with no references", () => {
     const head = `<msgType>Cancel</msgType><references>alerts@example.org,TEST-3,${SENT}</references>`;
     const { reports, problems } = mapText(messageText("TEST-C0", [], "2026-11-15T12:30:00-00:00", head));
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({ key: "TEST-C0", op: "cancel", references: ["TEST-3"], areas: [] });
     expect(problems.list).toEqual([]);
-    const bare = mapText(messageText("TEST-C1", [], SENT, "<msgType>Cancel</msgType>")).problems;
-    expect(bare.list.map((problem) => [problem.path, problem.lossy])).toEqual([["info", true]]);
+    const bare = mapText(messageText("TEST-C1", [], SENT, "<msgType>Cancel</msgType>"));
+    expect(bare.reports).toEqual([]);
+    expect(bare.problems.list.map((problem) => [problem.path, problem.skipped])).toEqual([["info", true]]);
   });
 
   it("ends the referenced incident in the merge for a cancel with no info block, as a cancel with info does", () => {
@@ -184,6 +185,53 @@ describe("the reports of one CAP message", () => {
   it("gives areas with no key when the areas are not keyed", () => {
     const { reports } = mapText(messageText("TEST-3", THREE), { ...OPTIONS, keyed: false });
     expect(reports.flatMap((report) => report.areas.map((area) => (area.type === "place" ? "" : area.block ?? "none")))).toEqual(["none", "none", "none"]);
+  });
+});
+
+describe("the CAP messages with no info block (AL-251)", () => {
+  const fixture = (name: string): string => readFileSync(new URL(`../fixtures/no-info/${name}.xml`, import.meta.url), "utf8");
+  const advisory = (): Report[] => mapText(fixture("advisory")).reports;
+  const at = Date.parse("2026-11-30T12:00:00Z");
+
+  it("maps the advisory of the fixtures to one live incident", () => {
+    const { reports, problems } = mapText(fixture("advisory"));
+    expect(problems.list).toEqual([]);
+    expect(reports.map(codesOf)).toEqual([["ugc:TXZ251"]]);
+    expect(incidents(normalize({ reports }), at).map((incident) => incident.live)).toEqual([true]);
+  });
+
+  it("maps an update with references and no info block to an update of each referenced report, with no problem", () => {
+    const { reports, problems } = mapText(fixture("update"));
+    // The health reads only the fatal and the lossy counts. Zero and zero is no format change.
+    expect(problems.list).toEqual([]);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ key: "TEST-TSU-2-0001", op: "update", references: ["TEST-TSU-1-0001", "TEST-TSU-0-0001"], areas: [] });
+    expect(reports[0]?.expires).toBe(Date.parse("2026-11-30T11:00:00Z"));
+  });
+
+  it("ends the referenced advisory in the merge for an update with no info block, and the incident is not live", () => {
+    const merged = incidents(normalize({ reports: [...advisory(), ...mapText(fixture("update")).reports] }), at);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.live).toBe(false);
+    expect(merged[0]?.areas).toEqual([]);
+  });
+
+  it("maps a cancel with references and no info block to a cancel of the referenced report, with no problem", () => {
+    const { reports, problems } = mapText(fixture("cancel"));
+    expect(problems.list).toEqual([]);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ key: "TEST-TSU-3-0001", op: "cancel", references: ["TEST-TSU-1-0001"], areas: [] });
+    const merged = incidents(normalize({ reports: [...advisory(), ...reports] }), at);
+    expect(merged.map((incident) => incident.live)).toEqual([false]);
+  });
+
+  it("gives no report for an alert with no info block, and a skip that tells the cause and is no format change", () => {
+    const { reports, problems } = mapText(fixture("alert"));
+    expect(reports).toEqual([]);
+    expect(problems.list).toEqual([
+      { path: "info", message: 'the message of the type "Alert" has no info block, and it updates or cancels no earlier message, so the map gives no report', fatal: false, skipped: true },
+    ]);
+    expect(problems.fatal + problems.lossy).toBe(0);
   });
 });
 
