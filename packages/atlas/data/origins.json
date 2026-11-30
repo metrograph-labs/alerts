@@ -2093,7 +2093,7 @@
     "id": "uscg",
     "name": "US Coast Guard (NAVCEN and the National Response Center)",
     "issues": null,
-    "note": "The records of nrc-uscg-reports, uscg-navcen, uscg-navcen-msi-files and uscg-port-status name this issuer."
+    "note": "The records of nrc-uscg-reports, uscg-navcen, uscg-navcen-msi-files, uscg-port-status and uscg-news-releases name this issuer."
   },
   {
     "id": "usda-aphis",
@@ -3054,5 +3054,35 @@
     "name": "The Ministry of the Interior and Safety of Korea, with the local governments that send emergency disaster texts",
     "issues": null,
     "note": "The record of kr-disaster-text-api names this issuer."
+  },
+  {
+    "id": "se-police",
+    "name": "The Swedish Police Authority (Polismyndigheten)",
+    "issues": null,
+    "note": "The police publish a selection of their call-outs as event notices, and they lead the mountain rescues of Sweden. The record of polisen-events names this issuer."
+  },
+  {
+    "id": "rnli",
+    "name": "The Royal National Lifeboat Institution (RNLI)",
+    "issues": null,
+    "note": "The RNLI operates the lifeboats of the UK and Ireland. The record of rnli-launches-api names this issuer."
+  },
+  {
+    "id": "no-police",
+    "name": "The Norwegian Police Service (politiet)",
+    "issues": null,
+    "note": "The police districts publish their incident messages in Politiloggen. The record of politiloggen names this issuer."
+  },
+  {
+    "id": "emv-vic",
+    "name": "Emergency Management Victoria, with the emergency services of Victoria",
+    "issues": null,
+    "note": "EMV operates VicEmergency for the State of Victoria. The record of vicemergency-events names this issuer."
+  },
+  {
+    "id": "sa-emergency-services",
+    "name": "The emergency services of South Australia, with the Country Fire Service (CFS)",
+    "issues": null,
+    "note": "The record of sa-cfs-incidents names this issuer."
   }
 ]

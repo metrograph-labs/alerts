@@ -2931,7 +2931,7 @@
     "id": "data.seattle.gov",
     "name": "data.seattle.gov",
     "kind": "host",
-    "note": "The host of the feed of seattle-spd-crime."
+    "note": "The host of the feeds of seattle-spd-crime and seattle-fire-911."
   },
   {
     "id": "navcen.uscg.gov",
@@ -3418,5 +3418,41 @@
     "name": "www.safetydata.go.kr",
     "kind": "host",
     "note": "The host of the disaster data platform of Korea, the API of kr-disaster-text-api."
+  },
+  {
+    "id": "polisen.se",
+    "name": "polisen.se",
+    "kind": "host",
+    "note": "The host of the event API of the Swedish police, the feed of polisen-events."
+  },
+  {
+    "id": "services.rnli.org",
+    "name": "services.rnli.org",
+    "kind": "host",
+    "note": "The host of the Web API of the RNLI, the feed of rnli-launches-api. It returned 404 to robots.txt in round 66."
+  },
+  {
+    "id": "www.politiet.no",
+    "name": "www.politiet.no",
+    "kind": "host",
+    "note": "The host of the Politiloggen page, the page of politiloggen."
+  },
+  {
+    "id": "emergency.vic.gov.au",
+    "name": "emergency.vic.gov.au",
+    "kind": "host",
+    "note": "The host of the VicEmergency site and of the GeoJSON of vicemergency-events."
+  },
+  {
+    "id": "data.eso.sa.gov.au",
+    "name": "data.eso.sa.gov.au",
+    "kind": "host",
+    "note": "The host of the incident files of the emergency services of South Australia, the feed of sa-cfs-incidents."
+  },
+  {
+    "id": "www.news.uscg.mil",
+    "name": "www.news.uscg.mil",
+    "kind": "host",
+    "note": "The host of the news releases of the US Coast Guard, the pages of uscg-news-releases."
   }
 ]
