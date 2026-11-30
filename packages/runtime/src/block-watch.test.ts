@@ -74,6 +74,7 @@ describe("the decision of the watch of long blocks (AL-119)", () => {
       "indicators: breadth",
       "indicators: histories of the units",
       "indicators: record of the units",
+      "pass: events of the up time",
     ]);
   });
 

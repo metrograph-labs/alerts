@@ -13,7 +13,7 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { BalanceWatch } from "./balance.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
-import type { JointWatch } from "./joint.ts";
+import { uptimeEvents, type JointWatch } from "./joint.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
@@ -721,6 +721,16 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   // The check-ins of this copy (AL-68). They read the down spans of the same poll period.
   const checkIns = options.checkIns === undefined ? undefined : createCheckIns(options.checkIns, { clock, run: options.run, period, state: () => state, append, wake: options.wake });
   const checkInIds = new Set(options.checkIns?.checkIns.map((entry) => entry.id) ?? []);
+  // The up time of the shared check goes into the log at each read that passed (AL-261). A flip that the log has gives no
+  // second event. Thus the history of the flips and of the shares stays after the flips leave the window of Healthchecks.io.
+  let uptimeAt: Instant | undefined;
+  const followUptime = (): readonly string[] => {
+    const uptime = options.joint?.uptime();
+    if (uptime === undefined || uptime.at === uptimeAt) return [];
+    uptimeAt = uptime.at;
+    const events = uptimeEvents(uptime, clock.now(), frameTag(state.steps.length)).filter((event) => !log.has(event.id));
+    return events.length === 0 ? [] : append(events);
+  };
   const followGap = (start: Instant): readonly string[] => {
     const gap = fetchGap(lastRound(state.fetched), start, period);
     if (gap === undefined) return [];
@@ -810,11 +820,12 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         passRecords = undefined;
       }
       await checks;
+      const uptimed = options.joint === undefined ? [] : within("pass: events of the up time", followUptime);
       await probes;
       await options.copies?.ready();
       const failed = settled.find((result) => result.status === "rejected");
       if (failed !== undefined) throw failed.reason;
-      const conflicts = [...stepped.conflicts, ...gapped, ...settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []))];
+      const conflicts = [...stepped.conflicts, ...gapped, ...uptimed, ...settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []))];
 
       const at = clock.now();
       // The breadth of the indicator signals at the time of the view. A fault of the store gives no breadth, and the pass continues.

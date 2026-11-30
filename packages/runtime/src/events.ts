@@ -23,6 +23,7 @@ import type {
   SourceId,
   Suppression,
 } from "@mark1russell7/alerts";
+import type { UptimeWindow } from "./joint.ts";
 
 // The kind of a failed call of a channel has its home in the core. The runtime gives it again, as before.
 export type { ChannelFailureKind };
@@ -359,6 +360,33 @@ export interface ExchangeEvent extends Envelope<"exchange"> {
   readonly next: number;
 }
 
+/**
+ * One flip of a check of Healthchecks.io (AL-261): the check went up or down. The id is `flip:<check>:<time of the flip>:<up|down>`.
+ * Thus each copy keeps one event for each flip, also after a restart. The time of the event is the time of the write. The fold
+ * changes only the time of the state.
+ */
+export interface FlipEvent extends Envelope<"flip"> {
+  /** The name of the check. The runtime reads only the shared check `joint`. */
+  readonly check: string;
+  /** The value `true` tells that the check went up, and `false` tells that it went down. */
+  readonly up: boolean;
+  /** The time of the flip, in milliseconds of the clock of Healthchecks.io. */
+  readonly flipAt: Instant;
+}
+
+/**
+ * The up share of a check in each window at one read (AL-261). The id is `uptime:<check>:<time of the read>` with the frame tag.
+ * The fold changes only the time of the state.
+ */
+export interface UptimeEvent extends Envelope<"uptime"> {
+  /** The name of the check. */
+  readonly check: string;
+  /** The longest down time in the window of the watch: the gate of the check. */
+  readonly limit: Duration;
+  /** The up share of each window. */
+  readonly windows: readonly UptimeWindow[];
+}
+
 /** One event of the log of the runtime. */
 export type RuntimeEvent =
   | StartedEvent
@@ -387,7 +415,9 @@ export type RuntimeEvent =
   | ModeEvent
   | LoopEvent
   | DarkEvent
-  | CheckInEvent;
+  | CheckInEvent
+  | FlipEvent
+  | UptimeEvent;
 
 /** The types of the events. */
 export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
@@ -418,6 +448,8 @@ export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
   "loop",
   "dark",
   "checkin",
+  "flip",
+  "uptime",
 ];
 
 /**

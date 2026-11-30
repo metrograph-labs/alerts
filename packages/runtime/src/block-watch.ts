@@ -91,6 +91,7 @@ export const PASS_PHASES = [
   "indicators: breadth",
   "indicators: histories of the units",
   "indicators: record of the units",
+  "pass: events of the up time",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */
