@@ -3508,5 +3508,35 @@
     "name": "www.bradford.gov.uk",
     "kind": "host",
     "note": "The host of the site of Bradford Council, the page of bradford-school-closures."
+  },
+  {
+    "id": "www.ais.fi",
+    "name": "www.ais.fi",
+    "kind": "host",
+    "note": "The host of the AIS site of Fintraffic ANS, the bulletins of ais-fi-bulletins."
+  },
+  {
+    "id": "pibs.nats.co.uk",
+    "name": "pibs.nats.co.uk",
+    "kind": "host",
+    "note": "The host of the contingency bulletins of NATS, the file of nats-pib-xml."
+  },
+  {
+    "id": "servais.enaire.es",
+    "name": "servais.enaire.es",
+    "kind": "host",
+    "note": "The host of the ArcGIS REST services of ENAIRE, the service of enaire-notam-geospatial."
+  },
+  {
+    "id": "notams.aim.faa.gov",
+    "name": "notams.aim.faa.gov",
+    "kind": "host",
+    "note": "The host of the NOTAM Search of the FAA, the app of faa-notam-search."
+  },
+  {
+    "id": "dip.amesaero.nasa.gov",
+    "name": "dip.amesaero.nasa.gov",
+    "kind": "host",
+    "note": "The host of the Digital Information Platform of NASA, the catalog of nasa-dip-notam."
   }
 ]

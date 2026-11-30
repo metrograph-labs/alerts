@@ -26181,7 +26181,7 @@
     "path": [
       "tfr.faa.gov"
     ],
-    "reason": "The FAA gives each temporary flight restriction with its NOTAM number, its type, its facility and its place as JSON with no key. The class has 1 source, so its gap stays.",
+    "reason": "The FAA gives each temporary flight restriction with its NOTAM number, its type, its facility and its place as JSON with no key. The class has 1 source, so its gap stays. Round 70: ais-fi-bulletins is a second planned source, so the gap closes.",
     "evidence": [
       "https://tfr.faa.gov/tfrapi/exportTfrList",
       "https://tfr.faa.gov/robots.txt",
@@ -29738,6 +29738,218 @@
       "https://www.bradford.gov.uk/education-and-skills/school-holidays-and-term-dates/school-closures/",
       "https://www.bradford.gov.uk/robots.txt",
       "https://bso.bradford.gov.uk/council/schools/schoolclosures.aspx"
+    ]
+  },
+  {
+    "id": "ais-fi-bulletins",
+    "name": "Fintraffic ANS (AIS Finland): the pre-flight information bulletins of the Helsinki FIR and of the nearby FIRs (HTML pages)",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://www.ais.fi/bulletins/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ais.fi/en/about-website",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The about page permits the further refining and research of the published aeronautical data with no fee and no agreement. The resale of the products as such needs an agreement. The page names no rule on automated reading, and the robots.txt of www.ais.fi permits each path. Thus the round takes the reuse permission as a limited consent. The CC BY 4.0 licence of the open data of Fintraffic names the traffic services, not the AIS products."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 70,
+    "delay": "Half an hour: the bulletins of the Helsinki FIR update each half hour, and the other bulletins each hour. The read at 13:26 UTC on 2026-11-30 gave files of 13:01 UTC.",
+    "history": "no (each bulletin gives the NOTAM that are valid from its time for 7 days)",
+    "rateLimit": "unknown",
+    "coverage": "Finland: the IFR and VFR bulletins of the Helsinki FIR, with 144 NOTAM in the IFR bulletin of the read. The index also lists bulletins of the FIRs of Sweden, Norway, Tallinn, Riga and Vilnius.",
+    "origins": [
+      "fintraffic-ans"
+    ],
+    "path": [
+      "www.ais.fi"
+    ],
+    "decision": "plan",
+    "reason": "Fintraffic ANS gives the EAD bulletins of the Helsinki FIR as HTML pages with no key. Each NOTAM has its id, its lower and upper limits and its times. The terms permit further refining with no agreement.",
+    "evidence": [
+      "https://www.ais.fi/en/pre-flight-information-bulletins",
+      "https://www.ais.fi/bulletins/",
+      "https://www.ais.fi/bulletins/efinen.htm",
+      "https://www.ais.fi/bulletins/wrng.htm",
+      "https://www.ais.fi/bulletins/esaavfr.htm",
+      "https://www.ais.fi/en/about-website",
+      "https://www.ais.fi/robots.txt",
+      "https://www.fintraffic.fi/en/fintraffic/terms-use"
+    ]
+  },
+  {
+    "id": "nats-pib-xml",
+    "name": "NATS: the contingency pre-flight information bulletin of the United Kingdom (XML file)",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://pibs.nats.co.uk/operational/pibs/PIB.xml",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nats.aero/home/terms-and-conditions/",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "The terms give a limited licence for non-commercial use only. The licence excludes the download of the contents and the use of robots, spiders, crawlers or similar tools. pibs.nats.co.uk has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The page tells that the file has no declared schema and that its format can change with little notice."
+    ],
+    "adapter": null,
+    "round": 70,
+    "delay": "One hour: the contingency bulletins update each hour. The read at 13:21 UTC on 2026-11-30 gave a file of 13:01 UTC.",
+    "history": "no (the file gives the NOTAM that are valid at its time and in the next 7 days)",
+    "rateLimit": "unknown",
+    "coverage": "The United Kingdom: the FIRs EGTT and EGPX and the oceanic FIR EGGX. The read had 1381 NOTAM and 180 aerodromes.",
+    "origins": [
+      "nats"
+    ],
+    "path": [
+      "pibs.nats.co.uk"
+    ],
+    "decision": "reject",
+    "reason": "The XML file gives each NOTAM of the United Kingdom with no key. But the terms of NATS permit only non-commercial use, and they forbid robots and the download of the contents.",
+    "evidence": [
+      "https://www.nats.aero/do-it-online/pre-flight-information-bulletins/",
+      "https://pibs.nats.co.uk/operational/pibs/PIB.xml",
+      "https://www.nats.aero/home/terms-and-conditions/",
+      "https://pibs.nats.co.uk/robots.txt",
+      "https://drones.napier.ac.uk/docs/api/nats-notam-api/"
+    ]
+  },
+  {
+    "id": "enaire-notam-geospatial",
+    "name": "ENAIRE: the NOTAM geospatial service of Spain (ArcGIS REST)",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://servais.enaire.es/insigniads/rest/services/DINAMIC/Aero_SRV_NOTAM_data_v3/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.enaire.es/Legal-notice",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "Section 11.1 of the legal notice permits the reuse of the public AIS data with attribution, also through REST services. But it excludes the content of the Ícaro XXI system. The registry page of the service gave 403."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The legal notice excludes the content of the Ícaro XXI system, and the update table of the service names the service nomtamsIcaro."
+    ],
+    "adapter": null,
+    "round": 70,
+    "delay": "Minutes: at 13:22 UTC on 2026-11-30, the update table gave a last update at 13:20:51 UTC and the next one at 13:22:51 UTC.",
+    "history": "no (the layers give the current NOTAM)",
+    "rateLimit": "unknown",
+    "coverage": "Spain: 930 NOTAM areas, 492 NOTAM points and 747 NOTAM areas for drones in the read. Each has its id, its items A to G, its Q code and its FIR.",
+    "origins": [
+      "enaire"
+    ],
+    "path": [
+      "servais.enaire.es"
+    ],
+    "decision": "later",
+    "reason": "The REST service gives each NOTAM of Spain as map features with no key, and it updates each 2 minutes. But the legal notice excludes the NOTAM system, and the registry names a prior authorization.",
+    "evidence": [
+      "https://servais.enaire.es/insigniads/rest/services?f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC?f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC/Aero_SRV_NOTAM_data_v3/FeatureServer?f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC/Aero_SRV_NOTAM_data_v3/FeatureServer/2/query?where=1%3D1&outFields=*&f=json",
+      "https://servais.enaire.es/insigniads/rest/services/DINAMIC/UAS_NOTAM_SRV_DATA_V1/FeatureServer?f=json",
+      "https://www.enaire.es/Legal-notice",
+      "https://servais.enaire.es/robots.txt",
+      "https://eur-registry.swim.aero/services/enaire-notam-geospatial-service-010000/service-access-and-use-conditions-276031"
+    ]
+  },
+  {
+    "id": "faa-notam-search",
+    "name": "FAA NOTAM Search (notams.aim.faa.gov)",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://notams.aim.faa.gov/notamSearch/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The FAA is an agency of the US government, so its works are in the public domain in the United States. The app shows a disclaimer that each user must accept. A search result quotes an older FAA page: the site is not for server connections or screen scraping."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The app asks each user to accept a disclaimer before a search."
+    ],
+    "adapter": null,
+    "round": 70,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The United States.",
+    "origins": [
+      "faa"
+    ],
+    "path": [
+      "notams.aim.faa.gov"
+    ],
+    "decision": "later",
+    "reason": "The site gives the NOTAM of the United States through a JavaScript app with a disclaimer step. The page notamWFS also needs an agreement, according to search results. faa-notam-api is the documented path, and it needs an account.",
+    "evidence": [
+      "https://notams.aim.faa.gov/notamSearch/",
+      "https://notams.aim.faa.gov/notamWFS/",
+      "https://notams.aim.faa.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "nasa-dip-notam",
+    "name": "NASA Digital Information Platform: the NOTAM service",
+    "classes": [
+      "transport.air.notam"
+    ],
+    "url": "https://dip.amesaero.nasa.gov/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The catalog page is a JavaScript app, and the round found no terms in it. According to search results, each service needs its own API key."
+    },
+    "cost": "unknown",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 70,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The United States, according to search results.",
+    "origins": [
+      "faa"
+    ],
+    "path": [
+      "dip.amesaero.nasa.gov"
+    ],
+    "decision": "later",
+    "reason": "According to search results, the platform gives the NOTAM of the FAA SWIM feed again, with one API key for each service. The round did not ask for a key.",
+    "evidence": [
+      "https://dip.amesaero.nasa.gov/",
+      "https://dip.amesaero.nasa.gov/robots.txt"
     ]
   }
 ]

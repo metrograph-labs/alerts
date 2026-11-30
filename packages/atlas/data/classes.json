@@ -3381,7 +3381,7 @@
     "references": [
       "CISA sectors: Transportation Systems > Aviation"
     ],
-    "gap": "One source: faa-tfr-list, for the United States. Round 36: the NOTAM API of NAV CANADA answers, but its terms forbid commercial use. faa-notam-api needs an account.",
+    "gap": null,
     "round": 1
   },
   {
