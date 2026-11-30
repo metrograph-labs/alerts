@@ -27,6 +27,8 @@ import {
   placeLabels,
   placeCodesWithContaining,
   policyWithPriors,
+  rankDelayOf,
+  rankFloors,
   policyWithSoftware,
   sendLimitsOf,
   throttleOf,
@@ -102,7 +104,7 @@ import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nw
 import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type NwwsAccount, type OpenSession } from "@mark1russell7/alerts-source-nwws";
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
 import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP30_INDEX, type GfzFetchOptions } from "@mark1russell7/alerts-source-gfz";
-import { createCatalogFetch, createGtfsSource, type CatalogCopy, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
+import { createCatalogFetch, createGtfsSource, createStaticFetch, type CatalogCopy, type FeedPlaces, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { createEnergyChartsSource, ENERGY_CHARTS_DESCRIPTOR } from "@mark1russell7/alerts-source-energy-charts";
 import { createEia930Source, type Eia930FetchOptions } from "@mark1russell7/alerts-source-eia-930";
 import { createFirmsSource, type FirmsFetchOptions } from "@mark1russell7/alerts-source-firms";
@@ -141,6 +143,7 @@ import { parseSecrets, requireKey, SECRETS_FILE, type FileText, type InstanceChe
 import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
+import type { CheckInOptions } from "./checkins.ts";
 import type { PhaseScope } from "./block-watch.ts";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
@@ -149,10 +152,14 @@ import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker 
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
 import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
-import { contextKey, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR } from "./start-snapshot.ts";
-import { addZoneCodes, codesAtFix, keepShapes, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
+import { processHeapLimit, routeLine, type RouteLine } from "./route-line.ts";
+import type { FoldContext } from "./state.ts";
+import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
+import { addZoneCodes, codesAtFix, keepShapes, phasedCache, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
+import { entryPlaces, keepTransitPlaces, PLACES_START_DELAY, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
 import { fixReads, type PositionIntake } from "./position-intake.ts";
+import { reportSource, type ReportIntake } from "./report-intake.ts";
 import { tellSource, type TellIntake } from "./tell-intake.ts";
 import { DELAY_LIMITS, nextFetch } from "./view.ts";
 
@@ -472,9 +479,13 @@ const tsunamiFactory =
 
 /** This function gives the factory of the source of one transit feed. */
 const transitFactory =
-  (feed: GtfsFeed) =>
-  (options: Omit<GtfsFetchOptions, "feed">): SourceProcedures =>
-    createGtfsSource({ ...options, feed });
+  (feed: GtfsFeed, places: () => FeedPlaces | undefined) =>
+  (options: Omit<GtfsFetchOptions, "feed" | "places">): SourceProcedures =>
+    createGtfsSource({ ...options, feed, places });
+
+/** This function tells if the instance reads the static feeds of its transit feeds (AL-83). */
+const readsStatics = (options: Pick<InstanceOptions, "transit" | "transitPlaces" | "staticTransport">): boolean =>
+  options.transit !== undefined && options.transitPlaces !== undefined && options.staticTransport !== undefined;
 
 /** This function gives the factory of the source of one status page. */
 const statusPageFactory =
@@ -883,6 +894,11 @@ export interface InstanceOptions {
    */
   readonly tell?: TellIntake;
   /**
+   * The intake of the reports of local producers (AL-242, `report-intake.ts`). With it, the instance has the source `report`.
+   * Its fetch gives the observations of the intake, and the merge keeps one report for each id.
+   */
+  readonly report?: ReportIntake;
+  /**
    * The intake of the fixes of the moving places (AL-40, `position-intake.ts`). With it, each pass has each moving place at
    * its last fresh fix, and the health route tells the age of each last fix. The fixes stay on this copy.
    */
@@ -976,6 +992,15 @@ export interface InstanceOptions {
    */
   readonly transit?: TransitCache;
   /**
+   * The cache of the places of the transit feeds (AL-83). The entry gives the file `TRANSIT_PLACES_FILE` of the private
+   * folder. With it and `staticTransport`, the instance reads the static feed of each transit feed, one at a time.
+   */
+  readonly transitPlaces?: TransitPlacesCache;
+  /** The transport of the static feeds. Its limit of bytes and its time limit are larger than those of `transport`. */
+  readonly staticTransport?: Transport;
+  /** The instance gives each read of a static feed to this function. */
+  readonly onTransitPlaces?: (outcome: PlacesOutcome) => void;
+  /**
    * The most transit feeds of the instance. The default is `MAX_TRANSIT_FEEDS`. A measure of the capacity models gives a
    * higher limit. Thus it measures the cost of each polled source past the limit of a live copy (AL-126).
    */
@@ -1038,6 +1063,11 @@ export interface InstanceOptions {
   readonly phase?: PhaseScope;
   /** This function gives the last integrity check of the log when it failed, or `null` (AL-223). Its report is a system report. */
   readonly logIntegrity?: () => LogIntegrity | null;
+  /**
+   * The heap limit of the process in bytes (AL-249). The route line of the copy comes from it. The default is `heap_size_limit`
+   * of V8 at the start. A test gives a value.
+   */
+  readonly heapLimit?: number;
 }
 
 /** The parts of the exchange that the entry gives to the instance. */
@@ -1076,6 +1106,8 @@ export interface Instance {
   readonly zones?: ZoneCodeCounts;
   /** The ids of the field `leaveSources` of the copy that name no source of the instance (AL-219). */
   readonly strayLeaves: readonly string[];
+  /** The route line of this copy, from the heap limit of its process (AL-249). The start writes one line when it has no measured point. */
+  readonly routeLine: RouteLine;
   /** This function gives the state of each quota of the channels. Each call reads the stores of the gates. */
   readonly quotas: () => readonly ChannelQuota[];
   /** The watches of the balances of the paid provider accounts. */
@@ -1142,12 +1174,16 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitLimit" | "copy" | "nwwsOpen" | "tell">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
   readonly transitCopy: CatalogCopy | undefined;
   readonly chosen: ChosenFeeds;
+  /** The records of the places of the transit feeds (AL-83). The keeper changes the map, and the transit sources read it. */
+  readonly placeEntries: Map<string, PlacesEntry>;
+  /** The key of the places of the configuration (`placesKey`). */
+  readonly placesKey: string;
   readonly pace: Pace & { readonly scheduler: HostScheduler };
   readonly agent: string;
   readonly copy: CopySettings;
@@ -1180,6 +1216,9 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   // The transit feeds come from the copy of the catalog. Only this choice reads the positions of the places, and no request holds them.
   const transitCopy = options.transit?.read();
   const chosen = chooseFeeds(transitCopy, localPlaces(options.config.config), options.transitLimit);
+  // The places of the transit feeds (AL-83). A record with another key of the places gives no places.
+  const placeEntries = new Map(options.transitPlaces?.read() ?? []);
+  const key = placesKey(localPlaces(options.config.config));
   const factories = [
     createNwsSource,
     createIpawsSource,
@@ -1204,10 +1243,11 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
     ...feeds.map((feed) => feed.create),
     ...pages.map((page) => statusPageFactory(page)),
-    ...chosen.feeds.map((feed) => transitFactory(feed)),
+    ...chosen.feeds.map((feed) => transitFactory(feed, () => entryPlaces(placeEntries, feed.id, key))),
   ];
   // The host of the transit catalog has a place of its own in the pace. Thus a read of the catalog does not stop a source.
-  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1));
+  // The hosts of the static feeds have one place of their own too. The keeper reads one static feed at a time.
+  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0));
   // One User-Agent for each request of the instance: the sources and the store of shapes.
   const agent = userAgent(options.config.config.contact);
   const polled = factories.map((make) => make({ pace, transport: options.transport, userAgent: agent }));
@@ -1220,15 +1260,17 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
       : undefined;
   // The source of the messages of the operator reads the merge state of the runtime at each fetch. The first fetch is after the start.
   const intake = options.tell === undefined ? undefined : tellSource(options.tell, reports, () => wall.now());
+  // The source of the reports of local producers (AL-242). Its fetch only reads the buffer of its intake.
+  const produced = options.report === undefined ? undefined : reportSource(options.report, () => wall.now());
   // A copy does not read a source that it leaves to the other copies (AL-160). The exchange gives it their reports. The
   // pace keeps a place for each made source, thus a left source only gives one more free place.
   const leftSources = new Set<string>(copy.leaveSources ?? []);
-  const made = [...polled, ...(stream === undefined ? [] : [stream]), ...(intake === undefined ? [] : [intake])];
+  const made = [...polled, ...(stream === undefined ? [] : [stream]), ...(intake === undefined ? [] : [intake]), ...(produced === undefined ? [] : [produced])];
   const sources: readonly SourceProcedures[] = made.filter((source) => !leftSources.has(source.describe().id));
 
   const descriptors = sources.map((source) => source.describe());
   const strayLeaves = strayLeaveIds(copy, made.map((source) => source.describe().id));
-  return { transitCopy, chosen, pace, agent, copy, sources, descriptors, strayLeaves };
+  return { transitCopy, chosen, placeEntries, placesKey: key, pace, agent, copy, sources, descriptors, strayLeaves };
 }
 
 /**
@@ -1254,10 +1296,20 @@ export function strayLeavesText(ids: readonly string[]): string | undefined {
  * fold fields of the view as `openInstance` does, with no log and no store. A gate test pins it to the key of the runtime.
  */
 export function instanceContextKey(options: SourceBuildOptions, clock: Clock, wall: WallClock): string {
+  return contextKey(instanceFoldContext(options, clock, wall));
+}
+
+/** This function gives the hash of each part of the context key of an instance with these options (AL-244). */
+export function instanceContextKeyParts(options: SourceBuildOptions, clock: Clock, wall: WallClock): ContextKeyParts {
+  return contextKeyParts(instanceFoldContext(options, clock, wall));
+}
+
+// The fold context of an instance with these options, as `openInstance` gives it to the view.
+function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: WallClock): FoldContext {
   const { descriptors } = instanceSources(options, clock, wall, () => []);
   const { config } = options.config;
   // The runtime adds the descriptors and the retention to the view (`openRuntime`). The instance gives no retention.
-  return contextKey({ sources: descriptors, retention: {}, expectations: instanceExpectations(config.expectations, descriptors), ...(config.link === undefined ? {} : { link: config.link }) });
+  return { sources: descriptors, retention: {}, expectations: instanceExpectations(config.expectations, descriptors), ...(config.link === undefined ? {} : { link: config.link }) };
 }
 
 /**
@@ -1284,7 +1336,7 @@ export function openInstance(options: InstanceOptions): Instance {
   const { clock } = options;
   // A change of the wall clock of CLOCK_STEP_ABOVE or less is a drift. A larger change is a step of the clock.
   const wall = frameClock(options.wall, clock, { driftLimit: CLOCK_STEP_ABOVE });
-  const { transitCopy, chosen, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
+  const { transitCopy, chosen, placeEntries, placesKey: placesKeyOf, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
   const kinds = [...new Set(descriptors.flatMap((descriptor) => descriptor.kinds))];
 
   const { recipients } = options.config;
@@ -1296,8 +1348,11 @@ export function openInstance(options: InstanceOptions): Instance {
   // The configuration does not change in a process. Thus the rows of the interests are the same at each read.
   const interests = interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) });
 
+  // Each step of synchronous work outside a pass has a name too (AL-222). With no scope, the step runs with no name.
+  const within: PhaseScope = options.phase ?? ((_, work) => work());
+  const steps = options.phase === undefined ? {} : { steps: options.phase };
   // The store of shapes shares the pace of the sources. Thus its requests to the NWS API keep the rests of that host.
-  const store = options.shapes === undefined ? undefined : createShapeStore({ pace, transport: options.transport, userAgent: agent, cache: options.shapes });
+  const store = options.shapes === undefined ? undefined : createShapeStore({ pace, transport: options.transport, userAgent: agent, cache: phasedCache(options.shapes, within) });
   const cache = options.shapes;
   // The places get the codes of the zones near their positions, from the outlines of the store at the start. The fire zones
   // give the fire zone codes (AL-33). The store gives them only when it has each fire zone of the state.
@@ -1347,32 +1402,66 @@ export function openInstance(options: InstanceOptions): Instance {
     told = true;
     options.onPlaceCodes?.();
   };
-  const onShapes = (outcome: ShapeOutcome): void => {
-    // New outlines can change the codes of a fix.
-    if (outcome.ok && outcome.refreshed.requests > 0) fixCodes = new WeakMap();
-    try {
-      checkCodes(outcome);
-    } finally {
-      options.onShapes?.(outcome);
-    }
-  };
-  const shapes = keepShapes({ store, places, onShapes, close: () => cache?.close() });
+  // The check of the codes reads each outline of the watched states, thus it has a name (AL-222).
+  const onShapes = (outcome: ShapeOutcome): void =>
+    within("shapes: report of a refresh", () => {
+      // New outlines can change the codes of a fix.
+      if (outcome.ok && outcome.refreshed.requests > 0) fixCodes = new WeakMap();
+      try {
+        checkCodes(outcome);
+      } finally {
+        options.onShapes?.(outcome);
+      }
+    });
+  const shapes = keepShapes({ store, places, onShapes, close: () => cache?.close(), ...steps });
   const transitCache = options.transit;
-  const transit: InstanceTransit | undefined =
+  // The keeper of the places reads at most one static feed after each pass (AL-83).
+  const placesCache = options.transitPlaces;
+  const staticTransport = options.staticTransport;
+  const placesKeeper =
+    transitCache === undefined || placesCache === undefined || staticTransport === undefined
+      ? undefined
+      : keepTransitPlaces({
+          cache: placesCache,
+          entries: placeEntries,
+          feeds: chosen.feeds,
+          fetch: createStaticFetch({ pace, transport: staticTransport, userAgent: agent }),
+          now: () => wall.now(),
+          notBefore: wall.now() + PLACES_START_DELAY,
+          near: sourceNear(options.config.config, { matchesOnMachine: true }) ?? (() => false),
+          key: placesKeyOf,
+          onPlaces: options.onTransitPlaces,
+          ...steps,
+        });
+  const catalogKeeper =
     transitCache === undefined
       ? undefined
+      : keepTransit({
+          cache: transitCache,
+          copy: transitCopy,
+          fetch: createCatalogFetch({ pace, transport: options.transport, userAgent: agent }),
+          now: () => wall.now(),
+          places,
+          opened: feedsKey(chosen.feeds),
+          limit: options.transitLimit,
+          onFeeds: options.onTransitFeeds,
+          onTransit: options.onTransit,
+          ...steps,
+        });
+  const transit: InstanceTransit | undefined =
+    catalogKeeper === undefined
+      ? undefined
       : {
-          ...keepTransit({
-            cache: transitCache,
-            copy: transitCopy,
-            fetch: createCatalogFetch({ pace, transport: options.transport, userAgent: agent }),
-            now: () => wall.now(),
-            places,
-            opened: feedsKey(chosen.feeds),
-            limit: options.transitLimit,
-            onFeeds: options.onTransitFeeds,
-            onTransit: options.onTransit,
-          }),
+          afterPass() {
+            catalogKeeper.afterPass();
+            placesKeeper?.afterPass();
+          },
+          idle: async () => {
+            await Promise.all([catalogKeeper.idle(), placesKeeper?.idle()]);
+          },
+          close: async () => {
+            await Promise.all([catalogKeeper.close(), placesKeeper?.close()]);
+          },
           chosen,
           copied: transitCopy !== undefined,
         };
@@ -1464,6 +1553,28 @@ export function openInstance(options: InstanceOptions): Instance {
     sendLimits: sendLimitsOf(config.sendLimit),
     throttle: throttleOf(config.throttle),
   };
+  // The check-ins of the configuration (AL-68). The copies share the taps (AL-68-runtime-2), thus each copy with an intake
+  // operates them. A copy of rank 1 waits its rank before each send, as in the delivery step. The wait of a check-in is the
+  // longer wait of its two levels. With no entry `checkIns`, the runtime has no check-in. With no intake of the operator, the
+  // person has no way to check in on this copy, thus the copy operates no check-in.
+  const checkIns: CheckInOptions | undefined =
+    config.checkIns === undefined || config.checkIns.length === 0 || options.tell === undefined
+      ? undefined
+      : {
+          checkIns: config.checkIns,
+          recipients,
+          contacts: options.config.checkIns ?? new Map(),
+          channels,
+          callLimit: DELIVERY_TIMES.callLimit,
+          retry: DELIVERY_TIMES.retry,
+          rank: copy.rank,
+          rankDelay: Math.max(rankDelayOf("urgent", config.rankDelay, RANK_DELAY) ?? RANK_DELAY, rankDelayOf("life-safety", config.rankDelay, RANK_DELAY) ?? RANK_DELAY),
+          floors: rankFloors(
+            channels.map((channel) => channel.describe()),
+            config.rankFloor ?? RANK_FLOOR,
+          ),
+          ...(copy.leaveChannels === undefined ? {} : { leaveChannels: copy.leaveChannels }),
+        };
 
   // The kept part of the last pass of the runtime, from the loop or from a direct call of `pass`. The map reads it. It has
   // no routes: they grow with the live incidents and the persons (AL-145).
@@ -1491,6 +1602,8 @@ export function openInstance(options: InstanceOptions): Instance {
   // The stack of the alert chain (AL-90). `instanceProblems` refuses a stack with a fault, thus a read that fails gives no chain.
   const chainRead = config.chain === undefined ? undefined : readChain(config.chain);
   const chain = chainRead?.ok === true ? chainRead.chain : undefined;
+  // The route line of this copy comes from the heap limit of its process, not from the memory of the host (AL-249).
+  const routes = routeLine(options.heapLimit ?? processHeapLimit());
   const runtime: Runtime = openRuntime({
     log: options.log,
     clock: wall,
@@ -1514,10 +1627,13 @@ export function openInstance(options: InstanceOptions): Instance {
     delivery,
     // The bound of the reports of the state (AL-145). Without the field, the runtime gives `REPORT_LIMIT`.
     ...(config.reportLimit === undefined ? {} : { reportLimit: config.reportLimit }),
+    // The count of the routes at which the view tells of a risk to the start (AL-249).
+    routeLimit: routes.limit,
     // The drills of the live paths that this copy starts (AL-43). Each person keeps the quiet window of the configuration.
     drills: copyDrills(config.drills ?? [], recipients, copy.id, copy.rank),
     // The drills of the other copies, in the watch of this copy. A copy that stops for a full window tells nothing.
     drillWatches: watchedDrills(config.drills ?? [], recipients, copy.id, copy.rank),
+    ...(checkIns === undefined ? {} : { checkIns }),
     // The loop exists before the first pass, and only a pass starts a wake.
     wake: () => loop.wake(),
     // Each stage of a quota is a line of system reports, and so is each stage of a balance.
@@ -1558,17 +1674,21 @@ export function openInstance(options: InstanceOptions): Instance {
     // the simplified shapes of the regions of the incidents, not their full outlines (AL-176). Before the good start, no
     // refresh starts.
     onPass: async (pass) => {
-      latest = keptPass(pass);
-      first ??= { at: pass.at };
-      const good = options.startGood?.() ?? true;
-      shapes.afterPass(pass.view.incidents, good ? refreshUntil(runtime.config.sources, (descriptor) => nextFetch(runtime.state(), descriptor)) : undefined);
+      // Each part of this work has a name (AL-222). Two blocks of 25 s in "pass: work after the pass" had no other name.
+      const good = within("after pass: keep of the pass", () => {
+        latest = keptPass(pass);
+        first ??= { at: pass.at };
+        return options.startGood?.() ?? true;
+      });
+      within("shapes: steps after a pass", () => shapes.afterPass(pass.view.incidents, good ? refreshUntil(runtime.config.sources, (descriptor) => nextFetch(runtime.state(), descriptor)) : undefined));
       if (good) {
-        transit?.afterPass();
+        if (transit !== undefined) within("transit: steps after a pass", () => transit.afterPass());
         // The snapshot of the start (AL-105). The first write is at the first pass after the good start, when the log has
         // `snapshotFloor` new events since the last snapshot. The write has short transactions with pauses, thus the loop
         // answers its probes in the write (AL-115). The period counts from the start of the write. A failed write tries again
         // at the next pass.
-        if (options.startSnapshot !== undefined && !snapshotting && (snapshotAt === undefined || wall.now() >= snapshotAt + START_SNAPSHOT_EVERY) && runtime.eventsAfterSnapshot() >= snapshotFloor) {
+        const snapshotDue = within("snapshot: due check of the write", () => options.startSnapshot !== undefined && !snapshotting && (snapshotAt === undefined || wall.now() >= snapshotAt + START_SNAPSHOT_EVERY) && runtime.eventsAfterSnapshot() >= snapshotFloor);
+        if (snapshotDue) {
           const before = snapshotAt;
           snapshotAt = wall.now();
           snapshotting = true;
@@ -1599,8 +1719,10 @@ export function openInstance(options: InstanceOptions): Instance {
   });
   // The map assesses each live incident with the policy of the delivery. Thus the level on the map is the level of the person.
   const people = recipients.map((recipient) => recipient.watch);
-  const map = (): MapPayload => {
-    return mapPayload({
+  // The reads of the API have names (AL-222). The map and the history read each live incident and its shapes.
+  const map = (): MapPayload =>
+    within("api: map", () =>
+      mapPayload({
       at: latest?.at ?? null,
       incidents: latest?.view.incidents ?? [],
       coverage: latest?.view.coverage ?? [],
@@ -1616,11 +1738,12 @@ export function openInstance(options: InstanceOptions): Instance {
       ...(latest?.breadth === undefined ? {} : { breadth: latest.breadth }),
       // The surprise of the signals of the last pass (AL-24). A fault of the history of the units gives none.
       ...(latest?.surprise === undefined ? {} : { surprise: latest.surprise }),
-    });
-  };
+      }),
+    );
   // The health reads the view of the last pass. The watches of the copies, the balances and the channels are at the time of the read.
   const health = (): HealthPayload =>
-    healthPayload({
+    within("api: health", () =>
+      healthPayload({
       at: latest?.at ?? null,
       now: wall.now(),
       sources: latest?.view.health ?? [],
@@ -1639,11 +1762,13 @@ export function openInstance(options: InstanceOptions): Instance {
       channels: runtime.channels(),
       channelDown: channelDownPolicy(runtime.config.channelDown),
       secrets: options.secretValues ?? [],
-    });
+      }),
+    );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.
   const link = linkRule(runtime.config.link ?? DEFAULT_LINK_POLICY);
   const history = (since: Instant | null): HistoryPayload =>
-    historyPayload({
+    within("api: history", () =>
+      historyPayload({
       at: latest?.at ?? null,
       since,
       merge: runtime.state().merge,
@@ -1654,7 +1779,8 @@ export function openInstance(options: InstanceOptions): Instance {
       sources: delivery.sources,
       shape: shapes.display,
       link,
-    });
+      }),
+    );
   // A round that imports an event or changes the stage of a copy starts a pass soon.
   const rounds =
     worker === undefined
@@ -1662,16 +1788,17 @@ export function openInstance(options: InstanceOptions): Instance {
       : exchangeLoop({
           worker,
           clock,
-          onRound: (round) => {
-            if (round.changed) loop.wake();
-            options.onExchange?.(round);
-          },
+          onRound: (round) =>
+            within("exchange: report of a round", () => {
+              if (round.changed) loop.wake();
+              options.onExchange?.(round);
+            }),
         });
   const copies: InstanceCopies | undefined =
     options.exchange === undefined
       ? undefined
       : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), fetched: () => lastRound(runtime.state().fetched), ...periodOf(runtime.config.sources), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
-  const outage = outageWorker(options, loop.times.passLimit);
+  const outage = outageWorker(options, loop.times.passLimit, within);
   return {
     runtime,
     loop,
@@ -1679,6 +1806,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(transit === undefined ? {} : { transit }),
     ...(start === undefined ? {} : { zones: start.counts }),
     strayLeaves,
+    routeLine: routes,
     quotas,
     balances,
     uses,
@@ -1717,20 +1845,22 @@ function useReadsAt(reads: (at: number) => readonly UseRead[], wall: WallClock):
  * This function makes the worker of the deploy of the outage call when the configuration has an outage call. The function
  * `instanceProblems` checked the setup before. The bound of one deploy is the pass limit, because the drain holds it.
  */
-function outageWorker(options: InstanceOptions, limit: Duration): OutageDeployWorker | undefined {
+function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseScope): OutageDeployWorker | undefined {
   const twilio = twilioSetup(options.secret);
   const setup = outageSetup(options.config, options.secret, twilio.tag === "ok" ? twilio.value : undefined);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   const fetch = options.twilio;
   if (fetch === undefined) throw new Error("The configuration has an outage call, and the instance has no fetch for the requests of Twilio.");
   const log = options.onOutageLog;
+  const deploy = outageDeploy(setup.value, {
+    fetch,
+    clock: options.clock,
+    ...(log === undefined ? {} : { log }),
+    ...(options.outageBundles === undefined ? {} : { bundles: options.outageBundles }),
+  });
   return outageDeployWorker({
-    deploy: outageDeploy(setup.value, {
-      fetch,
-      clock: options.clock,
-      ...(log === undefined ? {} : { log }),
-      ...(options.outageBundles === undefined ? {} : { bundles: options.outageBundles }),
-    }),
+    // The part of a deploy before its first wait has a name (AL-222). The requests of a deploy go through the fetch of Twilio.
+    deploy: (signal) => within("outage: start of a deploy", () => deploy(signal)),
     clock: options.clock,
     wall: options.wall,
     limit,

@@ -436,6 +436,26 @@ export function installArgs(page: boolean): readonly string[] {
 /** The time limit of one step of a stage: 20 minutes. */
 export const STEP_TIMEOUT_MS: number = 20 * 60_000;
 
+/**
+ * The time limit of one fold step: 60 minutes (AL-245). The runtime is stopped during the fold. A fold that stops at its
+ * limit gives a start that folds the whole log again, thus a longer limit gives a shorter outage.
+ */
+export const FOLD_TIMEOUT_MS: number = 60 * 60_000;
+
+/** The variable of the environment of a deploy that sets the heap limit of the fold in MiB (AL-245). */
+export const FOLD_HEAP_VARIABLE = "ALERTS_FOLD_HEAP";
+
+/**
+ * This function reads the heap limit of the fold from the value of `FOLD_HEAP_VARIABLE` (AL-245). No value gives
+ * `undefined`. A value that is not a whole number of 64 MiB or more throws, thus a typing error does not start a fold.
+ */
+export function foldHeapOf(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const heap = Number(value);
+  if (!Number.isInteger(heap) || heap < 64) throw new Error(`The variable ${FOLD_HEAP_VARIABLE} is "${value}". Give a whole number of MiB, 64 or more.`);
+  return heap;
+}
+
 /** This interface is one program of a stage: its arguments, and the variables that go over the environment of the stage. */
 export interface StageStep {
   readonly program: string;
@@ -492,6 +512,8 @@ export interface FoldMemory {
   readonly available: number;
   /** The free swap. A host with no reading has 0. */
   readonly swap: number;
+  /** The memory of the host with no swap: `MemTotal` on Linux (AL-245). A host with no reading has no value. */
+  readonly total?: number;
 }
 
 /**
@@ -504,7 +526,8 @@ export function memInfoOf(text: string): FoldMemory | undefined {
     return match?.[1] === undefined ? undefined : Math.floor(Number(match[1]) / 1024);
   };
   const available = mib("MemAvailable");
-  return available === undefined ? undefined : { available, swap: mib("SwapFree") ?? 0 };
+  const total = mib("MemTotal");
+  return available === undefined ? undefined : { available, swap: mib("SwapFree") ?? 0, ...(total === undefined ? {} : { total }) };
 }
 
 /**
@@ -515,10 +538,39 @@ export function memInfoOf(text: string): FoldMemory | undefined {
  * - A heap limit below the need of the fold makes the garbage collector work with no end. On 2026-11-24 a small host
  *   with the default limit of 530 MB did not fold a log of 287 000 events in 12 min.
  * - A limit above the memory of the host moves the end of the heap into swap. That is slow, but the fold ends.
+ * - The limit uses at most as much swap as the memory of the host (AL-245). On 2026-11-29 a heap of 2252 MiB on a small
+ *   host put too much of the heap into swap. The fold did not end in 20 min. A heap of 1536 MiB folded on 11-24 and 11-26.
  */
-export function foldHeapLimit(memory: FoldMemory, defaultLimit: number): number | undefined {
-  const limit = Math.floor(memory.available + memory.swap - FOLD_HEAP_RESERVE);
-  return limit > defaultLimit ? limit : undefined;
+export function foldHeapLimit(memory: FoldMemory, defaultLimit: number, reserve?: number): number | undefined {
+  const swap = memory.total === undefined ? memory.swap : Math.min(memory.swap, memory.total);
+  const limit = Math.floor(memory.available + swap - (reserve ?? FOLD_HEAP_RESERVE));
+  if (limit > defaultLimit) return limit;
+  // With a reserve of the host, the default limit of node can take the reserve. Thus the limit is explicit, but not below the floor (AL-255).
+  return reserve === undefined ? undefined : Math.max(limit, FOLD_HEAP_FLOOR);
+}
+
+/** The variable of the environment of a deploy that sets the memory in MiB that the fold leaves to the host (AL-255). */
+export const HOST_RESERVE_VARIABLE = "ALERTS_HOST_RESERVE";
+
+/**
+ * The lowest heap limit of a fold with a reserve of the host, in MiB (AL-255). A lower limit makes the garbage collector
+ * work with no end. A fold at this floor can use some of the reserve.
+ */
+export const FOLD_HEAP_FLOOR = 512;
+
+/**
+ * This function reads the reserve of the host from the value of `HOST_RESERVE_VARIABLE` (AL-255). No value gives `undefined`:
+ * then the fold leaves `FOLD_HEAP_RESERVE`. A value that is not a whole number of 0 MiB or more throws. Thus a typing
+ * error stops the deploy before the stop of the runtime.
+ *
+ * - A shared computer can need a large reserve. On 2026-11-30 the disk of such a computer failed under heavy paging. This
+ *   occurred below approximately 2 GB of free memory. The default heap limit of node there was more than the free memory.
+ */
+export function hostReserveOf(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const reserve = Number(value);
+  if (!Number.isInteger(reserve) || reserve < 0) throw new Error(`The variable ${HOST_RESERVE_VARIABLE} is "${value}". Give a whole number of MiB, 0 or more.`);
+  return reserve;
 }
 
 /** The memory in MiB that a stage needs next to the live runtime (AL-186). On a host with less, the deploy stops the runtime first. */
@@ -667,7 +719,13 @@ export function keyStep(runtime: string, home: string, node: string): StageStep 
 export interface StartKeys {
   readonly files: string;
   readonly good: string | null;
+  /** The hash of each part of each key (AL-244). The code of a slot before AL-244 gives no parts. */
+  readonly parts?: { readonly files: Readonly<Record<string, string>>; readonly good: Readonly<Record<string, string>> | null };
 }
+
+// A record of strings, or undefined.
+const partsOf = (value: unknown): Readonly<Record<string, string>> | undefined =>
+  isRecord(value) && Object.values(value).every((each) => typeof each === "string") ? (value as Record<string, string>) : undefined;
 
 /** This function reads the last line of the output of the mode key. An output of another form gives undefined. */
 export function startKeysOf(stdout: string): StartKeys | undefined {
@@ -680,9 +738,11 @@ export function startKeysOf(stdout: string): StartKeys | undefined {
     return undefined;
   }
   if (typeof value !== "object" || value === null) return undefined;
-  const { files, good } = value as Record<string, unknown>;
+  const { files, good, parts } = value as Record<string, unknown>;
   if (typeof files !== "string" || (good !== null && typeof good !== "string")) return undefined;
-  return { files, good };
+  const own = isRecord(parts) ? partsOf(parts["files"]) : undefined;
+  const last = isRecord(parts) ? (parts["good"] === null ? null : partsOf(parts["good"])) : undefined;
+  return own === undefined || last === undefined ? { files, good } : { files, good, parts: { files: own, good: last } };
 }
 
 /**
@@ -698,18 +758,52 @@ export function keyChange(live: StartKeys | undefined, next: StartKeys | undefin
     ...(next.good === null || live.good === next.good ? [] : ["the last good set"]),
   ];
   if (changed.length === 0) return [];
+  const named = live.parts === undefined || next.parts === undefined ? [] : namedChanges(live.parts, next.parts);
   return [
     `The snapshot key changes for ${changed.join(" and ")}: a source, an expectation, the link policy, the retention or the fold version changes.`,
+    ...(named.length === 0 ? [] : [`The parts that change: ${named.join(", ")}.`]),
     "The next start folds the whole log. On a small host, stop the runtime, swap, start `deploy.ts fold`, and then start the runtime.",
   ];
+}
+
+/** The most parts that the line of a key change names. The line gives the count of the others. */
+export const KEY_PARTS_NAMED = 12;
+
+// The names of the parts of each set that change, for each set with a changed key (AL-244).
+function namedChanges(live: NonNullable<StartKeys["parts"]>, next: NonNullable<StartKeys["parts"]>): string[] {
+  const all = [...partChanges(live.files, next.files), ...(live.good === null || next.good === null ? [] : partChanges(live.good, next.good))];
+  const unique = [...new Set(all)];
+  return unique.length <= KEY_PARTS_NAMED ? unique : [...unique.slice(0, KEY_PARTS_NAMED), `and ${String(unique.length - KEY_PARTS_NAMED)} more`];
+}
+
+/**
+ * This function names each part of a context key that changes from `before` to `after` (AL-244). A part only in `after`
+ * is new, a part only in `before` is removed, and a part with another hash changes.
+ */
+export function partChanges(before: Readonly<Record<string, string>>, after: Readonly<Record<string, string>>): string[] {
+  const names: string[] = [];
+  for (const [name, hash] of Object.entries(after)) {
+    const old = before[name];
+    if (old === undefined) names.push(`the new ${name}`);
+    else if (old !== hash) names.push(name === "version" ? `the fold version (${old} to ${hash})` : `the ${name}`);
+  }
+  for (const name of Object.keys(before)) if (!(name in after)) names.push(`the removed ${name}`);
+  return names;
 }
 
 /**
  * This function runs one program of a stage to its end. The variables of `env` go over the environment of this process.
  * A failure throws with the end of the output.
  */
-export async function runStep(name: string, program: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string>> = {}): Promise<CommandResult> {
-  const result = await runCommand(program, { args: [...args], cwd, env: { ...env }, timeout: STEP_TIMEOUT_MS });
+export async function runStep(
+  name: string,
+  program: string,
+  args: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>> = {},
+  timeout: number = STEP_TIMEOUT_MS,
+): Promise<CommandResult> {
+  const result = await runCommand(program, { args: [...args], cwd, env: { ...env }, timeout });
   if (!result.success) {
     const tail = `${result.stderr}\n${result.stdout}`.trim().split("\n").slice(-12).join("\n");
     throw new Error(`The step "${name}" failed with the code ${result.exitCode}${result.timedOut === true ? " (time-out)" : ""}.\n${tail}`);

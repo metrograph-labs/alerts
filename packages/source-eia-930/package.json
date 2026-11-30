@@ -15,7 +15,7 @@
     "@mark1russell7/alerts": "workspace:*",
     "@mark1russell7/alerts-fetch": "workspace:*",
     "@mark1russell7/text": "^0.0.18",
-    "polite-crawler": "^0.7.12",
+    "polite-crawler": "^0.8.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

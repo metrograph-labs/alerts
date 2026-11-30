@@ -77,6 +77,9 @@ describe("the rule of the swap back", () => {
   it("does not swap back after a ready start, after the span, after a swap back, or with no record", () => {
     expect(swapBackStep(record(), { stops: 9, ready: true }, T0 + 60_000)).toEqual({ kind: "none" });
     expect(swapBackStep(record(), failed, T0 + SWAP_BACK_SPAN + 1)).toEqual({ kind: "none" });
+    // The span holds the first stop (AL-246): a third stop after the span swaps back, and a first stop after it does not.
+    expect(swapBackStep(record(), { ...failed, firstStop: T0 + 60_000 }, T0 + 3 * SWAP_BACK_SPAN)).toEqual({ kind: "back" });
+    expect(swapBackStep(record(), { ...failed, firstStop: T0 + SWAP_BACK_SPAN + 1 }, T0 + 3 * SWAP_BACK_SPAN)).toEqual({ kind: "none" });
     expect(swapBackStep(record({ back: AT }), failed, T0 + 60_000)).toEqual({ kind: "none" });
     expect(swapBackStep(undefined, failed, T0 + 60_000)).toEqual({ kind: "none" });
   });
@@ -171,6 +174,26 @@ describe("the watch of the swap back", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("does not swap back");
     expect((await readSwapFile())?.back).toBeUndefined();
+  });
+
+  // On 2026-11-29 a stop of the unit made a new supervisor, and its count in memory started again (AL-246).
+  it("keeps the count across a new supervisor, and counts each stop after a long span", async () => {
+    await writeRecord(record());
+    const first = watchOf();
+    stops(first, 1);
+    await first.settled();
+    now = T0 + SWAP_BACK_SPAN / 2;
+    const second = watchOf();
+    stops(second, SWAP_BACK_STOPS - 2);
+    await second.settled();
+    expect(await readLive(slots)).toMatchObject({ kind: "link", slot: "b" });
+    // The ready window grows at each failed start, thus the last stop comes after the span.
+    now = T0 + 2 * SWAP_BACK_SPAN;
+    const third = watchOf();
+    stops(third, 1);
+    await third.settled();
+    expect(await readLive(slots)).toMatchObject({ kind: "link", slot: "a" });
+    expect(lines.at(-1)).toContain(`stopped ${String(SWAP_BACK_STOPS)} times`);
   });
 
   it("starts the count again at a new swap record", async () => {

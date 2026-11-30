@@ -81,7 +81,7 @@
     "id": "api.alerts.in.ua",
     "name": "api.alerts.in.ua",
     "kind": "host",
-    "note": "The host of the feed of alerts-in-ua."
+    "note": "The host of the feed of alerts-in-ua and of the Markdown report of alerts-in-ua-sitrep."
   },
   {
     "id": "api.atlassian.com",
@@ -675,7 +675,7 @@
     "id": "data.gdeltproject.org",
     "name": "data.gdeltproject.org",
     "kind": "host",
-    "note": "The host of the feed of gdelt-events."
+    "note": "The host of the feed of gdelt-events and gdelt-events-curfew."
   },
   {
     "id": "data.humdata.org",
@@ -1233,7 +1233,7 @@
     "id": "nrc.uscg.mil",
     "name": "nrc.uscg.mil",
     "kind": "host",
-    "note": "The host of the feed of nrc-uscg-reports."
+    "note": "The host of the files of nrc-uscg-reports."
   },
   {
     "id": "nsm.no",
@@ -1384,12 +1384,6 @@
     "name": "portal.apic4e.faa.gov",
     "kind": "host",
     "note": "The host of the feed of faa-notam-api."
-  },
-  {
-    "id": "portwatch.imf.org",
-    "name": "portwatch.imf.org",
-    "kind": "host",
-    "note": "The host of the feed of imf-portwatch."
   },
   {
     "id": "poweroutage.us",
@@ -1797,7 +1791,7 @@
     "id": "rata.digitraffic.fi",
     "name": "rata.digitraffic.fi",
     "kind": "host",
-    "note": "The host of the rail API of digitraffic-rail and digitraffic-rail-messages."
+    "note": "The host of the rail API of digitraffic-rail, digitraffic-rail-messages and digitraffic-rail-causes."
   },
   {
     "id": "tie.digitraffic.fi",
@@ -2205,7 +2199,7 @@
     "id": "www.ecdc.europa.eu",
     "name": "www.ecdc.europa.eu",
     "kind": "host",
-    "note": "The host of the feed of ecdc-threats."
+    "note": "The host of the feeds of ecdc-threats and ecdc-risk-assessments-rss."
   },
   {
     "id": "www.ema.europa.eu",
@@ -2247,7 +2241,7 @@
     "id": "www.fda.gov",
     "name": "www.fda.gov",
     "kind": "host",
-    "note": "The host of the feed of fda-core-investigations."
+    "note": "The host of the feeds of fda-core-investigations and fda-outbreaks-rss."
   },
   {
     "id": "www.fdic.gov",
@@ -2319,7 +2313,7 @@
     "id": "www.gov.uk",
     "name": "www.gov.uk",
     "kind": "host",
-    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api and the search API of the AAIB and RAIB sources."
+    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance."
   },
   {
     "id": "www.hkcert.org",
@@ -2481,7 +2475,7 @@
     "id": "www.navcen.uscg.gov",
     "name": "www.navcen.uscg.gov",
     "kind": "host",
-    "note": "The host of the feed of uscg-navcen."
+    "note": "The host of the feed of uscg-navcen and of the page of uscg-port-status."
   },
   {
     "id": "www.ncigf.org",
@@ -2859,7 +2853,7 @@
     "id": "dec.alaska.gov",
     "name": "dec.alaska.gov",
     "kind": "host",
-    "note": "The host of the feed of alaska-dec-boil-water."
+    "note": "The host of the feed of alaska-dec-boil-water and the page of alaska-dec-spills."
   },
   {
     "id": "maps.gov.nl.ca",
@@ -2937,7 +2931,7 @@
     "id": "data.seattle.gov",
     "name": "data.seattle.gov",
     "kind": "host",
-    "note": "The host of the feed of seattle-spd-crime."
+    "note": "The host of the feeds of seattle-spd-crime and seattle-fire-911."
   },
   {
     "id": "navcen.uscg.gov",
@@ -2961,7 +2955,7 @@
     "id": "services1.arcgis.com",
     "name": "services1.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feed of njdep-hab-sampling."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of njdep-hab-sampling and idaho-power-psps-areas."
   },
   {
     "id": "asrv.avinor.no",
@@ -3045,7 +3039,7 @@
     "id": "services9.arcgis.com",
     "name": "services9.arcgis.com",
     "kind": "host",
-    "note": "A host of the feature layers of ArcGIS Online, the feed of losco-active-spills."
+    "note": "A host of the feature layers of ArcGIS Online. The host of the feeds of losco-active-spills and the three records of IMF PortWatch."
   },
   {
     "id": "gis.ecdc.europa.eu",
@@ -3135,13 +3129,13 @@
     "id": "alerts.ncdr.nat.gov.tw",
     "name": "alerts.ncdr.nat.gov.tw",
     "kind": "host",
-    "note": "The host of the CAP platform of the NCDR of Taiwan, the feed of dgpa-closures."
+    "note": "The host of the CAP platform of the NCDR of Taiwan, the feed of dgpa-closures and the KMZ file of dgpa-closures-kmz."
   },
   {
     "id": "wvde.state.wv.us",
     "name": "wvde.state.wv.us",
     "kind": "host",
-    "note": "The host of the site of the West Virginia Department of Education, the page of wvde-closings."
+    "note": "The host of the site of the West Virginia Department of Education, the page of wvde-closings. Round 69: each path redirects to wvde.us."
   },
   {
     "id": "neo-bolide.ndc.nasa.gov",
@@ -3195,7 +3189,7 @@
     "id": "www.faa.gov",
     "name": "www.faa.gov",
     "kind": "host",
-    "note": "The host of the main site of the FAA, the page of faa-flight-prohibitions."
+    "note": "The host of the main site of the FAA, the pages of faa-flight-prohibitions and faa-accident-statements."
   },
   {
     "id": "www.tsb-bst.gc.ca",
@@ -3267,7 +3261,7 @@
     "id": "webgate.ec.europa.eu",
     "name": "webgate.ec.europa.eu",
     "kind": "host",
-    "note": "The host of the ADIS reports of eu-adis-weekly."
+    "note": "The host of the ADIS reports of eu-adis-weekly and of the RASFF Window page of rasff-window."
   },
   {
     "id": "bea.aero",
@@ -3298,5 +3292,251 @@
     "name": "www.pge.com",
     "kind": "host",
     "note": "The host of the pages of pge-psps-events."
+  },
+  {
+    "id": "services2.arcgis.com",
+    "name": "services2.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of cpuc-psps-event-map, cdfa-quarantine-boundaries and cdfw-ospr-incident-tracking."
+  },
+  {
+    "id": "services3.arcgis.com",
+    "name": "services3.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feed of liberty-psps-zones."
+  },
+  {
+    "id": "services5.arcgis.com",
+    "name": "services5.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of nwe-psps-incidents and pa-slf-quarantine-counties."
+  },
+  {
+    "id": "services6.arcgis.com",
+    "name": "services6.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of sce-psps-powi-view and portland-general-psps-areas."
+  },
+  {
+    "id": "pancanal.com",
+    "name": "pancanal.com",
+    "kind": "host",
+    "note": "The host of the feed of panama-canal-advisories."
+  },
+  {
+    "id": "www.suezcanal.gov.eg",
+    "name": "www.suezcanal.gov.eg",
+    "kind": "host",
+    "note": "The host of the page of suez-canal-circulars."
+  },
+  {
+    "id": "www.mpa.gov.sg",
+    "name": "www.mpa.gov.sg",
+    "kind": "host",
+    "note": "The host of the feed of mpa-singapore-releases."
+  },
+  {
+    "id": "services7.arcgis.com",
+    "name": "services7.arcgis.com",
+    "kind": "host",
+    "note": "A host of ArcGIS Online of Esri. The host of the feed of aphis-ppq-federal-quarantine."
+  },
+  {
+    "id": "www.ippc.int",
+    "name": "www.ippc.int",
+    "kind": "host",
+    "note": "The host of the site of the IPPC, the page of ippc-pest-reports."
+  },
+  {
+    "id": "veoci.com",
+    "name": "veoci.com",
+    "kind": "host",
+    "note": "The host of Veoci, a hosted service for emergency management. The host of the dashboard of caloes-spill-releases."
+  },
+  {
+    "id": "apps.dnr.wi.gov",
+    "name": "apps.dnr.wi.gov",
+    "kind": "host",
+    "note": "The host of the applications of the Wisconsin DNR, the page of wi-dnr-open-spills."
+  },
+  {
+    "id": "northdakota.hazconnect.com",
+    "name": "northdakota.hazconnect.com",
+    "kind": "host",
+    "note": "The host of the HazConnect system of North Dakota, the list of nd-deq-incident-reports."
+  },
+  {
+    "id": "www1.aer.ca",
+    "name": "www1.aer.ca",
+    "kind": "host",
+    "note": "The host of the product catalogue of the AER, the list of aer-incidents."
+  },
+  {
+    "id": "nsia.no",
+    "name": "nsia.no",
+    "kind": "host",
+    "note": "The host of the site of the NSIA, the feeds of nsia-investigations-rss."
+  },
+  {
+    "id": "tools.cdc.gov",
+    "name": "tools.cdc.gov",
+    "kind": "host",
+    "note": "The host of the content API of the CDC Public Health Media Library, the feed of cdc-outbreaks-us-rss."
+  },
+  {
+    "id": "www2c.cdc.gov",
+    "name": "www2c.cdc.gov",
+    "kind": "host",
+    "note": "The host of the old outbreak feeds of the CDC, the feed of cdc-pathogen-outbreak-rss."
+  },
+  {
+    "id": "api.ukrainealarm.com",
+    "name": "api.ukrainealarm.com",
+    "kind": "host",
+    "note": "The host of the API of ukrainealarm-api. It returned 403 in round 65."
+  },
+  {
+    "id": "www.tzevaadom.co.il",
+    "name": "www.tzevaadom.co.il",
+    "kind": "host",
+    "note": "The host of the site and the terms of tzofar-api."
+  },
+  {
+    "id": "vmaapi.sr.se",
+    "name": "vmaapi.sr.se",
+    "kind": "host",
+    "note": "The host of the VMA API of Sveriges Radio, the feed of sr-vma-api."
+  },
+  {
+    "id": "api.krisinformation.se",
+    "name": "api.krisinformation.se",
+    "kind": "host",
+    "note": "The host of the API of Krisinformation.se, the feed of krisinformation-api."
+  },
+  {
+    "id": "www.safetydata.go.kr",
+    "name": "www.safetydata.go.kr",
+    "kind": "host",
+    "note": "The host of the disaster data platform of Korea, the API of kr-disaster-text-api."
+  },
+  {
+    "id": "polisen.se",
+    "name": "polisen.se",
+    "kind": "host",
+    "note": "The host of the event API of the Swedish police, the feed of polisen-events."
+  },
+  {
+    "id": "services.rnli.org",
+    "name": "services.rnli.org",
+    "kind": "host",
+    "note": "The host of the Web API of the RNLI, the feed of rnli-launches-api. It returned 404 to robots.txt in round 66."
+  },
+  {
+    "id": "www.politiet.no",
+    "name": "www.politiet.no",
+    "kind": "host",
+    "note": "The host of the Politiloggen page, the page of politiloggen."
+  },
+  {
+    "id": "emergency.vic.gov.au",
+    "name": "emergency.vic.gov.au",
+    "kind": "host",
+    "note": "The host of the VicEmergency site and of the GeoJSON of vicemergency-events."
+  },
+  {
+    "id": "data.eso.sa.gov.au",
+    "name": "data.eso.sa.gov.au",
+    "kind": "host",
+    "note": "The host of the incident files of the emergency services of South Australia, the feed of sa-cfs-incidents."
+  },
+  {
+    "id": "www.news.uscg.mil",
+    "name": "www.news.uscg.mil",
+    "kind": "host",
+    "note": "The host of the news releases of the US Coast Guard, the pages of uscg-news-releases."
+  },
+  {
+    "id": "opendata.rijdendetreinen.nl",
+    "name": "opendata.rijdendetreinen.nl",
+    "kind": "host",
+    "note": "The host of the open data files of Rijden de Treinen, the files of rijdendetreinen-disruptions."
+  },
+  {
+    "id": "www.rijdendetreinen.nl",
+    "name": "www.rijdendetreinen.nl",
+    "kind": "host",
+    "note": "The host of the disruption page of Rijden de Treinen, the page of rijdendetreinen-live."
+  },
+  {
+    "id": "api.odpt.org",
+    "name": "api.odpt.org",
+    "kind": "host",
+    "note": "The host of the API of the Public Transportation Open Data Center of Japan, the API of odpt-train-information."
+  },
+  {
+    "id": "www.usembassy.gov",
+    "name": "www.usembassy.gov",
+    "kind": "host",
+    "note": "The host of the list of the sites of the US embassies, the pages of us-embassy-alerts. Each embassy has a host under usembassy.gov."
+  },
+  {
+    "id": "www.smartraveller.gov.au",
+    "name": "www.smartraveller.gov.au",
+    "kind": "host",
+    "note": "The host of Smartraveller, the export of smartraveller-destinations."
+  },
+  {
+    "id": "wveis.k12.wv.us",
+    "name": "wveis.k12.wv.us",
+    "kind": "host",
+    "note": "The host of the school closings of West Virginia after two redirects, the feed of wvde-closings."
+  },
+  {
+    "id": "data.taipei",
+    "name": "data.taipei",
+    "kind": "host",
+    "note": "The host of the open data platform of Taipei, the file of taipei-closure-history."
+  },
+  {
+    "id": "new.eastsussex.gov.uk",
+    "name": "new.eastsussex.gov.uk",
+    "kind": "host",
+    "note": "The host of the API of east-sussex-school-closures."
+  },
+  {
+    "id": "www.bradford.gov.uk",
+    "name": "www.bradford.gov.uk",
+    "kind": "host",
+    "note": "The host of the site of Bradford Council, the page of bradford-school-closures."
+  },
+  {
+    "id": "www.ais.fi",
+    "name": "www.ais.fi",
+    "kind": "host",
+    "note": "The host of the AIS site of Fintraffic ANS, the bulletins of ais-fi-bulletins."
+  },
+  {
+    "id": "pibs.nats.co.uk",
+    "name": "pibs.nats.co.uk",
+    "kind": "host",
+    "note": "The host of the contingency bulletins of NATS, the file of nats-pib-xml."
+  },
+  {
+    "id": "servais.enaire.es",
+    "name": "servais.enaire.es",
+    "kind": "host",
+    "note": "The host of the ArcGIS REST services of ENAIRE, the service of enaire-notam-geospatial."
+  },
+  {
+    "id": "notams.aim.faa.gov",
+    "name": "notams.aim.faa.gov",
+    "kind": "host",
+    "note": "The host of the NOTAM Search of the FAA, the app of faa-notam-search."
+  },
+  {
+    "id": "dip.amesaero.nasa.gov",
+    "name": "dip.amesaero.nasa.gov",
+    "kind": "host",
+    "note": "The host of the Digital Information Platform of NASA, the catalog of nasa-dip-notam."
   }
 ]

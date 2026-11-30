@@ -18,8 +18,13 @@ import {
   deployMarkEnd,
   deployMarkText,
   foldHeapLimit,
+  FOLD_HEAP_FLOOR,
+  hostReserveOf,
+  foldHeapOf,
   FOLD_HEAP_RESERVE,
   keyChange,
+  KEY_PARTS_NAMED,
+  partChanges,
   keyStep,
   startKeysOf,
   foldStep,
@@ -486,12 +491,12 @@ describe("the fold version of a slot (AL-153)", () => {
 });
 
 describe("the heap limit of the fold (AL-175)", () => {
-  const MEMINFO = ["MemTotal:         987720 kB", "MemFree:           80000 kB", "MemAvailable:     616448 kB", "SwapTotal:       2097148 kB", "SwapFree:        1837804 kB", ""].join("\n");
+  const MEMINFO = ["MemTotal:        1048576 kB", "MemFree:           80000 kB", "MemAvailable:     616448 kB", "SwapTotal:       2097148 kB", "SwapFree:        1837804 kB", ""].join("\n");
 
   it("reads the available memory and the free swap of /proc/meminfo in MiB", () => {
-    expect(memInfoOf(MEMINFO)).toEqual({ available: 602, swap: 1794 });
+    expect(memInfoOf(MEMINFO)).toEqual({ available: 602, swap: 1794, total: 1024 });
     expect(memInfoOf("MemAvailable:     616448 kB\n")).toEqual({ available: 602, swap: 0 });
-    expect(memInfoOf("MemTotal:         987720 kB\n")).toBeUndefined();
+    expect(memInfoOf("MemTotal:        1048576 kB\n")).toBeUndefined();
   });
 
   it("gives the free memory and swap less the reserve, when that is above the default limit", () => {
@@ -499,10 +504,43 @@ describe("the heap limit of the fold (AL-175)", () => {
     expect(foldHeapLimit(memory, 530)).toBe(602 + 1794 - FOLD_HEAP_RESERVE);
   });
 
+  it("uses at most as much swap as the memory of the host (AL-245)", () => {
+    // The host of 2026-11-29: all the swap gave a heap of more than 2200 MiB, and the fold did not end in 20 min.
+    expect(foldHeapLimit({ available: 602, swap: 1794, total: 1024 }, 530)).toBe(602 + 1024 - FOLD_HEAP_RESERVE);
+    expect(foldHeapLimit({ available: 602, swap: 300, total: 1024 }, 530)).toBe(602 + 300 - FOLD_HEAP_RESERVE);
+  });
+
+  it("reads the heap of the variable of the deploy, and refuses a bad value (AL-245)", () => {
+    expect(foldHeapOf(undefined)).toBeUndefined();
+    expect(foldHeapOf(" ")).toBeUndefined();
+    expect(foldHeapOf("1536")).toBe(1536);
+    expect(() => foldHeapOf("1.5g")).toThrow("ALERTS_FOLD_HEAP");
+    expect(() => foldHeapOf("10")).toThrow("64 or more");
+  });
+
   it("keeps the default limit of node when the host gives no more", () => {
     expect(foldHeapLimit({ available: 3000, swap: 0 }, 4144)).toBeUndefined();
     expect(foldHeapLimit({ available: 530 + FOLD_HEAP_RESERVE, swap: 0 }, 530)).toBeUndefined();
     expect(foldHeapLimit({ available: 531 + FOLD_HEAP_RESERVE, swap: 0 }, 530)).toBe(531);
+  });
+
+  it("leaves the reserve of the host, also below the default limit of node (AL-255)", () => {
+    // The shared computer of 2026-11-30: 4 GB free, a reserve of 2 GB and a default limit of 4144 MiB.
+    expect(foldHeapLimit({ available: 4096, swap: 0 }, 4144, 2048)).toBe(2048);
+    expect(foldHeapLimit({ available: 8192, swap: 0 }, 4144, 2048)).toBe(6144);
+    // A heap below the floor makes the collector work with no end, thus the floor goes first.
+    expect(foldHeapLimit({ available: 2200, swap: 0 }, 4144, 2048)).toBe(FOLD_HEAP_FLOOR);
+    // A reserve of 0 is a reserve too.
+    expect(foldHeapLimit({ available: 3000, swap: 0 }, 4144, 0)).toBe(3000);
+  });
+
+  it("reads the reserve of the host, and refuses a bad value (AL-255)", () => {
+    expect(hostReserveOf(undefined)).toBeUndefined();
+    expect(hostReserveOf("")).toBeUndefined();
+    expect(hostReserveOf("2048")).toBe(2048);
+    expect(hostReserveOf("0")).toBe(0);
+    expect(() => hostReserveOf("2g")).toThrow("ALERTS_HOST_RESERVE");
+    expect(() => hostReserveOf("-1")).toThrow("0 or more");
   });
 
   it("puts the limit before the entry of the fold step", () => {
@@ -576,6 +614,40 @@ describe("the key step of a stage (AL-169)", () => {
     expect(keyChange(keys, { files: "3:c", good: "3:d" })[0]).toContain("the private files and the last good set");
     expect(keyChange(keys, { files: "3:c", good: "3:d" })[1]).toContain("deploy.ts fold");
     expect(keyChange({ files: "3:a", good: null }, { files: "3:a", good: null })).toEqual([]);
+  });
+
+  it("reads the parts of each key, and keeps the keys of the code before AL-244 with no parts", () => {
+    expect(startKeysOf('{"files":"3:a","good":null,"parts":{"files":{"source a":"1"},"good":null}}')).toEqual({
+      files: "3:a",
+      good: null,
+      parts: { files: { "source a": "1" }, good: null },
+    });
+    expect(startKeysOf('{"files":"3:a","good":null,"parts":{"files":{"source a":1},"good":null}}')).toEqual({ files: "3:a", good: null });
+    expect(startKeysOf('{"files":"3:a","good":null,"parts":"x"}')).toEqual({ files: "3:a", good: null });
+  });
+
+  it("names each part that changes the key: a new, a removed and a changed source, an expectation and the fold version (AL-244)", () => {
+    const before = { version: "7", "source a": "1", "source b": "2", "expectation e": "3" };
+    const after = { version: "8", "source a": "1", "source b": "4", "source c": "5" };
+    expect(partChanges(before, after)).toEqual(["the fold version (7 to 8)", "the source b", "the new source c", "the removed expectation e"]);
+    expect(partChanges(before, before)).toEqual([]);
+    const live = { files: "3:a", good: "3:b", parts: { files: before, good: before } };
+    const next = { files: "3:c", good: "3:d", parts: { files: after, good: after } };
+    const lines = keyChange(live, next);
+    expect(lines[0]).toContain("the private files and the last good set");
+    // The two sets have the same changes. The line names each change one time.
+    expect(lines[1]).toBe("The parts that change: the fold version (7 to 8), the source b, the new source c, the removed expectation e.");
+    expect(lines[2]).toContain("deploy.ts fold");
+    // The live code before AL-244 gives no parts. Then the line of the parts is not there.
+    expect(keyChange({ files: "3:a", good: "3:b" }, next)).toHaveLength(2);
+  });
+
+  it("names at most KEY_PARTS_NAMED parts, and counts the others", () => {
+    const after = Object.fromEntries(Array.from({ length: KEY_PARTS_NAMED + 3 }, (_, index) => [`source s${String(index)}`, "1"]));
+    const [, named] = keyChange({ files: "3:a", good: null, parts: { files: {}, good: null } }, { files: "3:c", good: null, parts: { files: after, good: null } });
+    expect(named).toContain("the new source s0,");
+    expect(named).toContain(`, and 3 more.`);
+    expect(named).not.toContain(`source s${String(KEY_PARTS_NAMED)}`);
   });
 
   it("tells when a slot gave no keys", () => {

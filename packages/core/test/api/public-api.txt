@@ -42,6 +42,13 @@ CERTAINTY_ORDER: build/index.d.ts#CERTAINTY_ORDER
 CHAIN_MACHINE: build/index.d.ts#CHAIN_MACHINE
 CHANNEL_KIND: build/index.d.ts#CHANNEL_KIND
 CHANNEL_SUBJECT: build/index.d.ts#CHANNEL_SUBJECT
+CHECK_IN_EVENTS: build/index.d.ts#CHECK_IN_EVENTS
+CHECK_IN_ID: build/index.d.ts#CHECK_IN_ID
+CHECK_IN_LEAST: build/index.d.ts#CHECK_IN_LEAST
+CHECK_IN_MACHINE: build/index.d.ts#CHECK_IN_MACHINE
+CHECK_IN_MOST: build/index.d.ts#CHECK_IN_MOST
+CHECK_IN_SYSTEM: build/index.d.ts#CHECK_IN_SYSTEM
+CHECK_IN_WORDS: build/index.d.ts#CHECK_IN_WORDS
 CLOCK_KIND: build/index.d.ts#CLOCK_KIND
 CLOCK_STEP_ABOVE: build/index.d.ts#CLOCK_STEP_ABOVE
 CLOCK_STEP_WINDOW: build/index.d.ts#CLOCK_STEP_WINDOW
@@ -88,6 +95,21 @@ ChannelRule: build/index.d.ts#ChannelRule
 ChannelRun: build/index.d.ts#ChannelRun
 ChannelRunStep: build/index.d.ts#ChannelRunStep
 ChannelSnapshot: build/index.d.ts#ChannelSnapshot
+CheckInAnchorInput: build/index.d.ts#CheckInAnchorInput
+CheckInConfig: build/index.d.ts#CheckInConfig
+CheckInConsent: build/index.d.ts#CheckInConsent
+CheckInContactConfig: build/index.d.ts#CheckInContactConfig
+CheckInContactKind: build/index.d.ts#CheckInContactKind
+CheckInContactSend: build/index.d.ts#CheckInContactSend
+CheckInContext: build/index.d.ts#CheckInContext
+CheckInCycle: build/index.d.ts#CheckInCycle
+CheckInDuress: build/index.d.ts#CheckInDuress
+CheckInInput: build/index.d.ts#CheckInInput
+CheckInLadder: build/index.d.ts#CheckInLadder
+CheckInPlan: build/index.d.ts#CheckInPlan
+CheckInRecord: build/index.d.ts#CheckInRecord
+CheckInSchedule: build/index.d.ts#CheckInSchedule
+CheckInState: build/index.d.ts#CheckInState
 CheckOutcome: build/index.d.ts#CheckOutcome
 CitedNeed: build/index.d.ts#CitedNeed
 ClockStep: build/index.d.ts#ClockStep
@@ -124,6 +146,8 @@ DARK_WINDOW: build/index.d.ts#DARK_WINDOW
 DEFAULT_ASSESS_POLICY: build/index.d.ts#DEFAULT_ASSESS_POLICY
 DEFAULT_BASELINE: build/index.d.ts#DEFAULT_BASELINE
 DEFAULT_CHANNEL_DOWN: build/index.d.ts#DEFAULT_CHANNEL_DOWN
+DEFAULT_CHECK_IN_LADDER: build/index.d.ts#DEFAULT_CHECK_IN_LADDER
+DEFAULT_CHECK_IN_SCHEDULE: build/index.d.ts#DEFAULT_CHECK_IN_SCHEDULE
 DEFAULT_COVERAGE_POLICY: build/index.d.ts#DEFAULT_COVERAGE_POLICY
 DEFAULT_ENTRY_MAX: build/index.d.ts#DEFAULT_ENTRY_MAX
 DEFAULT_FAIL_AFTER: build/index.d.ts#DEFAULT_FAIL_AFTER
@@ -166,6 +190,7 @@ DigestPlan: build/index.d.ts#DigestPlan
 DigestSend: build/index.d.ts#DigestSend
 DimensionCount: build/index.d.ts#DimensionCount
 DimensionId: build/index.d.ts#DimensionId
+DownSpan: build/index.d.ts#DownSpan
 DriftCheck: build/index.d.ts#DriftCheck
 DriftCommandConfig: build/index.d.ts#DriftCommandConfig
 DriftCommandKind: build/index.d.ts#DriftCommandKind
@@ -474,6 +499,7 @@ ReportId: build/index.d.ts#ReportId
 ReportIdInput: build/index.d.ts#ReportIdInput
 ResolvedOptIn: build/index.d.ts#ResolvedOptIn
 ResponseType: build/index.d.ts#ResponseType
+RiskSpan: build/index.d.ts#RiskSpan
 Route: build/index.d.ts#Route
 RouteInput: build/index.d.ts#RouteInput
 RouteLoad: build/index.d.ts#RouteLoad
@@ -617,6 +643,7 @@ addressSchema: build/index.d.ts#addressSchema
 addressValueSchema: build/index.d.ts#addressValueSchema
 admits: build/index.d.ts#admits
 advanceHealth: build/index.d.ts#advanceHealth
+agreedAt: build/index.d.ts#agreedAt
 alertAreaSchema: build/index.d.ts#alertAreaSchema
 alertConfigSchema: build/index.d.ts#alertConfigSchema
 allRetirements: build/index.d.ts#allRetirements
@@ -676,6 +703,17 @@ channelIdSchema: build/index.d.ts#channelIdSchema
 channelQuotaSchema: build/index.d.ts#channelQuotaSchema
 channelRunSchema: build/index.d.ts#channelRunSchema
 channelRuns: build/index.d.ts#channelRuns
+checkInAnchor: build/index.d.ts#checkInAnchor
+checkInConfigSchema: build/index.d.ts#checkInConfigSchema
+checkInConsentSchema: build/index.d.ts#checkInConsentSchema
+checkInContactConfigSchema: build/index.d.ts#checkInContactConfigSchema
+checkInDrillGaps: build/index.d.ts#checkInDrillGaps
+checkInDuressSchema: build/index.d.ts#checkInDuressSchema
+checkInInterval: build/index.d.ts#checkInInterval
+checkInLadderSchema: build/index.d.ts#checkInLadderSchema
+checkInPlan: build/index.d.ts#checkInPlan
+checkInProblems: build/index.d.ts#checkInProblems
+checkInScheduleSchema: build/index.d.ts#checkInScheduleSchema
 checkWith: build/index.d.ts#checkWith
 classOf: build/index.d.ts#classOf
 compareMapIncidents: build/index.d.ts#compareMapIncidents
@@ -684,8 +722,11 @@ composeInterests: build/index.d.ts#composeInterests
 configHash: build/index.d.ts#configHash
 configPartSchema: build/index.d.ts#configPartSchema
 configuredExpectations: build/index.d.ts#configuredExpectations
+consentProblems: build/index.d.ts#consentProblems
 contactChannels: build/index.d.ts#contactChannels
 contactConfigSchema: build/index.d.ts#contactConfigSchema
+contactMessage: build/index.d.ts#contactMessage
+contactPerson: build/index.d.ts#contactPerson
 contextSource: build/index.d.ts#contextSource
 copyBillingConfigSchema: build/index.d.ts#copyBillingConfigSchema
 copyDarkAt: build/index.d.ts#copyDarkAt
@@ -865,6 +906,7 @@ liveCanaryLimit: build/index.d.ts#liveCanaryLimit
 loadConfig: build/index.d.ts#loadConfig
 localPlaces: build/index.d.ts#localPlaces
 locateOutcomeSchema: build/index.d.ts#locateOutcomeSchema
+longestPrefixOf: build/index.d.ts#longestPrefixOf
 lowerLevel: build/index.d.ts#lowerLevel
 mapPayload: build/index.d.ts#mapPayload
 mapProblemSchema: build/index.d.ts#mapProblemSchema
@@ -981,6 +1023,8 @@ relevance: build/index.d.ts#relevance
 relevancePathSchema: build/index.d.ts#relevancePathSchema
 relevancePolicySchema: build/index.d.ts#relevancePolicySchema
 relevanceSchema: build/index.d.ts#relevanceSchema
+reminderMessage: build/index.d.ts#reminderMessage
+reminderPolicy: build/index.d.ts#reminderPolicy
 reportId: build/index.d.ts#reportId
 reportIdSchema: build/index.d.ts#reportIdSchema
 reportPasses: build/index.d.ts#reportPasses
@@ -994,6 +1038,7 @@ retirements: build/index.d.ts#retirements
 route: build/index.d.ts#route
 ruleSteps: build/index.d.ts#ruleSteps
 runOpens: build/index.d.ts#runOpens
+scheduleProblems: build/index.d.ts#scheduleProblems
 schemaOf: build/index.d.ts#schemaOf
 scopeOf: build/index.d.ts#scopeOf
 scoreFactorSchema: build/index.d.ts#scoreFactorSchema
@@ -1151,6 +1196,7 @@ export interface AlertConfig {
   readonly assess?: AssessPolicy;
   readonly drills?: readonly DrillConfig[];
   readonly optIn?: readonly OptInConfig[];
+  readonly checkIns?: readonly CheckInConfig[];
   readonly channelDown?: ChannelDownConfig;
   readonly sourceClear?: SourceClearConfig;
   readonly sendLimit?: SendLimitConfig;
@@ -1367,6 +1413,35 @@ export declare const CHANNEL_KIND = "system.channel";
 
 ### build/index.d.ts#CHANNEL_SUBJECT
 export declare const CHANNEL_SUBJECT = "alerts.channel";
+
+### build/index.d.ts#CHECK_IN_EVENTS
+export declare const CHECK_IN_EVENTS: {
+  readonly due: "timer.due";
+  readonly last: "timer.last";
+  readonly tell: "timer.tell";
+  readonly reached: "app.reached";
+  readonly down: "app.down";
+  readonly up: "app.up";
+  readonly checkIn: "app.checkin";
+};
+
+### build/index.d.ts#CHECK_IN_ID
+export declare const CHECK_IN_ID: RegExp;
+
+### build/index.d.ts#CHECK_IN_LEAST
+export declare const CHECK_IN_LEAST: Duration;
+
+### build/index.d.ts#CHECK_IN_MACHINE
+export declare const CHECK_IN_MACHINE: Machine;
+
+### build/index.d.ts#CHECK_IN_MOST
+export declare const CHECK_IN_MOST: Duration;
+
+### build/index.d.ts#CHECK_IN_SYSTEM
+export declare const CHECK_IN_SYSTEM = "alerts.checkin";
+
+### build/index.d.ts#CHECK_IN_WORDS
+export declare const CHECK_IN_WORDS: readonly string[];
 
 ### build/index.d.ts#CLOCK_KIND
 export declare const CLOCK_KIND = "system.clock";
@@ -1637,6 +1712,143 @@ export interface ChannelSnapshot {
   readonly good?: Instant;
 }
 
+### build/index.d.ts#CheckInAnchorInput
+export interface CheckInAnchorInput {
+  readonly checkIn: string;
+  readonly at: Instant;
+  readonly kind: "cycle" | "duress";
+}
+
+### build/index.d.ts#CheckInConfig
+export interface CheckInConfig {
+  readonly id: string;
+  readonly person: PersonId;
+  readonly name: string;
+  readonly zone: string;
+  readonly live?: boolean;
+  readonly drill?: boolean;
+  readonly schedule?: CheckInSchedule;
+  readonly ladder?: Partial<CheckInLadder>;
+  readonly code?: SecretRef;
+  readonly contacts: readonly CheckInContactConfig[];
+  readonly duress?: CheckInDuress;
+}
+
+### build/index.d.ts#CheckInConsent
+export interface CheckInConsent {
+  readonly at: string;
+  readonly way: OptInWay;
+  readonly words: string;
+}
+
+### build/index.d.ts#CheckInContactConfig
+export interface CheckInContactConfig {
+  readonly id: string;
+  readonly channel: ChannelId;
+  readonly address: Readonly<Record<string, AddressValue>>;
+  readonly agreed?: CheckInConsent;
+}
+
+### build/index.d.ts#CheckInContactKind
+export type CheckInContactKind = "missed" | "duress" | "clear";
+
+### build/index.d.ts#CheckInContactSend
+export interface CheckInContactSend {
+  readonly contact: string;
+  readonly channel: ChannelId;
+  readonly kind: CheckInContactKind;
+  readonly key: string;
+  readonly incident: ReportId;
+  readonly level: Level;
+  readonly person: PersonId;
+  readonly step: number;
+  readonly wait: Duration;
+  readonly last: Instant;
+  readonly at: Instant;
+}
+
+### build/index.d.ts#CheckInContext
+export interface CheckInContext {
+  readonly channels: readonly ChannelDescriptor[];
+  readonly policies: readonly EscalationPolicy[] | undefined;
+  readonly personChannels: ReadonlySet<string>;
+}
+
+### build/index.d.ts#CheckInCycle
+export interface CheckInCycle {
+  readonly start: Instant;
+  readonly anchor: ReportId;
+  readonly episode: number;
+  readonly level: Level;
+  readonly risk: Level | "calm";
+  readonly interval: Duration;
+  readonly due?: Instant;
+  readonly cause: "schedule" | "quiet" | "down";
+}
+
+### build/index.d.ts#CheckInDuress
+export interface CheckInDuress {
+  readonly code: SecretRef;
+  readonly contacts?: readonly string[];
+}
+
+### build/index.d.ts#CheckInInput
+export interface CheckInInput {
+  readonly config: CheckInConfig;
+  readonly policies: readonly EscalationPolicy[];
+  readonly since: Instant;
+  readonly checkIns: readonly CheckInRecord[];
+  readonly risk?: readonly RiskSpan[];
+  readonly down?: readonly DownSpan[];
+  readonly deliveries: readonly Delivery[];
+  readonly cancelled?: ReadonlySet<string>;
+  readonly quiet?: QuietWindow;
+  readonly rank?: number;
+  readonly rankDelay?: Duration;
+  readonly floors?: ReadonlyMap<ChannelId, Duration>;
+  readonly now: Instant;
+}
+
+### build/index.d.ts#CheckInLadder
+export interface CheckInLadder {
+  readonly grace: Duration;
+  readonly resume: Duration;
+}
+
+### build/index.d.ts#CheckInPlan
+export interface CheckInPlan {
+  readonly state: CheckInState;
+  readonly held?: "down" | "no-reminder";
+  readonly cycle: CheckInCycle;
+  readonly reminders: readonly EscalationSend[];
+  readonly tellAt?: Instant;
+  readonly contacts: readonly CheckInContactSend[];
+  readonly refused: readonly string[];
+  readonly cancels: readonly Delivery[];
+  readonly wakeAt?: Instant;
+  readonly dry: boolean;
+  readonly transitions: readonly Transition[];
+}
+
+### build/index.d.ts#CheckInRecord
+export interface CheckInRecord {
+  readonly checkIn: string;
+  readonly at: Instant;
+  readonly via: ChannelId | "ui";
+  readonly duress?: true;
+}
+
+### build/index.d.ts#CheckInSchedule
+export interface CheckInSchedule {
+  readonly calm: Duration;
+  readonly notice?: Duration;
+  readonly urgent?: Duration;
+  readonly "life-safety"?: Duration;
+}
+
+### build/index.d.ts#CheckInState
+export type CheckInState = "waiting" | "reminding" | "grace" | "held" | "told" | "closed";
+
 ### build/index.d.ts#CheckOutcome
 export type CheckOutcome = "met" | "missed" | "open" | "measured" | "waiting";
 
@@ -1868,6 +2080,12 @@ export declare const DEFAULT_BASELINE: BaselinePolicy;
 
 ### build/index.d.ts#DEFAULT_CHANNEL_DOWN
 export declare const DEFAULT_CHANNEL_DOWN: ChannelDownPolicy;
+
+### build/index.d.ts#DEFAULT_CHECK_IN_LADDER
+export declare const DEFAULT_CHECK_IN_LADDER: CheckInLadder;
+
+### build/index.d.ts#DEFAULT_CHECK_IN_SCHEDULE
+export declare const DEFAULT_CHECK_IN_SCHEDULE: CheckInSchedule;
 
 ### build/index.d.ts#DEFAULT_COVERAGE_POLICY
 export declare const DEFAULT_COVERAGE_POLICY: CoveragePolicy;
@@ -2209,6 +2427,12 @@ export interface DimensionCount {
 
 ### build/index.d.ts#DimensionId
 export type DimensionId = (typeof DIMENSIONS)[number]["id"];
+
+### build/index.d.ts#DownSpan
+export interface DownSpan {
+  readonly from: Instant;
+  readonly to?: Instant;
+}
 
 ### build/index.d.ts#DriftCheck
 export interface DriftCheck {
@@ -3208,6 +3432,7 @@ export interface LoadedConfig {
   readonly recipients: readonly Recipient[];
   readonly problems: readonly string[];
   readonly optIn: readonly OptInRecord[];
+  readonly checkIns?: ReadonlyMap<string, ReadonlyMap<string, Address>>;
 }
 
 ### build/index.d.ts#LocateOutcome
@@ -3815,6 +4040,7 @@ export interface ParsedConfig {
   readonly config: AlertConfig;
   readonly recipients: readonly Recipient[];
   readonly optIn: readonly OptInRecord[];
+  readonly checkIns?: ReadonlyMap<string, ReadonlyMap<string, Address>>;
 }
 
 ### build/index.d.ts#PartText
@@ -4195,6 +4421,13 @@ export interface ResolvedOptIn {
 
 ### build/index.d.ts#ResponseType
 export type ResponseType = "shelter" | "evacuate" | "prepare" | "execute" | "avoid" | "monitor" | "assess" | "allclear" | "none";
+
+### build/index.d.ts#RiskSpan
+export interface RiskSpan {
+  readonly level: Level;
+  readonly from: Instant;
+  readonly to?: Instant;
+}
 
 ### build/index.d.ts#Route
 export interface Route {
@@ -5058,6 +5291,9 @@ export declare function admits(policy: AssessPolicy, incident: Pick<Incident, "s
 ### build/index.d.ts#advanceHealth
 export declare function advanceHealth(track: HealthTrack, now: Instant, descriptor: HealthSource, options?: HealthOptions): HealthStep;
 
+### build/index.d.ts#agreedAt
+export declare function agreedAt(contact: Pick<CheckInContactConfig, "agreed">, at: Instant): boolean;
+
 ### build/index.d.ts#alertAreaSchema
 export declare const alertAreaSchema: z.ZodType<AlertArea, AlertArea>;
 
@@ -5235,6 +5471,39 @@ export declare const channelRunSchema: z.ZodType<ChannelRun, ChannelRun>;
 ### build/index.d.ts#channelRuns
 export declare function channelRuns(runs: readonly ChannelRun[], step: ChannelRunStep): ChannelRun[];
 
+### build/index.d.ts#checkInAnchor
+export declare function checkInAnchor(input: CheckInAnchorInput): ReportId;
+
+### build/index.d.ts#checkInConfigSchema
+export declare const checkInConfigSchema: z.ZodType<CheckInConfig, CheckInConfig>;
+
+### build/index.d.ts#checkInConsentSchema
+export declare const checkInConsentSchema: z.ZodType<CheckInConsent, CheckInConsent>;
+
+### build/index.d.ts#checkInContactConfigSchema
+export declare const checkInContactConfigSchema: z.ZodType<CheckInContactConfig, CheckInContactConfig>;
+
+### build/index.d.ts#checkInDrillGaps
+export declare function checkInDrillGaps(config: CheckInConfig, policies: readonly EscalationPolicy[], drills: readonly DrillConfig[]): ChannelId[];
+
+### build/index.d.ts#checkInDuressSchema
+export declare const checkInDuressSchema: z.ZodType<CheckInDuress, CheckInDuress>;
+
+### build/index.d.ts#checkInInterval
+export declare function checkInInterval(schedule: CheckInSchedule, risk: Level | "calm"): Duration;
+
+### build/index.d.ts#checkInLadderSchema
+export declare const checkInLadderSchema: z.ZodType<Partial<CheckInLadder>, Partial<CheckInLadder>>;
+
+### build/index.d.ts#checkInPlan
+export declare function checkInPlan(input: CheckInInput): CheckInPlan;
+
+### build/index.d.ts#checkInProblems
+export declare function checkInProblems(config: CheckInConfig, context: CheckInContext): string[];
+
+### build/index.d.ts#checkInScheduleSchema
+export declare const checkInScheduleSchema: z.ZodType<CheckInSchedule, CheckInSchedule>;
+
 ### build/index.d.ts#checkWith
 export declare function checkWith<T>(schema: z.ZodType<T, T>, value: unknown): Result<T, readonly string[]>;
 
@@ -5259,11 +5528,20 @@ export declare const configPartSchema: z.ZodType<ConfigPart, ConfigPart>;
 ### build/index.d.ts#configuredExpectations
 export declare function configuredExpectations(expectations: readonly Expectation[], settings?: readonly ExpectationConfig[]): Expectation[];
 
+### build/index.d.ts#consentProblems
+export declare function consentProblems(agreed: CheckInConsent): string[];
+
 ### build/index.d.ts#contactChannels
 export declare function contactChannels(config: Pick<AlertConfig, "contacts">, person: PersonId, channels: readonly ChannelDescriptor[], lookup?: ContactLookup): readonly ChannelDescriptor[];
 
 ### build/index.d.ts#contactConfigSchema
 export declare const contactConfigSchema: z.ZodType<ContactConfig, ContactConfig>;
+
+### build/index.d.ts#contactMessage
+export declare function contactMessage(config: CheckInConfig, send: CheckInContactSend): Message;
+
+### build/index.d.ts#contactPerson
+export declare function contactPerson(checkIn: string, contact: string): PersonId;
 
 ### build/index.d.ts#contextSource
 export declare function contextSource(source: SourceDescriptor): boolean;
@@ -5810,6 +6088,12 @@ export declare function localPlaces(config: AlertConfig): WatchedPlace[];
 ### build/index.d.ts#locateOutcomeSchema
 export declare const locateOutcomeSchema: z.ZodType<LocateOutcome, LocateOutcome>;
 
+### build/index.d.ts#longestPrefixOf
+export declare function longestPrefixOf<P, T>(kinds: Readonly<Record<string, P>>, kind: string, pick: (prior: P) => T | undefined): {
+  readonly value: T;
+  readonly key: string;
+} | undefined;
+
 ### build/index.d.ts#lowerLevel
 export declare function lowerLevel(a: AssessedLevel, b: AssessedLevel): AssessedLevel;
 
@@ -6161,6 +6445,12 @@ export declare const relevancePolicySchema: z.ZodType<RelevancePolicy, Relevance
 ### build/index.d.ts#relevanceSchema
 export declare const relevanceSchema: z.ZodType<Relevance, Relevance>;
 
+### build/index.d.ts#reminderMessage
+export declare function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "cycle" | "tellAt">, send: EscalationSend): Message;
+
+### build/index.d.ts#reminderPolicy
+export declare function reminderPolicy(policies: readonly EscalationPolicy[], config: Pick<CheckInConfig, "id">, level: Level): EscalationPolicy | undefined;
+
 ### build/index.d.ts#reportId
 export declare function reportId(input: ReportIdInput): ReportId;
 
@@ -6199,6 +6489,9 @@ export declare function ruleSteps(policy: EscalationPolicy, rules: readonly Chan
 
 ### build/index.d.ts#runOpens
 export declare function runOpens(run: ChannelRun, policy: ChannelDownPolicy): boolean;
+
+### build/index.d.ts#scheduleProblems
+export declare function scheduleProblems(schedule: CheckInSchedule): string[];
 
 ### build/index.d.ts#schemaOf
 export declare function schemaOf<T>(): <S extends z.ZodType<T, T>>(schema: S & Exact<S, T>) => z.ZodType<T, T>;

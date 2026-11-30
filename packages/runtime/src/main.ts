@@ -54,10 +54,11 @@ import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
 import type { ServiceBuilder } from "@mark1russell7/service";
 import { nodeHostPorts } from "@mark1russell7/service/host";
-import { checkIntegrityInBackground } from "@mark1russell7/sqlite";
+import { checkIntegrityInBackground, type FoldSnapshot } from "@mark1russell7/sqlite";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { SqliteHostStateStore } from "polite-crawler";
+import { STATIC_MAX_BYTES, STATIC_TIMEOUT_MS } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { fetchTransport, quotaGate } from "polite-crawler/api";
 import { writeFileAtomic } from "@procedures/fs/files";
 import { configFilesOf, configSync, SYNC_HELD_FOLDER } from "./config-sync.ts";
@@ -66,8 +67,10 @@ import { pageFolder, pageWarning, readPageState } from "./api.ts";
 import { COPY_TOKEN_KEY } from "./copy.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
-import { createTellIntake, tellToken } from "./tell-intake.ts";
-import { runtimeHost, type ExchangePart, type TellPart } from "./procedures-host.ts";
+import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
+import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } from "./report-intake.ts";
+import { createCheckInIntake } from "./checkin-intake.ts";
+import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
 import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
@@ -78,25 +81,28 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
-import { monoNow, startBlockWatch, type BlockWatch } from "./block-watch.ts";
+import { markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
+import { checkpointNoteLine, startCheckpointWorker, WAL_AUTO_CHECKPOINT, type CheckpointWorker } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
+import { routeLineText } from "./route-line.ts";
 import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
 import { shapeReport, zoneCodesText } from "./shapes.ts";
 import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./transit.ts";
+import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE, TRANSIT_PLACES_SWITCH } from "./transit-places.ts";
 import { hostFolder, signalWarning } from "./host.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
-import { openStartSnapshots, START_SNAPSHOTS_FOLDER, startReadText } from "./start-snapshot.ts";
+import { openStartSnapshots, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText } from "./start-snapshot.ts";
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { outputOf, timedLogger } from "./output.ts";
@@ -108,6 +114,15 @@ const out = outputOf(timedLogger());
 // The watch of long blocks (AL-119). Its worker writes a line to the error output during a block of 10 s or more. The
 // supervisor writes that output to the log file of the runtime, thus a liveness stop in a block has its cause on file.
 let blockWatch: BlockWatch | undefined;
+
+/** This function names one step of synchronous work for the watch of long blocks (AL-222). With no watch, the step runs with no name. */
+const within: PhaseScope = (phase, work) => (blockWatch === undefined ? work() : blockWatch.within(phase, work));
+
+/**
+ * This function gives the transport with a name for the work after each answer (AL-222). That work is the parse and the
+ * map of a source, and the work of the store of shapes. It ends before the next turn of the event loop.
+ */
+const namedAnswers = <A extends readonly unknown[], R>(call: (...args: A) => Promise<R>): ((...args: A) => Promise<R>) => markedAnswers(call, () => blockWatch?.untilTurn("host: work after an answer"));
 
 // The text of the deploy mark of the host, or undefined (AL-208). Each answer of the exchange reads the small file again, thus a new mark shows at once.
 const markText = (path: string): string | undefined => {
@@ -329,37 +344,86 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   let marked = false;
   // The watch of the event loop starts at the good start (AL-88). A start folds the log in one block, and the ready window of the supervisor measures it.
   let loopWatch: LoopWatch | undefined;
-  const onPass = (pass: Pass): void => {
-    for (const beat of beats) beat(pass);
-    // After the good start, each pass starts the check of the log when it is due (AL-223). Most passes start nothing.
-    if (marked) void logCheck.step();
-    reload?.onPass();
-    // The use reads of the cap of Twilio go into the private folder when they change (AL-91).
-    if (instance.useReads !== undefined) uses.update(instance.useReads());
-    coverageReport.update(pass.view);
-    lagReport.update(pass.view.at, () => instance.runtime.state().merge.reports);
-    if (marked || service.lifecycle?.state !== "running") return;
-    marked = true;
-    blockWatch?.phase("run after the good start");
+  // The worker of checkpoints (AL-222). It starts at the good start, thus the start has no more threads.
+  let checkpoints: CheckpointWorker | undefined;
+  // The automatic checkpoint of the main connections of the log, the readings and the snapshots: 0 while the worker operates.
+  const autoCheckpoint = (pages: number): void => {
+    try {
+      log.autoCheckpoint(pages);
+      readings.autoCheckpoint(pages);
+      opened?.autoCheckpoint(pages);
+    } catch (error) {
+      out.error(`The limit of the automatic checkpoint did not change: ${errorMessage(error)}`);
+    }
+  };
+  const startCheckpoints = (): void => {
+    try {
+      checkpoints = startCheckpointWorker({
+        files: [logPath, join(home, READINGS_FILE), join(home, START_SNAPSHOT_FILE)],
+        folders: [join(home, START_SNAPSHOTS_FOLDER)],
+        onNote: (note) => within("checkpoint: note of the worker", () => out.error(checkpointNoteLine(note))),
+        // A worker that ends with no stop gives the checkpoints back to the main connections. Thus each WAL file stays small.
+        onEnd: (error) => {
+          out.error(`The worker of checkpoints stopped${error === undefined ? "" : `: ${errorMessage(error)}`}. The main thread does the checkpoints again.`);
+          autoCheckpoint(WAL_AUTO_CHECKPOINT);
+        },
+      });
+    } catch (error) {
+      out.error(`The worker of checkpoints did not start: ${errorMessage(error)}`);
+      return;
+    }
+    checkpoints.ready.then(
+      () => autoCheckpoint(0),
+      (error: unknown) => out.error(`The worker of checkpoints did not start: ${errorMessage(error)}`),
+    );
+  };
+  // The work of the good start: the check of the log, the loop watch, the outage call and the notes of the start.
+  const goodStart = (): void => {
     // The integrity check of the log operates in a worker thread, at most one time in a day (AL-223).
     void logCheck.step();
+    // The checkpoints of the WAL files operate in a worker thread (AL-222).
+    startCheckpoints();
     // Each block of 1 s or more goes to the output at once, and the next pass writes it into the log. Thus a stop after a
     // block has its cause on file.
     loopWatch = startLoopWatch({
       watch: watchEventLoop({ limitMs: LOOP_BLOCK_LIMIT }),
       mono: () => performance.now(),
       wall: () => wall.now(),
-      onBlock: (block) => {
-        // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
-        out.error(blockLine(block, blockWatch?.phaseOf(monoNow() - (wall.now() - block.at))));
-        instance.loop.wake();
-      },
+      onBlock: (block) =>
+        within("loop watch: report of a block", () => {
+          // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
+          const from = monoNow() - (wall.now() - block.at);
+          out.error(blockLine(block, blockWatch?.phasesOf(from, from + block.size), blockWatch?.workerOf(from, from + block.size)));
+          instance.loop.wake();
+        }),
     });
     // The deploy of the outage call waits for the good start and its steady wait (AL-112).
     instance.outage?.steady();
     void loaded.ready().then((notes) => {
       for (const note of notes) out.error(note);
     });
+  };
+
+  // Each part of the work after a pass has a name (AL-222). A pass after a write of the snapshot runs this work outside the
+  // step "pass: work after the pass".
+  const onPass = (pass: Pass): void => {
+    within("after pass: heartbeats", () => {
+      for (const beat of beats) beat(pass);
+    });
+    within("after pass: log check and reload hook", () => {
+      // After the good start, each pass starts the check of the log when it is due (AL-223). Most passes start nothing.
+      if (marked) void logCheck.step();
+      reload?.onPass();
+    });
+    // The use reads of the cap of Twilio go into the private folder when they change (AL-91).
+    const useReads = instance.useReads;
+    if (useReads !== undefined) within("after pass: use reads", () => uses.update(useReads()));
+    within("after pass: coverage report", () => coverageReport.update(pass.view));
+    within("after pass: lag report", () => lagReport.update(pass.view.at, () => instance.runtime.state().merge.reports));
+    if (marked || service.lifecycle?.state !== "running") return;
+    marked = true;
+    blockWatch?.phase("run after the good start");
+    within("after pass: steps of the good start", goodStart);
   };
 
   blockWatch?.phase("start: open and fold of the log");
@@ -375,7 +439,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       now: () => wall.now(),
       read: () => readFile(checkPath, "utf8").catch((error: unknown) => (error instanceof Error && "code" in error && error.code === "ENOENT" ? undefined : Promise.reject(error))),
       write: (text) => writeFileAtomic(checkPath, text, { mode: 0o600 }),
-      check: (signal) => checkIntegrityInBackground(logPath, { quick: true, limit: RECOVERY_PROBLEMS, signal }),
+      // A child process at the lowest priority: an abort stops it at once, and it stops itself when the runtime is gone (AL-226).
+      check: (signal) => checkIntegrityInBackground(logPath, { quick: true, limit: RECOVERY_PROBLEMS, signal, isolation: "process" }),
       onFailed: (integrity) => {
         out.error(`The integrity check of the log found ${countOf(integrity.problems.length, "problem")}. The next start checks the file and recovers it.`);
         instance.loop.wake();
@@ -393,7 +458,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (recovered !== undefined) snapshot.store?.clear();
   // Each write of the snapshot gives one line with its time (AL-123). Thus a block of the event loop at a write has its cause in the log.
   const opened = snapshot.store;
-  const startStore = opened === undefined ? undefined : { ...timedSnapshot(opened, (write) => out.log(snapshotWriteLine(write))), close: () => opened.close() };
+  // Each part of the write after a pause has a name up to the next turn of the event loop (AL-222).
+  const chunkPause = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => blockWatch?.untilTurn("snapshot: chunk of the write"));
+  const namedChunks = (store: FoldSnapshot): FoldSnapshot => ({ ...store, writeInChunks: (key, mark, rows, chunks) => store.writeInChunks(key, mark, rows, { pause: chunkPause, ...chunks }) });
+  const startStore = opened === undefined ? undefined : { ...namedChunks(timedSnapshot(opened, (write) => out.log(snapshotWriteLine(write)))), close: () => opened.close() };
   // A broken file of shapes goes into quarantine, and the store starts empty. Then the outlines come again from the NWS API.
   const shapes = openShapeCache(join(home, SHAPES_FILE));
   if (shapes.quarantined !== undefined) out.error(`The file ${SHAPES_FILE} was broken. It is in quarantine, and the store of shapes starts empty.`);
@@ -418,6 +486,20 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The intake of the messages of the operator (AL-92). Only the entry tell of config.json opens it.
   const tellConfig = config.config.tell;
   const tellIntake = tellConfig === undefined ? undefined : createTellIntake({ config: tellConfig, recipients: config.recipients, now: () => wall.now() });
+  // The intake of the reports of local producers (AL-242). It is on the listener of the intake of the operator, with its own token.
+  // The file reports.ndjson of the home keeps each report that the log does not have (AL-243). A broken line gives a problem, and the start goes on.
+  const reportPath = join(home, REPORT_FILE);
+  const storedReports = tellConfig === undefined ? undefined : await readReportFile(reportPath);
+  for (const problem of storedReports?.problems ?? []) out.error(problem);
+  const reportIntake =
+    storedReports === undefined
+      ? undefined
+      : createReportIntake({
+          recipients: config.recipients,
+          now: () => wall.now(),
+          file: { path: reportPath, known: (id) => log.has(id), stored: storedReports, onFault: (error) => out.error(`The runtime did not write the file ${REPORT_FILE}: ${error instanceof Error ? error.name : typeof error}.`) },
+        });
+  if (reportIntake !== undefined && reportIntake.size() > 0) out.log(`The intake of the reports gives ${countOf(reportIntake.size(), "stored report")} to the next fetch.`);
   // The intake of the fixes of the moving places (AL-40). It is on the listener of the intake of the operator. The file fixes.json
   // gives the last fix of each moving place at the start. No line of the log holds a position.
   const moving = config.config.places.some((place) => place.moving !== undefined);
@@ -437,7 +519,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,
     wall,
-    transport: fetchTransport({ userAgent: agent }),
+    transport: namedAnswers(fetchTransport({ userAgent: agent })),
     pushover: fetch,
     pushoverQuota,
     pushoverReserveNotices,
@@ -450,6 +532,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     run: randomUUID(),
     copy,
     ...(tellIntake === undefined ? {} : { tell: tellIntake }),
+    ...(reportIntake === undefined ? {} : { report: reportIntake }),
     ...(positionIntake === undefined ? {} : { position: positionIntake }),
     ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(markText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }) }, onExchange }),
     onPass,
@@ -476,13 +559,26 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       const report = transitReport(outcome);
       if (report !== undefined) out.error(redactSecrets(report, values));
     },
+    // The places of the transit feeds come from their static feeds (AL-83). A bad file gives no places, and the keeper reads the feeds again.
+    // The variable ALERTS_TRANSIT_PLACES=off stops these reads on one copy. It is not configuration, so the snapshot key does not change.
+    ...(process.env[TRANSIT_PLACES_SWITCH] === "off"
+      ? {}
+      : {
+          transitPlaces: openTransitPlacesCache(join(home, TRANSIT_PLACES_FILE), (problem) => out.error(`The places of the transit feeds are not used: ${problem}.`)),
+          // A ZIP file of a static feed is larger than an answer of a source, so its transport has a limit of bytes and a longer time limit.
+          staticTransport: namedAnswers(fetchTransport({ userAgent: agent, timeoutMs: STATIC_TIMEOUT_MS, maxBytes: STATIC_MAX_BYTES })),
+        }),
+    onTransitPlaces: (outcome) => {
+      const report = placesReport(outcome);
+      if (report !== undefined) out.error(redactSecrets(report, values));
+    },
     // A new copy of the catalog changes the transit feeds of the places. The same restart applies.
     onTransitFeeds: () => restart("A new copy of the transit catalog changes the transit feeds of the places.", "The transit feeds changed."),
     // The worker of the outage call deploys its Functions 10 minutes after the good start, then once in each day. A failed deploy goes again after a backoff.
     onOutageLog: (line) => out.log(line),
     loopBlocks: () => loopWatch?.blocks() ?? [],
     // The block line of a step of a pass names the step (AL-222). With no watch, the step runs with no name.
-    phase: (phase, work) => (blockWatch === undefined ? work() : blockWatch.within(phase, work)),
+    phase: within,
     logIntegrity: () => logCheck.failed(),
     onOutageError: (error, failures) => out.error(`A deploy of the outage call failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
   });
@@ -490,6 +586,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (instance.zones !== undefined) out.log(zoneCodesText(instance.zones));
   const strays = strayLeavesText(instance.strayLeaves);
   if (strays !== undefined) out.error(strays);
+  // A heap limit below the lowest point of the capacity line keeps the fixed route line (AL-249). The owner asks capacity for a measure.
+  const routeNote = routeLineText(instance.routeLine);
+  if (routeNote !== undefined) out.log(routeNote);
   if (instance.transit !== undefined) out.log(transitText(instance.transit.chosen, instance.transit.copied));
   out.log(startReadText(instance.runtime.start));
   // The read position of each other copy at the start (AL-222). Two starts with the same position read the same pages again.
@@ -516,11 +615,27 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const exchangePart: ExchangePart | undefined =
     copies === undefined || copy.listen === undefined || token === undefined ? undefined : { source: copies.source, token, listen: copy.listen, configFiles: configFilesOf({ copy, use: loaded.use, texts: loaded.texts, configHash: configHash(config.config) }) };
   const exchange = copies?.loop === undefined ? {} : { loop: copies.loop };
-  // The listener of the intake is on the loopback address. The runtime makes the file tell.token at its first start with the entry.
+  // The intake of the check-ins (AL-68) is on the listener of the intake, with its token. Only a copy that runs the check-ins takes a tap.
+  const checkInConfigs = config.config.checkIns ?? [];
+  const checkInIntake = tellIntake === undefined || checkInConfigs.length === 0 ? undefined : createCheckInIntake({ checkIns: checkInConfigs, secret, tap: (id, duress) => instance.runtime.checkIn(id, "ui", duress) });
+  if (checkInConfigs.length > 0 && tellIntake === undefined) out.error("The configuration has check-ins, but no entry tell. This copy takes no check-in, and it runs no check-in.");
+  // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
-    tellIntake === undefined || tellConfig === undefined ? undefined : { intake: tellIntake, token: await tellToken(home), port: tellConfig.port, ...(positionIntake === undefined ? {} : { position: positionIntake }) };
-  const host = exchangePart === undefined && tellPart === undefined ? undefined : runtimeHost({ ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) });
+    tellIntake === undefined || tellConfig === undefined
+      ? undefined
+      : {
+          intake: tellIntake,
+          token: await tellToken(home),
+          port: tellConfig.port,
+          ...(positionIntake === undefined ? {} : { position: positionIntake }),
+          ...(checkInIntake === undefined ? {} : { checkIn: checkInIntake }),
+          ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
+        };
+  // The service gives these parts and the API to the one host (AL-212). The host checks the length of each token.
+  const hostParts = { ...(exchangePart === undefined ? {} : { exchange: exchangePart }), ...(tellPart === undefined ? {} : { tell: tellPart }) };
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
+  if (tellPart?.report !== undefined) out.log("The intake of the reports of local producers is on the same listener, with its own token.");
+  if (checkInIntake !== undefined) out.log(`The intake of the check-ins is on the same listener. It has ${countOf(checkInConfigs.length, "check-in")}.`);
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
 
   // The built local page. The line tells the state of the page, and it holds no path.
@@ -535,7 +650,13 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     profile,
     loop: instance.loop,
     log,
-    logCheck: { close: () => logStop.abort(new Error("The runtime stops.")) },
+    // The stop ends the worker of checkpoints and does not wait for it (AL-222).
+    logCheck: {
+      close: () => {
+        logStop.abort(new Error("The runtime stops."));
+        void checkpoints?.stop();
+      },
+    },
     shapes: instance.shapes,
     ...(instance.transit === undefined ? {} : { transit: instance.transit }),
     quotas,
@@ -552,7 +673,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     start: { use: loaded.use, reasons: loaded.fallback.length },
     ...(instance.copies?.worker === undefined ? {} : { copies: instance.copies.worker }),
     exchange,
-    ...(host === undefined ? {} : { host }),
+    hostParts,
     home: held.lock,
     telemetry,
   });
@@ -564,11 +685,26 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
  * start does, with no log and no store. The mode key and the hold of a sync (AL-179) use it.
  */
 function contextKeyOf(home: string, checked: CheckedStart): string {
+  return instanceContextKey(keyOptions(home, checked), realClock, wallClock());
+}
+
+// The options of the sources of a start, with no log and no store, for the key of its fold.
+function keyOptions(home: string, checked: CheckedStart): Parameters<typeof instanceContextKey>[0] {
   const config = checked.parsed;
   const tellConfig = config.config.tell;
   const tell = tellConfig === undefined ? undefined : createTellIntake({ config: tellConfig, recipients: config.recipients, now: () => wallClock().now() });
-  const options = { config, secret: envSecrets(checked.keys), transport: fetchTransport({ userAgent: userAgent(config.config.contact) }), transit: openTransitCache(join(home, TRANSIT_FILE)), copy: checked.copy, ...(tell === undefined ? {} : { tell }) };
-  return instanceContextKey(options, realClock, wallClock());
+  // The source report comes with the entry tell, as at a start. Thus the key of this mode is the key of the start.
+  const report = tellConfig === undefined ? undefined : createReportIntake({ recipients: config.recipients, now: () => wallClock().now() });
+  const options = {
+    config,
+    secret: envSecrets(checked.keys),
+    transport: fetchTransport({ userAgent: userAgent(config.config.contact) }),
+    transit: openTransitCache(join(home, TRANSIT_FILE)),
+    copy: checked.copy,
+    ...(tell === undefined ? {} : { tell }),
+    ...(report === undefined ? {} : { report }),
+  };
+  return options;
 }
 
 /**
@@ -582,10 +718,14 @@ async function keyMode(): Promise<void> {
   const checkOf: CheckOf = name === "daemon" ? daemonCheck : instanceCheck;
   const files = privateFiles(home, configPath(process.env, process.cwd()));
   const none = { write: () => Promise.resolve(), remove: () => Promise.resolve() };
-  const keyOf = async (pick: StartUse): Promise<string> => contextKeyOf(home, await startConfig(files, checkOf, none, pick));
+  const keyOf = async (pick: StartUse) => {
+    const options = keyOptions(home, await startConfig(files, checkOf, none, pick));
+    return { key: instanceContextKey(options, realClock, wallClock()), parts: instanceContextKeyParts(options, realClock, wallClock()) };
+  };
   const good = existsSync(join(home, GOOD_FILE)) ? await keyOf("good") : null;
-  // One line of JSON on the standard output. The stage reads the last line.
-  process.stdout.write(`${JSON.stringify({ files: await keyOf("files"), good })}\n`);
+  const own = await keyOf("files");
+  // One line of JSON on the standard output. The stage reads the last line. The parts name each change of a key (AL-244).
+  process.stdout.write(`${JSON.stringify({ files: own.key, good: good?.key ?? null, parts: { files: own.parts, good: good?.parts ?? null } })}\n`);
 }
 
 const MODES = ["supervise", "load", "fold", "key"];

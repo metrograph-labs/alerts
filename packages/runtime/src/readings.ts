@@ -8,7 +8,8 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 import { checkWith, DEFAULT_BASELINE, readingSchema, type BucketReads, type Duration, type Instant, type Reading, type SignalUnit, type SourceId } from "@mark1russell7/alerts";
-import { migrate, openDatabase, openOrQuarantine, transaction, type Migration } from "@mark1russell7/sqlite";
+import { migrate, openDatabase, openOrQuarantine, setAutocheckpoint, transaction, type Migration } from "@mark1russell7/sqlite";
+import { type AutoCheckpointing } from "./checkpoint-worker.ts";
 
 /** The name of the file of the store in the home folder of the instance. */
 export const READINGS_FILE = "readings.sqlite";
@@ -59,7 +60,7 @@ export interface ReadingStore {
 }
 
 /** The store of the readings in a SQLite file. */
-export interface FileReadingStore extends ReadingStore {
+export interface FileReadingStore extends ReadingStore, AutoCheckpointing {
   /** The quarantine folder of a broken file, or `undefined` when the file opened. */
   readonly quarantined: string | undefined;
 }
@@ -170,6 +171,8 @@ export function openReadingStore(path: string): FileReadingStore {
         return Number(drop.run({ before }).changes);
       }),
     count: () => Number(total.get()?.["n"] ?? 0),
+    // The worker of checkpoints turns the automatic checkpoint of this connection off (AL-222).
+    autoCheckpoint: (pages) => setAutocheckpoint(db, pages),
     close: () => db.close(),
   };
 }

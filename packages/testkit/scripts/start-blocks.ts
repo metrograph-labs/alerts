@@ -18,8 +18,20 @@
  * that leaves these sources (AL-160). The source set of the copy is part of the snapshot key. Thus the start `leave-new` has no
  * snapshot of its key and folds the whole log, and the start `leave-snapshot` reads the snapshot of `leave-new`. The gate
  * reads only the start `full`.
+ *
+ * With the environment variable `PROFILE_DIR`, the script takes two CPU profiles of the start `snapshot` (AL-222): one of
+ * the open, and one of the passes after the open. It writes the files `open-snapshot.cpuprofile` and
+ * `passes-snapshot.cpuprofile` to that folder. One more JSON line for each profile gives the functions with the most time.
+ * On 2026-11-29 the passes of a small cloud host had blocks of 10 to 30 s. One block of the open is approximately 60 % of
+ * its time to ready (capacity CAP-109). These records find the code of both.
+ *
+ * With the environment variable `SEED_LEVELS` (a JSON object of the levels of `seedHome`), the seed has these levels. The
+ * capacity tail gate seeds 10 feeds, 10 persons, 10 incidents and a tail. With a tail above 0, the first start is `tail`:
+ * it reads the old snapshot of the seed, folds the tail and writes a new snapshot. The start `snapshot` reads that snapshot,
+ * as the second start of the tail gate does. The gate reads only the start `full`, thus a seed with a tail has no gate.
  */
-import { statSync } from "node:fs";
+import { statSync, writeFileSync } from "node:fs";
+import { Session } from "node:inspector/promises";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PerformanceObserver, type PerformanceEntry } from "node:perf_hooks";
@@ -27,7 +39,7 @@ import { COPY_FORMAT, sourceIdSchema, type CopySettings } from "@mark1russell7/a
 import { longestPartWork, openMeasuredRuntime, START_SNAPSHOT_FILE, type MeasuredRuntime } from "@mark1russell7/alerts-runtime";
 import { wallClock } from "@mark1russell7/algebra/clock";
 import { EVENT_LOOP_RESOLUTION_MS, watchEventLoop, type LoopBlock } from "@mark1russell7/lag/node";
-import { seedHome } from "../src/seed-home.ts";
+import { seedHome, type SeedLevels } from "../src/seed-home.ts";
 
 const [folder, sizeText = "192", passesText = "4"] = process.argv.slice(2);
 const limitText = process.env["BLOCK_LIMIT_MS"];
@@ -48,7 +60,82 @@ const leaving: CopySettings = {
   peers: [{ id: "peer", url: "http://127.0.0.1:9" }],
   leaveSources: leave,
 };
-const KINDS = leave.length === 0 ? (["full", "snapshot"] as const) : (["full", "snapshot", "leave-new", "leave-snapshot"] as const);
+const profileDir = process.env["PROFILE_DIR"] ?? "";
+const levelsText = process.env["SEED_LEVELS"] ?? "";
+const levels = (levelsText === "" ? {} : JSON.parse(levelsText)) as Partial<SeedLevels>;
+// The first start folds the whole log, or with a tail it folds the tail after the old snapshot of the seed.
+const first = (levels.tail ?? 0) > 0 ? "tail" : "full";
+
+/** One node of a CPU profile of the inspector. */
+interface ProfileNode {
+  readonly id: number;
+  readonly callFrame: { readonly functionName: string; readonly url: string; readonly lineNumber: number };
+  readonly children?: readonly number[];
+}
+
+/** A CPU profile of the inspector: its nodes, and the node and the time delta in microseconds of each sample. */
+interface CpuProfile {
+  readonly nodes: readonly ProfileNode[];
+  readonly samples: readonly number[];
+  readonly timeDeltas: readonly number[];
+}
+
+// The name of a frame: the function, and its file from the folder of its package.
+const frameName = (node: ProfileNode): string => {
+  const url = node.callFrame.url.replace(/^file:\/\//, "").replace(/.*\/(packages\/|node_modules\/\.pnpm\/[^/]+\/node_modules\/)/, "");
+  return `${node.callFrame.functionName === "" ? "(anonymous)" : node.callFrame.functionName} ${url}:${String(node.callFrame.lineNumber + 1)}`;
+};
+
+/** This function gives the frames with the most self time and the most total time of a profile, in milliseconds. */
+function profileTop(profile: CpuProfile, count: number): { readonly ms: number; readonly self: [string, number][]; readonly total: [string, number][] } {
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+  const parents = new Map<number, number>();
+  for (const node of profile.nodes) for (const child of node.children ?? []) parents.set(child, node.id);
+  const self = new Map<string, number>();
+  const total = new Map<string, number>();
+  let all = 0;
+  profile.samples.forEach((id, index) => {
+    const us = profile.timeDeltas[index] ?? 0;
+    all += us;
+    const leaf = nodes.get(id);
+    if (leaf === undefined) return;
+    self.set(frameName(leaf), (self.get(frameName(leaf)) ?? 0) + us);
+    const seen = new Set<string>();
+    for (let at: number | undefined = id; at !== undefined; at = parents.get(at)) {
+      const node = nodes.get(at);
+      if (node === undefined) break;
+      const name = frameName(node);
+      if (seen.has(name)) continue;
+      seen.add(name);
+      total.set(name, (total.get(name) ?? 0) + us);
+    }
+  });
+  const top = (map: Map<string, number>): [string, number][] => [...map].sort((a, b) => b[1] - a[1]).slice(0, count).map(([name, us]) => [name, round(us / 1000)]);
+  return { ms: round(all / 1000), self: top(self), total: top(total) };
+}
+
+/**
+ * This function takes a CPU profile of one part of the start `snapshot` when `PROFILE_DIR` is set. It writes the file
+ * `<part>-snapshot.cpuprofile` and one JSON line with the functions with the most time. Each other start has no profile.
+ */
+async function profiled<T>(start: string, part: string, work: () => Promise<T>): Promise<T> {
+  if (profileDir === "" || start !== "snapshot") return work();
+  const session = new Session();
+  session.connect();
+  await session.post("Profiler.enable");
+  await session.post("Profiler.setSamplingInterval", { interval: 500 });
+  await session.post("Profiler.start");
+  try {
+    return await work();
+  } finally {
+    const { profile } = await session.post("Profiler.stop");
+    session.disconnect();
+    writeFileSync(join(profileDir, `${part}-snapshot.cpuprofile`), JSON.stringify(profile));
+    console.log(JSON.stringify({ kind: "profile", start, part, ...(part === "passes" ? { passes: passes - 1 } : {}), ...profileTop(profile as unknown as CpuProfile, 40) }));
+  }
+}
+
+const KINDS: readonly string[] = leave.length === 0 ? [first, "snapshot"] : [first, "snapshot", "leave-new", "leave-snapshot"];
 
 // The timer of the watch ticks at this period. A gap above `LONG_MS` between two ticks is one block of the loop.
 const TICK_MS = EVENT_LOOP_RESOLUTION_MS;
@@ -110,7 +197,7 @@ const fileBytes = (path: string): number => {
 const dir = join(folder, `seed-${sizeText}mb`);
 await rm(dir, { recursive: true, force: true });
 await mkdir(dir, { recursive: true });
-const seeded = await seedHome(dir, { log: size * 1_000_000, seed: "al105" });
+const seeded = await seedHome(dir, { log: size * 1_000_000, seed: "al105", levels });
 
 // The parts of the snapshot writes in the start that folds the whole log, for the gate: the most CPU time of the thread in one
 // part, and the wall time and the wait of the longest part.
@@ -127,9 +214,11 @@ for (const kind of KINDS) {
   const lines: string[] = [];
   try {
     await phase("open", phases, async () => {
-      measured = await openMeasuredRuntime(dir, { wall: wallClock({ start: seeded.end }), startSnapshot: true, timeSnapshot: true, report: (line) => lines.push(line), ...(kind.startsWith("leave") ? { copy: leaving } : {}) });
+      measured = await profiled(kind, "open", () => openMeasuredRuntime(dir, { wall: wallClock({ start: seeded.end }), startSnapshot: true, timeSnapshot: true, report: (line) => lines.push(line), ...(kind.startsWith("leave") ? { copy: leaving } : {}) }));
     });
-    for (let at = 2; at <= passes; at += 1) await phase(`pass-${String(at)}`, phases, () => measured!.pass());
+    await profiled(kind, "passes", async () => {
+      for (let at = 2; at <= passes; at += 1) await phase(`pass-${String(at)}`, phases, () => measured!.pass());
+    });
   } finally {
     const span = watch.span();
     watch.stop();
@@ -209,7 +298,9 @@ for (const kind of KINDS) {
 }
 await rm(dir, { recursive: true, force: true });
 
-if (limit !== undefined) {
+if (limit !== undefined && first === "tail") {
+  console.error("gate: no gate. A seed with a tail has no start that folds the whole log.");
+} else if (limit !== undefined) {
   if (work === undefined) {
     console.error("gate: no read. The start that folds the whole log wrote no snapshot.");
     process.exitCode = 1;

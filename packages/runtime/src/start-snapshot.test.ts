@@ -8,7 +8,7 @@ import { entryIndex } from "./entries.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { importOf, sharedItem } from "./exchange.ts";
 import type { FoldSnapshot } from "@mark1russell7/sqlite";
-import { contextKey, FOLD_VERSION, openStartSnapshot, openStartSnapshots, readSnapshot, snapshotFileName, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, startReadText, type StartSnapshot } from "./start-snapshot.ts";
+import { contextKey, contextKeyParts, FOLD_VERSION, openStartSnapshot, openStartSnapshots, readSnapshot, snapshotFileName, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, startReadText, type StartSnapshot } from "./start-snapshot.ts";
 import { EMPTY_RUNTIME, fold, rebuild, type FoldContext, type RuntimeState } from "./state.ts";
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
@@ -401,6 +401,29 @@ const DIGESTS: Readonly<Record<number, readonly string[]>> = {
     "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
     "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
   ],
+  // Version 8 (AL-68) folds the check-ins of this copy. The seeded logs have no check-in, thus the hashes stay.
+  8: [
+    "d1a591b9261f7cd3bd1d6af2b4e2ab3c815812a9e73b442473570b443d12de1d",
+    "ce9e3aa1a06a6c7b9157c1c132216efc1a3557de1e39496555f589207f1e4d4e",
+    "75890383cfb4f381773541b34afca7c5eed12b6fb1e976551b594d29847116bb",
+    "e664fc900fb57cbae22b938a87916db07f01573fd1ca5caf1ec91bce3830e1cf",
+    "bfade8145362d938d08b31c4e7cbffda0c6c4232a4079e3b067d98dccf6181a7",
+    "0a99d0eb9cf69a82ab8a21b4f06ea132e3611ff6560fb673d030b149cd754c50",
+    "ccbee4225413f0ceefdf24aff8b27f2b8a9632b74179f1d6cc60f2912d212779",
+    "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
+    "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
+  ],
+  9: [
+    "d1a591b9261f7cd3bd1d6af2b4e2ab3c815812a9e73b442473570b443d12de1d",
+    "ce9e3aa1a06a6c7b9157c1c132216efc1a3557de1e39496555f589207f1e4d4e",
+    "75890383cfb4f381773541b34afca7c5eed12b6fb1e976551b594d29847116bb",
+    "e664fc900fb57cbae22b938a87916db07f01573fd1ca5caf1ec91bce3830e1cf",
+    "bfade8145362d938d08b31c4e7cbffda0c6c4232a4079e3b067d98dccf6181a7",
+    "0a99d0eb9cf69a82ab8a21b4f06ea132e3611ff6560fb673d030b149cd754c50",
+    "ccbee4225413f0ceefdf24aff8b27f2b8a9632b74179f1d6cc60f2912d212779",
+    "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
+    "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
+  ],
 };
 const POOL = ["w0", "w1", "w2", "w3"];
 const AFTER = [0, MINUTE, 10 * MINUTE, HOUR, 3 * HOUR, 7 * HOUR, 24 * HOUR];
@@ -467,16 +490,30 @@ describe("the version of the fold (AL-105)", () => {
   });
 
   it("has no upgrade to version 3, 4, 5 or 6 of the fold (AL-153, AL-172, AL-187, AL-177, AL-189)", () => {
-    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(7);
+    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(9);
     // An upgrade gives a snapshot of FOLD_VERSION. A told incident of version 3 retires at another time, thus no upgrade gives its state.
-    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["6"]);
+    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["6", "7", "8"]);
   });
 
   it("upgrades a snapshot of version 6 with no change, because the seeded logs have no dark event (AL-236)", () => {
     const upgrade = SNAPSHOT_UPGRADES[6]!;
-    expect(upgrade.since).toEqual(["dark"]);
+    expect(upgrade.since).toEqual(["dark", "checkin"]);
     // The hashes of the two versions are the same, thus the snapshot of version 6 is the snapshot of version 7.
     expect(DIGESTS[7]).toEqual(DIGESTS[6]);
+    for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
+  });
+
+  it("upgrades a snapshot of version 7 with no change, because the seeded logs have no check-in event (AL-68)", () => {
+    const upgrade = SNAPSHOT_UPGRADES[7]!;
+    expect(upgrade.since).toEqual(["checkin"]);
+    expect(DIGESTS[8]).toEqual(DIGESTS[7]);
+    for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
+  });
+
+  it("upgrades each snapshot of version 8 with no change, because its import refuses a shared check-in (AL-68-runtime-2)", () => {
+    const upgrade = SNAPSHOT_UPGRADES[8]!;
+    expect(upgrade.since).toEqual([]);
+    expect(DIGESTS[9]).toEqual(DIGESTS[8]);
     for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
   });
 });
@@ -521,5 +558,30 @@ describe("the context key of a fold (AL-169)", () => {
     const linked = { ...base, link: { window: HOUR } as never };
     expect(contextKey(linked)).not.toBe(contextKey(base));
     expect(snapshotKey(linked, log).key).not.toBe(snapshotKey(base, log).key);
+  });
+
+  it("gives a part for each source and each expectation, and a changed part for each change of the key (AL-244)", () => {
+    const source = (id: string, interval = 60_000) => ({ id, interval, slowAfter: 10_000 }) as never;
+    const expectation = { id: "copy-of-a", from: "a", to: "b" } as never;
+    const base = { sources: [source("a"), source("b")], retention: {}, expectations: [expectation] };
+    const parts = contextKeyParts(base);
+    expect(Object.keys(parts).sort()).toEqual(["expectation copy-of-a", "expectation order", "health", "link", "retention", "source a", "source b", "source order", "version"]);
+    expect(parts["version"]).toBe(String(FOLD_VERSION));
+    // Each change of the context key changes one part or more.
+    const changes = [
+      { ...base, sources: [source("a"), source("b", 30_000)] },
+      { ...base, sources: [source("b"), source("a")] },
+      { ...base, retention: { quiet: 2 * HOUR } },
+      { ...base, link: { window: HOUR } as never },
+      { ...base, expectations: [] },
+    ];
+    for (const changed of changes) {
+      expect(contextKey(changed)).not.toBe(contextKey(base));
+      expect(contextKeyParts(changed)).not.toEqual(parts);
+    }
+    // A change of a field that the fold does not read keeps the key and the parts.
+    const kinds = { ...base, sources: [{ ...(source("a") as object), kinds: ["x"] } as never, source("b")] };
+    expect(contextKey(kinds)).toBe(contextKey(base));
+    expect(contextKeyParts(kinds)).toEqual(parts);
   });
 });

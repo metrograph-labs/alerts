@@ -42,7 +42,7 @@
       "CAP 1.2: CBRNE",
       "EM-DAT: Technological > Industrial > Explosion"
     ],
-    "gap": "No live structured source. News and local alerts report these first.",
+    "gap": "No live structured source. News and local alerts report these first. Round 66: seattle-fire-911 is a plan, with the explosion types of the fire dispatches of one city. It is the only live source. Its latest explosion dispatch was on 2024-06-28.",
     "round": 1
   },
   {
@@ -243,7 +243,7 @@
       "CISA sectors: Government Services and Facilities",
       "FEMA Lifelines: Safety and Security > Government Service"
     ],
-    "gap": "One source: opm-status, for the DC area only. State and city closures are separate. Round 35: OPM gives its status as JSON, so opm-status moves to plan.",
+    "gap": null,
     "round": 1
   },
   {
@@ -349,7 +349,7 @@
     "references": [
       "No hazard list names this class. Found by the search for missing classes."
     ],
-    "gap": "One source: naad-alerts, for Canada. Round 36: the closures of NSW need a token, and the closures of Taiwan need a member login.",
+    "gap": null,
     "round": 1
   },
   {
@@ -584,7 +584,7 @@
       "EM-DAT: Biological > Infestation",
       "UNDRR-ISC HIPs 2025: BI0401 Insect Pest Infestations, BI0403 Invasive weed/species, BI0501-BI0503 plant diseases"
     ],
-    "gap": "APHIS has pest pages and an IPHIS system, but no quarantine feed was confirmed. The Federal Register carries the federal orders (see civic.regulation). Round 49: 1 of the newest 20 quarantine documents of APHIS in the Federal Register changed quarantined areas. The APHIS site gave 403. The CFIA news releases give the new regulated areas of Canada, but a commercial use needs a permission. Round 51: the newest rule of the Federal Register for 7 CFR part 301 is of 2024-04-04. Since a rule of 2022, APHIS lists the quarantined areas on its site, not in the CFR. The EPPO Reporting Service gives the incursions of each month with a delay of about one month, but it has no feed and no terms for its articles.",
+    "gap": null,
     "round": 1
   },
   {
@@ -632,7 +632,7 @@
       "FEMA lifelines: Hazardous Materials",
       "CAP 1.2: Env"
     ],
-    "gap": "Round 1 found 1 adopted or planned source with no risk: noaa-incidentnews. nrc-uscg-reports is later: see the reason of each. Round 34: losco-active-spills is later, because its layer gives no licence.",
+    "gap": null,
     "round": 1
   },
   {
@@ -1185,7 +1185,7 @@
       "UNDRR-ISC HIPs 2025: BI0104 Foodborne Diseases, BI0210 E. coli, BI0218 Listeriosis",
       "CISA sectors: Food and Agriculture"
     ],
-    "gap": "Round 1 found 0 adopted or planned sources with no risk. fda-core-investigations is later, fsis-recall-api is later: see the reason of each. Round 34: the feed of public health updates of the PHAC gave no answer in 120 seconds. Round 40: the CDC page of investigations returned 403, and the CDC content API has no feed of them. The news API of Canada has no food notices. Round 50: the website policies of the FDA put its content in the public domain, so fda-core-investigations is a plan.",
+    "gap": null,
     "round": 1
   },
   {
@@ -1302,7 +1302,7 @@
       "FEMA Lifelines: Energy > Fuel",
       "EM-DAT: Technological > Industrial > Explosion"
     ],
-    "gap": "One source: cer-pipeline-incidents, for the pipelines that the CER regulates in Canada. Round 37: the PHMSA pages gave 403, so phmsa-incidents stays later.",
+    "gap": null,
     "round": 1
   },
   {
@@ -1516,7 +1516,7 @@
       "FEMA Lifelines: Energy > Power Grid",
       "No hazard list names this class."
     ],
-    "gap": "The CPUC page lists utilities and past events only. Round 54: the Cal OES layer has no PSPS type, the PG&E site terms forbid bots, and the SCE portal is only for public safety partners.",
+    "gap": "No source with no risk. Round 54: the PG&E terms forbid bots, and the SCE portal is for partners. Round 59: the NorthWestern Energy terms forbid a copy on a network computer, and the Idaho Power and Liberty terms forbid robots.",
     "round": 1
   },
   {
@@ -1550,7 +1550,7 @@
       "UNDRR-ISC HIPs 2025: TL Building/Bridge/Tunnel failure",
       "EM-DAT: Technological > Miscellaneous > Collapse"
     ],
-    "gap": "No structured source exists. News and social media report these first.",
+    "gap": "No structured source exists. News and social media report these first. Round 66: the VicEmergency feed has the category Rescue Structure Collapse, but its terms forbid a copy to the public. Thus vicemergency-events is later.",
     "round": 1
   },
   {
@@ -1567,7 +1567,7 @@
       "UNDRR-ISC HIPs 2025: TL Supply Chain Failure",
       "WEF Global Risks (not opened)"
     ],
-    "gap": "PortWatch page showed only its title. No other source was opened.",
+    "gap": "No live source. Round 60: the IMF terms forbid bulk download by automated technology. The Panama Canal advisories are PDF files, and the US Coast Guard port status gave 403.",
     "round": 1
   },
   {
@@ -2065,6 +2065,20 @@
     "round": 1
   },
   {
+    "id": "market.listing",
+    "subjectKinds": [
+      "topic"
+    ],
+    "examples": [
+      "A new listing passes the price, size and place rules of a watch"
+    ],
+    "references": [
+      "Owner request"
+    ],
+    "gap": "A local producer sends these reports through the procedure alerts.report. No public feed gives them.",
+    "round": 1
+  },
+  {
     "id": "market.price",
     "subjectKinds": [
       "topic",
@@ -2483,6 +2497,22 @@
     "round": 1
   },
   {
+    "id": "met.marine.low-water",
+    "subjectKinds": [
+      "place",
+      "entity"
+    ],
+    "examples": [
+      "The Rhine at Kaub falls below the lowest navigable level",
+      "A gauge of the Mississippi is forecast below its low-water threshold"
+    ],
+    "references": [
+      "NWS National Water Prediction Service: the low-water threshold of a gauge"
+    ],
+    "gap": null,
+    "round": 60
+  },
+  {
     "id": "met.outlook",
     "subjectKinds": [
       "place"
@@ -2746,7 +2776,7 @@
       "CAP 1.2: Rescue",
       "FEMA Lifelines: Safety and Security > Search and Rescue"
     ],
-    "gap": "No public structured source was found. Coast Guard news releases are text only.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3034,7 +3064,7 @@
       "CAP 1.2: Security",
       "Liveuamap"
     ],
-    "gap": "Country-specific. The Israeli Home Front Command page returned 403.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3130,7 +3160,7 @@
       "MAX Security: Curfew",
       "Riskline"
     ],
-    "gap": "No structured source. Local orders and news report these.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3221,7 +3251,7 @@
     "references": [
       "CAP 1.2: Security"
     ],
-    "gap": "The alerts.in.ua API is the only live source: its alert types include nuclear. J-Alert has no public machine-readable form. The IPAWS page of the record ipaws-open returned 404.",
+    "gap": "The alerts.in.ua API is the only live source: its alert types include nuclear. J-Alert has no public machine-readable form. The IPAWS page of the record ipaws-open returned 404. Round 65: the robots.txt of api.alerts.in.ua disallows the /v1 paths of the API. Thus alerts-in-ua has a risk, and the class has no live source with no risk.",
     "round": 19
   },
   {
@@ -3289,7 +3319,7 @@
       "EM-DAT: Technological > Transport > Air",
       "UNDRR-ISC HIPs 2025: TL04 transport accidents"
     ],
-    "gap": "One live source, aaib-deployments-govuk, for the United Kingdom only. Round 24: the NTSB API returned 502. Round 39: TSB Canada returned 403, and the FAA preliminary notices are only a dashboard. Round 48: the ATSB site gave no answer in 30 s, and the terms of the BEA need a licence for a commercial use. Round 53: the NTSB page of investigations loads its list by a script from a path that robots.txt disallows, so the round did not read the list.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3351,7 +3381,7 @@
     "references": [
       "CISA sectors: Transportation Systems > Aviation"
     ],
-    "gap": "One source: faa-tfr-list, for the United States. Round 36: the NOTAM API of NAV CANADA answers, but its terms forbid commercial use. faa-notam-api needs an account.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3368,7 +3398,7 @@
       "FEMA Lifelines: Transportation > Railway",
       "UNDRR-ISC HIPs 2025: TL04 transport accidents"
     ],
-    "gap": "Both are records after the fact, not live alerts. Round 39: the RAIB notices come 19 to 36 days after the event, and TSB Canada returned 403. Round 53: the NTSB page of investigations loads its list by a script from a path that robots.txt disallows, so the round did not read the list.",
+    "gap": null,
     "round": 1
   },
   {

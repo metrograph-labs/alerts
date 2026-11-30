@@ -1,11 +1,12 @@
 /**
  * This module holds the integrity check of the log after the start (AL-223). A blocking `PRAGMA quick_check` at each
  * start took 8.6 s on a log of 566 MB. Thus the start opens the log with no check when the last check passed. Then this
- * check operates in a worker thread, at most one time in `LOG_CHECK_PERIOD`.
+ * check operates in a child process at the lowest priority, at most one time in `LOG_CHECK_PERIOD` (AL-226).
  *
  * The state file `<log>.check.json` holds the stage of the last check:
  *
- * - `running`: a check started, and no result came. The next start does the blocking check.
+ * - `running`: a check started, and no result came. The runtime stopped during the check. A fault of the check stops
+ *   only its child, not the runtime. Thus the next start opens the log with no check, and the check starts again at once.
  * - `failed`: the check found problems. The next start does the blocking check, and it recovers the file.
  * - `passed`: the check found no problem. The next start opens the log with no check.
  *
@@ -78,9 +79,13 @@ export function readLogCheckFile(path: string): LogCheckState | undefined {
   return parseLogCheck(text);
 }
 
-/** This function tells if the start does the blocking check: with no state, or with a state that is not `passed`. */
+/**
+ * This function tells if the start does the blocking check: with no state, or after a `failed` check. After `running`,
+ * the start does no blocking check. On a small host with a slow disk, that check takes approximately 100 s. A supervisor
+ * can stop the runtime during the daily check. With this rule, the next start does not wait for the check (AL-226).
+ */
 export function blockingCheckDue(state: LogCheckState | undefined): boolean {
-  return state?.state !== "passed";
+  return state === undefined || state.state === "failed";
 }
 
 /** The ports of the check after the start. A test gives fakes. */
@@ -91,7 +96,7 @@ export interface LogCheckPorts {
   readonly read: () => Promise<string | undefined>;
   /** This function writes the state file in one step, with `writeFileAtomic`. */
   readonly write: (text: string) => Promise<void>;
-  /** This function does the integrity check of the log in a worker thread, with `checkIntegrityInBackground`. */
+  /** This function does the integrity check of the log in a child process, with `checkIntegrityInBackground`. */
   readonly check: (signal: AbortSignal) => Promise<Integrity>;
   /** This function gets a failed check, after the write of `failed`. */
   readonly onFailed: (integrity: LogIntegrity) => void;
@@ -119,7 +124,7 @@ export type LogCheckOutcome =
   | { readonly kind: "busy" }
   | { readonly kind: "passed" }
   | { readonly kind: "failed"; readonly integrity: LogIntegrity }
-  /** A read, a write or a check failed. The state file keeps `running`, thus the next start does the blocking check. */
+  /** A read, a write or a check failed. The state file keeps `running`, thus the next start does the check at once. */
   | { readonly kind: "error"; readonly message: string }
   /** The stop of the runtime stopped the check. The state file keeps `running`. */
   | { readonly kind: "aborted" };
@@ -140,8 +145,8 @@ export interface LogChecker {
  * that did the blocking check writes `passed` with the time of the open, thus the next check comes one period later.
  *
  * - Before the check, the checker writes `running`. A crash, a fault or a stop in the check then keeps `running`.
- * - A stop of the runtime aborts the check, and the state file keeps `running`. Thus the next start does the blocking
- *   check one time. SQLite does not stop in the middle of the pragma, thus the thread ends at the end of the pragma.
+ * - A stop of the runtime aborts the check, and the state file keeps `running`. The abort stops the child at once.
+ *   The next start does the check again at once, after the start.
  * - A passed check writes `passed`. A failed check writes `failed` with its problems, and `failed()` gives it.
  * - A step in the period after the last check, or after a fault, starts no check.
  *

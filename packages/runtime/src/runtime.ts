@@ -5,17 +5,19 @@
  * that it gets.
  */
 import { isFrameClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { bucketOf, channelDownPolicy, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorBreadth, indicatorSurprise, indicatorUnits, knowsReport, MIN_READS, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
+import { bucketOf, channelDownPolicy, type ChannelId, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorUnits, knowsReport, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
 import type { ChunkOptions, FoldMark, FoldSnapshot } from "@mark1russell7/sqlite";
 import { errorMessage } from "@mark1russell7/text";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { BalanceWatch } from "./balance.ts";
-import type { PhaseScope } from "./block-watch.ts";
+import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
 import type { JointWatch } from "./joint.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
+import { createCheckIns, tapEvent, type CheckInOptions, type CheckInStep } from "./checkins.ts";
 import { createDispatcher, type DeliveryOptions, type DeliveryStep } from "./delivery.ts";
 import { drillStarts, drillStep, type CopyDrill } from "./drills.ts";
 import { entryIndex } from "./entries.ts";
@@ -29,10 +31,10 @@ import type { RuntimeLog } from "./log.ts";
 import { cutIncidents, modeEvents, modeStatus, observeStep, type ModeStatus, type ObserveParts } from "./observe.ts";
 import { READING_RETENTION, type ReadingStore } from "./readings.ts";
 import { SNAPSHOT_MISSES, snapshotStep } from "./snapshot.ts";
-import { contextKey, FOLD_VERSION, readSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
+import { contextKey, FOLD_VERSION, readSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows as rowsOfSnapshot, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
 import { retention, type RetentionOptions } from "./retention.ts";
 import type { ReadWatch } from "./schedule.ts";
-import { seriesReads } from "./series-reads.ts";
+import { indicatorMemo, SERIES_READ_BUDGET, seriesReads } from "./series-reads.ts";
 import { unitHistory } from "./unit-history.ts";
 import { fold, foldScratch, rebuild, recordBatch, recordScratch, type ExchangeCursor, type RecordScratch, type RuntimeState } from "./state.ts";
 import { earliest, nextFetch, systemEvent, systemView, type SystemView, type ViewConfig } from "./view.ts";
@@ -182,6 +184,11 @@ export interface RuntimeOptions {
    */
   readonly drillWatches?: readonly DrillWatch[];
   /**
+   * The check-ins of this copy (AL-68). Each pass makes the plan of each check-in after its delivery step. Without the
+   * option, the runtime has no check-in. A check-in that is not live sends nothing.
+   */
+  readonly checkIns?: CheckInOptions;
+  /**
    * The store of the indicator readings. The runtime writes the readings of each fetch before its events. Without a store,
    * the runtime keeps no reading.
    */
@@ -232,6 +239,7 @@ export const REPORT_LIMIT = 10_000;
  * person. Capacity CAP-99 measured the start at each rung on a host with 1 GB of memory and a heap of 556 MB. Each start
  * was ready at 40,000 routes, 19 of 20 starts at 70,000, and no start at 100,000. Thus the start fails above 40,000 routes, and the
  * limit is that rung. The laws of CAP-67 fit only up to 11,000 routes. A host with a larger heap has a larger limit (CAP-108).
+ * The instance gives the line of its heap limit from `routeLine` (AL-249). This value stays for a heap below the lowest measured point.
  */
 export const ROUTE_LIMIT = 40_000;
 
@@ -264,6 +272,8 @@ export interface Pass {
   readonly wakeAt?: Instant;
   /** The ids of the events that are different from the events of the log with the same ids. The log kept its events. */
   readonly conflicts: readonly string[];
+  /** The check-in step of the pass, when the runtime has check-ins (AL-68). */
+  readonly checkIns?: CheckInStep;
   /**
    * The size of the step of the wall clock that the start of the pass wrote. A hook with times in memory moves them by
    * this size, as the runtime moves its own times.
@@ -369,6 +379,11 @@ export interface Runtime {
    */
   take(page: ReceivedPage): PageTake;
   /**
+   * This function writes one tap of the person on the check-in `checkIn` (AL-68), and it starts the next pass. It gives false
+   * for a check-in that the runtime does not have, and then it writes nothing. The caller checks the code before the call.
+   */
+  checkIn(checkIn: string, via: ChannelId | "ui", duress: boolean): boolean;
+  /**
    * This function gives the times of entry of the parts of the state on this copy (AL-18). An import gets the time of the
    * read that brought it, not the time of the other copy. The history route reads them.
    */
@@ -394,6 +409,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   const frame = isFrameClock(clock) ? clock : undefined;
   // The name of each step of synchronous work (AL-222). With no function, the step runs with no name.
   const within: PhaseScope = options.phase ?? ((_, work) => work());
+  // Each row of a start snapshot has a name. The rows go in the pauses of the write, after the step of the pass (AL-222).
+  const snapshotRows = (snapshot: StartSnapshot) => phasedSteps(within, "snapshot: rows of the start snapshot", rowsOfSnapshot(snapshot));
   // The fold retires on a cadence of the event time (AL-109). Thus the retention is a part of the context of the fold.
   const config: ViewConfig = { ...options.view, sources: options.sources.map((source) => source.describe()), retention: options.retention ?? {} };
   const ids = config.sources.map((source) => source.id);
@@ -557,10 +574,15 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     }
   };
   // The reads of the indicator series between the passes. A pass reads from the store only the changed series.
-  const indicatorReads = store === undefined ? undefined : seriesReads({ store, sources: config.sources });
+  // A budget for each pass spreads the first read after a start over the passes (AL-222).
+  const indicatorReads = store === undefined ? undefined : seriesReads({ store, sources: config.sources, budget: SERIES_READ_BUDGET });
+  // The first complete list of the series reads. Before it, a pass gives no breadth. After it, a series that waits keeps its last read.
+  let seriesListed = false;
   // The history of the signal units (AL-24): one read of each unit in each hour, in the store of the readings.
   const unitReads = store === undefined ? undefined : unitHistory(store);
   const zones = options.zones ?? [];
+  // The breadth and the surprise of the last pass. A pass with the same series and histories does not calculate them again (AL-222).
+  const indicators = indicatorMemo();
 
   const limit = options.snapshotMisses ?? SNAPSHOT_MISSES;
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`The count of snapshot misses is ${limit}, not an integer of 1 or more.`);
@@ -696,6 +718,9 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   // from the own fetch records, not from the merged receipts, because the imports of another copy can fill the receipts.
   // A step of the wall clock moved the fetch records already, thus a sleep of a Linux host gives a step and no gap.
   const period = pollPeriod(config.sources);
+  // The check-ins of this copy (AL-68). They read the down spans of the same poll period.
+  const checkIns = options.checkIns === undefined ? undefined : createCheckIns(options.checkIns, { clock, run: options.run, period, state: () => state, append, wake: options.wake });
+  const checkInIds = new Set(options.checkIns?.checkIns.map((entry) => entry.id) ?? []);
   const followGap = (start: Instant): readonly string[] => {
     const gap = fetchGap(lastRound(state.fetched), start, period);
     if (gap === undefined) return [];
@@ -730,19 +755,23 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       if (closed !== undefined) throw new Error("The runtime is closed: it writes no snapshot.");
       if (snapshotWrite !== undefined) throw new Error("A write of the snapshot is in progress.");
       // The mark is the last event of the log. Each write of the log goes through `append`, thus the state has each event up to it.
-      const head = log.head();
-      const last = [...log.entries({ after: head - 1, types: EVENT_TYPES, limit: 1 })][0];
-      const first = firstEventId(log);
-      if (last === undefined || last.seq !== head || first === undefined) throw new Error("The last event of the log has a type that this build does not know.");
-      const key = snapshotKey(config, { first, recoveries: log.counts().get("recovered") ?? 0 });
+      // The count of each type reads the whole index of the types of the log, thus it has its own name (AL-222).
+      const recoveries = within("snapshot: counts of the log", () => log.counts().get("recovered") ?? 0);
       // The cut: the mark, the state and a copy of the index, in this turn of the loop. A fold gives a new state and does not
       // change the state before it, thus the rows of the cut do not change in the pauses of the write. The folds of a pass
       // change the records of each source of the last state in place (AL-136). Thus the cut ends the record scratch of the
       // pass: the next fold copies each record one time, and the records of the cut do not change.
-      if (passRecords !== undefined) passRecords = recordScratch();
-      const mark: FoldMark = { seq: head, id: last.event.id };
-      const cut = { state, entries: entries.snapshot() };
-      const write = store.writeInChunks(key, mark, snapshotRows(cut), chunks);
+      const { key, mark, cut } = within("snapshot: cut of the state", () => {
+        const head = log.head();
+        const last = [...log.entries({ after: head - 1, types: EVENT_TYPES, limit: 1 })][0];
+        const first = firstEventId(log);
+        if (last === undefined || last.seq !== head || first === undefined) throw new Error("The last event of the log has a type that this build does not know.");
+        if (passRecords !== undefined) passRecords = recordScratch();
+        const mark: FoldMark = { seq: head, id: last.event.id };
+        return { key: snapshotKey(config, { first, recoveries }), mark, cut: { state, entries: entries.snapshot() } };
+      });
+      // The name covers the part of the write before its first pause: the first transaction (AL-222).
+      const write = within("snapshot: start of the write", () => store.writeInChunks(key, mark, snapshotRows(cut), chunks));
       snapshotWrite = write;
       try {
         const count = await write;
@@ -755,18 +784,22 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     eventsAfterSnapshot: () => log.head() - (snapshotMark?.seq ?? 0),
     async pass(stop) {
       if (closed !== undefined) throw new Error("The runtime is closed: its sources have no session.");
-      const stepped = followStep();
-      const start = clock.now();
-      const gapped = followGap(start);
-      places = options.places?.(start) ?? config.places;
-      const due = options.sources.flatMap((source, at) => {
-        const descriptor = config.sources[at]!;
-        return nextFetch(state, descriptor) <= start ? [{ source, descriptor }] : [];
+      // The work before the fetches has a name too (AL-222): the follow of the clock, the places, and the start of the reads.
+      const { stepped, gapped, due, checks, probes } = within("pass: start of the fetches", () => {
+        const stepped = followStep();
+        const start = clock.now();
+        const gapped = followGap(start);
+        places = options.places?.(start) ?? config.places;
+        const due = options.sources.flatMap((source, at) => {
+          const descriptor = config.sources[at]!;
+          return nextFetch(state, descriptor) <= start ? [{ source, descriptor }] : [];
+        });
+        // A watch reads only when it is due, and its check does not throw. It runs next to the fetches.
+        const checks = Promise.all(scheduled.map((watch) => watch.check(clock, stop, life.signal)));
+        // The probes of the down channels run next to the fetches. A probe does not throw, and it ends at the call limit.
+        const probes = channels?.probe(start, lastFetchSuccess(state.health));
+        return { stepped, gapped, due, checks, probes };
       });
-      // A watch reads only when it is due, and its check does not throw. It runs next to the fetches.
-      const checks = Promise.all(scheduled.map((watch) => watch.check(clock, stop, life.signal)));
-      // The probes of the down channels run next to the fetches. A probe does not throw, and it ends at the call limit.
-      const probes = channels?.probe(start, lastFetchSuccess(state.health));
       // Each fetch ends before the pass ends, also when one of them fails. Thus no fetch of a pass runs on in the next pass.
       // The fetches of the pass share one record scratch (AL-136). Thus n fetches of n sources copy each record of the sources one time, not n times.
       passRecords = recordScratch();
@@ -785,77 +818,108 @@ export function openRuntime(options: RuntimeOptions): Runtime {
 
       const at = clock.now();
       // The breadth of the indicator signals at the time of the view. A fault of the store gives no breadth, and the pass continues.
-      const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
-      const breadth = signals === undefined ? undefined : indicatorBreadth(signals, places, zones);
-      // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
-      // A fault of the store gives no surprise or no write, and the pass continues.
-      const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicatorSurprise(breadth, unitReads.histories(bucketOf(at)), MIN_READS, unitReads.pairs(bucketOf(at))));
-      if (breadth !== undefined) guarded("add", () => unitReads?.record(at, indicatorUnits(breadth)));
-      // Each due drill starts before the view. Thus the system fold of the view gives its run, and the delivery step sends it.
-      const drills = options.drills ?? [];
-      const started = drillStarts(state, drills, self, at);
-      if (started.length > 0) conflicts.push(...append(started));
-      const drilled = drillStep(state, drills, self, at);
-      // Each source with no mode gets its mode before the view (AL-73). The first start seeds the modes, and a later new source observes.
-      const modes = modeEvents(state, config.sources, at);
-      if (modes.length > 0) conflicts.push(...append(modes));
-      // Each new block of the event loop goes into the log before the view (AL-88). A block that the log has changes nothing.
-      const blocks = readBlocks().map((block) => blockEvent(block, options.run)).filter((event) => !log.has(event.id));
-      if (blocks.length > 0) conflicts.push(...append(blocks));
-      const quotas = readQuotas();
-      const stores = readStores();
-      // The persons with a hold of the send limit (AL-81). With no delivery, no person has a hold, and each open line stays.
-      const held = dispatcher === undefined ? undefined : heldOf(at);
-      const stale = options.stale?.(at);
+      // The names of the sections of the pass (AL-222). On 2026-11-29 a small host had blocks of 11 to 18 s in the pass
+      // outside the named steps. Each section has a name, thus the block line names the section that holds the loop.
+      // Each section starts after one turn of the event loop (AL-222). On 2026-11-29 one block of a small host held the
+      // indicator reads, the view and the delivery step with no turn, and the liveness check stopped the child. With a
+      // turn between the sections, the liveness reply comes between them, and a block is only as long as its longest section.
+      await nextTurn();
+      const { breadth, surprise } = within("pass: indicator reads", () => {
+        // Each read and write of the indicators has its own name (AL-222). On 2026-11-30 a small host waited 15 s in this
+        // section with 0.5 s of CPU, and the name of the section did not tell which store waited.
+        const signals = indicatorReads === undefined ? undefined : within("indicators: signals of the series", () => guarded("read", () => indicatorReads.signals(at)));
+        if (signals !== undefined && indicatorReads?.pending() === 0) seriesListed = true;
+        // A list before the first complete list gives no breadth. Thus the pass writes no part of the series as the units of an hour.
+        const breadth = signals === undefined || !seriesListed ? undefined : within("indicators: breadth", () => indicators.breadth(signals, places, zones));
+        // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
+        // A fault of the store gives no surprise or no write, and the pass continues.
+        const surprise =
+          breadth === undefined || unitReads === undefined
+            ? undefined
+            : within("indicators: histories of the units", () => guarded("read", () => indicators.surprise(breadth, unitReads.histories(bucketOf(at)), unitReads.pairs(bucketOf(at)))));
+        if (breadth !== undefined) within("indicators: record of the units", () => guarded("add", () => unitReads?.record(at, indicatorUnits(breadth))));
+        return { breadth, surprise };
+      });
+      await nextTurn();
+      const { drilled, quotas, stores, held, stale } = within("pass: steps before the view", () => {
+        // Each due drill starts before the view. Thus the system fold of the view gives its run, and the delivery step sends it.
+        const drills = options.drills ?? [];
+        const started = drillStarts(state, drills, self, at);
+        if (started.length > 0) conflicts.push(...append(started));
+        const drilled = drillStep(state, drills, self, at);
+        // Each source with no mode gets its mode before the view (AL-73). The first start seeds the modes, and a later new source observes.
+        const modes = modeEvents(state, config.sources, at);
+        if (modes.length > 0) conflicts.push(...append(modes));
+        // Each new block of the event loop goes into the log before the view (AL-88). A block that the log has changes nothing.
+        const blocks = readBlocks().map((block) => blockEvent(block, options.run)).filter((event) => !log.has(event.id));
+        if (blocks.length > 0) conflicts.push(...append(blocks));
+        const quotas = readQuotas();
+        const stores = readStores();
+        // The persons with a hold of the send limit (AL-81). With no delivery, no person has a hold, and each open line stays.
+        const held = dispatcher === undefined ? undefined : heldOf(at);
+        const stale = options.stale?.(at);
+        return { drilled, quotas, stores, held, stale };
+      });
+      await nextTurn();
       const view = within("pass: view of the state", () => systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }) }));
       folds = view.folds;
       const event = systemEvent(view);
       if (event !== undefined) conflicts.push(...append([event]));
       // The verdict of each source that observes. A source that passes goes live before the delivery step.
+      await nextTurn();
       const observed = within("pass: observe step", () => observeStep(state, view.incidents, observeParts, at));
       if (observed.events.length > 0) conflicts.push(...append(observed.events));
 
       // The system reports of this pass are incidents too, thus the delivery comes after their write.
       // The name covers only the part of the step before its first wait (AL-222).
+      await nextTurn();
       const delivery = await within("pass: delivery step", () => dispatcher?.step(at));
       if (delivery !== undefined) conflicts.push(...delivery.conflicts);
-      // A new or an ended exhaustion goes into the view of the next pass. Thus that pass comes at once, not at the next fetch.
-      // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
-      const changed = delivery !== undefined && JSON.stringify(delivery.exhausted) !== JSON.stringify(exhausted ?? []);
-      if (delivery !== undefined) exhausted = delivery.exhausted;
-      if (delivery !== undefined) routed = delivery.routes.length;
-      // A new person with a hold goes into the view of the next pass. Thus that pass comes at once, and the person gets the notice.
-      const heldChanged = held !== undefined && delivery !== undefined && personsOf(heldOf(clock.now())) !== personsOf(held);
-      // A run that starts to open a line, or an accepted send on a down channel, changes a line in the view of the next pass.
-      const down = delivery !== undefined && channels !== undefined && channels.step(delivery, clock.now(), downChannels(state.lines, self), lastFetchSuccess(state.health));
-      // The calls of the probes and of the step go into the log (AL-147). The placement measures each shared channel from them.
-      const calls = channels?.calls() ?? [];
-      if (calls.length > 0) conflicts.push(...append([callsEvent(self, calls, clock.now(), lastFetchSuccess(state.health))]));
-      // The conditions of the observe mode go into the view of the next pass. A new condition brings that pass at once. A new
-      // reason with the same facts does not, because the system reports keep no reason as a fact.
-      const since = new Map(Object.entries(state.modes).flatMap(([source, track]) => (track.since === undefined ? [] : [[source as SourceId, track.since] as const])));
-      const conditions = observeConditions(observed.verdicts, delivery === undefined ? [] : lifeSafety, state.merge, since);
-      const factsOf = (list: readonly ObserveCondition[] | undefined): string => JSON.stringify((list ?? []).map((entry) => [entry.source, entry.state, entry.incidents]));
-      const observeChanged = factsOf(conditions) !== factsOf(observing);
-      observing = conditions;
-      // The end of the observed time of a source is a timer: its verdict can pass then.
-      const observeEnds = observed.verdicts.map((verdict) => verdict.since + verdict.window).filter((time) => time > at);
+      // The check-ins read the routes of the delivery step: the risk at the places of each person. Their sends are a part of the delivery phase.
+      if (checkIns !== undefined) await nextTurn();
+      const checked = checkIns === undefined ? undefined : await within("pass: delivery step", () => checkIns.step(at, delivery?.routes ?? []));
+      if (checked !== undefined) conflicts.push(...checked.conflicts);
+      await nextTurn();
+      const { wakeAt, modes } = within("pass: steps after the delivery", () => {
+        // A new or an ended exhaustion goes into the view of the next pass. Thus that pass comes at once, not at the next fetch.
+        // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
+        const changed = delivery !== undefined && JSON.stringify(delivery.exhausted) !== JSON.stringify(exhausted ?? []);
+        if (delivery !== undefined) exhausted = delivery.exhausted;
+        if (delivery !== undefined) routed = delivery.routes.length;
+        // A new person with a hold goes into the view of the next pass. Thus that pass comes at once, and the person gets the notice.
+        const heldChanged = held !== undefined && delivery !== undefined && personsOf(heldOf(clock.now())) !== personsOf(held);
+        // A run that starts to open a line, or an accepted send on a down channel, changes a line in the view of the next pass.
+        const down = delivery !== undefined && channels !== undefined && channels.step(delivery, clock.now(), downChannels(state.lines, self), lastFetchSuccess(state.health));
+        // The calls of the probes and of the step go into the log (AL-147). The placement measures each shared channel from them.
+        const calls = channels?.calls() ?? [];
+        if (calls.length > 0) conflicts.push(...append([callsEvent(self, calls, clock.now(), lastFetchSuccess(state.health))]));
+        // The conditions of the observe mode go into the view of the next pass. A new condition brings that pass at once. A new
+        // reason with the same facts does not, because the system reports keep no reason as a fact.
+        const since = new Map(Object.entries(state.modes).flatMap(([source, track]) => (track.since === undefined ? [] : [[source as SourceId, track.since] as const])));
+        const conditions = observeConditions(observed.verdicts, delivery === undefined ? [] : lifeSafety, state.merge, since);
+        const factsOf = (list: readonly ObserveCondition[] | undefined): string => JSON.stringify((list ?? []).map((entry) => [entry.source, entry.state, entry.incidents]));
+        const observeChanged = factsOf(conditions) !== factsOf(observing);
+        observing = conditions;
+        // The end of the observed time of a source is a timer: its verdict can pass then.
+        const observeEnds = observed.verdicts.map((verdict) => verdict.since + verdict.window).filter((time) => time > at);
 
-      // The old readings go at most once in each interval of the retirements.
-      if (store !== undefined && (pruned === undefined || at - pruned >= kept.every)) {
-        pruned = at;
-        guarded("prune", (readings) => {
-          readings.prune(at - keep);
-          indicatorReads?.pruned(at - keep);
-          unitReads?.pruned(at - keep);
-        });
-      }
+        // The old readings go at most once in each interval of the retirements.
+        if (store !== undefined && (pruned === undefined || at - pruned >= kept.every)) {
+          pruned = at;
+          within("pass: prune of the readings", () => guarded("prune", (readings) => {
+            readings.prune(at - keep);
+            indicatorReads?.pruned(at - keep);
+            unitReads?.pruned(at - keep);
+          }));
+        }
 
-      // A source, a balance watch or a probe of a down channel can come due after `start`, while the fetches of the pass
-      // run. A fetch that runs to its limit of one interval also ends at its next fetch. Such work is due, not a fault:
-      // its wake is the first instant after the pass.
-      const nextWork = earliest([...config.sources.map((descriptor) => nextFetch(state, descriptor)), ...scheduled.map((watch) => watch.nextReadAt()), channels?.wakeAt()]);
-      const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged ? at + 1 : undefined]);
+        // A source, a balance watch or a probe of a down channel can come due after `start`, while the fetches of the pass
+        // run. A fetch that runs to its limit of one interval also ends at its next fetch. Such work is due, not a fault:
+        // its wake is the first instant after the pass.
+        const nextWork = earliest([...config.sources.map((descriptor) => nextFetch(state, descriptor)), ...scheduled.map((watch) => watch.nextReadAt()), channels?.wakeAt()]);
+        const wakeAt = earliest([nextWork === undefined ? undefined : Math.max(nextWork, at + 1), view.wakeAt, delivery?.wakeAt, checked?.wakeAt, drilled.wakeAt, ...observeEnds, changed || down || observeChanged || heldChanged || (indicatorReads?.pending() ?? 0) > 0 ? at + 1 : undefined]);
+        return { wakeAt, modes: modeStatus(state, observed.verdicts) };
+      });
       const pass: Pass = {
         at,
         fetched: due.map(({ descriptor }) => descriptor.id),
@@ -863,16 +927,25 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         conflicts,
         ...(stepped.size === 0 ? {} : { stepped: stepped.size }),
         ...(delivery === undefined ? {} : { delivery }),
+        ...(checked === undefined ? {} : { checkIns: checked }),
         ...(wakeAt === undefined ? {} : { wakeAt }),
         ...(breadth === undefined ? {} : { breadth }),
         ...(surprise === undefined ? {} : { surprise }),
-        modes: modeStatus(state, observed.verdicts),
+        modes,
       };
-      await options.onPass?.(pass);
+      // The work of the host after each pass (the reports, the heartbeats, the reload check) has its own step (AL-222).
+      await nextTurn();
+      await within("pass: work after the pass", () => options.onPass?.(pass));
       return pass;
     },
-    share: (after, limit) => sharePage(log, { copy: self, log: logId }, after, limit),
+    share: (after, limit) => within("exchange: share of a page", () => sharePage(log, { copy: self, log: logId }, after, limit)),
     position: (copy) => (positions.get(copy) ?? state.exchanges[copy])?.next ?? 0,
+    checkIn: (checkIn, via, duress) => {
+      if (!checkInIds.has(checkIn)) return false;
+      append([tapEvent(checkIn, via, duress, clock.now(), state.steps.length)]);
+      options.wake?.();
+      return true;
+    },
     take: (page) => within("exchange: take of a page", () => {
       const logged = state.exchanges[page.copy];
       const result = importPage(page, { self, position: positions.get(page.copy) ?? logged, logged, now: clock.now() });

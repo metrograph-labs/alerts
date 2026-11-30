@@ -162,14 +162,29 @@ function distanceTo(area: Extract<IndicatorArea, { readonly type: "point" | "lin
  * This function tells if the area of a series meets a watched place. It gives `undefined` when the match cannot read
  * the area: a zone with no regions in the table, or a shape that `@mark1russell7/geo` refuses.
  *
- * - A `code` area meets a place when it covers a code of the place, by the rule of `regionCovers`.
+ * - A `code` area meets a place when it covers a code of the place, by the rule of `regionCovers`. An ISO 3166-1 code
+ *   of a country also meets a place with an ISO 3166-2 code of that country, for example `UA` and `UA-18` (AL-237).
  * - A `point`, a `line` or a `polygon` meets a place with a position at the buffer of the place or nearer. It meets no
  *   place with no position.
- * - A `zone` meets a place when a region of the zone in the table covers a code of the place.
+ * - A `zone` meets a place when a region of the zone in the table meets a code of the place, by the same rules.
  * - A `world` area meets no place. Only the breadth of the world holds it.
  */
 export function areaMeetsPlace(area: IndicatorArea, place: WatchedPlace, zones: readonly ZoneRegions[] = []): boolean | undefined {
   return meets(area, place, zoneTable(zones));
+}
+
+/** The form of an ISO 3166-1 alpha-2 code. */
+const COUNTRY = /^[A-Z]{2}$/;
+
+/**
+ * This function tells if a code of an indicator meets a code of a place. The rule of `regionCovers` decides. A country
+ * also meets each of its subdivisions. An indicator of a country tells about each place in it.
+ *
+ * The live match of the alerts does not use this rule. A report of a country does not go to each place of its regions.
+ */
+function codeMeets(area: RegionCode, place: RegionCode): boolean {
+  if (regionCovers(area, place)) return true;
+  return area.system === "iso3166" && place.system === "iso3166" && COUNTRY.test(area.code) && place.code.startsWith(`${area.code}-`);
 }
 
 function meets(area: IndicatorArea, place: WatchedPlace, table: ReadonlyMap<string, readonly RegionCode[]>): boolean | undefined {
@@ -177,11 +192,11 @@ function meets(area: IndicatorArea, place: WatchedPlace, table: ReadonlyMap<stri
     case "world":
       return false;
     case "code":
-      return place.codes.some((code) => regionCovers(area, code));
+      return place.codes.some((code) => codeMeets(area, code));
     case "zone": {
       const regions = table.get(zoneKey(area.system, area.code));
       if (regions === undefined) return undefined;
-      return place.codes.some((code) => regions.some((region) => regionCovers(region, code)));
+      return place.codes.some((code) => regions.some((region) => codeMeets(region, code)));
     }
     default: {
       if (place.at === undefined) return false;

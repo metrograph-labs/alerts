@@ -11,7 +11,7 @@
  *
  * Cost: a pass reads the store only at the first use. A new bucket or a delete calculates the histories again, in
  * O(buckets × units). The histories of the pairs take O(buckets × k²), with k the units of one scope. Each other pass
- * reuses them.
+ * reuses them. The write of the bucket of a pass, and a delete of no held bucket, keep them (AL-222).
  */
 import { bucketOf, HISTORY_BUCKET, pairHistories, signalHistories, type BucketReads, type Duration, type Instant, type PairHistory, type SignalHistory, type SignalUnit } from "@mark1russell7/alerts";
 import type { ReadingStore } from "./readings.ts";
@@ -64,12 +64,18 @@ export function unitHistory(store: ReadingStore, size: Duration = HISTORY_BUCKET
       if (units.length === 0 || all.has(bucket)) return;
       store.addUnitReads({ bucket, units });
       all.set(bucket, units);
-      cached = undefined;
+      // The histories hold only the buckets before their bound. The bucket of a pass is at the bound or later, thus it
+      // changes no history of that pass. Each other pass of the hour reuses them (AL-222).
+      if (cached !== undefined && bucket < cached.before) cached = undefined;
     },
     pruned(before) {
       if (buckets === undefined) return;
-      for (const bucket of [...buckets.keys()]) if (bucket < before) buckets.delete(bucket);
-      cached = undefined;
+      for (const bucket of [...buckets.keys()]) {
+        if (bucket >= before) continue;
+        buckets.delete(bucket);
+        // Only a delete of a bucket that the histories hold changes them.
+        if (cached !== undefined && bucket < cached.before) cached = undefined;
+      }
     },
   };
 }
