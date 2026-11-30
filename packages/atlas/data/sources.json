@@ -30088,5 +30088,362 @@
       "https://tieto.traficom.fi/robots.txt",
       "https://tieto.traficom.fi/en/statistics/satellite-navigation-service-interferences-finland"
     ]
+  },
+  {
+    "id": "twc-warn-listings",
+    "name": "Texas Workforce Commission: the WARN notices of each year (Excel files)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://www.twc.texas.gov/data-reports/warn-notice",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.twc.texas.gov/agency/laws-rules-policy",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The policies of TWC say nothing about automated reading. TWC asserts its copyright and reserves all other rights. The policies forbid frames and the display of TWC content as the content of another body. The robots.txt of www.twc.texas.gov permits the path of the files."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown (the file of 2026-11-24 had notices up to 2026-11-23)",
+    "history": "The page gives one file for each year from 2020 to 2026.",
+    "rateLimit": "unknown",
+    "coverage": "Texas: each WARN notice of a plant closure or a mass layoff. Each row has the job site, the county, the city, the count of workers and the layoff date. On 2026-11-30 the file of 2026 had 123 notices.",
+    "origins": [
+      "twc"
+    ],
+    "path": [
+      "www.twc.texas.gov"
+    ],
+    "decision": "plan",
+    "reason": "The file gives each WARN notice of Texas with no key, and TWC updates it during the year. A notice comes about 60 days before the layoff. A user who names an employer can match it.",
+    "evidence": [
+      "https://www.twc.texas.gov/data-reports/warn-notice",
+      "https://www.twc.texas.gov/sites/default/files/oei/docs/warn-act-listings-2026-twc.xlsx",
+      "https://www.twc.texas.gov/agency/laws-rules-policy",
+      "https://www.twc.texas.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "texas-open-data-warn",
+    "name": "Texas Open Data Portal: the WARN notices of TWC (Socrata dataset 8w53-c4f6, JSON)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://data.texas.gov/resource/8w53-c4f6.json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The metadata of the dataset has no licence. The footer of the portal links to the terms of service of Socrata, and the round did not read them. The robots.txt of data.texas.gov permits the /resource paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "Months: on 2026-11-30 the newest notice date was 2026-06-23, and the rows had their last update on 2026-07-07.",
+    "history": "The description tells of the notices of the current year. The read gave 2368 rows.",
+    "rateLimit": "unknown",
+    "coverage": "Texas: the same fields as the Excel files of TWC. A search of the Socrata catalog for WARN and for worker adjustment found no other WARN dataset.",
+    "origins": [
+      "twc"
+    ],
+    "path": [
+      "data.texas.gov"
+    ],
+    "decision": "later",
+    "reason": "The API gives the WARN notices of Texas as JSON with no key. But the rows stopped on 2026-07-07, and the Excel file of TWC is current.",
+    "evidence": [
+      "https://data.texas.gov/api/views/8w53-c4f6.json",
+      "https://data.texas.gov/resource/8w53-c4f6.json?$select=count(*),max(notice_date),max(wfdd_received_date)",
+      "https://data.texas.gov/robots.txt",
+      "https://data.texas.gov/",
+      "https://api.us.socrata.com/api/catalog/v1?q=WARN&limit=100"
+    ]
+  },
+  {
+    "id": "edd-warn-report",
+    "name": "California EDD: the WARN report of the current fiscal year (Excel file)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://edd.ca.gov/en/jobs_and_training/layoff_services_warn",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://edd.ca.gov/en/about_edd/conditions_of_use/",
+      "automated": "forbidden",
+      "redistribution": "allowed",
+      "note": "The conditions of use forbid bots, spiders and other automated tools that scrape data, unless the State explicitly permits them. They tell that most of the information is public and can be shared or copied. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "The EDD updates the file each Tuesday and Thursday. The file of 2026-11-24 had notices processed up to 2026-11-18.",
+    "history": "The file covers the fiscal year from 2026-07-01. PDF reports give the earlier fiscal years from 2014.",
+    "rateLimit": "unknown",
+    "coverage": "California: each WARN notice, with the county, the notice date, the effective date, the company, the type, the count of workers and the address. The file had 594 notices.",
+    "origins": [
+      "ca-edd"
+    ],
+    "path": [
+      "edd.ca.gov"
+    ],
+    "decision": "reject",
+    "reason": "The file gives each WARN notice of California with no key. But the conditions of use of the site forbid automated tools that scrape data.",
+    "evidence": [
+      "https://edd.ca.gov/en/jobs_and_training/layoff_services_warn",
+      "https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx",
+      "https://edd.ca.gov/en/about_edd/conditions_of_use/",
+      "https://edd.ca.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "wa-esd-warn-database",
+    "name": "Washington Employment Security Department: the WARN layoff and closure database (HTML table in a frame)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://esd.wa.gov/employer-requirements/layoffs-and-employee-notifications/worker-adjustment-and-retraining-notification-warn-layoff-and-closure-database",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms for the database. The robots.txt of esd.wa.gov permits the page. The read of the robots.txt of fortress.wa.gov, the host of the frame, ended with a connection reset."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Washington: each WARN notice, with the employer, the places, the effective date, the count of workers, the type and the date of receipt.",
+    "origins": [
+      "wa-esd"
+    ],
+    "path": [
+      "esd.wa.gov"
+    ],
+    "decision": "later",
+    "reason": "The page shows the table in a frame from fortress.wa.gov, with no feed. The round could not read the robots.txt of that host, so it read no other path.",
+    "evidence": [
+      "https://esd.wa.gov/about-employees/warn",
+      "https://esd.wa.gov/employer-requirements/layoffs-and-employee-notifications/worker-adjustment-and-retraining-notification-warn-layoff-and-closure-database",
+      "https://esd.wa.gov/robots.txt",
+      "https://fortress.wa.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "dila-bodacc-pcl",
+    "name": "DILA: the BODACC files of the collective procedures (PCL, XML in a tar file for each issue)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://echanges.dila.gouv.fr/OPENDATA/BODACC/FluxAnneeCourante/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.data.gouv.fr/datasets/bodacc",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The dataset on data.gouv.fr has the Licence Ouverte (fr-lo), which permits reuse with credit. The terms say nothing about automated reading. echanges.dila.gouv.fr has no robots.txt. A discussion of the dataset asks reusers to delete the notices that the BODACC removes."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "One file for each issue of the BODACC, about each working day. The file of the issue of 2026-11-30 had the time 12:00:31 GMT.",
+    "history": "The folder FluxAnneeCourante holds the files of the current year. The folder FluxHistorique holds the earlier years.",
+    "rateLimit": "unknown",
+    "coverage": "France: the judgments of the commercial courts on companies and traders, with the court, the company and its RCS number. The file of 2026-11-30 had 628 notices, 124 of them openings of a judicial liquidation.",
+    "origins": [
+      "dila"
+    ],
+    "path": [
+      "echanges.dila.gouv.fr"
+    ],
+    "decision": "plan",
+    "reason": "The files give each judgment of safeguard, receivership or liquidation of a French company, with no key. A closure is a loss of income for each worker. A user who names an employer can match its RCS number.",
+    "evidence": [
+      "https://www.data.gouv.fr/api/1/datasets/bodacc/",
+      "https://echanges.dila.gouv.fr/OPENDATA/BODACC/",
+      "https://echanges.dila.gouv.fr/OPENDATA/BODACC/FluxAnneeCourante/",
+      "https://echanges.dila.gouv.fr/OPENDATA/BODACC/FluxAnneeCourante/PCL_BXA20260230.taz",
+      "https://echanges.dila.gouv.fr/robots.txt"
+    ]
+  },
+  {
+    "id": "bodacc-ods-api",
+    "name": "DILA: the BODACC API on Opendatasoft (dataset annonces-commerciales, JSON)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://bodacc-datadila.opendatasoft.com/api/explore/v2.0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.data.gouv.fr/dataservices/672cf66ea47b8d4c15d13d5b",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The DILA offers the API free of charge for reuse, under the Licence Ouverte. But the robots.txt of bodacc-datadila.opendatasoft.com and of www.bodacc.fr disallows /api/ for each agent."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "France: the same notices as the files of the BODACC, with filters.",
+    "origins": [
+      "dila"
+    ],
+    "path": [
+      "bodacc-datadila.opendatasoft.com"
+    ],
+    "decision": "later",
+    "reason": "The robots.txt disallows the /api/ paths, so the round did not read the API. The files of echanges.dila.gouv.fr give the same notices.",
+    "evidence": [
+      "https://www.data.gouv.fr/api/1/dataservices/672cf66ea47b8d4c15d13d5b/",
+      "https://bodacc-datadila.opendatasoft.com/robots.txt",
+      "https://www.bodacc.fr/robots.txt"
+    ]
+  },
+  {
+    "id": "eurofound-erm-events",
+    "name": "Eurofound: the restructuring events database of the European Restructuring Monitor",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://apps.eurofound.europa.eu/restructuring-events/search",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.eurofound.europa.eu gave 429. apps.eurofound.europa.eu has no robots.txt. The round read no terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "Since 2002, according to search results.",
+    "rateLimit": "unknown",
+    "coverage": "The 27 EU Member States and Norway: large restructuring events with the announced job losses, from media reports, according to search results.",
+    "origins": [
+      "eurofound"
+    ],
+    "path": [
+      "apps.eurofound.europa.eu"
+    ],
+    "decision": "later",
+    "reason": "The database gives the announced job losses of large employers in Europe. But the main host gave 429, so the round read no other path.",
+    "evidence": [
+      "https://www.eurofound.europa.eu/robots.txt",
+      "https://apps.eurofound.europa.eu/robots.txt"
+    ]
+  },
+  {
+    "id": "uk-gazette-insolvency",
+    "name": "The Gazette: the insolvency notices of the United Kingdom",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://www.thegazette.co.uk/insolvency",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.thegazette.co.uk/data",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.thegazette.co.uk gave 202 with an empty body, so the round read no other path. Search results tell of a linked data API and a paid data service."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The United Kingdom: the notices of winding-up, administration and bankruptcy, according to search results.",
+    "origins": [
+      "uk-gazette"
+    ],
+    "path": [
+      "www.thegazette.co.uk"
+    ],
+    "decision": "later",
+    "reason": "The notices tell of the insolvency of a company. But the robots.txt gave no rules, so the round read no other path.",
+    "evidence": [
+      "https://www.thegazette.co.uk/robots.txt"
+    ]
+  },
+  {
+    "id": "quebec-collective-layoff-lists",
+    "name": "The Quebec ministry of labour (MTESS): the monthly lists of the notices of collective layoff (PDF)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://www.quebec.ca/entreprises-et-travailleurs-autonomes/administrer-gerer/embauche-gestion-personnel/licenciement-depart-employe/licenciement-collectif",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.quebec.ca/conditions-utilisation",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The conditions of use of Québec.ca permit only personal and non-commercial use. The government keeps the exclusive rights of the information. cdn-contenu.quebec.ca has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "A month or more: one PDF list for each month. The list of 2026-10 gave 404 on 2026-11-30.",
+    "history": "Search results give monthly lists from 2024.",
+    "rateLimit": "unknown",
+    "coverage": "Quebec: each notice of collective layoff, with the region, the employer, the dates and the count of workers, according to search results.",
+    "origins": [
+      "quebec-mtess"
+    ],
+    "path": [
+      "cdn-contenu.quebec.ca"
+    ],
+    "decision": "reject",
+    "reason": "The lists are monthly PDF files, so they are records, not alerts. The conditions of use permit only personal and non-commercial use.",
+    "evidence": [
+      "https://www.quebec.ca/entreprises-et-travailleurs-autonomes/administrer-gerer/embauche-gestion-personnel/licenciement-depart-employe/licenciement-collectif",
+      "https://www.quebec.ca/conditions-utilisation",
+      "https://www.quebec.ca/robots.txt",
+      "https://cdn-contenu.quebec.ca/robots.txt",
+      "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/emploi-solidarite-sociale/publications-adm/documents-administratifs/avis_licenciements_collectifs/LI_licenciement-collectif_2026-10_MESS.pdf"
+    ]
   }
 ]
