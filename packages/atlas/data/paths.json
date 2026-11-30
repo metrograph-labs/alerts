@@ -3538,5 +3538,17 @@
     "name": "dip.amesaero.nasa.gov",
     "kind": "host",
     "note": "The host of the Digital Information Platform of NASA, the catalog of nasa-dip-notam."
+  },
+  {
+    "id": "navvarn.sjofartsverket.se",
+    "name": "navvarn.sjofartsverket.se",
+    "kind": "host",
+    "note": "The host of the navigational warnings of Sjöfartsverket, the pages of sjofartsverket-navvarn."
+  },
+  {
+    "id": "tieto.traficom.fi",
+    "name": "tieto.traficom.fi",
+    "kind": "host",
+    "note": "The host of the statistics of Traficom, the page of traficom-gnss-statistics."
   }
 ]

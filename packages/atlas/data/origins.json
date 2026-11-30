@@ -2279,7 +2279,7 @@
     "id": "fintraffic",
     "name": "Fintraffic, the operator of the Digitraffic services of Finland",
     "issues": null,
-    "note": "The records of digitraffic-road, digitraffic-rail, digitraffic-rail-messages, digitraffic-rail-causes and digitraffic-marine name this body."
+    "note": "The records of digitraffic-road, digitraffic-rail, digitraffic-rail-messages, digitraffic-rail-causes and digitraffic-marine name this body. Round 71: the record of digitraffic-nautical-warnings also names it."
   },
   {
     "id": "fraunhofer-ise",
@@ -2537,7 +2537,7 @@
     "id": "dma",
     "name": "The Danish Maritime Authority (DMA)",
     "issues": null,
-    "note": "The DMA publishes the warnings of Danish waters through Niord, its open-source system."
+    "note": "The DMA publishes the warnings of Danish waters through Niord, its open-source system. Round 71: the record of dma-niord-warnings also gives the class of GNSS interference."
   },
   {
     "id": "alaska-dec",
@@ -3138,5 +3138,17 @@
     "name": "ENAIRE, the air navigation service provider of Spain",
     "issues": null,
     "note": "The record of enaire-notam-geospatial names this issuer."
+  },
+  {
+    "id": "sjofartsverket",
+    "name": "Sjöfartsverket, the Swedish Maritime Administration",
+    "issues": null,
+    "note": "The record of sjofartsverket-navvarn names this issuer. It is the coordinator of the warnings of the Baltic Sea sub-area."
+  },
+  {
+    "id": "traficom",
+    "name": "Traficom, the Finnish Transport and Communications Agency",
+    "issues": null,
+    "note": "The record of traficom-gnss-statistics names this issuer. Traficom monitors the GNSS frequencies in Finland."
   }
 ]
