@@ -402,9 +402,19 @@ function keyedSnapshots(folder: string, legacy: OpenFile | undefined, options: S
     files.set(path, { path, store });
     return store;
   };
+  // On Windows a file that another connection holds open (the checkpoint worker, a scanner) refuses a delete with
+  // EBUSY or EPERM. The prune then keeps that file, and the next prune deletes it (AL-222).
+  const remove = (path: string): void => {
+    try {
+      rmSync(path, { force: true });
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (code !== "EBUSY" && code !== "EPERM") throw error;
+    }
+  };
   const drop = (file: OpenFile): void => {
     file.store.close();
-    for (const side of SIDE_FILES) rmSync(`${file.path}${side}`, { force: true });
+    for (const side of SIDE_FILES) remove(`${file.path}${side}`);
   };
   // The newest `keep` files stay: the file of the last write, and the files with the newest changes.
   const prune = (written: string): void => {
@@ -422,7 +432,7 @@ function keyedSnapshots(folder: string, legacy: OpenFile | undefined, options: S
       const open = files.get(path);
       files.delete(path);
       if (open !== undefined) drop(open);
-      else for (const side of SIDE_FILES) rmSync(`${path}${side}`, { force: true });
+      else for (const side of SIDE_FILES) remove(`${path}${side}`);
     }
   };
   const closeAll = (): void => {
