@@ -70,6 +70,10 @@ describe("the decision of the watch of long blocks (AL-119)", () => {
       "snapshot: start of the write",
       "snapshot: chunk of the write",
       "checkpoint: note of the worker",
+      "indicators: signals of the series",
+      "indicators: breadth",
+      "indicators: histories of the units",
+      "indicators: record of the units",
     ]);
   });
 

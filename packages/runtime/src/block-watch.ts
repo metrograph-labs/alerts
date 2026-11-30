@@ -87,6 +87,10 @@ export const PASS_PHASES = [
   "snapshot: start of the write",
   "snapshot: chunk of the write",
   "checkpoint: note of the worker",
+  "indicators: signals of the series",
+  "indicators: breadth",
+  "indicators: histories of the units",
+  "indicators: record of the units",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */
