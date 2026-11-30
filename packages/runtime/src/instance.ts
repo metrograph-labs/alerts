@@ -152,6 +152,7 @@ import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker 
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
 import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
+import { processHeapLimit, routeLine, type RouteLine } from "./route-line.ts";
 import type { FoldContext } from "./state.ts";
 import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
 import { addZoneCodes, codesAtFix, keepShapes, phasedCache, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
@@ -1062,6 +1063,11 @@ export interface InstanceOptions {
   readonly phase?: PhaseScope;
   /** This function gives the last integrity check of the log when it failed, or `null` (AL-223). Its report is a system report. */
   readonly logIntegrity?: () => LogIntegrity | null;
+  /**
+   * The heap limit of the process in bytes (AL-249). The route line of the copy comes from it. The default is `heap_size_limit`
+   * of V8 at the start. A test gives a value.
+   */
+  readonly heapLimit?: number;
 }
 
 /** The parts of the exchange that the entry gives to the instance. */
@@ -1100,6 +1106,8 @@ export interface Instance {
   readonly zones?: ZoneCodeCounts;
   /** The ids of the field `leaveSources` of the copy that name no source of the instance (AL-219). */
   readonly strayLeaves: readonly string[];
+  /** The route line of this copy, from the heap limit of its process (AL-249). The start writes one line when it has no measured point. */
+  readonly routeLine: RouteLine;
   /** This function gives the state of each quota of the channels. Each call reads the stores of the gates. */
   readonly quotas: () => readonly ChannelQuota[];
   /** The watches of the balances of the paid provider accounts. */
@@ -1594,6 +1602,8 @@ export function openInstance(options: InstanceOptions): Instance {
   // The stack of the alert chain (AL-90). `instanceProblems` refuses a stack with a fault, thus a read that fails gives no chain.
   const chainRead = config.chain === undefined ? undefined : readChain(config.chain);
   const chain = chainRead?.ok === true ? chainRead.chain : undefined;
+  // The route line of this copy comes from the heap limit of its process, not from the memory of the host (AL-249).
+  const routes = routeLine(options.heapLimit ?? processHeapLimit());
   const runtime: Runtime = openRuntime({
     log: options.log,
     clock: wall,
@@ -1617,6 +1627,8 @@ export function openInstance(options: InstanceOptions): Instance {
     delivery,
     // The bound of the reports of the state (AL-145). Without the field, the runtime gives `REPORT_LIMIT`.
     ...(config.reportLimit === undefined ? {} : { reportLimit: config.reportLimit }),
+    // The count of the routes at which the view tells of a risk to the start (AL-249).
+    routeLimit: routes.limit,
     // The drills of the live paths that this copy starts (AL-43). Each person keeps the quiet window of the configuration.
     drills: copyDrills(config.drills ?? [], recipients, copy.id, copy.rank),
     // The drills of the other copies, in the watch of this copy. A copy that stops for a full window tells nothing.
@@ -1794,6 +1806,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(transit === undefined ? {} : { transit }),
     ...(start === undefined ? {} : { zones: start.counts }),
     strayLeaves,
+    routeLine: routes,
     quotas,
     balances,
     uses,
