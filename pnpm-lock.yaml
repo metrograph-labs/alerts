@@ -373,8 +373,8 @@ importers:
         specifier: ^0.68.0
         version: 0.68.17(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.5)(@mark1russell7/rigor-generators@0.2.7)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -438,8 +438,8 @@ importers:
         specifier: ^1.13.16
         version: 1.13.17
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -552,8 +552,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -732,8 +732,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -852,20 +852,20 @@ importers:
         specifier: ^0.9.9
         version: 0.9.12(zod@4.6.7)
       '@mark1russell7/files':
-        specifier: ^0.0.8
-        version: 0.0.8
+        specifier: ^0.0.9
+        version: 0.0.9
       '@mark1russell7/geo':
         specifier: ^0.5.23
-        version: 0.5.23(zod@4.6.7)
+        version: 0.5.25(zod@4.6.7)
       '@mark1russell7/lag':
         specifier: ^0.5.4
         version: 0.5.4(@opentelemetry/api@1.10.0)(async-browser-context@0.3.2(@opentelemetry/api@1.10.0)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@mark1russell7/market':
         specifier: ^0.11.9
-        version: 0.11.9
+        version: 0.11.10
       '@mark1russell7/market-sources':
-        specifier: ^0.5.8
-        version: 0.5.11(@opentelemetry/api@1.10.0)(ws@8.23.0)
+        specifier: ^0.6.10
+        version: 0.6.10(@opentelemetry/api@1.10.0)(ws@8.23.0)
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.5.1
@@ -960,8 +960,8 @@ importers:
         specifier: ^0.68.0
         version: 0.68.17(@mark1russell7/otel-ts@0.11.2(6daebfbeb8d03dcafac7302d907873b9))
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1018,8 +1018,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1115,8 +1115,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1155,8 +1155,8 @@ importers:
         specifier: ^0.0.20
         version: 0.0.20
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1192,8 +1192,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1229,8 +1229,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1269,8 +1269,8 @@ importers:
         specifier: ^0.0.20
         version: 0.0.20
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1303,8 +1303,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1352,8 +1352,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1389,8 +1389,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1426,8 +1426,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1457,8 +1457,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1503,8 +1503,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/alerts-source-usgs':
         specifier: workspace:*
@@ -1543,8 +1543,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1583,8 +1583,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1617,8 +1617,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1654,8 +1654,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1697,8 +1697,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -1737,8 +1737,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/alerts-source-swpc':
         specifier: workspace:*
@@ -1770,18 +1770,21 @@ importers:
       '@mark1russell7/alerts-fetch':
         specifier: workspace:*
         version: link:../fetch
+      '@mark1russell7/files':
+        specifier: ^0.0.9
+        version: 0.0.9
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.5.1
       '@mark1russell7/text':
-        specifier: ^0.0.18
-        version: 0.0.18
+        specifier: ^0.0.27
+        version: 0.0.27
       '@procedures/json':
         specifier: ^0.68.0
         version: 0.68.17(@mark1russell7/otel-ts@0.8.7(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0)(async-browser-context@0.3.2(@opentelemetry/api@1.10.0)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(supports-color@7.2.0)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(zone.js@0.16.3))
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       protobufjs:
         specifier: ^8.8.1
         version: 8.8.1
@@ -1823,8 +1826,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/alerts-runtime':
         specifier: workspace:*
@@ -1875,8 +1878,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/alerts-source-nws-api':
         specifier: workspace:*
@@ -1921,8 +1924,8 @@ importers:
         specifier: ^0.0.17
         version: 0.0.17
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2007,8 +2010,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2099,8 +2102,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2136,8 +2139,8 @@ importers:
         specifier: ^0.0.20
         version: 0.0.20
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2179,8 +2182,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2219,8 +2222,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2262,8 +2265,8 @@ importers:
         specifier: ^0.0.18
         version: 0.0.18
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2402,8 +2405,8 @@ importers:
         specifier: ^3.1.2
         version: 3.1.2
       polite-crawler:
-        specifier: ^0.7.12
-        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -2909,6 +2912,10 @@ packages:
     resolution: {integrity: sha512-buuW544CdVJxxWQUb3fsTC7SxgbxGR9z8yw+KofMWm8x8Rms4bT003bOpk95Ue8wzGvzQfp9vDhuJ/cbzzfaBw==}
     engines: {node: '>=22'}
 
+  '@mark1russell7/files@0.0.9':
+    resolution: {integrity: sha512-oW5FtKnNhK9DrpraHSkeFr2XQkGFOihc2smAkoyrFbee8gJUgObmv6DxYSvq1fn8HRjFrbBQl710PrUWLdyojQ==}
+    engines: {node: '>=22'}
+
   '@mark1russell7/geo@0.5.20':
     resolution: {integrity: sha512-uTIYLJ7/u5G1RdFwV799vd6aPYQKrzs+8wKI5KyHe09vwcsgP5T7Zplk2eZfNZo9pw4GFSNL6yU/YMyeF+/ojA==}
     engines: {node: '>=22.12'}
@@ -2917,8 +2924,8 @@ packages:
     resolution: {integrity: sha512-p5seW+mf/9uz5PJqhSI+nY1jRedpxoSvXrMNpLmw+zXpSkzJfYdZR9SAHqOZ/VRwE0Ak/zQCdyuaDolRJWa9ng==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/geo@0.5.23':
-    resolution: {integrity: sha512-ArPX4xTkonsxWrhVzOdxpfHMiuwJxWyZZsCixGJhU18b06v2WDIGRgViszZvW6ckCDSY4euCTr6zp8h9plPOfA==}
+  '@mark1russell7/geo@0.5.25':
+    resolution: {integrity: sha512-TVtKQSZuYj956Xx1I9habtarI2kcwoE9mGDZaREIGqDaPl9rLj4iyyjLSLyYbz1h4zXy8/EA1XpyWm6b4PgN3Q==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/guidebook@0.5.2':
@@ -2944,16 +2951,16 @@ packages:
     resolution: {integrity: sha512-3Ga3bVOwDX4umhn1ijh5inFX3Ge0hu1A7tnfXHOVK53y/noMKbSbwoLlyLhWm5pcPsYnPUJQiNYI0VKDMZUCgA==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/market-sources@0.5.11':
-    resolution: {integrity: sha512-KVcivokzBvnGpxpx2HX1OX3vFD7sxuQncDQ+VKEXRqPb1tMnIDsDsBmBKXhLFF7jcGpe39zlEjAuOYYMg9BfnQ==}
+  '@mark1russell7/market-sources@0.6.10':
+    resolution: {integrity: sha512-EU1lwlBtlwn7oQlCUAGFUiZVMzlSDwLZQVQjOmI40m+LUK8wAf/Rg0Ay6xWEokkruYval1QXTTIg4BubpucxEg==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/market@0.11.2':
-    resolution: {integrity: sha512-jlEr5lJ3k9Pua4EWQFnWVYruEHpNoiaK7PNNyuUG6sk4VP2XXv/SPYAq5bPYrLtwAPQin6fpyZFB0LeAB075Nw==}
+  '@mark1russell7/market@0.11.10':
+    resolution: {integrity: sha512-qAsWBr4hBaRiIMk+b9e2h8YrFlTG2V7drwb6AQkMLXwCGZXUsp5P20E3KHzNLVCjkqp68WxWhSUZDLYt0tzchg==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/market@0.11.9':
-    resolution: {integrity: sha512-2wGf6Id6LsOBl9mxlWwSubMN0cJAMnSbnicWRqjGS59YaazuVlo/PMmlUqDeN6vrnKZfgO2rBgvz3w77fl0VsA==}
+  '@mark1russell7/market@0.12.0':
+    resolution: {integrity: sha512-LcCd4FyPawfQR/O5Crx3ApNMx54w2LM8sX4TrAdKCGTjSwLJLtKhJLtge2rbwtPaGEPyegUFkpFcWsnL8Nt1BA==}
     engines: {node: '>=22'}
 
   '@mark1russell7/optional@1.5.1':
@@ -3409,6 +3416,10 @@ packages:
 
   '@mark1russell7/text@0.0.21':
     resolution: {integrity: sha512-Y0ZNBrHHeIo9LPJc0dWJrhjQUoK+PQHgotitEaJo3J6xppYPIBqJ0AXQBHjzpdoL7xUWYCqriFNe+WA/4S15KQ==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.0.27':
+    resolution: {integrity: sha512-eHG+8jEF0tIgmTtPSawLCLJJLwPOtaI+3g8FnTDTU0LITCfzl0fiDcqcmqDvvK4qVWZNkLrFosYc/w9TWTB6iA==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.6':
@@ -4894,6 +4905,19 @@ packages:
       playwright-core:
         optional: true
 
+  polite-crawler@0.8.0:
+    resolution: {integrity: sha512-GAC9IHHS0y1JwzMyOUNzdd2wcPR0jOE2aXLYEjcb5CCyrlhrDdLNQtXuep4gzoEd03z+LAgs/evV38QKsxNNgA==}
+    engines: {node: '>=22.19'}
+    hasBin: true
+    peerDependencies:
+      '@huggingface/transformers': ^3.0.0 || ^4.0.0
+      playwright-core: '>=1.40'
+    peerDependenciesMeta:
+      '@huggingface/transformers':
+        optional: true
+      playwright-core:
+        optional: true
+
   postcss@8.5.33:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
     engines: {node: ^10 || ^12 || >=14}
@@ -5768,6 +5792,8 @@ snapshots:
 
   '@mark1russell7/files@0.0.8': {}
 
+  '@mark1russell7/files@0.0.9': {}
+
   '@mark1russell7/geo@0.5.20':
     dependencies:
       '@mark1russell7/optional': 1.5.1
@@ -5778,7 +5804,7 @@ snapshots:
       '@mark1russell7/optional': 1.5.1
       '@mark1russell7/predicates': 0.1.5
 
-  '@mark1russell7/geo@0.5.23(zod@4.6.7)':
+  '@mark1russell7/geo@0.5.25(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.12.1(zod@4.6.7)
       '@mark1russell7/optional': 1.5.1
@@ -5810,10 +5836,10 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/market-sources@0.5.11(@opentelemetry/api@1.10.0)(ws@8.23.0)':
+  '@mark1russell7/market-sources@0.6.10(@opentelemetry/api@1.10.0)(ws@8.23.0)':
     dependencies:
-      '@mark1russell7/market': 0.11.2
-      '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
+      '@mark1russell7/market': 0.12.0
+      '@mark1russell7/quantity': 0.5.1(zod@4.6.7)
       '@mark1russell7/text': 0.0.16
       polite-crawler: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       zod: 4.6.7
@@ -5830,18 +5856,18 @@ snapshots:
       - playwright-core
       - ws
 
-  '@mark1russell7/market@0.11.2':
+  '@mark1russell7/market@0.11.10':
     dependencies:
       '@mark1russell7/guidebook': 0.5.2
       '@mark1russell7/optional': 1.5.1
-      '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
+      '@mark1russell7/quantity': 0.5.1(zod@4.6.7)
       '@mark1russell7/strategy-search': 0.1.2
       '@mark1russell7/strategy-space': 0.1.1
       '@mark1russell7/vex': 0.19.1(zod@4.6.7)
       '@mark1russell7/vex-domains': 0.19.1(zod@4.6.7)
       zod: 4.6.7
 
-  '@mark1russell7/market@0.11.9':
+  '@mark1russell7/market@0.12.0':
     dependencies:
       '@mark1russell7/guidebook': 0.5.2
       '@mark1russell7/optional': 1.5.1
@@ -6171,6 +6197,8 @@ snapshots:
   '@mark1russell7/text@0.0.20': {}
 
   '@mark1russell7/text@0.0.21': {}
+
+  '@mark1russell7/text@0.0.27': {}
 
   '@mark1russell7/text@0.0.6': {}
 
@@ -7635,6 +7663,26 @@ snapshots:
   picomatch@4.0.7: {}
 
   polite-crawler@0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7):
+    dependencies:
+      '@mark1russell7/service': 0.8.20(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+      '@mark1russell7/sqlite': 0.3.12
+      '@mozilla/readability': 0.6.0
+      linkedom: 0.18.15
+      undici: 8.13.1
+      unpdf: 1.9.1
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@napi-rs/canvas'
+      - '@opentelemetry/api'
+      - amqplib
+      - canvas
+      - ioredis
+      - mongodb
+      - pg
+      - ws
+      - zod
+
+  polite-crawler@0.8.0(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7):
     dependencies:
       '@mark1russell7/service': 0.8.20(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
       '@mark1russell7/sqlite': 0.3.12

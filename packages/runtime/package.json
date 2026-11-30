@@ -48,11 +48,11 @@
     "@mark1russell7/alerts-source-tsunami": "workspace:*",
     "@mark1russell7/alerts-source-usgs": "workspace:*",
     "@mark1russell7/algebra": "^0.9.9",
-    "@mark1russell7/files": "^0.0.8",
+    "@mark1russell7/files": "^0.0.9",
     "@mark1russell7/geo": "^0.5.23",
     "@mark1russell7/lag": "^0.5.4",
     "@mark1russell7/market": "^0.11.9",
-    "@mark1russell7/market-sources": "^0.5.8",
+    "@mark1russell7/market-sources": "^0.6.10",
     "@mark1russell7/optional": "^1.5.0",
     "@mark1russell7/otel-ts": "^0.11.2",
     "@mark1russell7/quantity": "^0.4.3",
@@ -84,7 +84,7 @@
     "@procedures/gh": "^0.68.1",
     "@procedures/peer": "^0.68.15",
     "@procedures/shell": "^0.68.0",
-    "polite-crawler": "^0.7.12",
+    "polite-crawler": "^0.8.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

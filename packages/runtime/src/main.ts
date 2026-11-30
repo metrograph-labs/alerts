@@ -58,6 +58,7 @@ import { checkIntegrityInBackground } from "@mark1russell7/sqlite";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { SqliteHostStateStore } from "polite-crawler";
+import { STATIC_MAX_BYTES, STATIC_TIMEOUT_MS } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { fetchTransport, quotaGate } from "polite-crawler/api";
 import { writeFileAtomic } from "@procedures/fs/files";
 import { configFilesOf, configSync, SYNC_HELD_FOLDER } from "./config-sync.ts";
@@ -94,6 +95,7 @@ import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
 import { shapeReport, zoneCodesText } from "./shapes.ts";
 import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./transit.ts";
+import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE } from "./transit-places.ts";
 import { hostFolder, signalWarning } from "./host.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
@@ -493,6 +495,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     transit,
     onTransit: (outcome) => {
       const report = transitReport(outcome);
+      if (report !== undefined) out.error(redactSecrets(report, values));
+    },
+    // The places of the transit feeds come from their static feeds (AL-83). A bad file gives no places, and the keeper reads the feeds again.
+    transitPlaces: openTransitPlacesCache(join(home, TRANSIT_PLACES_FILE), (problem) => out.error(`The places of the transit feeds are not used: ${problem}.`)),
+    // A ZIP file of a static feed is larger than an answer of a source, so its transport has a limit of bytes and a longer time limit.
+    staticTransport: fetchTransport({ userAgent: agent, timeoutMs: STATIC_TIMEOUT_MS, maxBytes: STATIC_MAX_BYTES }),
+    onTransitPlaces: (outcome) => {
+      const report = placesReport(outcome);
       if (report !== undefined) out.error(redactSecrets(report, values));
     },
     // A new copy of the catalog changes the transit feeds of the places. The same restart applies.
