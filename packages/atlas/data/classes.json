@@ -3160,7 +3160,7 @@
       "MAX Security: Curfew",
       "Riskline"
     ],
-    "gap": "No structured source. Local orders and news report these.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3398,7 +3398,7 @@
       "FEMA Lifelines: Transportation > Railway",
       "UNDRR-ISC HIPs 2025: TL04 transport accidents"
     ],
-    "gap": "Both are records after the fact, not live alerts. Round 39: the RAIB notices come 19 to 36 days after the event, and TSB Canada returned 403. Round 53: the NTSB page of investigations loads its list by a script from a path that robots.txt disallows. Thus the round did not read the list. Round 62: nrc-uscg-reports is a plan, with the railroad events that the NRC gets. It is the only live source of the class. Round 63: the feed of the NSIA tells of rail accidents in Norway, but 11 days after the event. Thus nsia-investigations-rss is later.",
+    "gap": null,
     "round": 1
   },
   {

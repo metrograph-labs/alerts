@@ -18,6 +18,8 @@ import {
   deployMarkEnd,
   deployMarkText,
   foldHeapLimit,
+  FOLD_HEAP_FLOOR,
+  hostReserveOf,
   foldHeapOf,
   FOLD_HEAP_RESERVE,
   exactUpgrade,
@@ -522,6 +524,25 @@ describe("the heap limit of the fold (AL-175)", () => {
     expect(foldHeapLimit({ available: 3000, swap: 0 }, 4144)).toBeUndefined();
     expect(foldHeapLimit({ available: 530 + FOLD_HEAP_RESERVE, swap: 0 }, 530)).toBeUndefined();
     expect(foldHeapLimit({ available: 531 + FOLD_HEAP_RESERVE, swap: 0 }, 530)).toBe(531);
+  });
+
+  it("leaves the reserve of the host, also below the default limit of node (AL-255)", () => {
+    // The shared computer of 2026-11-30: 4 GB free, a reserve of 2 GB and a default limit of 4144 MiB.
+    expect(foldHeapLimit({ available: 4096, swap: 0 }, 4144, 2048)).toBe(2048);
+    expect(foldHeapLimit({ available: 8192, swap: 0 }, 4144, 2048)).toBe(6144);
+    // A heap below the floor makes the collector work with no end, thus the floor goes first.
+    expect(foldHeapLimit({ available: 2200, swap: 0 }, 4144, 2048)).toBe(FOLD_HEAP_FLOOR);
+    // A reserve of 0 is a reserve too.
+    expect(foldHeapLimit({ available: 3000, swap: 0 }, 4144, 0)).toBe(3000);
+  });
+
+  it("reads the reserve of the host, and refuses a bad value (AL-255)", () => {
+    expect(hostReserveOf(undefined)).toBeUndefined();
+    expect(hostReserveOf("")).toBeUndefined();
+    expect(hostReserveOf("2048")).toBe(2048);
+    expect(hostReserveOf("0")).toBe(0);
+    expect(() => hostReserveOf("2g")).toThrow("ALERTS_HOST_RESERVE");
+    expect(() => hostReserveOf("-1")).toThrow("0 or more");
   });
 
   it("puts the limit before the entry of the fold step", () => {

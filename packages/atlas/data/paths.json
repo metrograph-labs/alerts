@@ -675,7 +675,7 @@
     "id": "data.gdeltproject.org",
     "name": "data.gdeltproject.org",
     "kind": "host",
-    "note": "The host of the feed of gdelt-events."
+    "note": "The host of the feed of gdelt-events and gdelt-events-curfew."
   },
   {
     "id": "data.humdata.org",
@@ -1791,7 +1791,7 @@
     "id": "rata.digitraffic.fi",
     "name": "rata.digitraffic.fi",
     "kind": "host",
-    "note": "The host of the rail API of digitraffic-rail and digitraffic-rail-messages."
+    "note": "The host of the rail API of digitraffic-rail, digitraffic-rail-messages and digitraffic-rail-causes."
   },
   {
     "id": "tie.digitraffic.fi",
@@ -3454,5 +3454,35 @@
     "name": "www.news.uscg.mil",
     "kind": "host",
     "note": "The host of the news releases of the US Coast Guard, the pages of uscg-news-releases."
+  },
+  {
+    "id": "opendata.rijdendetreinen.nl",
+    "name": "opendata.rijdendetreinen.nl",
+    "kind": "host",
+    "note": "The host of the open data files of Rijden de Treinen, the files of rijdendetreinen-disruptions."
+  },
+  {
+    "id": "www.rijdendetreinen.nl",
+    "name": "www.rijdendetreinen.nl",
+    "kind": "host",
+    "note": "The host of the disruption page of Rijden de Treinen, the page of rijdendetreinen-live."
+  },
+  {
+    "id": "api.odpt.org",
+    "name": "api.odpt.org",
+    "kind": "host",
+    "note": "The host of the API of the Public Transportation Open Data Center of Japan, the API of odpt-train-information."
+  },
+  {
+    "id": "www.usembassy.gov",
+    "name": "www.usembassy.gov",
+    "kind": "host",
+    "note": "The host of the list of the sites of the US embassies, the pages of us-embassy-alerts. Each embassy has a host under usembassy.gov."
+  },
+  {
+    "id": "www.smartraveller.gov.au",
+    "name": "www.smartraveller.gov.au",
+    "kind": "host",
+    "note": "The host of Smartraveller, the export of smartraveller-destinations."
   }
 ]
