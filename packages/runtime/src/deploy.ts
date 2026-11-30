@@ -29,7 +29,9 @@
  *   stage on a host with less free memory than `STAGE_MEMORY_FLOOR`. A stop needs a read of each other copy in the last
  *   `COPY_MAX_AGE`, and each other copy must be steady (AL-204). No other copy can deploy (AL-208). A restart takes the runtime down too, thus
  *   the check comes before the swap. A host with no other copy stops only with `--alone`. At the end, the runtime must run
- *   the new commit, with a start after the begin of the deploy. On Windows, a stop and a start change the boot task.
+ *   the new commit, with a start after the begin of the deploy. On Windows, a change of the boot task needs an elevated shell.
+ *   Thus there the deploy writes a hold mark, and the supervisor stops the runtime until the mark goes (AL-259, `hold.ts`).
+ *   A supervisor that gives no answer has older code. Then the deploy stops the boot task.
  * - `files <name> <source> [--alone]` writes one private file of the home folder: `config.json`, `secrets.env`, `copy.json`
  *   or `parts/<name>.json` (AL-220). It stops the runtime with the checks of `deploy`, and folds when the snapshot key changes.
  *   Then it starts the runtime. New files that give no key get the old text back. Do not write these files by hand.
@@ -45,6 +47,7 @@
  * `ALERTS_LIVE=<live> node <other slot>/packages/runtime/src/deploy.ts stage <commit>`, and then `swap`.
  * The exit code is 0 for success, 1 for a refusal or a failed step, and 2 for a wrong command. The output holds no value of a private file.
  */
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { constants, freemem, setPriority, tmpdir, totalmem } from "node:os";
 import { dirname, join } from "node:path";
@@ -64,7 +67,8 @@ import { EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { programLogPath, readLogTail } from "./last-end.ts";
 import { LOOP_LOG_BYTES, loopsAt, loopStopRefusal, runFactsOf, type DirectRead } from "./loop-deploy.ts";
 import { parseEntries } from "./peers.ts";
-import { HOST_PORTS, hostFileText, hostFolder, hostReadyWindow, hostTask, PROBE_TIMEOUT, readinessProbe, supervisorDiscovery } from "./host.ts";
+import { HOLD_LIMIT_MS, heldPath, heldToken, holdPath, holdText } from "./hold.ts";
+import { HOST_PORTS, hostFileText, hostFolder, hostReadyWindow, hostTask, PROBE_TIMEOUT, readinessProbe, RUNTIME_GRACE, supervisorDiscovery } from "./host.ts";
 import { GOOD_FILE, privateFiles, readStartTexts } from "./reload.ts";
 import { EVENTS_FILE, eventTypesOf, newEventTypes, parseSwapRecord, SWAP_FILE, swapRecordText } from "./swap-back.ts";
 import {
@@ -350,9 +354,43 @@ async function loopRefusal(alone: boolean): Promise<string | undefined> {
   return loopStopRefusal(facts, now, reads, alone);
 }
 
+// On Windows, a change of the boot task needs an elevated shell. There the deploy stops the runtime with a hold mark (AL-259).
+const HOLD_STOPS = process.platform === "win32";
+// The supervisor reads the mark each 2 s, and its stop of the runtime takes up to RUNTIME_GRACE.
+const HOLD_ANSWER_MS = valueIn(RUNTIME_GRACE, "ms") + 10_000;
+// The kind of the last stop. The start ends the same kind: it removes the hold mark, or it starts the boot task.
+let stoppedBy: "hold" | "task" = "task";
+
+/**
+ * This function stops the runtime with a hold mark (AL-259). It writes the mark and waits for the answer of the supervisor.
+ * A supervisor with no answer has code older than AL-259. Then the function removes the mark and gives false.
+ */
+async function holdLive(): Promise<boolean> {
+  const folder = hostFolder(home);
+  const token = randomUUID();
+  await writeFileAtomic(holdPath(folder), holdText({ token, until: Date.now() + HOLD_LIMIT_MS }));
+  const end = Date.now() + HOLD_ANSWER_MS;
+  for (;;) {
+    if (heldToken((await readText(heldPath(folder))) ?? null) === token) return true;
+    if (Date.now() >= end) break;
+    await sleep(1000);
+  }
+  await rm(holdPath(folder), { force: true });
+  return false;
+}
+
 /** This function stops the runtime and keeps it stopped, after the check of the other copies (AL-186). */
 async function stopLive(alone: boolean): Promise<void> {
   await checkCopies(alone);
+  if (HOLD_STOPS) {
+    if (await holdLive()) {
+      stoppedBy = "hold";
+      print.line("The supervisor holds the runtime stopped. The other copies send the alerts until it is ready again.");
+      return;
+    }
+    print.line("The supervisor gave no answer to the hold mark. Its code is older than AL-259, thus the deploy stops the boot task.");
+  }
+  stoppedBy = "task";
   const problem = outcomeProblem(await stopService(spec, nodeHostPorts(), { discovery: supervisorDiscovery(home) }));
   if (problem !== undefined) throw new Error(`The stop of the runtime failed: ${problem}`);
   print.line("The runtime is stopped. The other copies send the alerts until it is ready again.");
@@ -361,8 +399,14 @@ async function stopLive(alone: boolean): Promise<void> {
 /** This function starts the runtime, and waits for its readiness for the ready window of the host (AL-186). */
 async function startLive(): Promise<void> {
   const ports = nodeHostPorts();
-  const problem = outcomeProblem(await startService(spec, ports));
-  if (problem !== undefined) throw new Error(`The start of the runtime failed: ${problem}`);
+  if (stoppedBy === "hold") {
+    // The supervisor reads the removed mark and starts a new runtime from the live path.
+    await rm(holdPath(hostFolder(home)), { force: true });
+    stoppedBy = "task";
+  } else {
+    const problem = outcomeProblem(await startService(spec, ports));
+    if (problem !== undefined) throw new Error(`The start of the runtime failed: ${problem}`);
+  }
   const window = hostReadyWindow(home, hostFileText).ms;
   const end = Date.now() + window;
   for (;;) {

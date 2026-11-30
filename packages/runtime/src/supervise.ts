@@ -10,6 +10,7 @@
  * - When the starts of new code fail after a swap, with no ready start, the supervisor swaps back to the old slot (`swap-back.ts`, AL-205).
  * - On Windows, the end of the console stops the supervisor and the runtime (AL-141). A stop of the boot task ends only
  *   its console, `conhost.exe`.
+ * - A hold mark of a deploy stops the runtime, and the supervisor starts no runtime until the mark goes (`hold.ts`, AL-259).
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,9 +18,10 @@ import { fileURLToPath } from "node:url";
 import { ONLY_COPY } from "@mark1russell7/alerts";
 import type { Clock } from "@mark1russell7/algebra/clock";
 import type { Logger, ServiceBuilder } from "@mark1russell7/service";
-import { discoveryOf, nodeHostPorts, removeDiscovery, superviseGroup, writeDiscovery } from "@mark1russell7/service/host";
+import { discoveryOf, type GroupSupervisor, nodeHostPorts, removeDiscovery, superviseGroup, writeDiscovery } from "@mark1russell7/service/host";
 import { parseSecrets, readText, SECRETS_FILE } from "./config.ts";
 import { readCopySettings } from "./copy.ts";
+import { holdWatch } from "./hold.ts";
 import { declareSupervisor, hostFolder, hostGroup, supervisorDiscovery, supervisorHome, watchesConsole } from "./host.ts";
 import { WEBHOOK_USER_AGENT } from "./instance.ts";
 import { loopNotifier, loopReceiver, type LoopNotifier } from "./loop-notice.ts";
@@ -81,12 +83,31 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
   // The ready window of each start comes from the measured starts of this host, in the file `host/runtime.ready.json` (AL-84).
   // The supervisor reads it at each start of the runtime, and it writes the time of each start that ends.
   // The supervisor also writes its lines about the runtime into the log of the runtime. Thus the next start names the stop (AL-222).
+  // A release of a hold makes a new group, because a stopped group does not start again (AL-259).
   // Each start waits for the swap back after the stops so far. Thus a start after the last stop runs the good code (AL-252).
-  const group = superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath }), ports, {
-    notesInLog: true,
-    beforeStart: startAfterSwapBack(() => swapBack),
-    beforeStartLimit: SWAP_BACK_START_LIMIT,
-  });
+  const newGroup = (): GroupSupervisor =>
+    superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath }), ports, {
+      notesInLog: true,
+      beforeStart: startAfterSwapBack(() => swapBack),
+      beforeStartLimit: SWAP_BACK_START_LIMIT,
+    });
+  let group: GroupSupervisor | undefined;
+  // The watch of the hold starts and stops the group. The deploy writes the mark, thus it stops the runtime with no elevated shell.
+  const hold = holdWatch(
+    hostFolder(home),
+    {
+      stop: async () => {
+        await group?.stop();
+        group = undefined;
+      },
+      start: () => {
+        group = newGroup();
+        group.start();
+      },
+    },
+    { read: (path) => ports.files.read(path), write: (path, text) => ports.files.write(path, text), remove: (path) => ports.files.remove(path), clock: ports.clock, wall: ports.wall },
+    (text) => out.warn(text),
+  );
   // The discovery file names this process. With it, the remove of the task stops the process tree.
   const discovery = supervisorDiscovery(home);
   // A stop of the Windows boot task ends only its console. Then the input closes, and the supervisor stops the runtime and itself (AL-141).
@@ -108,10 +129,11 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
         locked: (work) => withDeployLock(join(host, DEPLOY_LOCK_FILE), ports, work),
       });
       await writeDiscovery(discovery, discoveryOf({}, ports), ports);
-      group.start();
+      await hold.start();
     },
     stop: async () => {
-      await group.stop();
+      hold.end();
+      await group?.stop();
       notifier?.stop();
       await removeDiscovery(discovery, ports);
     },
