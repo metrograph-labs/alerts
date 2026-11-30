@@ -541,10 +541,36 @@ export function memInfoOf(text: string): FoldMemory | undefined {
  * - The limit uses at most as much swap as the memory of the host (AL-245). On 2026-11-29 a heap of 2252 MiB on a small
  *   host put too much of the heap into swap. The fold did not end in 20 min. A heap of 1536 MiB folded on 11-24 and 11-26.
  */
-export function foldHeapLimit(memory: FoldMemory, defaultLimit: number): number | undefined {
+export function foldHeapLimit(memory: FoldMemory, defaultLimit: number, reserve?: number): number | undefined {
   const swap = memory.total === undefined ? memory.swap : Math.min(memory.swap, memory.total);
-  const limit = Math.floor(memory.available + swap - FOLD_HEAP_RESERVE);
-  return limit > defaultLimit ? limit : undefined;
+  const limit = Math.floor(memory.available + swap - (reserve ?? FOLD_HEAP_RESERVE));
+  if (limit > defaultLimit) return limit;
+  // With a reserve of the host, the default limit of node can take the reserve. Thus the limit is explicit, but not below the floor (AL-255).
+  return reserve === undefined ? undefined : Math.max(limit, FOLD_HEAP_FLOOR);
+}
+
+/** The variable of the environment of a deploy that sets the memory in MiB that the fold leaves to the host (AL-255). */
+export const HOST_RESERVE_VARIABLE = "ALERTS_HOST_RESERVE";
+
+/**
+ * The lowest heap limit of a fold with a reserve of the host, in MiB (AL-255). A lower limit makes the garbage collector
+ * work with no end. A fold at this floor can use some of the reserve.
+ */
+export const FOLD_HEAP_FLOOR = 512;
+
+/**
+ * This function reads the reserve of the host from the value of `HOST_RESERVE_VARIABLE` (AL-255). No value gives `undefined`:
+ * then the fold leaves `FOLD_HEAP_RESERVE`. A value that is not a whole number of 0 MiB or more throws, thus a typing
+ * error stops the deploy before the stop of the runtime.
+ *
+ * - A shared computer can need a large reserve. On 2026-11-30 the disk of such a computer failed under heavy paging below
+ *   about 2 GB of free memory, and the default heap limit of node there was more than the free memory.
+ */
+export function hostReserveOf(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const reserve = Number(value);
+  if (!Number.isInteger(reserve) || reserve < 0) throw new Error(`The variable ${HOST_RESERVE_VARIABLE} is "${value}". Give a whole number of MiB, 0 or more.`);
+  return reserve;
 }
 
 /** The memory in MiB that a stage needs next to the live runtime (AL-186). On a host with less, the deploy stops the runtime first. */
