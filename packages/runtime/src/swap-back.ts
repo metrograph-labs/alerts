@@ -15,7 +15,7 @@
  * - The swap back writes the time `back` into the record. Thus it acts one time for each swap.
  * - The count of the stops is in the file `host/swap-count.json`, with the time of its swap (AL-246). On 2026-11-29 a stop
  *   of the unit made a new supervisor, and a count in memory started again. The deploy writes the swap record, and the
- *   watch writes only the count file. Thus a count never writes over a new swap record.
+ *   watch writes only the count file. Thus a count does not write over a new swap record.
  * - The span holds the first counted stop, not each stop (AL-246). The ready window grows at each failed start, thus the
  *   third stop can come after the span. Each stop after the first counts until a ready start.
  */
