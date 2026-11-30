@@ -22,8 +22,8 @@ export interface RoutePoint {
  *
  * The points come from the repository `metrograph-labs/capacity`, the file `packages/capacity/limits/alerts-routes.line.json`,
  * the commit `9fda98f0b9dfeb5cc99b4922064a3c11632bf4be`, the format `capacity-line/1`. The capacity package is not on npm.
- * The capacity package is private. The item CAP-116 of the capacity project gives the end of this copy: a published form of
- * the line, or a check that compares this copy with the file. Until then, capacity sends each new line to the owner.
+ * This constant is a copy of the capacity file `limits/alerts-routes.line.json` at `9fda98f`. The copy ends at CAP-116 of the
+ * capacity project: after the first publish of `@mark1russell7/capacity`, the runtime imports that file (AL-258).
  */
 export const ROUTE_POINTS: readonly RoutePoint[] = [
   { ceiling: 556_269_568, hold: 60_480, fail: 68_000 },
