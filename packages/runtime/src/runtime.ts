@@ -824,14 +824,19 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // turn between the sections, the liveness reply comes between them, and a block is only as long as its longest section.
       await nextTurn();
       const { breadth, surprise } = within("pass: indicator reads", () => {
-        const signals = indicatorReads === undefined ? undefined : guarded("read", () => indicatorReads.signals(at));
+        // Each read and write of the indicators has its own name (AL-222). On 2026-11-30 a small host waited 15 s in this
+        // section with 0.5 s of CPU, and the name of the section did not tell which store waited.
+        const signals = indicatorReads === undefined ? undefined : within("indicators: signals of the series", () => guarded("read", () => indicatorReads.signals(at)));
         if (signals !== undefined && indicatorReads?.pending() === 0) seriesListed = true;
         // A list before the first complete list gives no breadth. Thus the pass writes no part of the series as the units of an hour.
-        const breadth = signals === undefined || !seriesListed ? undefined : indicators.breadth(signals, places, zones);
+        const breadth = signals === undefined || !seriesListed ? undefined : within("indicators: breadth", () => indicators.breadth(signals, places, zones));
         // The surprise reads the history of the hours before this hour. Then the first pass of the hour writes its units.
         // A fault of the store gives no surprise or no write, and the pass continues.
-        const surprise = breadth === undefined || unitReads === undefined ? undefined : guarded("read", () => indicators.surprise(breadth, unitReads.histories(bucketOf(at)), unitReads.pairs(bucketOf(at))));
-        if (breadth !== undefined) guarded("add", () => unitReads?.record(at, indicatorUnits(breadth)));
+        const surprise =
+          breadth === undefined || unitReads === undefined
+            ? undefined
+            : within("indicators: histories of the units", () => guarded("read", () => indicators.surprise(breadth, unitReads.histories(bucketOf(at)), unitReads.pairs(bucketOf(at)))));
+        if (breadth !== undefined) within("indicators: record of the units", () => guarded("add", () => unitReads?.record(at, indicatorUnits(breadth))));
         return { breadth, surprise };
       });
       await nextTurn();
