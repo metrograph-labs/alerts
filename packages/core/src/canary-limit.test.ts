@@ -85,10 +85,11 @@ describe("liveCanaryLimit (AL-207)", () => {
 
   // On 2026-11-29 a keepalive canary failed four times at the age of a missed keepalive, with no fault (AL-250).
   it("passes the age of a missed keepalive at a fetch later in the gap than each measured fetch", () => {
-    // A keepalive each 10 minutes, with each 20th one missed: a gap of 20 minutes. A fetch each minute, 5 s after the keepalive.
+    // A keepalive each 10 minutes, with each 4th one missed: a gap of 20 minutes. A fetch each minute, 5 s after the keepalive.
+    // The gaps are common, thus the bound of the ages is the largest sampled age of a gap, as on the live canary.
     const hand = 15 * MINUTE;
     const sent: number[] = [];
-    for (let at = 0, count = 0; sent.length < 200; at += 10 * MINUTE, count += 1) if (count % 20 !== 19) sent.push(at);
+    for (let at = 0, count = 0; sent.length < 200; at += 10 * MINUTE, count += 1) if (count % 4 !== 3) sent.push(at);
     const ages: number[] = [];
     for (let fetch = 5_000; fetch < sent.at(-1)!; fetch += MINUTE) ages.push(fetch - sent.findLast((time) => time <= fetch)!);
     const window = ages.slice(-CANARY_AGE_WINDOW);
