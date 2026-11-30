@@ -24,6 +24,11 @@
  * `passes-snapshot.cpuprofile` to that folder. One more JSON line for each profile gives the functions with the most time.
  * On 2026-11-29 the passes of a small cloud host had blocks of 10 to 30 s. One block of the open is approximately 60 % of
  * its time to ready (capacity CAP-109). These records find the code of both.
+ *
+ * With the environment variable `SEED_LEVELS` (a JSON object of the levels of `seedHome`), the seed has these levels. The
+ * capacity tail gate seeds 10 feeds, 10 persons, 10 incidents and a tail. With a tail above 0, the first start is `tail`:
+ * it reads the old snapshot of the seed, folds the tail and writes a new snapshot. The start `snapshot` reads that snapshot,
+ * as the second start of the tail gate does. The gate reads only the start `full`, thus a seed with a tail has no gate.
  */
 import { statSync, writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
@@ -34,7 +39,7 @@ import { COPY_FORMAT, sourceIdSchema, type CopySettings } from "@mark1russell7/a
 import { longestPartWork, openMeasuredRuntime, START_SNAPSHOT_FILE, type MeasuredRuntime } from "@mark1russell7/alerts-runtime";
 import { wallClock } from "@mark1russell7/algebra/clock";
 import { EVENT_LOOP_RESOLUTION_MS, watchEventLoop, type LoopBlock } from "@mark1russell7/lag/node";
-import { seedHome } from "../src/seed-home.ts";
+import { seedHome, type SeedLevels } from "../src/seed-home.ts";
 
 const [folder, sizeText = "192", passesText = "4"] = process.argv.slice(2);
 const limitText = process.env["BLOCK_LIMIT_MS"];
@@ -56,6 +61,10 @@ const leaving: CopySettings = {
   leaveSources: leave,
 };
 const profileDir = process.env["PROFILE_DIR"] ?? "";
+const levelsText = process.env["SEED_LEVELS"] ?? "";
+const levels = (levelsText === "" ? {} : JSON.parse(levelsText)) as Partial<SeedLevels>;
+// The first start folds the whole log, or with a tail it folds the tail after the old snapshot of the seed.
+const first = (levels.tail ?? 0) > 0 ? "tail" : "full";
 
 /** One node of a CPU profile of the inspector. */
 interface ProfileNode {
@@ -126,7 +135,7 @@ async function profiled<T>(start: string, part: string, work: () => Promise<T>):
   }
 }
 
-const KINDS = leave.length === 0 ? (["full", "snapshot"] as const) : (["full", "snapshot", "leave-new", "leave-snapshot"] as const);
+const KINDS: readonly string[] = leave.length === 0 ? [first, "snapshot"] : [first, "snapshot", "leave-new", "leave-snapshot"];
 
 // The timer of the watch ticks at this period. A gap above `LONG_MS` between two ticks is one block of the loop.
 const TICK_MS = EVENT_LOOP_RESOLUTION_MS;
@@ -188,7 +197,7 @@ const fileBytes = (path: string): number => {
 const dir = join(folder, `seed-${sizeText}mb`);
 await rm(dir, { recursive: true, force: true });
 await mkdir(dir, { recursive: true });
-const seeded = await seedHome(dir, { log: size * 1_000_000, seed: "al105" });
+const seeded = await seedHome(dir, { log: size * 1_000_000, seed: "al105", levels });
 
 // The parts of the snapshot writes in the start that folds the whole log, for the gate: the most CPU time of the thread in one
 // part, and the wall time and the wait of the longest part.
@@ -289,7 +298,9 @@ for (const kind of KINDS) {
 }
 await rm(dir, { recursive: true, force: true });
 
-if (limit !== undefined) {
+if (limit !== undefined && first === "tail") {
+  console.error("gate: no gate. A seed with a tail has no start that folds the whole log.");
+} else if (limit !== undefined) {
   if (work === undefined) {
     console.error("gate: no read. The start that folds the whole log wrote no snapshot.");
     process.exitCode = 1;
