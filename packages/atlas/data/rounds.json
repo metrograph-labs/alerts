@@ -3148,5 +3148,94 @@
       "members": 1757,
       "cause": "Round 63 plans the accident statements of the FAA. Thus the air accidents have no gap, and the gaps go to 54."
     }
+  },
+  {
+    "round": 64,
+    "date": "2026-11-29",
+    "by": "One session, with no subagent.",
+    "method": "The round looked again at the foodborne outbreaks, a class with one live source. It read the outbreak feeds of the CDC, the FDA and ECDC, RASFF Window and the FSIS API. Curl did the reads with the user agent alerts-atlas-research/1.0, one fetch for each URL.",
+    "lists": [
+      "The classes with a gap, from the atlas on main: packages/atlas/data/classes.json",
+      "The feeds of the CDC Public Health Media Library, from its content API: https://tools.cdc.gov/api/v2/resources/media?mediatype=Feed&max=200",
+      "The feeds of the FDA, from https://www.fda.gov/about-fda/contact-fda/subscribe-podcasts-and-news-feeds",
+      "The feeds of ECDC, from https://www.ecdc.europa.eu/en/rss-feeds"
+    ],
+    "queries": [
+      "RASFF Window API notifications foodborne outbreak JSON backend",
+      "FDA RSS feed outbreaks foodborne illness investigations rss.xml",
+      "fda.gov \"rss-feeds\" outbreaks rss.xml \"stay-informed\"",
+      "RASFF Window \"RSS\" feed notifications subscribe consumers portal",
+      "CDC Public Health Media Library usage guidelines syndication content public domain RSS feeds terms",
+      "https://catalog.data.gov/api/3/action/package_show?id=food-safety-information-rss-feed",
+      "https://catalog.data.gov/api/3/action/package_search?q=%22food%20safety%20information%20rss%22&rows=3",
+      "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds",
+      "https://www.fda.gov/about-fda/contact-fda/subscribe-podcasts-and-news-feeds",
+      "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/fda-outbreaks/rss.xml",
+      "https://www.fda.gov/food/outbreaks-foodborne-illness/investigations-foodborne-illness-outbreaks",
+      "https://www2c.cdc.gov/podcasts/createrss.asp?c=280&t=r",
+      "https://www2c.cdc.gov/robots.txt",
+      "https://tools.cdc.gov/podcasts/rss.asp",
+      "https://tools.cdc.gov/robots.txt",
+      "https://tools.cdc.gov/api/v2/resources/media?mediatype=Feed&max=200",
+      "https://tools.cdc.gov/api/v2/resources/media/285676.rss",
+      "https://tools.cdc.gov/api/v2/resources/media/766713.json",
+      "https://tools.cdc.gov/api/docs/info.aspx",
+      "https://tools.cdc.gov/medialibrary/docs/PHMLSystemHandbook.pdf",
+      "https://digitalmedia.hhs.gov/robots.txt",
+      "https://digitalmedia.hhs.gov/storefront/showContent/4568",
+      "https://www.ecdc.europa.eu/robots.txt",
+      "https://www.ecdc.europa.eu/en/rss-feeds",
+      "https://www.ecdc.europa.eu/en/taxonomy/term/1310/feed",
+      "https://www.ecdc.europa.eu/en/taxonomy/term/1295/feed",
+      "https://www.ecdc.europa.eu/en/publications-data/rapid-outbreak-assessment-multi-country-outbreak-salmonella-bovismorbificans",
+      "https://www.ecdc.europa.eu/en/public-health-events",
+      "https://www.fsis.usda.gov/robots.txt",
+      "https://www.fsis.usda.gov/fsis/api/recall/v/1",
+      "https://webgate.ec.europa.eu/robots.txt",
+      "https://webgate.ec.europa.eu/rasff-window/screen/list",
+      "https://commission.europa.eu/legal-notice_en"
+    ],
+    "notes": [
+      "The round chose the foodborne outbreaks. A contaminated food can reach each household, and the class had only one live source, fda-core-investigations.",
+      "The CDC Public Health Media Library gives its feeds through a content API with no key. The API listed 42 feeds.",
+      "The feed CDC Outbreaks - US Based held 4 items. 2 items were foodborne outbreaks of 2026: raw oysters on 2026-10-20 and alfalfa sprouts on 2026-08-21.",
+      "The FDA table had the sprout outbreak from 2026-08-19, but it had no row for the raw oyster outbreak. Thus the CDC feed is a second origin, not a copy of the FDA table.",
+      "Each item of the feed has a record in the content API, with the URL of the CDC notice and the time of the post.",
+      "cdc-outbreaks-us-rss is a plan. With fda-core-investigations, the foodborne outbreaks have 2 planned sources with no risk. Thus the class has no gap.",
+      "www.cdc.gov returned 403 in round 40, but tools.cdc.gov answered each read. The round did not read www.cdc.gov again.",
+      "The usage guidelines of the media library are on a script page. Their copy on digitalmedia.hhs.gov returned 403. Thus the terms of redistribution are unclear.",
+      "An adapter keeps only the title, the time and the link of each item.",
+      "The E. coli feed of the CDC has no item after 2021-02-02. Thus cdc-pathogen-outbreak-rss is a reject.",
+      "The FDA Outbreaks feed gives the edits of the pages of old investigations. 18 of its 20 items were outbreaks from 2020 to 2024. Thus fda-outbreaks-rss is later.",
+      "The FDA table listed 9 active investigations in the read of 2026-11-29.",
+      "The risk assessments feed of ECDC had 2 foodborne items in its 10 items. The Salmonella assessment of 2026-06-25 told of cases from January to May 2026. Thus ecdc-risk-assessments-rss is later.",
+      "The feed of the epidemiological updates of ECDC had no foodborne item in its 10 items.",
+      "The public health events page of ECDC is HTML with no feed. Its first page had no foodborne event.",
+      "The FSIS recall API and the robots.txt of www.fsis.usda.gov returned 403, as in round 1. The round did not go around the block.",
+      "RASFF Window is a script app. Third-party scrapers read a backend with no public documentation. The round did not call the backend. Thus rasff-window is later.",
+      "The legal notice of the Commission returned 429. The round did not try again.",
+      "Two catalog reads of data.gov returned 404. The old path of the list of the FDA feeds also returned 404."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 53,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 168,
+        "origins": 87
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 34,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 64 plans the US outbreak feed of the CDC. Thus the foodborne outbreaks have no gap, and the gaps go to 53."
+    }
   }
 ]

@@ -28580,5 +28580,207 @@
       "https://nsia.no/Aviation/Aviation/Investigations/26-522",
       "https://nsia.no/robots.txt"
     ]
+  },
+  {
+    "id": "cdc-outbreaks-us-rss",
+    "name": "CDC Outbreaks - US Based: the RSS feed of the Public Health Media Library",
+    "classes": [
+      "health.outbreak",
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://tools.cdc.gov/api/v2/resources/media/285676.rss",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://tools.cdc.gov/medialibrary/index.aspx#/usageguidelines/info",
+      "automated": "allowed",
+      "redistribution": "unclear",
+      "note": "The handbook of the media library tells users to add the URL of a feed to a feed reader. The robots.txt of tools.cdc.gov does not block /api/. The usage guidelines are on a script page, and their copy on digitalmedia.hhs.gov returned 403. Thus the round did not read them."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "Days: the item of the alfalfa sprout outbreak came on 2026-08-21. The FDA table had its row from 2026-08-19.",
+    "history": "no (the feed held 4 items in the read of 2026-11-29: 2 foodborne outbreaks of 2026, the measles outbreaks of 2025 and COVID-19.)",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the outbreaks that the CDC follows, with the multistate foodborne outbreaks. The raw oyster outbreak of 2026-10-20 had no row in the FDA table.",
+    "origins": [
+      "cdc"
+    ],
+    "path": [
+      "tools.cdc.gov"
+    ],
+    "decision": "plan",
+    "reason": "The CDC tells of each multistate foodborne outbreak in a feed with no key. The title gives the pathogen and the food. It is a second origin next to the FDA table.",
+    "evidence": [
+      "https://tools.cdc.gov/api/v2/resources/media/285676.rss",
+      "https://tools.cdc.gov/api/v2/resources/media/766713.json",
+      "https://tools.cdc.gov/api/v2/resources/media?mediatype=Feed&max=200",
+      "https://tools.cdc.gov/api/docs/info.aspx",
+      "https://tools.cdc.gov/medialibrary/docs/PHMLSystemHandbook.pdf",
+      "https://tools.cdc.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "cdc-pathogen-outbreak-rss",
+    "name": "CDC outbreak update feeds of E. coli, Salmonella and Listeria",
+    "classes": [
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://www2c.cdc.gov/podcasts/createrss.asp?c=280&t=r",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round read only the E. coli feed. The robots.txt of www2c.cdc.gov does not block /podcasts/."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [
+      "The E. coli feed has no item after 2021-02-02."
+    ],
+    "adapter": null,
+    "round": 64,
+    "delay": "The feed stopped. Its newest item is of 2021-02-02.",
+    "history": "The E. coli feed held 29 items up to 2021-02-02.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the E. coli outbreaks that the CDC investigated up to 2021.",
+    "origins": [
+      "cdc"
+    ],
+    "path": [
+      "www2c.cdc.gov"
+    ],
+    "decision": "reject",
+    "reason": "The E. coli feed stopped in 2021. The content API gives 2018-05-22 as the last change of the records of the Salmonella and Listeria feeds. The US outbreak feed of the CDC replaces them.",
+    "evidence": [
+      "https://www2c.cdc.gov/podcasts/createrss.asp?c=280&t=r",
+      "https://www2c.cdc.gov/robots.txt",
+      "https://tools.cdc.gov/api/v2/resources/media?mediatype=Feed&max=200"
+    ]
+  },
+  {
+    "id": "fda-outbreaks-rss",
+    "name": "FDA Outbreaks RSS Feed",
+    "classes": [
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/fda-outbreaks/rss.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.fda.gov/about-fda/about-website/website-policies",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "Round 50 read the website policies: the content of www.fda.gov is in the public domain. The feed is on the list of the FDA feeds."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "The date of an item is the date of the latest edit of a page, not the date of an outbreak.",
+    "history": "The feed held 20 items from 2025-03-26 to 2026-10-06. 18 items were the pages of outbreaks from 2020 to 2024.",
+    "rateLimit": "In round 50, the robots.txt of www.fda.gov asked for 30 s between two requests.",
+    "coverage": "The pages of the FDA on the outbreaks of the foods that the FDA regulates, and on the CORE network.",
+    "origins": [
+      "fda"
+    ],
+    "path": [
+      "www.fda.gov"
+    ],
+    "decision": "later",
+    "reason": "The feed tells of the edits of the pages of old investigations, not of new outbreaks. The CORE table of fda-core-investigations gives the new outbreaks of the FDA.",
+    "evidence": [
+      "https://www.fda.gov/about-fda/contact-fda/subscribe-podcasts-and-news-feeds",
+      "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/fda-outbreaks/rss.xml"
+    ]
+  },
+  {
+    "id": "ecdc-risk-assessments-rss",
+    "name": "ECDC risk assessments RSS",
+    "classes": [
+      "health.outbreak",
+      "health.outbreak.foodborne"
+    ],
+    "url": "https://www.ecdc.europa.eu/en/taxonomy/term/1295/feed",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ecdc.europa.eu/en/ecdc-intellectual-property-notices",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "Round 50 read the intellectual property notices: the content of ECDC is under CC BY 4.0, also for a commercial use. The robots.txt of www.ecdc.europa.eu does not block the feed paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "Weeks to months. The assessment of 2026-06-25 told of 109 cases from January to May 2026, after the recalls.",
+    "history": "no (the feed holds its last 10 items, from 2026-02-19 to 2026-10-23.)",
+    "rateLimit": "unknown",
+    "coverage": "The EU/EEA: the rapid risk assessments and the rapid outbreak assessments of ECDC. 2 of the 10 items told of multi-country foodborne events.",
+    "origins": [
+      "ecdc"
+    ],
+    "path": [
+      "www.ecdc.europa.eu"
+    ],
+    "decision": "later",
+    "reason": "ECDC tells of each multi-country foodborne outbreak with the food, under CC BY 4.0. But an assessment comes months after the first cases, often after the recalls.",
+    "evidence": [
+      "https://www.ecdc.europa.eu/en/rss-feeds",
+      "https://www.ecdc.europa.eu/en/taxonomy/term/1295/feed",
+      "https://www.ecdc.europa.eu/en/publications-data/rapid-outbreak-assessment-multi-country-outbreak-salmonella-bovismorbificans",
+      "https://www.ecdc.europa.eu/robots.txt"
+    ]
+  },
+  {
+    "id": "rasff-window",
+    "name": "RASFF Window: the public notifications of the Rapid Alert System for Food and Feed",
+    "classes": [
+      "health.outbreak.foodborne",
+      "safety.recall.food"
+    ],
+    "url": "https://webgate.ec.europa.eu/rasff-window/screen/list",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://commission.europa.eu/legal-notice_en",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "Round 47 read the legal notice: the content of the Commission is under CC BY 4.0. In round 64 the legal notice returned 429, and the round did not try again. The robots.txt of webgate.ec.europa.eu returned 404."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 64,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The members of the RASFF network: the notifications of risks in food and feed, by the notifying country.",
+    "origins": [
+      "eu-commission"
+    ],
+    "path": [
+      "webgate.ec.europa.eu"
+    ],
+    "decision": "later",
+    "reason": "The page is a script app of 1,391 bytes. Its list comes from a backend with no public documentation, so the round did not call it.",
+    "evidence": [
+      "https://webgate.ec.europa.eu/rasff-window/screen/list",
+      "https://commission.europa.eu/legal-notice_en"
+    ]
   }
 ]
