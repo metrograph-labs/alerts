@@ -7,6 +7,10 @@
  * - The down spans come from the dark spans of this copy (`darkSpans`): the gaps of the fetch rounds and the sleeps of the host.
  * - Each accepted send writes a delivery event with the id `delivery:<key>`, as the delivery step does. The plan reads the
  *   ledger of the deliveries, thus a restart sends no key two times.
+ * - The copies share the starts and the taps (AL-68-runtime-2). The plan reads the record of this copy and the record of the
+ *   other copies (`checkInTrack`). Thus a tap on one copy ends the cycle on each copy.
+ * - A copy with a rank above 0 waits its rank before each send (`rank`, `rankDelay` and `floors`). In that wait, the
+ *   delivery of the copy of rank 0 comes by the exchange, thus the ledger has it and no second send goes.
  * - A dry plan (`live` is not true) sends nothing and cancels nothing. The step gives the plan to the view only.
  * - The check of a code compares the hashes of the two texts in a constant time. A tap with the duress code gives the same answer.
  */
@@ -37,7 +41,7 @@ import {
 import { errorMessage } from "@mark1russell7/text";
 import { envelope, frameTag, type CheckInEvent, type RuntimeEvent } from "./events.ts";
 import { limited } from "./limit.ts";
-import { cancelledKeys, type RuntimeState } from "./state.ts";
+import { cancelledKeys, type CheckInTrack, type RuntimeState } from "./state.ts";
 import { earliest } from "./view.ts";
 
 /** The wait before a new try of a failed send or cancel of a check-in, when the channel gives no wait. */
@@ -63,6 +67,11 @@ export interface CheckInOptions {
   readonly rankDelay?: Duration;
   /** The rank floor of each channel, as in `escalate`. */
   readonly floors?: ReadonlyMap<ChannelId, Duration>;
+  /**
+   * The channels that this copy leaves to the other copies (`CopySettings.leaveChannels`), as in the delivery step. The
+   * step sends and cancels nothing on them. Thus they get no failure of this copy.
+   */
+  readonly leaveChannels?: readonly ChannelId[];
 }
 
 /** The parts of the runtime that the check-ins use. */
@@ -132,6 +141,17 @@ export function downSpans(state: Pick<RuntimeState, "gaps" | "steps" | "blocks">
   return darkSpans({ gaps: state.gaps ?? [], steps: state.steps, blocks: state.blocks, period }, at).map((span) => ({ from: span.at, to: span.at + span.size }));
 }
 
+/**
+ * This function gives the facts of one check-in for its plan (AL-68-runtime-2). They are the earliest start, and the taps of
+ * this copy and of the other copies. It gives undefined for a check-in with no start and no tap. The plan keeps one record for each time.
+ */
+export function checkInTrack(state: Pick<RuntimeState, "checkIns" | "importedCheckIns">, checkIn: string): CheckInTrack | undefined {
+  const own = state.checkIns?.[checkIn];
+  const imported = state.importedCheckIns?.[checkIn];
+  if (own === undefined || imported === undefined) return own ?? imported;
+  return { since: Math.min(own.since, imported.since), taps: [...own.taps, ...imported.taps] };
+}
+
 /** The result of the check of a code: a usual tap, a duress tap, or a refusal. */
 export type CodeCheck = "usual" | "duress" | "refused";
 
@@ -188,6 +208,7 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
   const { clock } = context;
   const retry = options.retry !== undefined && options.retry > 0 ? options.retry : CHECK_IN_RETRY;
   const byId = new Map(options.channels.map((channel) => [channel.describe().id as string, channel] as const));
+  const left = new Set<string>(options.leaveChannels ?? []);
   const byPerson = new Map(options.recipients.map((recipient) => [recipient.watch.person as string, recipient] as const));
   const flying = new Set<string>();
   const retryAt = new Map<string, Instant>();
@@ -239,7 +260,7 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
       for (const config of options.checkIns) {
         if (context.state().checkIns?.[config.id] === undefined) conflicts.push(...context.append([startEvent(config.id, at)]));
         const state = context.state();
-        const track = state.checkIns?.[config.id];
+        const track = checkInTrack(state, config.id);
         const recipient = byPerson.get(config.person);
         const plan = checkInPlan({
           config,
@@ -260,6 +281,7 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
         if (plan.dry) continue;
         for (const planned of plannedOf(config, plan)) {
           const { key } = planned;
+          if (left.has(planned.channel)) continue;
           if (flying.has(key) || (retryAt.get(key) ?? -Infinity) > at) continue;
           const channel = byId.get(planned.channel);
           if (channel === undefined || planned.address === undefined) {
@@ -321,6 +343,7 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
         const done = cancelledKeys(context.state());
         for (const delivery of plan.cancels) {
           const { key } = delivery;
+          if (left.has(delivery.channel)) continue;
           if (done.has(key) || flying.has(`cancel:${key}`) || (retryAt.get(`cancel:${key}`) ?? -Infinity) > at) continue;
           const channel = byId.get(delivery.channel);
           flying.add(`cancel:${key}`);

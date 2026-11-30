@@ -25,7 +25,7 @@ export const EXCHANGE_PAGE = 500;
 export const EXCHANGE_CHECKPOINT = 10_000;
 
 /** The types of the events that a page examines: the shared events, and the imports that a copy gives again. */
-export const SHARED_TYPES: readonly RuntimeEvent["type"][] = ["fetch", "ended", "back", "delivery", "acknowledgment", "cancelled", "escalation-end", "import"];
+export const SHARED_TYPES: readonly RuntimeEvent["type"][] = ["fetch", "ended", "back", "delivery", "acknowledgment", "cancelled", "escalation-end", "checkin", "import"];
 
 /** One shared event of a page, with the id of the copy that wrote it. */
 export interface SharedItem {
@@ -76,6 +76,7 @@ export function sharedItem(event: RuntimeEvent, copy: string): SharedItem | unde
     case "acknowledgment":
     case "cancelled":
     case "escalation-end":
+    case "checkin":
       return { from: copy, event };
     case "import":
       return { from: event.from, event: event.event };
@@ -172,9 +173,9 @@ function refused(page: ReceivedPage, known: ExchangeCursor | undefined, problems
   return { events: [], imports: 0, position: { log: page.log, next: known?.next ?? 0 }, problems };
 }
 
-// The types of the events of a source. Their ids are ids of their copy, thus the id of an import has the id of the copy
-// first. The events of the ledger have the same id in each copy: one step of two copies is one event.
-const SOURCE_TYPES: ReadonlySet<string> = new Set<SharedEvent["type"]>(["fetch", "ended", "back"]);
+// The types of the events with ids of their copy: the events of a source and the facts of a check-in. Thus the id of an
+// import has the id of the copy first. The events of the ledger have the same id in each copy: one step of two copies is one event.
+const SOURCE_TYPES: ReadonlySet<string> = new Set<SharedEvent["type"]>(["fetch", "ended", "back", "checkin"]);
 
 /** This function gives the import of a shared item. Two reads of one item give the same import. */
 export function importOf(item: SharedItem): ImportEvent {
@@ -193,6 +194,8 @@ const valid =
   (value) =>
     checkWith(schema, value).tag === "ok";
 const isReports: Check = (value) => Array.isArray(value) && value.every(valid(reportSchema));
+const isCheckInKind: Check = (value) => value === "start" || value === "tap";
+const isTrue: Check = (value) => value === true;
 
 // The fields of each shared event other than its envelope, with the check of each field.
 const FIELDS: Readonly<Record<SharedEvent["type"], Readonly<Record<string, { readonly check: Check; readonly optional?: true }>>>> = {
@@ -203,6 +206,7 @@ const FIELDS: Readonly<Record<SharedEvent["type"], Readonly<Record<string, { rea
   acknowledgment: { acknowledgment: { check: valid(acknowledgmentSchema) } },
   cancelled: { delivery: { check: isText } },
   "escalation-end": { end: { check: valid(escalationEndSchema) } },
+  checkin: { checkIn: { check: isText }, kind: { check: isCheckInKind }, via: { check: isText, optional: true }, duress: { check: isTrue, optional: true } },
 };
 
 const ENVELOPE: ReadonlySet<string> = new Set(["id", "at", "type", "time"]);
