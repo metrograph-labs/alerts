@@ -240,7 +240,8 @@ export interface DarkEvent extends Envelope<"dark"> {
 
 /**
  * One fact of a check-in of this copy (AL-68). The kind `start` is the first time that the copy started the check-in. The
- * kind `tap` is one check-in of the person. The event stays in its copy until the copies share the records.
+ * kind `tap` is one check-in of the person. The copies share the event (AL-68-runtime-2). Thus a tap on one copy ends the
+ * cycle on each copy.
  */
 export interface CheckInEvent extends Envelope<"checkin"> {
   /** The id of the check-in in the configuration. */
@@ -329,10 +330,10 @@ export interface SharedFetchEvent extends Envelope<"fetch"> {
 export type SharedDeliveryEvent = Omit<DeliveryEvent, "copy">;
 
 /**
- * An event that a copy of the system gives to the other copies (AL-16): a part of the merge state or of the ledger.
- * Each other event stays in its copy, because each copy has its own sources, health and channels.
+ * An event that a copy of the system gives to the other copies (AL-16). It is a part of the merge state or of the ledger, or a
+ * fact of a check-in (AL-68-runtime-2). Each other event stays in its copy, because each copy has its own sources, health and channels.
  */
-export type SharedEvent = SharedFetchEvent | EndedEvent | BackEvent | SharedDeliveryEvent | AcknowledgmentEvent | CancelledEvent | EscalationEndEvent;
+export type SharedEvent = SharedFetchEvent | EndedEvent | BackEvent | SharedDeliveryEvent | AcknowledgmentEvent | CancelledEvent | EscalationEndEvent | CheckInEvent;
 
 /**
  * A shared event of another copy in the log of this copy. The fold changes only the shared state. The instants of the

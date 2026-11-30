@@ -2148,7 +2148,7 @@ The next steps are these:
 
 A person taps one check-in on a schedule. When the person does not check in, the system reminds the person, and then tells the contacts that the person chose (AL-68). The module `checkin.ts` of the core gives the check-ins as data and as pure functions. The functions read no clock and no channel.
 
-The design is not live. A check-in has `live: false` by default, and then the runtime sends nothing for it. The runtime runs check-ins only when the configuration has the entry `checkIns` (the part "The runtime"). The person approves this design, and each contact agrees, before a live use.
+The design is not live. A check-in has `live: false` by default, and then the runtime sends nothing for it. The runtime runs check-ins only when the configuration has the entry `checkIns` (the part "The runtime"). The person approved the defaults and the duress check-in on 2026-11-29. Each contact agrees before a live use.
 
 #### The data
 
@@ -2246,7 +2246,7 @@ The duress check-in is optional data. The person enters the duress code in place
 
 A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the reminder channels of a check-in with no drill of the person. A view shows the gaps. A gap is not a problem of the load.
 
-The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-runtime-2: a test check-in that the person misses on purpose, with a test contact who agreed.
+The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-drill: a test check-in that the person misses on purpose, with a test contact who agreed.
 
 #### The runtime
 
@@ -2260,8 +2260,29 @@ The module `checkins.ts` of the runtime runs the plans (AL-68-runtime). With no 
 - A failed send goes again after the retry time of the delivery. A send that passes its time limit stays in flight, thus no second send of its key starts.
 - The procedure `alerts.checkin` takes a tap on the listener of the intake of the operator, with the token of that intake. Its input is `{ checkIn, code? }`.
 - The procedure compares the hash of the code with the hash of each secret in a constant time. A duress tap and a usual tap get the same answer. A refusal tells no code.
-- Each tap is the event `checkin` of the kind `tap`. It stays in its copy. The fold keeps the first start and the last 16 taps of each check-in (fold version 8).
-- Only the copy of rank 0 runs check-ins. A copy with no intake of the operator runs no check-in, because the person cannot check in there.
+- Each tap is the event `checkin` of the kind `tap`. The fold keeps the first start and the last 16 taps of each check-in (fold version 8).
+- The copies share the starts and the taps, as they share the ledger (AL-68-runtime-2). The import id has the id of the copy first.
+- The fold keeps the check-ins of the other copies apart (`importedCheckIns`, fold version 9). A step of the clock of this copy does not move them.
+- The plan reads the two records: the earliest start, and the taps of each copy. Thus a tap on one copy ends the cycle on each copy.
+- Each copy with an intake of the operator operates the check-ins. A copy with no intake operates no check-in, because the person cannot check in there.
+- A copy of rank 1 waits its rank before each send: the longer rank delay of the levels `urgent` and `life-safety`, or the rank floor of an exclusive channel.
+- In that wait, the delivery of the copy of rank 0 comes by the exchange. Then the ledger has it, and no second send goes.
+- A channel in the field `leaveChannels` of the copy gets no send and no cancel of its check-ins.
+- A broken exchange shows no taps of the other copy. Then a copy of rank 1 can send a message after its rank wait, also after a tap on the other copy.
+
+#### The check-in page
+
+The listener of the intake serves the check-in page at `/checkin` (AL-68-runtime-2). The page has one button and a field for the code.
+
+- The page is one constant text. It holds no token, no check-in id and no value of the configuration.
+- The link of the person is `/checkin#token=<token>&checkin=<id>`. A browser does not send the fragment after `#` to the server.
+- Thus the request line, the logs of the host and a proxy do not get the token.
+- The script of the page reads the fragment. It posts `{ checkIn, code }` to the procedure `alerts.checkin`, with the token in the header `Authorization`.
+- The call sends no cookie and no referrer. The browser keeps no copy of the page (`Cache-Control: no-store`).
+- A usual tap and a duress tap show the same text. A refusal shows one fixed text, with no code. The page clears the code field after each tap.
+- The page has no external script, style, font or image. It works on the width of a phone, in the light and dark modes.
+- The policy of its content is `default-src 'none'`, with the hashes of its own script and style, and `connect-src 'self'`.
+- The policy also has `frame-ancestors 'none'`, `form-action 'none'` and `base-uri 'none'`.
 
 #### The fault cases
 
@@ -2276,12 +2297,17 @@ The tests of `checkin.test.ts` cover these cases:
 - A contact with no agreement: no message.
 - A run on the test clock of algebra: the reminders, the message of the miss and the message of the check-in, each at its time.
 
+The tests of `checkins.test.ts` of the runtime also cover two copies that share the taps (AL-68-runtime-2):
+
+- A tap on copy A ends the cycle on copy B.
+- Copy B of rank 1 sends only after its rank wait, and it sends nothing when copy A of rank 0 sent.
+- A duress tap that copy A shares with copy B gives no later message from the two copies.
+
 #### The next steps
 
-- The person approves the defaults: the intervals, the cancel window, the resume time, the messages and the duress check-in.
-- AL-68-runtime-2: a page with one button and a field for the code, on the listener of the intake.
-- AL-68-runtime-2: the copies share the taps. Then a copy of rank 1 also runs the check-ins, after its rank wait.
-- AL-68-runtime-2: a drill of the full check-in path on the live channels, and the drill gaps of each check-in in the view.
+- AL-68-drill: a drill of the full check-in path on the live channels, and the drill gaps of each check-in in the view. It waits for the contacts, who agree first.
+- AL-68-runtime-3, decided on 2026-11-29: with a broken exchange, the copy of rank 1 sends the message of a miss after its rank wait. A false miss is the less bad failure, because a hold can delay a true miss.
+  The check-in page and the shared taps are done. The drill is the open rest of the item.
 
 ## People and places
 
