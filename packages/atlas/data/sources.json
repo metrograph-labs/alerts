@@ -967,7 +967,7 @@
       "url": "https://devs.alerts.in.ua/",
       "automated": "allowed",
       "redistribution": "limited",
-      "note": "Token by form; 8-12 requests per minute per IP; proxy for public services; not for critical infrastructure; no warranty."
+      "note": "Token by form; 8-12 requests per minute per IP; proxy for public services; not for critical infrastructure; no warranty. Round 65: the robots.txt of api.alerts.in.ua allows only /llms.txt and /v3/alerts/active.md."
     },
     "cost": "free",
     "delay": "may be delayed (no figure)",
@@ -982,12 +982,15 @@
       "api.alerts.in.ua"
     ],
     "subjectIds": null,
-    "risks": [],
+    "risks": [
+      "Round 65: the robots.txt of api.alerts.in.ua disallows each path but /llms.txt and /v3/alerts/active.md. Thus it disallows the /v1 paths of the token API."
+    ],
     "decision": "plan",
     "adapter": null,
     "reason": "Machine feed of official air raid alerts in Ukraine.",
     "evidence": [
-      "https://devs.alerts.in.ua/"
+      "https://devs.alerts.in.ua/",
+      "https://api.alerts.in.ua/robots.txt"
     ],
     "round": 1
   },
@@ -26002,7 +26005,8 @@
       "security.explosive-ordnance",
       "security.active-threat",
       "safety.national-emergency",
-      "infra.telecom.outage"
+      "infra.telecom.outage",
+      "security.air-raid"
     ],
     "url": "https://warnung.bund.de/api31/mowas/mapData.json",
     "access": "api",
@@ -26022,7 +26026,7 @@
     "path": [
       "warnung.bund.de"
     ],
-    "reason": "The BBK gives the warnings of MoWaS and of the police as JSON with no key. Each warning has a CAP form with an event code of the BBK. The bomb finds, the police warnings of attacks, the federal warnings and the warnings of phone network outages give these classes.",
+    "reason": "The BBK gives the warnings of MoWaS and of the police as JSON with no key. Each warning has a CAP form with an event code of the BBK. The bomb finds, the police warnings of attacks, the federal warnings and the warnings of phone network outages give these classes. Round 65: the BBK warns of attacks by air through MoWaS, so the source also gives the air raid warnings of Germany.",
     "evidence": [
       "https://nina.api.bund.dev/",
       "https://github.com/bundesAPI/nina-api",
@@ -26032,7 +26036,9 @@
       "https://www.bbk.bund.de/DE/Warnung-Vorsorge/Bundesweiter-Warntag/bundesweiter-warntag_node.html",
       "https://www.sonntagsblatt.de/artikel/medien/nina-warnt-jetzt-auch-vor-amoklaeufen-und-bombendrohungen-was-die-notfall-app-kann",
       "https://winfuture.de/news,134527.html",
-      "https://www.boerse-online.de/dpa-afx/roundup-2-stoerung-im-mobilfunk-bei-o2-auch-notrufe-teils-nicht-anwaehlbar-246643.html"
+      "https://www.boerse-online.de/dpa-afx/roundup-2-stoerung-im-mobilfunk-bei-o2-auch-notrufe-teils-nicht-anwaehlbar-246643.html",
+      "https://www.gesetze-im-internet.de/zsg/__6.html",
+      "https://www.berlin.de/bevoelkerungsschutz/zivile-verteidigung/warnung/warnung-der-bevoelkerung-1362402.php"
     ]
   },
   {
@@ -28781,6 +28787,246 @@
     "evidence": [
       "https://webgate.ec.europa.eu/rasff-window/screen/list",
       "https://commission.europa.eu/legal-notice_en"
+    ]
+  },
+  {
+    "id": "alerts-in-ua-sitrep",
+    "name": "alerts.in.ua: the live situation report of the air raid warnings of Ukraine (Markdown)",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://api.alerts.in.ua/v3/alerts/active.md",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://alerts.in.ua/llms.txt",
+      "automated": "allowed",
+      "redistribution": "unclear",
+      "note": "The robots.txt of api.alerts.in.ua allows this path for each agent. The llms.txt tells agents that a direct fetch is safe, with no token. The round found no licence of the report."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "Seconds to minutes: the report of the read of 2026-11-30 had the time of the read.",
+    "history": "no (the report gives the current warnings, the warnings that ended recently and the counts of today and the day before.)",
+    "rateLimit": "unknown",
+    "coverage": "Ukraine: the air raid and shelling warnings of each oblast, raion and hromada, with the alert level. The read listed 41 areas in 7 oblasts.",
+    "origins": [
+      "ua"
+    ],
+    "path": [
+      "api.alerts.in.ua"
+    ],
+    "decision": "plan",
+    "reason": "The report gives each current warning of Ukraine with its area, type, level and start, with no token. The robots.txt allows the path.",
+    "evidence": [
+      "https://api.alerts.in.ua/v3/alerts/active.md",
+      "https://alerts.in.ua/llms.txt",
+      "https://api.alerts.in.ua/robots.txt",
+      "https://alerts.in.ua/robots.txt",
+      "https://devs.alerts.in.ua/"
+    ]
+  },
+  {
+    "id": "ukrainealarm-api",
+    "name": "UkraineAlarm API: the API of the app Air Alert of Ukraine",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://api.ukrainealarm.com/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host returned 403 to the root and to robots.txt. Thus the round read no terms."
+    },
+    "cost": "unknown",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Ukraine: the air raid alerts of the regions, from the search results only.",
+    "origins": [
+      "ua"
+    ],
+    "path": [
+      "api.ukrainealarm.com"
+    ],
+    "decision": "later",
+    "reason": "The host returned 403 to each read. A search found a request form for a token. The round did not ask for a token.",
+    "evidence": [
+      "https://api.ukrainealarm.com/",
+      "https://api.ukrainealarm.com/robots.txt"
+    ]
+  },
+  {
+    "id": "tzofar-api",
+    "name": "Tzofar (Tzeva Adom): a private copy of the alerts of the Home Front Command of Israel",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://www.tzevaadom.co.il/en/terms/",
+    "access": "api",
+    "auth": "unknown",
+    "terms": {
+      "url": "https://www.tzevaadom.co.il/en/terms/",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "Section 10 of the terms forbids scraping, monitoring, copying and redistribution of the information of the API without written consent. The robots.txt disallows the /alerts/ paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Israel: the alerts of the Home Front Command, copied by a private service.",
+    "origins": [
+      "israel-home-front-command"
+    ],
+    "path": [
+      "www.tzevaadom.co.il"
+    ],
+    "decision": "reject",
+    "reason": "The terms forbid a bot or a service on the API without written consent. Tzofar tells that it is not an official alert system.",
+    "evidence": [
+      "https://www.tzevaadom.co.il/en/terms/",
+      "https://www.tzevaadom.co.il/robots.txt",
+      "https://www.tzevaadom.co.il/en/systems/"
+    ]
+  },
+  {
+    "id": "sr-vma-api",
+    "name": "Sveriges Radio: the API of the Important Public Announcements (VMA) of Sweden (CAP)",
+    "classes": [
+      "safety.local-emergency",
+      "safety.shelter-in-place"
+    ],
+    "url": "https://vmaapi.sr.se/index.html",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.sverigesradio.se/artikel/api-villkor",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms of the open API of Sveriges Radio permit only links and streams in Sweden, and forbid storage and copies. The VMA API page does not tell whether these terms apply to it."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Sweden: each VMA, with the quarterly tests of the outdoor sirens as status Exercise. The read of 2026-11-30 had no current VMA.",
+    "origins": [
+      "se-vma"
+    ],
+    "path": [
+      "vmaapi.sr.se"
+    ],
+    "decision": "later",
+    "reason": "The round read it for the air raids. Sweden gives a flyglarm by the outdoor sirens, and the API documents name only the VMA. The terms are unclear.",
+    "evidence": [
+      "https://vmaapi.sr.se/swagger/v3.0/swagger.json",
+      "https://vmaapi.sr.se/api/v2/alerts",
+      "https://www.sverigesradio.se/artikel/api-villkor",
+      "https://www.krisinformation.se/varningssystem/vma-flyglarm-och-beredskapslarm/sa-later-de-olika-varningssignalerna/"
+    ]
+  },
+  {
+    "id": "krisinformation-api",
+    "name": "Krisinformation.se API v3: the news and the VMA of the Swedish authorities (JSON)",
+    "classes": [
+      "safety.local-emergency",
+      "safety.shelter-in-place"
+    ],
+    "url": "https://www.krisinformation.se/om-krisinformation.se/oppen-data/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.krisinformation.se/globalassets/om-krisinformation.se/oppen-data/anvandarvillkor-for-krisinformations-api.pdf",
+      "automated": "allowed",
+      "redistribution": "unclear",
+      "note": "The terms give the API for the reuse of the information in applications. The rights of reuse follow from the law. The open data page asks for the name of the source."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "The news of the last 7 days by default, and more with the parameter days.",
+    "rateLimit": "unknown",
+    "coverage": "Sweden: the VMA and the crisis news of the authorities, by county. The read of 2026-11-30 had no current VMA and no news.",
+    "origins": [
+      "se-vma"
+    ],
+    "path": [
+      "api.krisinformation.se"
+    ],
+    "decision": "later",
+    "reason": "The round read it for the air raids. The pages name a flyglarm only as a siren signal, not as an item of the API.",
+    "evidence": [
+      "https://api.krisinformation.se/v3/vmas",
+      "https://api.krisinformation.se/v3/news",
+      "https://www.krisinformation.se/om-krisinformation.se/oppen-data/",
+      "https://www.krisinformation.se/globalassets/om-krisinformation.se/oppen-data/anvandarvillkor-for-krisinformations-api.pdf",
+      "https://www.krisinformation.se/varningssystem/vma-flyglarm-och-beredskapslarm/viktigt-meddelande-till-allmanheten-sa-funkar-det/"
+    ]
+  },
+  {
+    "id": "kr-disaster-text-api",
+    "name": "Ministry of the Interior and Safety of Korea: the open API of the emergency disaster texts",
+    "classes": [
+      "security.air-raid"
+    ],
+    "url": "https://www.safetydata.go.kr/disaster-data/view?dataSn=228",
+    "access": "api",
+    "auth": "account",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page tells that the open API needs a membership of the platform and an application. The robots.txt of www.safetydata.go.kr allows each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 65,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "South Korea: the emergency disaster texts to phones. In 2023 the city of Seoul sent an air raid alert as such a text.",
+    "origins": [
+      "kr-mois"
+    ],
+    "path": [
+      "www.safetydata.go.kr"
+    ],
+    "decision": "later",
+    "reason": "The API needs an account and an application. A source that needs an account does not close a gap (AL-195), so the round did not apply.",
+    "evidence": [
+      "https://www.safetydata.go.kr/disaster-data/view?dataSn=228",
+      "https://www.safetydata.go.kr/robots.txt",
+      "https://www.globalsecurity.org/space/library/news/2023/space-230531-voa01.htm"
     ]
   }
 ]

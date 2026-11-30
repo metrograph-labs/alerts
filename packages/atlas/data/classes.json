@@ -3064,7 +3064,7 @@
       "CAP 1.2: Security",
       "Liveuamap"
     ],
-    "gap": "Country-specific. The Israeli Home Front Command page returned 403.",
+    "gap": null,
     "round": 1
   },
   {
@@ -3251,7 +3251,7 @@
     "references": [
       "CAP 1.2: Security"
     ],
-    "gap": "The alerts.in.ua API is the only live source: its alert types include nuclear. J-Alert has no public machine-readable form. The IPAWS page of the record ipaws-open returned 404.",
+    "gap": "The alerts.in.ua API is the only live source: its alert types include nuclear. J-Alert has no public machine-readable form. The IPAWS page of the record ipaws-open returned 404. Round 65: the robots.txt of api.alerts.in.ua disallows the /v1 paths of the API. Thus alerts-in-ua has a risk, and the class has no live source with no risk.",
     "round": 19
   },
   {

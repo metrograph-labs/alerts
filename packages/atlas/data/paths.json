@@ -81,7 +81,7 @@
     "id": "api.alerts.in.ua",
     "name": "api.alerts.in.ua",
     "kind": "host",
-    "note": "The host of the feed of alerts-in-ua."
+    "note": "The host of the feed of alerts-in-ua and of the Markdown report of alerts-in-ua-sitrep."
   },
   {
     "id": "api.atlassian.com",
@@ -3388,5 +3388,35 @@
     "name": "www2c.cdc.gov",
     "kind": "host",
     "note": "The host of the old outbreak feeds of the CDC, the feed of cdc-pathogen-outbreak-rss."
+  },
+  {
+    "id": "api.ukrainealarm.com",
+    "name": "api.ukrainealarm.com",
+    "kind": "host",
+    "note": "The host of the API of ukrainealarm-api. It returned 403 in round 65."
+  },
+  {
+    "id": "www.tzevaadom.co.il",
+    "name": "www.tzevaadom.co.il",
+    "kind": "host",
+    "note": "The host of the site and the terms of tzofar-api."
+  },
+  {
+    "id": "vmaapi.sr.se",
+    "name": "vmaapi.sr.se",
+    "kind": "host",
+    "note": "The host of the VMA API of Sveriges Radio, the feed of sr-vma-api."
+  },
+  {
+    "id": "api.krisinformation.se",
+    "name": "api.krisinformation.se",
+    "kind": "host",
+    "note": "The host of the API of Krisinformation.se, the feed of krisinformation-api."
+  },
+  {
+    "id": "www.safetydata.go.kr",
+    "name": "www.safetydata.go.kr",
+    "kind": "host",
+    "note": "The host of the disaster data platform of Korea, the API of kr-disaster-text-api."
   }
 ]

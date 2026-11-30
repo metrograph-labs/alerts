@@ -1053,7 +1053,7 @@
     "id": "israel-home-front-command",
     "name": "The Home Front Command of Israel",
     "issues": null,
-    "note": "The records of oref-alerts name this issuer."
+    "note": "The records of oref-alerts and tzofar-api name this issuer."
   },
   {
     "id": "itrc",
@@ -1910,7 +1910,7 @@
     "id": "ua",
     "name": "The civil defense of Ukraine: the air raid alerts of the regional administrations",
     "issues": null,
-    "note": "alerts.in.ua publishes the official air raid alerts again."
+    "note": "alerts.in.ua publishes the official air raid alerts again. The records of alerts-in-ua, alerts-in-ua-sitrep and ukrainealarm-api name this issuer."
   },
   {
     "id": "ubiquiti",
@@ -2753,7 +2753,7 @@
     "id": "de-warning-authorities",
     "name": "The German authorities that warn through MoWaS and NINA: the BBK, the states, the districts and the police",
     "issues": null,
-    "note": "The authorities send their warnings through MoWaS, the warning system of the federal government. The record of bbk-nina-api names this issuer."
+    "note": "The authorities send their warnings through MoWaS, the warning system of the federal government. The BBK also warns of attacks by air through MoWaS. The record of bbk-nina-api names this issuer."
   },
   {
     "id": "canada-alerting-authorities",
@@ -3042,5 +3042,17 @@
     "name": "The Norwegian Safety Investigation Authority (NSIA)",
     "issues": null,
     "note": "The NSIA investigates the accidents of aviation, rail, road, sea and defence in Norway. The record of nsia-investigations-rss names this issuer."
+  },
+  {
+    "id": "se-vma",
+    "name": "The Swedish authorities that ask for an Important Public Announcement (VMA), with SOS Alarm and Sveriges Radio",
+    "issues": null,
+    "note": "An authority asks SOS Alarm for a VMA, and Sveriges Radio writes and sends it. The records of sr-vma-api and krisinformation-api name this issuer."
+  },
+  {
+    "id": "kr-mois",
+    "name": "The Ministry of the Interior and Safety of Korea, with the local governments that send emergency disaster texts",
+    "issues": null,
+    "note": "The record of kr-disaster-text-api names this issuer."
   }
 ]
