@@ -11,6 +11,7 @@ import type { Duration, Instant, Near, WatchedPlace } from "@mark1russell7/alert
 import { staticPlaces, zipLines, type FeedPlaces, type GtfsFeed, type StaticFetch, type StaticLimits } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { writeFileAtomicSync } from "@procedures/fs/files";
+import type { PhaseScope } from "./block-watch.ts";
 import type { Condition } from "polite-crawler/api";
 import { z } from "zod";
 
@@ -163,6 +164,8 @@ export interface TransitPlacesOptions {
   readonly notBefore?: Instant;
   /** The keeper gives the outcome of each read to this function. */
   readonly onPlaces?: ((outcome: PlacesOutcome) => void) | undefined;
+  /** This function names each write of the records for the watch of long blocks (AL-222). A write holds the JSON text of each record. */
+  readonly steps?: PhaseScope | undefined;
 }
 
 /** The keeper of the places of the transit feeds. */
@@ -207,9 +210,11 @@ export function keepTransitPlaces(options: TransitPlacesOptions): TransitPlacesK
     if (entry === undefined || entry.key !== options.key || entry.url !== url) return url;
     return now - entry.at >= (entry.places === undefined ? PLACES_RETRY : PLACES_REFRESH) ? url : undefined;
   };
+  const write = (): void => options.cache.write(options.entries);
   const save = (): void => {
     try {
-      options.cache.write(options.entries);
+      if (options.steps === undefined) write();
+      else options.steps("transit: write of the places of a static feed", write);
     } catch (error) {
       // The records in memory stay current. The next start reads the static feeds again.
       report({ ok: false, step: "write", error });

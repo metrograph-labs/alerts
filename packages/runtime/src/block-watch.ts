@@ -52,6 +52,31 @@ export const PASS_PHASES = [
   "pass: steps before the view",
   "pass: steps after the delivery",
   "pass: prune of the readings",
+  // On 2026-11-30 a small host had blocks of 7 to 9 s of processor time in the base phase "run after the good start".
+  // The steps below are the work outside the sections of a pass: the hooks after a pass, the keepers, the API and the
+  // work after an answer of a host. Their names show which step holds the loop.
+  "after pass: heartbeats",
+  "after pass: log check and reload hook",
+  "after pass: use reads",
+  "after pass: coverage report",
+  "after pass: lag report",
+  "after pass: steps of the good start",
+  "pass: start of the fetches",
+  "host: work after an answer",
+  "shapes: steps after a pass",
+  "shapes: step of the basemap build",
+  "shapes: read or write of the cache",
+  "shapes: report of a refresh",
+  "transit: steps after a pass",
+  "transit: use of a new catalog",
+  "transit: write of the places of a static feed",
+  "snapshot: rows of the start snapshot",
+  "api: map",
+  "api: health",
+  "api: history",
+  "exchange: report of a round",
+  "outage: start of a deploy",
+  "loop watch: report of a block",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */
@@ -68,6 +93,45 @@ export type PassPhase = (typeof PASS_PHASES)[number];
  * the work. The phase before the step comes back at the end of the step, also when the work throws.
  */
 export type PhaseScope = <T>(phase: PassPhase, work: () => T) => T;
+
+/**
+ * This function names the phase of the work from this time to the next turn of the event loop (AL-222). The work after an
+ * answer of a host is a chain of promise steps, and that chain ends before the next turn. A step of `within()` in that
+ * time keeps its own name.
+ */
+export type TurnScope = (phase: PassPhase) => void;
+
+/**
+ * This function gives the steps of a generator, each in a named step of `within`. Thus a block in one step of a sliced
+ * job names the job. The close of the steps also closes the generator.
+ */
+export function* phasedSteps<T, R>(within: PhaseScope, phase: PassPhase, steps: Iterator<T, R, undefined>): Generator<T, R, undefined> {
+  let done = false;
+  try {
+    for (;;) {
+      const step = within(phase, () => steps.next());
+      if (step.done === true) {
+        done = true;
+        return step.value;
+      }
+      yield step.value;
+    }
+  } finally {
+    if (!done) steps.return?.();
+  }
+}
+
+/**
+ * This function gives a call that names the work after each answer. After the promise of `call` resolves, `note` runs
+ * before the steps that wait for the promise. A rejected call does not run `note`.
+ */
+export function markedAnswers<A extends readonly unknown[], R>(call: (...args: A) => Promise<R>, note: () => void): (...args: A) => Promise<R> {
+  return (...args) =>
+    call(...args).then((value) => {
+      note();
+      return value;
+    });
+}
 
 /** The index of the heartbeat in the shared buffer. */
 const BEAT = 0;
@@ -177,6 +241,11 @@ export interface PhaseRecord {
   phase(phase: BlockPhase): void;
   /** This function does the work of a named step, and it records the step when it is `STEP_KEPT` or longer. */
   readonly within: PhaseScope;
+  /**
+   * This function starts a named step, and it gives the function that ends the step. The record keeps the step when it is
+   * `STEP_KEPT` or longer. The caller ends the step with no other work in between, as `untilTurn()` of the watch does.
+   */
+  open(phase: PassPhase): () => void;
   /** This function gives the time of each phase from `from` to `to`. The longest phase comes first. */
   phasesOf(from: number, to: number): readonly PhaseShare[];
 }
@@ -201,6 +270,11 @@ export function phaseRecord(now: () => number): PhaseRecord {
     for (const change of changes) if (change.at <= at) phase = change.phase;
     return phase;
   };
+  const keep = (phase: PassPhase, from: number, to: number): void => {
+    if (to - from < STEP_KEPT) return;
+    steps.push({ phase, from, to });
+    if (steps.length > STEP_RECORD) steps.shift();
+  };
   return {
     phase: (phase) => {
       changes.push({ phase, at: now() });
@@ -211,12 +285,12 @@ export function phaseRecord(now: () => number): PhaseRecord {
       try {
         return work();
       } finally {
-        const to = now();
-        if (to - from >= STEP_KEPT) {
-          steps.push({ phase, from, to });
-          if (steps.length > STEP_RECORD) steps.shift();
-        }
+        keep(phase, from, now());
       }
+    },
+    open: (phase) => {
+      const from = now();
+      return () => keep(phase, from, now());
     },
     phasesOf: (from, to) => {
       const inside = steps.filter((step) => step.to > from && step.from < to);
@@ -334,6 +408,8 @@ export interface BlockWatch {
   phase(phase: BlockPhase): void;
   /** This function names the phase of one step of synchronous work, and then puts back the phase before the step (AL-222). */
   readonly within: PhaseScope;
+  /** This function names the phase of the work up to the next turn of the event loop (AL-222). */
+  readonly untilTurn: TurnScope;
   /**
    * This function gives the time of each phase in a block from `from` to `to` on the clock of `monoNow()` (AL-222). The
    * times come from the record of the main thread. The longest phase comes first.
@@ -390,19 +466,41 @@ export function startBlockWatch(options: BlockWatchOptions): BlockWatch {
     options.onError?.(error);
     void stop();
   });
+  // The phase in the buffer is the innermost step of `within()`, then a step to the next turn, then the phase of the runtime.
+  // Thus a change of the phase of the runtime in a step stays after the step (AL-222).
+  let base = 0n;
+  const held: bigint[] = [];
+  let turns = 0;
+  let turnCode = 0n;
+  const show = (): void => {
+    Atomics.store(view, PHASE, held.at(-1) ?? (turns > 0 ? turnCode : base));
+  };
   return {
     phase: (phase) => {
-      Atomics.store(view, PHASE, BigInt(BLOCK_PHASES.indexOf(phase)));
+      base = BigInt(BLOCK_PHASES.indexOf(phase));
+      show();
       record.phase(phase);
     },
     within: (phase, work) => {
-      const before = Atomics.load(view, PHASE);
-      Atomics.store(view, PHASE, BigInt(BLOCK_PHASES.indexOf(phase)));
+      held.push(BigInt(BLOCK_PHASES.indexOf(phase)));
+      show();
       try {
         return record.within(phase, work);
       } finally {
-        Atomics.store(view, PHASE, before);
+        held.pop();
+        show();
       }
+    },
+    untilTurn: (phase) => {
+      turns += 1;
+      turnCode = BigInt(BLOCK_PHASES.indexOf(phase));
+      show();
+      const end = record.open(phase);
+      setImmediate(() => {
+        end();
+        turns -= 1;
+        show();
+      });
     },
     phasesOf: (from, to) => record.phasesOf(from, to),
     workerOf: (from, to) => {

@@ -86,7 +86,7 @@ import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
-import { monoNow, startBlockWatch, type BlockWatch } from "./block-watch.ts";
+import { markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
@@ -112,6 +112,15 @@ const out = outputOf(timedLogger());
 // The watch of long blocks (AL-119). Its worker writes a line to the error output during a block of 10 s or more. The
 // supervisor writes that output to the log file of the runtime, thus a liveness stop in a block has its cause on file.
 let blockWatch: BlockWatch | undefined;
+
+/** This function names one step of synchronous work for the watch of long blocks (AL-222). With no watch, the step runs with no name. */
+const within: PhaseScope = (phase, work) => (blockWatch === undefined ? work() : blockWatch.within(phase, work));
+
+/**
+ * This function gives the transport with a name for the work after each answer (AL-222). That work is the parse and the
+ * map of a source, and the work of the store of shapes. It ends before the next turn of the event loop.
+ */
+const namedAnswers = <A extends readonly unknown[], R>(call: (...args: A) => Promise<R>): ((...args: A) => Promise<R>) => markedAnswers(call, () => blockWatch?.untilTurn("host: work after an answer"));
 
 // The text of the deploy mark of the host, or undefined (AL-208). Each answer of the exchange reads the small file again, thus a new mark shows at once.
 const markText = (path: string): string | undefined => {
@@ -333,18 +342,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   let marked = false;
   // The watch of the event loop starts at the good start (AL-88). A start folds the log in one block, and the ready window of the supervisor measures it.
   let loopWatch: LoopWatch | undefined;
-  const onPass = (pass: Pass): void => {
-    for (const beat of beats) beat(pass);
-    // After the good start, each pass starts the check of the log when it is due (AL-223). Most passes start nothing.
-    if (marked) void logCheck.step();
-    reload?.onPass();
-    // The use reads of the cap of Twilio go into the private folder when they change (AL-91).
-    if (instance.useReads !== undefined) uses.update(instance.useReads());
-    coverageReport.update(pass.view);
-    lagReport.update(pass.view.at, () => instance.runtime.state().merge.reports);
-    if (marked || service.lifecycle?.state !== "running") return;
-    marked = true;
-    blockWatch?.phase("run after the good start");
+  // The work of the good start: the check of the log, the loop watch, the outage call and the notes of the start.
+  const goodStart = (): void => {
     // The integrity check of the log operates in a worker thread, at most one time in a day (AL-223).
     void logCheck.step();
     // Each block of 1 s or more goes to the output at once, and the next pass writes it into the log. Thus a stop after a
@@ -353,18 +352,41 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       watch: watchEventLoop({ limitMs: LOOP_BLOCK_LIMIT }),
       mono: () => performance.now(),
       wall: () => wall.now(),
-      onBlock: (block) => {
-        // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
-        const from = monoNow() - (wall.now() - block.at);
-        out.error(blockLine(block, blockWatch?.phasesOf(from, from + block.size), blockWatch?.workerOf(from, from + block.size)));
-        instance.loop.wake();
-      },
+      onBlock: (block) =>
+        within("loop watch: report of a block", () => {
+          // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
+          const from = monoNow() - (wall.now() - block.at);
+          out.error(blockLine(block, blockWatch?.phasesOf(from, from + block.size), blockWatch?.workerOf(from, from + block.size)));
+          instance.loop.wake();
+        }),
     });
     // The deploy of the outage call waits for the good start and its steady wait (AL-112).
     instance.outage?.steady();
     void loaded.ready().then((notes) => {
       for (const note of notes) out.error(note);
     });
+  };
+
+  // Each part of the work after a pass has a name (AL-222). A pass after a write of the snapshot runs this work outside the
+  // step "pass: work after the pass".
+  const onPass = (pass: Pass): void => {
+    within("after pass: heartbeats", () => {
+      for (const beat of beats) beat(pass);
+    });
+    within("after pass: log check and reload hook", () => {
+      // After the good start, each pass starts the check of the log when it is due (AL-223). Most passes start nothing.
+      if (marked) void logCheck.step();
+      reload?.onPass();
+    });
+    // The use reads of the cap of Twilio go into the private folder when they change (AL-91).
+    const useReads = instance.useReads;
+    if (useReads !== undefined) within("after pass: use reads", () => uses.update(useReads()));
+    within("after pass: coverage report", () => coverageReport.update(pass.view));
+    within("after pass: lag report", () => lagReport.update(pass.view.at, () => instance.runtime.state().merge.reports));
+    if (marked || service.lifecycle?.state !== "running") return;
+    marked = true;
+    blockWatch?.phase("run after the good start");
+    within("after pass: steps of the good start", goodStart);
   };
 
   blockWatch?.phase("start: open and fold of the log");
@@ -457,7 +479,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,
     wall,
-    transport: fetchTransport({ userAgent: agent }),
+    transport: namedAnswers(fetchTransport({ userAgent: agent })),
     pushover: fetch,
     pushoverQuota,
     pushoverReserveNotices,
@@ -504,7 +526,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       : {
           transitPlaces: openTransitPlacesCache(join(home, TRANSIT_PLACES_FILE), (problem) => out.error(`The places of the transit feeds are not used: ${problem}.`)),
           // A ZIP file of a static feed is larger than an answer of a source, so its transport has a limit of bytes and a longer time limit.
-          staticTransport: fetchTransport({ userAgent: agent, timeoutMs: STATIC_TIMEOUT_MS, maxBytes: STATIC_MAX_BYTES }),
+          staticTransport: namedAnswers(fetchTransport({ userAgent: agent, timeoutMs: STATIC_TIMEOUT_MS, maxBytes: STATIC_MAX_BYTES })),
         }),
     onTransitPlaces: (outcome) => {
       const report = placesReport(outcome);
@@ -516,7 +538,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     onOutageLog: (line) => out.log(line),
     loopBlocks: () => loopWatch?.blocks() ?? [],
     // The block line of a step of a pass names the step (AL-222). With no watch, the step runs with no name.
-    phase: (phase, work) => (blockWatch === undefined ? work() : blockWatch.within(phase, work)),
+    phase: within,
     logIntegrity: () => logCheck.failed(),
     onOutageError: (error, failures) => out.error(`A deploy of the outage call failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
   });
