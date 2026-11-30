@@ -79,6 +79,12 @@ jobs:
       # The branch changeset-release/main and the pull request
       contents: write
       pull-requests: write
+    # The version App (template scripts/release/version-app-setup.ts): its push of the version pull request starts the
+    # checks with no approval. With no variable, app-id is empty, and the job uses the workflow token.
+    with:
+      app-id: ${{ vars.VERSION_PR_APP_ID }}
+    secrets:
+      app-key: ${{ secrets.VERSION_PR_APP_KEY }}
 
   publish:
     name: Publish to npm

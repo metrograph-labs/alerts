@@ -165,6 +165,26 @@ describe("the reads of the series between the passes", () => {
     expect(readSignals({ store, sources: [], policy: POLICY }, T0)).toEqual([]);
   });
 
+  it("stop a call after the series that passes the budget, and read the rest at the next call (AL-222)", () => {
+    const store = openStore();
+    store.add([...history("station-1"), ...history("station-2"), ...history("station-3")]);
+    // Each read of the clock moves it 10 ms. Thus each series of a call passes the budget of 10 ms.
+    let tick = 0;
+    const options: SeriesReadOptions = { store, sources: [SOURCE], policy: POLICY };
+    const reads = seriesReads({ ...options, budget: 10, clock: () => (tick += 10) });
+    expect(reads.pending()).toBe(0);
+    expect(reads.signals(T0)).toHaveLength(1);
+    expect(reads.pending()).toBe(2);
+    expect(reads.signals(T0)).toHaveLength(2);
+    expect(reads.pending()).toBe(1);
+    expect(reads.signals(T0)).toEqual(readSignals(options, T0));
+    expect(reads.pending()).toBe(0);
+    // With no budget, one call reads each series.
+    const all = seriesReads({ ...options, clock: () => (tick += 10) });
+    expect(all.signals(T0)).toEqual(readSignals(options, T0));
+    expect(all.pending()).toBe(0);
+  });
+
   it("throw when the store throws, and read the series again at the next call", () => {
     const store = openStore();
     store.add(history("station-1"));

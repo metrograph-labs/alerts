@@ -113,6 +113,17 @@ export function zipLines(bytes: Uint8Array): StaticLines {
         throw new Error(`the archive cannot give ${file}: ${message}`);
       })();
     }
-    return textLines(opened.chunks, { maxLineLength: STATIC_MAX_LINE });
+    return textLines(turns(opened.chunks), { maxLineLength: STATIC_MAX_LINE });
   };
+}
+
+/**
+ * This generator gives each chunk, and then waits for one turn of the event loop. The chunks of a stored file come with no
+ * wait. Without the turn, the parse of a large file blocks the timers and the checks of the service.
+ */
+async function* turns(chunks: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array> {
+  for await (const chunk of chunks) {
+    yield chunk;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
 }

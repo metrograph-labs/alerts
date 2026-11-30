@@ -53,6 +53,27 @@ describe("zipLines", () => {
     const bad = await staticPlaces(zipLines(encode("not a zip")), near);
     expect(bad.ok).toBe(false);
   });
+
+  it("gives the event loop a turn after each chunk of a stored file, so a large read does not block the timers", async () => {
+    const times = ["trip_id,stop_id", ...Array.from({ length: 40_000 }, (_, index) => `t1,s${String((index % 2) + 1)}`)].join("\n");
+    const stored = writeZipEntries([
+      { name: "stops.txt", bytes: encode("stop_id,stop_lat,stop_lon\ns1,50.001,10.001\ns2,50.5,10.5\n"), method: 0 },
+      { name: "trips.txt", bytes: encode("route_id,trip_id\nA,t1\n"), method: 0 },
+      { name: "stop_times.txt", bytes: encode(times), method: 0 },
+    ]);
+    let ticks = 0;
+    let done = false;
+    const tick = (): void => {
+      ticks += 1;
+      if (!done) setImmediate(tick);
+    };
+    setImmediate(tick);
+    const result = await staticPlaces(zipLines(stored), near);
+    done = true;
+    expect(result.ok).toBe(true);
+    // The file stop_times.txt has approximately 240 KB, so it comes in four chunks of 64 KiB.
+    expect(ticks).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe("createStaticFetch", () => {

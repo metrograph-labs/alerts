@@ -135,6 +135,15 @@ export function placesReport(outcome: PlacesOutcome): string | undefined {
   return `The read of the static feed of a transit feed failed. The runtime tries again after ${String(PLACES_RETRY / 3_600_000)} hours: ${errorMessage(outcome.error)}`;
 }
 
+/** The environment variable that stops the reads of the static feeds on one copy, with the value `off`. */
+export const TRANSIT_PLACES_SWITCH = "ALERTS_TRANSIT_PLACES";
+
+/**
+ * The time from the open of the instance to the first read of a static feed: 10 minutes. The read of a ZIP file uses the
+ * processor and the memory. Thus it does not come in the first minutes of a start, when the checks of the service run.
+ */
+export const PLACES_START_DELAY: number = 10 * 60_000;
+
 /** The options of `keepTransitPlaces`. */
 export interface TransitPlacesOptions {
   readonly cache: TransitPlacesCache;
@@ -150,6 +159,8 @@ export interface TransitPlacesOptions {
   readonly key: string;
   /** The row limits of a static feed. The default is `KEEPER_STATIC_LIMITS`. */
   readonly limits?: StaticLimits;
+  /** The keeper starts no read before this time. With no value, the first pass can start a read. */
+  readonly notBefore?: Instant;
   /** The keeper gives the outcome of each read to this function. */
   readonly onPlaces?: ((outcome: PlacesOutcome) => void) | undefined;
 }
@@ -247,6 +258,7 @@ export function keepTransitPlaces(options: TransitPlacesOptions): TransitPlacesK
     afterPass() {
       if (closed || running !== undefined) return;
       const now = options.now();
+      if (options.notBefore !== undefined && now < options.notBefore) return;
       for (const feed of options.feeds) {
         const url = due(feed, now);
         if (url === undefined) continue;

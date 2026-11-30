@@ -8,8 +8,12 @@
  *
  * Thus a pass reads from the store only the series of these events. The list of the reads is the list of `readSignals`,
  * which reads each series at each time. A seeded test holds this.
+ *
+ * The first call after a start reads each series of the store. On a small host this read took 6 to 11 s of processor
+ * time, and the block stopped the runtime (AL-222). Thus a call with a budget stops after the series that passes the
+ * budget. The next call reads the rest, and `pending()` gives the count of the series that wait.
  */
-import { DEFAULT_BASELINE, readSeries, staleTime, type BaselinePolicy, type Instant, type MeasureDeclaration, type Reading, type SeriesSignal, type SourceDescriptor } from "@mark1russell7/alerts";
+import { DEFAULT_BASELINE, readSeries, staleTime, type BaselinePolicy, type Duration, type Instant, type MeasureDeclaration, type Reading, type SeriesSignal, type SourceDescriptor } from "@mark1russell7/alerts";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { ReadingStore, SeriesRef } from "./readings.ts";
 
@@ -20,6 +24,13 @@ export interface SeriesReadOptions {
   readonly sources: readonly SourceDescriptor[];
   /** The policy of the baseline. The default is `DEFAULT_BASELINE`. */
   readonly policy?: BaselinePolicy;
+  /**
+   * The processor time of one call of `signals`, in milliseconds. After the series that passes it, the call stops, and the
+   * rest wait for the next call. Each call reads at least one series. With no budget, a call reads each changed series.
+   */
+  readonly budget?: Duration;
+  /** The clock of the budget, in milliseconds. The default is `performance.now()`. */
+  readonly clock?: () => number;
 }
 
 /** The reads of the series between the passes. */
@@ -33,7 +44,12 @@ export interface SeriesReads {
    * series from the store. When the store throws, the function throws, and the next call reads the series again.
    */
   signals(now: Instant): SeriesSignal[];
+  /** This function gives the count of the series that wait for a read. A count above 0 tells that the last list is not complete. */
+  pending(): number;
 }
+
+/** The processor time of the series reads of one pass of the runtime (AL-222). A pass of a small host reads the rest of a start in its next passes. */
+export const SERIES_READ_BUDGET: Duration = 200;
 
 // The read of one series, with the times that end it.
 interface Entry {
@@ -126,6 +142,7 @@ export function seriesReads(options: SeriesReadOptions): SeriesReads {
   const policy = options.policy ?? DEFAULT_BASELINE;
   const entries = new Map<string, Entry>();
   const changed = new Map<string, SeriesRef>();
+  const clock = options.clock ?? (() => performance.now());
   let listed = false;
   let last: Instant | undefined;
   return {
@@ -148,15 +165,18 @@ export function seriesReads(options: SeriesReadOptions): SeriesReads {
         listed = true;
       }
       for (const [key, entry] of entries) if (now >= entry.until) changed.set(key, entry.ref);
-      // A series leaves the list of the changes only after its read. Thus a throw leaves the rest for the next call.
+      // A series leaves the list of the changes only after its read. Thus a throw, or the end of the budget, leaves the rest for the next call.
+      const started = clock();
       for (const [key, ref] of changed) {
         const entry = readOne(store, ref, measures, now, policy);
         if (entry === undefined) entries.delete(key);
         else entries.set(key, entry);
         changed.delete(key);
+        if (options.budget !== undefined && clock() - started >= options.budget) break;
       }
       last = now;
       return [...entries.values()].map((entry) => entry.signal).sort(bySeries);
     },
+    pending: () => changed.size,
   };
 }

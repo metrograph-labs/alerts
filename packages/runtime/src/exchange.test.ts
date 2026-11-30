@@ -451,6 +451,23 @@ describe("two runtimes", () => {
     return { page: parsed.value, take: reader.take(parsed.value) };
   }
 
+  it("name the share of a page and the work after a pass as steps of the block record (AL-222)", async () => {
+    const clock = fakeWallClock(T0);
+    const named: string[] = [];
+    const phase: RuntimeOptions["phase"] = (step, work) => {
+      named.push(step);
+      return work();
+    };
+    let after = 0;
+    const runtime = openRuntime({ log: openRuntimeLog(":memory:"), clock, sources: [source(["w1"], clock)], watch: () => ({ places: [KANSAS], kinds: ["met"] }), view: VIEW, run: "run-a", copy: "a", phase, onPass: () => void (after += 1) });
+    await runtime.pass();
+    expect(after).toBe(1);
+    expect(named).toContain("pass: work after the pass");
+    expect(named).not.toContain("exchange: share of a page");
+    expect(runtime.share(0).items.length).toBeGreaterThan(0);
+    expect(named.at(-1)).toBe("exchange: share of a page");
+  });
+
   it("reach the same merge state after each copy reads the other", async () => {
     const clock = fakeWallClock(T0);
     const a = open("a", ["w1"], clock);
