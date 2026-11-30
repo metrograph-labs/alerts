@@ -13,6 +13,11 @@
  *   such a type, and on 2026-11-18 such a rollback sent each live incident again. Then the supervisor writes one line.
  * - The swap back takes the deploy lock. A deploy that holds the lock makes the swap back wait for the next stop.
  * - The swap back writes the time `back` into the record. Thus it acts one time for each swap.
+ * - The count of the stops is in the file `host/swap-count.json`, with the time of its swap (AL-246). On 2026-11-29 a stop
+ *   of the unit made a new supervisor, and a count in memory started again. The deploy writes the swap record, and the
+ *   watch writes only the count file. Thus a count never writes over a new swap record.
+ * - The span holds the first counted stop, not each stop (AL-246). The ready window grows at each failed start, thus the
+ *   third stop can come after the span. Each stop after the first counts until a ready start.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -26,10 +31,13 @@ import { foreignLinks, readLive, readPackageLinks, SLOT_NAMES, swapLink, type Sl
 /** The name of the swap record, in the folder of the host. */
 export const SWAP_FILE = "swap.json";
 
+/** The name of the count of the stops after the last swap, in the folder of the host (AL-246). */
+export const SWAP_COUNT_FILE = "swap-count.json";
+
 /** The count of stops with no ready start after a swap that swaps back. */
 export const SWAP_BACK_STOPS = 3;
 
-/** The time after a swap in which stops count for a swap back. */
+/** The time after a swap in which the first stop of a swap back comes. */
 export const SWAP_BACK_SPAN: Duration = 60 * 60_000;
 
 /** The file of the event types in a slot. */
@@ -103,10 +111,32 @@ export function swapBackEntry(level: LogLevel, message: string, fields: LogField
   return { kind: "stop", code: typeof code === "number" ? code : null };
 }
 
-/** The count of the entries after a swap: the stops, and a ready start. */
+/** The count of the entries after a swap: the stops, a ready start, and the time of the first stop. */
 export interface SwapCount {
   readonly stops: number;
   readonly ready: boolean;
+  /** The time of the first counted stop, in milliseconds of the wall clock. */
+  readonly firstStop?: number;
+}
+
+/** This function gives the text of the count file for the swap at `at`. */
+export const swapCountText = (at: string, count: SwapCount): string => `${JSON.stringify({ format: 1, at, ...count }, null, 2)}\n`;
+
+/** This function reads the count file. A text of another swap, no text, or a text with a bad form gives a count of 0. */
+export function parseSwapCount(text: string | undefined, at: string): SwapCount {
+  const none: SwapCount = { stops: 0, ready: false };
+  if (text === undefined) return none;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return none;
+  }
+  if (typeof value !== "object" || value === null) return none;
+  const { format, at: of, stops, ready, firstStop } = value as Record<string, unknown>;
+  if (format !== 1 || of !== at || typeof stops !== "number" || !Number.isInteger(stops) || stops < 0 || typeof ready !== "boolean") return none;
+  if (firstStop !== undefined && (typeof firstStop !== "number" || !Number.isFinite(firstStop))) return none;
+  return { stops, ready, ...(firstStop === undefined ? {} : { firstStop }) };
 }
 
 /** The step of the rule after one entry: nothing, a swap back, or one line that tells why no swap back goes. */
@@ -114,11 +144,12 @@ export type SwapBackStep = { readonly kind: "none" } | { readonly kind: "back" }
 
 /**
  * This function gives the step of the rule. Its inputs are a swap record, the count of the entries after the swap and the
- * time of the last entry. A swap back needs `SWAP_BACK_STOPS` stops, no ready start, a time in `SWAP_BACK_SPAN` and no new event type.
+ * time of the last entry. A swap back needs `SWAP_BACK_STOPS` stops, no ready start, a first stop in `SWAP_BACK_SPAN` and no
+ * new event type. A count with no time of its first stop takes the time of the last entry.
  */
 export function swapBackStep(record: SwapRecord | undefined, count: SwapCount, now: number): SwapBackStep {
   if (record === undefined || record.back !== undefined || count.ready || count.stops < SWAP_BACK_STOPS) return { kind: "none" };
-  if (now - Date.parse(record.at) > SWAP_BACK_SPAN) return { kind: "none" };
+  if ((count.firstStop ?? now) - Date.parse(record.at) > SWAP_BACK_SPAN) return { kind: "none" };
   if (record.newTypes === null) return { kind: "refuse", reason: "the event types of the two slots did not read" };
   if (record.newTypes.length > 0) return { kind: "refuse", reason: `slot ${record.to} adds the event types ${record.newTypes.join(", ")}, and the old code skips them` };
   return { kind: "back" };
@@ -152,17 +183,17 @@ export interface SwapBackWatch {
 /** This function makes the watch of the swap back. The work of the entries goes in sequence. */
 export function swapBackWatch(options: SwapBackOptions): SwapBackWatch {
   const path = join(options.hostFolder, SWAP_FILE);
+  const countPath = join(options.hostFolder, SWAP_COUNT_FILE);
   const platform = options.platform ?? process.platform;
   const locked = options.locked ?? ((work: () => Promise<void>) => work());
   const swap = options.swap ?? ((live: string, target: string) => swapLink(live, target, platform));
-  let swapAt: string | undefined;
-  let count: SwapCount = { stops: 0, ready: false };
-  let refused = false;
+  // The line of a refusal goes one time for each swap in one supervisor.
+  let refusedAt: string | undefined;
   let queue: Promise<void> = Promise.resolve();
 
   const readSwapFile = async (): Promise<SwapRecord | undefined> => parseSwapRecord(await readFile(path, "utf8").catch(() => undefined));
 
-  const back = async (record: SwapRecord): Promise<void> => {
+  const back = async (record: SwapRecord, count: SwapCount): Promise<void> => {
     await locked(async () => {
       // The record and the link read again in the lock. Another swap after the stops gives a new record.
       const now = await readSwapFile();
@@ -189,19 +220,17 @@ export function swapBackWatch(options: SwapBackOptions): SwapBackWatch {
   const work = async (entry: SwapBackEntry, wall: number): Promise<void> => {
     const record = await readSwapFile();
     if (record === undefined || record.back !== undefined) return;
-    if (record.at !== swapAt) {
-      swapAt = record.at;
-      count = { stops: 0, ready: false };
-      refused = false;
-    }
     if (wall < Date.parse(record.at) || (entry.kind === "stop" && entry.code === 0)) return;
-    count = entry.kind === "ready" ? { ...count, ready: true } : { ...count, stops: count.stops + 1 };
+    const before = parseSwapCount(await readFile(countPath, "utf8").catch(() => undefined), record.at);
+    const count: SwapCount =
+      entry.kind === "ready" ? { ...before, ready: true } : { ...before, stops: before.stops + 1, firstStop: before.firstStop ?? wall };
+    await writeFileAtomic(countPath, swapCountText(record.at, count));
     const step = swapBackStep(record, count, wall);
-    if (step.kind === "refuse" && !refused) {
-      refused = true;
+    if (step.kind === "refuse" && refusedAt !== record.at) {
+      refusedAt = record.at;
       options.line(`The runtime stopped ${String(count.stops)} times after the swap to slot ${record.to}, with no ready start. The supervisor does not swap back, because ${step.reason}. A swap back is a rollback: the call of the operator.`);
     }
-    if (step.kind === "back") await back(record);
+    if (step.kind === "back") await back(record, count);
   };
 
   return {
