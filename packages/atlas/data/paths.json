@@ -3556,5 +3556,59 @@
     "name": "tieto.traficom.fi",
     "kind": "host",
     "note": "The host of the statistics of Traficom, the page of traficom-gnss-statistics."
+  },
+  {
+    "id": "www.twc.texas.gov",
+    "name": "www.twc.texas.gov",
+    "kind": "host",
+    "note": "The host of the WARN page and the Excel files of TWC, the files of twc-warn-listings."
+  },
+  {
+    "id": "data.texas.gov",
+    "name": "data.texas.gov",
+    "kind": "host",
+    "note": "The Texas Open Data Portal on Socrata, the API of texas-open-data-warn. data.austintexas.gov sends a redirect to it for this dataset."
+  },
+  {
+    "id": "edd.ca.gov",
+    "name": "edd.ca.gov",
+    "kind": "host",
+    "note": "The host of the WARN page and the Excel file of the EDD, the file of edd-warn-report."
+  },
+  {
+    "id": "esd.wa.gov",
+    "name": "esd.wa.gov",
+    "kind": "host",
+    "note": "The host of the WARN page of the ESD, the page of wa-esd-warn-database. The table comes in a frame from fortress.wa.gov."
+  },
+  {
+    "id": "echanges.dila.gouv.fr",
+    "name": "echanges.dila.gouv.fr",
+    "kind": "host",
+    "note": "The host of the open data files of the DILA, the files of dila-bodacc-pcl."
+  },
+  {
+    "id": "bodacc-datadila.opendatasoft.com",
+    "name": "bodacc-datadila.opendatasoft.com",
+    "kind": "host",
+    "note": "The Opendatasoft host of the BODACC API, the API of bodacc-ods-api."
+  },
+  {
+    "id": "apps.eurofound.europa.eu",
+    "name": "apps.eurofound.europa.eu",
+    "kind": "host",
+    "note": "The host of the restructuring events database of Eurofound, the pages of eurofound-erm-events."
+  },
+  {
+    "id": "www.thegazette.co.uk",
+    "name": "www.thegazette.co.uk",
+    "kind": "host",
+    "note": "The host of The Gazette, the notices of uk-gazette-insolvency."
+  },
+  {
+    "id": "cdn-contenu.quebec.ca",
+    "name": "cdn-contenu.quebec.ca",
+    "kind": "host",
+    "note": "The content host of Québec.ca, the PDF lists of quebec-collective-layoff-lists."
   }
 ]

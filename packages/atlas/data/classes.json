@@ -2746,7 +2746,7 @@
       "WARN Act: the notice of a plant closing or a mass layoff",
       "CAP 1.2: Other"
     ],
-    "gap": "The loss of income of one person has no public feed. Each US state publishes the WARN notices of mass layoffs, with the employer, about 60 days before. A user who names an employer can match its notices. No source is adopted.",
+    "gap": null,
     "round": 17
   },
   {
