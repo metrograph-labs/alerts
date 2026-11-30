@@ -117,6 +117,11 @@ export interface CheckInConfig {
    * nothing. The person approves the design and each contact before a live check-in.
    */
   readonly live?: boolean;
+  /**
+   * True: the check-in is a drill of the full path, with a test contact who agreed. Each reminder and each message to a
+   * contact tells that it is a drill, and the message to a contact asks for no action (AL-68-drill).
+   */
+  readonly drill?: boolean;
   /** The schedule. The default is `DEFAULT_CHECK_IN_SCHEDULE`. */
   readonly schedule?: CheckInSchedule;
   /** The times of the ladder. Each field that is absent keeps its default (`DEFAULT_CHECK_IN_LADDER`). */
@@ -792,17 +797,21 @@ function timeText(at: Instant, zone: string): string {
   }
 }
 
+/** The first words of each message of a drill check-in. */
+const DRILL_TEXT = "This is a drill of the check-in service. ";
+
 /** This function gives the message of a reminder send to the person. The text tells the due time and the end of the cancel window. */
 export function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "cycle" | "tellAt">, send: EscalationSend): Message {
   const due = plan.cycle.due ?? send.due;
   const cause = plan.cycle.cause === "down" ? " The check-in service was down. A check-in in that time can be lost." : "";
   const tell = plan.tellAt === undefined ? "" : ` At ${timeText(plan.tellAt, config.zone)}, your contacts get a message.`;
+  const drill = config.drill === true ? DRILL_TEXT : "";
   return {
     key: messageKey(send),
     person: config.person,
     level: send.level,
-    title: "Check in now",
-    body: `Your check-in was due at ${timeText(due, config.zone)}.${cause}${tell} Check in to stop the reminders.`,
+    title: config.drill === true ? "Drill: check in now" : "Check in now",
+    body: `${drill}Your check-in was due at ${timeText(due, config.zone)}.${cause}${tell} Check in to stop the reminders.`,
     incident: send.incident,
     quiet: send.quiet,
   };
@@ -816,11 +825,14 @@ export function contactMessage(config: CheckInConfig, send: CheckInContactSend):
   const last = timeText(send.last, config.zone);
   const at = timeText(send.at, config.zone);
   const sign = "This is an automatic message of a check-in service. You agreed to get it.";
+  const drill = config.drill === true;
+  const none = "No action is needed.";
   const text: Record<CheckInContactKind, { readonly title: string; readonly body: string }> = {
-    missed: { title: "Missed check-in", body: `${config.name} did not check in. The check-in was due at ${at}. The last check-in was at ${last}. Try to call ${config.name}. ${sign}` },
-    duress: { title: "Silent alarm", body: `${config.name} sent a silent alarm at ${at}. Do not reply to ${config.name} about this message. Get help. ${sign}` },
+    missed: { title: "Missed check-in", body: `${config.name} did not check in. The check-in was due at ${at}. The last check-in was at ${last}. ${drill ? none : `Try to call ${config.name}.`} ${sign}` },
+    duress: { title: "Silent alarm", body: `${config.name} sent a silent alarm at ${at}. Do not reply to ${config.name} about this message. ${drill ? none : "Get help."} ${sign}` },
     clear: { title: "Check-in received", body: `${config.name} checked in at ${at}. The missed check-in is over. ${sign}` },
   };
   const { title, body } = text[send.kind];
-  return { key: send.key, person: send.person, level: send.level, title, body, incident: send.incident, quiet: false };
+  const marked = drill ? { title: `Drill: ${title}`, body: `${DRILL_TEXT}${body}` } : { title, body };
+  return { key: send.key, person: send.person, level: send.level, ...marked, incident: send.incident, quiet: false };
 }

@@ -176,6 +176,26 @@ describe("checkInPlan: the ladder", () => {
     replays(plan);
   });
 
+  it("marks each message of a drill check-in as a drill, and asks the contacts for no action (AL-68-drill)", () => {
+    const drill = { ...CONFIG, drill: true };
+    const plan = checkInPlan(input({ checkIns: [tap(T0 - HOUR)], since: T0 - 2 * HOUR, deliveries: reminders(T0 - HOUR, DUE - HOUR), now: TELL - HOUR }));
+    for (const kind of ["missed", "duress", "clear"] as const) {
+      const message = contactMessage(drill, { ...plan.contacts[0]!, kind });
+      expect(message.title.startsWith("Drill: ")).toBe(true);
+      expect(message.body.startsWith("This is a drill of the check-in service. ")).toBe(true);
+      expect(message.body).not.toMatch(/Try to call|Get help/u);
+      expect(message.body).toContain("You agreed to get it.");
+    }
+    expect(contactMessage(drill, plan.contacts[0]!).body).toContain("No action is needed.");
+    const due = checkInPlan(input({ now: DUE + MINUTE }));
+    const reminder = reminderMessage(drill, due, due.reminders[0]!);
+    expect(reminder.title).toBe("Drill: check in now");
+    expect(reminder.body.startsWith("This is a drill of the check-in service. Your check-in was due at")).toBe(true);
+    expect(reminderMessage(CONFIG, due, due.reminders[0]!).title).toBe("Check in now");
+    expect(checkInConfigSchema.safeParse(drill).success).toBe(true);
+    expect(checkInConfigSchema.safeParse({ ...CONFIG, drill: "yes" }).success).toBe(false);
+  });
+
   it("waits for the full cancel window after the first accepted reminder", () => {
     // Only the call reached the person, at 30 minutes after a retry. The window ends 15 minutes after it.
     const late = [{ ...reminders()[2]!, at: DUE + 30 * MINUTE }];
