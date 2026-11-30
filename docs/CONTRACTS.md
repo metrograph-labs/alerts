@@ -487,6 +487,7 @@ A joint report (AL-148) tells the joint down time of the copies: the time in a w
 | `unread` | No read passed for the maximum age or longer (`jointUnreadAt`) | `moderate`, `expected` |
 
 - The target is 0.999 of each 7 days in which some copy can tell the person. Thus the limit is 10 minutes of joint down time in 7 days.
+- The headline of `over` gives the down time and the up share of the window (AL-261). The script `measure-uptime.ts` gives the same share.
 - The copies share the loud check of Healthchecks.io (see "The outside heartbeat"). It gets only success pings. Thus it is down only when no copy can tell the person.
 - The runtime reads the flips of the loud check with the management API, once in each hour (`JOINT_EVERY`). A failed read tries again after 15 minutes.
 - A down span starts at its down flip less the period and the grace of the check. It ends at the next up flip, or at the read. The window clips it.
@@ -498,6 +499,15 @@ A joint report (AL-148) tells the joint down time of the copies: the time in a w
 - With two copies, only one copy reports `over` (see "The facts of a shared account"). Each copy reports its own `unread`.
 - A message names no key, no ping URL and no id of a check. The health route shows the read as `joint down time`.
 - A person gets the joint reports only when the person watches `{ system: "alerts.copy" }`.
+
+The history of the up time stays in the log of each copy (AL-261). Healthchecks.io keeps the flips of a check for a short time only.
+
+- Each read that passes gives the up share of 24 hours, 3 days and 7 days (`uptimeWindows`). Each window has the rules of the joint down time.
+- The pass writes one event `flip` for each flip of the 7 days. Its id is `flip:joint:<time of the flip>:<up|down>`. Thus each copy keeps one event for each flip.
+- The pass writes one event `uptime` for each read, with the share, the down time and the count of the spans of each window.
+- The fold changes only the time of the state for these events. Thus they need no new version of the fold.
+- A build before AL-261 does not know these types. Thus after the first deploy with them, the watch of the swap does not swap back.
+- The script `scripts/measure-uptime.ts` gives the shares of each check of `secrets.env`. It gives the exit code 1 when the joint down time of 7 days is longer than the limit.
 
 A drift report (AL-139) tells that a copy host does not agree with its code, or that its daily check cannot read. A drift report has no area. Its subject is `{ system: "alerts.copy", id: <name of the check> }` (`COPY_SUBJECT`). Its kind is `system.drift.<stage>`, and it gets `notice` at most. `driftStages` gives the stages of a `DriftCheck` at a time:
 

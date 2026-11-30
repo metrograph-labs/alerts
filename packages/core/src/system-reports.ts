@@ -1851,6 +1851,11 @@ function minutesText(size: Duration): string {
   return `${(size / 60_000).toFixed(1)} min`;
 }
 
+// The up share of a window as a percent with two decimals, for example `91.90%` (AL-261). The share of the measure has the same rule.
+function shareText(down: Duration, window: Duration): string {
+  return `${((1 - down / window) * 100).toFixed(2)}%`;
+}
+
 // The text of a window: whole days, or else whole hours. 7 days of milliseconds is `7 days`.
 function windowText(size: Duration): string {
   const day = 24 * 3_600_000;
@@ -1863,7 +1868,7 @@ function jointCondition(joint: JointDown, stage: JointStage, at: Instant): Condi
   const last = read === undefined ? `the start of the watch at ${new Date(joint.since).toISOString()}` : new Date(read.at).toISOString();
   const text: Readonly<Record<JointStage, { readonly headline: string; readonly description: string }>> = {
     over: {
-      headline: `No copy could tell the person for ${read === undefined ? "too long" : minutesText(read.down)} in the last ${windowText(window)}. The limit is ${minutesText(limit)}.`,
+      headline: `No copy could tell the person for ${read === undefined ? "too long" : `${minutesText(read.down)}, an up share of ${shareText(read.down, window)},`} in the last ${windowText(window)}. The limit is ${minutesText(limit)}.`,
       description: "The shared check of the copies was down for longer than the limit. Find the cause of each down span. When the copies share a cause, add or move a copy.",
     },
     unread: {
@@ -1886,7 +1891,7 @@ function jointCondition(joint: JointDown, stage: JointStage, at: Instant): Condi
       stage: [stage],
       window: [String(window)],
       limit: [String(limit)],
-      ...(read === undefined ? {} : { down: [String(read.down)], spans: [String(read.spans)] }),
+      ...(read === undefined ? {} : { down: [String(read.down)], spans: [String(read.spans)], share: [String(1 - read.down / window)] }),
       age: [String(at - (read?.at ?? joint.since))],
     },
   };

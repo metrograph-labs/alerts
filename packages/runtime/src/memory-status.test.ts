@@ -57,7 +57,8 @@ describe("the memory status file of the child (AL-256)", () => {
     // The phases with the most blocks come first, and the file adds the other counts into one count.
     const total = (BLOCK_PHASES.length * (BLOCK_PHASES.length + 1)) / 2 + BLOCK_TALLY_LONGEST;
     expect(Object.values(status.blocks.counts).reduce((sum, count) => sum + count, 0) + status.blocks.others).toBe(total);
-    expect(status.blocks.counts["status: memory file"]).toBe(BLOCK_PHASES.length);
+    // The last phase of the list has the most blocks.
+    expect(status.blocks.counts[BLOCK_PHASES[BLOCK_PHASES.length - 1]!]).toBe(BLOCK_PHASES.length);
     expect(status.blocks.longest).toHaveLength(BLOCK_TALLY_LONGEST);
   });
 

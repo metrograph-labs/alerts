@@ -93,6 +93,7 @@ export const PASS_PHASES = [
   "indicators: record of the units",
   // The memory status file of the child (AL-256): the reads of `/proc` and the text of the file, one time in each minute.
   "status: memory file",
+  "pass: events of the up time",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */

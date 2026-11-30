@@ -11,6 +11,7 @@ import { balanceWatch, type BalanceReading } from "./balance.ts";
 import { openCanaryAges } from "./canary-ages.ts";
 import { limitWatch, type UseReading } from "./use.ts";
 import { DRIFT_LIMIT, driftWatch, type DriftRunner } from "./drift.ts";
+import { JOINT_EVERY, jointWatch, uptimeWindows, type Flip, type JointReading } from "./joint.ts";
 import { envelope, EVENT_TYPES, FOLD_TYPES, type RuntimeEvent } from "./events.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import type { ReadingStore } from "./readings.ts";
@@ -808,6 +809,31 @@ describe("one pass of the runtime", () => {
     await watch.settled();
     expect(driftReports(await runtime.pass())).toEqual([["cancel", "system.drift.changed", "Drift of a copy host: the condition ended."]]);
     expect(runs).toBe(2);
+    log.close();
+  });
+
+  it("writes each flip of the shared check one time, and the shares of each read (AL-261)", async () => {
+    const down: Flip = { at: T0 - 60 * 60_000, up: false };
+    const up: Flip = { at: T0 - 56 * 60_000, up: true };
+    const reading = (flips: readonly Flip[]): JointReading => ({ ok: true, down: 4 * 60_000, spans: 1, flips, windows: uptimeWindows({ flips, status: "up", lag: 0, at: T0 }) });
+    let next = reading([down, up]);
+    const watch = jointWatch({ read: async () => next });
+    const { clock, runtime, log } = open([], { joint: watch });
+    const ids = () => [...log.read(["flip", "uptime"])].map((event) => event.id);
+    await runtime.pass();
+    const first = ids();
+    expect(first.slice(0, 2)).toEqual([`flip:joint:${String(down.at)}:down`, `flip:joint:${String(up.at)}:up`]);
+    expect(first.slice(2)).toEqual([expect.stringMatching(/^uptime:joint:[0-9]+$/)]);
+    // A pass with no new read writes nothing.
+    await clock.advance(60_000);
+    await runtime.pass();
+    expect(ids()).toEqual(first);
+    // The next read has the old flips and one new flip: only the new flip and the new shares go into the log.
+    const later: Flip = { at: T0 + 30 * 60_000, up: false };
+    next = reading([down, up, later]);
+    await clock.advance(JOINT_EVERY);
+    await runtime.pass();
+    expect(ids().slice(first.length)).toEqual([`flip:joint:${String(later.at)}:down`, expect.stringMatching(/^uptime:joint:[0-9]+$/)]);
     log.close();
   });
 

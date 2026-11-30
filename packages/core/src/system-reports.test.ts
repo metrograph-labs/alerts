@@ -806,8 +806,8 @@ describe("the joint reports (AL-148)", () => {
         urgency: "expected",
         areas: [],
         about: [{ system: COPY_SUBJECT, id: "all" }],
-        headline: "No copy could tell the person for 816.0 min in the last 7 days. The limit is 10.0 min.",
-        parameters: { stage: ["over"], down: [String(816 * MINUTE)], spans: ["3"], limit: [String(10 * MINUTE)] },
+        headline: "No copy could tell the person for 816.0 min, an up share of 91.90%, in the last 7 days. The limit is 10.0 min.",
+        parameters: { stage: ["over"], down: [String(816 * MINUTE)], spans: ["3"], share: [String(1 - (816 * MINUTE) / (7 * 24 * HOUR))], limit: [String(10 * MINUTE)] },
       },
     ]);
     expect(Object.keys(over.lines.open)).toEqual(["joint/over"]);
