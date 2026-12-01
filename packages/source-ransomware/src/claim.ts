@@ -7,6 +7,7 @@
  */
 
 import type { CorrelationKey } from "@mark1russell7/alerts";
+import { matchKey } from "@mark1russell7/text/search";
 
 /** The system of the correlation key of a claim: the group and the name of the victim, in a folded form. */
 export const CLAIM_SYSTEM = "ransomware-claim";
@@ -60,33 +61,22 @@ export function cleanName(text: string): string {
 }
 
 /**
- * This function gives the folded form of a name. It applies NFKC and lower case, and puts one space for each run of
- * characters that are not letters or digits.
- */
-export function foldName(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-
-/**
- * This function gives the folded form of the name of a group: NFKC, lower case, and only letters and digits. The two
- * sources write some names in two forms, for example `inc ransom` and `incransom`.
- */
-export function foldGroup(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-}
-
-/**
  * This function gives the correlation key of a claim. Two sources that report one claim give the same key, thus the merge
  * puts their reports in one incident. A name that folds to an empty text gives no key.
+ *
+ * - The group is its `matchKey` with no separator. The two sources write some names in two forms, for example `inc ransom`
+ *   and `incransom`.
+ * - The victim is its `matchKey`, with one space between its words.
  */
 export function claimCorrelation(group: string, victim: string): CorrelationKey | undefined {
-  const folded = { group: foldGroup(group), victim: foldName(victim) };
+  const folded = { group: matchKey(group, ""), victim: matchKey(victim) };
   return folded.group === "" || folded.victim === "" ? undefined : { system: CLAIM_SYSTEM, id: `${folded.group}/${folded.victim}` };
 }
 
 /** The pattern of a domain name: two or more labels, and a last label of letters. */
 const DOMAIN_PATTERN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
+// copy until @mark1russell7/net-address (AL-240)
 /**
  * This function gives the domain name of a text, or `undefined`. It removes a scheme, a path, a `www.` part and a dot at
  * the end. An onion address of Tor is not a domain of the victim, thus it gives `undefined`.

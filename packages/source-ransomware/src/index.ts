@@ -14,7 +14,7 @@ import { createRansomFetch, type RansomFetchOptions } from "./fetch.ts";
 import { createRansomMap } from "./map.ts";
 import type { RansomProvider } from "./providers.ts";
 
-export { CLAIM_LIFE_MS, CLAIM_SYSTEM, claimCorrelation, cleanName, DAY_MS, domainOf, foldGroup, foldName, isClaimBody, MAX_NAME } from "./claim.ts";
+export { CLAIM_LIFE_MS, CLAIM_SYSTEM, claimCorrelation, cleanName, DAY_MS, domainOf, isClaimBody, MAX_NAME } from "./claim.ts";
 export type { AnswerRead, ClaimBody, ClaimsRead } from "./claim.ts";
 export { ransomDescriptor } from "./descriptor.ts";
 export { CLAIM_CONTENT_TYPE, CLAIMS_PER_FETCH, createRansomFetch, FEED_TIMEOUT_MS, MIN_INTERVAL_MS, recentClaims } from "./fetch.ts";

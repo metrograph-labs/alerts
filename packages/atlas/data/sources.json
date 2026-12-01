@@ -2896,12 +2896,12 @@
       "url": "https://oag.ca.gov/conditions",
       "automated": "unclear",
       "redistribution": "allowed",
-      "note": "The conditions of use put the content in the public domain. They do not address automated access. The full list is a CSV at /privacy/databreach/list-export."
+      "note": "The conditions of use put the content in the public domain. They do not address automated access. The robots file asks for 10 s between two requests and does not disallow the CSV. The full list is a CSV at /privacy/databreach/list-export."
     },
     "cost": "free",
-    "delay": "Notices appear on the reported date. The newest was dated 17 Nov 2026 at the check.",
-    "history": "The CSV holds more than 1,000 rows. The start date is not stated.",
-    "rateLimit": "unknown",
+    "delay": "Notices appear on the reported date. The CSV of 2026-11-28 had 67 notices in the last 30 days.",
+    "history": "The CSV of 2026-11-28 held 5466 rows of approximately 350 kB, the newest first.",
+    "rateLimit": "Crawl-delay 10 in robots.txt. The adapter asks for the CSV once each 6 hours, with etag and last-modified.",
     "calibration": null,
     "coverage": "Breach notices that organizations send to the California AG, with breach dates and report date.",
     "origins": [
@@ -2914,9 +2914,9 @@
       "topic"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A public CSV of all notices with a new row on most days. A new row is a new breach notice.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-breach-notices",
+    "reason": "A public CSV of all notices with a new row on most days. A new row is a new breach notice. The adapter reads the CSV: each notice with a reported date in the last 30 days gives one likely report, with no area. The columns are the name, the dates of the breach (none, one or more) and the reported date.",
     "evidence": [
       "https://oag.ca.gov/privacy/databreach/list",
       "https://oag.ca.gov/privacy/databreach/list-export",
@@ -22933,8 +22933,7 @@
     "id": "washington-ag-breach-data",
     "name": "Washington AG data breach notifications (data.wa.gov sb4j-ca4h)",
     "classes": [
-      "cyber.data-breach",
-      "cyber.ransomware.victim"
+      "cyber.data-breach"
     ],
     "url": "https://data.wa.gov/resource/sb4j-ca4h.json",
     "access": "api",
@@ -22943,12 +22942,12 @@
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "A Socrata dataset with JSON, CSV and XML. The data.gov catalog page states no license. The data.wa.gov terms page was not opened."
+      "note": "A Socrata dataset with JSON, CSV and XML. The data.gov catalog page and the metadata of the dataset state no license. The attribution is the Washington State Attorney General's Office Consumer Protection Division. The robots file allows /resource with a crawl delay of 1."
     },
     "cost": "free",
-    "delay": "Days: the newest record was submitted 14 Nov 2026 and the dataset was updated 17 Nov 2026.",
-    "history": "unknown",
-    "rateLimit": "unknown",
+    "delay": "Days: the dataset gets new rows each day. The newest record on 2026-11-28 was submitted 14 Nov 2026.",
+    "history": "The dataset held 1710 rows on 2026-11-28.",
+    "rateLimit": "Crawl-delay 1 in robots.txt. The adapter asks for the newest 200 rows once each 6 hours, with etag.",
     "calibration": null,
     "coverage": "Breach notices to the Washington AG, with residents affected, cause, cyberattack type and dates.",
     "origins": [
@@ -22961,9 +22960,9 @@
       "topic"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A structured open-data API with cause and attack-type fields, simple to poll each day. The attack type can mark ransomware cases.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-breach-notices",
+    "reason": "A structured open-data API with cause and attack-type fields, simple to poll. The adapter reads the newest rows: each notice with a submitted date in the last 30 days gives one likely report, with no area, and the count of residents, the cause, the attack type and the industry as parameters. The attack type Ransomware stays a parameter: a notice is not a claim of a group, so the class cyber.ransomware.victim is not given.",
     "evidence": [
       "https://data.wa.gov/resource/sb4j-ca4h.json?$limit=3&$order=datesubmitted%20DESC",
       "https://catalog.data.gov/dataset/data-breach-notifications-affecting-washington-residents"
