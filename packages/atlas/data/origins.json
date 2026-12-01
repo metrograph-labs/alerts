@@ -3234,5 +3234,59 @@
     "name": "SSEN (Scottish and Southern Electricity Networks)",
     "issues": null,
     "note": "The record of ssen-power-track names this issuer."
+  },
+  {
+    "id": "vic-doh",
+    "name": "The Department of Health of Victoria, Australia",
+    "issues": null,
+    "note": "The records of vic-health-drug-alerts and theknow-drug-warnings name this issuer. It issues the public drug alerts of Victoria."
+  },
+  {
+    "id": "hse-ireland",
+    "name": "The Health Service Executive of Ireland (HSE)",
+    "issues": null,
+    "note": "The record of hse-drug-alerts names this issuer."
+  },
+  {
+    "id": "phs",
+    "name": "Public Health Scotland (PHS)",
+    "issues": null,
+    "note": "The record of phs-radar-alerts names this issuer. Its RADAR program issues the drug alerts of Scotland."
+  },
+  {
+    "id": "dianz",
+    "name": "Drug Information and Alerts Aotearoa New Zealand (DIANZ)",
+    "issues": null,
+    "note": "The record of highalert-nz names this issuer. It runs High Alert, the drug early warning system of New Zealand."
+  },
+  {
+    "id": "bccdc",
+    "name": "The BC Centre for Disease Control (BCCDC), with the regional health authorities of British Columbia",
+    "issues": null,
+    "note": "The record of towardtheheart-alerts names this issuer. Toward the Heart is a project of the BCCDC."
+  },
+  {
+    "id": "suchthilfe-wien",
+    "name": "Suchthilfe Wien, the addiction service of Vienna, with its checkit! program",
+    "issues": null,
+    "note": "The record of checkit-wien-warnings names this issuer."
+  },
+  {
+    "id": "diz-zurich",
+    "name": "The drug information centre (DIZ) of saferparty.ch in Zurich",
+    "issues": null,
+    "note": "The record of saferparty-warnings names this issuer. It publishes the warnings of the Swiss drug checking services."
+  },
+  {
+    "id": "ccsa",
+    "name": "The Canadian Centre on Substance Use and Addiction (CCSA)",
+    "issues": null,
+    "note": "The record of ccsa-ccendu-alerts names this issuer. Its CCENDU network issues national drug alerts."
+  },
+  {
+    "id": "qld-health",
+    "name": "Queensland Health, the health department of Queensland, Australia",
+    "issues": null,
+    "note": "The records of qld-drug-warnings and theknow-drug-warnings name this issuer."
   }
 ]

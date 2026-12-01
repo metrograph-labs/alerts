@@ -4158,25 +4158,25 @@
   },
   {
     "id": "cfsre-nps-discovery",
-    "name": "CFSRE NPS Discovery public alerts",
+    "name": "CFSRE NPS Discovery: the public alerts (RSS and Atom feeds)",
     "classes": [
       "health.drug-supply-threat"
     ],
-    "url": "https://www.cfsre.org/nps-discovery/public-alerts",
-    "access": "page",
+    "url": "https://www.cfsre.org/nps-discovery/public-alerts?format=feed&type=rss",
+    "access": "feed",
     "auth": "none",
     "terms": {
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The page returned HTTP 403 to the fetch tool."
+      "note": "The round found no terms page on www.cfsre.org, and a search found none. The robots.txt permits the path of the public alerts (round 75)."
     },
-    "cost": "unknown",
-    "delay": "unknown",
-    "history": "unknown",
+    "cost": "free",
+    "delay": "unknown (on 2026-12-01 the newest item of the feed was of 2026-04-23)",
+    "history": "The page lists the alerts in 6 pages of 10 items. The feed gives the newest 10 alerts, from 2024-08-08.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US: new psychoactive substances and adulterants found in drug testing.",
+    "coverage": "United States, with some global alerts: new psychoactive substances and toxic adulterants in the drug supply, from forensic and drug checking samples. Each item has a title, a link and a date.",
     "origins": [
       "cfsre"
     ],
@@ -4185,10 +4185,14 @@
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "Early notice of dangerous drugs; access needs a check.",
-    "evidence": [],
+    "reason": "The feed gives each public alert about a new dangerous substance in the drug supply, with no key. The alerts come from forensic and drug checking samples.",
+    "evidence": [
+      "https://www.cfsre.org/nps-discovery/public-alerts",
+      "https://www.cfsre.org/nps-discovery/public-alerts?format=feed&type=rss",
+      "https://www.cfsre.org/robots.txt"
+    ],
     "round": 1
   },
   {
@@ -30759,6 +30763,397 @@
     "reason": "The host serves only clients in the United Kingdom, so the round could not read the fields. The round did not go around the block.",
     "evidence": [
       "https://data-api.ssen.co.uk/robots.txt"
+    ]
+  },
+  {
+    "id": "vic-health-drug-alerts",
+    "name": "Department of Health of Victoria: the public drug alerts (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.health.vic.gov.au/alcohol-and-drugs/drug-alerts",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.health.vic.gov.au/copyright",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The copyright page permits limited copies for research, study and news. It forbids the publication, communication or other use of any part of the website. The robots.txt asks for a crawl delay of 10 seconds."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown (on 2026-12-01 the newest alert page in the sitemap had a time of 2026-11-17)",
+    "history": "The sitemap of 2026-12-01 listed 27 alert pages.",
+    "rateLimit": "unknown",
+    "coverage": "Victoria, Australia: false or contaminated drugs, such as nitazenes in powders, liquids or tablets. Each alert page has a date of issue.",
+    "origins": [
+      "vic-doh"
+    ],
+    "path": [
+      "www.health.vic.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The alerts are web pages with no feed, and a script loads the list. The copyright page forbids the communication of any part of the website.",
+    "evidence": [
+      "https://www.health.vic.gov.au/alcohol-and-drugs/drug-alerts",
+      "https://www.health.vic.gov.au/copyright",
+      "https://www.health.vic.gov.au/sitemap.xml",
+      "https://www.health.vic.gov.au/robots.txt",
+      "https://www.health.vic.gov.au/drug-alerts/nitazene-found-in-pale-purple-liquid-sold-as-oxycodone"
+    ]
+  },
+  {
+    "id": "hse-drug-alerts",
+    "name": "HSE: the drug alerts of Ireland (web page)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.hse.ie/living-well/drugs/alerts/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www2.hse.ie/disclaimer/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The disclaimer limits the liability of the HSE and says nothing about automated reading or copies. The robots.txt permits the path, with the content signals search=yes and ai-input=yes."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "On 2026-12-01 the page listed one alert of 2026, of October.",
+    "rateLimit": "unknown",
+    "coverage": "Ireland: drugs of extra risk that the HSE finds in the drug supply, with the area of each alert.",
+    "origins": [
+      "hse-ireland"
+    ],
+    "path": [
+      "www.hse.ie"
+    ],
+    "decision": "later",
+    "reason": "The alerts are web pages with no feed, and the page had one alert in 2026. The terms say nothing about automated reading.",
+    "evidence": [
+      "https://www.hse.ie/living-well/drugs/alerts/",
+      "https://www2.hse.ie/disclaimer/",
+      "https://www.hse.ie/robots.txt"
+    ]
+  },
+  {
+    "id": "phs-radar-alerts",
+    "name": "Public Health Scotland: the RADAR drug alerts (publication pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://publichealthscotland.scot/publications/rapid-action-drug-alerts-and-response-radar-alert-nitazenes/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The footer gives all content under the Open Government Licence v3.0, unless the page states otherwise. The robots.txt permits the publication paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "The nitazene alert has versions from 1.0 of 2023-01-24 to 2.1 of 2026-10-27.",
+    "rateLimit": "unknown",
+    "coverage": "Scotland: public health alerts for action about harmful drugs, such as nitazenes. A new version of an alert replaces the older version.",
+    "origins": [
+      "phs"
+    ],
+    "path": [
+      "publichealthscotland.scot"
+    ],
+    "decision": "later",
+    "reason": "The alerts have an open licence, but they come as publication pages with no feed. The round found no list of the RADAR alerts.",
+    "evidence": [
+      "https://publichealthscotland.scot/publications/rapid-action-drug-alerts-and-response-radar-alert-nitazenes/rapid-action-drug-alerts-and-response-radar-alert-nitazenes-version-21/public-health-alert-for-action-nitazene-type-drugs-in-scotland/",
+      "https://publichealthscotland.scot/publications/rapid-action-drug-alerts-and-response-radar-alerts/",
+      "https://publichealthscotland.scot/robots.txt"
+    ]
+  },
+  {
+    "id": "highalert-nz",
+    "name": "High Alert: the drug alerts and notifications of New Zealand (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.highalert.org.nz/alerts-and-notifications/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read terms. The robots.txt asks for a crawl delay of 60 seconds and disallows the filter paths of the alerts."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "New Zealand: alerts and notifications about dangerous or contaminated drugs, from Drug Information and Alerts Aotearoa New Zealand (DIANZ).",
+    "origins": [
+      "dianz"
+    ],
+    "path": [
+      "www.highalert.org.nz"
+    ],
+    "decision": "later",
+    "reason": "The alerts page gave a bot check page of Incapsula with no content. The round did not get around it.",
+    "evidence": [
+      "https://www.highalert.org.nz/alerts-and-notifications/",
+      "https://www.highalert.org.nz/robots.txt",
+      "https://www.highalert.org.nz/sitemap.xml"
+    ]
+  },
+  {
+    "id": "towardtheheart-alerts",
+    "name": "Toward the Heart (BCCDC): the toxic drug and health alerts of British Columbia (web page)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://towardtheheart.com/alerts",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://towardtheheart.com/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms of use say nothing about automated reading. The footer reserves all rights. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "On 2026-12-01 the page of active alerts and bulletins had one alert, of 2026-11-20.",
+    "rateLimit": "unknown",
+    "coverage": "British Columbia: the toxic drug alerts of the regional health authorities, for each region. The alerts also go out by text message.",
+    "origins": [
+      "bccdc"
+    ],
+    "path": [
+      "towardtheheart.com"
+    ],
+    "decision": "later",
+    "reason": "The alerts come only on a page with no feed. The terms say nothing about automated reading, and the footer reserves all rights.",
+    "evidence": [
+      "https://towardtheheart.com/alerts",
+      "https://towardtheheart.com/active-alerts-bulletins",
+      "https://towardtheheart.com/terms-of-use",
+      "https://towardtheheart.com/robots.txt"
+    ]
+  },
+  {
+    "id": "checkit-wien-warnings",
+    "name": "checkit! (Suchthilfe Wien): the weekly drug checking warnings of Vienna (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://checkit.wien/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://checkit.wien/impressum/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The imprint gives the rules of liability and says nothing about automated reading. The robots.txt permits each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "Search results show weekly warning pages from 2013 to 2026.",
+    "rateLimit": "unknown",
+    "coverage": "Vienna, Austria: drug checking samples whose content differs from the claim of the seller, such as a synthetic cannabinoid in cannabis.",
+    "origins": [
+      "suchthilfe-wien"
+    ],
+    "path": [
+      "checkit.wien"
+    ],
+    "decision": "later",
+    "reason": "The REST API of the WordPress site needs a login, and the feed path sends a redirect to the home page. Thus the warnings come only on pages.",
+    "evidence": [
+      "https://checkit.wien/wp-json/wp/v2/posts?per_page=8&_fields=id,date,modified,link,title,categories",
+      "https://checkit.wien/feed/",
+      "https://checkit.wien/impressum/",
+      "https://checkit.wien/robots.txt"
+    ]
+  },
+  {
+    "id": "saferparty-warnings",
+    "name": "saferparty.ch: the drug checking warnings of Switzerland (web page)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.saferparty.ch/warnungen",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.saferparty.ch/about/disclaimer",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The disclaimer limits liability and says nothing about automated reading. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Switzerland: warnings about the drug checking samples of Zurich, Basel, Bern, Biel and Lucerne.",
+    "origins": [
+      "diz-zurich"
+    ],
+    "path": [
+      "www.saferparty.ch"
+    ],
+    "decision": "later",
+    "reason": "The HTML of the page had no warning text and no feed. The terms say nothing about automated reading.",
+    "evidence": [
+      "https://www.saferparty.ch/warnungen",
+      "https://www.saferparty.ch/about/disclaimer",
+      "https://www.saferparty.ch/robots.txt"
+    ]
+  },
+  {
+    "id": "ccsa-ccendu-alerts",
+    "name": "CCSA: the CCENDU drug alerts and bulletins of Canada (web page and PDF files)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://ccsa.ca/en/data-trends/ccendu-alerts-and-bulletins",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://ccsa.ca/en/website-terms-use-and-legal-restrictions",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms, because the alerts page gave 403. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "Search results show alerts and bulletins from 2013 to 2025.",
+    "rateLimit": "unknown",
+    "coverage": "Canada: national alerts and bulletins of the Canadian Community Epidemiology Network on Drug Use (CCENDU) about new drug harms.",
+    "origins": [
+      "ccsa"
+    ],
+    "path": [
+      "ccsa.ca"
+    ],
+    "decision": "later",
+    "reason": "The alerts page gave 403, and the alerts come as PDF files with no feed.",
+    "evidence": [
+      "https://ccsa.ca/en/data-trends/ccendu-alerts-and-bulletins",
+      "https://ccsa.ca/robots.txt"
+    ]
+  },
+  {
+    "id": "qld-drug-warnings",
+    "name": "Queensland Health: the Queensland drug warnings (web page and PDF files)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.poisonsinfo.health.qld.gov.au/medicine-or-drug-overdose",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.poisonsinfo.health.qld.gov.au gave 403. The round read no other path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Queensland, Australia: drug warnings, such as tablets sold as oxycodone that contain a strong nitazene.",
+    "origins": [
+      "qld-health"
+    ],
+    "path": [
+      "www.poisonsinfo.health.qld.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The robots.txt gave 403, so the round did not read the warnings. Search results show the warnings as PDF files.",
+    "evidence": [
+      "https://www.poisonsinfo.health.qld.gov.au/robots.txt"
+    ]
+  },
+  {
+    "id": "theknow-drug-warnings",
+    "name": "The Know: community copies of the public drug warnings of Australia (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://community.theknow.org.au/news",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows /terms, /legal and /privacy-policy for each agent. Thus the round did not read the terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Australia: copies of the public drug warnings of the states, such as Victoria, New South Wales and Queensland, as news posts.",
+    "origins": [
+      "vic-doh",
+      "nsw-health",
+      "qld-health"
+    ],
+    "path": [
+      "community.theknow.org.au"
+    ],
+    "decision": "later",
+    "reason": "The site copies the warnings of many states into one list. But the robots.txt disallows the terms pages, so the terms are unknown.",
+    "evidence": [
+      "https://community.theknow.org.au/robots.txt"
     ]
   }
 ]
