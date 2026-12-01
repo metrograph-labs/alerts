@@ -3658,5 +3658,65 @@
     "name": "data-api.ssen.co.uk",
     "kind": "host",
     "note": "The CKAN data host of SSEN, the API of ssen-power-track. It serves only clients in the United Kingdom."
+  },
+  {
+    "id": "www.health.vic.gov.au",
+    "name": "www.health.vic.gov.au",
+    "kind": "host",
+    "note": "The host of the drug alert pages of the Department of Health of Victoria, the pages of vic-health-drug-alerts."
+  },
+  {
+    "id": "www.hse.ie",
+    "name": "www.hse.ie",
+    "kind": "host",
+    "note": "The host of the drug alerts page of the HSE, the page of hse-drug-alerts."
+  },
+  {
+    "id": "publichealthscotland.scot",
+    "name": "publichealthscotland.scot",
+    "kind": "host",
+    "note": "The host of the publications of Public Health Scotland, the pages of phs-radar-alerts."
+  },
+  {
+    "id": "www.highalert.org.nz",
+    "name": "www.highalert.org.nz",
+    "kind": "host",
+    "note": "The host of High Alert, the pages of highalert-nz."
+  },
+  {
+    "id": "towardtheheart.com",
+    "name": "towardtheheart.com",
+    "kind": "host",
+    "note": "The host of Toward the Heart, the alerts page of towardtheheart-alerts."
+  },
+  {
+    "id": "checkit.wien",
+    "name": "checkit.wien",
+    "kind": "host",
+    "note": "The host of checkit!, the warning pages of checkit-wien-warnings."
+  },
+  {
+    "id": "www.saferparty.ch",
+    "name": "www.saferparty.ch",
+    "kind": "host",
+    "note": "The host of saferparty.ch, the warnings page of saferparty-warnings."
+  },
+  {
+    "id": "ccsa.ca",
+    "name": "ccsa.ca",
+    "kind": "host",
+    "note": "The host of the CCSA, the alerts page of ccsa-ccendu-alerts."
+  },
+  {
+    "id": "www.poisonsinfo.health.qld.gov.au",
+    "name": "www.poisonsinfo.health.qld.gov.au",
+    "kind": "host",
+    "note": "The host of the Queensland Poisons Information Centre, the warnings of qld-drug-warnings."
+  },
+  {
+    "id": "community.theknow.org.au",
+    "name": "community.theknow.org.au",
+    "kind": "host",
+    "note": "The host of the community site of The Know, the news posts of theknow-drug-warnings."
   }
 ]
