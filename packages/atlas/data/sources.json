@@ -22645,7 +22645,7 @@
   },
   {
     "id": "usps-service-alerts",
-    "name": "USPS service alerts",
+    "name": "USPS: the service alerts of the newsroom (web page)",
     "classes": [
       "infra.postal.disruption",
       "civic.labor-action"
@@ -22654,17 +22654,17 @@
     "access": "page",
     "auth": "none",
     "terms": {
-      "url": null,
+      "url": "https://about.usps.com/who/legal/terms-of-use.htm",
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "No RSS or subscription named on the page."
+      "redistribution": "limited",
+      "note": "The terms of use permit personal, non-commercial use only. A copy, a transmission or a distribution needs written permission. The terms say nothing about automated reading. The robots.txt of about.usps.com is empty (round 77)."
     },
     "cost": "free",
-    "delay": "unknown",
-    "history": "unknown",
+    "delay": "Hours: on 2026-12-01 the page showed an update of 10:30 a.m. ET of the same day.",
+    "history": "The page shows only the current alerts. It links a page for residential delivery and a page for international suspensions.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US: weather, facility closures, suspended ZIP codes, international suspensions.",
+    "coverage": "United States: weather, facility closures, suspended ZIP codes of military and diplomatic mail, and international suspensions. On 2026-12-01 it told that mail to Canada was suspended because of a strike.",
     "origins": [
       "usps"
     ],
@@ -22675,9 +22675,13 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Official mail disruptions by area. The decision is later because a page source needs terms that let automated reading.",
+    "reason": "The page has no feed, and the terms limit use to personal, non-commercial use (AL-195). A page source needs terms that let automated reading.",
     "evidence": [
-      "https://about.usps.com/newsroom/service-alerts/"
+      "https://about.usps.com/newsroom/service-alerts/",
+      "https://about.usps.com/newsroom/service-alerts/residential/",
+      "https://about.usps.com/newsroom/service-alerts/international/",
+      "https://about.usps.com/who/legal/terms-of-use.htm",
+      "https://about.usps.com/robots.txt"
     ],
     "round": 1
   },
@@ -31404,5 +31408,523 @@
       "https://content.govdelivery.com/accounts/USIRS/bulletins"
     ],
     "round": 76
+  },
+  {
+    "id": "postalpro-industry-alerts-rss",
+    "name": "USPS PostalPro: the RSS feed of the site for the mailing industry",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://postalpro.usps.com/rss.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://about.usps.com/who/legal/terms-of-use.htm",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "PostalPro has no terms page of its own, so the USPS terms of use apply. They permit personal, non-commercial use only. The robots.txt permits the feed but disallows the folder of the PDF files."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date.",
+    "history": "On 2026-12-01 the feed had 10 items. One item of 2026-11-30 told of power outages at two plants, with possible delays.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the industry alerts of USPS, such as a suspended post office, a processing delay or a power outage at a plant. Most items tell of other topics.",
+    "origins": [
+      "usps"
+    ],
+    "path": [
+      "postalpro.usps.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The USPS terms limit use to personal, non-commercial use (AL-195). The text of each alert is a PDF in a folder that the robots.txt disallows.",
+    "evidence": [
+      "https://postalpro.usps.com/RSS_feed",
+      "https://postalpro.usps.com/rss.xml",
+      "https://postalpro.usps.com/industryoutreach/alert_and_notices",
+      "https://about.usps.com/who/legal/terms-of-use.htm",
+      "https://postalpro.usps.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "royalmail-service-update",
+    "name": "Royal Mail: the service update page (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.royalmail.com/service-update",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.royalmail.com/terms-website",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms tell that all material is the copyright of Royal Mail Group. They give no licence to copy it and say nothing about automated reading. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "The same day: on 2026-12-01 the page gave a round-up of that day.",
+    "history": "The page shows only the current day.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United Kingdom: the mail centres with delays by postcode area, the delivery offices with affected deliveries, weather warnings and the public holidays.",
+    "origins": [
+      "royal-mail"
+    ],
+    "path": [
+      "www.royalmail.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page names the postcode areas with delays, but it has no feed. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.royalmail.com/service-update",
+      "https://www.royalmail.com/terms-website",
+      "https://www.royalmail.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "royalmail-international-bulletin",
+    "name": "Royal Mail: the international incident bulletin (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.royalmail.com/international-incident-bulletin",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.royalmail.com/terms-website",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms tell that all material is the copyright of Royal Mail Group. They give no licence to copy it and say nothing about automated reading. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "Days: each country has the date of its latest update.",
+    "history": "Each incident stays on the page with its start date until it ends. The oldest open incident started in 2021.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: each destination with a suspension or a delay of mail from the United Kingdom. Each row gives its start date, latest update, end date and type.",
+    "origins": [
+      "royal-mail"
+    ],
+    "path": [
+      "www.royalmail.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The bulletin is a clear table of incidents for each country, but only as a page. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.royalmail.com/international-incident-bulletin",
+      "https://www.royalmail.com/terms-website",
+      "https://www.royalmail.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "japanpost-notice-rss",
+    "name": "Japan Post: the RSS feed of notices",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.post.japanpost.jp/rss/notice.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.post.japanpost.jp/sitepolicy.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The site policy permits download and print. Other copies, publication, distribution or reuse need prior consent, except private use and uses that the law permits. It says nothing about automated reading. The robots.txt permits /rss/."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date.",
+    "history": "On 2026-12-01 the feed had 30 items of about 5 weeks.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Japan: the delays and stops of mail after heavy rain, typhoons, rough seas, earthquakes and changes of flight times. Some items tell of other news.",
+    "origins": [
+      "japan-post"
+    ],
+    "path": [
+      "www.post.japanpost.jp"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The feed gives the mail delays of each disaster in Japan, but the site policy needs consent for reuse beyond private use (AL-195).",
+    "evidence": [
+      "https://www.post.japanpost.jp/rss/notice.xml",
+      "https://www.post.japanpost.jp/rss/news.xml",
+      "https://www.post.japanpost.jp/newsrelease/saigai/",
+      "https://www.post.japanpost.jp/sitepolicy.html",
+      "https://www.post.japanpost.jp/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "nzpost-delivery-updates",
+    "name": "NZ Post: the domestic delivery updates (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.nzpost.co.nz/contact-support/domestic-delivery-updates",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nzpost.co.nz/about-us/who-we-are/terms-of-business/website-terms-conditions",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms permit a copy for personal use only. Other use needs written consent. They say nothing about automated reading. The robots.txt address sent a redirect to the home page."
+    },
+    "cost": "free",
+    "delay": "unknown (on 2026-12-01 the page showed an update of 5 November)",
+    "history": "The page shows only the current state.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "New Zealand: the state of the delivery of parcels and mail. On 2026-12-01 it told of no significant delays.",
+    "origins": [
+      "nz-post"
+    ],
+    "path": [
+      "www.nzpost.co.nz"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page has no feed, and the terms permit personal use only. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.nzpost.co.nz/contact-support/domestic-delivery-updates",
+      "https://www.nzpost.co.nz/about-us/who-we-are/terms-of-business/website-terms-conditions",
+      "https://www.nzpost.co.nz/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "anpost-news",
+    "name": "An Post: the news of the media centre (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.anpost.com/Media-Centre/News",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.anpost.com/Terms-of-Use",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The terms forbid a copy, a transmission or a reproduction without prior consent. They also forbid the storage of any part in another electronic retrieval system. They say nothing about automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The page lists the news items with their dates.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Ireland: the news of An Post, with some suspensions of mail to other countries. One item told of a suspension of mail to Argentina.",
+    "origins": [
+      "an-post"
+    ],
+    "path": [
+      "www.anpost.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The terms forbid the storage of the material in another retrieval system without consent. Most news items do not tell of a disruption.",
+    "evidence": [
+      "https://www.anpost.com/Media-Centre/News",
+      "https://www.anpost.com/Terms-of-Use",
+      "https://www.anpost.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "auspost-disruptions",
+    "name": "Australia Post: disruptions and updates (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://auspost.com.au/disruptions-and-updates",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://auspost.com.au/about-us/about-our-site/website-terms-conditions",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms permit display and print for personal, non-commercial use only. A copy or a distribution to a third party needs prior written consent. They say nothing about automated reading. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "unknown (the static HTML showed no item)",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the delays of mail and parcels, according to the name of the page. The items load with scripts, and the static HTML showed none.",
+    "origins": [
+      "australia-post"
+    ],
+    "path": [
+      "auspost.com.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The items load with scripts, and the terms permit personal, non-commercial use only. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://auspost.com.au/disruptions-and-updates",
+      "https://auspost.com.au/service-updates",
+      "https://auspost.com.au/about-us/about-our-site/website-terms-conditions",
+      "https://auspost.com.au/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "asendia-service-updates",
+    "name": "Asendia: the service updates of a parcel company (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.asendia.com/service-updates",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.asendia.com/legal-notice",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The legal notice loads with scripts, and the static HTML showed no terms. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "Weeks: on 2026-12-01 the newest item was of 2026-03-05.",
+    "history": "The page lists the past items with their dates.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: copies of the notices of postal operators about suspensions and delays of mail to their countries.",
+    "origins": [
+      "asendia"
+    ],
+    "path": [
+      "www.asendia.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The page copies the notices of other operators, and its newest item was about nine months old. The round read no terms.",
+    "evidence": [
+      "https://www.asendia.com/service-updates",
+      "https://www.asendia.com/legal-notice",
+      "https://www.asendia.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "ukp-service-alerts-feed",
+    "name": "UKP Worldwide: the RSS feed of service alerts of a parcel company",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.ukpworldwide.com/category/service-alerts/feed/",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ukpworldwide.com/terms-and-conditions/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms page is a contract for the delivery service. It has no terms for the use of the website. The robots.txt permits all paths."
+    },
+    "cost": "free",
+    "delay": "unknown (the feed had no item)",
+    "history": "On 2026-12-01 the feed had no item.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: the service alerts of a parcel company, according to the name of the category.",
+    "origins": [
+      "ukp-worldwide"
+    ],
+    "path": [
+      "www.ukpworldwide.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The feed had no item, and a parcel company only copies the notices of the postal operators.",
+    "evidence": [
+      "https://www.ukpworldwide.com/category/service-alerts/feed/",
+      "https://www.ukpworldwide.com/terms-and-conditions/",
+      "https://www.ukpworldwide.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "upu-emis",
+    "name": "UPU: the Emergency Information System (EmIS) of the postal operators",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.upu.int/",
+    "access": "push",
+    "auth": "account",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round read no terms. The robots.txt address of upu.int sent a redirect to www.upu.int, and that address sent a redirect back. Thus the round read no other path."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: each designated postal operator sends EmIS messages about a suspension or a delay of mail to its country.",
+    "origins": [
+      "upu"
+    ],
+    "path": [
+      "www.upu.int"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "EmIS is the general format of postal disruptions. Search results tell that only member countries and their designated operators get its messages.",
+    "evidence": [
+      "https://www.upu.int/robots.txt",
+      "https://upu.int/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "hongkongpost-notices-rss",
+    "name": "Hongkong Post: the RSS feeds of notices and press releases",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.hongkongpost.hk/en/about_us/whats_new/notices/notices.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.hongkongpost.hk disallows the folders of the notices, the press releases and the service delays. Thus the round did not fetch the feeds."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Hong Kong, and the world for mail from Hong Kong: the notices and press releases of Hongkong Post.",
+    "origins": [
+      "hongkong-post"
+    ],
+    "path": [
+      "www.hongkongpost.hk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows the paths of the feeds. The press release feed of the government gives the same notices.",
+    "evidence": [
+      "https://www.gov.hk/en/about/rss.htm",
+      "https://www.hongkongpost.hk/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "hk-gia-press-releases-rss",
+    "name": "HKSAR Government: the RSS feed of the press releases (English)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.info.gov.hk/gia/rss/general_en.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.gov.hk/en/terms-and-conditions",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "DATA.GOV.HK lists this feed of the Information Services Department. Its terms let each user download, distribute and reproduce the data, also for commercial use, with acknowledgement of the source. The notice of the site forbids copies for re-sale. The terms tell nothing of automated reading. The robots.txt of www.info.gov.hk permits /gia/."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its time of publication.",
+    "history": "On 2026-12-01 the feed had 100 items of about 2.5 days, from 2026-11-29 to 2026-12-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Hong Kong, and the world for mail from Hong Kong: Hongkong Post announces each suspension, delay and return of mail to another country in these press releases.",
+    "origins": [
+      "hk-isd",
+      "hongkong-post"
+    ],
+    "path": [
+      "www.info.gov.hk"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The feed gives all press releases of the government and keeps only about 2.5 days. An adapter must poll often and filter the items of Hongkong Post."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The feed gives the notices of Hongkong Post with no key, and DATA.GOV.HK lets commercial use. On 2026-12-01 it told that mail to the Cayman Islands was back to normal.",
+    "evidence": [
+      "https://www.gov.hk/en/about/rss.htm",
+      "https://www.info.gov.hk/gia/rss/general_en.xml",
+      "https://www.info.gov.hk/gia/general/202612/01/P2026120100423.htm",
+      "https://data.gov.hk/en-data/api/3/action/package_search?q=press%20releases",
+      "https://data.gov.hk/en/terms-and-conditions",
+      "https://www.info.gov.hk/gia/ISD_public_important_notice_en.html",
+      "https://www.info.gov.hk/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "chunghwa-post-rss",
+    "name": "Chunghwa Post: the RSS feed of the postal news",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.post.gov.tw/post/RSS/0",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.post.gov.tw/post/internet/Message/index.jsp?ID=150301",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The RSS page permits personal and non-profit sites to use the feeds for non-commercial purposes, with the source of each item. It says nothing about automated reading. www.post.gov.tw has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date.",
+    "history": "On 2026-12-01 the feed had 33 items, from 2025-12-23 to 2026-11-27.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Taiwan, and the world for mail from Taiwan: the suspensions and returns of mail to other countries, and the delays after holidays or flight stops.",
+    "origins": [
+      "chunghwa-post"
+    ],
+    "path": [
+      "www.post.gov.tw"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The feed gives the mail suspensions of Chunghwa Post, but its terms permit non-commercial use only (AL-195).",
+    "evidence": [
+      "https://www.post.gov.tw/post/internet/Message/index.jsp?ID=150301",
+      "https://www.post.gov.tw/post/RSS/0",
+      "https://www.post.gov.tw/post/internet/Group/default.jsp",
+      "https://www.post.gov.tw/robots.txt"
+    ],
+    "round": 77
   }
 ]

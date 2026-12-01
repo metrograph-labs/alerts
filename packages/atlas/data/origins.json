@@ -3318,5 +3318,71 @@
     "name": "The National Tax Agency of Japan (NTA)",
     "issues": null,
     "note": "The record of nta-disaster-pages names this issuer."
+  },
+  {
+    "id": "royal-mail",
+    "name": "Royal Mail, the postal operator of the United Kingdom",
+    "issues": null,
+    "note": "The record of royalmail-service-update names this issuer."
+  },
+  {
+    "id": "japan-post",
+    "name": "Japan Post, the postal operator of Japan",
+    "issues": null,
+    "note": "The record of japanpost-notice-rss names this issuer."
+  },
+  {
+    "id": "nz-post",
+    "name": "NZ Post, the postal operator of New Zealand",
+    "issues": null,
+    "note": "The record of nzpost-delivery-updates names this issuer."
+  },
+  {
+    "id": "an-post",
+    "name": "An Post, the postal operator of Ireland",
+    "issues": null,
+    "note": "The record of anpost-news names this issuer."
+  },
+  {
+    "id": "australia-post",
+    "name": "Australia Post, the postal operator of Australia",
+    "issues": null,
+    "note": "The record of auspost-disruptions names this issuer."
+  },
+  {
+    "id": "asendia",
+    "name": "Asendia, a company for international parcels",
+    "issues": null,
+    "note": "The record of asendia-service-updates names this issuer."
+  },
+  {
+    "id": "ukp-worldwide",
+    "name": "UKP Worldwide, a company for international parcels",
+    "issues": null,
+    "note": "The record of ukp-service-alerts-feed names this issuer."
+  },
+  {
+    "id": "upu",
+    "name": "The Universal Postal Union (UPU)",
+    "issues": null,
+    "note": "The record of upu-emis names this issuer."
+  },
+  {
+    "id": "hongkong-post",
+    "name": "Hongkong Post, the postal operator of Hong Kong",
+    "issues": null,
+    "note": "The record of hongkongpost-notices-rss names this issuer."
+  },
+  {
+    "id": "hk-isd",
+    "name": "The Information Services Department of the Government of Hong Kong",
+    "issues": null,
+    "note": "The record of hk-gia-press-releases-rss names this issuer."
+  },
+  {
+    "id": "chunghwa-post",
+    "name": "Chunghwa Post, the postal operator of Taiwan",
+    "issues": null,
+    "note": "The record of chunghwa-post-rss names this issuer."
   }
 ]
