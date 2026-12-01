@@ -5,8 +5,11 @@
  * message with the parameter `WEAHandling`. The measure of 2026-11-15 found an IPAWS copy for 7 of 7
  * such messages in 6 days, and no copy for 72 warnings with no `WEAHandling`.
  *
- * The NWS API keeps `WEAHandling` in a cancel of a WEA warning. The measure of 2026-11-30 found no IPAWS copy for 3 of 3
- * such cancels, and a copy for 9 of 16 such alerts. Thus the expectation does not check a cancel.
+ * The NWS API keeps `WEAHandling` in a cancel of a WEA warning. The measures of 2026-11-30 and 2026-12-01 found no IPAWS
+ * copy for 3 of 3 such cancels, also in the live feed. Thus the expectation does not check a cancel.
+ *
+ * The same measures found a copy for 16 of 16 such alerts. The archive got 7 of them 17.6 to 36 hours late, but the
+ * live feed gave each copy in 2 minutes or less (AL-257).
  */
 
 import type { Expectation } from "@mark1russell7/alerts";

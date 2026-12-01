@@ -41,8 +41,11 @@ const COPY_MARGIN_MS = HOUR;
 /**
  * The archive can get a copy after the refresh of the data. Thus a message in this time before the refresh is
  * censored when no copy has its sent time. The daily run measures it again on the next day.
+ *
+ * The runs of 2026-11-30 and 2026-12-01 found 7 copies that came into the archive 17.6 to 36 hours after their sent
+ * times (AL-257). The live IPAWS feed gave each of them in 2 minutes or less. Thus the window is 48 hours, not 6 hours.
  */
-const CENSOR_MS = 6 * HOUR;
+const CENSOR_MS = 48 * HOUR;
 /** The largest count of messages in one page of the NWS API. */
 const NWS_PAGE = 500;
 /** The largest count of pages of one query. A larger count stops the measure as a failure. */
