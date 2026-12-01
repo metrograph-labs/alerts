@@ -3604,5 +3604,53 @@
     "name": "cdn-contenu.quebec.ca",
     "kind": "host",
     "note": "The content host of Québec.ca, the PDF lists of quebec-collective-layoff-lists."
+  },
+  {
+    "id": "www.oe.netl.doe.gov",
+    "name": "www.oe.netl.doe.gov",
+    "kind": "host",
+    "note": "The host of the OE-417 pages of the DOE, the files of doe-oe417-summaries. The connection timed out at three reads in round 74."
+  },
+  {
+    "id": "www.eia.gov",
+    "name": "www.eia.gov",
+    "kind": "host",
+    "note": "The main host of EIA, the pages of eia-major-disturbances."
+  },
+  {
+    "id": "pannes.hydroquebec.com",
+    "name": "pannes.hydroquebec.com",
+    "kind": "host",
+    "note": "The host of the outage files of Hydro-Québec, the files of hydro-quebec-bis-outages."
+  },
+  {
+    "id": "maps2.dcgis.dc.gov",
+    "name": "maps2.dcgis.dc.gov",
+    "kind": "host",
+    "note": "The ArcGIS Server of DC GIS, the map service of dc-pepco-outage-layer."
+  },
+  {
+    "id": "data.openei.org",
+    "name": "data.openei.org",
+    "kind": "host",
+    "note": "The Open Energy Data Initiative host, the files of pnnl-event-correlated-outages."
+  },
+  {
+    "id": "data.lacity.org",
+    "name": "data.lacity.org",
+    "kind": "host",
+    "note": "The Socrata host of the City of Los Angeles, the files of ladwp-power-outages. Round 74 read only the record on catalog.data.gov."
+  },
+  {
+    "id": "connecteddata.nationalgrid.co.uk",
+    "name": "connecteddata.nationalgrid.co.uk",
+    "kind": "host",
+    "note": "The CKAN data portal of NGED, the file of nged-live-power-cuts."
+  },
+  {
+    "id": "data-api.ssen.co.uk",
+    "name": "data-api.ssen.co.uk",
+    "kind": "host",
+    "note": "The CKAN data host of SSEN, the API of ssen-power-track. It serves only clients in the United Kingdom."
   }
 ]
