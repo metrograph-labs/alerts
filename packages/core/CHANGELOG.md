@@ -1,5 +1,15 @@
 # @mark1russell7/alerts
 
+## 0.8.4
+
+### Patch Changes
+
+- b06c979: The digest plan reads the deliveries and the holds of each incident from an index (AL-222). Before, each incident read each delivery of the person. The plans do not change.
+- 600df6d: The alert `system.joint.over` gives the up share of its window in its headline and in the parameter `share` (AL-261).
+- 77b60ab: The new function `historySteps` gives the work of `historyPayload` as short steps. A caller does the steps in slices, thus one read of a long history does not hold the event loop (AL-266).
+- d907339: A check-in with the new optional field `drill` marks each reminder and each message to a contact as a drill, and the message to a contact asks for no action.
+- f162fd3: The harm prior under an alert (`UnderPrior`) has an optional field `perPerson` (`PersonPrior`). It gives the deaths and the injuries of one person in one area under one alert, with the year and the sources of the people. The schema `personPriorSchema` checks it.
+
 ## 0.8.3
 
 ### Patch Changes
