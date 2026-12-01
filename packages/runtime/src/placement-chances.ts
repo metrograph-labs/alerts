@@ -234,11 +234,11 @@ export const HISTORY_SOURCES: readonly HistorySource[] = [
 export const HISTORY_GAPS: readonly HistoryGap[] = [
   {
     provider: "vultr",
-    reason: "The status page status.vultr.com gave a bot challenge (HTTP 403) to an automated read on 2026-11-24, and it documents no incident feed.",
+    reason: "The file status.vultr.com/status.json gives only the open alerts on 2026-12-01, and its feeds gave a bot challenge (HTTP 403). It has no history (AL-280).",
   },
   {
     provider: "hetzner",
-    reason: "The status page status.hetzner.com gave only its latest 15 incidents (17 days) and a feed of 18 items on 2026-12-01. It documents no archive.",
+    reason: "The status page status.hetzner.com gave only its latest 15 incidents (17 days) and a feed of 18 items on 2026-12-01. It documents no archive (AL-280).",
   },
 ];
 
