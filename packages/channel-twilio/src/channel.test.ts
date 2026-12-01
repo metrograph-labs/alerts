@@ -85,7 +85,7 @@ describe("the map of a message to a call", () => {
     const call = twilioCallOf(pressed, ADDRESS, AT, { from: FROM, press: (subject) => (asked.push(subject), action) });
     if ("refused" in call) throw new Error(call.refused);
     expect(asked).toEqual([about]);
-    expect(call.twiml).toContain(`<Gather input="dtmf" numDigits="1" timeout="5" action="${action.replace("&", "&amp;")}" method="POST">`);
+    expect(call.twiml).toContain(`<Gather input="dtmf" numDigits="1" timeout="5" action="https://functions.example.net/checkin?checkin=daily&amp;copy=a" method="POST">`);
     expect(call.twiml?.match(/<Say>/g)).toHaveLength(CALL_REPEATS);
     expect(call.twiml).toContain(`${CALL_LAST_SENTENCE} Press 1 to check in.</Say>`);
     // With no address, and for a message with no press, the call says its text with no wait for a key.
