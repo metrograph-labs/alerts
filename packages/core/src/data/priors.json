@@ -24,19 +24,39 @@
             "low": 0,
             "high": 0.01748284101475799
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 7.361599832642789e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 7.361599832642789e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "fire.wildfire": {
       "deaths": {
-        "value": 0.1172591743119266,
-        "low": 0.05346807308291873,
-        "high": 0.1901123208213787
+        "value": 0.1177650429799427,
+        "low": 0.053860914081657565,
+        "high": 0.19014989559510787
       },
       "injuries": {
-        "value": 0.23251146788990826,
-        "low": 0.15251110363561426,
+        "value": 0.232378223495702,
+        "low": 0.1522409333666056,
         "high": 0.331306704466992
       }
     },
@@ -54,14 +74,14 @@
     },
     "geo.debris-flow": {
       "deaths": {
-        "value": 0.037516170763260026,
-        "low": 0.011821846565987967,
-        "high": 0.07374042482329866
+        "value": 0.03627267041901188,
+        "low": 0.011313639220615965,
+        "high": 0.07206311387727314
       },
       "injuries": {
-        "value": 0.11966364812419146,
-        "low": 0.007864251210378276,
-        "high": 0.3710406137444024
+        "value": 0.11569731081926204,
+        "low": 0.007611074255794696,
+        "high": 0.36325574576120195
       }
     },
     "geo.tsunami": {
@@ -87,7 +107,27 @@
             "low": 0,
             "high": 0.049185059388185806
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 7.968402296817532e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 7.968402296817532e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -100,7 +140,27 @@
             "low": 0,
             "high": 0.030998987009360802
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 0.00000116071047392274
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 0.00000116071047392274
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "advisory": {
           "deaths": {
@@ -113,7 +173,27 @@
             "low": 0,
             "high": 0.015499493504680401
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 1.9520144720535979e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.9520144720535979e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -140,7 +220,27 @@
             "low": 0,
             "high": 0.3688879454113935
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 0.0000197578085719504
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 0.0000197578085719504
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -167,7 +267,27 @@
             "low": 0,
             "high": 0.0008056074562582471
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 2.7061523369502197e-9,
+              "low": 0,
+              "high": 8.406890238687289e-9
+            },
+            "injuries": {
+              "value": 6.765380842375549e-10,
+              "low": 0,
+              "high": 3.7694289457606364e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -194,7 +314,27 @@
             "low": 0,
             "high": 0.001344833924212153
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 3.937320030337293e-8,
+              "low": 1.2784370965586485e-8,
+              "high": 9.18839152330887e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 2.9048597928364996e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -207,7 +347,27 @@
             "low": 0,
             "high": 0.0020369295715703672
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 3.3703970178004416e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 3.3703970178004416e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -234,7 +394,27 @@
             "low": 0,
             "high": 0.000591830491595369
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 2.0447477661828206e-7,
+              "low": 1.5526627059791472e-7,
+              "high": 2.64331064874681e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.3004875902615813e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -247,7 +427,27 @@
             "low": 0,
             "high": 0.0011629506475769027
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 2.3041585893940383e-7,
+              "low": 1.6461246776352338e-7,
+              "high": 3.1376100188683826e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 2.124940819858954e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "advisory": {
           "deaths": {
@@ -260,32 +460,52 @@
             "low": 0.0000010294302669061515,
             "high": 0.00022654482357237123
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 1.856350008460913e-8,
+              "low": 1.1767666658077503e-8,
+              "high": 2.785436472057407e-8
+            },
+            "injuries": {
+              "value": 8.071086993308318e-10,
+              "low": 2.0434223072107963e-11,
+              "high": 4.496921850395919e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "met.dust-storm": {
       "deaths": {
-        "value": 0.04465037910699242,
-        "low": 0.02203362180993724,
-        "high": 0.07038538228954962
+        "value": 0.04461279461279461,
+        "low": 0.022033173096846385,
+        "high": 0.0703521323166875
       },
       "injuries": {
-        "value": 0.2577927548441449,
-        "low": 0.15617963925238731,
-        "high": 0.4097656167312292
+        "value": 0.27441077441077444,
+        "low": 0.16182389090667573,
+        "high": 0.41903485734139956
       }
     },
     "met.flood": {
       "deaths": {
-        "value": 0.010062714807072246,
-        "low": 0.00771056935211856,
-        "high": 0.01331257200259774
+        "value": 0.010168659490164452,
+        "low": 0.007861711593101018,
+        "high": 0.013347011217182478
       },
       "injuries": {
-        "value": 0.0025156787017680616,
-        "low": 0.0013039194981751098,
-        "high": 0.0037296784827024723
+        "value": 0.002489568357936814,
+        "low": 0.0012962256271326857,
+        "high": 0.0036834044996118085
       },
       "causes": {
         "co-poisoning": {
@@ -321,16 +541,36 @@
       "under": {
         "warning": {
           "deaths": {
-            "value": 0.003153130244621879,
-            "low": 0.001710270869926967,
-            "high": 0.005064256153343498
+            "value": 0.0034582718811981897,
+            "low": 0.0018801199695599625,
+            "high": 0.005398033979203364
           },
           "injuries": {
             "value": 0.000355998576005696,
             "low": 0.00010498136580756916,
             "high": 0.0007334931272797832
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 1.8844460790302165e-8,
+              "low": 1.0294061814388753e-8,
+              "high": 2.5660070734957037e-8
+            },
+            "injuries": {
+              "value": 1.939870963707576e-9,
+              "low": 5.947508371183455e-10,
+              "high": 3.9968755933067285e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -343,7 +583,27 @@
             "low": 0,
             "high": 0.0064830921864919774
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 3.5860660927580285e-8,
+              "low": 0,
+              "high": 9.181753471209954e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 3.307141382667432e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "advisory": {
           "deaths": {
@@ -356,7 +616,27 @@
             "low": 0.00001872308556450103,
             "high": 0.0002486562996117136
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 1.3183317485996387e-9,
+              "low": 8.089498945644674e-10,
+              "high": 1.8748944418180845e-9
+            },
+            "injuries": {
+              "value": 4.85701170536709e-10,
+              "low": 7.175971920824589e-11,
+              "high": 9.057648855468961e-10
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -383,7 +663,27 @@
             "low": 0,
             "high": 0.00350372825786807
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 2.482586507742145e-9,
+              "low": 0,
+              "high": 1.3832086708295601e-8
+            },
+            "injuries": {
+              "value": 4.96517301548429e-9,
+              "low": 0,
+              "high": 1.7935912126542568e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -396,7 +696,27 @@
             "low": 0,
             "high": 0.002317135335498703
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 1.1631542164065179e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.1631542164065179e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "advisory": {
           "deaths": {
@@ -409,7 +729,27 @@
             "low": 0,
             "high": 0.0002657694131206005
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 1.3021450188064878e-9
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.3021450188064878e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "statement": {
           "deaths": {
@@ -422,7 +762,27 @@
             "low": 0,
             "high": 0.0007972508005433186
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 2.909307338470153e-9
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 2.909307338470153e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -433,28 +793,48 @@
         "high": 0.4521072796934866
       },
       "deaths": {
-        "value": 0.022936453539606383,
-        "low": 0.016187828151593434,
-        "high": 0.029328946699066192
+        "value": 0.022938910828336014,
+        "low": 0.016210318543320563,
+        "high": 0.0292357530565613
       },
       "injuries": {
-        "value": 0.005727993733476941,
-        "low": 0.003967424934433449,
-        "high": 0.007958360680671172
+        "value": 0.005704256252742431,
+        "low": 0.003941812590736686,
+        "high": 0.007949945716171159
       },
       "under": {
         "warning": {
           "deaths": {
-            "value": 0.010968222342973294,
-            "low": 0.007406250697124501,
-            "high": 0.013908346695923706
+            "value": 0.011048723057417135,
+            "low": 0.0074508666651794675,
+            "high": 0.014094016372689679
           },
           "injuries": {
             "value": 0.001992392682485057,
             "low": 0.0012205563550908131,
             "high": 0.0033418237391747325
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 4.4103599137470976e-8,
+              "low": 2.7141779467598204e-8,
+              "high": 5.9252612843170136e-8
+            },
+            "injuries": {
+              "value": 7.953108041183291e-9,
+              "low": 4.925527586562397e-9,
+              "high": 1.2916494451763724e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -467,7 +847,27 @@
             "low": 0,
             "high": 0.058553642128792625
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 0.0000010675573940428222
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 0.0000010675573940428222
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -494,7 +894,27 @@
             "low": 0,
             "high": 0.030486607058792855
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 1.5350942072743837e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.5350942072743837e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -507,7 +927,27 @@
             "low": 0,
             "high": 0.058553642128792625
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 2.235111651755399e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 2.235111651755399e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "advisory": {
           "deaths": {
@@ -520,7 +960,27 @@
             "low": 0,
             "high": 0.010913844538798626
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 4.684286819853357e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 4.684286819853357e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -528,16 +988,36 @@
       "under": {
         "warning": {
           "deaths": {
-            "value": 0.0016267062734281067,
-            "low": 0.0011909534411546744,
-            "high": 0.002169798207461133
+            "value": 0.0017681589928566378,
+            "low": 0.0012537335447472251,
+            "high": 0.0023310972015113053
           },
           "injuries": {
             "value": 0.00010608953957139826,
             "low": 0,
             "high": 0.0003100386544218942
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 1.0694627565670644e-8,
+              "low": 7.527519643200883e-9,
+              "high": 1.5043451526282196e-8
+            },
+            "injuries": {
+              "value": 6.416776539402386e-10,
+              "low": 0,
+              "high": 1.9500770497032476e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -550,20 +1030,60 @@
             "low": 0,
             "high": 0.023200499711408397
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 2.3634461119329388e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 2.3634461119329388e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "advisory": {
           "deaths": {
-            "value": 0.00027005130974885227,
+            "value": 0.0005401026194977045,
             "low": 0,
-            "high": 0.001504629595176586
+            "high": 0.0019510363671952362
           },
           "injuries": {
             "value": 0,
             "low": 0,
             "high": 0.0009961867280890995
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 4.865380386105932e-9,
+              "low": 0,
+              "high": 1.7575426837142782e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 8.97390087137755e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -590,7 +1110,27 @@
             "low": 0.0005815873745279091,
             "high": 0.002401776798319617
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 3.361118907439978e-9,
+              "low": 1.979631081344589e-9,
+              "high": 4.696826779816554e-9
+            },
+            "injuries": {
+              "value": 1.7695302483286944e-8,
+              "low": 7.0374959302627705e-9,
+              "high": 2.768275784636967e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -617,20 +1157,40 @@
             "low": 0,
             "high": 0.0022243496513928446
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 1.9635251362348874e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.9635251362348874e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "met.freeze": {
       "deaths": {
-        "value": 0.0003515556336790297,
+        "value": 0.00034825004353125546,
         "low": 0,
-        "high": 0.001269939825579884
+        "high": 0.0012579988973922967
       },
       "injuries": {
-        "value": 0.001054666901037089,
+        "value": 0.0010447501305937664,
         "low": 0,
-        "high": 0.003059385231109783
+        "high": 0.00302603637499336
       },
       "under": {
         "warning": {
@@ -644,7 +1204,27 @@
             "low": 0,
             "high": 0.00033647375504710633
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 3.376813007546815e-10,
+              "low": 0,
+              "high": 1.8814397875934716e-9
+            },
+            "injuries": {
+              "value": 1.6884065037734076e-9,
+              "low": 0,
+              "high": 4.389543636610315e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -657,7 +1237,27 @@
             "low": 0,
             "high": 0.0001673188848421071
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 2.239546097364537e-9
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 2.239546097364537e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -674,7 +1274,27 @@
             "low": 0,
             "high": 0.0009524604838920567
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 3.457058189999437e-9,
+              "low": 8.752513544492251e-11,
+              "high": 1.926149541640155e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.2752670928765233e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -687,19 +1307,39 @@
             "low": 0,
             "high": 0.0024707832914359915
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 3.735546932568047e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 3.735546932568047e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "met.heat": {
       "deaths": {
-        "value": 0.10099477322542573,
-        "low": 0.0755982106569401,
-        "high": 0.14108008533301658
+        "value": 0.10223444868627891,
+        "low": 0.07750353110021667,
+        "high": 0.1414769996963789
       },
       "injuries": {
-        "value": 0.07969426178834373,
-        "low": 0.04442918791683013,
+        "value": 0.07960925218953514,
+        "low": 0.0443053450046457,
         "high": 0.1346808510638298
       },
       "under": {
@@ -714,7 +1354,27 @@
             "low": 0.0010806620229523217,
             "high": 0.006210763084567093
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 3.426694057610782e-9,
+              "low": 1.6429100745419273e-9,
+              "high": 4.837469578011656e-9
+            },
+            "injuries": {
+              "value": 4.251242315223376e-8,
+              "low": 1.2458734731942948e-8,
+              "high": 7.018996655131486e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -741,7 +1401,27 @@
             "low": 0.024220489977728285,
             "high": 0.12538780372787967
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 4.979864516571837e-7,
+              "low": 3.20916347346953e-7,
+              "high": 6.42654358225238e-7
+            },
+            "injuries": {
+              "value": 8.701784107145175e-7,
+              "low": 2.1982746305605144e-7,
+              "high": 0.0000014146053316588484
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -754,7 +1434,27 @@
             "low": 0,
             "high": 0.00726920281075842
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 7.838161261676989e-9,
+              "low": 0,
+              "high": 1.7060652415603695e-8
+            },
+            "injuries": {
+              "value": 1.5676322523353978e-8,
+              "low": 0,
+              "high": 6.646818950157982e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -813,26 +1513,26 @@
         "high": 0.19786775867546863
       },
       "deaths": {
-        "value": 0.0010308491142333536,
-        "low": 0.000279655196989882,
-        "high": 0.002136279926335175
+        "value": 0.0010305736860185502,
+        "low": 0.0002795008188858451,
+        "high": 0.002135739376874626
       },
       "injuries": {
-        "value": 0.0010690287110568112,
-        "low": 0.00007545938301475862,
-        "high": 0.0026752746213194547
+        "value": 0.0010687430817970152,
+        "low": 0.00007541997152504099,
+        "high": 0.0026745770158876623
       }
     },
     "met.marine.storm": {
       "deaths": {
         "value": 0,
         "low": 0,
-        "high": 0.005456922269399313
+        "high": 0.00544886182291571
       },
       "injuries": {
         "value": 0,
         "low": 0,
-        "high": 0.005456922269399313
+        "high": 0.00544886182291571
       }
     },
     "met.rip-current": {
@@ -858,7 +1558,27 @@
             "low": 0.00712401055408971,
             "high": 0.012992352602582025
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 7.382154332130315e-8,
+              "low": 5.2289512860762766e-8,
+              "high": 9.621283690693057e-8
+            },
+            "injuries": {
+              "value": 5.0960678292770564e-8,
+              "low": 3.538493523223857e-8,
+              "high": 7.221481289829048e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -885,7 +1605,27 @@
             "low": 0.00648508430609598,
             "high": 0.027355423935584537
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 1.2241637167523934e-7,
+              "low": 1.5499876777569142e-8,
+              "high": 2.71532093578002e-7
+            },
+            "injuries": {
+              "value": 2.97296902639867e-7,
+              "low": 1.1151512229968338e-7,
+              "high": 4.76001140730442e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "advisory": {
           "deaths": {
@@ -898,7 +1638,27 @@
             "low": 0.0005777007510109763,
             "high": 0.007107709130672498
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 1.4350052869713078e-8,
+              "low": 6.435121328597857e-9,
+              "high": 2.567620847723746e-8
+            },
+            "injuries": {
+              "value": 3.7831957565607204e-8,
+              "low": 5.6574030143705e-9,
+              "high": 7.162271681822243e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -925,7 +1685,27 @@
             "low": 0,
             "high": 0.011420679424501349
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 1.8062215900981834e-7,
+              "low": 0,
+              "high": 7.430032141932063e-7
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 8.328667141612738e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -938,7 +1718,27 @@
             "low": 0,
             "high": 0.009176317050034665
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 7.23355540133418e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 7.23355540133418e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -961,14 +1761,14 @@
         "high": 0.504045956519586
       },
       "deaths": {
-        "value": 0.0014376485135608244,
-        "low": 0.001289076975990743,
-        "high": 0.0016009216202854358
+        "value": 0.0014368083498665556,
+        "low": 0.0012879484820607176,
+        "high": 0.0015999890215021028
       },
       "injuries": {
-        "value": 0.006975947320982964,
-        "low": 0.0056712831239397726,
-        "high": 0.008663645522369522
+        "value": 0.006979315170983916,
+        "low": 0.0056766629078982035,
+        "high": 0.00866368052208683
       },
       "under": {
         "warning": {
@@ -978,11 +1778,31 @@
             "high": 0.0006976769940088372
           },
           "injuries": {
-            "value": 0.0022734552341693707,
-            "low": 0.001608214021591545,
-            "high": 0.0030722436252474776
+            "value": 0.002280418343615525,
+            "low": 0.001616039880577392,
+            "high": 0.0030783636324690864
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 4.414815749463592e-9,
+              "low": 3.383905007243236e-9,
+              "high": 5.516328323563255e-9
+            },
+            "injuries": {
+              "value": 1.8536566127555466e-8,
+              "low": 1.2475791150558113e-8,
+              "high": 2.530545846546649e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -991,11 +1811,31 @@
             "high": 0.0011389126629343966
           },
           "injuries": {
-            "value": 0.004353653959573213,
-            "low": 0.0025774449253513593,
+            "value": 0.0043643772451879255,
+            "low": 0.0025896026844332053,
             "high": 0.0064734455650719116
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 1.0050882615446135e-8,
+              "low": 7.155932411445533e-9,
+              "high": 1.2412758265204757e-8
+            },
+            "injuries": {
+              "value": 4.756638633123926e-8,
+              "low": 2.7153510107842063e-8,
+              "high": 7.26552030954353e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -1006,41 +1846,81 @@
         "high": 0.27304249040635026
       },
       "deaths": {
-        "value": 0.03474190783835454,
-        "low": 0.023432609671183078,
-        "high": 0.04748542916269705
+        "value": 0.03463657832589871,
+        "low": 0.02334706054085448,
+        "high": 0.04740309508558414
       },
       "injuries": {
-        "value": 0.3567802755620014,
-        "low": 0.264812975835816,
-        "high": 0.46378071084397066
+        "value": 0.3529913408554185,
+        "low": 0.26221095874147576,
+        "high": 0.4578242376912618
       },
       "under": {
         "warning": {
           "deaths": {
-            "value": 0.011132896879465622,
-            "low": 0.006550285802564499,
+            "value": 0.011166129407464026,
+            "low": 0.006581183377104898,
             "high": 0.017045230878242727
           },
           "injuries": {
-            "value": 0.09767039978731182,
-            "low": 0.0532635759084749,
-            "high": 0.15067850299167024
+            "value": 0.09664019141936127,
+            "low": 0.05357874499669073,
+            "high": 0.1478628133432404
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 9.480563281403421e-8,
+              "low": 5.4438099671432816e-8,
+              "high": 1.4454482360944663e-7
+            },
+            "injuries": {
+              "value": 8.205201792357485e-7,
+              "low": 4.870146724967304e-7,
+              "high": 0.0000011800764237232366
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
-            "value": 0.006680012643557054,
-            "low": 0.003889180213249432,
+            "value": 0.006701085238647139,
+            "low": 0.003932878867330886,
             "high": 0.010754332313965342
           },
           "injuries": {
-            "value": 0.05670635338741966,
-            "low": 0.02870650453735051,
-            "high": 0.0884671890303624
+            "value": 0.056053102939627016,
+            "low": 0.028906829063082194,
+            "high": 0.08706542430618175
           },
-          "area": "county"
+          "area": "county",
+          "perPerson": {
+            "deaths": {
+              "value": 8.40255570992994e-8,
+              "low": 4.7046782834217724e-8,
+              "high": 1.2878487561050693e-7
+            },
+            "injuries": {
+              "value": 7.028552889438252e-7,
+              "low": 3.806657230685329e-7,
+              "high": 0.0000010536918370359776
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -1102,7 +1982,27 @@
             "low": 0.12114289515652679,
             "high": 0.18563077693856975
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0.000002601110751778167,
+              "low": 0.0000021684288373520758,
+              "high": 0.0000030948283014613607
+            },
+            "injuries": {
+              "value": 0.0000017409008968594032,
+              "low": 0.0000013905698038058709,
+              "high": 0.0000021526509187401986
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -1115,7 +2015,27 @@
             "low": 0,
             "high": 0.005818421851914724
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 6.547496693333232e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 6.547496693333232e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "statement": {
           "deaths": {
@@ -1155,7 +2075,27 @@
             "low": 0.0008406893652795292,
             "high": 0.007911936704506364
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 3.3156456346796577e-7,
+              "low": 1.6220825365780915e-8,
+              "high": 7.0697047777659e-7
+            },
+            "injuries": {
+              "value": 4.7366366209709396e-8,
+              "low": 9.673098241438314e-9,
+              "high": 8.415441125129483e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -1168,7 +2108,27 @@
             "low": 0,
             "high": 0.0016631557502767968
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 1.8447328955537833e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.8447328955537833e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -1204,14 +2164,14 @@
     },
     "met.wind": {
       "deaths": {
-        "value": 0.013761875166474296,
-        "low": 0.011680649219548958,
-        "high": 0.01610697926667445
+        "value": 0.013703474493855538,
+        "low": 0.011631080555192285,
+        "high": 0.016038626777522266
       },
       "injuries": {
-        "value": 0.019177838941667406,
-        "low": 0.01417560861415302,
-        "high": 0.025197122393124438
+        "value": 0.01909645477853417,
+        "low": 0.01405214766074778,
+        "high": 0.025130234960715092
       },
       "under": {
         "advisory": {
@@ -1225,20 +2185,40 @@
             "low": 0.00025390474724936525,
             "high": 0.000706876288132995
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 3.0041957518465793e-9,
+              "low": 1.8462642878341056e-9,
+              "high": 4.862859220398194e-9
+            },
+            "injuries": {
+              "value": 4.642847980126532e-9,
+              "low": 2.320872128398079e-9,
+              "high": 7.256391088203137e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "met.wind.high": {
       "deaths": {
-        "value": 0.0025662081708068157,
-        "low": 0.00181647470812975,
-        "high": 0.0034005664617115555
+        "value": 0.002556237218813906,
+        "low": 0.001805138283567897,
+        "high": 0.0033960734095012965
       },
       "injuries": {
-        "value": 0.0074163416136316974,
-        "low": 0.004122032986076606,
-        "high": 0.011709208265483837
+        "value": 0.007387525562372189,
+        "low": 0.0040972855999155,
+        "high": 0.011697854835542374
       },
       "under": {
         "warning": {
@@ -1252,7 +2232,27 @@
             "low": 0.0010295631710545668,
             "high": 0.004
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 1.8844171287038407e-8,
+              "low": 1.1029793179520648e-8,
+              "high": 2.7997558670976085e-8
+            },
+            "injuries": {
+              "value": 3.7688342574076814e-8,
+              "low": 1.6154648590676422e-8,
+              "high": 6.072159508180322e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -1265,7 +2265,27 @@
             "low": 0,
             "high": 0.0002162170713389564
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 3.4515177319569936e-9
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 3.4515177319569936e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -1282,7 +2302,27 @@
             "low": 0,
             "high": 0.0005185380171652987
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 2.485830831584552e-9,
+              "low": 0,
+              "high": 1.3850162923790213e-8
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 9.169930281035212e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -1307,14 +2347,14 @@
     },
     "met.winter.blizzard": {
       "deaths": {
-        "value": 0.016276517922457937,
-        "low": 0.0047121144053805615,
-        "high": 0.033065251162970835
+        "value": 0.016193595342066956,
+        "low": 0.004665776970830299,
+        "high": 0.032969673459304086
       },
       "injuries": {
-        "value": 0.026517922457937087,
-        "low": 0.010921427102246846,
-        "high": 0.0480865981878442
+        "value": 0.02638282387190684,
+        "low": 0.010897962606889413,
+        "high": 0.047887694777463824
       },
       "under": {
         "warning": {
@@ -1328,7 +2368,27 @@
             "low": 0.0022244191794364805,
             "high": 0.00728745564013564
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 5.903880866128024e-7,
+              "low": 5.142204446018845e-8,
+              "high": 0.0000012171524441949773
+            },
+            "injuries": {
+              "value": 1.760806574108358e-7,
+              "low": 7.887563993390192e-8,
+              "high": 2.907073386740088e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
@@ -1355,20 +2415,40 @@
             "low": 0,
             "high": 0.003954324620964442
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 5.307082809556007e-8,
+              "low": 1.4460014472756512e-8,
+              "high": 1.3588239800444614e-7
+            },
+            "injuries": {
+              "value": 1.3267707023890018e-8,
+              "low": 0,
+              "high": 7.392293215257042e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "met.winter.lake-effect-snow": {
       "deaths": {
-        "value": 0.009319664492078284,
+        "value": 0.009174311926605505,
         "low": 0,
-        "high": 0.0212336180612217
+        "high": 0.021016683565305543
       },
       "injuries": {
-        "value": 0.0195712954333644,
+        "value": 0.01926605504587156,
         "low": 0.0026914296936512345,
-        "high": 0.03784325019622824
+        "high": 0.03721561250198402
       },
       "under": {
         "warning": {
@@ -1382,20 +2462,40 @@
             "low": 0,
             "high": 0.024678526928683612
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 4.954167810093185e-8,
+              "low": 0,
+              "high": 1.6144587336499615e-7
+            },
+            "injuries": {
+              "value": 6.605557080124246e-8,
+              "low": 0,
+              "high": 1.69128496466333e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "met.winter.storm": {
       "deaths": {
-        "value": 0.004984372765714052,
-        "low": 0.003736527167771214,
-        "high": 0.006433409278940027
+        "value": 0.004979083766962555,
+        "low": 0.00373377394513699,
+        "high": 0.0064189332487198094
       },
       "injuries": {
-        "value": 0.014401568851755765,
-        "low": 0.0072596372959528414,
-        "high": 0.022232423105386877
+        "value": 0.014386287113559841,
+        "low": 0.007251812953238309,
+        "high": 0.022219625519240914
       },
       "under": {
         "warning": {
@@ -1409,7 +2509,27 @@
             "low": 0.004813044332394735,
             "high": 0.015327827827827828
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 4.658187507346381e-8,
+              "low": 3.385478174750074e-8,
+              "high": 5.92579124497538e-8
+            },
+            "injuries": {
+              "value": 1.3440811870155705e-7,
+              "low": 5.8081866234248544e-8,
+              "high": 2.4379145512771343e-7
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         },
         "watch": {
           "deaths": {
@@ -1422,34 +2542,74 @@
             "low": 0,
             "high": 0.0018262755393219953
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 1.9621926434371584e-9,
+              "low": 0,
+              "high": 5.023992488996613e-9
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 1.8095730318472112e-9
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     },
     "met.winter.weather": {
       "deaths": {
-        "value": 0.011155855463648237,
-        "low": 0.009016437044523646,
-        "high": 0.01349339841988795
+        "value": 0.01117637461249796,
+        "low": 0.00905385657583752,
+        "high": 0.013497520288548242
       },
       "injuries": {
-        "value": 0.04149434044405747,
-        "low": 0.03259572313915626,
-        "high": 0.05076383821506529
+        "value": 0.041795834013161476,
+        "low": 0.03298087621589884,
+        "high": 0.0508634940259734
       },
       "under": {
         "advisory": {
           "deaths": {
-            "value": 0.0008237968100205453,
-            "low": 0.0006561495607853197,
-            "high": 0.0010212200906897636
+            "value": 0.0008337220727918772,
+            "low": 0.0006650093767906289,
+            "high": 0.0010322046566344184
           },
           "injuries": {
-            "value": 0.0037914503786487747,
-            "low": 0.00250298388124732,
-            "high": 0.005085854780505215
+            "value": 0.003910553531904757,
+            "low": 0.002509320332664181,
+            "high": 0.005256860398972166
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 1.1698952417417546e-8,
+              "low": 9.248670704192659e-9,
+              "high": 1.4659443451492936e-8
+            },
+            "injuries": {
+              "value": 5.6472720928521734e-8,
+              "low": 3.5291914172636354e-8,
+              "high": 7.774881767410695e-8
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ]
+          }
         }
       }
     }
