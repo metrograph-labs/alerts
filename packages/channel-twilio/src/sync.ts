@@ -11,6 +11,7 @@
  * - A request holds the credentials in its `authorization` header. No log line holds a request or its headers.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import { twilioBalanceRequest, type TwilioCredentials, type TwilioFailure, type TwilioRequest, type TwilioResponse } from "@procedures/notify/twilio";
 
 /** The base of the REST API of Twilio Sync. */
@@ -146,7 +147,7 @@ function pageOf<Item>(body: Body, key: string, item: (value: unknown) => Item | 
   return next === undefined ? { ok: true, items } : { ok: true, items, nextPageUrl: next };
 }
 
-const recordOf = (value: unknown): Body | undefined => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Body) : undefined);
+const recordOf = (value: unknown): Body | undefined => (isRecord(value) ? value : undefined);
 
 /** This function reads one page of `twilioSyncServiceListRequest`. It does not throw. A service with no SID is not in the page. */
 export function extractTwilioSyncServices(response: TwilioResponse): TwilioSyncPage<TwilioSyncService> | TwilioFailure {

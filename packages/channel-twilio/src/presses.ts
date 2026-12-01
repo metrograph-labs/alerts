@@ -8,6 +8,7 @@
  */
 
 import type { Instant } from "@mark1russell7/alerts";
+import { isRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 import { callTwilio, type TwilioCredentials, type TwilioFailure, type TwilioFetch, type TwilioRequest, type TwilioResponse } from "@procedures/notify/twilio";
 import { CHECK_IN_PRESS_MAP, CHECK_IN_SYNC_SERVICE } from "./checkin-press.ts";
@@ -80,8 +81,7 @@ export type CheckInSyncResult = { readonly ok: true; readonly service: string } 
 
 type Listing<Item> = { readonly ok: true; readonly items: readonly Item[] } | { readonly ok: false; readonly message: string };
 
-const recordOf = (value: unknown): Readonly<Record<string, unknown>> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Readonly<Record<string, unknown>>) : undefined;
+const recordOf = (value: unknown): Readonly<Record<string, unknown>> | undefined => (isRecord(value) ? value : undefined);
 
 /**
  * This function gives the press of one item of the map, or `undefined`. The data must have the check-in, the copy and an
