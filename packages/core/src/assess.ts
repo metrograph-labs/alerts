@@ -467,16 +467,24 @@ export function policyWithPriors(
  * of the incident comes from a source that is not in `sources`. Such an incident came from another copy only. A report
  * with no known source counts as a report of this copy. A report of `SYSTEM_SOURCE` also counts as a report of this
  * copy, because each copy makes its own system reports. Without `sources`, the test is always false.
+ *
+ * The reports are a list, or a lookup by id (`reportLookup` of the merge). A lookup makes no map of each report of the
+ * state. Thus a read of a few incidents of a large state does a small work (AL-266).
  */
 export function foreignIncidents(
-  reports: readonly { readonly id: string; readonly source: string }[],
+  reports: readonly { readonly id: string; readonly source: string }[] | ((id: ReportId) => { readonly source: string } | undefined),
   sources: ReadonlySet<string> | undefined,
 ): (incident: Pick<Incident, "anchor" | "reports">) => boolean {
   if (sources === undefined) return () => false;
-  const sourceOf = new Map<string, string>(reports.map((report) => [report.id, report.source]));
+  let sourceOf: (id: ReportId) => string | undefined;
+  if (typeof reports === "function") sourceOf = (id) => reports(id)?.source;
+  else {
+    const byId = new Map<string, string>(reports.map((report) => [report.id, report.source]));
+    sourceOf = (id) => byId.get(id);
+  }
   return (incident) =>
     [incident.anchor, ...incident.reports].every((report) => {
-      const source = sourceOf.get(report);
+      const source = sourceOf(report);
       return source !== undefined && source !== SYSTEM_SOURCE && !sources.has(source);
     });
 }

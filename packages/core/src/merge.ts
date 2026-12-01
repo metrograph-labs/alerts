@@ -147,6 +147,23 @@ export function knowsReport(state: MergeState, id: ReportId): boolean {
 }
 
 const reportKey = (report: Report): string => report.id;
+
+/**
+ * This function gives a lookup of the reports of a state by id. A state in the one form gets a search of its sorted list for
+ * each id, with no new index. Another state gets one map of its reports. Thus a read of a few reports of a large state in the
+ * one form does no work for each report of the state (AL-266).
+ */
+export function reportLookup(state: MergeState): (id: ReportId) => Report | undefined {
+  if (normalStates.has(state)) {
+    const reports = state.reports;
+    return (id) => {
+      const index = indexIn(reports, id, reportKey);
+      return index >= 0 ? reports[index] : undefined;
+    };
+  }
+  const byId = new Map(state.reports.map((report) => [report.id, report]));
+  return (id) => byId.get(id);
+}
 const tombstoneKey = (tombstone: Tombstone): string => tombstone.report;
 
 /** True when a tombstone of the parts is new, or has a later `until` than the tombstone of the state. */
