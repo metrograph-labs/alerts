@@ -1,7 +1,8 @@
 import type { Observation, ObservationId } from "@mark1russell7/alerts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { countBody, mapObservation, NDW_AREA, publishedOf, SERIES, SOURCE_ID, type GroupCounts } from "./map.ts";
+import { countBody, mapObservation, NDW_AREA, provinceArea, publishedOf, SERIES, SOURCE_ID, type GroupCounts, type ProvinceCounts } from "./map.ts";
+import { PROVINCE_CODES } from "./province.ts";
 
 const AT = Date.parse("2026-11-25T01:12:00.002Z");
 const GROUPS: GroupCounts = { accident: 3, congestion: 4, obstruction: 1, closure: 2, works: 9, conditions: 0, other: 5 };
@@ -78,5 +79,78 @@ describe("mapObservation", () => {
       }),
     );
     fc.assert(fc.property(fc.string(), (text) => void expect(() => mapObservation(observe(text))).not.toThrow()));
+  });
+});
+
+describe("the readings of the provinces", () => {
+  const none: GroupCounts = { accident: 0, congestion: 0, obstruction: 0, closure: 0, works: 0, conditions: 0, other: 0 };
+  // The groups of GROUPS: 3 + 4 + 1 + 2 + 9 + 0 + 5 records, in two provinces and in no province.
+  const REGIONS: ProvinceCounts = {
+    provinces: { "NL-ZH": { ...none, accident: 2, congestion: 4, works: 9 }, "NL-UT": { ...none, accident: 1, closure: 2 } },
+    unplaced: { ...none, obstruction: 1, other: 5 },
+  };
+
+  it("gives the province lists in the order of PROVINCE_CODES, with 0 for each province with no count", () => {
+    const body = JSON.parse(countBody(AT, "nl", GROUPS, 0, 0, REGIONS)) as { provinces: Record<string, number[]>; unplaced: number[] };
+    expect(Object.keys(body.provinces)).toEqual(PROVINCE_CODES);
+    expect(body.provinces["NL-ZH"]).toEqual([2, 4, 0, 0, 9, 0, 0]);
+    expect(body.provinces["NL-LI"]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(body.unplaced).toEqual([0, 0, 1, 0, 0, 0, 5]);
+  });
+
+  it("gives the readings of the country first, then one reading of each measure for each province, with the code of the province as the series and the area", () => {
+    const mapped = mapObservation(observe(countBody(AT, "nl", GROUPS, 0, 0, REGIONS)));
+    expect(mapped.problems).toEqual([]);
+    expect(mapped.readings?.slice(0, 7).every((reading) => reading.series === SERIES && reading.area === NDW_AREA)).toBe(true);
+    expect(mapped.readings?.length).toBe(7 * 13);
+    const utrecht = mapped.readings?.filter((reading) => reading.series === "NL-UT");
+    expect(utrecht?.map((reading) => [reading.measure, reading.value])).toEqual([
+      ["records", 3],
+      ["accidents", 1],
+      ["congestion", 0],
+      ["obstructions", 0],
+      ["closures", 2],
+      ["works", 0],
+      ["conditions", 0],
+    ]);
+    expect(utrecht?.every((reading) => JSON.stringify(reading.area) === JSON.stringify(provinceArea("NL-UT")))).toBe(true);
+    expect(provinceArea("NL-UT")).toEqual({ type: "code", system: "iso3166", code: "NL-UT" });
+  });
+
+  it("keeps the readings of the country, and gives a problem that is not fatal and no reading of a province, for bad counts of the provinces", () => {
+    const good = JSON.parse(countBody(AT, "nl", GROUPS, 0, 0, REGIONS)) as Record<string, unknown> & { provinces: Record<string, number[]> };
+    const bodies = [
+      { ...good, provinces: [] },
+      { ...good, provinces: { ...good.provinces, "BE-VAN": [0, 0, 0, 0, 0, 0, 0] } },
+      { ...good, provinces: { ...good.provinces, "NL-ZH": [2, 4, 0, 0, 9, 0] } },
+      { ...good, provinces: { ...good.provinces, "NL-ZH": [2, 4, 0, 0, 9, 0, -1] } },
+      { ...good, provinces: Object.fromEntries(Object.entries(good.provinces).filter(([code]) => code !== "NL-GR")) },
+      { ...good, unplaced: [0, 0, 1, 0, 0, 0] },
+      { ...good, unplaced: [0, 0, 1, 0, 0, 0, 4] },
+      { ...good, unplaced: undefined },
+    ];
+    for (const body of bodies) {
+      const text = JSON.stringify(body);
+      const mapped = mapObservation(observe(text));
+      expect(mapped.problems.map((problem) => [problem.path, problem.fatal]), text).toEqual([["provinces", false]]);
+      expect(mapped.readings?.length, text).toBe(7);
+    }
+  });
+
+  it("gives back the counts of each province of each body of countBody", () => {
+    const count = fc.nat(1_000);
+    const groups = fc.record({ accident: count, congestion: count, obstruction: count, closure: count, works: count, conditions: count, other: count });
+    fc.assert(
+      fc.property(fc.dictionary(fc.constantFrom(...PROVINCE_CODES), groups), groups, (provinces, unplaced) => {
+        const country = Object.fromEntries(Object.keys(none).map((group) => [group, Object.values(provinces).reduce((total, counts) => total + counts[group as keyof GroupCounts], unplaced[group as keyof GroupCounts])])) as unknown as GroupCounts;
+        const mapped = mapObservation(observe(countBody(AT, "nl", country, 0, 0, { provinces, unplaced })));
+        expect(mapped.problems).toEqual([]);
+        for (const code of PROVINCE_CODES) {
+          const closures = mapped.readings?.find((reading) => reading.series === code && reading.measure === "closures");
+          expect(closures?.value).toBe(provinces[code]?.closure ?? 0);
+        }
+      }),
+      { numRuns: 50 },
+    );
   });
 });
