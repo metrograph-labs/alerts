@@ -6,6 +6,7 @@
  * - The memory of the host comes from `/proc/meminfo` and `/proc/vmstat`. A host with no `/proc` gives no field of the host.
  * - The memory of the child comes from `process.memoryUsage()` and the heap limit of V8.
  * - The blocks come from the tally of the blocks of the main thread (`blockTally()` of `block-watch.ts`).
+ * - The garbage collection comes from the tally of its pauses (`gcTally()` of `gc-tally.ts`, AL-274).
  *
  * This file only shows the memory. It changes no setting of the runtime.
  */
@@ -14,6 +15,7 @@ import type { Duration, Instant } from "@mark1russell7/alerts";
 import type { Clock } from "@mark1russell7/algebra/clock";
 import { workerLoop, type WorkerLoop } from "@mark1russell7/service";
 import { BLOCK_TALLY_LEAST, type BlockTally, type PhaseScope } from "./block-watch.ts";
+import { GC_KINDS, type GcKind, type GcTally, type GcTotal } from "./gc-tally.ts";
 import { hostFolder, RUNTIME_PROGRAM } from "./host.ts";
 
 /** The name of the memory status file in the folder of the logs of the host. */
@@ -96,7 +98,14 @@ export interface MemoryStatus {
     /** The count of the blocks of the other phases. */
     readonly others: number;
     /** The longest blocks since the good start, the longest first. */
-    readonly longest: readonly { readonly phase: string; readonly ms: Duration; readonly at: string }[];
+    readonly longest: readonly { readonly phase: string; readonly ms: Duration; readonly at: string; readonly gcMs?: Duration }[];
+  };
+  /** The garbage collection since the start of the child (AL-274). A child with no observer has no value. */
+  readonly gc?: {
+    /** The count and the sum in milliseconds of the pauses of each kind. */
+    readonly totals: Readonly<Record<GcKind, GcTotal>>;
+    /** The longest pauses, the longest first. */
+    readonly longest: readonly { readonly kind: GcKind; readonly ms: Duration; readonly at: string }[];
   };
 }
 
@@ -108,6 +117,7 @@ export interface MemoryStatusInput {
   readonly host?: HostMemory;
   readonly child: ChildMemory;
   readonly blocks: Pick<BlockTally, "counts" | "longest">;
+  readonly gc?: Pick<GcTally, "totals" | "longest">;
 }
 
 /** This function gives the text of the file. The text is one line of JSON and a line end. */
@@ -125,10 +135,20 @@ export function memoryStatusText(input: MemoryStatusInput): string {
       least: BLOCK_TALLY_LEAST,
       counts: Object.fromEntries(named.map((each) => [each.phase, each.count])),
       others: counts.slice(MEMORY_STATUS_PHASES).reduce((total, each) => total + each.count, 0),
-      longest: input.blocks.longest().map((block) => ({ phase: block.phase, ms: block.ms, at: iso(block.at) })),
+      longest: input.blocks.longest().map((block) => ({ phase: block.phase, ms: block.ms, at: iso(block.at), ...(block.gcMs === undefined ? {} : { gcMs: Math.round(block.gcMs) }) })),
     },
+    ...(input.gc === undefined ? {} : { gc: gcText(input.gc) }),
   };
   return `${JSON.stringify(status)}\n`;
+}
+
+/** This function gives the garbage collection of the file. Each time in milliseconds is a whole number. */
+function gcText(gc: Pick<GcTally, "totals" | "longest">): NonNullable<MemoryStatus["gc"]> {
+  const totals = gc.totals();
+  return {
+    totals: Object.fromEntries(GC_KINDS.map((kind) => [kind, { count: totals[kind].count, ms: Math.round(totals[kind].ms) }])) as Record<GcKind, GcTotal>,
+    longest: gc.longest().map((pause) => ({ kind: pause.kind, ms: Math.round(pause.ms), at: iso(pause.at) })),
+  };
 }
 
 /** The ports of the reads of one write. */
@@ -141,6 +161,8 @@ export interface MemoryStatusPorts {
   readonly startedAt: Instant;
   readonly readyAt: () => Instant | undefined;
   readonly blocks: Pick<BlockTally, "counts" | "longest">;
+  /** The tally of the garbage collection. A reader with no tally writes no `gc` field. */
+  readonly gc?: Pick<GcTally, "totals" | "longest">;
   /** This function names the reads and the text for the watch of long blocks. The step has the phase `status: memory file`. */
   readonly within?: PhaseScope;
 }
@@ -177,6 +199,7 @@ export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
       ...(host === undefined ? {} : { host }),
       child: { rss: usage.rss, heapUsed: usage.heapUsed, heapTotal: usage.heapTotal, external: usage.external, arrayBuffers: usage.arrayBuffers, heapLimit: ports.heapLimit() },
       blocks: ports.blocks,
+      ...(ports.gc === undefined ? {} : { gc: ports.gc }),
     });
   };
   return () => within("status: memory file", text);
