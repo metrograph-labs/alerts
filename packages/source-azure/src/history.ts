@@ -61,6 +61,7 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const ITEM_MARK = 'class="row incident-history-header"';
+const TITLE_MARK = 'incident-history-title">';
 const REVIEW_PREFIX = /^Post Incident Review \(PIR\)\s*[–-]\s*/u;
 const HEADING = "What happened?";
 const TIME = String.raw`(\d{1,2}):(\d{2})`;
@@ -141,9 +142,20 @@ function dateOf(item: string): ItemDate | undefined {
   return { month: Number(match[1]) - 1, day: Number(match[2]), year: Number(match[3]) };
 }
 
+/**
+ * This function gives the text between the first `open` and the next `close`, or `undefined`. It is linear in the
+ * length of the text. A lazy pattern can be slow on a text with many marks and no close.
+ */
+function textBetween(text: string, open: string, close: string): string | undefined {
+  const start = text.indexOf(open);
+  if (start < 0) return undefined;
+  const end = text.indexOf(close, start + open.length);
+  return end < 0 ? undefined : text.slice(start + open.length, end);
+}
+
 function reviewOf(item: string): ReviewIncident | undefined {
   const date = dateOf(item);
-  const title = plainText(/incident-history-title">([\s\S]*?)<\/div>/u.exec(item)?.[1])?.replace(REVIEW_PREFIX, "");
+  const title = plainText(textBetween(item, TITLE_MARK, "</div>"))?.replace(REVIEW_PREFIX, "");
   const id = /Tracking ID:\s*([^<\s]+)/u.exec(item)?.[1];
   const text = plainText(item.slice(Math.max(0, item.indexOf('class="card-body"'))));
   const at = text?.indexOf(HEADING) ?? -1;
