@@ -33,6 +33,11 @@
  * After the passes, each start reads the history route two times (AL-266): the phases `history` and `history-again`. On
  * 2026-11-30 one read of the history held the event loop of a home copy for 3.2 s. The second read is of the same merge state,
  * as a page that reads again. The field `history` of the line gives the count of incidents and of changes of the first read.
+ *
+ * With the environment variable `HISTORY_LIMIT_MS`, the history phases of each start are a gate too. The script exits with 1
+ * when one block of the event loop in these phases has more work of the thread than the limit. The work of a block is its CPU
+ * time apart from the pauses of the garbage collector. Thus a stall of the runner is no block of the gate. The watch gives
+ * only the blocks over `LONG_MS`, thus a limit under `LONG_MS` is no stricter.
  */
 import { statSync, writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
@@ -49,6 +54,9 @@ const [folder, sizeText = "192", passesText = "4"] = process.argv.slice(2);
 const limitText = process.env["BLOCK_LIMIT_MS"];
 const limit = limitText === undefined || limitText === "" ? undefined : Number(limitText);
 if (limit !== undefined && !(limit > 0)) throw new RangeError("BLOCK_LIMIT_MS must be a number of milliseconds above 0.");
+const historyLimitText = process.env["HISTORY_LIMIT_MS"];
+const historyLimit = historyLimitText === undefined || historyLimitText === "" ? undefined : Number(historyLimitText);
+if (historyLimit !== undefined && !(historyLimit > 0)) throw new RangeError("HISTORY_LIMIT_MS must be a number of milliseconds above 0.");
 if (folder === undefined) throw new Error("Give a scratch folder.");
 const size = Number(sizeText);
 const passes = Number(passesText);
@@ -147,6 +155,8 @@ const LONG_MS = 100;
 // The watch keeps this count of blocks in one span. The record gives the count of the blocks past it.
 const MAX_BLOCKS = 100_000;
 const round = (value: number): number => Math.round(value * 10) / 10;
+// The phases of the reads of the history route (AL-266).
+const HISTORY_PHASES: readonly string[] = ["history", "history-again"];
 
 /** One block of the event loop (the gap between two ticks of the timer, from the tick before), or one pause of the collector. */
 interface Block {
@@ -206,6 +216,10 @@ const seeded = await seedHome(dir, { log: size * 1_000_000, seed: "al105", level
 // The parts of the snapshot writes in the start that folds the whole log, for the gate: the most CPU time of the thread in one
 // part, and the wall time and the wait of the longest part.
 let work: { readonly workMs: number; readonly cpuMs: number; readonly gcMs: number; readonly wallMs: number; readonly waitMs: number } | undefined;
+// The block of the history phases with the most work of the thread, in all starts, for the gate of the history route.
+let historyWork: { readonly start: string; readonly phase: string; readonly workMs: number; readonly ms: number } | undefined;
+// The history phases of each start, for the gate. A start with no read of the history is no pass.
+let historyReads = 0;
 for (const kind of KINDS) {
   const phases: Phase[] = [];
   const watch = watchEventLoop({ limitMs: LONG_MS, maxBlocks: MAX_BLOCKS });
@@ -297,6 +311,14 @@ for (const kind of KINDS) {
     ...(history === undefined ? {} : { history }),
   };
   console.log(JSON.stringify(record));
+  // A block with no CPU time from the watch counts its wall time. Thus a gap of the record does not pass.
+  for (const each of phases.filter((one) => HISTORY_PHASES.includes(one.name))) {
+    historyReads += 1;
+    for (const block of found.filter((one) => phaseOf(one, phases) === each)) {
+      const workMs = (block.cpuMs ?? block.ms) - (block.gcMs ?? 0);
+      if (historyWork === undefined || workMs > historyWork.workMs) historyWork = { start: kind, phase: each.name, workMs, ms: block.ms };
+    }
+  }
   if (kind === "full" && writes.length > 0) {
     const slowest = writes.reduce((one, other) => (other.longestMs > one.longestMs ? other : one));
     work = {
@@ -325,5 +347,18 @@ if (limit !== undefined && first === "tail") {
     // A pause of the garbage collector is not the work of the write either (AL-174). The record keeps the most CPU time and the most pause time of one part.
     if (work.gcMs > 0) console.error(`The most CPU time of one part was ${String(round(work.cpuMs))} ms, and the most pause time of the garbage collector in one part was ${String(round(work.gcMs))} ms.`);
     if (work.wallMs > limit) console.error(`The longest part took ${String(round(work.wallMs))} ms, with ${String(round(work.waitMs))} ms of wait for the disk or the runner.`);
+  }
+}
+
+if (historyLimit !== undefined) {
+  if (historyReads < KINDS.length * HISTORY_PHASES.length) {
+    console.error(`gate: no read. The starts have ${String(historyReads)} history phases, not ${String(KINDS.length * HISTORY_PHASES.length)}.`);
+    process.exitCode = 1;
+  } else if (historyWork !== undefined && historyWork.workMs > historyLimit) {
+    console.error(`gate: block. One block of the phase ${historyWork.phase} of the start ${historyWork.start} has ${String(round(historyWork.workMs))} ms of work of the thread, above the limit of ${String(historyLimit)} ms.`);
+    process.exitCode = 1;
+  } else {
+    const most = historyWork === undefined ? `no block over ${String(LONG_MS)} ms` : `at most ${String(round(historyWork.workMs))} ms of work in one block`;
+    console.error(`gate: pass. The reads of the history have ${most}, and the limit is ${String(historyLimit)} ms.`);
   }
 }

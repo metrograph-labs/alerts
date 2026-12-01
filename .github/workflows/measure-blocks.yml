@@ -15,7 +15,10 @@
 # A study of the start on a small cloud machine is outside this workflow. The input leave adds two starts of a copy that
 # leaves sources (AL-160): one folds the whole log for its new snapshot key, and one reads the snapshot of that key.
 # After the passes, each start reads the history route two times (AL-266). The record gives the blocks of the phases
-# history and history-again. The gate does not read them yet: five runs give the limit first.
+# history and history-again, and HISTORY_LIMIT_MS is their gate. One block of these phases has at most that work of the
+# thread. On 2026-11-30 one read held the event loop of a home copy for 3.2 s, with 2.9 s of CPU time. The runs 46747907191
+# (192 MB) and 46757304003 (768 MB) of the code before the bound of each step had no block over 100 ms in 20 reads of each.
+# The watch gives only the blocks over 100 ms (LONG_MS of the script), thus the limit is 100 ms.
 # This file is a gate with paths (CI.md): the job changes gives the match, and the job Measure blocks OK gives the result.
 name: Measure blocks
 
@@ -104,6 +107,8 @@ jobs:
           # The longest part of a snapshot write between two pauses, in ms. The script exits with 1 above it, and with 1
           # when the start that folds the whole log has no snapshot write. A run with no record is no read, not a pass.
           BLOCK_LIMIT_MS: "33"
+          # The most work of the thread in one block of the reads of the history route, in ms (AL-266).
+          HISTORY_LIMIT_MS: "100"
         run: |
           mkdir -p "$GITHUB_WORKSPACE/blocks" "$RUNNER_TEMP/seed"
           node scripts/start-blocks.ts "$RUNNER_TEMP/seed" "$SIZE" "$PASSES" | tee "$GITHUB_WORKSPACE/blocks/records.jsonl"
