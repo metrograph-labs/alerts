@@ -114,8 +114,8 @@ export interface OptInChange {
 const E164 = /^\+[1-9]\d{7,14}$/u;
 
 /**
- * This function tells if a value has the form of an email address: a local part, one `@` and a domain with an inner dot,
- * with no white space. The channel of the address examines the full form. This check finds only a value of the wrong kind.
+ * This function tells if a value has the form of an email address. The form is a local part, one `@` and a domain with
+ * an inner dot, with no white space. The channel of the address examines the full form. This check finds only a value of the wrong kind.
  * It reads the text one time, because a regular expression with two repeats that can hold a dot is slow on a long value.
  */
 function isEmailForm(value: string): boolean {
