@@ -78,3 +78,13 @@ describe("the regions and the kind of a review (AL-271)", () => {
     expect(stops("Network Connectivity – Made-up fault affecting Azure Government")).toBe(false);
   });
 });
+
+describe("the time of a read of a hostile page (AL-271)", () => {
+  // A probe of the class of slow patterns: many marks with no close. A lazy pattern took a time of the square of the length.
+  it("reads a page of many title marks with no close in linear time", () => {
+    const page = 'class="row incident-history-header"' + 'incident-history-title">'.repeat(50_000);
+    const start = performance.now();
+    expect(readReviewPage(page)).toEqual({ listed: 1, skipped: 1, incidents: [] });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

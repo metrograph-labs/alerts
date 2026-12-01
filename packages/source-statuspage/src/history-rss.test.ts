@@ -61,3 +61,14 @@ describe("feedSpanOf (AL-271)", () => {
     expect(feedSpanOf("<p>Made up.</p>", known)).toBeUndefined();
   });
 });
+
+describe("the time of a read of a hostile feed (AL-271)", () => {
+  // A probe of the class of slow patterns: long runs of spaces where two runs of a pattern can match the same spaces.
+  it("reads a description of long runs of spaces in linear time", () => {
+    const spaces = " ".repeat(50_000);
+    const hostile = `<small>Mar <var data-var='date'>1</var>${spaces}x ${spaces}<small>Mar <var data-var='date'>1</var>,${spaces}<var data-var='time'>10:00</var> UTC</small>${spaces}x Start Time${spaces}x`;
+    const start = performance.now();
+    expect(feedSpanOf(hostile, Date.parse("2026-03-05T00:00Z"))).toBeUndefined();
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

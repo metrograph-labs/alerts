@@ -45,12 +45,13 @@ export interface FeedHistory {
 }
 
 const MINUTE_MS = 60_000;
+// In each pattern, an optional part takes its own spaces after it. Thus no two runs of spaces can match the same spaces, and a read stays linear.
 const QUOTE = `['"]`;
 const STAMP_PATTERN = new RegExp(
-  String.raw`<small>\s*([A-Z][a-z]{2})\s*<var data-var=${QUOTE}date${QUOTE}>\s*(\d{1,2})\s*</var>\s*,?\s*<var data-var=${QUOTE}time${QUOTE}>\s*(\d{1,2}):(\d{2})\s*</var>\s*([A-Z]{2,5})\s*</small>\s*(?:<br\s*/?>)?\s*<strong>([^<]+)</strong>`,
+  String.raw`<small>\s*([A-Z][a-z]{2})\s*<var data-var=${QUOTE}date${QUOTE}>\s*(\d{1,2})\s*</var>\s*(?:,\s*)?<var data-var=${QUOTE}time${QUOTE}>\s*(\d{1,2}):(\d{2})\s*</var>\s*([A-Z]{2,5})\s*</small>\s*(?:<br\s*/?>\s*)?<strong>([^<]+)</strong>`,
   "gu",
 );
-const WRITTEN = String.raw`\s*(?:</b>)?\s*:\s*([A-Z][a-z]+) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2}) ([A-Z]{2,5})`;
+const WRITTEN = String.raw`\s*(?:</b>\s*)?:\s*([A-Z][a-z]+) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2}) ([A-Z]{2,5})`;
 const START_PATTERN = new RegExp(`Start Time${WRITTEN}`, "u");
 const END_PATTERN = new RegExp(`End Time${WRITTEN}`, "u");
 
