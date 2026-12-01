@@ -889,6 +889,9 @@ The email channel (`@mark1russell7/alerts-channel-email`, AL-email-channel) send
 - The words of `email-consent/1`: "Yes, send me alert emails from the alerts program at this address. The emails tell of severe weather, power outages, other hazards near the places that I watch, check-ins, and tests of the alert path. I can take back this yes at any time."
 - An email has no sound, no repeats and no acknowledgement. Thus the channel has no silent mode. `status` gives `accepted`, and `cancel` does nothing.
 - A refusal of the keys gives `auth`. A 4xx reply gives `rate-limited`, and a 5xx reply or an email that the builder refuses gives `refused`.
+- The runtime takes the SMTP keys from `secrets.env`: `EMAIL_SMTP_HOST`, `EMAIL_SMTP_USER` (the address of the sender), `EMAIL_SMTP_PASSWORD` and the optional `EMAIL_SMTP_PORT`.
+- The default port is 465, with TLS from the start. Another port uses STARTTLS. Some keys and not all, or a bad value, stop the start.
+- Without the keys, the instance has no sender on the channel. A step on the channel then stops the start.
 
 The sounder channel (`@mark1russell7/alerts-channel-sounder`, AL-41) makes a sound on a device in the home of the person:
 
