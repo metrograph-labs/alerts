@@ -38,6 +38,7 @@ export {
   type HistoryIncident,
   type HistoryRead,
 } from "./history.ts";
+export { feedSpanOf, HISTORY_RSS_PATH, readHistoryFeed, type FeedHistory, type FeedIncident } from "./history-rss.ts";
 export {
   COMPONENT_FIELDS,
   componentsOf,

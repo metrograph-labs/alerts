@@ -19,6 +19,10 @@
  * - A history is also the event file of the AWS Health Dashboard (`readHealthHistory` of `@mark1russell7/alerts-source-aws`).
  *   Only a span of an event that can stop a running virtual machine counts (`hostSpans`). An event of a global service
  *   counts for the provider. The file has no documented limit, thus the window starts at its oldest event at the earliest.
+ * - A history is also an RSS feed of the incident history of a page (`readHistoryFeed` of
+ *   `@mark1russell7/alerts-source-statuspage`). The feed of Oracle Cloud Infrastructure names the service and the region
+ *   of each incident in its title. Only an incident of a service that can stop a running virtual machine counts
+ *   (`ORACLE_HOST_WORDS`). The window starts at the oldest incident of the feed at the earliest.
  * - The window ends at the read. It starts `DEFAULT_WINDOW_DAYS` days before, or at the oldest last change of a full list.
  *   A full list does not show an incident with an older last change, and each incident after that time changed after it.
  *   An open incident with no change after that time can be missing. This case is rare. A window of less than `MIN_WINDOW_DAYS` days gives no value.
@@ -55,7 +59,9 @@ import {
   readComponentGroups,
   readComponentNames,
   readHistory,
+  readHistoryFeed,
   readHistoryFile,
+  type FeedIncident,
   type HistoryIncident,
   type HistoryRead,
 } from "@mark1russell7/alerts-source-statuspage";
@@ -102,8 +108,9 @@ export interface HistorySource {
    * dashboard of Google (`google`) lists each incident of each region, thus each region of the offers gets a measure.
    * The history of Azure (`azure`) lists each widespread incident, thus each region of the offers gets a measure too.
    * The event file of AWS (`aws`) lists each event of each region, thus each region of the offers gets a measure.
+   * The feed of Oracle (`oracle`) lists the incidents of each region, thus each region of the offers gets a measure.
    */
-  readonly kind: "statuspage" | "google" | "azure" | "aws";
+  readonly kind: "statuspage" | "google" | "azure" | "aws" | "oracle";
   /** This function gives the kind of one component of the page from its name. */
   readonly placeOf: (component: string) => ComponentPlace;
   /**
@@ -160,6 +167,40 @@ export function groupPlace(hostGroups: readonly string[]): (component: string) =
   };
 }
 
+/** The host of the status page of Oracle Cloud Infrastructure. */
+export const ORACLE_HISTORY_HOST = "ocistatus.oraclecloud.com";
+
+/** The path of the RSS feed of the incident history of Oracle Cloud Infrastructure. */
+export const ORACLE_FEED_PATH = "/api/v2/incident-summary.rss";
+
+/**
+ * The words of the service of an incident of Oracle that can stop a running virtual machine: its network, its compute,
+ * or many services. The list is data, and the tests hold its result on each kind of title.
+ */
+export const ORACLE_HOST_WORDS: readonly string[] = ["network", "compute", "multiple services"];
+
+/** The region of a title of Oracle that names many regions. An incident with this region counts for the provider. */
+export const ORACLE_MANY_REGIONS = "Multiple Regions";
+
+/**
+ * This function gives the slug of the region of a title of the feed of Oracle: `<service> | <region> | <reference>`.
+ * The region is a name with the city in parentheses, as `Zz East (Alpha Town)`, and the slug is the city in lower case
+ * with no spaces. The id of most regions of Oracle has this slug, as `us-ashburn-1`. It gives `undefined` for many regions
+ * or for a region with no city.
+ */
+export function oraclePlace(title: string): string | undefined {
+  const region = title.split("|")[1]?.trim();
+  if (region === undefined || region === ORACLE_MANY_REGIONS) return undefined;
+  const city = /\(([^()]+)\)/u.exec(region)?.[1];
+  return city === undefined ? undefined : city.toLowerCase().replace(/\s+/gu, "");
+}
+
+/** This function tells if an incident of Oracle can stop a running virtual machine: its service has a word of `ORACLE_HOST_WORDS`. */
+export function oracleStopsHost(title: string): boolean {
+  const service = title.split("|")[0]?.toLowerCase() ?? "";
+  return ORACLE_HOST_WORDS.some((word) => service.includes(word));
+}
+
 /** This function gives the kind of a component that is the slug of a region: that region. */
 export function slugPlace(slug: string): ComponentPlace {
   return { kind: "region", region: slug };
@@ -177,7 +218,8 @@ export const DIGITALOCEAN_HOST_GROUPS: readonly string[] = ["Droplets", "Network
  * dashboard of Google Cloud gives the history of the provider `gcp`. Its location ids are the region ids of the plan list.
  * The DigitalOcean page is a page of Statuspage with groups. Each region is in the group of each product, and its code in
  * lower case is the slug of the region (AL-271). The history of Azure gives the slug of each region of a review. The
- * event file of AWS gives the code of the region of each event, as the region ids of the offers of AWS.
+ * event file of AWS gives the code of the region of each event, as the region ids of the offers of AWS. The feed of
+ * Oracle gives the city of the region of each incident (`oraclePlace`).
  */
 export const HISTORY_SOURCES: readonly HistorySource[] = [
   { provider: "linode", host: "status.linode.com", kind: "statuspage", placeOf: codePlace },
@@ -185,13 +227,18 @@ export const HISTORY_SOURCES: readonly HistorySource[] = [
   { provider: "digitalocean", host: "status.digitalocean.com", kind: "statuspage", placeOf: groupPlace(DIGITALOCEAN_HOST_GROUPS), groups: true },
   { provider: "azure", host: AZURE_HISTORY_HOST, kind: "azure", placeOf: slugPlace },
   { provider: "aws", host: AWS_HISTORY_HOST, kind: "aws", placeOf: slugPlace },
+  { provider: "oracle", host: ORACLE_HISTORY_HOST, kind: "oracle", placeOf: slugPlace },
 ];
 
 /** The providers of the offers with no usable history. They keep the assumed inputs. */
 export const HISTORY_GAPS: readonly HistoryGap[] = [
   {
     provider: "vultr",
-    reason: "The status page status.vultr.com gave a bot challenge (HTTP 403) to an automated read on 2026-11-24, and it documents no incident feed.",
+    reason: "The file status.vultr.com/status.json gives only the open alerts on 2026-12-01, and its feeds gave a bot challenge (HTTP 403). It has no history (AL-280).",
+  },
+  {
+    provider: "hetzner",
+    reason: "The status page status.hetzner.com gave only its latest 15 incidents (17 days) and a feed of 18 items on 2026-12-01. It documents no archive (AL-280).",
   },
 ];
 
@@ -517,10 +564,11 @@ const DOWN_RULE: Readonly<Record<HistorySource["kind"], string>> = {
   google: "impact SERVICE_OUTAGE or severity high, of a product of a virtual machine",
   azure: "a post incident review of the network, the power or many services of a region",
   aws: "an event of the network or of many services of a region, or a degradation of EC2, EBS or VPC",
+  oracle: "an incident of the network, the compute or many services",
 };
 
 /** The path of the list of incidents of each kind of page. */
-const FEED_PATHS: Readonly<Record<HistorySource["kind"], string>> = { statuspage: HISTORY_PATH, google: INCIDENTS_PATH, azure: AZURE_HISTORY_PATH, aws: AWS_HISTORY_PATH };
+const FEED_PATHS: Readonly<Record<HistorySource["kind"], string>> = { statuspage: HISTORY_PATH, google: INCIDENTS_PATH, azure: AZURE_HISTORY_PATH, aws: AWS_HISTORY_PATH, oracle: ORACLE_FEED_PATH };
 
 /** This function gives the feed of a page: its host and the path of its list of incidents. */
 export function feedOf(source: HistorySource): string {
@@ -696,6 +744,23 @@ export function awsHistory(events: readonly HealthEvent[], skipped = 0): PageHis
   return { read: { listed: events.length + skipped, incidents: kept, skipped }, components, since };
 }
 
+/**
+ * This function gives the feed of Oracle as the history of a page. Only an incident of `oracleStopsHost` stays, with
+ * the impact `major`. Its component is the slug of its region (`oraclePlace`), and an incident of many regions has no
+ * component. The window starts at the oldest incident of the feed at the earliest.
+ */
+export function oracleHistory(incidents: readonly FeedIncident[], skipped = 0): PageHistory {
+  const kept: HistoryIncident[] = incidents
+    .filter((incident) => oracleStopsHost(incident.title))
+    .map((incident) => {
+      const region = oraclePlace(incident.title);
+      return { id: incident.id, impact: "major", start: incident.start, end: incident.end, updated: incident.updated, scheduled: false, components: region === undefined ? [] : [region] };
+    });
+  const since = incidents.length === 0 ? undefined : Math.min(...incidents.map((incident) => incident.start));
+  const components = [...new Set(kept.flatMap((incident) => incident.components))].sort();
+  return { read: { listed: incidents.length + skipped, incidents: kept, skipped }, components, since };
+}
+
 /** The most pages of the history of Azure in one read. A page holds approximately 10 reviews, and a year had fewer than 20. */
 export const AZURE_PAGE_LIMIT = 12;
 
@@ -726,7 +791,7 @@ async function readAzureHistory(source: HistorySource, pace: Pace, transport: Tr
  * list of incidents, then the list of components. It sends two documented requests, with no query and no personal data.
  * The page stops crawlers under `/api/` in its `robots.txt` file. This read is not a crawl: it asks for two documented
  * files one time in a run. A dashboard of Google gives its one incident file, as the source adapter reads it. The
- * history of Azure gives its pages up to the start of the window: `days` days before the read. The event file of AWS is one file.
+ * history of Azure gives its pages up to the start of the window: `days` days before the read. The event file of AWS and the feed of Oracle are one file each.
  *
  * It does not throw for a failure of the page: it gives the problem. It throws only when the signal aborts.
  */
@@ -738,6 +803,13 @@ export async function readPageHistory(source: HistorySource, pace: Pace, transpo
     const history = readHealthHistory(file.body);
     if (history === undefined) return { ok: false, problem: "The event file is not a history of the AWS Health Dashboard." };
     return { ok: true, history: awsHistory(history.events, history.skipped) };
+  }
+  if (source.kind === "oracle") {
+    const feed = await getJson(source.host, ORACLE_FEED_PATH, "the incident feed", pace, transport, signal, "application/rss+xml, application/xml;q=0.9, */*;q=0.5");
+    if ("problem" in feed) return { ok: false, problem: feed.problem };
+    const history = readHistoryFeed(feed.body);
+    if (history === undefined) return { ok: false, problem: "The incident feed is not an RSS feed." };
+    return { ok: true, history: oracleHistory(history.incidents, history.skipped) };
   }
   if (source.kind === "google") {
     const file = await getJson(source.host, INCIDENTS_PATH, "the incident file", pace, transport, signal);
