@@ -1,6 +1,6 @@
 import { constants } from "node:perf_hooks";
 import { describe, expect, it } from "vitest";
-import { GC_KINDS, GC_RECENT_AGE, GC_RECENT_COUNT, GC_TALLY_LONGEST, gcKindOf, gcTally, watchGc, type GcPause } from "./gc-tally.ts";
+import { GC_KINDS, GC_RECENT_COUNT, GC_TALLY_LONGEST, gcKindOf, gcTally, watchGc, type GcPause } from "./gc-tally.ts";
 
 const AT = Date.UTC(2026, 11, 1, 12);
 
@@ -31,13 +31,14 @@ describe("the tally of the garbage collection (AL-274)", () => {
     expect(tally.within(AT + 20_000, AT + 30_000)).toBe(0);
   });
 
-  it("keeps the recent pauses within their age and count, thus its memory does not grow", () => {
+  it("keeps only the newest recent pauses, thus its memory does not grow", () => {
     const tally = gcTally();
     tally.add({ kind: "major", ms: 100, at: AT });
-    tally.add({ kind: "minor", ms: 1, at: AT + GC_RECENT_AGE + 1 });
-    // The first pause is too old for the recent pauses, but the totals and the longest pauses keep it.
+    for (let index = 1; index <= GC_RECENT_COUNT; index += 1) tally.add({ kind: "minor", ms: 1, at: AT + 1_000 + index });
+    // The first pause left the ring, but the totals and the longest pauses keep it.
     expect(tally.within(AT, AT + 1_000)).toBe(0);
     expect(tally.totals().major.count).toBe(1);
+    expect(tally.longest()[0]!.ms).toBe(100);
     const many = gcTally();
     const pauses: GcPause[] = Array.from({ length: GC_RECENT_COUNT + 10 }, (_, index) => ({ kind: "minor", ms: 1, at: AT + index }));
     for (const pause of pauses) many.add(pause);

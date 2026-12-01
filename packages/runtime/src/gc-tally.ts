@@ -6,6 +6,8 @@
  * - The pauses come from the `gc` entries of `node:perf_hooks`.
  * - The tally keeps one count and one sum for each kind, the longest pauses and the recent pauses. Its memory does not grow
  *   with the count of the pauses.
+ * - The recent pauses are in a ring of typed arrays with a fixed size. The start gate measures the live memory of a start,
+ *   and the ring adds approximately 16 KB to it.
  *
  * This module only shows the garbage collection. It changes no setting of V8.
  */
@@ -34,11 +36,11 @@ export interface GcTotal {
 /** The count of the longest pauses that the tally keeps. */
 export const GC_TALLY_LONGEST = 3;
 
-/** The largest count of the recent pauses that the tally keeps. */
-export const GC_RECENT_COUNT = 2_048;
-
-/** The largest age of a recent pause, after the newest pause. */
-export const GC_RECENT_AGE: Duration = 120_000;
+/**
+ * The count of the recent pauses that the tally keeps. A new pause replaces the oldest pause. The count holds the minor pauses
+ * of a long block of approximately 10 seconds.
+ */
+export const GC_RECENT_COUNT = 1_024;
 
 /**
  * The time from the end of a block to its entry in the tally of the blocks. The observer of `node:perf_hooks` gives the
@@ -62,7 +64,10 @@ export interface GcTally {
 export function gcTally(): GcTally {
   const totals = Object.fromEntries(GC_KINDS.map((kind) => [kind, { count: 0, ms: 0 }])) as Record<GcKind, { count: number; ms: number }>;
   let longest: GcPause[] = [];
-  let recent: GcPause[] = [];
+  // The ring of the recent pauses: the start and the length of each pause, and the place of the next pause.
+  const starts = new Float64Array(GC_RECENT_COUNT);
+  const lengths = new Float64Array(GC_RECENT_COUNT);
+  let next = 0;
   return {
     add: (pause) => {
       totals[pause.kind].count += 1;
@@ -70,13 +75,17 @@ export function gcTally(): GcTally {
       if (longest.length < GC_TALLY_LONGEST || pause.ms > longest[longest.length - 1]!.ms) {
         longest = [...longest, pause].sort((a, b) => b.ms - a.ms || a.at - b.at).slice(0, GC_TALLY_LONGEST);
       }
-      recent.push(pause);
-      const oldest = pause.at - GC_RECENT_AGE;
-      if (recent.length > GC_RECENT_COUNT || recent[0]!.at < oldest) recent = recent.filter((each) => each.at >= oldest).slice(-GC_RECENT_COUNT);
+      starts[next % GC_RECENT_COUNT] = pause.at;
+      lengths[next % GC_RECENT_COUNT] = pause.ms;
+      next += 1;
     },
     totals: () => Object.fromEntries(GC_KINDS.map((kind) => [kind, { ...totals[kind] }])) as Record<GcKind, GcTotal>,
     longest: () => longest,
-    within: (from, to) => recent.reduce((sum, pause) => sum + Math.max(0, Math.min(to, pause.at + pause.ms) - Math.max(from, pause.at)), 0),
+    within: (from, to) => {
+      let sum = 0;
+      for (let index = 0; index < Math.min(next, GC_RECENT_COUNT); index += 1) sum += Math.max(0, Math.min(to, starts[index]! + lengths[index]!) - Math.max(from, starts[index]!));
+      return sum;
+    },
   };
 }
 
