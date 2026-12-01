@@ -48,6 +48,7 @@ CHECK_IN_LEAST: build/index.d.ts#CHECK_IN_LEAST
 CHECK_IN_LINK_TITLE: build/index.d.ts#CHECK_IN_LINK_TITLE
 CHECK_IN_MACHINE: build/index.d.ts#CHECK_IN_MACHINE
 CHECK_IN_MOST: build/index.d.ts#CHECK_IN_MOST
+CHECK_IN_PRESS_TEXT: build/index.d.ts#CHECK_IN_PRESS_TEXT
 CHECK_IN_SYSTEM: build/index.d.ts#CHECK_IN_SYSTEM
 CHECK_IN_WORDS: build/index.d.ts#CHECK_IN_WORDS
 CLOCK_KIND: build/index.d.ts#CLOCK_KIND
@@ -381,6 +382,7 @@ MergeParts: build/index.d.ts#MergeParts
 MergeState: build/index.d.ts#MergeState
 Message: build/index.d.ts#Message
 MessageKeyInput: build/index.d.ts#MessageKeyInput
+MessagePress: build/index.d.ts#MessagePress
 MissRecord: build/index.d.ts#MissRecord
 ModelNumber: build/index.d.ts#ModelNumber
 ModelPattern: build/index.d.ts#ModelPattern
@@ -1443,6 +1445,9 @@ export declare const CHECK_IN_MACHINE: Machine;
 
 ### build/index.d.ts#CHECK_IN_MOST
 export declare const CHECK_IN_MOST: Duration;
+
+### build/index.d.ts#CHECK_IN_PRESS_TEXT
+export declare const CHECK_IN_PRESS_TEXT = "Press 1 to check in.";
 
 ### build/index.d.ts#CHECK_IN_SYSTEM
 export declare const CHECK_IN_SYSTEM = "alerts.checkin";
@@ -3696,6 +3701,7 @@ export interface Message {
   readonly body: string;
   readonly url?: string;
   readonly urlTitle?: string;
+  readonly press?: MessagePress;
   readonly incident: ReportId;
   readonly expires?: Instant;
   readonly quiet: boolean;
@@ -3710,6 +3716,15 @@ export interface MessageKeyInput {
   readonly person: PersonId;
   readonly step: number;
   readonly episode?: number | undefined;
+}
+
+### build/index.d.ts#MessagePress
+export interface MessagePress {
+  readonly text: string;
+  readonly about: {
+    readonly system: string;
+    readonly id: string;
+  };
 }
 
 ### build/index.d.ts#MissRecord

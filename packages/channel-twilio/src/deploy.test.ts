@@ -6,6 +6,7 @@ import { deployOutage, OUTAGE_ENVIRONMENT, OUTAGE_SERVICE, outageDeployPlan, out
 import { CHANNEL_ID } from "./descriptor.ts";
 import { OUTAGE_PATHS, type OutageList } from "./outage.ts";
 import { OUTAGE_LIST_ASSET } from "./twilio-runtime.ts";
+import { checkInPressVariables } from "./checkin-press.ts";
 
 // Fake credentials, a fake token and fake numbers: the country code +999 has no country.
 const CREDENTIALS = { accountSid: `AC${"0".repeat(32)}`, secret: "fake-secret" };
@@ -25,16 +26,17 @@ const BUNDLES: FunctionBundle[] = [
   { path: OUTAGE_PATHS.entry, visibility: "public", code: "exports.handler = () => 'entry';" },
   { path: OUTAGE_PATHS.press, visibility: "protected", code: "exports.handler = () => 'press';" },
   { path: OUTAGE_PATHS.ended, visibility: "protected", code: "exports.handler = () => 'ended';" },
+  { path: OUTAGE_PATHS.checkin, visibility: "protected", code: "exports.handler = () => 'checkin';" },
 ];
 const BUILD = { runtime: "node24", dependencies: { "@twilio/runtime-handler": "2.1.2" } };
 const INPUT: OutageDeployInput = { list: LIST, bundles: BUNDLES, build: BUILD, token: TOKEN, from: FROM };
 
 describe("outageDeployPlan", () => {
-  it("gives the three Functions, the list as a private asset, the build and the variables of one service", () => {
+  it("gives the four Functions, the list as a private asset, the build and the variables of one service", () => {
     const plan = outageDeployPlan(INPUT);
     expect(plan.service).toEqual(OUTAGE_SERVICE);
     expect(plan.environment).toEqual(OUTAGE_ENVIRONMENT);
-    const sorted = [BUNDLES[2], BUNDLES[0], BUNDLES[1]] as FunctionBundle[];
+    const sorted = [BUNDLES[3], BUNDLES[2], BUNDLES[0], BUNDLES[1]] as FunctionBundle[];
     expect(plan.functions).toEqual(sorted.map((bundle) => ({ path: bundle.path, visibility: bundle.visibility, content: bundle.code, contentType: "application/javascript" })));
     expect(plan.assets).toEqual([{ path: OUTAGE_LIST_ASSET, visibility: "private", content: JSON.stringify(LIST), contentType: "application/json" }]);
     expect(plan.build).toEqual(BUILD);
@@ -72,6 +74,15 @@ describe("outageDeployPlan", () => {
     const texts = outageDeployPlan({ ...INPUT, textFrom: "+99900000004" });
     expect(texts.variables).toEqual({ OUTAGE_TOKEN: TOKEN, OUTAGE_FROM: FROM, OUTAGE_TEXT_FROM: "+99900000004" });
     expect(texts.version).toBe(plan.version);
+  });
+
+  it("sets the two variables of the intake of the copy for the press of the check-ins, and keeps the version (AL-273)", () => {
+    const plan = outageDeployPlan(INPUT);
+    const intake = { copy: "slot-b", url: "https://intake.example.net/tell/alerts/checkin", token: "c".repeat(40) };
+    const pressed = outageDeployPlan({ ...INPUT, checkIn: intake });
+    expect(pressed.variables).toEqual({ OUTAGE_TOKEN: TOKEN, OUTAGE_FROM: FROM, CHECKIN_URL_SLOT_B: intake.url, CHECKIN_TOKEN_SLOT_B: intake.token });
+    expect(checkInPressVariables(intake.copy)).toEqual({ url: "CHECKIN_URL_SLOT_B", token: "CHECKIN_TOKEN_SLOT_B" });
+    expect(pressed.version).toBe(plan.version);
   });
 
   it("throws unless the bundles have each path of the outage call one time", () => {

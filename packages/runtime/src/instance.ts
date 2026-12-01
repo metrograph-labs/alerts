@@ -70,6 +70,8 @@ import {
   type SourceDescriptor,
   type SourceProcedures,
   type SpendConfig,
+  CHECK_IN_SYSTEM,
+  type MessagePress,
 } from "@mark1russell7/alerts";
 import { placeContaining, withRegionAliases } from "./containing.ts";
 import {
@@ -89,6 +91,8 @@ import {
   twilioTextDescriptor,
   twilioTextServices,
   type BundleStore,
+  checkInPressUrl,
+  type CheckInPressIntake,
   type TextOptIn,
   type TwilioCredentials,
   type TwilioFetch,
@@ -147,6 +151,8 @@ import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
 import type { CheckInOptions } from "./checkins.ts";
 import { checkInLink } from "./checkin-page.ts";
+import { CHECK_IN_PATH } from "./checkin-intake.ts";
+import { TELL_BASE_PATH } from "./tell-intake.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
@@ -1492,7 +1498,17 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(options.pushoverQuota === undefined ? {} : { quota: options.pushoverQuota }),
     ...(options.pushoverReserveNotices === undefined ? {} : { reserveNotices: options.pushoverReserveNotices }),
   });
-  const twilio = twilioChannel(options, config.spend, options.config.optIn);
+  // The press of the key 1 in a reminder call (AL-273): the press Function of the last good deploy of the outage call, with the
+  // check-in and this copy. With no check-in links, or before that deploy, a reminder call asks for no key.
+  let outage: OutageDeployWorker | undefined;
+  const press =
+    checkInPressIntakeOf(options) === undefined
+      ? undefined
+      : (about: MessagePress["about"]): string | undefined => {
+          const base = outage?.base();
+          return base === undefined || about.system !== CHECK_IN_SYSTEM ? undefined : checkInPressUrl(base, about.id, copy.id);
+        };
+  const twilio = twilioChannel(options, config.spend, options.config.optIn, press);
   const webhook = webhookChannel(options, () => wall.now());
   const sounding = sounderOptions(copy, options.sounderRunner ?? commandRunner, () => wall.now());
   const sounder = sounding === undefined ? undefined : createSounderChannel(sounding);
@@ -1824,7 +1840,7 @@ export function openInstance(options: InstanceOptions): Instance {
     options.exchange === undefined
       ? undefined
       : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), fetched: () => lastRound(runtime.state().fetched), ...periodOf(runtime.config.sources), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
-  const outage = outageWorker(options, loop.times.passLimit, within);
+  outage = outageWorker(options, loop.times.passLimit, within);
   return {
     runtime,
     loop,
@@ -1878,7 +1894,8 @@ function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseSc
   const fetch = options.twilio;
   if (fetch === undefined) throw new Error("The configuration has an outage call, and the instance has no fetch for the requests of Twilio.");
   const log = options.onOutageLog;
-  const deploy = outageDeploy(setup.value, {
+  const intake = checkInPressIntakeOf(options);
+  const deploy = outageDeploy(intake === undefined ? setup.value : { ...setup.value, checkIn: intake }, {
     fetch,
     clock: options.clock,
     ...(log === undefined ? {} : { log }),
@@ -1893,6 +1910,17 @@ function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseSc
     ...(log === undefined ? {} : { log }),
     ...(options.onOutageError === undefined ? {} : { onError: options.onOutageError }),
   });
+}
+
+/**
+ * This function gives the intake of this copy for the press Function of the check-in reminders (AL-273). The intake is the
+ * procedure `alerts.checkin` on the phone origin, with the token of the check-in links. Without the two, it gives undefined.
+ */
+function checkInPressIntakeOf(options: InstanceOptions): CheckInPressIntake | undefined {
+  const copy = options.copy ?? ONLY_COPY;
+  const token = options.checkInToken;
+  if (copy.phoneIntake === undefined || token === undefined) return undefined;
+  return { copy: copy.id, url: `${new URL(copy.phoneIntake).origin}${TELL_BASE_PATH}/${CHECK_IN_PATH.join("/")}`, token };
 }
 
 /** The Twilio channels of an instance: the call channel and the text channel. Also the gates of the spend, the watch of the balance, the watch of the spend and the watch of the replies. */
@@ -1923,7 +1951,7 @@ function webhookChannel(options: InstanceOptions, now: () => Instant): ChannelPr
  * This function makes the Twilio channels when the secrets have their keys. The function `instanceProblems` checked the keys before.
  * A spend entry gives one cap of the two channels and the watch of the balance. Its floor is in the currency of the account.
  */
-function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[]): TwilioParts | undefined {
+function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"]) => string | undefined): TwilioParts | undefined {
   const setup = twilioSetup(options.secret);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   const { credentials, from, textFrom } = setup.value;
@@ -1944,7 +1972,9 @@ function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] |
     textFrom === undefined
       ? {}
       : { text: createTwilioTextChannel({ credentials, from: textFrom, fetch, now, optIn, ...(gates === undefined ? {} : { spend: { ...gates, units: spendUnits(TWILIO_TEXT_COST_USD) } }) }) };
-  if (entry === undefined) return { channel: createTwilioCallChannel({ credentials, from, fetch, now }), ...text(), ...watched };
+  // The address of the press of the key 1 in a reminder call (AL-273).
+  const pressed = press === undefined ? {} : { press };
+  if (entry === undefined) return { channel: createTwilioCallChannel({ credentials, from, fetch, now, ...pressed }), ...text(), ...watched };
   const store = options.spendStore;
   if (store === undefined) throw new Error(`The configuration has a spend entry for ${entry.provider}, and the instance has no store for its count.`);
   // The key names the provider, not the account SID.
@@ -1958,7 +1988,7 @@ function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] |
   });
   // The watch of the spend adds the other usage of the account to the count of the gates (AL-57).
   const spent = spendWatch({ provider: entry.provider, gates, timeZone: entry.timeZone, read: (start, signal) => readTwilioSpend({ credentials, fetch, from: start, to: now() }, signal) });
-  const channel = createTwilioCallChannel({ credentials, from, fetch, now, spend: { ...gates, units: spendUnits(TWILIO_CALL_COST_USD) } });
+  const channel = createTwilioCallChannel({ credentials, from, fetch, now, ...pressed, spend: { ...gates, units: spendUnits(TWILIO_CALL_COST_USD) } });
   // The gate of the own count gives the count read of this copy, and the watch of the spend gives the read of the account (AL-91).
   const uses = { provider: entry.provider, copy: (options.copy ?? ONLY_COPY).id, timeZone: entry.timeZone, own: gates.own, spend: () => spent.spend() };
   return { channel, gates, watch, spend: spent, useReads: (at) => spendUseReads(uses, at), ...text(gates), ...watched };
