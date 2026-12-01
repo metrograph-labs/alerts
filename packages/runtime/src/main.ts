@@ -78,6 +78,7 @@ import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
 import { LAG_FILE, lagFile } from "./lag-file.ts";
 import { holdHome } from "./home-lock.ts";
 import { quotaNote } from "./quota.ts";
+import { pressNotes } from "./presses.ts";
 import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
@@ -278,7 +279,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       userAgent: agent,
       held: (at) => heldOf(instance.runtime.state(), at),
       // The body of each ping tells the state of each quota, and each failed read of the replies or of the spend. Thus the check shows the reserve.
-      notes: () => [...instance.quotas().map(quotaNote), ...replyNotes(instance.replies), ...spendNotes(instance.spend)],
+      notes: () => [...instance.quotas().map(quotaNote), ...replyNotes(instance.replies), ...pressNotes(instance.presses), ...spendNotes(instance.spend)],
       // The shared loud check gets only the success pings, after a steady run (AL-100). Thus it calls only when no copy can
       // tell the person, and one time for each outage.
       successOnly: target.successOnly,
