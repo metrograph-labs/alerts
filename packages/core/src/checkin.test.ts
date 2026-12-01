@@ -161,6 +161,45 @@ describe("checkInPlan: the ladder", () => {
     replays(later);
   });
 
+  it("gives 4 reminders of a policy with 3 pushes and a call, then the cancel window of 15 minutes (AL-273)", () => {
+    // The reminder policy of the drill: a push at once, after 10 and after 20 minutes, a call after 30 minutes.
+    const ladder = [
+      { channel: push, at: 0 },
+      { channel: push, at: 10 * MINUTE },
+      { channel: push, at: 20 * MINUTE },
+      { channel: voice, at: 30 * MINUTE },
+    ];
+    const policies: readonly EscalationPolicy[] = [
+      ...POLICIES.filter((policy) => policy.about === undefined),
+      { level: "urgent", about, steps: ladder, exhaustedAfter: 45 * MINUTE },
+      { level: "life-safety", about, steps: ladder, exhaustedAfter: 45 * MINUTE },
+    ];
+    const incident = checkInAnchor({ checkIn: "daily", at: T0, kind: "cycle" });
+    const sent = (count: number): Delivery[] =>
+      ladder.slice(0, count).map((step, index) => ({ key: messageKey({ incident, level: "urgent", person, step: index, episode: 0 }), incident, level: "urgent", person, channel: step.channel, step: index, at: DUE + step.at }));
+    const at = (count: number, now: Instant): CheckInPlan => checkInPlan(input({ policies, deliveries: sent(count), now }));
+    // Each step comes at its time, and the plan wakes at the next step.
+    for (const [index, step] of ladder.entries()) {
+      const plan = at(index, DUE + step.at);
+      expect(plan.reminders.map((send) => [send.step, send.channel])).toEqual([[index, step.channel]]);
+      expect(plan.contacts).toEqual([]);
+      if (index < ladder.length - 1) expect(plan.wakeAt).toBe(DUE + ladder[index + 1]!.at);
+    }
+    // After the call, the cancel window runs for 15 minutes. Then each agreed contact gets the message.
+    const window = at(4, DUE + 30 * MINUTE);
+    expect(window.state).toBe("grace");
+    expect(window.tellAt).toBe(DUE + 45 * MINUTE);
+    expect(at(4, DUE + 44 * MINUTE).contacts).toEqual([]);
+    const tell = at(4, DUE + 45 * MINUTE);
+    expect(tell.state).toBe("told");
+    expect(tell.contacts.map((send) => send.contact)).toEqual(["contact-a"]);
+    replays(tell);
+    // A check-in in the cancel window stops the ladder: no contact gets a message.
+    const tapped = checkInPlan(input({ policies, deliveries: sent(4), checkIns: [tap(DUE + 40 * MINUTE)], now: DUE + 45 * MINUTE }));
+    expect(tapped.contacts).toEqual([]);
+    expect(tapped.state).not.toBe("told");
+  });
+
   it("tells each agreed contact after the cancel window, with the time of the last check-in", () => {
     const plan = checkInPlan(input({ checkIns: [tap(T0 - HOUR)], since: T0 - 2 * HOUR, deliveries: reminders(T0 - HOUR, DUE - HOUR), now: TELL - HOUR }));
     expect(plan.state).toBe("told");
