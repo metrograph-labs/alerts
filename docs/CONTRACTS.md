@@ -872,6 +872,12 @@ The webhook channel (`@mark1russell7/alerts-channel-webhook`, AL-55) sends each 
 - The load of the configuration refuses a plain URL to another host, because the body holds the alert.
 - The receiver is a program. Thus the channel has no silent mode, no repeats and no acknowledgement. The body tells if the message is quiet.
 - The channel follows no redirect. A status of 2xx is a send. 401 and 403 give `auth`.
+- 429, 502 and 504 give `rate-limited`, with a wait of 5 seconds or more. Each other status of 5xx gives `server`.
+- 410, a redirect and each other status give `refused`. A fault of the network gives `network`, and the time limit of 10 seconds gives `timeout`.
+- The channel sends no message after its end time. It gives `expired`.
+- `status` gives `accepted`, because a receiver tells no state after its answer. `cancel` does nothing.
+- The User-Agent of each request is `alerts-runtime`. The receiver gets no contact of the configuration.
+- The channel has no probe, because each probe is a request to the receiver.
 
 The email channel (`@mark1russell7/alerts-channel-email`, AL-email-channel) sends each message as one plain-text email to the address of the person:
 
@@ -883,12 +889,6 @@ The email channel (`@mark1russell7/alerts-channel-email`, AL-email-channel) send
 - The words of `email-consent/1`: "Yes, send me alert emails from the alerts program at this address. The emails tell of severe weather, power outages, other hazards near the places that I watch, check-ins, and tests of the alert path. I can take back this yes at any time."
 - An email has no sound, no repeats and no acknowledgement. Thus the channel has no silent mode. `status` gives `accepted`, and `cancel` does nothing.
 - A refusal of the keys gives `auth`. A 4xx reply gives `rate-limited`, and a 5xx reply or an email that the builder refuses gives `refused`.
-- 429, 502 and 504 give `rate-limited`, with a wait of 5 seconds or more. Each other status of 5xx gives `server`.
-- 410, a redirect and each other status give `refused`. A fault of the network gives `network`, and the time limit of 10 seconds gives `timeout`.
-- The channel sends no message after its end time. It gives `expired`.
-- `status` gives `accepted`, because a receiver tells no state after its answer. `cancel` does nothing.
-- The User-Agent of each request is `alerts-runtime`. The receiver gets no contact of the configuration.
-- The channel has no probe, because each probe is a request to the receiver.
 
 The sounder channel (`@mark1russell7/alerts-channel-sounder`, AL-41) makes a sound on a device in the home of the person:
 
