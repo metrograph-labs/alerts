@@ -180,4 +180,5 @@ export {
   type PeopleSource,
   type WatchwarnRead,
 } from "./watchwarn.ts";
+export { peopleLookupOf, type PeopleLookupResult, type UgcPeopleRow } from "./people.ts";
 export { ALERT_YEARS, COW_YEARS, eachYear, lastFullYear, measureYears, NCEI_YEARS, parseYears, type Years } from "./years.ts";
