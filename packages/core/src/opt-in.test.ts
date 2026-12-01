@@ -133,6 +133,16 @@ describe("optInFields", () => {
 });
 
 describe("the email records of the opt-in list (AL-email-channel)", () => {
+  it("finds a value of the wrong kind, and reads a long value in linear time", () => {
+    const problemsOf = (email: string): string[] => optInProblems([{ email, at: "2026-11-17T21:30:00Z", way: "written", words: "email-consent/1" }]);
+    for (const email of ["a@b.co", "first.last@mail.example.org"]) expect(problemsOf(email), email).toEqual([]);
+    for (const email of ["", "no-at.example.com", "a@@b.co", "@b.co", "a@.co", "a@b.", "a@bco", "a b@c.co"]) expect(problemsOf(email), email).toHaveLength(1);
+    // The class probe of a slow regular expression (CodeQL js/polynomial-redos): a long value with many dots and no end.
+    const started = performance.now();
+    expect(problemsOf(`!@!.${"!.".repeat(50_000)} `)).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it("names the kind of the value of each version of the consent words", () => {
     expect(OPT_IN_KINDS["texts-consent/1"]).toBe("number");
     expect(OPT_IN_KINDS["email-consent/1"]).toBe("email");

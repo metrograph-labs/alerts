@@ -114,10 +114,15 @@ export interface OptInChange {
 const E164 = /^\+[1-9]\d{7,14}$/u;
 
 /**
- * The form of an email address: a local part, one `@` and a domain with a dot, with no white space. The channel of the
- * address examines the full form. This check finds only a value of the wrong kind.
+ * This function tells if a value has the form of an email address: a local part, one `@` and a domain with an inner dot,
+ * with no white space. The channel of the address examines the full form. This check finds only a value of the wrong kind.
+ * It reads the text one time, because a regular expression with two repeats that can hold a dot is slow on a long value.
  */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+function isEmailForm(value: string): boolean {
+  const at = value.indexOf("@");
+  if (at < 1 || at !== value.lastIndexOf("@") || /\s/u.test(value)) return false;
+  return value.slice(at + 2, -1).includes(".");
+}
 
 /** The form of a time of a record: a date, a time with seconds, and `Z`. */
 const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
@@ -155,7 +160,7 @@ export function optInProblems(records: readonly (OptInRecord | undefined)[]): st
     if (record.number !== undefined && record.email !== undefined) problems.push(`Record ${position} of the opt-in list has a number and an email address. A record has one value.`);
     else if (record.number === undefined && record.email === undefined) problems.push(`Record ${position} of the opt-in list has no number and no email address.`);
     else if (kind === "number" && (record.number === undefined || !E164.test(record.number))) problems.push(`Record ${position} of the opt-in list has no phone number in E.164 form.`);
-    else if (kind === "email" && (record.email === undefined || !EMAIL.test(record.email))) problems.push(`Record ${position} of the opt-in list has no email address.`);
+    else if (kind === "email" && (record.email === undefined || !isEmailForm(record.email))) problems.push(`Record ${position} of the opt-in list has no email address.`);
     if (optInTime(record) === undefined) problems.push(`Record ${position} of the opt-in list has no time in UTC with seconds, as 2026-11-17T21:30:00Z.`);
     if (kind === undefined) problems.push(`Record ${position} of the opt-in list names consent words of an unknown version.`);
     const value = optInValue(record);
