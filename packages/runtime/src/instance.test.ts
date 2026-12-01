@@ -36,6 +36,9 @@ import {
 } from "@mark1russell7/alerts";
 import type { TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
 import { WEBHOOK_CHANNEL, WEBHOOK_EVENT, type WebhookFetch } from "@mark1russell7/alerts-channel-webhook";
+import { EMAIL_CHANNEL, type EmailTransport } from "@mark1russell7/alerts-channel-email";
+import type { EmailRaw } from "@procedures/notify/email";
+import type { SmtpConnection } from "@procedures/notify/email-smtp";
 import { MESH_CHANNEL, type LineReader, type LinkRunner } from "@mark1russell7/alerts-channel-mesh";
 import { SOUNDER_CHANNEL, type CommandRunner } from "@mark1russell7/alerts-channel-sounder";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
@@ -63,7 +66,7 @@ import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd,
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
+import { ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -1718,6 +1721,73 @@ describe("the webhook channel of the instance (AL-55)", () => {
 
   it("does not start with the key and no fetch of the channel", () => {
     expect(messageOf(() => open(store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET }), hooked()))).toContain("the instance has no fetch for it");
+  });
+});
+
+describe("the email channel of the instance (AL-email-channel)", () => {
+  // Made-up values of the reserved domains example.com and .test (RFC 2606). No real account has them.
+  const READER = "alert.reader@example.com";
+  const PASSWORD = "app-password-value";
+  const KEYS = { [EMAIL_KEYS.host]: "smtp.example.test", [EMAIL_KEYS.user]: "alerts.sender@example.com", [EMAIL_KEYS.password]: PASSWORD };
+  // Each policy sends the alert as an email at once, next to the Pushover message. The reader agreed before the test.
+  const mailed = (listed = true): AlertConfig => ({
+    ...CONFIG,
+    contacts: [...CONFIG.contacts, { person, channel: EMAIL_CHANNEL, address: { address: READER } }],
+    optIn: listed ? [{ email: READER.toUpperCase(), at: "2026-11-01T00:00:00Z", way: "written", words: "email-consent/1" }] : [],
+    policies: CONFIG.policies.map((entry) => ({ ...entry, steps: [...entry.steps, { channel: EMAIL_CHANNEL, at: 0 }] })),
+  });
+
+  /** A fake mail server. It keeps the connection and each raw message, and it accepts each message. */
+  function mailServer() {
+    const connections: SmtpConnection[] = [];
+    const sent: EmailRaw[] = [];
+    const email = (connection: SmtpConnection): EmailTransport => {
+      connections.push(connection);
+      return async (raw) => {
+        sent.push(raw);
+        return { accepted: raw.envelope.to, rejected: [] };
+      };
+    };
+    return { email, connections, sent };
+  }
+
+  it("sends the alert as one email to the address on the opt-in list, from the sender account of the keys", async () => {
+    const mail = mailServer();
+    const { instance, clock, server } = open(store({ ...SECRETS, ...KEYS }), mailed(), undefined, undefined, { email: mail.email });
+    const pass = await finish(clock, instance.runtime.pass());
+    expect(pass.delivery?.sent).toHaveLength(2);
+    expect(server.calls).toHaveLength(1);
+    expect(mail.connections).toEqual([{ host: "smtp.example.test", port: 465, secure: true, user: "alerts.sender@example.com", password: PASSWORD }]);
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]?.envelope).toEqual({ from: "alerts.sender@example.com", to: [READER] });
+    expect(mail.sent[0]?.text).toContain("Flood Warning");
+  });
+
+  it("has a sender on the channel only with all the keys, and a problem names keys and no value", () => {
+    expect(instanceSenders(store({ ...SECRETS, ...KEYS }))).toContain(EMAIL_CHANNEL);
+    expect(instanceSenders(store(SECRETS))).not.toContain(EMAIL_CHANNEL);
+    expect(emailSetup(store(SECRETS))).toEqual({ tag: "ok", value: undefined });
+    expect(emailSetup(store({ ...KEYS, [EMAIL_KEYS.port]: "587" }))).toMatchObject({ tag: "ok", value: { port: 587, secure: false } });
+    const problems = (secrets: Record<string, string>): string => {
+      const setup = emailSetup(store(secrets));
+      return setup.tag === "err" ? setup.error.join(" ") : "";
+    };
+    expect(problems({ [EMAIL_KEYS.password]: PASSWORD })).toBe(`The secret store has some keys of the email channel, and it has no value for ${EMAIL_KEYS.host}, ${EMAIL_KEYS.user}. Give all the keys, or none.`);
+    expect(problems({ ...KEYS, [EMAIL_KEYS.port]: "25x" })).toContain(`The value of ${EMAIL_KEYS.port} is not a port`);
+    expect(problems({ ...KEYS, [EMAIL_KEYS.port]: "70000" })).toContain(`The value of ${EMAIL_KEYS.port} is not a port`);
+    expect(problems({ ...KEYS, [EMAIL_KEYS.user]: "no-address" })).toContain(`The value of ${EMAIL_KEYS.user} is not an email address.`);
+    expect(problems({ [EMAIL_KEYS.password]: PASSWORD })).not.toContain(PASSWORD);
+  });
+
+  it("does not start with some keys and not all, or with a step on the channel and no keys", () => {
+    const half = messageOf(() => open(store({ ...SECRETS, [EMAIL_KEYS.password]: PASSWORD }), mailed(), undefined, undefined, { email: mailServer().email }));
+    expect(half).toContain("The secret store has some keys of the email channel");
+    expect(half).not.toContain(PASSWORD);
+    expect(messageOf(() => open(store(SECRETS), mailed()))).toContain(`uses the channel ${EMAIL_CHANNEL}, and the instance has no sender on it.`);
+  });
+
+  it("does not start with an address of the channel that is not on the opt-in list", () => {
+    expect(messageOf(() => open(store({ ...SECRETS, ...KEYS }), mailed(false), undefined, undefined, { email: mailServer().email }))).toContain("opt-in");
   });
 });
 

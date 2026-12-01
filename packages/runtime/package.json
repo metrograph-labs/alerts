@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
+    "@mark1russell7/alerts-channel-email": "workspace:*",
     "@mark1russell7/alerts-channel-mesh": "workspace:*",
     "@mark1russell7/alerts-channel-pushover": "workspace:*",
     "@mark1russell7/alerts-channel-sounder": "workspace:*",
@@ -85,6 +86,7 @@
     "@procedures/client": "^0.68.15",
     "@procedures/fs": "^0.68.0",
     "@procedures/gh": "^0.68.1",
+    "@procedures/notify": "^0.69.3",
     "@procedures/peer": "^0.68.15",
     "@procedures/shell": "^0.68.0",
     "polite-crawler": "^0.8.1",

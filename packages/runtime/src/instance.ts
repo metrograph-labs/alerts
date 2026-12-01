@@ -94,6 +94,8 @@ import {
   type TwilioFetch,
 } from "@mark1russell7/alerts-channel-twilio";
 import { createWebhookChannel, parseWebhookSecrets, WEBHOOK_CHANNEL, webhookDescriptor, type WebhookFetch, type WebhookSecret } from "@mark1russell7/alerts-channel-webhook";
+import { createEmailChannel, EMAIL_ADDRESS_PATTERN, EMAIL_CHANNEL, emailDescriptor, type EmailTransport } from "@mark1russell7/alerts-channel-email";
+import type { SmtpConnection } from "@procedures/notify/email-smtp";
 import { commandLink, MESH_CHANNEL, meshChannel, meshDescriptor, meshProblems, meshReceiver, meshReceiverWorker, type LineReader, type LinkRunner, type MeshChannelOptions } from "@mark1russell7/alerts-channel-mesh";
 import { commandSounder, createSounderChannel, SOUNDER_CHANNEL, sounderDescriptor, sounderProblems, type CommandRunner, type SounderChannelOptions } from "@mark1russell7/alerts-channel-sounder";
 import { CHANNEL_ID, createPushoverChannel, isPushoverKey, pushoverDescriptor, PUSHOVER_REPEAT_MS, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
@@ -277,7 +279,7 @@ export { DELAY_LIMITS };
  * recipient against this list: the channel of each step, and the fields of each address. Thus the loader
  * and the instance agree on the channels.
  */
-export const INSTANCE_CHANNELS: readonly ChannelDescriptor[] = [pushoverDescriptor(), twilioCallDescriptor(), twilioTextDescriptor(), webhookDescriptor(), sounderDescriptor(), meshDescriptor()];
+export const INSTANCE_CHANNELS: readonly ChannelDescriptor[] = [pushoverDescriptor(), twilioCallDescriptor(), twilioTextDescriptor(), webhookDescriptor(), emailDescriptor(), sounderDescriptor(), meshDescriptor()];
 
 /**
  * The names of the keys of `secrets.env` for the Twilio call channel. The secret is the secret of an API key
@@ -297,6 +299,43 @@ export const TWILIO_TEXT_FROM_KEY = "TWILIO_TEXT_FROM";
  * instance has no webhook channel.
  */
 export const WEBHOOK_SECRET_KEY = "WEBHOOK_SECRET";
+
+/**
+ * The names of the keys of `secrets.env` for the email channel (AL-email-channel). The user is the address of the sender
+ * account, and the password is an app password of that account. The port is optional. Without the keys, the instance has
+ * no email channel.
+ */
+export const EMAIL_KEYS = { host: "EMAIL_SMTP_HOST", port: "EMAIL_SMTP_PORT", user: "EMAIL_SMTP_USER", password: "EMAIL_SMTP_PASSWORD" } as const;
+
+/** The SMTP port with TLS from the start, and the default port. Another port needs STARTTLS. */
+export const EMAIL_TLS_PORT = 465;
+
+/** The display name of the sender of each email. */
+export const EMAIL_FROM_NAME = "Alerts";
+
+/** The form of the address of the sender account. */
+const SENDER_ADDRESS = new RegExp(`^(?:${EMAIL_ADDRESS_PATTERN})$`, "u");
+
+/**
+ * This function gives the SMTP connection of the email channel from the secrets.
+ *
+ * - With no key of `EMAIL_KEYS`, it gives `undefined`. The instance then has no email channel.
+ * - With some keys and not all, a bad port or a user that is not an email address, it gives a problem.
+ * - A problem names keys, and no value.
+ */
+export function emailSetup(secret: SecretLookup): Result<SmtpConnection | undefined, readonly string[]> {
+  const value = (name: string): string => (secret(name) ?? "").trim();
+  const needed = [EMAIL_KEYS.host, EMAIL_KEYS.user, EMAIL_KEYS.password];
+  if ([...needed, EMAIL_KEYS.port].every((name) => value(name) === "")) return ok(undefined);
+  const missing = needed.filter((name) => value(name) === "");
+  if (missing.length > 0) return err([`The secret store has some keys of the email channel, and it has no value for ${missing.join(", ")}. Give all the keys, or none.`]);
+  const portText = value(EMAIL_KEYS.port);
+  const port = portText === "" ? EMAIL_TLS_PORT : /^\d+$/u.test(portText) ? Number(portText) : Number.NaN;
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) return err([`The value of ${EMAIL_KEYS.port} is not a port: a whole number from 1 to 65535.`]);
+  const user = value(EMAIL_KEYS.user);
+  if (!SENDER_ADDRESS.test(user)) return err([`The value of ${EMAIL_KEYS.user} is not an email address. The user of the sender account is its address.`]);
+  return ok({ host: value(EMAIL_KEYS.host), port, secure: port === EMAIL_TLS_PORT, user, password: value(EMAIL_KEYS.password) });
+}
 
 /** The User-Agent of each request of the webhook channel. A receiver gets no contact of the configuration. */
 export const WEBHOOK_USER_AGENT = "alerts-runtime";
@@ -460,12 +499,17 @@ export function copyMeshProblems(copy: CopySettings): string[] {
 
 /**
  * This function gives the channels that the instance sends on. Pushover is always one. The Twilio call channel needs the keys of
- * `TWILIO_KEYS`, and the text channel also needs `TWILIO_TEXT_FROM_KEY`. The webhook channel needs `WEBHOOK_SECRET_KEY`. The sounder channel
+ * `TWILIO_KEYS`, and the text channel also needs `TWILIO_TEXT_FROM_KEY`. The webhook channel needs `WEBHOOK_SECRET_KEY`, and the email channel needs `EMAIL_KEYS`. The sounder channel
  * needs the field `sounder` of the copy (AL-41). The mesh channel needs the field `mesh` (AL-41-wire). A step on another channel of `INSTANCE_CHANNELS` stops the start.
  */
 export function instanceSenders(secret: SecretLookup, copy: CopySettings = ONLY_COPY): readonly ChannelId[] {
   const webhook = webhookSetup(secret);
-  const hooks = [...(webhook.tag === "ok" && webhook.value !== undefined ? [WEBHOOK_CHANNEL] : []), ...(copy.sounder === undefined ? [] : [SOUNDER_CHANNEL]), ...(copy.mesh === undefined ? [] : [MESH_CHANNEL])];
+  const email = emailSetup(secret);
+  const hooks = [
+    ...(webhook.tag === "ok" && webhook.value !== undefined ? [WEBHOOK_CHANNEL] : []),
+    ...(email.tag === "ok" && email.value !== undefined ? [EMAIL_CHANNEL] : []),
+    ...(copy.sounder === undefined ? [] : [SOUNDER_CHANNEL]), ...(copy.mesh === undefined ? [] : [MESH_CHANNEL]),
+  ];
   const twilio = twilioSetup(secret);
   if (twilio.tag === "err" || twilio.value === undefined) return [CHANNEL_ID, ...hooks];
   return twilio.value.textFrom === undefined ? [CHANNEL_ID, TWILIO_CHANNEL, ...hooks] : [CHANNEL_ID, TWILIO_CHANNEL, TEXT_CHANNEL_ID, ...hooks];
@@ -751,6 +795,9 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
   // A bad secret of the webhook channel fails each send. Thus it stops the start, before the first alert.
   const webhook = webhookSetup(secret);
   const webhookProblems = webhook.tag === "err" ? webhook.error : [];
+  // Bad keys of the email channel fail each send. Thus they stop the start, before the first alert.
+  const email = emailSetup(secret);
+  const emailProblems = email.tag === "err" ? email.error : [];
   // A half of a key pair of NWWS-OI is a fault of the secret store, not a choice of no stream. Thus it stops the start.
   const nwws = nwwsSetup(secret, copy);
   const nwwsProblems = nwws.tag === "err" ? nwws.error : [];
@@ -792,6 +839,7 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...tokenProblems,
     ...twilioProblems,
     ...webhookProblems,
+    ...emailProblems,
     ...nwwsProblems,
     ...accountProblems(copy),
     ...leaveProblems(copy),
@@ -930,6 +978,11 @@ export interface InstanceOptions {
   readonly twilio?: TwilioFetch;
   /** The fetch of the webhook channel (AL-55). The instance needs it when the secrets have the key `WEBHOOK_SECRET_KEY`. */
   readonly webhook?: WebhookFetch;
+  /**
+   * This function gives the transport of the email channel for an SMTP connection. The instance needs it when the secrets
+   * have the keys of `EMAIL_KEYS`. The entry `main.ts` gives `smtpTransport` of `@procedures/notify/email-smtp`.
+   */
+  readonly email?: (connection: SmtpConnection) => EmailTransport;
   /** The transport of the billing reads of GitHub (AL-111). The default is the transport of `@procedures/gh`. A test gives a fake. */
   readonly github?: RestTransport;
   /**
@@ -1488,6 +1541,7 @@ export function openInstance(options: InstanceOptions): Instance {
   });
   const twilio = twilioChannel(options, config.spend, options.config.optIn);
   const webhook = webhookChannel(options, () => wall.now());
+  const email = emailChannel(options, options.config.optIn, () => wall.now());
   const sounding = sounderOptions(copy, options.sounderRunner ?? commandRunner, () => wall.now());
   const sounder = sounding === undefined ? undefined : createSounderChannel(sounding);
   // The receiver of the mesh channel reads the link in a worker of the service. The channel reads the acks and the beats of the receiver.
@@ -1535,6 +1589,7 @@ export function openInstance(options: InstanceOptions): Instance {
     pushover,
     ...(twilio === undefined ? [] : [twilio.channel, ...(twilio.text === undefined ? [] : [twilio.text])]),
     ...(webhook === undefined ? [] : [webhook]),
+    ...(email === undefined ? [] : [email]),
     ...(sounder === undefined ? [] : [sounder]),
     ...(mesh === undefined ? [] : [mesh.channel]),
   ];
@@ -1906,6 +1961,22 @@ function webhookChannel(options: InstanceOptions, now: () => Instant): ChannelPr
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   if (options.webhook === undefined) throw new Error("The secret store has the key of the webhook channel, and the instance has no fetch for it.");
   return createWebhookChannel({ secrets: setup.value, fetch: options.webhook, userAgent: WEBHOOK_USER_AGENT, now });
+}
+
+/**
+ * This function makes the email channel when the secrets have its keys. The channel sends only to an address of the
+ * opt-in list. An email has no STOP reply, thus the opt-in of an address has no changes.
+ */
+function emailChannel(options: InstanceOptions, records: readonly OptInRecord[], now: () => Instant): ChannelProcedures | undefined {
+  const setup = emailSetup(options.secret);
+  if (setup.tag === "err" || setup.value === undefined) return undefined;
+  if (options.email === undefined) throw new Error("The secret store has the keys of the email channel, and the instance has no transport for it.");
+  return createEmailChannel({
+    transport: options.email(setup.value),
+    from: { address: setup.value.user, name: EMAIL_FROM_NAME },
+    optIn: (address, at) => optedIn(records, [], address, at),
+    now,
+  });
 }
 
 /**
