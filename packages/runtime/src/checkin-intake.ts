@@ -17,6 +17,9 @@ export const CHECK_IN_PATH: readonly string[] = Object.freeze(["alerts", "checki
 /** The name of the procedure of the intake of the check-ins, for the token rules of the host. */
 export const CHECK_IN_KEY = "alerts.checkin";
 
+/** The file of the token of the check-in links in the home (AL-273). The token gets only the procedure `alerts.checkin`. */
+export const CHECK_IN_TOKEN_FILE = "checkin.token";
+
 /** The longest code that the intake reads. A longer code is a wrong code. */
 export const CHECK_IN_CODE_LENGTH = 128;
 

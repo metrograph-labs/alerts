@@ -17,6 +17,14 @@ import { TELL_BASE_PATH } from "./tell-intake.ts";
 /** The path of the check-in page on the listener of the intake. It is outside the base path of the procedures. */
 export const CHECK_IN_PAGE_PATH = "/checkin";
 
+/**
+ * This function gives the check-in link of a check-in (AL-273): the page on the phone origin of the intake. The fragment of
+ * the link holds the token and the id of the check-in. The script of the page reads the two from the fragment.
+ */
+export function checkInLink(origin: string, token: string, checkIn: string): string {
+  return `${origin}${CHECK_IN_PAGE_PATH}#${new URLSearchParams({ token, checkin: checkIn }).toString()}`;
+}
+
 /** The name of the face of the check-in page in the procedures host. */
 export const CHECK_IN_PAGE_FACE = "checkin-page";
 

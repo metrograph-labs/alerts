@@ -974,6 +974,7 @@ Each copy loads the same configuration: `config.json` and the parts. The sync of
 - `sounder`: the sounder channel of this copy (AL-41). The section "The sounder of a copy" tells the rules.
 - `mesh`: the mesh channel of this copy (AL-41-wire). The section "The mesh link of a copy" tells the rules.
 - `drift`: the drift checks of the host of this copy (AL-139). The section "System reports" tells their lines.
+- `phoneIntake`: the origin that a phone opens for the intake of this copy (AL-273). The section "The check-in link of a reminder" tells the rules.
 
 Without `copy.json`, the runtime is the only copy. It has rank 0 and no exchange. The key `COPY_TOKEN` of `secrets.env` gives the token of the exchange, the same for each copy. The check of the profile `daemon` needs it when the copy has other copies.
 
@@ -2319,6 +2320,20 @@ The listener of the intake serves the check-in page at `/checkin` (AL-68-runtime
 - The page has no external script, style, font or image. It works on the width of a phone, in the light and dark modes.
 - The policy of its content is `default-src 'none'`, with the hashes of its own script and style, and `connect-src 'self'`.
 - The policy also has `frame-ancestors 'none'`, `form-action 'none'` and `base-uri 'none'`.
+
+#### The check-in link of a reminder
+
+Each reminder of a check-in can hold the link of the check-in page (AL-273). The person taps it on the phone, also away from home.
+
+- The field `phoneIntake` of `copy.json` gives the origin that a phone opens, for example `https://intake.example.net`. It has `https`, a host name and no path.
+- A proxy of the private network takes that origin to the loopback listener of the intake. The runtime does not open a public port.
+- The face of the intake permits this origin and its host name in its browser checks. A page of another origin gets no tap.
+- Each copy has its own origin, thus the sync of the configuration does not give it. The shared configuration refuses the field.
+- The runtime makes the file `checkin.token` of the home at its first start with check-ins, with the mode 0600.
+- The token of `checkin.token` gets only the procedure `alerts.checkin`. A link in a push thus holds no token of the operator.
+- The host refuses a token of `checkin.token` that is the token of `tell.token` or of `report.token`.
+- The link is `<phoneIntake>/checkin#token=<token>&checkin=<id>`. A Pushover message shows it as a button with the title `Check in`.
+- A message to a contact holds no link. Without `phoneIntake`, the reminders hold no link, and the log of the start tells it.
 
 #### The fault cases
 

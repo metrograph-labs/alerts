@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
+import { createServer, request } from "node:http";
+import type { AddressInfo } from "node:net";
 import { runInNewContext } from "node:vm";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import {
+  CHECK_IN_LINK_TITLE,
   CHECK_IN_SYSTEM,
   type ChannelId,
   type ChannelProcedures,
@@ -20,7 +23,7 @@ import { embeddedProcess, service } from "@mark1russell7/service";
 import { ms, seconds } from "@procedures/client";
 import { describe, expect, it } from "vitest";
 import { CHECK_IN_KEY, createCheckInIntake, type CheckInIntake } from "./checkin-intake.ts";
-import { CHECK_IN_PAGE, CHECK_IN_PAGE_PATH, CHECK_IN_PAGE_POLICY, CHECK_IN_PAGE_TEXTS } from "./checkin-page.ts";
+import { CHECK_IN_PAGE, CHECK_IN_PAGE_PATH, CHECK_IN_PAGE_POLICY, CHECK_IN_PAGE_TEXTS, checkInLink } from "./checkin-page.ts";
 import { checkCode, checkInTrack, downSpans, riskSpans, tapEvent } from "./checkins.ts";
 import { parsePage } from "./exchange.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
@@ -92,6 +95,8 @@ interface OpenOptions {
   /** The rank of the copy and the wait of one rank. */
   readonly rank?: number;
   readonly rankDelay?: number;
+  /** The check-in link of each check-in (AL-273). */
+  readonly link?: (checkIn: string) => string | undefined;
 }
 
 function open(options: OpenOptions = {}) {
@@ -117,6 +122,7 @@ function open(options: OpenOptions = {}) {
       retry: MINUTE,
       ...(options.rank === undefined ? {} : { rank: options.rank }),
       ...(options.rankDelay === undefined ? {} : { rankDelay: options.rankDelay }),
+      ...(options.link === undefined ? {} : { link: options.link }),
     },
   });
   return { clock, log, runtime, calls };
@@ -221,6 +227,27 @@ describe("the codes of a check-in (AL-68)", () => {
 });
 
 describe("the check-ins in the passes of the runtime (AL-68)", () => {
+  it("puts the check-in link of this copy in each reminder, and in no message to a contact (AL-273)", async () => {
+    const link = checkInLink("https://intake.example.net", "fake-link-token", "daily");
+    const { clock, runtime, calls } = open({ link: (id) => (id === "daily" ? link : undefined) });
+    await runtime.pass();
+    await clock.advance(DUE - T0);
+    await runtime.pass();
+    expect(calls.send.map((sent) => [sent.message.url, sent.message.urlTitle])).toEqual([[link, CHECK_IN_LINK_TITLE]]);
+    expect(calls.send[0]?.message.body).toContain("Open the link to check in.");
+    await clock.advance(15 * MINUTE);
+    await runtime.pass();
+    expect(titles(calls)).toEqual(["fake-user: Check in now", "contact-a@example.com: Missed check-in"]);
+    expect(calls.send[1]?.message.url).toBeUndefined();
+    // With no link, the reminder has no URL and no line about a link.
+    const plain = open();
+    await plain.runtime.pass();
+    await plain.clock.advance(DUE - T0);
+    await plain.runtime.pass();
+    expect(plain.calls.send[0]?.message.url).toBeUndefined();
+    expect(plain.calls.send[0]?.message.body).not.toContain("link");
+  });
+
   it("runs the full path: the start, the reminder, the message to the agreed contact, the tap and the clear message", async () => {
     const { clock, log, runtime, calls } = open();
     await runtime.pass();
@@ -420,8 +447,10 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
   const tell: TellIntake = { take: () => ({ persons: 0, link: "none" }), drain: () => [] };
 
   // This function starts the host with the intake of the check-ins, gives the address of its procedures to the body, and stops the host.
-  async function withHost(checkIn: CheckInIntake, body: (address: string) => Promise<void>): Promise<void> {
-    const host = runtimeHost({ tell: { intake: tell, token: TOKEN, port: 0, checkIn } });
+  async function withHost(checkIn: CheckInIntake, body: (address: string) => Promise<void>, extra: { readonly checkInToken?: string; readonly intake?: TellIntake; readonly phoneOrigin?: string } = {}): Promise<void> {
+    const host = runtimeHost({
+      tell: { intake: extra.intake ?? tell, token: TOKEN, port: 0, checkIn, ...(extra.checkInToken === undefined ? {} : { checkInToken: extra.checkInToken }), ...(extra.phoneOrigin === undefined ? {} : { phoneOrigin: extra.phoneOrigin }) },
+    });
     const builder = service("checkin-test")
       .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
       .liveness({ type: "window", failAfter: seconds(45) })
@@ -492,6 +521,114 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
     };
     return { tap, button, note, sent };
   }
+
+  // A proxy of the private network on another origin. It sends each request to the listener of the intake with the host of
+  // the listener, as a phone away from home reaches it. The target comes later, because the host takes the origin of the proxy.
+  async function openProxy(): Promise<{ readonly origin: string; target(address: string): void; close(): Promise<void> }> {
+    let to: URL | undefined;
+    const server = createServer((req, res) => {
+      if (to === undefined) {
+        res.writeHead(502);
+        res.end();
+        return;
+      }
+      const forward = request({ host: to.hostname, port: to.port, path: req.url, method: req.method, headers: { ...req.headers, host: to.host } }, (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      });
+      forward.on("error", () => {
+        res.writeHead(502);
+        res.end();
+      });
+      req.pipe(forward);
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    return {
+      origin: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
+      target: (address) => {
+        to = new URL(address);
+      },
+      close: () => new Promise<void>((done) => server.close(() => done())),
+    };
+  }
+
+  // One POST of a tap to the listener with the given Host and Origin headers, as a proxy that keeps the host sends it.
+  function postWith(address: string, headers: Record<string, string>, token: string): Promise<number> {
+    const to = new URL(address);
+    return new Promise((done, fail) => {
+      const body = JSON.stringify({ checkIn: "daily" });
+      const sent = request({ host: to.hostname, port: to.port, path: `${to.pathname.replace(/\/$/u, "")}/alerts/checkin`, method: "POST", headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)), authorization: `Bearer ${token}`, ...headers } }, (answer) => {
+        answer.resume();
+        answer.on("end", () => done(answer.statusCode ?? 0));
+      });
+      sent.on("error", fail);
+      sent.end(body);
+    });
+  }
+
+  it("opens the check-in link of a reminder through a proxy on another origin, with the token of the links only (AL-273)", async () => {
+    const LINK_TOKEN = "fake-link-token-".padEnd(TELL_TOKEN_LENGTH, "1");
+    const taps: string[] = [];
+    let tells = 0;
+    const counted: TellIntake = {
+      take: () => {
+        tells += 1;
+        return { persons: 0, link: "none" };
+      },
+      drain: () => [],
+    };
+    const checkIn = createCheckInIntake({ checkIns: [CONFIG], secret: () => undefined, tap: (id) => taps.push(id) > 0 });
+    const proxy = await openProxy();
+    try {
+      await withHost(
+        checkIn,
+        async (address) => {
+          const base = new URL(address);
+          proxy.target(base.origin);
+          const link = new URL(checkInLink(proxy.origin, LINK_TOKEN, "daily"));
+          expect(link.pathname).toBe(CHECK_IN_PAGE_PATH);
+          const hash = link.hash;
+          link.hash = "";
+          // The request of the page holds no token: the token is in the fragment, and a browser does not send it.
+          expect(link.href).not.toContain(LINK_TOKEN);
+          expect((await fetch(link.href)).status).toBe(200);
+          // The page posts from the origin of the proxy, and the host of the request is the host of the listener.
+          expect(await openPage(link.href, hash).tap("")).toBe(CHECK_IN_PAGE_TEXTS.taken);
+          expect(taps).toEqual(["daily"]);
+          // The token of the links gets no other procedure of the intake.
+          const told = await fetch(`${proxy.origin}${base.pathname.replace(/\/$/u, "")}/alerts/tell`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${LINK_TOKEN}` }, body: JSON.stringify({ text: "x" }) });
+          expect(told.status).not.toBe(200);
+          expect(tells).toBe(0);
+          // A page of another origin gets no tap, also with the token.
+          expect(await postWith(address, { origin: "https://other.example.org" }, LINK_TOKEN)).toBe(403);
+          expect(taps).toEqual(["daily"]);
+        },
+        { checkInToken: LINK_TOKEN, intake: counted, phoneOrigin: proxy.origin },
+      );
+    } finally {
+      await proxy.close();
+    }
+    // The host refuses a token of the links that is the token of the intake.
+    expect(() => runtimeHost({ tell: { intake: counted, token: TOKEN, port: 0, checkIn, checkInToken: TOKEN } })).toThrow(/another part/u);
+  });
+
+  it("takes a tap through a proxy that keeps the host name of the phone origin (AL-273)", async () => {
+    const LINK_TOKEN = "fake-link-token-".padEnd(TELL_TOKEN_LENGTH, "2");
+    const taps: string[] = [];
+    const checkIn = createCheckInIntake({ checkIns: [CONFIG], secret: () => undefined, tap: (id) => taps.push(id) > 0 });
+    await withHost(
+      checkIn,
+      async (address) => {
+        expect(await postWith(address, { host: "intake.example.net", origin: "https://intake.example.net" }, LINK_TOKEN)).toBe(200);
+        expect(taps).toEqual(["daily"]);
+        // Another host name and another origin stay refused.
+        expect(await postWith(address, { host: "other.example.org", origin: "https://other.example.org" }, LINK_TOKEN)).toBe(403);
+        expect(await postWith(address, { host: "intake.example.net", origin: "https://other.example.org" }, LINK_TOKEN)).toBe(403);
+        expect(taps).toEqual(["daily"]);
+      },
+      { checkInToken: LINK_TOKEN, phoneOrigin: "https://intake.example.net" },
+    );
+  });
 
   it("serves the check-in page with a strict policy and no token (AL-68-runtime-2)", async () => {
     const checkIn = createCheckInIntake({ checkIns: [CONFIG], secret: () => undefined, tap: () => true });

@@ -873,6 +873,8 @@ export interface Message {
   readonly title: string;
   readonly body: string;
   readonly url?: string;
+  /** The text of the link of `url`, for example `Check in`. A channel with a button for the link shows it. */
+  readonly urlTitle?: string;
   /** A report of the incident: its anchor at the time of the send. */
   readonly incident: ReportId;
   /** The time after which the message has no use. */

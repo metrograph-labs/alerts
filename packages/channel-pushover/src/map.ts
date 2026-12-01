@@ -55,6 +55,7 @@ export interface Refusal {
  *
  * - The address has the field `user`, and the optional field `device`.
  * - A title or a body over the limit of Pushover gets a cut. A URL over the limit is not sent, because a cut URL is broken.
+ * - The title of the URL (`urlTitle`) goes only with its URL. A title over the limit gets a cut.
  * - The why line of the message is the first line of the body. Thus the cut of a long body does not remove it.
  * - The delivery key is the first tag of a `life-safety` message. Thus a cancel by tag stops its repeats.
  * - The copy id of the send is its second tag. Thus a cancel by the copy id stops this copy only.
@@ -71,6 +72,7 @@ export function pushoverMessageOf(message: Message, address: Address, at: Instan
   const device = address["device"];
   const sound = options.sounds?.[message.level];
   const url = message.url !== undefined && [...message.url].length <= PUSHOVER_LIMITS.url ? message.url : undefined;
+  const urlTitle = url === undefined || message.urlTitle === undefined || message.urlTitle.trim() === "" ? undefined : truncate(message.urlTitle, PUSHOVER_LIMITS.urlTitle, CODE_POINTS);
   const retryMs = Math.max(PUSHOVER_RETRY_MIN_MS, options.retryMs ?? PUSHOVER_RETRY_MIN_MS);
   return {
     user,
@@ -78,6 +80,7 @@ export function pushoverMessageOf(message: Message, address: Address, at: Instan
     title,
     priority,
     ...(url === undefined ? {} : { url }),
+    ...(urlTitle === undefined ? {} : { urlTitle }),
     ...(device === undefined || device === "" ? {} : { devices: [device] }),
     ...(sound === undefined ? {} : { sound }),
     ...(priority === 2

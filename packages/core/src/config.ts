@@ -599,6 +599,12 @@ export interface CopySettings {
    * paths and the programs of one host. Thus the checks are a setting of the copy, and a mirror does not take them.
    */
   readonly drift?: DriftConfig;
+  /**
+   * The origin of the intake of this copy that a phone opens (AL-273): `https` and a host name, with no path. A proxy of the
+   * private network takes it to the loopback listener of the intake. The check-in links of the reminders of this copy use it.
+   * Each copy has its own proxy and its own token, thus a mirror does not take it. Without it, a reminder has no check-in link.
+   */
+  readonly phoneIntake?: string;
 }
 
 /** The settings of a runtime with no file `copy.json`: the only copy, with rank 0 and no exchange. */

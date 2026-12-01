@@ -800,8 +800,14 @@ function timeText(at: Instant, zone: string): string {
 /** The first words of each message of a drill check-in. */
 const DRILL_TEXT = "This is a drill of the check-in service. ";
 
-/** This function gives the message of a reminder send to the person. The text tells the due time and the end of the cancel window. */
-export function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "cycle" | "tellAt">, send: EscalationSend): Message {
+/** The text of the check-in link of a reminder (AL-273). A channel with a button for a link shows it. */
+export const CHECK_IN_LINK_TITLE = "Check in";
+
+/**
+ * This function gives the message of a reminder send to the person. The text tells the due time and the end of the cancel
+ * window. With `link`, the message holds the check-in link, thus the person checks in from the reminder (AL-273).
+ */
+export function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "cycle" | "tellAt">, send: EscalationSend, link?: string): Message {
   const due = plan.cycle.due ?? send.due;
   const cause = plan.cycle.cause === "down" ? " The check-in service was down. A check-in in that time can be lost." : "";
   const tell = plan.tellAt === undefined ? "" : ` At ${timeText(plan.tellAt, config.zone)}, your contacts get a message.`;
@@ -811,7 +817,8 @@ export function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "
     person: config.person,
     level: send.level,
     title: config.drill === true ? "Drill: check in now" : "Check in now",
-    body: `${drill}Your check-in was due at ${timeText(due, config.zone)}.${cause}${tell} Check in to stop the reminders.`,
+    body: `${drill}Your check-in was due at ${timeText(due, config.zone)}.${cause}${tell} Check in to stop the reminders.${link === undefined ? "" : " Open the link to check in."}`,
+    ...(link === undefined ? {} : { url: link, urlTitle: CHECK_IN_LINK_TITLE }),
     incident: send.incident,
     quiet: send.quiet,
   };
