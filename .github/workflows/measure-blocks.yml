@@ -18,7 +18,10 @@
 # history and history-again, and HISTORY_LIMIT_MS is their gate. One block of these phases has at most that work of the
 # thread. On 2026-11-30 one read held the event loop of a home copy for 3.2 s, with 2.9 s of CPU time. The runs 46747907191
 # (192 MB) and 46757304003 (768 MB) of the code before the bound of each step had no block over 100 ms in 20 reads of each.
-# The watch gives only the blocks over 100 ms (LONG_MS of the script), thus the limit is 100 ms.
+# Run 46757359891 (768 MB) of the bound steps also had none. The worst of these 15 runs is under the floor of the watch:
+# it gives only the blocks over 100 ms (LONG_MS of the script). Thus the limit is that floor, 100 ms, above the measured
+# worst plus its spread. A whole read took at most 171 ms of wall time, with each step under 100 ms.
+# A block over the limit with less work is a stall of the runner: the run is no read and fails.
 # This file is a gate with paths (CI.md): the job changes gives the match, and the job Measure blocks OK gives the result.
 name: Measure blocks
 

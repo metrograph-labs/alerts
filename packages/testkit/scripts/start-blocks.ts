@@ -36,8 +36,9 @@
  *
  * With the environment variable `HISTORY_LIMIT_MS`, the history phases of each start are a gate too. The script exits with 1
  * when one block of the event loop in these phases has more work of the thread than the limit. The work of a block is its CPU
- * time apart from the pauses of the garbage collector. Thus a stall of the runner is no block of the gate. The watch gives
- * only the blocks over `LONG_MS`, thus a limit under `LONG_MS` is no stricter.
+ * time apart from the pauses of the garbage collector. A block with more wall time than the limit, but not more work, is a
+ * stall of the runner. That run is noisy: it is no read and exits with 1, thus it is not a pass at any time. The watch gives only the
+ * blocks over `LONG_MS`, thus a limit under `LONG_MS` is no stricter.
  */
 import { statSync, writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
@@ -220,6 +221,8 @@ let work: { readonly workMs: number; readonly cpuMs: number; readonly gcMs: numb
 let historyWork: { readonly start: string; readonly phase: string; readonly workMs: number; readonly ms: number } | undefined;
 // The history phases of each start, for the gate. A start with no read of the history is no pass.
 let historyReads = 0;
+// The block of the history phases with the most wall time, for the read of a stall.
+let historyLongest: { readonly start: string; readonly phase: string; readonly ms: number } | undefined;
 for (const kind of KINDS) {
   const phases: Phase[] = [];
   const watch = watchEventLoop({ limitMs: LONG_MS, maxBlocks: MAX_BLOCKS });
@@ -317,6 +320,7 @@ for (const kind of KINDS) {
     for (const block of found.filter((one) => phaseOf(one, phases) === each)) {
       const workMs = (block.cpuMs ?? block.ms) - (block.gcMs ?? 0);
       if (historyWork === undefined || workMs > historyWork.workMs) historyWork = { start: kind, phase: each.name, workMs, ms: block.ms };
+      if (historyLongest === undefined || block.ms > historyLongest.ms) historyLongest = { start: kind, phase: each.name, ms: block.ms };
     }
   }
   if (kind === "full" && writes.length > 0) {
@@ -356,6 +360,9 @@ if (historyLimit !== undefined) {
     process.exitCode = 1;
   } else if (historyWork !== undefined && historyWork.workMs > historyLimit) {
     console.error(`gate: block. One block of the phase ${historyWork.phase} of the start ${historyWork.start} has ${String(round(historyWork.workMs))} ms of work of the thread, above the limit of ${String(historyLimit)} ms.`);
+    process.exitCode = 1;
+  } else if (historyLongest !== undefined && historyLongest.ms > historyLimit) {
+    console.error(`gate: no read. One block of the phase ${historyLongest.phase} of the start ${historyLongest.start} took ${String(round(historyLongest.ms))} ms with less work than the limit of ${String(historyLimit)} ms: a stall of the runner. Run the measure again.`);
     process.exitCode = 1;
   } else {
     const most = historyWork === undefined ? `no block over ${String(LONG_MS)} ms` : `at most ${String(round(historyWork.workMs))} ms of work in one block`;
