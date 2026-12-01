@@ -15,6 +15,8 @@
  * - The base paths and the tokens did not change. Thus the other copies and the clients of the intake need no change.
  * - The listener of the intake also takes the procedure `alerts.report` (AL-242) with a token of its own. Each token gets only its own procedures.
  * - With check-ins, the listener of the intake also takes the procedure `alerts.checkin` (AL-68) with the token of the intake.
+ * - The token of the check-in links (AL-273) gets only the procedure `alerts.checkin`.
+ * - The face of the intake permits the phone origin of the check-in links in its browser checks. A proxy takes that origin to the listener.
  */
 import { timingSafeEqual } from "node:crypto";
 import { createRegistry, hostPolicy, methodToPath, ms, type Credentials, type Method, type RequestIdentity } from "@procedures/client";
@@ -62,6 +64,16 @@ export interface TellPart {
    * listener of the intake also serves the check-in page at `CHECK_IN_PAGE_PATH` (AL-68-runtime-2).
    */
   readonly checkIn?: CheckInIntake;
+  /**
+   * The token of the check-in links (AL-273): the text of the file `checkin.token`. It gets only the procedure
+   * `alerts.checkin`. Thus a link in a push holds no token of the operator.
+   */
+  readonly checkInToken?: string;
+  /**
+   * The phone origin of the intake (AL-273): the field `phoneIntake` of `copy.json`. The page of a check-in link posts from
+   * this origin through a proxy. Thus the face of the intake permits this origin and its host name in the browser checks.
+   */
+  readonly phoneOrigin?: string;
 }
 
 /** The part of the reports of local producers: the procedure `alerts.report` on the listener of the intake (AL-242). */
@@ -97,6 +109,8 @@ interface Face {
   readonly readOnly: boolean;
   // The phone app of the intake sends the token as the password of HTTP Basic auth (AL-40).
   readonly basic: boolean;
+  // The browser origins that the face permits, with their host names (AL-273). A proxy can keep the host or set the loopback host.
+  readonly origins?: readonly string[];
 }
 
 /**
@@ -114,6 +128,9 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   const report = tell?.report;
   if (report !== undefined && report.token.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the reports has fewer than ${TELL_TOKEN_LENGTH} characters.`);
   if (report !== undefined && report.token === tell?.token) throw new Error("The token of the reports is the token of the intake. Each one needs its own token file.");
+  const linkToken = tell?.checkIn === undefined ? undefined : tell.checkInToken;
+  if (linkToken !== undefined && linkToken.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the check-in links has fewer than ${TELL_TOKEN_LENGTH} characters.`);
+  if (linkToken !== undefined && (linkToken === tell?.token || linkToken === report?.token)) throw new Error("The token of the check-in links is the token of another part. Each one needs its own token file.");
   const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY])];
   const exchangeKeys = exchange?.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY];
   const faces: Face[] = [
@@ -136,12 +153,17 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
           {
             name: "tell" as const,
             basePath: TELL_BASE_PATH,
-            tokens: [{ token: tell.token, principal: "operator", keys: tellKeys }, ...(report === undefined ? [] : [{ token: report.token, principal: "producer", keys: [REPORT_KEY] }])],
+            tokens: [
+              { token: tell.token, principal: "operator", keys: tellKeys },
+              ...(report === undefined ? [] : [{ token: report.token, principal: "producer", keys: [REPORT_KEY] }]),
+              ...(linkToken === undefined ? [] : [{ token: linkToken, principal: "person", keys: [CHECK_IN_KEY] }]),
+            ],
             // The check-in page comes first on its listener. It takes only its own path, and the face of the intake gets each other request.
             listener: { name: "tell", host: "127.0.0.1", port: tell.port, faces: tell.checkIn === undefined ? ["tell"] : [CHECK_IN_PAGE_FACE, "tell"], knobs: LOCAL_LISTENER_KNOBS },
             expose: report === undefined ? tellKeys : [...tellKeys, REPORT_KEY],
             readOnly: false,
             basic: true,
+            ...(tell.checkIn === undefined || tell.phoneOrigin === undefined ? {} : { origins: [new URL(tell.phoneOrigin).origin] }),
           },
         ]),
     ...(api === undefined
@@ -178,6 +200,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
         ...(face.readOnly ? { narrowing: { effects: { writes: [] } } } : {}),
         // A browser reads the routes of the API with GET. The face takes only these paths, and the page gets each other path.
         ...(face.name === "api" ? { allowGet: true, match: isApiRequest } : {}),
+        ...(face.origins === undefined ? {} : { allowedOrigins: [...face.origins], allowedHosts: face.origins.map((origin) => new URL(origin).hostname) }),
       }),
     ]),
     // The face of the page comes after the face of the API on its listener. A path of no file gets 404, as before.

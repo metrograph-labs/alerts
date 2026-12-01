@@ -1112,7 +1112,7 @@
     "references": [
       "UNDRR-ISC HIPs 2025: CH0604 Opioids & Other Addictive Substances, CH0603 Methanol"
     ],
-    "gap": "Round 1 found 1 adopted or planned source with no risk: cdc-han. cfsre-nps-discovery is later: see the reason of each. Round 34: nsw-health-drug-warnings is later, because its warnings come only on a page.",
+    "gap": null,
     "round": 1
   },
   {

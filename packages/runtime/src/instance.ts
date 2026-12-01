@@ -146,6 +146,7 @@ import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_L
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
 import type { CheckInOptions } from "./checkins.ts";
+import { checkInLink } from "./checkin-page.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
@@ -905,6 +906,11 @@ export interface InstanceOptions {
    */
   readonly tell?: TellIntake;
   /**
+   * The token of the check-in links (AL-273): the text of the file `checkin.token`. With it and the field `phoneIntake` of
+   * `copy.json`, each reminder of a check-in holds the check-in link of this copy.
+   */
+  readonly checkInToken?: string;
+  /**
    * The intake of the reports of local producers (AL-242, `report-intake.ts`). With it, the instance has the source `report`.
    * Its fetch gives the observations of the intake, and the merge keeps one report for each id.
    */
@@ -1570,6 +1576,10 @@ export function openInstance(options: InstanceOptions): Instance {
   // operates them. A copy of rank 1 waits its rank before each send, as in the delivery step. The wait of a check-in is the
   // longer wait of its two levels. With no entry `checkIns`, the runtime has no check-in. With no intake of the operator, the
   // person has no way to check in on this copy, thus the copy operates no check-in.
+  // The check-in link of each reminder (AL-273): the page on the phone origin of the intake of this copy, with the token of the links.
+  const phoneIntake = copy.phoneIntake;
+  const linkToken = options.checkInToken;
+  const linkOf = phoneIntake === undefined || linkToken === undefined ? undefined : (checkIn: string): string => checkInLink(phoneIntake, linkToken, checkIn);
   const checkIns: CheckInOptions | undefined =
     config.checkIns === undefined || config.checkIns.length === 0 || options.tell === undefined
       ? undefined
@@ -1587,6 +1597,7 @@ export function openInstance(options: InstanceOptions): Instance {
             config.rankFloor ?? RANK_FLOOR,
           ),
           ...(copy.leaveChannels === undefined ? {} : { leaveChannels: copy.leaveChannels }),
+          ...(linkOf === undefined ? {} : { link: linkOf }),
         };
 
   // The kept part of the last pass of the runtime, from the loop or from a direct call of `pass`. The map reads it. It has

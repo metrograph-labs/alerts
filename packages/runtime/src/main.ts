@@ -71,7 +71,7 @@ import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
 import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } from "./report-intake.ts";
-import { createCheckInIntake } from "./checkin-intake.ts";
+import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
@@ -521,6 +521,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       ? undefined
       : createPositionIntake({ config: config.config, fixes: stored.fixes, write: (fixes) => writeFixes(home, fixes), onFault: (error) => out.error(`The runtime did not write the file ${FIXES_FILE}: ${errorMessage(error)}`) });
   if (moving && tellIntake === undefined) out.error("The configuration has a moving place, but no entry tell. This copy takes no fix, and it does not watch the moving places.");
+  // The token of the check-in links (AL-273). It gets only the procedure alerts.checkin, thus a link in a push holds no token of the operator.
+  const checkInToken = tellIntake === undefined || (config.config.checkIns ?? []).length === 0 ? undefined : await tokenFile(home, CHECK_IN_TOKEN_FILE);
+  if (checkInToken !== undefined && copy.phoneIntake === undefined) out.log("The reminders of the check-ins have no check-in link: copy.json has no phoneIntake.");
   const instance = openInstance({
     config,
     secret,
@@ -543,6 +546,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     run: randomUUID(),
     copy,
     ...(tellIntake === undefined ? {} : { tell: tellIntake }),
+    ...(checkInToken === undefined ? {} : { checkInToken }),
     ...(reportIntake === undefined ? {} : { report: reportIntake }),
     ...(positionIntake === undefined ? {} : { position: positionIntake }),
     ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(smallText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }) }, onExchange }),
@@ -641,6 +645,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           port: tellConfig.port,
           ...(positionIntake === undefined ? {} : { position: positionIntake }),
           ...(checkInIntake === undefined ? {} : { checkIn: checkInIntake }),
+          ...(checkInIntake === undefined || checkInToken === undefined ? {} : { checkInToken }),
+          ...(checkInIntake === undefined || copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
   // The service gives these parts and the API to the one host (AL-212). The host checks the length of each token.

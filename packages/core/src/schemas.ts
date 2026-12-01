@@ -897,6 +897,7 @@ export const messageSchema: z.ZodType<Message, Message> = schemaOf<Message>()(
       title: z.string(),
       body: z.string(),
       url: z.string().exactOptional(),
+      urlTitle: z.string().exactOptional(),
       incident: reportIdSchema,
       expires: instantSchema.exactOptional(),
       quiet: z.boolean(),
@@ -2045,6 +2046,11 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       sounder: copySounderSchema.exactOptional(),
       mesh: copyMeshSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
+      phoneIntake: z
+        .string()
+        .regex(PHONE_ORIGIN, "The phone origin of the intake is https and a host of two labels or more, with no path.")
+        .refine((text) => !IPV4_HOST.test(text), "The phone origin of the intake has a name, not an IPv4 address.")
+        .exactOptional(),
     })
     .readonly(),
 );

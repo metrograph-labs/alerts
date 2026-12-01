@@ -45,6 +45,7 @@ CHANNEL_SUBJECT: build/index.d.ts#CHANNEL_SUBJECT
 CHECK_IN_EVENTS: build/index.d.ts#CHECK_IN_EVENTS
 CHECK_IN_ID: build/index.d.ts#CHECK_IN_ID
 CHECK_IN_LEAST: build/index.d.ts#CHECK_IN_LEAST
+CHECK_IN_LINK_TITLE: build/index.d.ts#CHECK_IN_LINK_TITLE
 CHECK_IN_MACHINE: build/index.d.ts#CHECK_IN_MACHINE
 CHECK_IN_MOST: build/index.d.ts#CHECK_IN_MOST
 CHECK_IN_SYSTEM: build/index.d.ts#CHECK_IN_SYSTEM
@@ -1434,6 +1435,9 @@ export declare const CHECK_IN_ID: RegExp;
 ### build/index.d.ts#CHECK_IN_LEAST
 export declare const CHECK_IN_LEAST: Duration;
 
+### build/index.d.ts#CHECK_IN_LINK_TITLE
+export declare const CHECK_IN_LINK_TITLE = "Check in";
+
 ### build/index.d.ts#CHECK_IN_MACHINE
 export declare const CHECK_IN_MACHINE: Machine;
 
@@ -1974,6 +1978,7 @@ export interface CopySettings {
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
   readonly drift?: DriftConfig;
+  readonly phoneIntake?: string;
 }
 
 ### build/index.d.ts#CopySounder
@@ -3690,6 +3695,7 @@ export interface Message {
   readonly title: string;
   readonly body: string;
   readonly url?: string;
+  readonly urlTitle?: string;
   readonly incident: ReportId;
   readonly expires?: Instant;
   readonly quiet: boolean;
@@ -6464,7 +6470,7 @@ export declare const relevancePolicySchema: z.ZodType<RelevancePolicy, Relevance
 export declare const relevanceSchema: z.ZodType<Relevance, Relevance>;
 
 ### build/index.d.ts#reminderMessage
-export declare function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "cycle" | "tellAt">, send: EscalationSend): Message;
+export declare function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "cycle" | "tellAt">, send: EscalationSend, link?: string): Message;
 
 ### build/index.d.ts#reminderPolicy
 export declare function reminderPolicy(policies: readonly EscalationPolicy[], config: Pick<CheckInConfig, "id">, level: Level): EscalationPolicy | undefined;

@@ -72,6 +72,11 @@ export interface CheckInOptions {
    * step sends and cancels nothing on them. Thus they get no failure of this copy.
    */
   readonly leaveChannels?: readonly ChannelId[];
+  /**
+   * This function gives the check-in link of a check-in, or undefined (AL-273). Each reminder holds the link, thus the
+   * person checks in from the reminder. Without it, a reminder has no link.
+   */
+  readonly link?: (checkIn: string) => string | undefined;
 }
 
 /** The parts of the runtime that the check-ins use. */
@@ -220,7 +225,7 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
   const plannedOf = (config: CheckInConfig, plan: CheckInPlan): PlannedSend[] => {
     const recipient = byPerson.get(config.person);
     const reminders = plan.reminders.map((send): PlannedSend => {
-      const message = reminderMessage(config, plan, send);
+      const message = reminderMessage(config, plan, send, options.link?.(config.id));
       return {
         key: message.key,
         channel: send.channel,
