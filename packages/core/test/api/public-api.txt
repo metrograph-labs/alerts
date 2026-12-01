@@ -447,6 +447,7 @@ PassedFetch: build/index.d.ts#PassedFetch
 PersonConfig: build/index.d.ts#PersonConfig
 PersonId: build/index.d.ts#PersonId
 PersonInterests: build/index.d.ts#PersonInterests
+PersonPrior: build/index.d.ts#PersonPrior
 PersonWatch: build/index.d.ts#PersonWatch
 PlaceBreadth: build/index.d.ts#PlaceBreadth
 PlaceConfig: build/index.d.ts#PlaceConfig
@@ -968,6 +969,7 @@ passPlaces: build/index.d.ts#passPlaces
 personConfigSchema: build/index.d.ts#personConfigSchema
 personIdSchema: build/index.d.ts#personIdSchema
 personInterests: build/index.d.ts#personInterests
+personPriorSchema: build/index.d.ts#personPriorSchema
 personWatchSchema: build/index.d.ts#personWatchSchema
 placeCodesWithContaining: build/index.d.ts#placeCodesWithContaining
 placeConfigSchema: build/index.d.ts#placeConfigSchema
@@ -4077,6 +4079,14 @@ export interface PersonInterests {
   readonly problem?: string;
 }
 
+### build/index.d.ts#PersonPrior
+export interface PersonPrior {
+  readonly deaths: Estimate;
+  readonly injuries: Estimate;
+  readonly year: number;
+  readonly sources: readonly string[];
+}
+
 ### build/index.d.ts#PersonWatch
 export interface PersonWatch {
   readonly person: PersonId;
@@ -5178,6 +5188,7 @@ export interface UnderPrior {
   readonly deaths: Estimate;
   readonly injuries: Estimate;
   readonly area: AlertArea;
+  readonly perPerson?: PersonPrior;
 }
 
 ### build/index.d.ts#Urgency
@@ -6280,6 +6291,9 @@ export declare const personIdSchema: z.ZodType<PersonId, PersonId>;
 
 ### build/index.d.ts#personInterests
 export declare function personInterests(entry: PersonConfig, channels?: readonly ChannelDescriptor[]): PersonInterests;
+
+### build/index.d.ts#personPriorSchema
+export declare const personPriorSchema: z.ZodType<PersonPrior, PersonPrior>;
 
 ### build/index.d.ts#personWatchSchema
 export declare const personWatchSchema: z.ZodType<PersonWatch, PersonWatch>;

@@ -15,7 +15,7 @@ import { STATE_POSTAL } from "@mark1russell7/alerts";
 import { PHENOMENA } from "@mark1russell7/alerts-format-nws";
 
 import { NCEI_KINDS, nceiKind, type HarmRow, type NceiLocalTime, type YearHarm } from "./ncei.ts";
-import { ALERT_SIGNIFICANCES, MARINE_PHENOMENA, MARINE_REASON, NATIONAL_NUMBERS, WATCHWARN_PARAMS, WATCHWARN_URL, type AlertCounts, type AlertSignificance, type CodeCounts, type NumberingCheck } from "./watchwarn.ts";
+import { ALERT_SIGNIFICANCES, MARINE_PHENOMENA, MARINE_REASON, NATIONAL_NUMBERS, WATCHWARN_PARAMS, WATCHWARN_URL, type AlertCounts, type AlertSignificance, type AreaPeople, type CodeCounts, type NumberingCheck, type PeopleLookup, type PeopleSource, peopleMap } from "./watchwarn.ts";
 import { eachYear, type Years } from "./years.ts";
 
 /**
@@ -275,6 +275,19 @@ export interface AreaRate {
   readonly areas: Readonly<Record<string, number>>;
   /** The events of the NCEI kind under an active alert in an area of this kind, with their deaths and injuries, in each year. */
   readonly harm: Readonly<Record<string, HarmCount>>;
+  /** The people of the areas with a read, and the harm in those areas, when the measure has a lookup of the people. */
+  readonly people?: AreaPeopleRate;
+}
+
+/**
+ * The measure of the areas of one kind with a read of their people. The harm counts only the events in those areas.
+ * Thus the sum of the deaths over the sum of the people is the harm to one person in one area under one alert.
+ */
+export interface AreaPeopleRate {
+  /** The areas with a read of their people, and the sum of their people, in each year. */
+  readonly people: Readonly<Record<string, AreaPeople>>;
+  /** The events of the NCEI kind under an active alert in the areas with a read, in each year. */
+  readonly harm: Readonly<Record<string, HarmCount>>;
 }
 
 /** The measure of one alert kind and one significance. */
@@ -337,6 +350,8 @@ export interface UnderSection {
   readonly unplaced: Readonly<Record<string, HarmCount>>;
   /** The measure of each alert kind with one or more alerts, in the order of the codes. */
   readonly kinds: Readonly<Record<string, UnderKind>>;
+  /** The year and the sources of the people of the areas (`AreaRate.people`), when the measure has a lookup. */
+  readonly people?: PeopleSource;
 }
 
 /** The inputs of `underSection`. */
@@ -346,6 +361,8 @@ export interface UnderInput {
   readonly counts: AlertCounts;
   readonly matches: readonly JoinMatch[];
   readonly unplaced: readonly UnplacedHarm[];
+  /** The lookup of the people that the tally of `counts` used, or undefined when the tally has none. */
+  readonly people?: PeopleLookup;
 }
 
 type MutableCount = { events: number; deaths: number; injuries: number };
@@ -364,10 +381,16 @@ const minute = (time: number): string => new Date(time).toISOString().replace(/:
 /**
  * This function makes the section of the harm under an active alert. A pair of a phenomenon and a significance goes to
  * the kind of the phenomenon (`PHENOMENA`). Thus two phenomena of one kind add their alerts, for example `EH` and `XH`.
- * It throws an error for a pair of a phenomenon that the NWS tables do not have.
+ * It throws an error for a pair of a phenomenon that the NWS tables do not have. It also throws an error when the
+ * counts and the input do not have the same year and sources of the people.
  */
 export function underSection(input: UnderInput): UnderSection {
   const years = eachYear(input.years).map(String);
+  const source = input.counts.people;
+  const lookup = input.people;
+  if (JSON.stringify(source) !== JSON.stringify(lookup === undefined ? undefined : { year: lookup.year, sources: lookup.sources }))
+    throw new Error("The counts of the alerts and the input of the section do not have the same lookup of the people.");
+  const people = lookup === undefined ? undefined : peopleMap(lookup);
   const kindPairs = new Map<string, Map<AlertSignificance, string[]>>();
   for (const pair of Object.keys(input.counts.alerts)) {
     const [phenomenon = "", significance = ""] = pair.split(".");
@@ -402,6 +425,7 @@ export function underSection(input: UnderInput): UnderSection {
       if (totalAlerts === 0) continue;
       const harm = new Map(years.map((year) => [year, zero()]));
       const areaHarm = Object.fromEntries(AREA_TYPES.map((type) => [type, new Map(years.map((year) => [year, zero()]))])) as Record<AreaType, Map<string, MutableCount>>;
+      const readHarm = Object.fromEntries(AREA_TYPES.map((type) => [type, new Map(years.map((year) => [year, zero()]))])) as Record<AreaType, Map<string, MutableCount>>;
       const byType = new Map<string, MutableCount>();
       const total = zero();
       const key = `${kind}|${significance}`;
@@ -413,12 +437,25 @@ export function underSection(input: UnderInput): UnderSection {
         if (ncei !== null && nceiKind(event.type) === ncei) {
           addTo(harm.get(String(event.year)) as MutableCount, event);
           addTo(areaHarm[areaType(event.ugc)].get(String(event.year)) as MutableCount, event);
+          if (people?.has(event.ugc) === true) addTo(readHarm[areaType(event.ugc)].get(String(event.year)) as MutableCount, event);
           addTo(total, event);
         }
       }
       const areaCount = (type: AreaType, year: string): number => phenomena.reduce((sum, phenomenon) => sum + (input.counts.areas[`${phenomenon}.${significance}`]?.[type][year] ?? 0), 0);
+      const areaPeople = (type: AreaType, year: string): AreaPeople =>
+        phenomena.reduce(
+          (sum, phenomenon) => {
+            const read = input.counts.areas[`${phenomenon}.${significance}`]?.people?.[type][year];
+            return read === undefined ? sum : { areas: sum.areas + read.areas, people: sum.people + read.people };
+          },
+          { areas: 0, people: 0 },
+        );
       const byArea = Object.fromEntries(
-        AREA_TYPES.map((type) => [type, { areas: Object.fromEntries(years.map((year) => [year, areaCount(type, year)])), harm: Object.fromEntries(areaHarm[type]) }]),
+        AREA_TYPES.map((type) => {
+          const rate = { areas: Object.fromEntries(years.map((year) => [year, areaCount(type, year)])), harm: Object.fromEntries(areaHarm[type]) };
+          if (people === undefined) return [type, rate];
+          return [type, { ...rate, people: { people: Object.fromEntries(years.map((year) => [year, areaPeople(type, year)])), harm: Object.fromEntries(readHarm[type]) } }];
+        }),
       ) as Record<AreaType, AreaRate>;
       significances[significance] = {
         alerts,
@@ -454,5 +491,6 @@ export function underSection(input: UnderInput): UnderSection {
     codes: input.counts.codes,
     unplaced: sorted(unplaced),
     kinds: sorted(kinds),
+    ...(source === undefined ? {} : { people: source }),
   };
 }
