@@ -414,7 +414,7 @@ if (typeof parsed === "string") {
   const gaps: { readonly provider: string; readonly reason: string }[] = HISTORY_GAPS.filter((gap) => providers.has(gap.provider)).map((gap) => ({ ...gap }));
   const readAt = Date.now();
   for (const source of HISTORY_SOURCES.filter((each) => providers.has(each.provider))) {
-    const outcome = await readPageHistory(source, { scheduler, now: () => Date.now() }, measureTransport);
+    const outcome = await readPageHistory(source, { scheduler, now: () => Date.now() }, measureTransport, undefined, parsed.windowDays);
     const measured = outcome.ok ? measureProvider(source, outcome.history, readAt, parsed.windowDays, regionsOf(source.provider)) : { ok: false as const, reason: outcome.problem };
     if (measured.ok) measures.push(...measured.measures.map((measure) => estimated(measure, parsed.estimate)));
     else gaps.push({ provider: source.provider, reason: measured.reason });

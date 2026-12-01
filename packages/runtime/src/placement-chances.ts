@@ -12,6 +12,10 @@
  *   (`VM_PRODUCTS`). An incident is a down time when its impact is `SERVICE_OUTAGE` or its severity is `high`.
  * - The location `global` of a dashboard of Google is the provider, and each other location is a region. The file has
  *   no documented limit, thus the window starts at the oldest incident of the file at the earliest.
+ * - A history is also the list of the post incident reviews of Azure (`readReviewPage` of
+ *   `@mark1russell7/alerts-source-azure`). Only a review of an incident that can stop a running virtual machine counts
+ *   (`stopsHost`), as a down time from its start to its end. A review with no region counts for the provider. The list
+ *   holds only the widespread incidents, thus its down share is lower than the true share (AL-271).
  * - The window ends at the read. It starts `DEFAULT_WINDOW_DAYS` days before, or at the oldest last change of a full list.
  *   A full list does not show an incident with an older last change, and each incident after that time changed after it.
  *   An open incident with no change after that time can be missing. This case is rare. A window of less than `MIN_WINDOW_DAYS` days gives no value.
@@ -36,6 +40,7 @@
  * component of an incident, thus a chance that names components keeps its input with that file.
  */
 
+import { HISTORY_API_PATH as AZURE_HISTORY_PATH, HISTORY_HOST as AZURE_HISTORY_HOST, historyPagePath, readReviewPage, regionSlug, stopsHost, type ReviewIncident } from "@mark1russell7/alerts-source-azure";
 import { GCP_BASE, GLOBAL_LOCATION, INCIDENTS_PATH, readIncidentHistory, VM_PRODUCTS, type PastIncident } from "@mark1russell7/alerts-source-gcp";
 import {
   COMPONENTS_PATH,
@@ -91,8 +96,9 @@ export interface HistorySource {
   /**
    * The kind of the page. A page of Atlassian Statuspage (`statuspage`) tracks only the regions of its components. A
    * dashboard of Google (`google`) lists each incident of each region, thus each region of the offers gets a measure.
+   * The history of Azure (`azure`) lists each widespread incident, thus each region of the offers gets a measure too.
    */
-  readonly kind: "statuspage" | "google";
+  readonly kind: "statuspage" | "google" | "azure";
   /** This function gives the kind of one component of the page from its name. */
   readonly placeOf: (component: string) => ComponentPlace;
   /**
@@ -149,6 +155,11 @@ export function groupPlace(hostGroups: readonly string[]): (component: string) =
   };
 }
 
+/** This function gives the kind of a component that is the slug of a region: that region. */
+export function slugPlace(slug: string): ComponentPlace {
+  return { kind: "region", region: slug };
+}
+
 /**
  * The groups of the DigitalOcean page that a copy on a plain host needs: the host and its network. An incident of
  * another product, for example a managed database or Kubernetes, does not stop a copy on a Droplet.
@@ -160,12 +171,13 @@ export const DIGITALOCEAN_HOST_GROUPS: readonly string[] = ["Droplets", "Network
  * Atlassian Statuspage. The first word of each of its region components is the code of a region of the plan list. The
  * dashboard of Google Cloud gives the history of the provider `gcp`. Its location ids are the region ids of the plan list.
  * The DigitalOcean page is a page of Statuspage with groups. Each region is in the group of each product, and its code in
- * lower case is the slug of the region (AL-271).
+ * lower case is the slug of the region (AL-271). The history of Azure gives the slug of each region of a review.
  */
 export const HISTORY_SOURCES: readonly HistorySource[] = [
   { provider: "linode", host: "status.linode.com", kind: "statuspage", placeOf: codePlace },
   { provider: "gcp", host: new URL(GCP_BASE).host, kind: "google", placeOf: locationPlace },
   { provider: "digitalocean", host: "status.digitalocean.com", kind: "statuspage", placeOf: groupPlace(DIGITALOCEAN_HOST_GROUPS), groups: true },
+  { provider: "azure", host: AZURE_HISTORY_HOST, kind: "azure", placeOf: slugPlace },
 ];
 
 /** The providers of the offers with no usable history. They keep the assumed inputs. */
@@ -496,11 +508,12 @@ function dayOf(time: number): string {
 const DOWN_RULE: Readonly<Record<HistorySource["kind"], string>> = {
   statuspage: "impact major or critical",
   google: "impact SERVICE_OUTAGE or severity high, of a product of a virtual machine",
+  azure: "a post incident review of the network, the power or many services of a region",
 };
 
 /** This function gives the feed of a page: its host and the path of its list of incidents. */
 export function feedOf(source: HistorySource): string {
-  return `${source.host}${source.kind === "google" ? INCIDENTS_PATH : HISTORY_PATH}`;
+  return `${source.host}${source.kind === "google" ? INCIDENTS_PATH : source.kind === "azure" ? AZURE_HISTORY_PATH : HISTORY_PATH}`;
 }
 
 /** The feed of a history and the rule of its down time, for the text of a measure. */
@@ -542,7 +555,7 @@ export function usableWindow(history: PageHistory, host: string, now: number, da
 /**
  * This function gives the measured inputs of one provider from the history of its page. The provider fragment gets one
  * input, and each region fragment that the page tracks gets one input. A dashboard of Google also gives one input to each
- * region of `regions`. It gives a reason and no input when the window is shorter than `MIN_WINDOW_DAYS` days.
+ * region of `regions`, as the history of Azure does. It gives a reason and no input when the window is shorter than `MIN_WINDOW_DAYS` days.
  */
 export function measureProvider(
   source: HistorySource,
@@ -563,7 +576,7 @@ export function measureProvider(
     const place = source.placeOf(name);
     return place.kind === "region" ? [place.region] : [];
   });
-  const all = source.kind === "google" ? [...tracked, ...regions] : tracked;
+  const all = source.kind === "statuspage" ? tracked : [...tracked, ...regions];
   for (const region of [...new Set(all)].sort()) {
     const regionDown = down.filter((incident) => places(incident).some((place) => place.kind === "region" && place.region === region));
     measures.push(measureOf(regionFragment(source.provider, region), feed, regionDown, window));
@@ -585,7 +598,7 @@ export function withMeasures(chances: PlacementChances, measures: readonly Chanc
 /** The history of one page, or the problem of its read. */
 export type HistoryOutcome = { readonly ok: true; readonly history: PageHistory } | { readonly ok: false; readonly problem: string };
 
-async function getJson(host: string, path: string, what: string, pace: Pace, transport: Transport, signal?: AbortSignal): Promise<{ readonly body: string } | { readonly problem: string }> {
+async function getJson(host: string, path: string, what: string, pace: Pace, transport: Transport, signal?: AbortSignal, accept = "application/json"): Promise<{ readonly body: string } | { readonly problem: string }> {
   try {
     const answer = await send(
       pace,
@@ -595,7 +608,7 @@ async function getJson(host: string, path: string, what: string, pace: Pace, tra
         host,
         minIntervalMs: HISTORY_INTERVAL_MS,
         what,
-        exchange: { method: "GET", url: `https://${host}${path}`, headers: { accept: "application/json" }, body: null },
+        exchange: { method: "GET", url: `https://${host}${path}`, headers: { accept }, body: null },
       },
       signal,
     );
@@ -630,14 +643,60 @@ export function googleHistory(incidents: readonly PastIncident[], since: number 
 }
 
 /**
+ * This function gives the history of Azure as the history of a page. Only a review of `stopsHost` stays, with the impact
+ * `major`. Its components are the slugs of its regions (`regionSlug`). The components of the page are the regions of
+ * the kept reviews.
+ */
+export function azureHistory(reviews: readonly ReviewIncident[], since: number | undefined, skipped = 0): PageHistory {
+  const kept: HistoryIncident[] = reviews.filter(stopsHost).map((review) => ({
+    id: review.id,
+    impact: "major",
+    start: review.start,
+    end: review.end,
+    updated: review.end,
+    scheduled: false,
+    components: review.regions.map(regionSlug),
+  }));
+  const components = [...new Set(kept.flatMap((incident) => incident.components))].sort();
+  return { read: { listed: reviews.length, incidents: kept, skipped }, components, since };
+}
+
+/** The most pages of the history of Azure in one read. A page holds approximately 10 reviews, and a year had fewer than 20. */
+export const AZURE_PAGE_LIMIT = 12;
+
+/**
+ * This function reads the pages of the history of Azure, the newest first. It stops at the end of the history, or at a
+ * page with a review older than the window. Then the list holds each review of the window: `since` is 0. At
+ * `AZURE_PAGE_LIMIT` pages, `since` is the start of the oldest review.
+ */
+async function readAzureHistory(source: HistorySource, pace: Pace, transport: Transport, days: number, signal?: AbortSignal): Promise<HistoryOutcome> {
+  const from = pace.now() - days * DAY_MS;
+  const reviews = new Map<string, ReviewIncident>();
+  let skipped = 0;
+  for (let page = 1; page <= AZURE_PAGE_LIMIT; page += 1) {
+    const reply = await getJson(source.host, historyPagePath(page), `page ${String(page)} of the history`, pace, transport, signal, "text/html");
+    if ("problem" in reply) return { ok: false, problem: reply.problem };
+    const read = readReviewPage(reply.body);
+    if (read === undefined) return { ok: false, problem: `Page ${String(page)} of the history is not a list of reviews.` };
+    skipped += read.skipped;
+    for (const review of read.incidents) if (!reviews.has(review.id)) reviews.set(review.id, review);
+    if (read.listed === 0 || read.incidents.some((review) => review.start < from)) return { ok: true, history: azureHistory([...reviews.values()], 0, skipped) };
+  }
+  const oldest = Math.min(...[...reviews.values()].map((review) => review.start));
+  return { ok: true, history: azureHistory([...reviews.values()], Number.isFinite(oldest) ? oldest : pace.now(), skipped) };
+}
+
+/**
  * This function reads the history of the page of one provider through polite-crawler. A page of Statuspage gives the
  * list of incidents, then the list of components. It sends two documented requests, with no query and no personal data.
  * The page stops crawlers under `/api/` in its `robots.txt` file. This read is not a crawl: it asks for two documented
- * files one time in a run. A dashboard of Google gives its one incident file, as the source adapter reads it.
+ * files one time in a run. A dashboard of Google gives its one incident file, as the source adapter reads it. The
+ * history of Azure gives its pages up to the start of the window: `days` days before the read.
  *
  * It does not throw for a failure of the page: it gives the problem. It throws only when the signal aborts.
  */
-export async function readPageHistory(source: HistorySource, pace: Pace, transport: Transport, signal?: AbortSignal): Promise<HistoryOutcome> {
+export async function readPageHistory(source: HistorySource, pace: Pace, transport: Transport, signal?: AbortSignal, days: number = DEFAULT_WINDOW_DAYS): Promise<HistoryOutcome> {
+  if (source.kind === "azure") return readAzureHistory(source, pace, transport, days, signal);
   if (source.kind === "google") {
     const file = await getJson(source.host, INCIDENTS_PATH, "the incident file", pace, transport, signal);
     if ("problem" in file) return { ok: false, problem: file.problem };
