@@ -35,6 +35,8 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
     const start = startOf(observation);
     if (start !== undefined && (newest === undefined || start > newest.start)) newest = { start, fetched: observation.fetched };
   }
+  // No observation: the window has no complete minute, so the newest minute is older than the window (AL-269).
+  if (observations.length === 0) return { pass: false, reason: "the fetch has no complete minute of the grid frequency: the meter has a gap", late: true };
   if (newest === undefined) return { pass: false, reason: "the fetch has no complete minute of the grid frequency" };
   const minutes = ((newest.fetched - newest.start) / MINUTE_MS).toFixed(1);
   const text = new Date(newest.start).toISOString().replace(".000Z", "Z");

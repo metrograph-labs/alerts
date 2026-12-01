@@ -833,6 +833,7 @@ historyPayload: build/index.d.ts#historyPayload
 historyPayloadSchema: build/index.d.ts#historyPayloadSchema
 historyPlaceSchema: build/index.d.ts#historyPlaceSchema
 historyRegionSchema: build/index.d.ts#historyRegionSchema
+historySteps: build/index.d.ts#historySteps
 historyTimes: build/index.d.ts#historyTimes
 historyView: build/index.d.ts#historyView
 holdKey: build/index.d.ts#holdKey
@@ -5874,6 +5875,9 @@ export declare const historyPlaceSchema: z.ZodType<HistoryPlace, HistoryPlace>;
 
 ### build/index.d.ts#historyRegionSchema
 export declare const historyRegionSchema: z.ZodType<HistoryRegion, HistoryRegion>;
+
+### build/index.d.ts#historySteps
+export declare function historySteps(input: HistoryInput): Generator<void, HistoryPayload, undefined>;
 
 ### build/index.d.ts#historyTimes
 export declare function historyTimes(kept: Histories): readonly Instant[];

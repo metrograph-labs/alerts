@@ -3192,5 +3192,47 @@
     "name": "The ministry of labour, employment and social solidarity of Quebec (MTESS)",
     "issues": null,
     "note": "The record of quebec-collective-layoff-lists names this issuer. Employers in Quebec send their notices of collective layoff to it."
+  },
+  {
+    "id": "doe-ceser",
+    "name": "The US Department of Energy, Office of Cybersecurity, Energy Security, and Emergency Response (CESER)",
+    "issues": null,
+    "note": "The record of doe-oe417-summaries names this issuer. Utilities and balancing authorities send their reports on form OE-417 to the DOE."
+  },
+  {
+    "id": "hydro-quebec",
+    "name": "Hydro-Québec, the public electric utility of Quebec",
+    "issues": null,
+    "note": "The record of hydro-quebec-bis-outages names this issuer."
+  },
+  {
+    "id": "pepco",
+    "name": "Pepco (the Potomac Electric Power Company)",
+    "issues": null,
+    "note": "The record of dc-pepco-outage-layer names this issuer. The layer copies the outage map of Pepco for the District of Columbia."
+  },
+  {
+    "id": "pnnl",
+    "name": "PNNL, the Pacific Northwest National Laboratory",
+    "issues": null,
+    "note": "The record of pnnl-event-correlated-outages names this publisher."
+  },
+  {
+    "id": "ladwp",
+    "name": "LADWP (the Los Angeles Department of Water and Power)",
+    "issues": null,
+    "note": "The record of ladwp-power-outages names this issuer."
+  },
+  {
+    "id": "nged",
+    "name": "National Grid Electricity Distribution (NGED)",
+    "issues": null,
+    "note": "The record of nged-live-power-cuts names this issuer. NGED is the distribution operator of the Midlands, the South West and South Wales."
+  },
+  {
+    "id": "ssen",
+    "name": "SSEN (Scottish and Southern Electricity Networks)",
+    "issues": null,
+    "note": "The record of ssen-power-track names this issuer."
   }
 ]

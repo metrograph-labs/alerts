@@ -56,6 +56,17 @@ export function queryPath(now: Instant): string {
   return `${FREQUENCY_PATH}?region=${FREQUENCY_REGION}&start=${String(start)}&end=${String(Math.floor(now / 1000))}`;
 }
 
+/** The body of the answer of the API for a window with no rows (`fixtures/README.md`). */
+export const NO_CONTENT_BODY = "no content available";
+
+/**
+ * This function tells if an answer is the answer of the API for a window with no rows: the status 404 and the body
+ * `NO_CONTENT_BODY`. Each other 404 is a refusal.
+ */
+export function isEmptyWindow(reply: Reply | undefined): boolean {
+  return reply !== undefined && reply.status === 404 && reply.body.trim() === NO_CONTENT_BODY;
+}
+
 /** The observations of one answer, and the value `complete`. */
 export interface Read {
   readonly observations: readonly Observation[];
@@ -161,6 +172,8 @@ export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (inp
 
   return async (_input, signal) => {
     const requested = await requester.get({ path: queryPath(now()), what: "the grid frequency of the past minutes" }, signal);
+    // An empty window is a gap of the meter, not a refusal (AL-269). The canary tells of the old series.
+    if (!requested.ok && isEmptyWindow(requested.answer?.reply)) return { ok: true, observations: [], complete: true };
     if (!requested.ok) return { ok: false, failure: requested.failure };
     const { url, answer, latency } = requested;
     const read = readAnswer(answer.reply, url, series, now(), latency);
