@@ -2335,6 +2335,22 @@ Each reminder of a check-in can hold the link of the check-in page (AL-273). The
 - The link is `<phoneIntake>/checkin#token=<token>&checkin=<id>`. A Pushover message shows it as a button with the title `Check in`.
 - A message to a contact holds no link. Without `phoneIntake`, the reminders hold no link, and the log of the start tells it.
 
+#### The press of the key 1 in a reminder call
+
+Each reminder call of a check-in can ask for the key 1 (AL-273). The person presses 1, and the check-in goes to the intake of the copy.
+
+- A reminder gets the field `press` of `Message`: the text `Press 1 to check in.` and the check-in that it is about.
+- A check-in with a code or a duress code gets no press. The person checks in with the link. AL-276 adds codes by the keypad.
+- The Twilio call channel asks for one key only when its option `press` gives an address. Without it, the call has no `<Gather>`.
+- The address is the protected Function `/checkin` of the service of the outage call. Twilio signs each request to it.
+- The address holds only the id of the check-in and the id of the copy. It holds no token.
+- Each copy deploys two variables: the address of its procedure `alerts.checkin` and the token of `checkin.token`. A copy deploys only its own two.
+- The runtime gives the press address only after a good deploy of the outage call in the same process, and only with `phoneIntake` and `checkin.token`.
+- The Function posts `{checkIn}` to `<phoneIntake>/tell/alerts/checkin` with the token, in 8 seconds or less.
+- Only the key 1 checks in. The call says that the check-in is received, or it tells the person to open the link.
+- No reply and no log line of the Function holds the token.
+- The servers of Twilio must reach `phoneIntake`. A proxy of only the private network does not give this. Then each press tells the person to open the link.
+
 #### The fault cases
 
 The tests of `checkin.test.ts` cover these cases:

@@ -77,6 +77,25 @@ describe("the map of a message to a call", () => {
     expect(call.twiml?.match(/<Say>/g)).toHaveLength(CALL_REPEATS);
   });
 
+  it("asks for the key 1 of a message with a press when the options give its address (AL-273)", () => {
+    const about = { system: "alerts.checkin", id: "daily" };
+    const pressed = message("urgent", { press: { text: "Press 1 to check in", about } });
+    const action = "https://functions.example.net/checkin?checkin=daily&copy=a";
+    const asked: unknown[] = [];
+    const call = twilioCallOf(pressed, ADDRESS, AT, { from: FROM, press: (subject) => (asked.push(subject), action) });
+    if ("refused" in call) throw new Error(call.refused);
+    expect(asked).toEqual([about]);
+    expect(call.twiml).toContain(`<Gather input="dtmf" numDigits="1" timeout="5" action="${action.replace("&", "&amp;")}" method="POST">`);
+    expect(call.twiml?.match(/<Say>/g)).toHaveLength(CALL_REPEATS);
+    expect(call.twiml).toContain(`${CALL_LAST_SENTENCE} Press 1 to check in.</Say>`);
+    // With no address, and for a message with no press, the call says its text with no wait for a key.
+    for (const plain of [twilioCallOf(pressed, ADDRESS, AT, { from: FROM, press: () => undefined }), twilioCallOf(pressed, ADDRESS, AT, { from: FROM }), twilioCallOf(message("urgent"), ADDRESS, AT, { from: FROM, press: () => action })]) {
+      if ("refused" in plain) throw new Error(plain.refused);
+      expect(plain.twiml).not.toContain("<Gather");
+      expect(plain.twiml).not.toContain("Press 1");
+    }
+  });
+
   it("refuses a quiet message, a message that expired and an address that the core refuses, with no value in the reason", () => {
     expect(twilioCallOf(message("notice", { quiet: true }), ADDRESS, AT, { from: FROM })).toEqual({ refused: "A call has no silent mode, thus a quiet message gets no call.", kind: "quiet" });
     expect(twilioCallOf(message("notice", { expires: AT }), ADDRESS, AT, { from: FROM })).toEqual({ refused: "The message expired before the send.", kind: "expired" });

@@ -173,6 +173,7 @@ export function createTwilioCallChannel(options: TwilioCallChannelOptions): Chan
 }
 
 export * from "./outage.ts";
+export * from "./checkin-press.ts";
 export * from "./list.ts";
 export * from "./deploy.ts";
 // The file of the bundles. The module imports no esbuild (AL-112).

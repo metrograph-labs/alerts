@@ -22,6 +22,7 @@ const BUNDLES: readonly FunctionBundle[] = [
   { path: OUTAGE_PATHS.entry, visibility: "public", code: "exports.handler = () => 'entry';" },
   { path: OUTAGE_PATHS.press, visibility: "protected", code: "exports.handler = () => 'press';" },
   { path: OUTAGE_PATHS.ended, visibility: "protected", code: "exports.handler = () => 'ended';" },
+  { path: OUTAGE_PATHS.checkin, visibility: "protected", code: "exports.handler = () => 'checkin';" },
 ];
 const SOURCES = ["src/functions/outage.ts", "src/functions/press.ts", "src/functions/ended.ts"];
 

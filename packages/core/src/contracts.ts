@@ -861,6 +861,17 @@ export interface WhyLimit {
   readonly words?: number;
 }
 
+/**
+ * The reply of a person to a message by the key 1 of the phone (AL-273). The subject tells what the key answers, for example
+ * `{ system: "alerts.checkin", id: <the check-in> }`. The channel gives the key to the address of that subject.
+ */
+export interface MessagePress {
+  /** The text that asks for the key, for example `Press 1 to check in.` The call says it after the text of the message. */
+  readonly text: string;
+  /** The subject that the key answers. */
+  readonly about: { readonly system: string; readonly id: string };
+}
+
 /** One message to one person on one channel. */
 export interface Message {
   /**
@@ -875,6 +886,11 @@ export interface Message {
   readonly url?: string;
   /** The text of the link of `url`, for example `Check in`. A channel with a button for the link shows it. */
   readonly urlTitle?: string;
+  /**
+   * The reply of the person by a key of the phone (AL-273). A call channel with keys says the text and waits for the key 1.
+   * Each other channel ignores it.
+   */
+  readonly press?: MessagePress;
   /** A report of the incident: its anchor at the time of the send. */
   readonly incident: ReportId;
   /** The time after which the message has no use. */

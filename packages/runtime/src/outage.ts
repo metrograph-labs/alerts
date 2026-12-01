@@ -23,6 +23,7 @@ import {
   TWILIO_CALL_COST_USD,
   twilioCallDescriptor,
   type BundleStore,
+  type CheckInPressIntake,
   type OutageList,
   type OutageMonthCap,
   type TwilioCredentials,
@@ -55,6 +56,8 @@ export interface OutageSetup {
   readonly from: string;
   /** The Twilio number that sends the texts, from the keys. Without it, the list has no text. */
   readonly textFrom?: string;
+  /** The intake of this copy for the press of the check-in reminders (AL-273). Without it, the deploy sets no variable of it. */
+  readonly checkIn?: CheckInPressIntake;
 }
 
 /** The keys of Twilio that the outage call reads: the credentials, the number of the call channel and the number of the texts. */
@@ -160,6 +163,11 @@ export interface OutageDeployWorker {
   /** This method gives the state of the last deploy. */
   state(): OutageDeployState;
   /**
+   * This method gives the base address of the Functions from the last good deploy of this process, for example
+   * `https://alerts-outage-0000-prod.twil.io`, or undefined before it (AL-273). It is private, thus the state does not hold it.
+   */
+  base(): string | undefined;
+  /**
    * This method tells the worker that the start of the copy is good. The first deploy comes `steadyWait` after the first call.
    * Before the first call, the worker deploys nothing. A second call changes nothing.
    */
@@ -187,6 +195,7 @@ export function outageDeployWorker(options: OutageDeployOptions): OutageDeployWo
   }
   if (retryCap < retryBase) throw new Error("The longest wait of the deploy of the outage call is shorter than its first wait.");
   let state: OutageDeployState = { state: "pending" };
+  let base: string | undefined;
   // The time of the first deploy on the monotonic clock, from the first call of steady(). Before it, an iteration does not deploy.
   let steadyAt: number | undefined;
   let cancelWake: (() => void) | undefined;
@@ -222,6 +231,7 @@ export function outageDeployWorker(options: OutageDeployOptions): OutageDeployWo
         }
         if (!result.ok) return fail(result.stage, result.errors.join(" "), failures);
         state = { state: "current", at: options.wall.now(), changed: result.changed };
+        base = `https://${result.domainName}`;
         if (result.changed) options.log?.("The deploy of the outage call changed the Functions. The new build is live.");
         return undefined;
       },
@@ -239,7 +249,7 @@ export function outageDeployWorker(options: OutageDeployOptions): OutageDeployWo
       worker.wake();
     });
   };
-  return { worker, state: () => state, steady };
+  return { worker, state: () => state, base: () => base, steady };
 }
 
 /** The effects of the deploy of the instance. */
@@ -274,7 +284,7 @@ export function fileBundleStore(path: string): BundleStore {
 
 /** This function gives the deploy of a setup: the bundles, the plan and the requests of `deployOutage`. */
 export function outageDeploy(setup: OutageSetup, ports: OutageDeployPorts): (signal: AbortSignal) => Promise<TwilioServerlessDeployResult> {
-  const { credentials, list, token, from, textFrom } = setup;
+  const { credentials, list, token, from, textFrom, checkIn } = setup;
   return (signal) =>
     deployOutage(
       {
@@ -285,7 +295,7 @@ export function outageDeploy(setup: OutageSetup, ports: OutageDeployPorts): (sig
         ...(ports.log === undefined ? {} : { log: ports.log }),
       },
       credentials,
-      { list, token, from, ...(textFrom === undefined ? {} : { textFrom }) },
+      { list, token, from, ...(textFrom === undefined ? {} : { textFrom }), ...(checkIn === undefined ? {} : { checkIn }) },
       { ...(ports.bundles === undefined ? {} : { store: ports.bundles }), ...(ports.log === undefined ? {} : { log: ports.log }) },
     );
 }

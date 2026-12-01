@@ -5,12 +5,14 @@
  * - The client of each port is the helper library of Twilio, from `context.getTwilioClient()`. The account of the Functions owns it, so the files hold no key.
  * - The list is the private Asset `OUTAGE_LIST_ASSET`. Only the Functions of the service can read it.
  * - The deploy sets the variables `OUTAGE_TOKEN` and `OUTAGE_FROM` of the environment, and `OUTAGE_TEXT_FROM` when the secrets name a sender of texts.
+ * - A copy with check-in links also sets the two variables of its intake (`checkInPressVariables`, AL-273).
  */
 
 import { errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { entryFunction, endedFunction, pressFunction, type FunctionReply, type OutagePorts, type OutageRequest } from "./function.ts";
 import { outageListProblems, outageListSchema, type OutageList } from "./outage.ts";
+import { checkInPressFunction, checkInPressVariables, type CheckInPressPorts, type CheckInPressTarget } from "./checkin-press.ts";
 
 /** The path of the private Asset that holds the list as JSON. */
 export const OUTAGE_LIST_ASSET = "/outage-list.json";
@@ -191,6 +193,28 @@ export function runtimePorts(context: RuntimeContext, globals: RuntimeGlobals): 
     },
     now: globals.now,
     log: globals.log,
+  };
+}
+
+/**
+ * This function gives the handler of the press Function of the check-in reminders (AL-273). The variables of the service give
+ * the intake of each copy (`checkInPressVariables`).
+ */
+export function checkInRuntimeHandler(globals: () => RuntimeGlobals, post: CheckInPressPorts["post"]): RuntimeHandler {
+  return (context, event, callback) => {
+    const live = globals();
+    // The runtime of Twilio gives each variable of the environment as a field of the context.
+    const variables = context as unknown as Readonly<Record<string, unknown>>;
+    const target = (copy: string): CheckInPressTarget | undefined => {
+      const names = checkInPressVariables(copy);
+      const url = variables[names.url];
+      const token = variables[names.token];
+      return typeof url === "string" && url !== "" && typeof token === "string" && token !== "" ? { url, token } : undefined;
+    };
+    checkInPressFunction({ target, post, log: live.log }, event).then(
+      (reply) => callback(null, responseOf(live, reply)),
+      (error: unknown) => callback(error),
+    );
   };
 }
 

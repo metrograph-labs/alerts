@@ -19,6 +19,7 @@ import {
 import type { TwilioCredentials } from "@procedures/notify/twilio";
 import { FUNCTION_DEPENDENCIES, FUNCTION_RUNTIME, outageBundles, type FunctionBundle, type OutageBundlesOptions } from "./bundle-file.ts";
 import { OUTAGE_PATHS, type OutageList } from "./outage.ts";
+import { checkInPressVariables } from "./checkin-press.ts";
 import { OUTAGE_LIST_ASSET } from "./twilio-runtime.ts";
 
 export type { TwilioServerlessDeployPorts, TwilioServerlessDeployResult } from "@procedures/notify/twilio-serverless";
@@ -52,6 +53,21 @@ export interface OutageDeployInput {
   readonly from: string;
   /** The Twilio number that sends the texts. Without it, the plan sets no variable `OUTAGE_TEXT_FROM`. */
   readonly textFrom?: string | undefined;
+  /**
+   * The intake of this copy for the press of the check-in reminders (AL-273). The plan sets its two variables. A deploy
+   * changes no variable that is not in its plan. Thus each copy keeps the variables of the other copies.
+   */
+  readonly checkIn?: CheckInPressIntake | undefined;
+}
+
+/** The intake of one copy for the press Function of the check-in reminders. */
+export interface CheckInPressIntake {
+  /** The id of the copy. The address of each press of this copy holds it. */
+  readonly copy: string;
+  /** The address of the procedure `alerts.checkin` of the intake of the copy, on its phone origin. */
+  readonly url: string;
+  /** The token of the check-in links of the copy. */
+  readonly token: string;
 }
 
 /**
@@ -78,13 +94,20 @@ export function outageDeployPlan(input: OutageDeployInput): TwilioServerlessDepl
     functions,
     assets,
     build,
-    variables: { OUTAGE_TOKEN: input.token, OUTAGE_FROM: input.from, ...(input.textFrom === undefined ? {} : { OUTAGE_TEXT_FROM: input.textFrom }) },
+    variables: { OUTAGE_TOKEN: input.token, OUTAGE_FROM: input.from, ...(input.textFrom === undefined ? {} : { OUTAGE_TEXT_FROM: input.textFrom }), ...checkInVariables(input.checkIn) },
     version: canonicalHash({ functions, assets, build }, { form: "json" }).slice(0, VERSION_LENGTH),
   };
 }
 
-/** The private parts of a deploy: the list, the token and the numbers. */
-export type OutageSecrets = Pick<OutageDeployInput, "list" | "token" | "from" | "textFrom">;
+// The two variables of the intake of a copy, or none.
+function checkInVariables(intake: CheckInPressIntake | undefined): Record<string, string> {
+  if (intake === undefined) return {};
+  const names = checkInPressVariables(intake.copy);
+  return { [names.url]: intake.url, [names.token]: intake.token };
+}
+
+/** The private parts of a deploy: the list, the token, the numbers and the intake of the copy. */
+export type OutageSecrets = Pick<OutageDeployInput, "list" | "token" | "from" | "textFrom" | "checkIn">;
 
 /**
  * This function gets the bundles of the Functions and deploys the plan. It gives the result of

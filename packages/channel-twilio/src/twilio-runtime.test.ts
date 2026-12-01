@@ -2,7 +2,9 @@ import type { ChannelId, PersonId } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { CHANNEL_ID } from "./descriptor.ts";
 import type { OutageList } from "./outage.ts";
+import { CHECK_IN_PRESS_TEXTS } from "./checkin-press.ts";
 import {
+  checkInRuntimeHandler,
   OUTAGE_LIST_ASSET,
   readOutageList,
   runtimeHandler,
@@ -201,6 +203,32 @@ describe("runtimeHandler", () => {
     const handler = runtimeHandler("ended", () => globalsOf(JSON.stringify(LIST), [], fakeResponse()));
     const error = await new Promise<unknown>((resolve) => handler(contextOf(fakeClient(), { DOMAIN_NAME: undefined }), {}, resolve));
     expect(error).toEqual(new Error("The context has no DOMAIN_NAME."));
+  });
+});
+
+describe("checkInRuntimeHandler", () => {
+  it("reads the intake of the copy from the variables of the context, and posts the check-in with its token (AL-273)", async () => {
+    const response = fakeResponse();
+    const posted: [string, string][] = [];
+    const handler = checkInRuntimeHandler(
+      () => globalsOf(JSON.stringify(LIST), [], response),
+      (url, init) => {
+        posted.push([url, init.headers["authorization"] ?? ""]);
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
+      },
+    );
+    // The fake variables of two copies. The press of the copy slot-b uses only its own two.
+    const variables = { CHECKIN_URL_SLOT_B: "https://b.example.net/tell/alerts/checkin", CHECKIN_TOKEN_SLOT_B: "b".repeat(40), CHECKIN_URL_SLOT_A: "https://a.example.net/tell/alerts/checkin", CHECKIN_TOKEN_SLOT_A: "a".repeat(40) };
+    const context = { ...contextOf(fakeClient()), ...variables } as RuntimeContext;
+    const call = (event: Record<string, unknown>) => new Promise<RuntimeResponse | undefined>((resolve, reject) => handler(context, event, (error, reply) => (error === null ? resolve(reply) : reject(error))));
+    expect(await call({ checkin: "daily", copy: "slot-b", Digits: "1" })).toBe(response);
+    expect(posted).toEqual([["https://b.example.net/tell/alerts/checkin", `Bearer ${"b".repeat(40)}`]]);
+    expect(response.headers).toEqual([["Content-Type", "text/xml"]]);
+    expect(response.bodies[0]).toContain(CHECK_IN_PRESS_TEXTS.taken);
+    // A copy with no variables gets the text refused, and the handler posts nothing.
+    await call({ checkin: "daily", copy: "slot-c", Digits: "1" });
+    expect(posted).toHaveLength(1);
+    expect(response.bodies[1]).toContain(CHECK_IN_PRESS_TEXTS.refused);
   });
 });
 

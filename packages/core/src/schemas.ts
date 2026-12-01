@@ -898,6 +898,7 @@ export const messageSchema: z.ZodType<Message, Message> = schemaOf<Message>()(
       body: z.string(),
       url: z.string().exactOptional(),
       urlTitle: z.string().exactOptional(),
+      press: z.strictObject({ text: z.string().min(1), about: z.strictObject({ system: z.string().min(1), id: z.string().min(1) }).readonly() }).readonly().exactOptional(),
       incident: reportIdSchema,
       expires: instantSchema.exactOptional(),
       quiet: z.boolean(),

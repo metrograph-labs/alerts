@@ -177,6 +177,7 @@ async function start(steps: readonly Step[], more: Partial<OutageDeployOptions> 
   });
   running.push(outage);
   expect(outage.state()).toEqual({ state: "pending" });
+  expect(outage.base()).toBeUndefined();
   await outage.worker.start(new AbortController().signal, detachedLifecycle(clock));
   await clock.advance(0);
   await settle();
@@ -199,6 +200,9 @@ describe("outageDeployWorker", () => {
     const { clock, outage, starts, lines } = await start([DONE]);
     expect(starts).toEqual([0]);
     expect(outage.state()).toEqual({ state: "current", at: T0, changed: true });
+    // The base of the Functions comes from the good deploy (AL-273). The state holds no private value.
+    expect(outage.base()).toBe(`https://${DONE.domainName}`);
+    expect(JSON.stringify(outage.state())).not.toContain(DONE.domainName);
     expect(lines).toEqual(["The deploy of the outage call changed the Functions. The new build is live."]);
     await walk(clock, TIMES.every);
     expect(starts).toEqual([0, TIMES.every]);
