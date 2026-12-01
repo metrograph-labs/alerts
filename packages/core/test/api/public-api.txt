@@ -256,6 +256,7 @@ HEALTH_MACHINE: build/index.d.ts#HEALTH_MACHINE
 HELD_SHOWN: build/index.d.ts#HELD_SHOWN
 HISTORY_BUCKET: build/index.d.ts#HISTORY_BUCKET
 HISTORY_FORMAT: build/index.d.ts#HISTORY_FORMAT
+HISTORY_STEP_ITEMS: build/index.d.ts#HISTORY_STEP_ITEMS
 HealthOptions: build/index.d.ts#HealthOptions
 HealthPayload: build/index.d.ts#HealthPayload
 HealthPayloadInput: build/index.d.ts#HealthPayloadInput
@@ -1033,6 +1034,7 @@ reminderMessage: build/index.d.ts#reminderMessage
 reminderPolicy: build/index.d.ts#reminderPolicy
 reportId: build/index.d.ts#reportId
 reportIdSchema: build/index.d.ts#reportIdSchema
+reportLookup: build/index.d.ts#reportLookup
 reportPasses: build/index.d.ts#reportPasses
 reportSchema: build/index.d.ts#reportSchema
 reportsShared: build/index.d.ts#reportsShared
@@ -2853,6 +2855,9 @@ export declare const HISTORY_BUCKET: Duration;
 
 ### build/index.d.ts#HISTORY_FORMAT
 export declare const HISTORY_FORMAT = "alerts-history/1";
+
+### build/index.d.ts#HISTORY_STEP_ITEMS
+export declare const HISTORY_STEP_ITEMS = 2048;
 
 ### build/index.d.ts#HealthOptions
 export interface HealthOptions {
@@ -5835,7 +5840,9 @@ export declare function fixProblems(fix: PositionFix): string[];
 export declare function foreignIncidents(reports: readonly {
   readonly id: string;
   readonly source: string;
-}[], sources: ReadonlySet<string> | undefined): (incident: Pick<Incident, "anchor" | "reports">) => boolean;
+}[] | ((id: ReportId) => {
+  readonly source: string;
+} | undefined), sources: ReadonlySet<string> | undefined): (incident: Pick<Incident, "anchor" | "reports">) => boolean;
 
 ### build/index.d.ts#gapGrade
 export declare function gapGrade(entry: Coverage, threatened: boolean): {
@@ -6495,6 +6502,9 @@ export declare function reportId(input: ReportIdInput): ReportId;
 
 ### build/index.d.ts#reportIdSchema
 export declare const reportIdSchema: z.ZodType<ReportId, ReportId>;
+
+### build/index.d.ts#reportLookup
+export declare function reportLookup(state: MergeState): (id: ReportId) => Report | undefined;
 
 ### build/index.d.ts#reportPasses
 export declare function reportPasses(filter: ReportFilter, report: Report): boolean;
