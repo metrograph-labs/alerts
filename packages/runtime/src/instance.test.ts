@@ -1613,7 +1613,9 @@ describe("the moving places of the instance (AL-40)", () => {
     expect(page.items.length).toBeGreaterThan(0);
     holdsNoFix(page);
     holdsNoFix(instance.map());
-    holdsNoFix(instance.history(null));
+    const history = await instance.history(null);
+    expect(history.format).toBe("alerts-history/1");
+    holdsNoFix(history);
     const health = instance.health();
     holdsNoFix(health);
     expect(health.reads).toEqual(expect.arrayContaining([{ what: `fixes of the moving place ${MOVING_PLACE}`, at: T0 - MINUTE, failed: false, next: T0 + 29 * MINUTE }]));

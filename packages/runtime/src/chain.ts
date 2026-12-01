@@ -6,8 +6,13 @@
  * the layer of risks for the state of each function with these parts down. It gives the new single points of failure:
  * the points with the down parts, less the points with no part down. Thus a single point that the design accepts gives no
  * report, and a single point that an outage makes gives one.
+ *
+ * The function `chainOfJoined` makes the stack of the configuration from a joined stack and its risk report (AL-263). Thus
+ * the runtime reads the same parts as the gate and the report of the joined stack.
  */
-import type { ChainConfig, ChainPart, Incident, PersonId, PersonWatch, RedundancyState } from "@mark1russell7/alerts";
+import type { ChainConfig, ChainPart, ChainSubject, Incident, PersonId, PersonWatch, RedundancyState } from "@mark1russell7/alerts";
+import { isRecord } from "@mark1russell7/optional/read";
+import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { goalStates, RISK_SCHEMA, type RiskLayer } from "@mark1russell7/stack-risk";
 import { parseRisk } from "@mark1russell7/stack-risk/schema";
 import { checkStack, type Stack } from "@mark1russell7/system-stack";
@@ -76,6 +81,57 @@ export function chainProblems(config: ChainConfig | undefined): readonly string[
   if (config === undefined) return [];
   const read = readChain(config);
   return read.ok ? [] : read.problems;
+}
+
+/** The format of the risk report of a joined stack (AL-263). */
+export const RISK_REPORT_SCHEMA = "risk-report/1";
+
+/** The input of `chainOfJoined`. */
+export interface JoinedChainInput {
+  /** The text of the file of the joined stack (`stack/1`). The hash of the report is the hash of this text. */
+  readonly joined: string;
+  /** The risk report of the joined stack (`risk-report/1`), after its JSON parse. */
+  readonly risk: unknown;
+  /** The subjects of the sources. Each one names a part of the joined stack. */
+  readonly subjects: readonly ChainSubject[];
+}
+
+/** The result of `chainOfJoined`: the configuration of the chain, or the problems. */
+export type JoinedChain = { readonly ok: true; readonly config: ChainConfig; readonly functions: number } | { readonly ok: false; readonly problems: readonly string[] };
+
+/**
+ * This function makes the configuration of the chain from a joined stack and its risk report (AL-263). Each function of the
+ * report becomes a goal that survives one failure. Thus the runtime tells each new single point of each function. It gives
+ * a problem for each of these faults:
+ *
+ * - a report with a different format, or with no function
+ * - a hash or a count of the parts that is different from the joined stack
+ * - each fault of `readChain` on the result
+ *
+ * The function is pure and does not throw.
+ */
+export function chainOfJoined(input: JoinedChainInput): JoinedChain {
+  const { risk } = input;
+  if (!isRecord(risk) || risk["schema"] !== RISK_REPORT_SCHEMA) return { ok: false, problems: [`chain: the risk report has no format "${RISK_REPORT_SCHEMA}".`] };
+  const header = risk["stack"];
+  const functions = risk["functions"];
+  if (!isRecord(header) || !Array.isArray(functions) || functions.length === 0) return { ok: false, problems: ["chain: the risk report has no stack header or no function."] };
+  const hash = sha256Hex(input.joined);
+  if (header["sha256"] !== hash) return { ok: false, problems: ["chain: the hash of the joined stack is different from the hash in its risk report. Write the report again."] };
+  let joined: unknown;
+  try {
+    joined = JSON.parse(input.joined);
+  } catch {
+    return { ok: false, problems: ["chain: the joined stack is not JSON."] };
+  }
+  if (!isRecord(joined) || !Array.isArray(joined["parts"])) return { ok: false, problems: ["chain: the joined stack has no parts."] };
+  if (header["parts"] !== joined["parts"].length) return { ok: false, problems: [`chain: the risk report counts ${String(header["parts"])} parts, and the joined stack has ${String(joined["parts"].length)}.`] };
+  const goals = functions.map((entry: unknown) => ({ part: isRecord(entry) && typeof entry["part"] === "string" ? entry["part"] : "", survives: 1 }));
+  if (goals.some((goal) => goal.part === "")) return { ok: false, problems: ["chain: a function of the risk report has no part."] };
+  const layers = isRecord(joined["layers"]) ? joined["layers"] : {};
+  const config: ChainConfig = { stack: { ...joined, layers: { ...layers, [RISK_SCHEMA]: { schema: RISK_SCHEMA, goals } } }, subjects: input.subjects };
+  const problems = chainProblems(config);
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, config, functions: goals.length };
 }
 
 /** The person id of the watch of the chain (`chainWatch`). No person of a configuration has it, and it gets no delivery. */

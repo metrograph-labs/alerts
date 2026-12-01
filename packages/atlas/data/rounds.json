@@ -4177,5 +4177,149 @@
       "members": 1757,
       "cause": "Round 72 plans twc-warn-listings and dila-bodacc-pcl for the class of the loss of income. Thus the class has 2 planned sources, and the gaps go to 44."
     }
+  },
+  {
+    "round": 73,
+    "date": "2026-11-30",
+    "by": "One session, from a read of the DNS names of the alert sources by the home cluster.",
+    "method": "The round did no new search. It corrected the path of one source from a DNS read of its host: www.tsunami.gov is a CNAME to edgekey.net, then to akamaiedge.net, with the DNS of Akamai.",
+    "lists": [
+      "The path of tsunami-gov-feeds in packages/atlas/data/sources.json"
+    ],
+    "queries": [],
+    "notes": [
+      "The round lowers a measure because the old path was not complete. A correction of a fact is not a loss of a source.",
+      "The descriptors of the two tsunami adapters also name cdn:akamai."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 44,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 167,
+        "origins": 87
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 33,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 73 adds cdn:akamai to the path of tsunami-gov-feeds. A read of the DNS names showed that www.tsunami.gov is a CNAME into the Akamai network. Thus the source shares the part cdn:akamai with nws-alerts-api, and the total of the layer paths goes to 167."
+    }
+  },
+  {
+    "round": 74,
+    "date": "2026-11-30",
+    "by": "One session, with no subagent.",
+    "method": "The round looked at the class of physical attacks on the power grid, which had no source record. It read the OE-417 data of the DOE and the cause fields of live outage feeds. One node script did the reads in 8 batches with the built-in fetch and the user agent alerts-atlas-research/1.0, one fetch for each URL.",
+    "lists": [
+      "The classes with a gap, from the atlas on origin/main after round 72: packages/atlas/data/classes.json",
+      "The OpenAPI document of ODIN: https://odin.ornl.gov/v3/api-docs",
+      "The open data page of the outages of Hydro-Québec: https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/information/",
+      "The Major Disturbances archive of EIA: https://www.eia.gov/electricity/data/disturbance/disturb_events_archive.html",
+      "The tables of the Electric Power Monthly of EIA: https://www.eia.gov/electricity/monthly/"
+    ],
+    "queries": [
+      "DOE-417 electric emergency disturbance events public data download portal doe417.pnnl.gov",
+      "Hydro-Québec données ouvertes pannes cause interruption bismarkers code cause",
+      "opendatasoft power cuts dataset \"cause\" vandalism distribution network operator live faults open data",
+      "power outage open data API \"vandalism\" cause field current outages utility JSON feed",
+      "Hydro-Québec open data outages licence CC-BY \"pannes\" bisversion.json cause codes vandalisme",
+      "\"doe417.pnnl.gov\" annual summary OR \"public data\" OR events electric disturbance 2025 2026",
+      "electricity distributor outages API open data \"cause\" vandalism OR \"malicious damage\" Australia OR \"New Zealand\" OR Ireland current outages JSON licence",
+      "openenergyhub.ornl.gov OE-417 OR \"DOE-417\" dataset electric disturbance",
+      "https://www.oe.netl.doe.gov/robots.txt",
+      "https://doe417.pnnl.gov/robots.txt",
+      "https://openenergyhub.ornl.gov/robots.txt",
+      "https://odin.ornl.gov/robots.txt",
+      "https://www.hydroquebec.com/robots.txt",
+      "https://pannes.hydroquebec.com/robots.txt",
+      "https://donnees.hydroquebec.com/robots.txt",
+      "https://www.donneesquebec.ca/robots.txt",
+      "https://ukpowernetworks.opendatasoft.com/robots.txt",
+      "https://connecteddata.nationalgrid.co.uk/robots.txt",
+      "https://www.eia.gov/robots.txt",
+      "https://maps2.dcgis.dc.gov/robots.txt",
+      "https://catalog.data.gov/robots.txt",
+      "https://reliability.api.publicpower.org/robots.txt",
+      "https://www.hydroquebec.com/documents-data/open-data/data-outages-interruptions.html",
+      "https://www.hydroquebec.com/documents-donnees/donnees-ouvertes/pannes-interruptions.html",
+      "https://www.hydroquebec.com/documents-data/open-data/licence.html",
+      "https://pannes.hydroquebec.com/pannes/donnees/v3_0/bisversion.json",
+      "https://odin.ornl.gov/v3/api-docs",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+      "https://data-api.ssen.co.uk/robots.txt",
+      "https://data.endeavourenergy.com.au/robots.txt",
+      "https://www.edistribucion.com/robots.txt",
+      "https://opendata.dc.gov/robots.txt",
+      "https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/information/",
+      "https://pannes.hydroquebec.com/pannes/donnees/v3_0/bismarkers20261130154008.json",
+      "https://odin.ornl.gov/odi",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer/0?f=pjson",
+      "https://catalog.data.gov/dataset/ladwp-power-outages",
+      "https://catalog.data.gov/harvest_record/0e869740-121d-44c7-aa1f-59989a95e223/raw",
+      "https://www.eia.gov/electricity/data/disturbance/disturb_events_archive.html",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer?f=pjson",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer/0/query?where=1%3D1&outFields=CAUSE,OUTAGE_START,KUBRA_TIMESTAMP,CUST_AFFECTED&returnGeometry=false&f=json",
+      "https://www.eia.gov/electricity/monthly/",
+      "https://api.gdeltproject.org/robots.txt",
+      "https://openenergyhub.ornl.gov/explore/?q=417",
+      "https://data.openei.org/robots.txt",
+      "https://api.gdeltproject.org/api/v2/doc/doc?query=(substation%20OR%20pylon%20OR%20%22power%20line%22)%20(sabotage%20OR%20gunfire%20OR%20arson%20OR%20vandalism)&mode=artlist&format=json&timespan=7d&maxrecords=75&sort=datedesc",
+      "https://api.gdeltproject.org/api/v2/doc/doc?query=%22substation%20attack%22&mode=artlist&format=json&timespan=30d&maxrecords=75&sort=datedesc",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts/datapackage.json",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts/resource/a1365982-4e05-463c-8304-8323a2ba0ccd",
+      "https://connecteddata.nationalgrid.co.uk/dataset/d6672e1e-c684-4cea-bb78-c7e5248b62a2/resource/a1365982-4e05-463c-8304-8323a2ba0ccd/download/live_detailed_power_cuts.csv"
+    ],
+    "notes": [
+      "The round chose the class of physical attacks on the power grid. Gunfire, arson or sabotage at a substation can cut the power of a household for days.",
+      "Rounds 63 to 72 did not work on the class, and no source record named it. Round 23 named the OE-417 reports of the DOE as a lead, and no round followed it.",
+      "Two kinds of source can give the class: the reports that utilities send to the DOE, and the cause field of a live outage feed.",
+      "The connection to www.oe.netl.doe.gov timed out at three reads, the first at 20:45 UTC and the last at 20:52 UTC. Thus doe-oe417-summaries is later.",
+      "The robots.txt path of doe417.pnnl.gov gave the HTML of the application of the form. Search results gave no public data on that host.",
+      "A page of a third party tells that the DOE moved the reports to PNNL after 2022, with no update since. The round did not confirm it.",
+      "EIA copied the OE-417 events into Appendix B of the Electric Power Monthly. The page marks the appendix as suspended, and its newest table is of 2023.",
+      "The OpenAPI document of ODIN has a free cause field and a causeKind list. The list has publicOrThirdPartyInterference, but no attack, vandalism or theft.",
+      "The read of /odi gave 779 current outages. Most causes were null, N/A, Investigating or Unknown. No cause named an attack, vandalism or theft. The round did not change odin-ornl.",
+      "Hydro-Québec gives its current outages as JSON files with a cause code. The code groups name equipment, weather, accident or incident, vegetation and animals, but no attack.",
+      "The read had 38 outages, and 27 of them had no cause code. Hydro-Québec is a candidate for the class of power outages in Quebec, with the licence CC BY-NC 4.0.",
+      "The Pepco layer of DC GIS has a CAUSE field, but its use limit is emergency management. The read had 6 records, and none named an attack.",
+      "The live file of NGED gives a category for each fault, such as LV DAMAGE, and no cause. The read had 20 faults.",
+      "The robots.txt of data-api.ssen.co.uk gave 403 to clients outside the United Kingdom. Thus ssen-power-track is later.",
+      "The robots.txt of ukpowernetworks.opendatasoft.com and data.endeavourenergy.com.au disallows /api/ for each agent. The planned record ukpn-national-energy-outage uses that path, so a later round checks it.",
+      "The read of the robots.txt of reliability.api.publicpower.org ended with a refused connection. The round made no record of the reliability API of the APPA.",
+      "The DOC API of GDELT gave 429 with the text of its limit to two topic queries, 17 seconds apart. The round made no new record of GDELT.",
+      "The dataset of PNNL joins DOE-417 and EAGLE-I for 2014 to 2023, and the LADWP dataset gives counts for each year. Both are rejects.",
+      "The class still has no planned source. Its gap stays, with the facts of this round.",
+      "The cover is empty: no country has a live source of this class. The best lead is the OE-417 data of the DOE, when its host answers.",
+      "The robots.txt of ukpowernetworks.opendatasoft.com disallows /api/ for each agent. Thus the planned UK Power Networks source of round 26 is later, and infra.power.outage has a gap again."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 45,
+      "cover": {
+        "adopted": 59,
+        "paths": 59,
+        "origins": 9
+      },
+      "total": {
+        "adopted": 169,
+        "paths": 167,
+        "origins": 87
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 33,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 74 adds 8 sources for the class of physical attacks on the power grid, with no plan. The UK Power Networks source becomes later, so infra.power.outage has a gap again. Thus the gaps go from 44 to 45."
+    }
   }
 ]
