@@ -5,12 +5,14 @@ import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { checkCanary } from "./check.ts";
-import { createEnergyChartsFetch, queryPath, readAnswer } from "./fetch.ts";
+import { createEnergyChartsFetch, isEmptyWindow, NO_CONTENT_BODY, queryPath, readAnswer } from "./fetch.ts";
 import { ENERGY_CHARTS_LICENSE, mapObservation, minuteBody, minuteText, SECONDS, SOURCE_ID } from "./map.ts";
 
 /** The real bytes of an answer (`fixtures/README.md`). */
 const LIVE = readFileSync(new URL("../fixtures/frequency-20261118T0313Z.json", import.meta.url), "utf8");
 const LIVE_AT = Date.parse("2026-11-18T03:13:30Z");
+/** The body of the 404 of an empty window (`fixtures/README.md`). */
+const NO_CONTENT = readFileSync(new URL("../fixtures/no-content-404.txt", import.meta.url), "utf8");
 
 /** A place of the tests. The query holds only the region of the meter and times, so the fetch reads no code and no position of a place. */
 const WATCH: Watch = { places: [{ id: "a" as PlaceId, codes: [{ system: "iso3166", code: "PT" }], at: [-9.14, 38.72], bufferKm: 0 }] };
@@ -145,6 +147,19 @@ describe("createEnergyChartsFetch", () => {
     expect(cut).toEqual({ ok: false, failure: { kind: "network", message: `truncated or malformed body: ${BASE}${queryPath(LIVE_AT)}` } });
     const down = await fetchWith([json("{}", 503)], LIVE_AT).fetch({ watch: WATCH });
     expect(down).toMatchObject({ ok: false, failure: { kind: "server" } });
+  });
+
+  it("gives the 404 of an empty window as a passed fetch with no observation, and the canary finds old data (AL-269)", async () => {
+    const empty = await fetchWith([{ ...json(NO_CONTENT), status: 404, statusText: "Not Found" }], LIVE_AT).fetch({ watch: WATCH });
+    expect(NO_CONTENT).toBe(NO_CONTENT_BODY);
+    expect(empty).toEqual({ ok: true, observations: [], complete: true });
+    expect(checkCanary(observationsOf(empty))).toMatchObject({ pass: false, late: true });
+    // Each other 404 is a refusal.
+    const gone = await fetchWith([{ ...json("Not Found"), status: 404, statusText: "Not Found" }], LIVE_AT).fetch({ watch: WATCH });
+    expect(gone).toMatchObject({ ok: false, failure: { kind: "refused" } });
+    expect(isEmptyWindow({ ...json(`${NO_CONTENT}\n`), status: 404 })).toBe(true);
+    expect(isEmptyWindow({ ...json(NO_CONTENT), status: 200 })).toBe(false);
+    expect(isEmptyWindow(undefined)).toBe(false);
   });
 
   it("gives at most one observation for each minute, with no minute outside the answer, for each set of rows", () => {

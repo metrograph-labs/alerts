@@ -33,7 +33,8 @@ describe("checkCanary", () => {
       age: NEWEST_MAX_AGE_MS + 1,
       limit: NEWEST_MAX_AGE_MS,
     });
-    expect(checkCanary([])).toEqual({ pass: false, reason: "the fetch has no complete minute of the grid frequency" });
+    // No observation: the meter has a gap, so the series is old (AL-269).
+    expect(checkCanary([])).toEqual({ pass: false, reason: "the fetch has no complete minute of the grid frequency: the meter has a gap", late: true });
     expect(checkCanary([observationOf("{", START), observationOf("[1]", START), observationOf('{"minute":"soon"}', START)]).pass).toBe(false);
   });
 });
