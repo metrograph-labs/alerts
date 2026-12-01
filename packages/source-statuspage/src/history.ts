@@ -201,13 +201,14 @@ export interface HistoryFileRead extends HistoryRead {
   readonly since: number | undefined;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The short names of the months, as the pages write them. */
+export const MONTHS: readonly string[] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // The plain text puts one space for each tag, thus `<var>1</var>,` gives `1 ,`. The pattern permits that space before a comma.
 const SPAN_PATTERN = /^([A-Z][a-z]{2}) (\d{1,2}) ?, (\d{2}):(\d{2})(?: - (?:([A-Z][a-z]{2}) (\d{1,2}) ?, )?(\d{2}):(\d{2}))? ([A-Z]{2,5})$/u;
 
 /** This function gives the year of a month near a known month. A month more than half a year away is in the next or the last year. */
-function yearNear(month: number, knownMonth: number, knownYear: number): number {
+export function yearNear(month: number, knownMonth: number, knownYear: number): number {
   if (month - knownMonth > 6) return knownYear - 1;
   if (knownMonth - month > 6) return knownYear + 1;
   return knownYear;

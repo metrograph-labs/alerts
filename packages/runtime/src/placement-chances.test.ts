@@ -37,6 +37,9 @@ import {
   measurePart,
   measureProvider,
   measureSite,
+  oracleHistory,
+  oraclePlace,
+  oracleStopsHost,
   readChannelCalls,
   readFetchTimes,
   readLogEnd,
@@ -710,6 +713,66 @@ describe("the history of AWS (AL-271)", () => {
     const refused = await readPageHistory(AWS, pace(), async () => ({ status: 403, statusText: "Forbidden", headers: {}, body: "" }));
     expect(refused.ok).toBe(false);
     expect(awsHistory([], 0)).toEqual({ read: { listed: 0, incidents: [], skipped: 0 }, components: [], since: undefined });
+  });
+});
+
+describe("the history of Oracle (AL-271)", () => {
+  const clock = { now: () => NOW, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const ORACLE = HISTORY_SOURCES.find((each) => each.provider === "oracle")!;
+  // A made-up feed: the markup of the incident feed of the page, not the text of a real incident.
+  const escaped = (html: string): string => html.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const stamp = (time: string, status: string): string => {
+    const date = new Date(time);
+    const month = date.toUTCString().slice(8, 11);
+    return `<p><small>${month}<var data-var='date'>${String(date.getUTCDate())}</var><var data-var='time'>${time.slice(11, 16)}</var> UTC</small><br><strong>${status}</strong> - Made up.</p>`;
+  };
+  const item = (id: string, title: string, start: string, end: string | undefined): string =>
+    `<item><title>${title}</title><description>${escaped((end === undefined ? "" : stamp(end, "Resolved")) + stamp(start, "Investigating"))}</description><pubDate>${new Date(end ?? start).toUTCString()}</pubDate><guid>${id}</guid></item>`;
+  const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Made up</title>${[
+    item("made-up-1", "Networking | Zz East (Alpha Town) | 1", "2026-01-10T00:00:00Z", "2026-01-10T03:00:00Z"),
+    item("made-up-2", "Made-up Compute | Multiple Regions | 2", "2026-01-20T00:00:00Z", "2026-01-20T02:00:00Z"),
+    item("made-up-3", "Made-up Identity | Zz East (Alpha Town) | 3", "2026-01-25T00:00:00Z", "2026-01-25T05:00:00Z"),
+    item("made-up-4", "Multiple Services | Zz West (Beta) | 4", "2026-02-28T22:00:00Z", undefined),
+    item("made-up-5", "Made-up VMware Solution | Multiple Regions | 5", "2026-01-01T00:00:00Z", "2026-01-01T09:00:00Z"),
+  ].join("")}</channel></rss>`;
+
+  it("reads the incident feed, and only an incident of the network, the compute or many services counts", async () => {
+    const asked: string[] = [];
+    const outcome = await readPageHistory(ORACLE, pace(), async (exchange) => {
+      asked.push(exchange.url);
+      return { status: 200, statusText: "OK", headers: {}, body: FEED };
+    });
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(asked).toEqual(["https://ocistatus.oraclecloud.com/api/v2/incident-summary.rss"]);
+    expect(feedOf(ORACLE)).toBe("ocistatus.oraclecloud.com/api/v2/incident-summary.rss");
+    // The window starts at the oldest incident of the feed, also an incident that does not count.
+    expect(outcome.history.since).toBe(at("2026-01-01T00:00:00Z"));
+    expect(outcome.history.components).toEqual(["alphatown", "beta"]);
+    const measured = measureProvider(ORACLE, outcome.history, NOW, 365, ["gamma"]);
+    if (!measured.ok) throw new Error(measured.reason);
+    // An incident of many regions is the provider. An incident with no resolve lasts to the read.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:oracle", 2],
+      ["region:oracle/alphatown", 3],
+      ["region:oracle/beta", 2],
+      ["region:oracle/gamma", 0],
+    ]);
+  });
+
+  it("reads the region and the service of a title", () => {
+    expect(oraclePlace("Networking | Zz North (Alpha Town) | 1")).toBe("alphatown");
+    expect(oraclePlace("Networking | Multiple Regions | 1")).toBeUndefined();
+    expect(oraclePlace("Networking | Zz North | 1")).toBeUndefined();
+    expect(oraclePlace("No parts")).toBeUndefined();
+    expect(["Networking", "Made-up Cloud Network Infrastructure", "Made-up Virtual Cloud Network (VCN)", "Made-up Compute", "Multiple Services"].map((service) => oracleStopsHost(`${service} | Zz | 1`))).toEqual([true, true, true, true, true]);
+    expect(["Made-up VMware Solution", "Made-up Identity Cloud", "Made-up Object Storage"].map((service) => oracleStopsHost(`${service} | Zz | 1`))).toEqual([false, false, false]);
+  });
+
+  it("gives the problem of a body that is not a feed, and an empty history for a feed with no item", async () => {
+    const wrong = await readPageHistory(ORACLE, pace(), async () => ({ status: 200, statusText: "OK", headers: {}, body: "<html><body>An error</body></html>" }));
+    expect(wrong).toEqual({ ok: false, problem: "The incident feed is not an RSS feed." });
+    expect(oracleHistory([], 0)).toEqual({ read: { listed: 0, incidents: [], skipped: 0 }, components: [], since: undefined });
   });
 });
 
