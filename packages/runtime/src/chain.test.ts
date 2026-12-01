@@ -1,7 +1,8 @@
 import { reportId, type ChainConfig, type Incident, type ObservationId, type Report, type ReportId, type SourceId, type Subject } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { pagesFor, STATUS_PAGES } from "@mark1russell7/alerts-source-statuspage";
-import { chainProblems, chainStates, chainWatch, downParts, readChain, type Chain } from "./chain.ts";
+import { sha256Hex } from "@mark1russell7/rigor-generators";
+import { chainOfJoined, chainProblems, chainStates, chainWatch, downParts, readChain, RISK_REPORT_SCHEMA, type Chain } from "./chain.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { EMPTY_RUNTIME, fold } from "./state.ts";
 import { DELAY_LIMITS, systemView, type ViewConfig } from "./view.ts";
@@ -73,6 +74,38 @@ describe("the read of the stack of the alert chain (AL-90)", () => {
     expect(chainProblems({ ...CONFIG, stack: goal })).toContain('chain: the goal of the part "nothing" names a part that is not in the stack.');
     const needs = { ...STACK, parts: [...STACK.parts, { id: "lost", kind: "service", needs: ["nowhere"] }] };
     expect(chainProblems({ ...CONFIG, stack: needs }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the chain from a joined stack and its risk report (AL-263)", () => {
+  const { layers: _layers, ...bare } = STACK;
+  const joined = JSON.stringify(bare);
+  const report = (text: string, more: Record<string, unknown> = {}) => ({
+    schema: RISK_REPORT_SCHEMA,
+    stack: { file: "stack/joined.json", sha256: sha256Hex(text), parts: STACK.parts.length },
+    functions: [{ part: "push", survives: 1 }],
+    ...more,
+  });
+
+  it("gives the stack with a goal for each function, and the chain reads it", () => {
+    const made = chainOfJoined({ joined, risk: report(joined), subjects: CONFIG.subjects });
+    expect(made).toMatchObject({ ok: true, functions: 1 });
+    if (!made.ok) return;
+    expect(made.config.stack["layers"]).toEqual(STACK.layers);
+    expect(chainStates(chainOf(made.config), [TEXTS_DOWN])).toEqual(chainStates(chainOf(), [TEXTS_DOWN]));
+  });
+
+  it("refuses a report of a different text, a different count of parts or a different format", () => {
+    const changed = joined.replace("The push app", "The push app 2");
+    expect(chainOfJoined({ joined: changed, risk: report(joined), subjects: [] })).toMatchObject({ ok: false, problems: [expect.stringMatching(/hash/)] });
+    expect(chainOfJoined({ joined, risk: report(joined, { stack: { sha256: sha256Hex(joined), parts: 2 } }), subjects: [] })).toMatchObject({ ok: false, problems: [expect.stringMatching(/counts 2 parts/)] });
+    expect(chainOfJoined({ joined, risk: { ...report(joined), schema: "risk-report/2" }, subjects: [] }).ok).toBe(false);
+    expect(chainOfJoined({ joined, risk: report(joined, { functions: [] }), subjects: [] }).ok).toBe(false);
+  });
+
+  it("gives the problems of the chain read: a subject of a part that is not in the joined stack", () => {
+    const made = chainOfJoined({ joined, risk: report(joined), subjects: [{ system: "domain", id: "status.old.example", part: "old-part" }] });
+    expect(made).toMatchObject({ ok: false, problems: [expect.stringMatching(/old-part/)] });
   });
 });
 
