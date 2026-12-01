@@ -445,15 +445,31 @@ export const FOLD_TIMEOUT_MS: number = 60 * 60_000;
 /** The variable of the environment of a deploy that sets the heap limit of the fold in MiB (AL-245). */
 export const FOLD_HEAP_VARIABLE = "ALERTS_FOLD_HEAP";
 
+/** The lowest heap limit that a variable of a heap can give, in MiB. */
+export const HEAP_FLOOR_MIB = 64;
+
+/**
+ * This function reads a heap limit in MiB from the value of the variable `variable` (AL-245, AL-274). No value gives
+ * `undefined`. A value that is not a whole number of `HEAP_FLOOR_MIB` or more throws. The message names the variable.
+ */
+export function heapOf(variable: string, value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const heap = Number(value);
+  if (!Number.isInteger(heap) || heap < HEAP_FLOOR_MIB) throw new Error(`The variable ${variable} is "${value}". Give a whole number of MiB, ${String(HEAP_FLOOR_MIB)} or more.`);
+  return heap;
+}
+
 /**
  * This function reads the heap limit of the fold from the value of `FOLD_HEAP_VARIABLE` (AL-245). No value gives
  * `undefined`. A value that is not a whole number of 64 MiB or more throws, thus a typing error does not start a fold.
  */
 export function foldHeapOf(value: string | undefined): number | undefined {
-  if (value === undefined || value.trim() === "") return undefined;
-  const heap = Number(value);
-  if (!Number.isInteger(heap) || heap < 64) throw new Error(`The variable ${FOLD_HEAP_VARIABLE} is "${value}". Give a whole number of MiB, 64 or more.`);
-  return heap;
+  return heapOf(FOLD_HEAP_VARIABLE, value);
+}
+
+/** This function gives the node flag of a heap limit in MiB, or no flag for no limit. */
+export function heapFlags(heap: number | undefined): string[] {
+  return heap === undefined ? [] : [`--max-old-space-size=${String(heap)}`];
 }
 
 /** This interface is one program of a stage: its arguments, and the variables that go over the environment of the stage. */
@@ -499,8 +515,7 @@ export function foldChange(live: number | undefined, next: number | undefined): 
  * the supervised runtime, thus the fold has the configuration and the key of a start with that set (AL-169).
  */
 export function foldStep(runtime: string, home: string, node: string, set: "files" | "good", heap?: number): StageStep {
-  const limit = heap === undefined ? [] : [`--max-old-space-size=${String(heap)}`];
-  return { program: node, args: [...limit, join(runtime, "src", "main.ts"), "fold", set], env: { ALERTS_HOME: home, SERVICE_PROFILE: "daemon" } };
+  return { program: node, args: [...heapFlags(heap), join(runtime, "src", "main.ts"), "fold", set], env: { ALERTS_HOME: home, SERVICE_PROFILE: "daemon" } };
 }
 
 /** The memory in MiB that the fold leaves to the host (AL-175). */

@@ -21,6 +21,8 @@ import {
   FOLD_HEAP_FLOOR,
   hostReserveOf,
   foldHeapOf,
+  heapFlags,
+  heapOf,
   FOLD_HEAP_RESERVE,
   exactUpgrade,
   keyChange,
@@ -518,6 +520,10 @@ describe("the heap limit of the fold (AL-175)", () => {
     expect(foldHeapOf("1536")).toBe(1536);
     expect(() => foldHeapOf("1.5g")).toThrow("ALERTS_FOLD_HEAP");
     expect(() => foldHeapOf("10")).toThrow("64 or more");
+    expect(heapOf("ALERTS_OTHER_HEAP", "512")).toBe(512);
+    expect(() => heapOf("ALERTS_OTHER_HEAP", "x")).toThrow("ALERTS_OTHER_HEAP");
+    expect(heapFlags(undefined)).toEqual([]);
+    expect(heapFlags(448)).toEqual(["--max-old-space-size=448"]);
   });
 
   it("keeps the default limit of node when the host gives no more", () => {
