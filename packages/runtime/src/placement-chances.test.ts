@@ -9,6 +9,7 @@ import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import {
   AZURE_PAGE_LIMIT,
+  awsHistory,
   azureHistory,
   codePlace,
   DAY_MS,
@@ -656,6 +657,59 @@ describe("the history of Azure (AL-271)", () => {
     const history = azureHistory(reviews, 0, 1);
     expect(history.read).toEqual({ listed: 2, skipped: 1, incidents: [{ id: "a", impact: "major", start: 1, end: 2, updated: 2, scheduled: false, components: ["eastus2", "northcentralus"] }] });
     expect(history.components).toEqual(["eastus2", "northcentralus"]);
+  });
+});
+
+describe("the history of AWS (AL-271)", () => {
+  const clock = { now: () => NOW, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const AWS = HISTORY_SOURCES.find((each) => each.provider === "aws")!;
+  const seconds = (text: string): number => at(text) / 1000;
+  // A made-up event file: the structure of the event file of the dashboard, not the text of a real event.
+  const event = (arn: string, log: readonly (readonly [string, number])[]): unknown => ({
+    summary: "Made-up event",
+    arn,
+    status: "1",
+    date: String(seconds(log[0]![0])),
+    event_log: log.map(([time, status]) => ({ message: "Made up.", summary: "Made-up event", status: String(status), timestamp: seconds(time) })),
+  });
+  const FILE = JSON.stringify({
+    "multipleservices-zz-north-1": [event("arn:made-up:1", [["2026-01-01T00:00:00Z", 1], ["2026-01-01T03:00:00Z", 0]])],
+    "ec2-zz-north-1": [event("arn:made-up:2", [["2026-01-10T00:00:00Z", 1], ["2026-01-10T01:00:00Z", 2], ["2026-01-10T03:00:00Z", 1], ["2026-01-10T05:00:00Z", 0]])],
+    "s3-zz-north-1": [event("arn:made-up:3", [["2026-01-20T00:00:00Z", 3], ["2026-01-20T05:00:00Z", 0]])],
+    internetconnectivity: [event("arn:made-up:4", [["2026-02-01T00:00:00Z", 1], ["2026-02-01T01:00:00Z", 0]])],
+    "multipleservices-zz-south-1": [event("arn:made-up:5", [["2026-02-28T22:00:00Z", 3]])],
+  });
+
+  it("reads the event file, and only a span of an event of the host counts", async () => {
+    const asked: string[] = [];
+    const outcome = await readPageHistory(AWS, pace(), async (exchange) => {
+      asked.push(exchange.url);
+      return { status: 200, statusText: "OK", headers: {}, body: FILE };
+    });
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(asked).toEqual(["https://history-events-us-east-1-prod.s3.amazonaws.com/historyevents.json"]);
+    expect(feedOf(AWS)).toBe("history-events-us-east-1-prod.s3.amazonaws.com/historyevents.json");
+    expect(outcome.history.since).toBe(at("2026-01-01T00:00:00Z"));
+    expect(outcome.history.components).toEqual(["zz-north-1", "zz-south-1"]);
+    const measured = measureProvider(AWS, outcome.history, NOW, 365, ["zz-east-1", "zz-north-1"]);
+    if (!measured.ok) throw new Error(measured.reason);
+    // The event of a global service is the provider. An event with no resolve lasts to the read.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:aws", 1],
+      ["region:aws/zz-east-1", 0],
+      ["region:aws/zz-north-1", 5],
+      ["region:aws/zz-south-1", 2],
+    ]);
+    expect(measured.measures[0]?.window.from).toBe(at("2026-01-01T00:00:00Z"));
+  });
+
+  it("gives the problem of a file of another kind, and an empty history for a file with no event", async () => {
+    const wrong = await readPageHistory(AWS, pace(), async () => ({ status: 200, statusText: "OK", headers: {}, body: "<html>An error</html>" }));
+    expect(wrong).toEqual({ ok: false, problem: "The event file is not a history of the AWS Health Dashboard." });
+    const refused = await readPageHistory(AWS, pace(), async () => ({ status: 403, statusText: "Forbidden", headers: {}, body: "" }));
+    expect(refused.ok).toBe(false);
+    expect(awsHistory([], 0)).toEqual({ read: { listed: 0, incidents: [], skipped: 0 }, components: [], since: undefined });
   });
 });
 
