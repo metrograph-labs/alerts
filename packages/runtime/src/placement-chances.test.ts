@@ -8,6 +8,8 @@ import type { HistoryIncident, HistoryRead } from "@mark1russell7/alerts-source-
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import {
+  AZURE_PAGE_LIMIT,
+  azureHistory,
   codePlace,
   DAY_MS,
   DIGITALOCEAN_HOST_GROUPS,
@@ -579,6 +581,81 @@ describe("the pages with groups (AL-271)", () => {
       ["provider:provider-g", 1],
       ["region:provider-g/aaa1", 2],
     ]);
+  });
+});
+
+describe("the history of Azure (AL-271)", () => {
+  const clock = { now: () => NOW, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const AZURE = HISTORY_SOURCES.find((each) => each.provider === "azure")!;
+  // A made-up page of reviews: the structure of a page of the history, not the text of a real review.
+  const review = (date: string, title: string, id: string, text: string): string =>
+    `<button class="row incident-history-header"><span class="hide-text">${date}</span><div class="col-md-8 incident-history-title"> Post Incident Review (PIR) – ${title} </div><div class="col-md-3 incident-history-tracking-id"> Tracking ID: ${id} </div></button><div class="card-body"><p><strong>What happened?</strong></p><p>${text}</p></div>`;
+  const RECENT = review("02/20/2026", "Network Connectivity – Made-up loss in East US 2", "R1", "Between 10:00 and 13:00 UTC on 20 February 2026, made up.");
+  const PAGES: Record<string, string> = {
+    "1": [
+      RECENT,
+      review("02/18/2026", "Made-up AI service – Made-up errors in East US 2", "R2", "Between 00:00 and 05:00 UTC on 18 February 2026, made up."),
+      review("02/10/2026", "Network Connectivity – Made-up loss in multiple regions", "R3", "Between 01:00 and 02:00 UTC on 10 February 2026, made up."),
+    ].join(""),
+    "2": [
+      review("01/01/2026", "Multiple services – Made-up power event – West US 2", "R4", "Between 00:00 and 04:00 UTC on 1 January 2026, made up."),
+      review("06/01/2025", "Network Connectivity – Made-up loss in East US 2", "R5", "Between 00:00 and 09:00 UTC on 1 June 2025, made up."),
+    ].join(""),
+  };
+
+  it("reads the pages up to the start of the window, and only a review of the host counts", async () => {
+    const asked: string[] = [];
+    const outcome = await readPageHistory(
+      AZURE,
+      pace(),
+      async (exchange) => {
+        const url = new URL(exchange.url);
+        asked.push(`${url.host} ${url.searchParams.get("page") ?? ""} ${String(exchange.headers?.["accept"])}`);
+        return { status: 200, statusText: "OK", headers: {}, body: PAGES[url.searchParams.get("page") ?? ""] ?? "There is no status history information available" };
+      },
+      undefined,
+      60,
+    );
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(asked).toEqual(["azure.status.microsoft 1 text/html", "azure.status.microsoft 2 text/html"]);
+    expect(feedOf(AZURE)).toBe("azure.status.microsoft/en-us/statushistoryapi/");
+    expect(outcome.history.since).toBe(0);
+    expect(outcome.history.components).toEqual(["eastus2", "westus2"]);
+    const measured = measureProvider(AZURE, outcome.history, NOW, 60, ["eastus2", "westeurope", "westus2"]);
+    if (!measured.ok) throw new Error(measured.reason);
+    // The review with no region is the provider. Each region of the offers gets a measure, also a region with no review.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:azure", 1],
+      ["region:azure/eastus2", 3],
+      ["region:azure/westeurope", 0],
+      ["region:azure/westus2", 4],
+    ]);
+  });
+
+  it("stops at the page limit with the start of the oldest review, and gives the problem of a page of another kind", async () => {
+    let asked = 0;
+    const full = await readPageHistory(AZURE, pace(), async () => {
+      asked += 1;
+      return { status: 200, statusText: "OK", headers: {}, body: RECENT };
+    });
+    if (!full.ok) throw new Error(full.problem);
+    expect(asked).toBe(AZURE_PAGE_LIMIT);
+    expect(full.history.since).toBe(at("2026-02-20T10:00:00Z"));
+    const wrong = await readPageHistory(AZURE, pace(), async () => ({ status: 200, statusText: "OK", headers: {}, body: "<html>An error</html>" }));
+    expect(wrong).toEqual({ ok: false, problem: "Page 1 of the history is not a list of reviews." });
+    const refused = await readPageHistory(AZURE, pace(), async () => ({ status: 503, statusText: "Service Unavailable", headers: {}, body: "" }));
+    expect(refused.ok).toBe(false);
+  });
+
+  it("keeps a review of the host with the slugs of its regions, and leaves out each other review", () => {
+    const reviews = [
+      { id: "a", title: "Network Connectivity – Made-up loss", start: 1, end: 2, regions: ["East US 2", "North Central US"] },
+      { id: "b", title: "Made-up AI service – Made-up errors", start: 3, end: 4, regions: ["West US"] },
+    ];
+    const history = azureHistory(reviews, 0, 1);
+    expect(history.read).toEqual({ listed: 2, skipped: 1, incidents: [{ id: "a", impact: "major", start: 1, end: 2, updated: 2, scheduled: false, components: ["eastus2", "northcentralus"] }] });
+    expect(history.components).toEqual(["eastus2", "northcentralus"]);
   });
 });
 
