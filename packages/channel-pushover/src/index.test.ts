@@ -110,6 +110,16 @@ describe("pushoverMessageOf", () => {
     expect(pushoverMessageOf(message("notice", { body: "  ", url: "https://example.com/a" }), ADDRESS, AT)).toMatchObject({ message: "Tornado warning", url: "https://example.com/a" });
   });
 
+  it("sends the title of a URL only with its URL, and cuts a long title (AL-273)", () => {
+    const link = "https://intake.example.net/checkin#token=t&checkin=daily";
+    expect(pushoverMessageOf(message("urgent", { url: link, urlTitle: "Check in" }), ADDRESS, AT)).toMatchObject({ url: link, urlTitle: "Check in" });
+    const long = pushoverMessageOf(message("notice", { url: link, urlTitle: "c".repeat(150) }), ADDRESS, AT);
+    if ("refused" in long) throw new Error("refused");
+    expect([...(long.urlTitle ?? "")].length).toBe(100);
+    expect(pushoverMessageOf(message("notice", { urlTitle: "Check in" }), ADDRESS, AT)).not.toHaveProperty("urlTitle");
+    expect(pushoverMessageOf(message("notice", { url: link, urlTitle: "  " }), ADDRESS, AT)).not.toHaveProperty("urlTitle");
+  });
+
   it("puts the why line first in the body, thus the cut of a long body keeps it", () => {
     const why = "Why: Lake cabin is in the area";
     expect(pushoverMessageOf(message("notice", { body: "Take cover.", why }), ADDRESS, AT)).toMatchObject({ message: `${why}\n\nTake cover.` });

@@ -991,6 +991,15 @@ describe("the private configuration", () => {
     fails(driftConfigSchema, { commands: [command, { ...command, kind: "tofu" }] });
   });
 
+  it("accepts the phone origin of the intake of a copy: https and a host name, with no path (AL-273)", () => {
+    const copy: CopySettings = { format: COPY_FORMAT, id: "home", rank: 0 };
+    holds(copySettingsSchema, { ...copy, phoneIntake: "https://intake.example.net" });
+    holds(copySettingsSchema, { ...copy, phoneIntake: "https://intake.example.net:8443" });
+    for (const phoneIntake of ["http://intake.example.net", "https://intake.example.net/", "https://intake.example.net/tell", "https://localhost", "https://10.0.0.2", "https://intake.example.net#x", ""]) fails(copySettingsSchema, { ...copy, phoneIntake });
+    // The origin is a setting of each copy. The shared configuration refuses it.
+    fails(alertConfigSchema, { ...CONFIG, phoneIntake: "https://intake.example.net" });
+  });
+
   it("checks the failure of a drill with the policy of a subject, and a real notice keeps its policy", () => {
     const drill = { id: "push-weekly", person: PERSON, path: { kind: "channel", channel: PUSHOVER }, every: 6 * 86_400_000, window: { zone: "America/Chicago", start: "11:00", end: "17:00", days: [6] }, ackWithin: 1_800_000 } as const;
     const watcher = { watch: { person: PERSON, places: [KANSAS.id], rules: [], subjects: [{ system: DRILL_SUBJECT }] }, label: "Person A" };

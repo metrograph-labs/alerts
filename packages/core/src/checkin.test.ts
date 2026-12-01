@@ -3,6 +3,7 @@ import { fakeClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
 import {
   agreedAt,
+  CHECK_IN_LINK_TITLE,
   CHECK_IN_MACHINE,
   CHECK_IN_SYSTEM,
   checkInDrillGaps,
@@ -231,6 +232,12 @@ describe("checkInPlan: the ladder", () => {
     expect(reminder.title).toBe("Drill: check in now");
     expect(reminder.body.startsWith("This is a drill of the check-in service. Your check-in was due at")).toBe(true);
     expect(reminderMessage(CONFIG, due, due.reminders[0]!).title).toBe("Check in now");
+    // With a check-in link, the reminder holds it as its URL, with the title of a button (AL-273).
+    const linked = reminderMessage(CONFIG, due, due.reminders[0]!, "https://intake.example.net/checkin#token=t&checkin=daily");
+    expect(linked).toMatchObject({ url: "https://intake.example.net/checkin#token=t&checkin=daily", urlTitle: CHECK_IN_LINK_TITLE });
+    expect(linked.body.endsWith("Open the link to check in.")).toBe(true);
+    expect(linked.key).toBe(reminderMessage(CONFIG, due, due.reminders[0]!).key);
+    expect(reminderMessage(CONFIG, due, due.reminders[0]!)).not.toHaveProperty("url");
     expect(checkInConfigSchema.safeParse(drill).success).toBe(true);
     expect(checkInConfigSchema.safeParse({ ...CONFIG, drill: "yes" }).success).toBe(false);
   });
