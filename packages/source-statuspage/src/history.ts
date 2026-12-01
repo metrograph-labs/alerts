@@ -10,6 +10,10 @@
  * A page also gives the JSON of its public history page (`/history.json`). Some pages stop crawlers under `/api/` but
  * not on this path. The file holds the incidents of some months, with no components (`readHistoryFile`).
  *
+ * A component can be in a group. On some pages, one name is in many groups: for example the name of a region is in the
+ * group of each product. Such a page needs the name of the group to tell the product. With the groups of the page
+ * (`readComponentGroups`), each reader gives the qualified name of a component of a group: `<group> / <name>`.
+ *
  * This module only reads the bodies. It sends no request and holds no statistics.
  */
 
@@ -24,6 +28,24 @@ export const COMPONENTS_PATH = "/api/v2/components.json";
 
 /** The most incidents that the list of a page holds. A list of this length can have older incidents that it does not show. */
 export const HISTORY_LIMIT = 50;
+
+/** The text between the name of a group and the name of its component in a qualified name: `<group> / <name>`. */
+export const GROUP_SEPARATOR = " / ";
+
+/** The name of each group of a page, by the id of the group. */
+export type ComponentGroups = ReadonlyMap<string, string>;
+
+/**
+ * This function gives the name of a component. With the groups of the page, a component whose group is known gets its
+ * qualified name: `<group> / <name>`. Each other component keeps its name.
+ */
+function nameOf(component: Fields, groups: ComponentGroups | undefined): string | undefined {
+  const name = textOf(component, "name");
+  if (name === undefined || groups === undefined) return name;
+  const groupId = textOf(component, "group_id");
+  const group = groupId === undefined ? undefined : groups.get(groupId);
+  return group === undefined ? name : `${group}${GROUP_SEPARATOR}${name}`;
+}
 
 /** One incident of the history of a page, with only the facts of a down time. */
 export interface HistoryIncident {
@@ -54,13 +76,13 @@ export interface HistoryRead {
 }
 
 /** This function gives the names of the components of one item, with no name twice. */
-function namesOf(item: Fields): readonly string[] {
-  const names = arrayOf(item, "components", (component) => (isRecord(component) ? textOf(component, "name") : undefined)) ?? [];
+function namesOf(item: Fields, groups: ComponentGroups | undefined): readonly string[] {
+  const names = arrayOf(item, "components", (component) => (isRecord(component) ? nameOf(component, groups) : undefined)) ?? [];
   return [...new Set(names)];
 }
 
 /** This function gives one incident of the history from one item of the list, or `undefined` when a fact is missing. */
-function incidentOf(item: unknown): HistoryIncident | undefined {
+function incidentOf(item: unknown, groups: ComponentGroups | undefined): HistoryIncident | undefined {
   if (!isRecord(item)) return undefined;
   const id = textOf(item, "id");
   const impact = textOf(item, "impact");
@@ -74,15 +96,15 @@ function incidentOf(item: unknown): HistoryIncident | undefined {
     end: timeOf(item, "resolved_at"),
     updated: timeOf(item, "updated_at") ?? created ?? start,
     scheduled: item["scheduled_for"] !== undefined && item["scheduled_for"] !== null,
-    components: namesOf(item),
+    components: namesOf(item, groups),
   };
 }
 
 /**
  * This function reads the body of the list of incidents of a page. It gives `undefined` when the body is not JSON, or
- * when it has no list `incidents`.
+ * when it has no list `incidents`. With `groups`, the name of each component of a known group is its qualified name.
  */
-export function readHistory(body: string): HistoryRead | undefined {
+export function readHistory(body: string, groups?: ComponentGroups): HistoryRead | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -91,7 +113,7 @@ export function readHistory(body: string): HistoryRead | undefined {
   }
   const items = isRecord(parsed) ? parsed["incidents"] : undefined;
   if (!Array.isArray(items)) return undefined;
-  const incidents = items.map(incidentOf).filter((incident): incident is HistoryIncident => incident !== undefined);
+  const incidents = items.map((item) => incidentOf(item, groups)).filter((incident): incident is HistoryIncident => incident !== undefined);
   return { incidents, listed: items.length, skipped: items.length - incidents.length };
 }
 
@@ -99,7 +121,34 @@ export function readHistory(body: string): HistoryRead | undefined {
  * This function reads the body of the list of components of a page. It gives the name of each component that is not a
  * group, with no name twice. It gives `undefined` when the body is not JSON, or when it has no list `components`.
  */
-export function readComponentNames(body: string): readonly string[] | undefined {
+export function readComponentNames(body: string, groups?: ComponentGroups): readonly string[] | undefined {
+  const items = componentItems(body);
+  if (items === undefined) return undefined;
+  const names = items.flatMap((item) => {
+    const name = item["group"] === true ? undefined : nameOf(item, groups);
+    return name === undefined ? [] : [name];
+  });
+  return [...new Set(names)];
+}
+
+/**
+ * This function reads the body of the list of components of a page. It gives the name of each group, by the id of the
+ * group. It gives `undefined` when the body is not JSON, or when it has no list `components`.
+ */
+export function readComponentGroups(body: string): ComponentGroups | undefined {
+  const items = componentItems(body);
+  if (items === undefined) return undefined;
+  const groups = new Map<string, string>();
+  for (const item of items) {
+    const id = textOf(item, "id");
+    const name = textOf(item, "name");
+    if (item["group"] === true && id !== undefined && name !== undefined) groups.set(id, name);
+  }
+  return groups;
+}
+
+/** This function gives the items of a list of components that are records, or `undefined` for a body that is not a list. */
+function componentItems(body: string): readonly Fields[] | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -107,9 +156,7 @@ export function readComponentNames(body: string): readonly string[] | undefined 
     return undefined;
   }
   const items = isRecord(parsed) ? parsed["components"] : undefined;
-  if (!Array.isArray(items)) return undefined;
-  const names = items.flatMap((item) => (isRecord(item) && item["group"] !== true && textOf(item, "name") !== undefined ? [textOf(item, "name")!] : []));
-  return [...new Set(names)];
+  return Array.isArray(items) ? items.filter(isRecord) : undefined;
 }
 
 /**

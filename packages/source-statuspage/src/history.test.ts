@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HISTORY_LIMIT, readComponentNames, readHistory, readHistoryFile, spanOf, ZONE_OFFSETS } from "./index.ts";
+import { GROUP_SEPARATOR, HISTORY_LIMIT, readComponentGroups, readComponentNames, readHistory, readHistoryFile, spanOf, ZONE_OFFSETS } from "./index.ts";
 
 // Each body is made up. It has the structure of the documented lists, not the text of a real page.
 const LIST = {
@@ -59,6 +59,46 @@ describe("readComponentNames", () => {
     expect(readComponentNames(JSON.stringify(body))).toEqual(["XX-AAA (Town A)", "Control API"]);
     expect(readComponentNames("{}")).toBeUndefined();
     expect(readComponentNames("no")).toBeUndefined();
+  });
+});
+
+describe("the groups of the components (AL-271)", () => {
+  // A made-up page where one name is in the group of each product, as the regions of some providers.
+  const COMPONENTS = {
+    components: [
+      { id: "g1", name: "Hosts", group: true },
+      { id: "g2", name: "Databases", group: true },
+      { id: "h0", name: "Global", group_id: "g1" },
+      { id: "h1", name: "AAA1", group_id: "g1" },
+      { id: "d1", name: "AAA1", group_id: "g2" },
+      { id: "u1", name: "Control API", group_id: null },
+      { id: "x1", name: "Lost", group_id: "g9" },
+      { id: "g3", group: true },
+    ],
+  };
+  const INCIDENTS = {
+    incidents: [
+      { id: "i1", impact: "critical", started_at: "2026-03-01T10:00:00Z", components: [{ id: "d1", name: "AAA1", group_id: "g2" }, { id: "u1", name: "Control API" }] },
+      { id: "i2", impact: "major", started_at: "2026-02-01T10:00:00Z", components: [{ id: "h1", name: "AAA1", group_id: "g1" }] },
+    ],
+  };
+
+  it("reads the name of each group by its id, and skips a group with no id or no name", () => {
+    expect(readComponentGroups(JSON.stringify(COMPONENTS))).toEqual(new Map([["g1", "Hosts"], ["g2", "Databases"]]));
+    expect(readComponentGroups("{}")).toBeUndefined();
+    expect(readComponentGroups("no")).toBeUndefined();
+  });
+
+  it("gives the qualified name of each component of a known group, and keeps each other name", () => {
+    const groups = readComponentGroups(JSON.stringify(COMPONENTS))!;
+    expect(GROUP_SEPARATOR).toBe(" / ");
+    expect(readComponentNames(JSON.stringify(COMPONENTS), groups)).toEqual(["Hosts / Global", "Hosts / AAA1", "Databases / AAA1", "Control API", "Lost"]);
+    expect(readHistory(JSON.stringify(INCIDENTS), groups)?.incidents.map((incident) => incident.components)).toEqual([["Databases / AAA1", "Control API"], ["Hosts / AAA1"]]);
+  });
+
+  it("keeps the plain names with no groups, as before", () => {
+    expect(readComponentNames(JSON.stringify(COMPONENTS))).toEqual(["Global", "AAA1", "Control API", "Lost"]);
+    expect(readHistory(JSON.stringify(INCIDENTS))?.incidents.map((incident) => incident.components)).toEqual([["AAA1", "Control API"], ["AAA1"]]);
   });
 });
 
