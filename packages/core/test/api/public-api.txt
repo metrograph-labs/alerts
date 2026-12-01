@@ -408,6 +408,7 @@ OBSERVE_DIGEST_PER_DAY: build/index.d.ts#OBSERVE_DIGEST_PER_DAY
 OBSERVE_WINDOW: build/index.d.ts#OBSERVE_WINDOW
 ONLY_COPY: build/index.d.ts#ONLY_COPY
 OPERATOR_SYSTEMS: build/index.d.ts#OPERATOR_SYSTEMS
+OPT_IN_KINDS: build/index.d.ts#OPT_IN_KINDS
 OPT_IN_WAYS: build/index.d.ts#OPT_IN_WAYS
 OPT_IN_WORDS: build/index.d.ts#OPT_IN_WORDS
 ORIGIN_RANK: build/index.d.ts#ORIGIN_RANK
@@ -425,6 +426,7 @@ ObservedPerson: build/index.d.ts#ObservedPerson
 Operation: build/index.d.ts#Operation
 OptInChange: build/index.d.ts#OptInChange
 OptInConfig: build/index.d.ts#OptInConfig
+OptInKind: build/index.d.ts#OptInKind
 OptInRecord: build/index.d.ts#OptInRecord
 OptInWay: build/index.d.ts#OptInWay
 Outage: build/index.d.ts#Outage
@@ -951,8 +953,10 @@ observeVerdict: build/index.d.ts#observeVerdict
 operationSchema: build/index.d.ts#operationSchema
 optInConfigSchema: build/index.d.ts#optInConfigSchema
 optInFields: build/index.d.ts#optInFields
+optInKey: build/index.d.ts#optInKey
 optInProblems: build/index.d.ts#optInProblems
 optInTime: build/index.d.ts#optInTime
+optInValue: build/index.d.ts#optInValue
 optedIn: build/index.d.ts#optedIn
 outageAudit: build/index.d.ts#outageAudit
 outageConfigSchema: build/index.d.ts#outageConfigSchema
@@ -3825,6 +3829,9 @@ export declare const ONLY_COPY: CopySettings;
 ### build/index.d.ts#OPERATOR_SYSTEMS
 export declare const OPERATOR_SYSTEMS: readonly string[];
 
+### build/index.d.ts#OPT_IN_KINDS
+export declare const OPT_IN_KINDS: Readonly<Record<string, OptInKind>>;
+
 ### build/index.d.ts#OPT_IN_WAYS
 export declare const OPT_IN_WAYS: readonly ["written", "spoken"];
 
@@ -3950,15 +3957,20 @@ export interface OptInChange {
 
 ### build/index.d.ts#OptInConfig
 export interface OptInConfig {
-  readonly number: AddressValue;
+  readonly number?: AddressValue;
+  readonly email?: AddressValue;
   readonly at: string;
   readonly way: OptInWay;
   readonly words: string;
 }
 
+### build/index.d.ts#OptInKind
+export type OptInKind = "number" | "email";
+
 ### build/index.d.ts#OptInRecord
 export interface OptInRecord {
-  readonly number: string;
+  readonly number?: string;
+  readonly email?: string;
   readonly at: string;
   readonly way: OptInWay;
   readonly words: string;
@@ -6238,14 +6250,20 @@ export declare const optInConfigSchema: z.ZodType<OptInConfig, OptInConfig>;
 ### build/index.d.ts#optInFields
 export declare function optInFields(channel: Pick<ChannelDescriptor, "address">): readonly AddressField[];
 
+### build/index.d.ts#optInKey
+export declare function optInKey(value: string): string;
+
 ### build/index.d.ts#optInProblems
 export declare function optInProblems(records: readonly (OptInRecord | undefined)[]): string[];
 
 ### build/index.d.ts#optInTime
 export declare function optInTime(record: Pick<OptInRecord, "at">): Instant | undefined;
 
+### build/index.d.ts#optInValue
+export declare function optInValue(record: Pick<OptInRecord, "number" | "email">): string | undefined;
+
 ### build/index.d.ts#optedIn
-export declare function optedIn(records: readonly OptInRecord[], changes: readonly OptInChange[], number: string, at: Instant): boolean;
+export declare function optedIn(records: readonly OptInRecord[], changes: readonly OptInChange[], value: string, at: Instant): boolean;
 
 ### build/index.d.ts#outageAudit
 export declare function outageAudit(outages: readonly Outage[], chains: ReadonlyMap<PersonId, TryChain>, records: readonly TryRecord[], within: Duration): OutageReach[];

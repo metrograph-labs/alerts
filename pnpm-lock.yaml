@@ -321,6 +321,31 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/channel-email:
+    dependencies:
+      '@mark1russell7/alerts':
+        specifier: workspace:*
+        version: link:../core
+      '@procedures/notify':
+        specifier: ^0.69.3
+        version: 0.69.3(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.9)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.0.0
+        version: 2.1.5
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.11
+      '@vitest/coverage-v8':
+        specifier: ^5.0.3
+        version: 5.1.2(vitest@5.1.2)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/channel-mesh:
     dependencies:
       '@mark1russell7/alerts':
@@ -3737,6 +3762,15 @@ packages:
       express:
         optional: true
 
+  '@procedures/client@0.69.3':
+    resolution: {integrity: sha512-PSnsXQtsXXWDveMwVemOhQXExt4R94N26ksv1CIBG2IVPBgrKYAUjQ1tz/QwifeAlTmDKAAEM3KwRjg6gpfK7A==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      express: ^4.0.0 || ^5.0.0
+    peerDependenciesMeta:
+      express:
+        optional: true
+
   '@procedures/compiler@0.68.19':
     resolution: {integrity: sha512-S0m4nDPdYCiGs9zruK6NwJWbIIe7KoecG1seihoPN4oSTSUjhfIUVwN3rSOwB69jLN3NrQsN3HoCcv0cJnQ9eg==}
     engines: {node: '>=22'}
@@ -3764,6 +3798,15 @@ packages:
 
   '@procedures/notify@0.68.19':
     resolution: {integrity: sha512-ZT0yvaws7fWgOOr7nd80S14ykMsc/MU9tpTilIZ7oVfGXnCInQ2/zmjqRdtHuHWpCkJuOLP5n9dt1z9Tfjf6pQ==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@mark1russell7/rigor-testkit': ^0.1.7
+    peerDependenciesMeta:
+      '@mark1russell7/rigor-testkit':
+        optional: true
+
+  '@procedures/notify@0.69.3':
+    resolution: {integrity: sha512-wiUO/eatCyXlpzyF0rwB8V6rfXwiIAgArNTF8CLG7wjyahFlEXSHuw/cUI2ZiXJD6eKDbceLiz50ZSYHlzHPuQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@mark1russell7/rigor-testkit': ^0.1.7
@@ -4829,6 +4872,10 @@ packages:
   node-releases@2.0.66:
     resolution: {integrity: sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg==}
     engines: {node: '>=18'}
+
+  nodemailer@10.6.2:
+    resolution: {integrity: sha512-YZFYjE+wUnu1/lCmB/maoHrU2S1WEsHX+1+91CBX4YCEuvr+Gh/ZJ0GWlaaUJ0iMfzKwYEBXfOK4YO5QLEbRMw==}
+    engines: {node: '>=20.0.0'}
 
   nth-check@3.0.1:
     resolution: {integrity: sha512-GX0gsdbGVCgnRgbeGaubfjpBXyYRWOOCVeYh08bSQvDZqxz5ndXs1OTfAt/h36G1xvI94YIspsI0sVFqAV9+RQ==}
@@ -6418,6 +6465,28 @@ snapshots:
       - pg
       - utf-8-validate
 
+  '@procedures/client@0.69.3':
+    dependencies:
+      '@mark1russell7/algebra': 0.9.13(zod@4.6.7)
+      '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
+      '@mark1russell7/collections': 0.10.2(zod@4.6.7)
+      '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
+      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.11.2(05c9015d2157e587cfee81c6f8f4f549))(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
+      '@opentelemetry/api': 1.10.0
+      '@types/ws': 8.18.2
+      ws: 8.23.1
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@mark1russell7/otel-ts'
+      - amqplib
+      - bufferutil
+      - ioredis
+      - mongodb
+      - pg
+      - utf-8-validate
+
   '@procedures/compiler@0.68.19(@mark1russell7/otel-ts@0.11.2(05c9015d2157e587cfee81c6f8f4f549))':
     dependencies:
       '@cfworker/json-schema': 4.1.7
@@ -6509,6 +6578,25 @@ snapshots:
     dependencies:
       '@mark1russell7/text': 0.0.6
       '@procedures/client': 0.68.19(@mark1russell7/otel-ts@0.11.2(05c9015d2157e587cfee81c6f8f4f549))
+      zod: 4.6.7
+    optionalDependencies:
+      '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.9)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2)
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@mark1russell7/otel-ts'
+      - amqplib
+      - bufferutil
+      - express
+      - ioredis
+      - mongodb
+      - pg
+      - utf-8-validate
+
+  '@procedures/notify@0.69.3(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.9)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))':
+    dependencies:
+      '@mark1russell7/text': 0.0.6
+      '@procedures/client': 0.69.3
+      nodemailer: 10.6.2
       zod: 4.6.7
     optionalDependencies:
       '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.9)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2)
@@ -7414,6 +7502,8 @@ snapshots:
     optional: true
 
   node-releases@2.0.66: {}
+
+  nodemailer@10.6.2: {}
 
   nth-check@3.0.1:
     dependencies:

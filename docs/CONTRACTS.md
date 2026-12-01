@@ -822,11 +822,13 @@ The Twilio text channel `twilio-text` sends one SMS message for each send (AL-56
 - A text goes only to a number with the opt-in. Each other send fails with the kind `consent`, and Twilio gets no request.
 - Twilio refuses a text to a number that replied STOP (Twilio error 21610). The channel then records the STOP and gives `consent`.
 
-The opt-in list of the texts is the field `optIn` of the private configuration (`opt-in.ts`). The list holds phone numbers, so the repository holds only its form and its checks:
+The opt-in list of the texts and the emails is the field `optIn` of the private configuration (`opt-in.ts`). The list holds phone numbers and email addresses, so the repository holds only its form and its checks:
 
-- A record has the number, the time of the yes in UTC with seconds, the way (`written` or `spoken`) and the version of the consent words.
-- The number is a phone number in E.164 form, or the name of a secret, as the address of a contact.
-- The opt-in page of the site gives the consent words of each version, `texts-consent/1` first.
+- A record has one value, the time of the yes in UTC with seconds, the way (`written` or `spoken`) and the version of the consent words.
+- The value is a `number` or an `email`, not the two. Each one is a value or the name of a secret, as the address of a contact.
+- `OPT_IN_KINDS` gives the kind of the value of each version of the consent words. `texts-consent/1` needs a phone number in E.164 form. `email-consent/1` needs an email address.
+- The opt-in page of the site gives the words of `texts-consent/1`. The words of `email-consent/1` are in the paragraph of the email channel below.
+- The key of an email address is in lower case (`optInKey`). Thus the case of an address does not change its opt-in.
 - An address field of a descriptor with `optIn` needs a record for each value. The address of `twilio-text` has it, and the address of a call does not.
 - `optedIn` folds the record of a number and its STOP and START replies. The last reply decides, and a STOP wins a tie.
 - A number with no record has no opt-in. A START reply does not add a number. A new yes is a record with a later time.
@@ -870,6 +872,17 @@ The webhook channel (`@mark1russell7/alerts-channel-webhook`, AL-55) sends each 
 - The load of the configuration refuses a plain URL to another host, because the body holds the alert.
 - The receiver is a program. Thus the channel has no silent mode, no repeats and no acknowledgement. The body tells if the message is quiet.
 - The channel follows no redirect. A status of 2xx is a send. 401 and 403 give `auth`.
+
+The email channel (`@mark1russell7/alerts-channel-email`, AL-email-channel) sends each message as one plain-text email to the address of the person:
+
+- The builder and the send come from `@procedures/notify/email`. The transport is a parameter, for example `smtpTransport` of `@procedures/notify/email-smtp`.
+- The subject is the title. The text is the body, then the URL and the why line, each after an empty line.
+- The local part of the `Message-ID` is the delivery key. Thus the emails of two copies have one `Message-ID`.
+- Each email has the header `Auto-Submitted: auto-generated` (RFC 3834). Thus an automatic reply does not come back.
+- The address has one field, `address`, with the opt-in. An email goes only to an address with a record of `email-consent/1`. Each other send fails with the kind `consent`.
+- The words of `email-consent/1`: "Yes, send me alert emails from the alerts program at this address. The emails tell of severe weather, power outages, other hazards near the places that I watch, check-ins, and tests of the alert path. I can take back this yes at any time."
+- An email has no sound, no repeats and no acknowledgement. Thus the channel has no silent mode. `status` gives `accepted`, and `cancel` does nothing.
+- A refusal of the keys gives `auth`. A 4xx reply gives `rate-limited`, and a 5xx reply or an email that the builder refuses gives `refused`.
 - 429, 502 and 504 give `rate-limited`, with a wait of 5 seconds or more. Each other status of 5xx gives `server`.
 - 410, a redirect and each other status give `refused`. A fault of the network gives `network`, and the time limit of 10 seconds gives `timeout`.
 - The channel sends no message after its end time. It gives `expired`.
