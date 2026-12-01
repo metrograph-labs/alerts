@@ -16,6 +16,9 @@
  *   `@mark1russell7/alerts-source-azure`). Only a review of an incident that can stop a running virtual machine counts
  *   (`stopsHost`), as a down time from its start to its end. A review with no region counts for the provider. The list
  *   holds only the widespread incidents, thus its down share is lower than the true share (AL-271).
+ * - A history is also the event file of the AWS Health Dashboard (`readHealthHistory` of `@mark1russell7/alerts-source-aws`).
+ *   Only a span of an event that can stop a running virtual machine counts (`hostSpans`). An event of a global service
+ *   counts for the provider. The file has no documented limit, thus the window starts at its oldest event at the earliest.
  * - The window ends at the read. It starts `DEFAULT_WINDOW_DAYS` days before, or at the oldest last change of a full list.
  *   A full list does not show an incident with an older last change, and each incident after that time changed after it.
  *   An open incident with no change after that time can be missing. This case is rare. A window of less than `MIN_WINDOW_DAYS` days gives no value.
@@ -40,6 +43,7 @@
  * component of an incident, thus a chance that names components keeps its input with that file.
  */
 
+import { HISTORY_HOST as AWS_HISTORY_HOST, HISTORY_PATH as AWS_HISTORY_PATH, hostSpans, readHealthHistory, type HealthEvent } from "@mark1russell7/alerts-source-aws";
 import { HISTORY_API_PATH as AZURE_HISTORY_PATH, HISTORY_HOST as AZURE_HISTORY_HOST, historyPagePath, readReviewPage, regionSlug, stopsHost, type ReviewIncident } from "@mark1russell7/alerts-source-azure";
 import { GCP_BASE, GLOBAL_LOCATION, INCIDENTS_PATH, readIncidentHistory, VM_PRODUCTS, type PastIncident } from "@mark1russell7/alerts-source-gcp";
 import {
@@ -97,8 +101,9 @@ export interface HistorySource {
    * The kind of the page. A page of Atlassian Statuspage (`statuspage`) tracks only the regions of its components. A
    * dashboard of Google (`google`) lists each incident of each region, thus each region of the offers gets a measure.
    * The history of Azure (`azure`) lists each widespread incident, thus each region of the offers gets a measure too.
+   * The event file of AWS (`aws`) lists each event of each region, thus each region of the offers gets a measure.
    */
-  readonly kind: "statuspage" | "google" | "azure";
+  readonly kind: "statuspage" | "google" | "azure" | "aws";
   /** This function gives the kind of one component of the page from its name. */
   readonly placeOf: (component: string) => ComponentPlace;
   /**
@@ -171,13 +176,15 @@ export const DIGITALOCEAN_HOST_GROUPS: readonly string[] = ["Droplets", "Network
  * Atlassian Statuspage. The first word of each of its region components is the code of a region of the plan list. The
  * dashboard of Google Cloud gives the history of the provider `gcp`. Its location ids are the region ids of the plan list.
  * The DigitalOcean page is a page of Statuspage with groups. Each region is in the group of each product, and its code in
- * lower case is the slug of the region (AL-271). The history of Azure gives the slug of each region of a review.
+ * lower case is the slug of the region (AL-271). The history of Azure gives the slug of each region of a review. The
+ * event file of AWS gives the code of the region of each event, as the region ids of the offers of AWS.
  */
 export const HISTORY_SOURCES: readonly HistorySource[] = [
   { provider: "linode", host: "status.linode.com", kind: "statuspage", placeOf: codePlace },
   { provider: "gcp", host: new URL(GCP_BASE).host, kind: "google", placeOf: locationPlace },
   { provider: "digitalocean", host: "status.digitalocean.com", kind: "statuspage", placeOf: groupPlace(DIGITALOCEAN_HOST_GROUPS), groups: true },
   { provider: "azure", host: AZURE_HISTORY_HOST, kind: "azure", placeOf: slugPlace },
+  { provider: "aws", host: AWS_HISTORY_HOST, kind: "aws", placeOf: slugPlace },
 ];
 
 /** The providers of the offers with no usable history. They keep the assumed inputs. */
@@ -509,11 +516,15 @@ const DOWN_RULE: Readonly<Record<HistorySource["kind"], string>> = {
   statuspage: "impact major or critical",
   google: "impact SERVICE_OUTAGE or severity high, of a product of a virtual machine",
   azure: "a post incident review of the network, the power or many services of a region",
+  aws: "an event of the network or of many services of a region, or a degradation of EC2, EBS or VPC",
 };
+
+/** The path of the list of incidents of each kind of page. */
+const FEED_PATHS: Readonly<Record<HistorySource["kind"], string>> = { statuspage: HISTORY_PATH, google: INCIDENTS_PATH, azure: AZURE_HISTORY_PATH, aws: AWS_HISTORY_PATH };
 
 /** This function gives the feed of a page: its host and the path of its list of incidents. */
 export function feedOf(source: HistorySource): string {
-  return `${source.host}${source.kind === "google" ? INCIDENTS_PATH : source.kind === "azure" ? AZURE_HISTORY_PATH : HISTORY_PATH}`;
+  return `${source.host}${FEED_PATHS[source.kind]}`;
 }
 
 /** The feed of a history and the rule of its down time, for the text of a measure. */
@@ -661,6 +672,30 @@ export function azureHistory(reviews: readonly ReviewIncident[], since: number |
   return { read: { listed: reviews.length, incidents: kept, skipped }, components, since };
 }
 
+/**
+ * This function gives the event file of AWS as the history of a page. Each span of `hostSpans` gives one incident with
+ * the impact `major`, from the start of the span to its end. Its component is the region of its event, and an event of a
+ * global service has no component. The components of the page are the regions of the kept events. The window starts at
+ * the oldest event of the file at the earliest.
+ */
+export function awsHistory(events: readonly HealthEvent[], skipped = 0): PageHistory {
+  const kept: HistoryIncident[] = events.flatMap((event) =>
+    hostSpans(event).map((span, index) => ({
+      id: `${event.arn}#${String(index)}`,
+      impact: "major",
+      start: span.start,
+      end: span.end,
+      updated: span.end ?? span.start,
+      scheduled: false,
+      components: event.region === undefined ? [] : [event.region],
+    })),
+  );
+  const starts = events.flatMap((event) => event.spans.map((span) => span.start));
+  const since = starts.length === 0 ? undefined : Math.min(...starts);
+  const components = [...new Set(kept.flatMap((incident) => incident.components))].sort();
+  return { read: { listed: events.length + skipped, incidents: kept, skipped }, components, since };
+}
+
 /** The most pages of the history of Azure in one read. A page holds approximately 10 reviews, and a year had fewer than 20. */
 export const AZURE_PAGE_LIMIT = 12;
 
@@ -691,12 +726,19 @@ async function readAzureHistory(source: HistorySource, pace: Pace, transport: Tr
  * list of incidents, then the list of components. It sends two documented requests, with no query and no personal data.
  * The page stops crawlers under `/api/` in its `robots.txt` file. This read is not a crawl: it asks for two documented
  * files one time in a run. A dashboard of Google gives its one incident file, as the source adapter reads it. The
- * history of Azure gives its pages up to the start of the window: `days` days before the read.
+ * history of Azure gives its pages up to the start of the window: `days` days before the read. The event file of AWS is one file.
  *
  * It does not throw for a failure of the page: it gives the problem. It throws only when the signal aborts.
  */
 export async function readPageHistory(source: HistorySource, pace: Pace, transport: Transport, signal?: AbortSignal, days: number = DEFAULT_WINDOW_DAYS): Promise<HistoryOutcome> {
   if (source.kind === "azure") return readAzureHistory(source, pace, transport, days, signal);
+  if (source.kind === "aws") {
+    const file = await getJson(source.host, AWS_HISTORY_PATH, "the event file", pace, transport, signal);
+    if ("problem" in file) return { ok: false, problem: file.problem };
+    const history = readHealthHistory(file.body);
+    if (history === undefined) return { ok: false, problem: "The event file is not a history of the AWS Health Dashboard." };
+    return { ok: true, history: awsHistory(history.events, history.skipped) };
+  }
   if (source.kind === "google") {
     const file = await getJson(source.host, INCIDENTS_PATH, "the incident file", pace, transport, signal);
     if ("problem" in file) return { ok: false, problem: file.problem };
