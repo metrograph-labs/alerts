@@ -11,7 +11,7 @@
  * - A request holds the credentials in its `authorization` header. No log line holds a request or its headers.
  */
 
-import { isRecord } from "@mark1russell7/optional/read";
+import { readRecord, textOf } from "@mark1russell7/optional/read";
 import { twilioBalanceRequest, type TwilioCredentials, type TwilioFailure, type TwilioRequest, type TwilioResponse } from "@procedures/notify/twilio";
 
 /** The base of the REST API of Twilio Sync. */
@@ -111,20 +111,18 @@ type Body = Readonly<Record<string, unknown>>;
 function parse(text: string): Body | undefined {
   try {
     const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Body) : undefined;
+    return readRecord(value);
   } catch {
     return undefined;
   }
 }
-
-const textOf = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);
 
 /** This function gives the failure of a response that is not a success. The kinds are the kinds of `@procedures/notify/twilio`. */
 function failureOf(response: TwilioResponse, body: Body | undefined, fallback: string): TwilioFailure {
   const { status } = response;
   const kind = status === 429 ? "rate-limited" : status === 401 || status === 403 ? "auth" : status >= 400 && status < 500 ? "refused" : "server";
   const code = body?.["code"];
-  return { ok: false, kind, status, errors: [textOf(body?.["message"]) ?? fallback], ...(typeof code === "number" && Number.isInteger(code) ? { code } : {}) };
+  return { ok: false, kind, status, errors: [textOf(body, "message") ?? fallback], ...(typeof code === "number" && Number.isInteger(code) ? { code } : {}) };
 }
 
 // The JSON object of a success, or the failure of the response.
@@ -138,8 +136,7 @@ function sorted(response: TwilioResponse): { readonly ok: true; readonly body: B
 function pageOf<Item>(body: Body, key: string, item: (value: unknown) => Item | undefined): TwilioSyncPage<Item> | undefined {
   const list = body[key];
   if (!Array.isArray(list)) return undefined;
-  const meta = body["meta"];
-  const next = typeof meta === "object" && meta !== null ? textOf((meta as Body)["next_page_url"]) : undefined;
+  const next = textOf(body["meta"], "next_page_url");
   const items = list.flatMap((value: unknown) => {
     const read = item(value);
     return read === undefined ? [] : [read];
@@ -147,18 +144,16 @@ function pageOf<Item>(body: Body, key: string, item: (value: unknown) => Item | 
   return next === undefined ? { ok: true, items } : { ok: true, items, nextPageUrl: next };
 }
 
-const recordOf = (value: unknown): Body | undefined => (isRecord(value) ? value : undefined);
-
 /** This function reads one page of `twilioSyncServiceListRequest`. It does not throw. A service with no SID is not in the page. */
 export function extractTwilioSyncServices(response: TwilioResponse): TwilioSyncPage<TwilioSyncService> | TwilioFailure {
   const sorting = sorted(response);
   if (!sorting.ok) return sorting;
   const page = pageOf(sorting.body, "services", (value): TwilioSyncService | undefined => {
-    const fields = recordOf(value);
-    const sid = textOf(fields?.["sid"]);
+    const fields = readRecord(value);
+    const sid = textOf(fields, "sid");
     if (sid === undefined) return undefined;
-    const friendlyName = textOf(fields?.["friendly_name"]);
-    const uniqueName = textOf(fields?.["unique_name"]);
+    const friendlyName = textOf(fields, "friendly_name");
+    const uniqueName = textOf(fields, "unique_name");
     return { sid, ...(friendlyName === undefined ? {} : { friendlyName }), ...(uniqueName === undefined ? {} : { uniqueName }) };
   });
   return page ?? failureOf({ ...response, status: 502 }, undefined, "The answer of Twilio Sync has no list of services.");
@@ -168,7 +163,7 @@ export function extractTwilioSyncServices(response: TwilioResponse): TwilioSyncP
 export function extractTwilioSyncService(response: TwilioResponse): ({ readonly ok: true } & TwilioSyncService) | TwilioFailure {
   const sorting = sorted(response);
   if (!sorting.ok) return sorting;
-  const sid = textOf(sorting.body["sid"]);
+  const sid = textOf(sorting.body, "sid");
   return sid === undefined ? failureOf({ ...response, status: 502 }, undefined, "The answer of Twilio Sync has no SID of the service.") : { ok: true, sid };
 }
 
@@ -197,10 +192,10 @@ export function extractTwilioSyncMapItems(response: TwilioResponse): TwilioSyncP
   const sorting = sorted(response);
   if (!sorting.ok) return sorting;
   const page = pageOf(sorting.body, "items", (value): TwilioSyncMapItem | undefined => {
-    const fields = recordOf(value);
-    const key = textOf(fields?.["key"]);
+    const fields = readRecord(value);
+    const key = textOf(fields, "key");
     if (key === undefined) return undefined;
-    const expires = Date.parse(textOf(fields?.["date_expires"]) ?? "");
+    const expires = Date.parse(textOf(fields, "date_expires") ?? "");
     return { key, data: fields?.["data"], ...(Number.isFinite(expires) ? { expiresAt: expires } : {}) };
   });
   return page ?? failureOf({ ...response, status: 502 }, undefined, "The answer of Twilio Sync has no list of items.");
