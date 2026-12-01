@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assess, EARTHQUAKE_PAST_WITHIN, reachedAssessment } from "./assess.ts";
 import type { InterestGraph, MergeState, ObservationId, PersonId, PersonWatch, PlaceId, RegionCode, Report, ReportId, SourceId } from "./contracts.ts";
-import { HISTORY_FORMAT, historyPayload, OWN_ENTRY_TIMES, type EntryTimes, type HistoryInput } from "./history.ts";
+import { HISTORY_FORMAT, historyPayload, historySteps, OWN_ENTRY_TIMES, type EntryTimes, type HistoryInput } from "./history.ts";
 import { reportId } from "./ids.ts";
 import type { MapPlaceInput, MapShape, ShapeLookup } from "./map.ts";
 import { EMPTY_STATE, incidents } from "./merge.ts";
@@ -161,6 +161,21 @@ describe("historyPayload", () => {
     // A since at the newest change gives that incident again.
     expect(historyPayload(input(state, { since: T0 + 40 * MINUTE })).incidents).toHaveLength(1);
     expect(historyPayload(input(state, { since: T0 + 40 * MINUTE + 1 })).incidents).toEqual([]);
+  });
+
+  it("gives the same payload as short steps, with one step after the groups, each change and each incident (AL-266)", () => {
+    const other = report({ key: "o1", sent: T0 + 40 * MINUTE, kind: { code: "hydro.flood", significance: "warning", label: "Flood Warning" }, areas: [{ type: "code", ...county }] });
+    const state = merge([first, update, other]);
+    for (const since of [null, T0 + 30 * MINUTE]) {
+      const steps = historySteps(input(state, { since }));
+      let count = 0;
+      let step = steps.next();
+      for (; step.done !== true; step = steps.next()) count += 1;
+      const payload = historyPayload(input(state, { since }));
+      expect(step.value).toEqual(payload);
+      const changes = payload.incidents.reduce((sum, incident) => sum + incident.changes.length, 0);
+      expect(count).toBe(1 + changes + payload.incidents.length);
+    }
   });
 
   it("uses the time of entry on this copy, thus a late import comes after the since of a reader", () => {

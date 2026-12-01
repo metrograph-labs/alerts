@@ -40,7 +40,7 @@ export interface ApiOptions {
    * This function gives the payload of the route `GET /history` for a value of the query `since`. The levels come from the
    * watches of the people, thus only the loopback address serves it. Without the function, the API has no history route.
    */
-  readonly history?: ((since: Instant | null) => HistoryPayload) | undefined;
+  readonly history?: ((since: Instant | null) => HistoryPayload | Promise<HistoryPayload>) | undefined;
   /**
    * This function gives the payload of the route `GET /interests`: the rows of the interest graph of each person. It
    * holds the labels of the places, thus only the loopback address serves it. Without the function, the API has no such route.
