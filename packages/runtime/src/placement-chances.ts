@@ -39,9 +39,11 @@
 import { GCP_BASE, GLOBAL_LOCATION, INCIDENTS_PATH, readIncidentHistory, VM_PRODUCTS, type PastIncident } from "@mark1russell7/alerts-source-gcp";
 import {
   COMPONENTS_PATH,
+  GROUP_SEPARATOR,
   HISTORY_FILE_PATH,
   HISTORY_LIMIT,
   HISTORY_PATH,
+  readComponentGroups,
   readComponentNames,
   readHistory,
   readHistoryFile,
@@ -93,6 +95,11 @@ export interface HistorySource {
   readonly kind: "statuspage" | "google";
   /** This function gives the kind of one component of the page from its name. */
   readonly placeOf: (component: string) => ComponentPlace;
+  /**
+   * True for a page of Statuspage where one name is in the group of each product. Then each name of a component of a
+   * group is its qualified name, `<group> / <name>`, for `placeOf`.
+   */
+  readonly groups?: boolean;
 }
 
 /** A provider of the offers with no usable history, and the reason. */
@@ -121,14 +128,44 @@ export function locationPlace(location: string): ComponentPlace {
   return location === GLOBAL_LOCATION ? { kind: "global" } : { kind: "region", region: location };
 }
 
+/** The form of the code of a region of a page with groups: three letters and a digit, as `AAA1`. */
+const GROUP_REGION = /^[A-Za-z]{3}\d$/u;
+
+/** The name of the component of a group that is the product in all of its regions. */
+export const GLOBAL_COMPONENT = "Global";
+
+/**
+ * This function gives the reader of the kind of a component of a page with groups. Only the groups of a plain host count:
+ * `hostGroups`. In such a group, the component `Global` is the provider, and the code of a region is that region. Each
+ * component of another group, or of no group, is a product.
+ */
+export function groupPlace(hostGroups: readonly string[]): (component: string) => ComponentPlace {
+  return (component) => {
+    const at = component.indexOf(GROUP_SEPARATOR);
+    if (at < 0 || !hostGroups.includes(component.slice(0, at))) return { kind: "product" };
+    const name = component.slice(at + GROUP_SEPARATOR.length).trim();
+    if (name === GLOBAL_COMPONENT) return { kind: "global" };
+    return GROUP_REGION.test(name) ? { kind: "region", region: name.toLowerCase() } : { kind: "product" };
+  };
+}
+
+/**
+ * The groups of the DigitalOcean page that a copy on a plain host needs: the host and its network. An incident of
+ * another product, for example a managed database or Kubernetes, does not stop a copy on a Droplet.
+ */
+export const DIGITALOCEAN_HOST_GROUPS: readonly string[] = ["Droplets", "Networking"];
+
 /**
  * The status page of each provider of the offers with a usable history. The Linode page of Akamai Cloud is a page of
  * Atlassian Statuspage. The first word of each of its region components is the code of a region of the plan list. The
  * dashboard of Google Cloud gives the history of the provider `gcp`. Its location ids are the region ids of the plan list.
+ * The DigitalOcean page is a page of Statuspage with groups. Each region is in the group of each product, and its code in
+ * lower case is the slug of the region (AL-271).
  */
 export const HISTORY_SOURCES: readonly HistorySource[] = [
   { provider: "linode", host: "status.linode.com", kind: "statuspage", placeOf: codePlace },
   { provider: "gcp", host: new URL(GCP_BASE).host, kind: "google", placeOf: locationPlace },
+  { provider: "digitalocean", host: "status.digitalocean.com", kind: "statuspage", placeOf: groupPlace(DIGITALOCEAN_HOST_GROUPS), groups: true },
 ];
 
 /** The providers of the offers with no usable history. They keep the assumed inputs. */
@@ -610,12 +647,14 @@ export async function readPageHistory(source: HistorySource, pace: Pace, transpo
   }
   const incidents = await getJson(source.host, HISTORY_PATH, "the list of incidents", pace, transport, signal);
   if ("problem" in incidents) return { ok: false, problem: incidents.problem };
-  const read = readHistory(incidents.body);
-  if (read === undefined) return { ok: false, problem: "The list of incidents is not a list of Statuspage." };
+  if (readHistory(incidents.body) === undefined) return { ok: false, problem: "The list of incidents is not a list of Statuspage." };
   const components = await getJson(source.host, COMPONENTS_PATH, "the list of components", pace, transport, signal);
   if ("problem" in components) return { ok: false, problem: components.problem };
-  const names = readComponentNames(components.body);
-  if (names === undefined) return { ok: false, problem: "The list of components is not a list of Statuspage." };
+  const groups = source.groups === true ? readComponentGroups(components.body) : undefined;
+  const names = readComponentNames(components.body, groups);
+  // The list of incidents gives the id of the group of each component, and only the list of components names the group.
+  const read = readHistory(incidents.body, groups);
+  if (names === undefined || read === undefined) return { ok: false, problem: "The list of components is not a list of Statuspage." };
   return { ok: true, history: { read, components: names } };
 }
 

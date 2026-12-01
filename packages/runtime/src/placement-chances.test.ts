@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   codePlace,
   DAY_MS,
+  DIGITALOCEAN_HOST_GROUPS,
   downShare,
   downSpans,
   downTime,
@@ -19,6 +20,7 @@ import {
   FETCH_GAP_MS,
   fetchGapTime,
   googleHistory,
+  groupPlace,
   historyWindow,
   inLogWindow,
   HISTORY_GAPS,
@@ -521,6 +523,62 @@ describe("the history of a dashboard of Google", () => {
     expect(outcome.ok && outcome.history.read.incidents.map((each) => each.impact)).toEqual(["major"]);
     const wrong = await readPageHistory(GOOGLE, { scheduler: new HostScheduler(clock, 1), now: clock.now }, async () => ({ status: 200, statusText: "OK", headers: {}, body: "{}" }));
     expect(wrong).toEqual({ ok: false, problem: "The incident file is not a list of incidents." });
+  });
+});
+
+describe("the pages with groups (AL-271)", () => {
+  const clock = { now: () => 0, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const placeOf = groupPlace(["Hosts", "Network"]);
+  const GROUPED: HistorySource = { provider: "provider-g", host: "status.provider-g.test", kind: "statuspage", placeOf, groups: true };
+
+  it("counts only the groups of a plain host: Global is the provider, and a code is its region", () => {
+    expect(placeOf("Hosts / Global")).toEqual({ kind: "global" });
+    expect(placeOf("Network / AAA1")).toEqual({ kind: "region", region: "aaa1" });
+    for (const name of ["Databases / AAA1", "Databases / Global", "Hosts / Block Storage", "Control API", "AAA1", "Global"]) expect(placeOf(name), name).toEqual({ kind: "product" });
+  });
+
+  it("names DigitalOcean with groups, and only its host and network count", () => {
+    const source = HISTORY_SOURCES.find((each) => each.provider === "digitalocean");
+    expect(source?.groups).toBe(true);
+    expect(DIGITALOCEAN_HOST_GROUPS).toEqual(["Droplets", "Networking"]);
+    expect(source?.placeOf("Droplets / NYC1")).toEqual({ kind: "region", region: "nyc1" });
+    expect(source?.placeOf("Kubernetes / Global")).toEqual({ kind: "product" });
+  });
+
+  it("reads the names of the groups, and an outage of another product with the same names does not count", async () => {
+    // A made-up page: the region AAA1 and the component Global are in the group of each product.
+    const components = [
+      { id: "g1", name: "Hosts", group: true },
+      { id: "g2", name: "Databases", group: true },
+      { id: "c1", name: "Global", group_id: "g1" },
+      { id: "c2", name: "AAA1", group_id: "g1" },
+      { id: "c3", name: "Global", group_id: "g2" },
+      { id: "c4", name: "AAA1", group_id: "g2" },
+      { id: "c5", name: "Control API" },
+    ];
+    const down = (id: string, start: string, end: string, parts: readonly string[]) => ({ id, impact: "critical", started_at: start, resolved_at: end, updated_at: end, components: parts.map((part) => components.find((each) => each.id === part)) });
+    const bodies: Record<string, string> = {
+      "/api/v2/incidents.json": JSON.stringify({
+        incidents: [
+          down("db", "2026-02-20T00:00:00Z", "2026-02-20T10:00:00Z", ["c3", "c4"]),
+          down("api", "2026-02-10T00:00:00Z", "2026-02-11T00:00:00Z", ["c5"]),
+          down("host", "2026-02-01T00:00:00Z", "2026-02-01T02:00:00Z", ["c2"]),
+          down("all", "2026-01-15T00:00:00Z", "2026-01-15T01:00:00Z", ["c1"]),
+        ],
+      }),
+      "/api/v2/components.json": JSON.stringify({ components }),
+    };
+    const outcome = await readPageHistory(GROUPED, pace(), async (exchange) => ({ status: 200, statusText: "OK", headers: {}, body: bodies[new URL(exchange.url).pathname] ?? "" }));
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(outcome.history.components).toEqual(["Hosts / Global", "Hosts / AAA1", "Databases / Global", "Databases / AAA1", "Control API"]);
+    const measured = measureProvider(GROUPED, outcome.history, NOW, 60);
+    if (!measured.ok) throw new Error(measured.reason);
+    // The provider gets the one hour of the incident of Global of the hosts, and the region gets the two hours of its host.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:provider-g", 1],
+      ["region:provider-g/aaa1", 2],
+    ]);
   });
 });
 
