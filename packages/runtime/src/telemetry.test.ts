@@ -189,14 +189,18 @@ describe("the up time events in the log export", () => {
 
   it("sends the records to the logger provider of the context, with the resource of the runtime", async () => {
     const exporter = new InMemoryLogRecordExporter();
+    let provider: LoggerProvider | undefined;
     const context = startTelemetry({
       version: "0.0.0-test",
       copy: "copy-a",
-      loggerProvider: (resource) => new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter })] }),
+      loggerProvider: (resource) => (provider = new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter })] })),
       env: {},
     });
     stops.push(() => context.shutdown());
     emitUptime([flipDown, shares]);
+    // The simple processor exports after the async attributes of the resource. The flush waits for each export.
+    await provider?.forceFlush();
+    expect(provider).toBeDefined();
     const finished = exporter.getFinishedLogRecords();
     expect(finished.map((record) => record.eventName)).toEqual([UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_EVENT]);
     expect(finished[0]?.resource.attributes).toMatchObject({ "service.name": SERVICE_NAME, "service.instance.id": "copy-a" });
