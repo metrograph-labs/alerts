@@ -103,6 +103,7 @@ import { createShapeStore, type ShapeCache, type ShapeStore } from "@mark1russel
 import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type NwwsAccount, type OpenSession } from "@mark1russell7/alerts-source-nwws";
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
+import { createRansomSource, RANSOM_PROVIDERS, ransomDescriptor, type RansomFetchOptions } from "@mark1russell7/alerts-source-ransomware";
 import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP30_INDEX, type GfzFetchOptions } from "@mark1russell7/alerts-source-gfz";
 import { createCatalogFetch, createGtfsSource, createStaticFetch, type CatalogCopy, type FeedPlaces, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { createEnergyChartsSource, ENERGY_CHARTS_DESCRIPTOR } from "@mark1russell7/alerts-source-energy-charts";
@@ -589,6 +590,9 @@ const PROVIDER_FEEDS = [
  * The OSV sources (`source-osv`) give the records of malicious packages, with no area. A person gets a record when the
  * person names its package as a purl subject or names its kind. Each new source starts in the observe mode.
  *
+ * RansomLook and Ransomfeed (`source-ransomware`) give the victims that ransomware groups claim, with no area. No work
+ * names their kind. A person gets a claim when the person names its kind, or names the domain of the victim as a subject.
+ *
  * The instance also reads the status pages that one of its persons can get (`pagesFor` of `source-statuspage`). They are
  * not in this list, because the persons choose them. The feeds of Google Cloud (`source-gcp`), AWS (`source-aws`)
  * and Azure (`source-azure`) have the same rule.
@@ -614,6 +618,7 @@ export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   ...CSAF_PROVIDERS.map((provider) => csafDescriptor(provider)),
   ...CERT_PROVIDERS.map((provider) => certDescriptor(provider)),
   ...OSV_PROVIDERS.map((provider) => osvDescriptor(provider)),
+  ...RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),
 ];
 
 /**
@@ -1239,6 +1244,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...CSAF_PROVIDERS.map((provider) => (fetchOptions: CsafFetchOptions) => createCsafSource(provider, fetchOptions)),
     ...CERT_PROVIDERS.map((provider) => (fetchOptions: CertFetchOptions) => createCertSource(provider, fetchOptions)),
     ...OSV_PROVIDERS.map((provider) => (fetchOptions: OsvFetchOptions) => createOsvSource(provider, fetchOptions)),
+    ...RANSOM_PROVIDERS.map((provider) => (fetchOptions: RansomFetchOptions) => createRansomSource(provider, fetchOptions)),
     ...(readsGdelt(options.config.config) ? [createGdeltSource] : []),
     ...(firmsKey === "" ? [] : [firmsFactory(firmsKey)]),
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
@@ -1319,14 +1325,14 @@ function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: Wa
  * The message names ids, fields and the names of secrets, and no value.
  *
  * - The sources are the NWS API, IPAWS, the USGS, EMSC, the two tsunami warning centers, the SWPC, GFZ (Kp and Hp30),
- *   Energy-Charts and CISA KEV. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
+ *   Energy-Charts and CISA KEV. The CSAF, CERT and OSV feeds and the ransomware claims of RansomLook and Ransomfeed are sources too. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
  *   copy (`nwwsSetup`). The events of GDELT are a source when a place shares its position with it (`readsGdelt`). FIRMS is a source when a fixed place has a position and the secrets have its key (`readsFirms`, `FIRMS_KEY`). BoM is a source when the secrets have its key (`BOM_SWS_KEY`), and so is EIA-930 (`EIA_KEY`). The outages and the traffic
  *   anomalies of Cloudflare Radar are sources when the secrets have its token (`CLOUDFLARE_RADAR_KEY`). Each status page that one of the
  *   persons can get is a source (`pagesFor`). The feed of Google Cloud, AWS or Azure is a source when one of the persons
  *   can get its reports (`watchReads`). The stack of the alert chain reads the pages and the feeds of its subjects too (`chainWatch`). Each transit feed of the copy of the catalog whose box meets a place is a source.
  * - Each source gets the codes of the places. It gets the position of a place only when the place shares it with that
  *   source. The USGS, EMSC, the centers, the SWPC, GFZ, BoM, Energy-Charts, EIA-930, CISA KEV, GDELT, Radar, Google Cloud, AWS, Azure
- *   and the status pages ask for no place. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
+ *   and the status pages ask for no place. RansomLook and Ransomfeed ask for no place too. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
  * - The channels are Pushover, and the Twilio call channel when the secrets have its keys. Each time of the delivery comes
  *   from a fact of the channels.
  * - A spend entry of a channel gives its cap and the watch of the balance of its account.

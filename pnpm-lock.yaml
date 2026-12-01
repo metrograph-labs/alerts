@@ -290,6 +290,9 @@ importers:
       '@mark1russell7/alerts-source-osv':
         specifier: workspace:*
         version: link:../source-osv
+      '@mark1russell7/alerts-source-ransomware':
+        specifier: workspace:*
+        version: link:../source-ransomware
       '@mark1russell7/alerts-source-swpc':
         specifier: workspace:*
         version: link:../source-swpc
@@ -836,6 +839,9 @@ importers:
       '@mark1russell7/alerts-source-osv':
         specifier: workspace:*
         version: link:../source-osv
+      '@mark1russell7/alerts-source-ransomware':
+        specifier: workspace:*
+        version: link:../source-ransomware
       '@mark1russell7/alerts-source-statuspage':
         specifier: workspace:*
         version: link:../source-statuspage
@@ -2107,6 +2113,43 @@ importers:
       polite-crawler:
         specifier: ^0.8.1
         version: 0.8.1(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.0.0
+        version: 2.1.4
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.10
+      '@vitest/coverage-v8':
+        specifier: ^5.0.3
+        version: 5.1.2(vitest@5.1.2)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.10)(@vitest/coverage-v8@5.1.2)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/source-ransomware:
+    dependencies:
+      '@mark1russell7/alerts':
+        specifier: workspace:*
+        version: link:../core
+      '@mark1russell7/alerts-fetch':
+        specifier: workspace:*
+        version: link:../fetch
+      '@mark1russell7/alerts-format-cap':
+        specifier: workspace:*
+        version: link:../format-cap
+      '@mark1russell7/optional':
+        specifier: ^1.5.0
+        version: 1.5.1
+      '@mark1russell7/text':
+        specifier: ^0.0.20
+        version: 0.0.20
+      polite-crawler:
+        specifier: ^0.7.12
+        version: 0.7.12(@opentelemetry/api@1.10.0)(ws@8.23.0)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0

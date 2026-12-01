@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<rss version='2.0'>
+<channel>
+<title>Ransom Feed | RSS Complete</title>
+<link>https://ransomfeed.it/</link>
+<description>Ransomware victims RSS</description>
+<language>en-us</language>
+<item xmlns:dc='ns:1'>
+<title>contoso-logistics.example</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90001</link>
+<guid>00000000000000000000000000000001</guid>
+<id>90001</id>
+<pubDate>Sat, 28 Nov 2026 18:17:05 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>puppeteer</b> claims attack for <b>contoso-logistics.example</b>. The target comes from <b>Spain</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000001</i> (ID: 90001)<br /><br />Target victim <b>website</b>: <i>N/D</i>]]></description>
+<category>puppeteer</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Northwind Analytics</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90002</link>
+<guid>00000000000000000000000000000002</guid>
+<id>90002</id>
+<pubDate>Sat, 28 Nov 2026 17:21:52 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>rhysida</b> claims attack for <b>Northwind Analytics</b>. The target comes from <b>USA</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000002</i> (ID: 90002)<br /><br />Target victim <b>website</b>: <i>N/D</i>]]></description>
+<category>rhysida</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Tailspin Furniture</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90003</link>
+<guid>00000000000000000000000000000003</guid>
+<id>90003</id>
+<pubDate>Sat, 28 Nov 2026 16:17:42 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>qilin</b> claims attack for <b>Tailspin Furniture</b>. The target comes from <b>Canada</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000003</i> (ID: 90003)<br /><br />Target victim <b>website</b>: <i>www.tailspin-furniture.example</i>]]></description>
+<category>qilin</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Adatum Metals Ltd</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90004</link>
+<guid>00000000000000000000000000000004</guid>
+<id>90004</id>
+<pubDate>Fri, 27 Nov 2026 23:16:58 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>incransom</b> claims attack for <b>Adatum Metals Ltd</b>. The target comes from <b>UK</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000004</i> (ID: 90004)<br /><br />Target victim <b>website</b>: <i>N/D</i>]]></description>
+<category>incransom</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Litware Clinic</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90005</link>
+<guid>00000000000000000000000000000005</guid>
+<id>90005</id>
+<pubDate>Fri, 27 Nov 2026 17:24:19 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>thegentlemen</b> claims attack for <b>Litware Clinic</b>. The target comes from <b>Non Disponibile</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000005</i> (ID: 90005)<br /><br />Target victim <b>website</b>: <i>abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvw.onion</i>]]></description>
+<category>thegentlemen</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Relecloud Bank &amp; Trust</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90006</link>
+<guid>00000000000000000000000000000006</guid>
+<id>90006</id>
+<pubDate>Thu, 26 Nov 2026 10:00:00 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>safepay</b> claims attack for <b>Relecloud Bank &amp; Trust</b>. The target comes from <b>Germany</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000006</i> (ID: 90006)<br /><br />Target victim <b>website</b>: <i>relecloud.example</i>]]></description>
+<category>safepay</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Café Ünïcode GmbH</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90007</link>
+<guid>00000000000000000000000000000007</guid>
+<id>90007</id>
+<pubDate>Wed, 25 Nov 2026 08:05:00 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>lockbit5</b> claims attack for <b>Café Ünïcode GmbH</b>. The target comes from <b>Austria</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000007</i> (ID: 90007)<br /><br />Target victim <b>website</b>: <i>N/D</i>]]></description>
+<category>lockbit5</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Bad Zone Example Co</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90008</link>
+<guid>00000000000000000000000000000008</guid>
+<id>90008</id>
+<pubDate>Wed, 25 Nov 2026 07:00:00 XYZ</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>qilin</b> claims attack for <b>Bad Zone Example Co</b>. The target comes from <b>USA</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000008</i> (ID: 90008)<br /><br />Target victim <b>website</b>: <i>N/D</i>]]></description>
+<category>qilin</category>
+</item>
+<item xmlns:dc='ns:1'>
+<title>Woodgrove Foods</title>
+<link>https://ransomfeed.it/index.php?page=post_details&amp;id_post=90009</link>
+<guid>00000000000000000000000000000009</guid>
+<id>90009</id>
+<pubDate>Mon, 16 Nov 2026 12:25:51 CET</pubDate>
+<dc:creator>RansomFeed</dc:creator>
+<description><![CDATA[Ransomware group called <b>akira</b> claims attack for <b>Woodgrove Foods</b>. The target comes from <b>Italy</b>. <br />We identify this attack with following <b>hash code</b>: <i>0000000000000000000000000000000000000000000000000000000000000009</i> (ID: 90009)<br /><br />Target victim <b>website</b>: <i>N/D</i>]]></description>
+<category>akira</category>
+</item>
+</channel>
+</rss>
