@@ -181,10 +181,13 @@ describe("the health reports", () => {
     const fetches = [
       { source: API.id, at: 0, took: 1_000, fresh: 1, fatal: 0 },
       { source: API.id, at: 60_000, took: 1_000, fresh: 0, fatal: 0, canary: { pass: false, reason, late: true } },
+      { source: API.id, at: 120_000, took: 1_000, fresh: 0, fatal: 0, canary: { pass: false, reason, late: true } },
     ] as const;
-    const late = health(API, 0, fetches, 62_000).health;
-    expect(late).toMatchObject({ state: "silent", reason: `The canary failed: ${reason}` });
-    const down = systemReports(NO_SYSTEM_LINES, snapshot({ health: [late] }), 62_000);
+    // One late check is no outage. The second late check in a row gives silent.
+    expect(health(API, 0, fetches.slice(0, 2), 62_000).health.state).toBe("healthy");
+    const late = health(API, 0, fetches, 122_000).health;
+    expect(late).toMatchObject({ state: "silent", reason: `The last 2 canary checks found old data: ${reason}` });
+    const down = systemReports(NO_SYSTEM_LINES, snapshot({ health: [late] }), 122_000);
     expect(down.reports).toMatchObject([{ op: "alert", kind: { code: "system.health.silent" }, headline: "The API: the source gives no new data." }]);
 
     // A canary that fails for another cause still gives the headline of failed fetches.
