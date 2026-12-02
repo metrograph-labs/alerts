@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeClock, type FakeClock, type WallClock } from "@mark1russell7/algebra/clock";
 import { CONFIG_FORMAT, parseConfig, type AlertConfig, type ChannelId, type EscalationPolicy, type PersonId, type PlaceId, type SecretLookup, type SpendConfig } from "@mark1russell7/alerts";
-import { checkBundleFile, OUTAGE_TEXT_MESSAGE, type TwilioFetch, type TwilioServerlessDeployResult } from "@mark1russell7/alerts-channel-twilio";
+import { checkBundleFile, OUTAGE_TEXT_MESSAGE, type OutageDeployResult, type TwilioFetch, type TwilioServerlessDeployResult } from "@mark1russell7/alerts-channel-twilio";
 import { seedsFrom } from "@mark1russell7/rigor-generators";
 import { detachedLifecycle } from "@mark1russell7/service/testing";
 import fc from "fast-check";
@@ -137,7 +137,7 @@ describe("outageSetup", () => {
   });
 });
 
-type Step = TwilioServerlessDeployResult | Error | "hang";
+type Step = OutageDeployResult | Error | "hang";
 const DONE: TwilioServerlessDeployResult = { ok: true, changed: true, serviceSid: `ZS${"a".repeat(32)}`, environmentSid: `ZE${"b".repeat(32)}`, domainName: "alerts-outage-1234-prod.twil.io", buildSid: `ZB${"c".repeat(32)}` };
 const SAME: TwilioServerlessDeployResult = { ...DONE, changed: false };
 const failed = (stage: "build" | "upload"): TwilioServerlessDeployResult => ({ ok: false, stage, errors: [`The ${stage} failed.`] });
@@ -178,6 +178,7 @@ async function start(steps: readonly Step[], more: Partial<OutageDeployOptions> 
   running.push(outage);
   expect(outage.state()).toEqual({ state: "pending" });
   expect(outage.base()).toBeUndefined();
+  expect(outage.syncService()).toBeUndefined();
   await outage.worker.start(new AbortController().signal, detachedLifecycle(clock));
   await clock.advance(0);
   await settle();
@@ -208,6 +209,17 @@ describe("outageDeployWorker", () => {
     expect(starts).toEqual([0, TIMES.every]);
     expect(outage.state()).toEqual({ state: "current", at: T0 + TIMES.every, changed: false });
     expect(lines).toHaveLength(1);
+  });
+
+  it("keeps the Sync service of the presses from the last good deploy that has it (AL-278)", async () => {
+    // A fake SID of a Sync service.
+    const sync = `IS${"d".repeat(32)}`;
+    const { clock, outage } = await start([{ ...DONE, syncService: sync }, SAME]);
+    expect(outage.syncService()).toBe(sync);
+    expect(JSON.stringify(outage.state())).not.toContain(sync);
+    // A good deploy with a failed Sync step keeps the SID of the deploy before.
+    await walk(clock, TIMES.every);
+    expect(outage.syncService()).toBe(sync);
   });
 
   it("waits a backoff that doubles after each failure in sequence, up to its cap, and heals at the next deploy that passes", async () => {
@@ -306,7 +318,8 @@ describe("outageDeploy", () => {
     const deploy = outageDeploy(setup.value, { fetch, clock: fakeClock(T0) });
     const result = await deploy(new AbortController().signal);
     expect(result).toMatchObject({ ok: false, stage: "service" });
-    expect(urls).toEqual(["https://serverless.twilio.com/v1/Services/alerts-outage"]);
+    // The Sync step of the presses goes first (AL-278). Its failure does not stop the deploy.
+    expect(urls).toEqual(["https://sync.twilio.com/v1/Services?PageSize=100", "https://serverless.twilio.com/v1/Services/alerts-outage"]);
   }, 30_000);
 
   it("writes the file of the bundles at the first deploy, and the next deploy reads the file (AL-112)", async () => {
