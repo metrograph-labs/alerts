@@ -302,8 +302,8 @@ export type DimensionId = (typeof DIMENSIONS)[number]["id"];
 export const DIMENSION_IDS: readonly DimensionId[] = DIMENSIONS.map((dimension) => dimension.id);
 
 /**
- * The kind of the area of the readings of a measure. A country and a subdivision are region codes, for example
- * `iso3166-1` and `iso3166-2`. A grid cell and a box that the caller chose are polygons.
+ * The kind of the area of the readings of a measure. A country and a subdivision are region codes in the system of the
+ * places, `iso3166`: for example `NL` and `NL-ZH`. A grid cell and a box that the caller chose are polygons.
  */
 export type IndicatorAreaKind = "code" | "point" | "line" | "polygon" | "zone" | "world";
 
