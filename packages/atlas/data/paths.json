@@ -2259,7 +2259,7 @@
     "id": "www.federalregister.gov",
     "name": "www.federalregister.gov",
     "kind": "host",
-    "note": "The host of the feed of federal-register-api."
+    "note": "The host of the feed of federal-register-api. Round 83: the API of federal-register-hiatus-notices."
   },
   {
     "id": "www.federalreserve.gov",
@@ -4078,5 +4078,29 @@
     "name": "www.bgr.bund.de",
     "kind": "host",
     "note": "The host of the website of the BGR, the page of bgr-bbd-ground-motion."
+  },
+  {
+    "id": "www.govinfo.gov",
+    "name": "www.govinfo.gov",
+    "kind": "host",
+    "note": "The host of GovInfo of the GPO: the bulk data of govinfo-billstatus-bulk and the feed of govinfo-plaw-rss."
+  },
+  {
+    "id": "clerk.house.gov",
+    "name": "clerk.house.gov",
+    "kind": "host",
+    "note": "The host of the Office of the Clerk of the House, the files of house-floor-proceedings-xml."
+  },
+  {
+    "id": "www.senate.gov",
+    "name": "www.senate.gov",
+    "kind": "host",
+    "note": "The host of the website of the US Senate, the list of senate-roll-call-votes-xml."
+  },
+  {
+    "id": "www.whitehouse.gov",
+    "name": "www.whitehouse.gov",
+    "kind": "host",
+    "note": "The host of the website of the White House: the feed of whitehouse-presidential-actions-feed and the page of omb-agency-contingency-plans."
   }
 ]
