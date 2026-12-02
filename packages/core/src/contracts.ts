@@ -1726,6 +1726,11 @@ export interface PersonPrior {
   readonly year: number;
   /** The ids of the sources of the people, for example `census.pep-county`. */
   readonly sources: readonly string[];
+  /**
+   * The mean people of one area with a read: the sum of the people over the sum of the areas, over the years. The deaths of
+   * one person times this count give the deaths of one area with a read.
+   */
+  readonly people?: number;
 }
 
 /**
