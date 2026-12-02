@@ -1,0 +1,81 @@
+/**
+ * The shared parts of the tests: the synthetic list, a fake model port, a fake ladder and a fetch on a fake transport.
+ * No part names a real person or a real place.
+ */
+
+import { readFileSync } from "node:fs";
+
+import type { Cursor, FetchOutcome, Watch } from "@mark1russell7/alerts";
+import { createLadder, DEFAULT_RULES, type Ask, type AskRequest, type Ladder } from "@mark1russell7/alerts-news-reader";
+import type { Exchange, Reply, Transport } from "polite-crawler/api";
+import { HostScheduler } from "polite-crawler/politeness";
+
+import { createNewsFetch } from "./fetch.ts";
+import { NEWS_KINDS } from "./map.ts";
+
+/** The synthetic answer of the DOC API (`fixtures/README.md`). */
+export const ARTLIST: string = readFileSync(new URL("../fixtures/artlist.json", import.meta.url), "utf8");
+
+/** The time of the fetch of the tests: 15 minutes after the newest article of the list. */
+export const NOW: number = Date.UTC(2026, 11, 2, 12, 0, 0);
+
+/** The base URL of the tests. */
+export const BASE = "https://doc.test";
+
+/** A watch with no place. The query of the source names no place. */
+export const WATCH: Watch = { places: [] };
+
+/** A fake model port. It records each request and answers with the function of the test. */
+export function fakeAsk(answer: (request: AskRequest) => unknown): Ask & { readonly calls: AskRequest[] } {
+  const calls: AskRequest[] = [];
+  const ask: Ask = async (request) => {
+    calls.push(request);
+    return { answer: answer(request), usage: { inputTokens: 100, outputTokens: 20 } };
+  };
+  return Object.assign(ask, { calls });
+}
+
+/** This function gives a ladder with one fake model rung, a keep limit of 0.5 and a cap of 10. */
+export function fakeLadder(ask: Ask): Ladder {
+  const rungs = [{ name: "small", model: "model-small", maxTokens: 200, enter: {} }];
+  return createLadder({ rules: DEFAULT_RULES, rungs, kinds: NEWS_KINDS, keepAt: 0.5, cap: 10, prices: { "model-small": { inputPerMillion: 1, outputPerMillion: 5 } } }, ask);
+}
+
+/** The answers of the fake model by the title. A flood has a point, a fire has no point, and a quake is unsure. */
+export const ANSWERS = (request: AskRequest): unknown => {
+  if (request.user.includes("Flash flooding")) return { kind: "met.flood.flash", place: "a river valley town", point: { lat: 10.5, lon: 20.25 }, probability: 0.9, reason: "roads closed by water" };
+  if (request.user.includes("Wildfire")) return { kind: "fire.wildfire", place: "a mountain town", probability: 0.7, reason: "homes evacuated" };
+  return { kind: "geo.earthquake", probability: 0.2, reason: "an old event" };
+};
+
+/** This function gives a reply with a JSON content type and the body of the test. */
+export const json = (body: string, status = 200): Reply => ({ status, statusText: status === 200 ? "OK" : "Error", headers: { "content-type": "application/json" }, body });
+
+/** The fetch of the tests, the exchanges that it sent and the kept cursor. */
+export interface Harness {
+  readonly fetch: () => Promise<FetchOutcome>;
+  readonly sent: readonly Exchange[];
+  readonly cursor: () => Cursor | undefined;
+}
+
+/**
+ * This function makes a fetch whose transport gives the reply of the test. As the runtime, the harness keeps the cursor
+ * of each fetch that succeeds and gives it to the next fetch.
+ */
+export function fetchWith(reply: () => Reply, ladder?: Ladder): Harness {
+  const sent: Exchange[] = [];
+  const transport: Transport = async (exchange) => {
+    sent.push(exchange);
+    return reply();
+  };
+  let time = NOW;
+  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
+  const fetch = createNewsFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: BASE, timeoutMs: 1000, ...(ladder === undefined ? {} : { ladder }) });
+  let cursor: Cursor | undefined;
+  const fetchOnce = async (): Promise<FetchOutcome> => {
+    const outcome = await fetch({ watch: WATCH, ...(cursor === undefined ? {} : { cursor }) });
+    if (outcome.ok && outcome.cursor !== undefined) cursor = outcome.cursor;
+    return outcome;
+  };
+  return { fetch: fetchOnce, sent, cursor: () => cursor };
+}

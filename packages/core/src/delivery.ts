@@ -35,9 +35,9 @@ import {
 } from "./contracts.ts";
 import { dailyTimeProblems, digestTimeOf, escalate, escalationProblems, quietWindowProblems, rankDelayOf, rankFloors, soundsInQuiet, type SoundDelivery, type EscalationPlan, type EscalationSend, type RankDelays } from "./escalation.ts";
 import { messageKey } from "./ids.ts";
-import { durationText } from "./observe.ts";
+import { durationText } from "./duration-text.ts";
 import { heldPlaces, type PlaceHolds } from "./place-holds.ts";
-import type { Suppression } from "./throttle.ts";
+import type { Suppression } from "./suppression.ts";
 import { unknownKinds } from "./taxonomy.ts";
 import { assessmentWhy } from "./why.ts";
 import { softwareMatchText, type SoftwareMatch } from "./software.ts";

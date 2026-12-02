@@ -16,6 +16,7 @@ import { checkInProblems, type CheckInConfig } from "./checkin.ts";
 import { composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
 import { optInFields, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
+import type { AddressValue, SecretLookup } from "./secret-ref.ts";
 import { CHANNEL_SUBJECT, DRILL_SUBJECT, NO_SYSTEM_LINES, OPERATOR_SYSTEMS, REPORT_SYSTEMS, systemReports, type SourceClearConfig } from "./system-reports.ts";
 import type { TryChain } from "./chain.ts";
 import type { SoftwareStack } from "./software.ts";
@@ -25,19 +26,12 @@ import { sendLimitProblems, type SendLimitConfig } from "./send-limit.ts";
 import { throttleProblems, type ThrottleConfig } from "./throttle.ts";
 import type { LinkPolicy } from "./link.ts";
 import { kindOfNode, placeNode, placeOfNode, type WhyLabels } from "./why.ts";
-import { movingProblems } from "./moving.ts";
+
+// The types of the secrets are in a leaf module, so the check-ins and the opt-ins use them with no import cycle (AL-265).
+export type { AddressValue, SecretLookup, SecretRef } from "./secret-ref.ts";
 
 /** The name of the format of a configuration. A change that breaks a configuration gets a new name. */
 export const CONFIG_FORMAT = "alerts-config/1";
-
-/** A reference to a secret: the name of a key in the secret store of the instance. */
-export interface SecretRef {
-  /** The name of the key, for example `PUSHOVER_USER_KEY`. */
-  readonly secret: string;
-}
-
-/** A value of an address: the value itself, or a reference to a secret. */
-export type AddressValue = string | SecretRef;
 
 /** A place of the configuration. The label and the position stay on the machine of the instance. */
 export interface PlaceConfig {
@@ -732,8 +726,6 @@ export function expectationProblems(settings: readonly ExpectationConfig[] | und
   ]);
 }
 
-/** The secret store of the instance. It gives the value of a key, or `undefined` when it has no such key. */
-export type SecretLookup = (name: string) => string | undefined;
 
 /** The result of a load. */
 export interface LoadedConfig {
@@ -1142,6 +1134,24 @@ function relevanceProblems(watch: PersonWatch, own: ReadonlySet<string>): string
   if (graph === undefined && (watch.mandatory?.length ?? 0) > 0) {
     problems.push(`The person ${person} has rules of the life-safety warnings and no interest graph. The rules have no effect without a graph.`);
   }
+  return problems;
+}
+
+/**
+ * This function gives the problems of the rule `moving` of a place. A moving place has no `at` and no `sharePosition`. Its
+ * age limit is a positive finite number. Its device has a text, and no other moving place has the same device.
+ */
+export function movingProblems(place: PlaceConfig, places: readonly PlaceConfig[]): string[] {
+  const rule = place.moving;
+  if (rule === undefined) return [];
+  const problems: string[] = [];
+  if (place.at !== undefined) problems.push(`The moving place ${place.id} has a position. A moving place gets its position only from its fixes.`);
+  if (place.sharePosition !== undefined) problems.push(`The moving place ${place.id} has sharePosition. No source gets the position of a moving place.`);
+  if (!Number.isFinite(rule.maxAgeMinutes) || rule.maxAgeMinutes <= 0) problems.push(`The moving place ${place.id} has no positive age limit.`);
+  if (rule.maxAccuracyKm !== undefined && (!Number.isFinite(rule.maxAccuracyKm) || rule.maxAccuracyKm <= 0)) problems.push(`The moving place ${place.id} has no positive accuracy limit.`);
+  if (rule.device.trim() === "") problems.push(`The moving place ${place.id} has no device.`);
+  const first = places.find((other) => other.moving?.device === rule.device);
+  if (first !== undefined && first.id !== place.id) problems.push(`The moving places ${first.id} and ${place.id} have one device.`);
   return problems;
 }
 

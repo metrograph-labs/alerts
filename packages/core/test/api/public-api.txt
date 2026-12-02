@@ -11,7 +11,7 @@ ASSESSED_LEVELS: build/index.d.ts#ASSESSED_LEVELS
 Acknowledgment: build/index.d.ts#Acknowledgment
 Address: build/index.d.ts#Address
 AddressField: build/index.d.ts#AddressField
-AddressValue: build/index.d.ts#AddressValue
+type AddressValue: build/index.d.ts#AddressValue
 AlertArea: build/index.d.ts#AlertArea
 AlertConfig: build/index.d.ts#AlertConfig
 AllRetirements: build/index.d.ts#AllRetirements
@@ -116,7 +116,7 @@ CheckInSchedule: build/index.d.ts#CheckInSchedule
 CheckInState: build/index.d.ts#CheckInState
 CheckOutcome: build/index.d.ts#CheckOutcome
 CitedNeed: build/index.d.ts#CitedNeed
-ClockStep: build/index.d.ts#ClockStep
+type ClockStep: build/index.d.ts#ClockStep
 ComposedInterests: build/index.d.ts#ComposedInterests
 ConfigPart: build/index.d.ts#ConfigPart
 ContactConfig: build/index.d.ts#ContactConfig
@@ -267,8 +267,8 @@ HealthSource: build/index.d.ts#HealthSource
 HealthState: build/index.d.ts#HealthState
 HealthStep: build/index.d.ts#HealthStep
 HealthTrack: build/index.d.ts#HealthTrack
-HeldAlert: build/index.d.ts#HeldAlert
-HeldPerson: build/index.d.ts#HeldPerson
+type HeldAlert: build/index.d.ts#HeldAlert
+type HeldPerson: build/index.d.ts#HeldPerson
 Histories: build/index.d.ts#Histories
 HistoryChange: build/index.d.ts#HistoryChange
 HistoryIncident: build/index.d.ts#HistoryIncident
@@ -289,7 +289,7 @@ IndicatorArea: build/index.d.ts#IndicatorArea
 IndicatorAreaKind: build/index.d.ts#IndicatorAreaKind
 IndicatorBreadth: build/index.d.ts#IndicatorBreadth
 IndicatorSurprise: build/index.d.ts#IndicatorSurprise
-InstalledPackage: build/index.d.ts#InstalledPackage
+type InstalledPackage: build/index.d.ts#InstalledPackage
 Instant: build/index.d.ts#Instant
 InterestDefaultsConfig: build/index.d.ts#InterestDefaultsConfig
 InterestEdge: build/index.d.ts#InterestEdge
@@ -318,6 +318,7 @@ LIMITED_LEVELS: build/index.d.ts#LIMITED_LEVELS
 LIMIT_ACCOUNT_KINDS: build/index.d.ts#LIMIT_ACCOUNT_KINDS
 LIMIT_KIND: build/index.d.ts#LIMIT_KIND
 LIMIT_SUBJECT: build/index.d.ts#LIMIT_SUBJECT
+LIVE_CHANCES_SCHEMA: build/index.d.ts#LIVE_CHANCES_SCHEMA
 LOG_KIND: build/index.d.ts#LOG_KIND
 LOG_RECOVERY_WINDOW: build/index.d.ts#LOG_RECOVERY_WINDOW
 LOG_SUBJECT: build/index.d.ts#LOG_SUBJECT
@@ -353,12 +354,13 @@ LinkPolicy: build/index.d.ts#LinkPolicy
 LinkRule: build/index.d.ts#LinkRule
 LiveChanceOptions: build/index.d.ts#LiveChanceOptions
 LiveChances: build/index.d.ts#LiveChances
+LiveChancesFile: build/index.d.ts#LiveChancesFile
 LoadedConfig: build/index.d.ts#LoadedConfig
 LocateOutcome: build/index.d.ts#LocateOutcome
 LogIntegrity: build/index.d.ts#LogIntegrity
 LogRecovery: build/index.d.ts#LogRecovery
 LongDown: build/index.d.ts#LongDown
-LoopBlock: build/index.d.ts#LoopBlock
+type LoopBlock: build/index.d.ts#LoopBlock
 MAGNITUDE_PARAMETER: build/index.d.ts#MAGNITUDE_PARAMETER
 MAP_FORMAT: build/index.d.ts#MAP_FORMAT
 MAP_VIEW: build/index.d.ts#MAP_VIEW
@@ -379,16 +381,16 @@ MapPayloadInput: build/index.d.ts#MapPayloadInput
 MapPlace: build/index.d.ts#MapPlace
 MapPlaceInput: build/index.d.ts#MapPlaceInput
 MapProblem: build/index.d.ts#MapProblem
-MapRegion: build/index.d.ts#MapRegion
+type MapRegion: build/index.d.ts#MapRegion
 MapResult: build/index.d.ts#MapResult
-MapShape: build/index.d.ts#MapShape
+type MapShape: build/index.d.ts#MapShape
 MapUnpack: build/index.d.ts#MapUnpack
 MapView: build/index.d.ts#MapView
 MapWire: build/index.d.ts#MapWire
 MapWireIncident: build/index.d.ts#MapWireIncident
 MapWirePlace: build/index.d.ts#MapWirePlace
 MapWireRegion: build/index.d.ts#MapWireRegion
-MatchVerdict: build/index.d.ts#MatchVerdict
+type MatchVerdict: build/index.d.ts#MatchVerdict
 MeasureDeclaration: build/index.d.ts#MeasureDeclaration
 MemoryConfig: build/index.d.ts#MemoryConfig
 MemoryKill: build/index.d.ts#MemoryKill
@@ -399,7 +401,7 @@ Message: build/index.d.ts#Message
 MessageKeyInput: build/index.d.ts#MessageKeyInput
 MessagePress: build/index.d.ts#MessagePress
 MissRecord: build/index.d.ts#MissRecord
-ModelNumber: build/index.d.ts#ModelNumber
+type ModelNumber: build/index.d.ts#ModelNumber
 ModelPattern: build/index.d.ts#ModelPattern
 Move: build/index.d.ts#Move
 MovingRule: build/index.d.ts#MovingRule
@@ -435,7 +437,7 @@ Observation: build/index.d.ts#Observation
 ObservationId: build/index.d.ts#ObservationId
 ObservationIdInput: build/index.d.ts#ObservationIdInput
 ObserveBound: build/index.d.ts#ObserveBound
-ObserveCondition: build/index.d.ts#ObserveCondition
+type ObserveCondition: build/index.d.ts#ObserveCondition
 ObserveCut: build/index.d.ts#ObserveCut
 ObserveCutInput: build/index.d.ts#ObserveCutInput
 ObserveSkip: build/index.d.ts#ObserveSkip
@@ -549,8 +551,8 @@ ScoreRuleReason: build/index.d.ts#ScoreRuleReason
 ScoreSource: build/index.d.ts#ScoreSource
 ScoredIncident: build/index.d.ts#ScoredIncident
 Season: build/index.d.ts#Season
-SecretLookup: build/index.d.ts#SecretLookup
-SecretRef: build/index.d.ts#SecretRef
+type SecretLookup: build/index.d.ts#SecretLookup
+type SecretRef: build/index.d.ts#SecretRef
 SendInput: build/index.d.ts#SendInput
 SendLimitConfig: build/index.d.ts#SendLimitConfig
 SendLimits: build/index.d.ts#SendLimits
@@ -565,15 +567,15 @@ SeriesSignal: build/index.d.ts#SeriesSignal
 Severity: build/index.d.ts#Severity
 ShadowDifference: build/index.d.ts#ShadowDifference
 ShadowScore: build/index.d.ts#ShadowScore
-ShapeLookup: build/index.d.ts#ShapeLookup
+type ShapeLookup: build/index.d.ts#ShapeLookup
 ShapeRefs: build/index.d.ts#ShapeRefs
 SignalHistory: build/index.d.ts#SignalHistory
 SignalRate: build/index.d.ts#SignalRate
 SignalUnit: build/index.d.ts#SignalUnit
 Significance: build/index.d.ts#Significance
-SoftwareMatch: build/index.d.ts#SoftwareMatch
-SoftwarePart: build/index.d.ts#SoftwarePart
-SoftwareStack: build/index.d.ts#SoftwareStack
+type SoftwareMatch: build/index.d.ts#SoftwareMatch
+type SoftwarePart: build/index.d.ts#SoftwarePart
+type SoftwareStack: build/index.d.ts#SoftwareStack
 SoundDelivery: build/index.d.ts#SoundDelivery
 SoundIncident: build/index.d.ts#SoundIncident
 SourceClearConfig: build/index.d.ts#SourceClearConfig
@@ -594,8 +596,8 @@ SubjectKey: build/index.d.ts#SubjectKey
 SubjectKind: build/index.d.ts#SubjectKind
 SubjectSystem: build/index.d.ts#SubjectSystem
 SubjectWatch: build/index.d.ts#SubjectWatch
-Suppression: build/index.d.ts#Suppression
-SuppressionReason: build/index.d.ts#SuppressionReason
+type Suppression: build/index.d.ts#Suppression
+type SuppressionReason: build/index.d.ts#SuppressionReason
 Surprise: build/index.d.ts#Surprise
 SystemLine: build/index.d.ts#SystemLine
 SystemLines: build/index.d.ts#SystemLines
@@ -930,6 +932,7 @@ linkPolicySchema: build/index.d.ts#linkPolicySchema
 linkRule: build/index.d.ts#linkRule
 liveCanaryLimit: build/index.d.ts#liveCanaryLimit
 liveChances: build/index.d.ts#liveChances
+liveChancesFile: build/index.d.ts#liveChancesFile
 loadConfig: build/index.d.ts#loadConfig
 localPlaces: build/index.d.ts#localPlaces
 locateOutcomeSchema: build/index.d.ts#locateOutcomeSchema
@@ -995,6 +998,7 @@ pairSurprises: build/index.d.ts#pairSurprises
 parentKind: build/index.d.ts#parentKind
 parseConfig: build/index.d.ts#parseConfig
 parseCopySettings: build/index.d.ts#parseCopySettings
+parseLiveChances: build/index.d.ts#parseLiveChances
 partLabel: build/index.d.ts#partLabel
 passPlaces: build/index.d.ts#passPlaces
 personConfigSchema: build/index.d.ts#personConfigSchema
@@ -1208,7 +1212,7 @@ export interface AddressField {
 }
 
 ### build/index.d.ts#AddressValue
-export type AddressValue = string | SecretRef;
+type AddressValue = string | SecretRef;
 
 ### build/index.d.ts#AlertArea
 export type AlertArea = "county" | "zone";
@@ -1912,7 +1916,7 @@ export interface CitedNeed extends Need {
 }
 
 ### build/index.d.ts#ClockStep
-export interface ClockStep {
+interface ClockStep {
   readonly at: Instant;
   readonly size: Duration;
 }
@@ -2975,14 +2979,14 @@ export interface HealthTrack {
 }
 
 ### build/index.d.ts#HeldAlert
-export interface HeldAlert {
+interface HeldAlert {
   readonly incident: ReportId;
   readonly level: Level;
   readonly headline: string;
 }
 
 ### build/index.d.ts#HeldPerson
-export interface HeldPerson {
+interface HeldPerson {
   readonly person: PersonId;
   readonly first: Instant;
   readonly last: Instant;
@@ -3159,7 +3163,7 @@ export interface IndicatorSurprise {
 }
 
 ### build/index.d.ts#InstalledPackage
-export interface InstalledPackage {
+interface InstalledPackage {
   readonly purl: string;
   readonly version: string;
   readonly cpe?: string;
@@ -3310,6 +3314,9 @@ export declare const LIMIT_KIND = "system.limit";
 
 ### build/index.d.ts#LIMIT_SUBJECT
 export declare const LIMIT_SUBJECT = "alerts.limit";
+
+### build/index.d.ts#LIVE_CHANCES_SCHEMA
+export declare const LIVE_CHANCES_SCHEMA = "live-chances/1";
 
 ### build/index.d.ts#LOG_KIND
 export declare const LOG_KIND = "system.log";
@@ -3517,6 +3524,13 @@ export interface LiveChances {
   readonly unread: readonly UnreadChance[];
 }
 
+### build/index.d.ts#LiveChancesFile
+export interface LiveChancesFile extends LiveChances {
+  readonly schema: typeof LIVE_CHANCES_SCHEMA;
+  readonly at: string;
+  readonly days: number;
+}
+
 ### build/index.d.ts#LoadedConfig
 export interface LoadedConfig {
   readonly recipients: readonly Recipient[];
@@ -3559,7 +3573,7 @@ export interface LongDown {
 }
 
 ### build/index.d.ts#LoopBlock
-export interface LoopBlock {
+interface LoopBlock {
   readonly at: Instant;
   readonly size: Duration;
   readonly cpu?: Duration;
@@ -3690,7 +3704,7 @@ export interface MapProblem {
 }
 
 ### build/index.d.ts#MapRegion
-export interface MapRegion {
+interface MapRegion {
   readonly code: RegionCode;
   readonly name: string;
   readonly shapes: readonly MapShape[];
@@ -3704,7 +3718,7 @@ export interface MapResult {
 }
 
 ### build/index.d.ts#MapShape
-export type MapShape = Extract<Area, {
+type MapShape = Extract<Area, {
   readonly type: "polygon";
 } | {
   readonly type: "circle";
@@ -3753,7 +3767,7 @@ export interface MapWireRegion extends Omit<MapRegion, "shapes"> {
 }
 
 ### build/index.d.ts#MatchVerdict
-export type MatchVerdict = "affected" | "unknown";
+type MatchVerdict = "affected" | "unknown";
 
 ### build/index.d.ts#MeasureDeclaration
 export interface MeasureDeclaration {
@@ -3853,7 +3867,7 @@ export interface MissRecord {
 }
 
 ### build/index.d.ts#ModelNumber
-export interface ModelNumber {
+interface ModelNumber {
   readonly vendor: string;
   readonly number: string;
 }
@@ -4014,7 +4028,7 @@ export interface ObserveBound {
 }
 
 ### build/index.d.ts#ObserveCondition
-export interface ObserveCondition {
+interface ObserveCondition {
   readonly source: SourceId;
   readonly state: "cut" | "held" | "life-safety";
   readonly since: Instant;
@@ -4759,10 +4773,10 @@ export interface ScoredIncident {
 export type Season = "week" | "day" | "none";
 
 ### build/index.d.ts#SecretLookup
-export type SecretLookup = (name: string) => string | undefined;
+type SecretLookup = (name: string) => string | undefined;
 
 ### build/index.d.ts#SecretRef
-export interface SecretRef {
+interface SecretRef {
   readonly secret: string;
 }
 
@@ -4893,7 +4907,7 @@ export type ShadowScore = {
 };
 
 ### build/index.d.ts#ShapeLookup
-export type ShapeLookup = (code: RegionCode) => readonly MapShape[] | undefined;
+type ShapeLookup = (code: RegionCode) => readonly MapShape[] | undefined;
 
 ### build/index.d.ts#ShapeRefs
 export type ShapeRefs = readonly number[];
@@ -4922,7 +4936,7 @@ export interface SignalUnit {
 export type Significance = "warning" | "watch" | "advisory" | "statement" | "outlook" | "observation";
 
 ### build/index.d.ts#SoftwareMatch
-export interface SoftwareMatch {
+interface SoftwareMatch {
   readonly part: string;
   readonly label?: string;
   readonly purl: string;
@@ -4932,14 +4946,14 @@ export interface SoftwareMatch {
 }
 
 ### build/index.d.ts#SoftwarePart
-export interface SoftwarePart {
+interface SoftwarePart {
   readonly part: string;
   readonly label?: string;
   readonly packages: readonly InstalledPackage[];
 }
 
 ### build/index.d.ts#SoftwareStack
-export interface SoftwareStack {
+interface SoftwareStack {
   readonly parts: readonly SoftwarePart[];
 }
 
@@ -5107,7 +5121,7 @@ export interface SubjectWatch {
 }
 
 ### build/index.d.ts#Suppression
-export interface Suppression {
+interface Suppression {
   readonly key: string;
   readonly incident: ReportId;
   readonly level: Level;
@@ -5121,7 +5135,7 @@ export interface Suppression {
 }
 
 ### build/index.d.ts#SuppressionReason
-export type SuppressionReason = "same-level" | "lower-level";
+type SuppressionReason = "same-level" | "lower-level";
 
 ### build/index.d.ts#Surprise
 export interface Surprise {
@@ -6280,6 +6294,9 @@ export declare function liveCanaryLimit(ages: readonly Duration[], hand: Duratio
 ### build/index.d.ts#liveChances
 export declare function liveChances(incidents: readonly Incident[], places: readonly WatchedPlace[], options: LiveChanceOptions): LiveChances;
 
+### build/index.d.ts#liveChancesFile
+export declare function liveChancesFile(incidents: readonly Incident[], places: readonly WatchedPlace[], options: LiveChanceOptions): LiveChancesFile;
+
 ### build/index.d.ts#loadConfig
 export declare function loadConfig(config: AlertConfig, channels: readonly ChannelDescriptor[], secret: SecretLookup, services?: ContactServices): LoadedConfig;
 
@@ -6480,6 +6497,9 @@ export declare function parseConfig(text: string, channels: readonly ChannelDesc
 
 ### build/index.d.ts#parseCopySettings
 export declare function parseCopySettings(text: string): Result<CopySettings, readonly string[]>;
+
+### build/index.d.ts#parseLiveChances
+export declare function parseLiveChances(value: unknown): Result<LiveChancesFile, readonly string[]>;
 
 ### build/index.d.ts#partLabel
 export declare function partLabel(name: string, index: number): string;

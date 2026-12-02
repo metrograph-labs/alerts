@@ -29,8 +29,9 @@ import { HostScheduler, realClock } from "polite-crawler/politeness";
 import { alertsHome, parseSecrets, readText, SECRETS_FILE } from "../src/config.ts";
 import { checkOfPingUrl, checksRequest } from "../src/heartbeat.ts";
 import { CHECKS_KEY, LOUD_PING_URL_KEY, USER_AGENT_NAME } from "../src/instance.ts";
-import { flipsOf, flipsRequest, JOINT_LIMIT, JOINT_WINDOW, uptimeWindows, type UptimeWindow } from "../src/joint.ts";
+import { flipsOf, flipsRequest, JOINT_LIMIT, JOINT_WINDOW, uptimeWindows } from "../src/joint.ts";
 import { jointWindowRead, type CheckFlips, type FixedWindow } from "../src/joint-window.ts";
+import type { UptimeWindow } from "../src/uptime-window.ts";
 
 const print = createPrinter({ out: process.stdout, err: process.stderr });
 

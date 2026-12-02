@@ -1,0 +1,49 @@
+{
+  "articles": [
+    {
+      "url": "https://news.example/2026/12/02/flash-flood-river-valley",
+      "url_mobile": "",
+      "title": "Flash flooding closes roads in a river valley town after heavy rain",
+      "seendate": "20261202T114500Z",
+      "socialimage": "",
+      "domain": "news.example",
+      "language": "English",
+      "sourcecountry": "Example Country"
+    },
+    {
+      "url": "https://daily.example/local/wildfire-evacuation",
+      "url_mobile": "",
+      "title": "Wildfire forces evacuation of homes near a mountain town",
+      "seendate": "20261202T113000Z",
+      "socialimage": "",
+      "domain": "daily.example",
+      "language": "English",
+      "sourcecountry": "Example Country"
+    },
+    {
+      "url": "https://daily.example/culture/chef-opens-restaurant",
+      "url_mobile": "",
+      "title": "A famous chef opens a new restaurant on the harbor",
+      "seendate": "20261202T112000Z",
+      "socialimage": "",
+      "domain": "daily.example",
+      "language": "English",
+      "sourcecountry": "Example Country"
+    },
+    {
+      "url": "https://wire.example/world/quake-coastal-region",
+      "url_mobile": "",
+      "title": "Earthquake of magnitude 6 shakes a coastal region, buildings damaged",
+      "seendate": "20261202T111500Z",
+      "socialimage": "",
+      "domain": "wire.example",
+      "language": "English",
+      "sourcecountry": "Example Country"
+    },
+    {
+      "url": "not a url",
+      "title": "An entry with no valid URL",
+      "seendate": "20261202T111000Z"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+
+import type { Observation } from "@mark1russell7/alerts";
+import { isRecord } from "@mark1russell7/optional/read";
+
+import { checkCanary } from "./check.ts";
+import { cursorOf, MAX_LADDER_READS, MAX_SEEN, NEWS_QUERY, NEWS_THEMES, readCursor, RULES_ONLY_LIMIT } from "./fetch.ts";
+import { ANSWERS, ARTLIST, fakeAsk, fakeLadder, fetchWith, json, NOW } from "./fixtures.ts";
+import { mapObservation } from "./map.ts";
+
+interface KeptBody {
+  readonly item: { readonly title: string };
+  readonly reading: { readonly kind: string; readonly probability: number; readonly place?: string; readonly point?: readonly number[] };
+  readonly trace: Readonly<Record<string, unknown>>;
+}
+
+const bodies = (observations: readonly Observation[]): unknown[] => observations.map((observation) => JSON.parse(observation.body) as unknown);
+const articles = (observations: readonly Observation[]): KeptBody[] => bodies(observations).filter((body) => isRecord(body) && Object.hasOwn(body, "item")) as KeptBody[];
+
+describe("the fetch with a ladder", () => {
+  it("asks for hazard themes with no place, and keeps only the articles that the ladder keeps", async () => {
+    const ask = fakeAsk(ANSWERS);
+    const harness = fetchWith(() => json(ARTLIST), fakeLadder(ask));
+    const outcome = await harness.fetch();
+    if (!outcome.ok) throw new Error(outcome.failure.message);
+    const url = new URL(harness.sent[0]!.url);
+    expect(url.pathname).toBe("/api/v2/doc/doc");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ query: NEWS_QUERY, mode: "ArtList", format: "json", timespan: "30min", maxrecords: "250", sort: "DateDesc" });
+    expect(NEWS_THEMES.every((theme) => NEWS_QUERY.includes(`theme:${theme}`))).toBe(true);
+    // The rules drop the article of the chef, so the model reads only the three hazard articles.
+    expect(ask.calls).toHaveLength(3);
+    const kept = articles(outcome.observations);
+    expect(kept.map((body) => [body.reading.kind, body.reading.probability])).toEqual([
+      ["fire.wildfire", 0.7],
+      ["met.flood.flash", 0.9],
+    ]);
+    expect(kept[1]!.reading.point).toEqual([20.25, 10.5]);
+    expect(JSON.stringify(kept[0]!.trace)).not.toContain("inputTokens");
+    // Each kept article gives one observation, and the head is the last observation.
+    expect(outcome.observations).toHaveLength(3);
+    expect(bodies(outcome.observations).at(-1)).toEqual({ head: "gdelt-doc", articles: 4, read: 4, kept: 2, newest: Date.UTC(2026, 11, 2, 11, 45, 0) });
+    expect(checkCanary(outcome.observations)).toMatchObject({ pass: true });
+  });
+
+  it("makes no second model call for a seen article, and keeps the spend in the cursor", async () => {
+    const ask = fakeAsk(ANSWERS);
+    const harness = fetchWith(() => json(ARTLIST), fakeLadder(ask));
+    await harness.fetch();
+    const spent = readCursor(harness.cursor()).ledger?.spent ?? 0;
+    expect(spent).toBeGreaterThan(0);
+    const again = await harness.fetch();
+    if (!again.ok) throw new Error(again.failure.message);
+    expect(ask.calls).toHaveLength(3);
+    expect(again.observations).toHaveLength(1);
+    expect(readCursor(harness.cursor())).toMatchObject({ ledger: { month: "2026-12", spent } });
+    expect(readCursor(harness.cursor()).seen).toHaveLength(4);
+  });
+});
+
+describe("the limit of the ladder reads", () => {
+  it("reads at most the limit in one fetch, and the next fetch reads the rest", async () => {
+    const many = { articles: Array.from({ length: MAX_LADDER_READS + 3 }, (_, index) => ({ url: `https://news.example/${index}`, title: `Flash flooding in a river valley town, part ${index}`, seendate: "20261202T114500Z" })) };
+    const ask = fakeAsk(ANSWERS);
+    const harness = fetchWith(() => json(JSON.stringify(many)), fakeLadder(ask));
+    const first = await harness.fetch();
+    expect(first).toMatchObject({ ok: true, complete: false });
+    expect(ask.calls).toHaveLength(MAX_LADDER_READS);
+    const second = await harness.fetch();
+    expect(second).toMatchObject({ ok: true, complete: true });
+    expect(ask.calls).toHaveLength(MAX_LADDER_READS + 3);
+  });
+});
+
+describe("the fetch with no ladder", () => {
+  it("keeps each flagged article at most unsure and with no place, so the map gives no report", async () => {
+    const outcome = await fetchWith(() => json(ARTLIST)).fetch();
+    if (!outcome.ok) throw new Error(outcome.failure.message);
+    const kept = articles(outcome.observations);
+    expect(kept.map((body) => body.reading.kind).sort()).toEqual(["fire.wildfire", "geo.earthquake", "met.flood.flash"]);
+    expect(kept.every((body) => body.reading.probability <= RULES_ONLY_LIMIT && body.reading.place === undefined)).toBe(true);
+    const results = outcome.observations.slice(0, -1).map(mapObservation);
+    expect(results.every((result) => result.reports.length === 0 && result.problems[0]?.message.startsWith("no place") === true && result.problems[0]?.fatal === false)).toBe(true);
+  });
+});
+
+describe("the failures of the fetch", () => {
+  it("gives rate-limited for the plain text of the interval, and server for another text", async () => {
+    const limited = await fetchWith(() => json("Please limit requests to one every 5 seconds or contact the project.")).fetch();
+    expect(limited).toMatchObject({ ok: false, failure: { kind: "rate-limited" } });
+    const broken = await fetchWith(() => json("<html>error</html>")).fetch();
+    expect(broken).toMatchObject({ ok: false, failure: { kind: "server" } });
+  });
+
+  it("fails the canary for an empty list and for an old list", async () => {
+    const empty = await fetchWith(() => json("{}")).fetch();
+    if (!empty.ok) throw new Error(empty.failure.message);
+    expect(checkCanary(empty.observations)).toMatchObject({ pass: false, reason: "the list of the fetch has no article" });
+    const old = { ...empty.observations[0]!, fetched: NOW + 3 * 3_600_000, body: JSON.stringify({ head: "gdelt-doc", articles: 1, read: 0, kept: 0, newest: NOW }) };
+    expect(checkCanary([old])).toMatchObject({ pass: false, late: true });
+  });
+});
+
+describe("the cursor", () => {
+  it("keeps the newest ids up to the limit, and leaves out a bad value", () => {
+    const ids = Array.from({ length: MAX_SEEN + 5 }, (_, index) => index.toString(16).padStart(16, "0"));
+    const state = readCursor(cursorOf({ seen: ids, ledger: { month: "2026-12", spent: 0.5 } }));
+    expect(state.seen).toHaveLength(MAX_SEEN);
+    expect(state.seen[0]).toBe(ids[5]);
+    expect(state.ledger).toEqual({ month: "2026-12", spent: 0.5 });
+    expect(readCursor({ seen: "bad 0123456789abcdef", ledger: "{not json" })).toEqual({ seen: ["0123456789abcdef"] });
+  });
+});
