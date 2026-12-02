@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Position } from "./contracts.ts";
 import type { MapRegion } from "./map.ts";
-import { regionDistanceKm, regionsNear } from "./shapes.ts";
+import { regionDistanceKm, regionsNear, shapeAreaKm2 } from "./shapes.ts";
 
 // Two squares of one degree with a shared edge at the longitude -95, and a circle to the south.
 const square = (west: number): Position[] => [
@@ -76,5 +76,24 @@ describe("regionsNear", () => {
 
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("refuses the buffer %s", (bufferKm) => {
     expect(() => regionsNear(regions, [-95.5, 38.5], bufferKm)).toThrow(RangeError);
+  });
+});
+
+describe("shapeAreaKm2", () => {
+  it("gives the area of a circle as a cap of the sphere, near PI * r^2 for a small circle", () => {
+    const area = shapeAreaKm2({ type: "circle", center: [-97.34, 37.69], radiusKm: 25 })!;
+    expect(area).toBeGreaterThan(Math.PI * 625 * 0.999);
+    expect(area).toBeLessThan(Math.PI * 625);
+  });
+
+  it("gives the area of a polygon on the ellipsoid: one degree square at the equator is near 12309 km2", () => {
+    const area = shapeAreaKm2({ type: "polygon", rings: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]] })!;
+    expect(area).toBeGreaterThan(12_300);
+    expect(area).toBeLessThan(12_320);
+  });
+
+  it("gives undefined for a shape that geo refuses or a circle with no area", () => {
+    expect(shapeAreaKm2({ type: "polygon", rings: [[[0, 0], [1, 0], [0, 0]]] })).toBeUndefined();
+    expect(shapeAreaKm2({ type: "circle", center: [0, 0], radiusKm: 0 })).toBeUndefined();
   });
 });

@@ -106,6 +106,7 @@ import { shapeReport, zoneCodesText } from "./shapes.ts";
 import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./transit.ts";
 import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE, TRANSIT_PLACES_SWITCH } from "./transit-places.ts";
 import { hostFolder, signalWarning } from "./host.ts";
+import { PLANNED_STOP_FILE, plannedStopText } from "./loop-notice.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
@@ -345,7 +346,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           restart: (cause) => {
             const reason = cause === "requested" ? "A restart request came." : "The private files changed, and they pass the check.";
             out.error(`${reason} The runtime stops, and the supervisor starts it again.`);
-            void service.lifecycle?.shutdown(cause === "requested" ? "A restart request came." : "The private files changed.");
+            // The mark tells the supervisor that this stop is planned. Thus the stop does not count toward a loop (AL-294).
+            void writeFileAtomic(join(hostFolder(home), PLANNED_STOP_FILE), plannedStopText(cause, Date.now()))
+              .catch((error: unknown) => out.error(`The mark of the planned stop was not written: ${errorMessage(error)}`))
+              .then(() => service.lifecycle?.shutdown(cause === "requested" ? "A restart request came." : "The private files changed."));
           },
           onRefused: (problems) => out.error(`A change of the private files has problems. The runtime keeps its files:\n- ${problems.join("\n- ")}`),
         })

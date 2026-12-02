@@ -1,7 +1,8 @@
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
 import { linesAt, matchPlaces } from "./assess.ts";
-import type { Certainty, Incident, Instant, PlaceId, ReportId, WatchedPlace } from "./contracts.ts";
+import type { Area, Certainty, Incident, Instant, PlaceId, ReportId, WatchedPlace } from "./contracts.ts";
+import { isShape, shapeAreaKm2, shapeDistanceKm } from "./shapes.ts";
 
 /**
  * The band of the chance of each CAP certainty: the chance that the event occurs in the area of the alert.
@@ -39,6 +40,13 @@ export interface IncidentChance {
   /** The anchor of the incident. */
   readonly source: ReportId;
   readonly certainty: Certainty;
+  /**
+   * The area in square kilometres of the smallest shape of the incident that reaches the place (in its buffer). The band
+   * is the chance of the event in the area of the incident. A query of the risk scales it by the share of this area that
+   * one event reaches (`riskNow` of stack-endurance 0.8.41). It is absent for a place with no position, or a match by
+   * codes only. Since 0.9.1.
+   */
+  readonly areaKm2?: number;
 }
 
 /** An open incident at a place with the certainty `unknown`. It gives no chance, and a view shows it as no read. */
@@ -69,7 +77,8 @@ export interface LiveChanceOptions {
  * - Its onset is in the window or before it, and it does not expire before `at`.
  * - The places of an incident come from `matchPlaces`. With lines, the lines that hold the place give the kind and the certainty (`linesAt`).
  * - The band of the chance comes from the certainty (`CERTAINTY_CHANCE`).
- * - The band is the chance that the event occurs in the area of the incident. It does not scale the band by the share of the area that the event reaches. Thus it is on the high side.
+ * - The band is the chance that the event occurs in the area of the incident. It does not scale the band by the share of the area that the event reaches.
+ * - `areaKm2` is the area of the smallest shape that reaches the place. A query of the risk scales the band with it. The smallest shape gives the largest share, so the scale is on the high side.
  * - For one incident, one case and one place, the result keeps the line with the highest band.
  * - The certainty `unknown` gives no chance: the incident is in `unread`.
  *
@@ -92,6 +101,7 @@ export function liveChances(incidents: readonly Incident[], places: readonly Wat
       if (place === undefined) continue;
       const holding = linesAt(incident, place);
       const values = holding.length === 0 ? [{ kind: incident.kind, certainty: incident.certainty }] : holding;
+      const areaKm2 = smallestAreaAt(holding.length === 0 ? incident.areas : holding.flatMap((item) => item.areas), place);
       const best = new Map<string, IncidentChance>();
       for (const value of values) {
         const band = CERTAINTY_CHANCE[value.certainty];
@@ -103,7 +113,7 @@ export function liveChances(incidents: readonly Incident[], places: readonly Wat
         }
         const found = best.get(value.kind.code);
         if (found === undefined || band[1] > found.high || (band[1] === found.high && band[0] > found.low)) {
-          best.set(value.kind.code, { case: value.kind.code, place: place.id, low: band[0], high: band[1], source: incident.anchor, certainty: value.certainty });
+          best.set(value.kind.code, { case: value.kind.code, place: place.id, low: band[0], high: band[1], source: incident.anchor, certainty: value.certainty, ...(areaKm2 === undefined ? {} : { areaKm2 }) });
         }
       }
       chances.push(...best.values());
@@ -114,13 +124,28 @@ export function liveChances(incidents: readonly Incident[], places: readonly Wat
   return { chances, unread: unread.filter((item) => !read(item)) };
 }
 
+/** This function gives the area of the smallest shape of the areas that reaches the place in its buffer, or `undefined`. */
+function smallestAreaAt(areas: readonly Area[], place: WatchedPlace): number | undefined {
+  const at = place.at;
+  if (at === undefined) return undefined;
+  let smallest: number | undefined;
+  for (const area of areas) {
+    if (!isShape(area)) continue;
+    const distance = shapeDistanceKm(area, at);
+    if (distance === undefined || distance > place.bufferKm) continue;
+    const size = shapeAreaKm2(area);
+    if (size !== undefined) smallest = Math.min(smallest ?? size, size);
+  }
+  return smallest;
+}
+
 /** The schema of the file of the live chances (`live-chances/1`). */
 export const LIVE_CHANCES_SCHEMA = "live-chances/1";
 
 /**
  * The file of the live chances: the result of `liveChances` with the window. The runtime writes it from a copy of its log,
- * and a query of the risk in a window reads it. It holds the ids of the places and the anchors of the incidents, no area
- * and no text of a report.
+ * and a query of the risk in a window reads it. It holds the ids of the places and the anchors of the incidents.
+ * It holds the size of an area in square kilometres, but no shape and no text of a report.
  */
 export interface LiveChancesFile extends LiveChances {
   readonly schema: typeof LIVE_CHANCES_SCHEMA;
@@ -173,7 +198,9 @@ export function parseLiveChances(value: unknown): Result<LiveChancesFile, readon
   };
   const chances = list("chances", (item) => {
     const band = typeof item["certainty"] === "string" && BANDED.has(item["certainty"]) ? CERTAINTY_CHANCE[item["certainty"] as Certainty] : undefined;
-    return band !== undefined && item["low"] === band[0] && item["high"] === band[1];
+    const area = item["areaKm2"];
+    const areaGood = area === undefined || (typeof area === "number" && Number.isFinite(area) && area > 0);
+    return band !== undefined && item["low"] === band[0] && item["high"] === band[1] && areaGood;
   });
   const unread = list("unread", () => true);
   if (problems.length > 0) return err(problems);
