@@ -38,6 +38,7 @@ CAP_MESSAGE_SYSTEM: build/index.d.ts#CAP_MESSAGE_SYSTEM
 CATEGORIES: build/index.d.ts#CATEGORIES
 CATEGORY_LABELS: build/index.d.ts#CATEGORY_LABELS
 CELL_RESOURCES: build/index.d.ts#CELL_RESOURCES
+CERTAINTY_CHANCE: build/index.d.ts#CERTAINTY_CHANCE
 CERTAINTY_ORDER: build/index.d.ts#CERTAINTY_ORDER
 CHAIN_MACHINE: build/index.d.ts#CHAIN_MACHINE
 CHANNEL_KIND: build/index.d.ts#CHANNEL_KIND
@@ -281,6 +282,7 @@ INDICATOR_AREA_KINDS: build/index.d.ts#INDICATOR_AREA_KINDS
 INTERESTS_FORMAT: build/index.d.ts#INTERESTS_FORMAT
 Id: build/index.d.ts#Id
 Incident: build/index.d.ts#Incident
+IncidentChance: build/index.d.ts#IncidentChance
 IncidentLine: build/index.d.ts#IncidentLine
 IncidentOptions: build/index.d.ts#IncidentOptions
 IndicatorArea: build/index.d.ts#IndicatorArea
@@ -349,6 +351,8 @@ LimitedLevel: build/index.d.ts#LimitedLevel
 LinkFamily: build/index.d.ts#LinkFamily
 LinkPolicy: build/index.d.ts#LinkPolicy
 LinkRule: build/index.d.ts#LinkRule
+LiveChanceOptions: build/index.d.ts#LiveChanceOptions
+LiveChances: build/index.d.ts#LiveChances
 LoadedConfig: build/index.d.ts#LoadedConfig
 LocateOutcome: build/index.d.ts#LocateOutcome
 LogIntegrity: build/index.d.ts#LogIntegrity
@@ -634,6 +638,7 @@ USE_STAGES: build/index.d.ts#USE_STAGES
 US_GALLON_L: build/index.d.ts#US_GALLON_L
 US_TERRITORIES: build/index.d.ts#US_TERRITORIES
 UnderPrior: build/index.d.ts#UnderPrior
+UnreadChance: build/index.d.ts#UnreadChance
 Urgency: build/index.d.ts#Urgency
 UseStage: build/index.d.ts#UseStage
 WHY_FULL_COVERAGE: build/index.d.ts#WHY_FULL_COVERAGE
@@ -924,6 +929,7 @@ linkFamilySchema: build/index.d.ts#linkFamilySchema
 linkPolicySchema: build/index.d.ts#linkPolicySchema
 linkRule: build/index.d.ts#linkRule
 liveCanaryLimit: build/index.d.ts#liveCanaryLimit
+liveChances: build/index.d.ts#liveChances
 loadConfig: build/index.d.ts#loadConfig
 localPlaces: build/index.d.ts#localPlaces
 locateOutcomeSchema: build/index.d.ts#locateOutcomeSchema
@@ -1433,6 +1439,9 @@ export declare const CATEGORY_LABELS: Readonly<Record<Category, string>>;
 
 ### build/index.d.ts#CELL_RESOURCES
 export declare const CELL_RESOURCES: readonly CellResource[];
+
+### build/index.d.ts#CERTAINTY_CHANCE
+export declare const CERTAINTY_CHANCE: Readonly<Record<Certainty, readonly [low: number, high: number] | undefined>>;
 
 ### build/index.d.ts#CERTAINTY_ORDER
 export declare const CERTAINTY_ORDER: readonly Certainty[];
@@ -3087,6 +3096,16 @@ export interface Incident {
   readonly lines?: readonly IncidentLine[];
 }
 
+### build/index.d.ts#IncidentChance
+export interface IncidentChance {
+  readonly case: string;
+  readonly place: PlaceId;
+  readonly low: number;
+  readonly high: number;
+  readonly source: ReportId;
+  readonly certainty: Certainty;
+}
+
 ### build/index.d.ts#IncidentLine
 export interface IncidentLine {
   readonly report: ReportId;
@@ -3484,6 +3503,18 @@ export interface LinkPolicy {
 export interface LinkRule {
   blocks(report: Report): readonly string[];
   matches(a: Report, b: Report): boolean;
+}
+
+### build/index.d.ts#LiveChanceOptions
+export interface LiveChanceOptions {
+  readonly at: Instant;
+  readonly days: number;
+}
+
+### build/index.d.ts#LiveChances
+export interface LiveChances {
+  readonly chances: readonly IncidentChance[];
+  readonly unread: readonly UnreadChance[];
 }
 
 ### build/index.d.ts#LoadedConfig
@@ -5328,6 +5359,13 @@ export interface UnderPrior {
   readonly perPerson?: PersonPrior;
 }
 
+### build/index.d.ts#UnreadChance
+export interface UnreadChance {
+  readonly case: string;
+  readonly place: PlaceId;
+  readonly source: ReportId;
+}
+
 ### build/index.d.ts#Urgency
 export type Urgency = "immediate" | "expected" | "future" | "past" | "unknown";
 
@@ -6238,6 +6276,9 @@ export declare function linkRule(policy: LinkPolicy): LinkRule;
 
 ### build/index.d.ts#liveCanaryLimit
 export declare function liveCanaryLimit(ages: readonly Duration[], hand: Duration, options?: DelayLimitOptions): Duration;
+
+### build/index.d.ts#liveChances
+export declare function liveChances(incidents: readonly Incident[], places: readonly WatchedPlace[], options: LiveChanceOptions): LiveChances;
 
 ### build/index.d.ts#loadConfig
 export declare function loadConfig(config: AlertConfig, channels: readonly ChannelDescriptor[], secret: SecretLookup, services?: ContactServices): LoadedConfig;
