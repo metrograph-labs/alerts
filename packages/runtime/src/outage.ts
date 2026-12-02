@@ -237,6 +237,8 @@ export function outageDeployWorker(options: OutageDeployOptions): OutageDeployWo
         base = `https://${result.domainName}`;
         syncService = result.syncService ?? syncService;
         if (result.changed) options.log?.("The deploy of the outage call changed the Functions. The new build is live.");
+        // A copy of newer code wrote the live Functions (AL-295). This copy keeps them and uses their address.
+        if (result.newer !== undefined) options.log?.(`The live outage Functions are of newer code (order ${String(result.newer)}). This copy keeps them.`);
         return undefined;
       },
       teardown: () => {
@@ -263,6 +265,8 @@ export interface OutageDeployPorts {
   readonly log?: (line: string) => void;
   /** The store of the file of the bundles (AL-112). Without it, each deploy makes the bundles with esbuild. */
   readonly bundles?: BundleStore;
+  /** The order of the code: its commit time in seconds (AL-295). A deploy keeps live Functions of newer code. */
+  readonly order?: number;
 }
 
 /**
@@ -289,6 +293,7 @@ export function fileBundleStore(path: string): BundleStore {
 /** This function gives the deploy of a setup: the bundles, the plan and the requests of `deployOutage`. */
 export function outageDeploy(setup: OutageSetup, ports: OutageDeployPorts): (signal: AbortSignal) => Promise<OutageDeployResult> {
   const { credentials, list, token, from, textFrom } = setup;
+  const order = ports.order;
   return (signal) =>
     deployOutage(
       {
@@ -299,7 +304,7 @@ export function outageDeploy(setup: OutageSetup, ports: OutageDeployPorts): (sig
         ...(ports.log === undefined ? {} : { log: ports.log }),
       },
       credentials,
-      { list, token, from, ...(textFrom === undefined ? {} : { textFrom }) },
+      { list, token, from, ...(textFrom === undefined ? {} : { textFrom }), ...(order === undefined ? {} : { order }) },
       { ...(ports.bundles === undefined ? {} : { store: ports.bundles }), ...(ports.log === undefined ? {} : { log: ports.log }) },
     );
 }

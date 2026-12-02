@@ -40,7 +40,7 @@
     "@mark1russell7/text": "^0.0.18",
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@procedures/json": "^0.68.0",
-    "@procedures/notify": "^0.68.0",
+    "@procedures/notify": "^0.69.8",
     "ltx": "^3.1.2",
     "polite-crawler": "^0.8.1"
   },

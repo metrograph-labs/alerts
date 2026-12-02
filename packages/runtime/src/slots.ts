@@ -187,6 +187,8 @@ export interface StageMark {
   readonly sha: string;
   readonly at: string;
   readonly checks: readonly string[];
+  /** The commit time of `sha` in seconds. The outage deploy uses it as the order of the code (AL-295). An old mark has no time. */
+  readonly time?: number | undefined;
 }
 
 /** The name of the file of the marks, in the folder of the host. */
@@ -214,9 +216,9 @@ export function parseDeployFile(text: string | undefined): DeployFile {
   for (const name of SLOT_NAMES) {
     const mark = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>)[name] : undefined;
     if (typeof mark !== "object" || mark === null) continue;
-    const { sha, at, checks } = mark as Record<string, unknown>;
+    const { sha, at, checks, time } = mark as Record<string, unknown>;
     if (typeof sha === "string" && typeof at === "string" && Array.isArray(checks) && checks.every((check): check is string => typeof check === "string")) {
-      marks[name] = { sha, at, checks };
+      marks[name] = { sha, at, checks, ...(typeof time === "number" && Number.isSafeInteger(time) && time >= 0 ? { time } : {}) };
     }
   }
   return { format: 1, marks };

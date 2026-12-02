@@ -18,6 +18,16 @@ describe("the record of the running code (AL-167)", () => {
     expect(runningCode(slots, "/y/other", marks, 42, record.at, "linux")).toEqual({ ...record, slot: undefined, commit: undefined });
   });
 
+  it("gives the commit time of the mark of the slot, for the order of the outage deploy (AL-295)", () => {
+    const slots = slotsOf("/x/live");
+    const timed = { format: 1 as const, marks: { a: { ...marks.marks.a, time: 1_764_000_000 } } };
+    expect(runningCode(slots, "/x/live-a", timed, 42, record.at, "linux")).toEqual({ ...record, time: 1_764_000_000 });
+    expect(runningCode(slots, "/x/live-a", marks, 42, record.at, "linux")).not.toHaveProperty("time");
+    expect(parseRunningCode(JSON.stringify({ ...record, time: 1_764_000_000 }))).toEqual({ ...record, time: 1_764_000_000 });
+    expect(parseRunningCode(JSON.stringify({ ...record, time: "1764000000" }))).toBeUndefined();
+    expect(parseRunningCode(JSON.stringify({ ...record, time: -1 }))).toBeUndefined();
+  });
+
   it("reads only a good record", () => {
     expect(parseRunningCode(JSON.stringify(record))).toEqual(record);
     expect(parseRunningCode(JSON.stringify({ ...record, slot: undefined, commit: undefined }))).toEqual({ ...record, slot: undefined, commit: undefined });

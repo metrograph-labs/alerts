@@ -663,7 +663,9 @@ async function stage(commit: string, page: boolean): Promise<Staged> {
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
-  await writeMarks(withMark(await readMarks(), slot, { sha, at: new Date().toISOString(), checks: [...STAGE_CHECKS] }));
+  // The commit time is the order of the code for the outage deploy (AL-295): a copy with older code keeps newer live Functions.
+  const time = Number((await git(folder, "show", "-s", "--format=%ct", sha)).stdout.trim());
+  await writeMarks(withMark(await readMarks(), slot, { sha, at: new Date().toISOString(), checks: [...STAGE_CHECKS], ...(Number.isSafeInteger(time) && time > 0 ? { time } : {}) }));
   print.line(`Slot ${slot} is staged at ${sha.slice(0, 7)}: ${STAGE_CHECKS.join(", ")} passed.`);
   await tellSupervisor(live, slot);
   await tellFold(live, slot);
