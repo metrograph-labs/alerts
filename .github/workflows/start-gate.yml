@@ -38,14 +38,20 @@ jobs:
     outputs:
       match: ${{ steps.changes.outputs.match }}
     steps:
+      # A document, a test or a change of only the version of a package.json does not change the start (AL-290). Thus
+      # the release pull request, which changes versions and change logs, and a pull request of tests run no gate jobs.
       - id: changes
         uses: mark1russell7/template/.github/actions/changes@4605cac4db7763867688c1461973008a85002fa6 # main
         with:
           paths: |
             packages/**
+            !packages/**/*.md
+            !packages/**/*.test.ts
+            !packages/**/test/**
             pnpm-lock.yaml
             capacity-app.json
             .github/workflows/start-gate.yml
+          version-bumps: skip
 
   # The tail gate (CAP-111, AL-222) starts the runtime from an old snapshot with a tail of 53790 events, and then starts
   # the same home again. Its jobs take approximately 25 min more, thus it runs only for a change of the start path:

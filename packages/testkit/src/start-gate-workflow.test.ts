@@ -77,6 +77,29 @@ describe("the filter of the tail gate", () => {
   });
 });
 
+describe("the filter of the start gate", () => {
+  const START = patternsOf("changes");
+
+  it("selects each file that the start can read: source, fixtures, the lock file and the case of the app", () => {
+    for (const file of ["packages/runtime/src/instance.ts", "packages/source-nws-api/src/fetch.ts", "packages/core/fixtures/burst-2026-11-18.json", "packages/testkit/src/seed-home.ts", "pnpm-lock.yaml", "capacity-app.json"]) {
+      expect(selects(START, file), file).toBe(true);
+    }
+  });
+
+  // On 2026-12-02 the gate took 3 runners for each push of a release pull request or a pull request of tests (AL-290).
+  it("does not select a document, a change log, a test or a report of an API", () => {
+    for (const file of ["packages/core/README.md", "packages/core/CHANGELOG.md", "packages/runtime/src/instance.test.ts", "packages/core/test/api/public-api.txt", "README.md", ".changeset/al290.md"]) {
+      expect(selects(START, file), file).toBe(false);
+    }
+  });
+
+  it("does not count a change of only the version of a package.json, thus the release pull request runs no gate jobs", () => {
+    const steps = recordAt("jobs", "changes")["steps"];
+    const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && each["id"] === "changes") : undefined;
+    expect(isRecord(step) && isRecord(step["with"]) ? step["with"]["version-bumps"] : undefined).toBe("skip");
+  });
+});
+
 describe("the jobs of the start gate workflow", () => {
   it("run the tail gate each night on main, and the start gate only for a pull request or a dispatch", () => {
     const schedule = recordAt("on")["schedule"];
