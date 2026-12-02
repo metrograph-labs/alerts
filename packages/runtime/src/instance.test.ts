@@ -2250,7 +2250,8 @@ describe("the check of the instance", () => {
   });
 
   it("finds each problem that stops the start, and no message holds a value of a secret", () => {
-    const place = CONFIG.places[0]!;
+    // A place with a position gets the states near it (AL-17). Thus this place has no position.
+    const { at: _at, ...place } = CONFIG.places[0]!;
     const uncovered: AlertConfig = { ...CONFIG, places: [{ ...place, codes: [{ system: "ugc", code: "GMZ550" }] }] };
     const bad = store({ ...SECRETS, PUSHOVER_APP_TOKEN: "bad-token-value" });
     const problems = INSTANCE_CHECK.problems(parse(uncovered, bad), bad);
