@@ -193,7 +193,7 @@ describe("mapObservation of a geophysical warning", () => {
   });
 
   it("gives a lossy problem for a day with no date or an unknown forecast, and a fatal problem for a warning with no issue or no days", () => {
-    const days = [{ forecast: "Minor storm" }, { date: "2026-11-19", forecast: "Storm levels" }, { date: "2026-11-20", forecast: "G2 expected" }];
+    const days = [{ forecast: "Minor storm" }, { date: "2026-11-19", forecast: "Storm levels" }, { date: "2026-11-20", forecast: "Some aurora" }];
     const result = mapObservation(observationOf(METHODS.warning, { ...WARNING, activity: days }, 0));
     expect(result.problems.map((problem) => [problem.path, problem.lossy])).toEqual([
       ["activity[0]", true],
@@ -204,6 +204,18 @@ describe("mapObservation of a geophysical warning", () => {
     const fatal = (item: unknown) => mapObservation(observationOf(METHODS.warning, item, 0)).problems.map((problem) => [problem.path, problem.fatal]);
     expect(fatal({ ...WARNING, issue_time: "2026-11-17" })).toEqual([["issue_time", true]]);
     expect(fatal({ ...WARNING, activity: "none" })).toEqual([["activity", true]]);
+  });
+});
+
+describe("mapObservation of a warning in G levels", () => {
+  it("gives one report for each day with a G level of 1 or more, and no problem", () => {
+    const days = [{ date: "2026-12-04", forecast: "G0-G1" }, { date: "2026-12-05", forecast: "G0, chance of G1" }, { date: "2026-12-06", forecast: "G0" }];
+    const result = mapObservation(observationOf(METHODS.warning, { ...WARNING, activity: days }, 0));
+    expect(result.problems).toEqual([]);
+    expect(result.reports.map((report) => [report.parameters["day"]?.[0], report.parameters["scale"]?.[0]])).toEqual([
+      ["2026-12-04", "G1"],
+      ["2026-12-05", "G1"],
+    ]);
   });
 });
 
@@ -243,7 +255,13 @@ describe("forecastLevel", () => {
       ["Major storms", 2, false],
       ["Severe storm", 3, false],
       ["Storm levels", 1, true],
-      ["G2 expected", 0, true],
+      ["G0", 0, false],
+      ["G0-G1", 1, false],
+      ["G0, chance of G1", 1, false],
+      ["G1-G2, chance of G3", 3, false],
+      ["g4", 4, false],
+      ["G6 expected", 0, true],
+      ["Some aurora", 0, true],
     ];
     expect(cases.map(([text]) => [text, forecastLevel(text).level, forecastLevel(text).unknown])).toEqual(cases);
   });

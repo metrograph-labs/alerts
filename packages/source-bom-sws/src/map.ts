@@ -111,12 +111,13 @@ export function alertLevel(value: unknown): 1 | 2 | 3 | 4 | 5 | undefined {
 }
 
 /**
- * The level of the NOAA scale G of a forecast text of a warning, for example `Unsettled to minor storm`. The level is
- * the highest storm that the text names. Minor is G1, major is G2 and severe is G3, the lowest level of the word.
+ * The level of the NOAA scale G of a forecast text of a warning, for example `Unsettled to minor storm` or `G0, chance of G1`.
+ * The level is the highest storm that the text names. A text with G levels gives the highest G level. In a text with words,
+ * minor is G1, major is G2 and severe is G3, the lowest level of the word.
  */
 export interface ForecastLevel {
-  /** The level, from 0 to 3. The level 0 is a forecast with no storm. */
-  readonly level: 0 | 1 | 2 | 3;
+  /** The level, from 0 to 5. The level 0 is a forecast with no storm. */
+  readonly level: 0 | 1 | 2 | 3 | 4 | 5;
   /** True: the text has no word of the activity levels of BoM, or a storm with no level word. Then the format changed. */
   readonly unknown: boolean;
 }
@@ -129,6 +130,9 @@ const STORM_WORDS: readonly (readonly [RegExp, 1 | 2 | 3])[] = [
 
 /** This function gives the level of a forecast text of a warning (`ForecastLevel`). */
 export function forecastLevel(text: string): ForecastLevel {
+  // Since 2026-12, BoM writes the forecast of a day as G levels, for example `G0-G1`.
+  const scale = [...text.matchAll(/\bG([0-5])\b/gi)].map((match) => Number(match[1]) as 0 | 1 | 2 | 3 | 4 | 5);
+  if (scale.length > 0) return { level: Math.max(...scale) as ForecastLevel["level"], unknown: false };
   if (/\bstorms?\b/i.test(text)) {
     const found = STORM_WORDS.find(([word]) => word.test(text));
     return found === undefined ? { level: 1, unknown: true } : { level: found[1], unknown: false };
