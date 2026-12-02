@@ -33430,5 +33430,515 @@
       "https://www.consumerfinance.gov/robots.txt"
     ],
     "round": 81
+  },
+  {
+    "id": "insar-norway-api",
+    "name": "InSAR Norway: the ground motion of each radar point from Sentinel-1 through the API of the NGU",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://insar.ngu.no/api-docs/api/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://insar.ngu.no/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The home page gives the data with the licence NLOD 2.0 and tells that the data contain modified Copernicus Sentinel data. The API docs set a limit of 5 million points for each query. They also set 2 parallel queries and 4 queued queries for each client. The host has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Yearly: the newest datasets cover 2021 to 2025.",
+    "history": "The list of datasets of 2026-12-02 had 166 datasets. The groups are windows of five years, and the latest group covers 2018 to 2022.",
+    "rateLimit": "2 parallel queries and 4 queued queries for each client, and 5 million points for each query.",
+    "calibration": null,
+    "coverage": "Norway: the yearly velocity and the time series of the ground motion of each radar point, from the satellites Sentinel-1.",
+    "origins": [
+      "ngu"
+    ],
+    "path": [
+      "insar.ngu.no"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The datasets give the slow motion of five-year windows once a year. They do not tell of a sudden sinkhole on the day that it opens.",
+      "The two test queries of the round finished with 0 tiles for the small box of the docs. The round read no point."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The API gives the ground motion of Norway as CSV with no key, and the licence NLOD 2.0 permits reuse with an attribution. An adapter calculates a rule over the velocity of an area.",
+    "evidence": [
+      "https://insar.ngu.no/insar-api/list-datasets",
+      "https://insar.ngu.no/api-docs/api/",
+      "https://insar.ngu.no/",
+      "https://insar.ngu.no/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "egms-ground-motion",
+    "name": "European Ground Motion Service (EGMS): the ground motion of Europe from Sentinel-1",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://egms.land.copernicus.eu/",
+    "access": "file",
+    "auth": "account",
+    "terms": {
+      "url": "https://egms.land.copernicus.eu/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The Explorer page tells that a search and a download need EU Login. A notice on the page tells of API authentication issues. The host has no robots.txt. The host land.copernicus.eu gave a TLS error, so the round did not read the licence there."
+    },
+    "cost": "free",
+    "delay": "Yearly: the page names the releases 2020 to 2024 and 2020 to 2025.",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Europe: the ground motion of the Copernicus member countries. The round did not measure it.",
+    "origins": [
+      "clms"
+    ],
+    "path": [
+      "egms.land.copernicus.eu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A download needs an EU Login account, and the round makes no account. The data are yearly products of slow motion, not a sudden sinkhole.",
+    "evidence": [
+      "https://egms.land.copernicus.eu/",
+      "https://egms.land.copernicus.eu/robots.txt",
+      "https://land.copernicus.eu/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "cnra-tre-altamira-insar",
+    "name": "California DWR: the InSAR subsidence data of TRE ALTAMIRA on the open data portal of the CNRA",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://data.cnra.ca.gov/dataset/tre-altamira-insar-subsidence",
+    "access": "file",
+    "auth": "unknown",
+    "terms": {
+      "url": "https://data.cnra.ca.gov/dataset/tre-altamira-insar-subsidence",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The dataset page gave 403 with a Turnstile check, so the round read no licence. The robots.txt sets a crawl delay of 10 seconds and disallows /api/ and /datastore/."
+    },
+    "cost": "free",
+    "delay": "Quarterly, from web search. The round did not confirm it.",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "California: the vertical ground motion from InSAR. The round did not measure it.",
+    "origins": [
+      "ca-dwr"
+    ],
+    "path": [
+      "data.cnra.ca.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The dataset page refused the request with a Turnstile check, and the robots.txt disallows the API path. The round did not go around the block.",
+    "evidence": [
+      "https://data.cnra.ca.gov/robots.txt",
+      "https://data.cnra.ca.gov/dataset/tre-altamira-insar-subsidence"
+    ],
+    "round": 82
+  },
+  {
+    "id": "seeclickfix-issues",
+    "name": "SeeClickFix: the public issue reports of many cities through the API v2",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://dev.seeclickfix.com/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://dev.seeclickfix.com/",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The data licence is CC BY-NC-SA 3.0 US. A reuse of large portions of the data needs contact with the company first. The API has a limit of 20 requests a minute. The robots.txt sets a crawl delay of 15 seconds and disallows /issues and JSON files, not /api/v2/issues."
+    },
+    "cost": "free",
+    "delay": "Minutes: the read of 2026-12-02 had issues from that day.",
+    "history": "The search for sinkhole gave 3,499 matching issues.",
+    "rateLimit": "20 requests a minute.",
+    "calibration": null,
+    "coverage": "Many cities of the United States: issues that residents report, with request types such as Sinkhole and Investigate Cave In (Sink Hole).",
+    "origins": [
+      "seeclickfix"
+    ],
+    "path": [
+      "seeclickfix.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API gives current sinkhole reports of many cities with no key. The licence forbids commercial use, and a large reuse needs contact first.",
+    "evidence": [
+      "https://seeclickfix.com/api/v2/issues?search=sinkhole&per_page=20",
+      "https://dev.seeclickfix.com/",
+      "https://seeclickfix.com/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "norfolk-work-orders",
+    "name": "City of Norfolk: the work orders of the field crews on the open data portal (dataset qzfe-wj25)",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://data.norfolk.gov/resource/qzfe-wj25.json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.norfolk.gov/api/views/qzfe-wj25.json",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The metadata of the dataset gives no licence. Web search tells of an open data policy of 2017 that asks for open licences, but the round did not read a terms page. The robots.txt sets a crawl delay of 1 second and permits /resource/."
+    },
+    "cost": "free",
+    "delay": "Daily: the metadata of 2026-12-02 had an update of that day. The newest cave-in work order was from 2026-11-04.",
+    "history": "The type Cave on the Line / Pothole had 721 work orders, Main Line Cave-in had 4 and Sewer Lateral Cave-in had 2.",
+    "rateLimit": "unknown. The robots.txt asks for a delay of 1 second.",
+    "calibration": null,
+    "coverage": "The city of Norfolk, Virginia: the work orders of Parks and Recreation, Transportation, Storm Water and Streets and Bridges.",
+    "origins": [
+      "city-of-norfolk"
+    ],
+    "path": [
+      "data.norfolk.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The main type Cave on the Line / Pothole mixes cave-ins with potholes. An adapter must not tell each work order as a sinkhole.",
+      "The records are crew work orders after the fact, not reports of residents at the time of the event."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The Socrata API gives the cave-in work orders of the city as JSON with no key, with a daily update. It is a second recent source of the class.",
+    "evidence": [
+      "https://data.norfolk.gov/resource/qzfe-wj25.json?$select=problem_description,count(*)%20as%20n,max(created_datetime)%20as%20latest&$where=upper(problem_description)%20like%20'%25SINK%25'%20OR%20upper(problem_description)%20like%20'%25CAVE%25'&$group=problem_description",
+      "https://data.norfolk.gov/api/views/qzfe-wj25.json",
+      "https://data.norfolk.gov/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "chicago-311-cave-in",
+    "name": "City of Chicago: the 311 service requests on the data portal (dataset v6vf-nfxy)",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://data.cityofchicago.org/resource/v6vf-nfxy.json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The metadata gives the licence See Terms of Use. The terms permit applications that show a set disclaimer, and the City can tell a user to stop. The robots.txt of the data portal permits /resource/."
+    },
+    "cost": "free",
+    "delay": "The metadata of 2026-12-02 had an update of that day. The dataset updates many times a day.",
+    "history": "The requests from 2018-12-18, and some records of the previous system.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The city of Chicago: the 311 service requests. Web search names the type Sewer Cave-In Inspection Request. The round did not confirm it.",
+    "origins": [
+      "city-of-chicago"
+    ],
+    "path": [
+      "data.cityofchicago.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "Two queries for the cave-in types timed out, so the round did not confirm the type. A report of 2023 tells that residents report sinkholes as sewer cave-ins.",
+    "evidence": [
+      "https://data.cityofchicago.org/api/views/v6vf-nfxy.json",
+      "https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html",
+      "https://data.cityofchicago.org/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "memphis-311-requests",
+    "name": "City of Memphis: the 311 request map service (311_Request_Map_PROD)",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://311.memphistn.gov/server/rest/services/311/311_Request_Map_PROD/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The service gives no licence and no terms. The round did not find a terms page."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no record)",
+    "history": "unknown (the round read no record)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The city of Memphis: the 311 requests, with types for a cave-in of a street, a sidewalk, a yard or a driveway.",
+    "origins": [
+      "city-of-memphis"
+    ],
+    "path": [
+      "311.memphistn.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The layer is the working store of the 311 system, with Create, Update and Editing capabilities. Its fields hold the contact data of reporters. The round read no record.",
+    "evidence": [
+      "https://311.memphistn.gov/server/rest/services/311/311_Request_Map_PROD/FeatureServer/layers?f=pjson",
+      "https://311.memphistn.gov/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "pa-dcnr-karst-features",
+    "name": "Pennsylvania DCNR: the inventory of sinkholes and other karst features (ArcGIS REST)",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://gis.dcnr.pa.gov/agsprod/rest/services/topo/Sinkholes/MapServer/0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The layer gives no licence. The host has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "No dates: the layer has no date field.",
+    "history": "The inventory started in 1985. It has 14 county inventories and 8 partial ones.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Pennsylvania: the place, the county and the karst type of each mapped feature.",
+    "origins": [
+      "pa-dcnr"
+    ],
+    "path": [
+      "gis.dcnr.pa.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The layer is a static and incomplete inventory with no date field. It cannot tell of a new sinkhole.",
+    "evidence": [
+      "https://gis.dcnr.pa.gov/agsprod/rest/services/topo/Sinkholes/MapServer/0?f=pjson",
+      "https://gis.dcnr.pa.gov/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "kr-ground-subsidence-standard",
+    "name": "Korea: the standard data of ground subsidence of the Ministry of the Interior and Safety on the public data portal (15153276)",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://www.data.go.kr/data/15153276/openapi.do",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://www.data.go.kr/data/15153276/openapi.do",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The page gives the API free, with no limit on the scope of use. A key needs an account, with automatic approval for development and a review for operation. The robots.txt of www.data.go.kr has rules for Googlebot only. The robots.txt of www.safetydata.go.kr allows each path."
+    },
+    "cost": "free",
+    "delay": "The page tells of real-time data. The round did not confirm it.",
+    "history": "The page tells of registration on 2025-11-20.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Korea: the page names data of Gyeonggi Province. The round did not measure it.",
+    "origins": [
+      "kr-mois",
+      "gyeonggi-province"
+    ],
+    "path": [
+      "www.data.go.kr",
+      "www.safetydata.go.kr"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API needs a service key from an account, and the round makes no account. The page names data of one province only.",
+    "evidence": [
+      "https://www.data.go.kr/data/15153276/openapi.do",
+      "https://www.data.go.kr/robots.txt",
+      "https://www.safetydata.go.kr/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "ispra-sinkhole-database",
+    "name": "ISPRA: the national database of the underground cavities and sinkholes of Italian cities",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://www.isprambiente.gov.it/it/attivita/suolo-e-territorio/sinkholes-e-cavita-sotterranee/banca-dati-nazionale-delle-cavita-sotterranee-e-dei-sinkhole-nei-centri-urbani-italiani",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page gives no licence. The robots.txt disallows only the search feed."
+    },
+    "cost": "free",
+    "delay": "unknown (the page gives no download)",
+    "history": "unknown (the page gives no download)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the cavities and sinkholes of some cities.",
+    "origins": [
+      "ispra"
+    ],
+    "path": [
+      "www.isprambiente.gov.it"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page describes the database, but it gives no download, no service and no licence.",
+    "evidence": [
+      "https://www.isprambiente.gov.it/it/attivita/suolo-e-territorio/sinkholes-e-cavita-sotterranee/banca-dati-nazionale-delle-cavita-sotterranee-e-dei-sinkhole-nei-centri-urbani-italiani",
+      "https://www.isprambiente.gov.it/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "coal-authority-surface-hazards",
+    "name": "Coal Authority: the open data of reported mine surface hazards of the United Kingdom",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://www.gov.uk/government/publications/coal-mining-data-surface-hazards",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gov.uk/government/publications/coal-mining-data-surface-hazards",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page tells that the publication was withdrawn on 16 July 2019. The robots.txt of www.gov.uk permits the path."
+    },
+    "cost": "free",
+    "delay": "unknown (withdrawn)",
+    "history": "unknown (withdrawn)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The coalfields of the United Kingdom: the surface hazards that the authority received. The round did not measure it.",
+    "origins": [
+      "coal-authority"
+    ],
+    "path": [
+      "www.gov.uk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The publication was withdrawn in 2019 because the interactive map viewer no longer shows the dataset.",
+    "evidence": [
+      "https://www.gov.uk/government/publications/coal-mining-data-surface-hazards",
+      "https://www.gov.uk/robots.txt"
+    ],
+    "round": 82
+  },
+  {
+    "id": "detroit-improve-detroit-issues",
+    "name": "City of Detroit: the Improve Detroit issues on the open data portal",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://detroitdata.org/dataset/improve-detroit-issues1",
+    "access": "file",
+    "auth": "unknown",
+    "terms": {
+      "url": "https://detroitdata.org/dataset/improve-detroit-issues1",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The dataset page shows No License Provided. The robots.txt sets a crawl delay of 20 seconds and disallows /api/. The host detroitmi.gov gave a Cloudflare challenge."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no data)",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The city of Detroit: the issues of the SeeClickFix system of the city. The round did not measure it.",
+    "origins": [
+      "city-of-detroit",
+      "seeclickfix"
+    ],
+    "path": [
+      "detroitdata.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page gives no licence, the map service gave 404 and the city website gave a Cloudflare challenge. The round did not go around the block.",
+    "evidence": [
+      "https://detroitdata.org/dataset/improve-detroit-issues1",
+      "https://detroitdata.org/robots.txt",
+      "https://opengis.detroitmi.gov/opengis/rest/services/DoIT/ImproveDetroitIssues/MapServer?f=pjson"
+    ],
+    "round": 82
+  },
+  {
+    "id": "bgr-bbd-ground-motion",
+    "name": "BGR: the ground motion service of Germany (BodenBewegungsdienst Deutschland, BBD)",
+    "classes": [
+      "geo.subsidence"
+    ],
+    "url": "https://www.bgr.bund.de/",
+    "access": "page",
+    "auth": "unknown",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The website gave a redirect to a cookie check, so the round read neither the robots.txt nor the terms."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no data)",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Germany: the ground motion from Sentinel-1. The round did not measure it.",
+    "origins": [
+      "bgr"
+    ],
+    "path": [
+      "www.bgr.bund.de"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The website sent the request to a cookie check, a bot check. The round did not go around the block.",
+    "evidence": [
+      "https://www.bgr.bund.de/robots.txt"
+    ],
+    "round": 82
   }
 ]
