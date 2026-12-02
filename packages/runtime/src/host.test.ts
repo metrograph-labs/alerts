@@ -25,6 +25,8 @@ import {
   READY_WITHIN,
   readinessProbe,
   RUNTIME_GRACE,
+  RUNTIME_HEAP_VARIABLE,
+  runtimeHeap,
   RUNTIME_PROFILE,
   RUNTIME_PROGRAM,
   LIVENESS_STALL,
@@ -269,6 +271,31 @@ describe("the host of the instance", () => {
     expect(spec.args?.[0]).toBe(NO_SIGUSR1);
     expect(renderSystemdUnit(spec)).toMatch(/^ExecStart=.*--disable-sigusr1/m);
     expect(hostGroup(OPTIONS).programs[0]!.args?.[0]).toBe(NO_SIGUSR1);
+  });
+
+  it("starts the runtime with the heap limit of the option, and with the limit of V8 with no option (AL-274)", () => {
+    expect(hostGroup(OPTIONS).programs[0]!.args?.some((arg) => arg.startsWith("--max-old-space-size"))).toBe(false);
+    const args = hostGroup({ ...OPTIONS, heap: 448 }).programs[0]!.args ?? [];
+    expect(args.slice(-2)).toEqual(["--max-old-space-size=448", "src/main.ts"]);
+    // The read of the process state finds the script after the flags, thus the flag of the inspector stays in its read.
+    expect(args[0]).toBe(NO_SIGUSR1);
+  });
+
+  it("reads the heap limit of the runtime, and gives a warning and no limit for a bad value (AL-274)", () => {
+    const warned: string[] = [];
+    const warn = (text: string): void => {
+      warned.push(text);
+    };
+    expect(runtimeHeap(undefined, warn)).toBeUndefined();
+    expect(runtimeHeap("", warn)).toBeUndefined();
+    expect(runtimeHeap("448", warn)).toBe(448);
+    expect(warned).toEqual([]);
+    // A typing error must not stop the supervisor: a supervisor that does not start sends no alert.
+    expect(runtimeHeap("448m", warn)).toBeUndefined();
+    expect(runtimeHeap("32", warn)).toBeUndefined();
+    expect(warned).toHaveLength(2);
+    expect(warned[0]).toContain(RUNTIME_HEAP_VARIABLE);
+    expect(warned[1]).toContain("64 or more");
   });
 
   it("warns at the start of a process with an open inspector signal, and is silent with the flag", () => {

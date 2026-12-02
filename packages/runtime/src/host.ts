@@ -13,6 +13,7 @@ import { nextReadyWindow, readyTimesPath, type AliveStall, type GroupSpec, type 
 import { holdingPasses, READINESS, STARTUP_BUDGET, STOP_MESSAGE } from "./index.ts";
 import { alertsHome, HOME_VARIABLE, readText, type FileText } from "./config.ts";
 import { INSTANCE_TIMES } from "./instance.ts";
+import { heapFlags, heapOf } from "./slots.ts";
 
 const ms = (value: number): Quantity => ({ value, unit: "ms" });
 const s = (value: number): Quantity => ({ value, unit: "s" });
@@ -121,6 +122,27 @@ export interface HostOptions {
   readonly probePort?: number | undefined;
   /** The ready window of the first starts of the runtime, before the measured starts. The default is `FIRST_READY_WINDOW`. */
   readonly readyWithin?: Quantity | undefined;
+  /**
+   * The heap limit of the runtime in MiB: the old space of V8 (AL-274). The default is no limit: V8 then sets a limit from the
+   * memory of the host. On a small host, that limit can be more than the host holds.
+   */
+  readonly heap?: number | undefined;
+}
+
+/** The variable of the environment of the supervisor that sets the heap limit of the runtime in MiB (AL-274). */
+export const RUNTIME_HEAP_VARIABLE = "ALERTS_RUNTIME_HEAP";
+
+/**
+ * This function reads the heap limit of the runtime from the value of `RUNTIME_HEAP_VARIABLE` (AL-274). No value gives
+ * `undefined`. A bad value gives `undefined` and a warning: the runtime then starts with the limit of V8.
+ */
+export function runtimeHeap(value: string | undefined, warn: (text: string) => void): number | undefined {
+  try {
+    return heapOf(RUNTIME_HEAP_VARIABLE, value);
+  } catch (error) {
+    warn(`${error instanceof Error ? error.message : String(error)} The runtime starts with no heap limit.`);
+    return undefined;
+  }
 }
 
 /** The shutdown profile of the runtime under the supervisor: `daemon`, with a drain that holds the pass in flight. */
@@ -209,6 +231,7 @@ export const LIVENESS_STALL: AliveStall = { share: 0.5, most: 6 };
  * - A failure in a full stall of the host does not count, up to `LIVENESS_STALL.most` in sequence (AL-180).
  * - The stop goes on the IPC channel, because a Windows process cannot catch a signal of its parent.
  * - The runtime starts with `nodeFlags()`. Thus a `SIGUSR1` does not open the inspector of a process that holds the keys.
+ * - With `options.heap`, the runtime starts with that heap limit (AL-274).
  */
 export function hostGroup(options: HostOptions): GroupSpec {
   const port = options.port ?? HOST_PORTS.port;
@@ -221,7 +244,7 @@ export function hostGroup(options: HostOptions): GroupSpec {
       {
         name: RUNTIME_PROGRAM,
         program: options.node,
-        args: [...nodeFlags(), "src/main.ts"],
+        args: [...nodeFlags(), ...heapFlags(options.heap), "src/main.ts"],
         cwd: options.root,
         env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon" },
         ipc: true,
