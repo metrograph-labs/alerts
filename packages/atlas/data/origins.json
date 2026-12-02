@@ -861,7 +861,7 @@
     "id": "google",
     "name": "Google",
     "issues": null,
-    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
+    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-civic-elections, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
   },
   {
     "id": "greynoise",
@@ -2831,7 +2831,7 @@
     "id": "democracy-club",
     "name": "Democracy Club",
     "issues": null,
-    "note": "Democracy Club collects the elections of the United Kingdom. The record of democracy-club-elections names this issuer."
+    "note": "Democracy Club collects the elections of the United Kingdom. The records of democracy-club-elections and democracy-club-developers-api name this issuer."
   },
   {
     "id": "uk-aaib",
@@ -3432,5 +3432,47 @@
     "name": "SNCB, the national rail operator of Belgium",
     "issues": null,
     "note": "The record of irail-disturbances names this issuer."
+  },
+  {
+    "id": "tse-brazil",
+    "name": "The Tribunal Superior Eleitoral of Brazil, the superior electoral court",
+    "issues": null,
+    "note": "The record of tse-eleitorado-local-votacao names this issuer."
+  },
+  {
+    "id": "ifes",
+    "name": "IFES, the International Foundation for Electoral Systems, the publisher of ElectionGuide",
+    "issues": null,
+    "note": "The record of electionguide-upcoming names this issuer."
+  },
+  {
+    "id": "wikidata-contributors",
+    "name": "The contributors of Wikidata",
+    "issues": null,
+    "note": "The contributors add the items of Wikidata. The record of wikidata-sparql-elections names this origin."
+  },
+  {
+    "id": "fec",
+    "name": "The Federal Election Commission of the United States",
+    "issues": null,
+    "note": "The record of fec-api-election-dates names this issuer."
+  },
+  {
+    "id": "bfs-switzerland",
+    "name": "The Federal Statistical Office of Switzerland (BFS)",
+    "issues": null,
+    "note": "The record of voteinfo-ogd-abstimmungen names this issuer."
+  },
+  {
+    "id": "insee",
+    "name": "Insee, the national institute of statistics and economic studies of France",
+    "issues": null,
+    "note": "The record of insee-reu-bureaux-de-vote names this issuer."
+  },
+  {
+    "id": "aec",
+    "name": "The Australian Electoral Commission (AEC)",
+    "issues": null,
+    "note": "The record of aec-polling-places names this issuer."
   }
 ]
