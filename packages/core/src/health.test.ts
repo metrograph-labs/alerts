@@ -5,6 +5,7 @@ import type { CanaryResult, FetchRecord, HealthState, Instant, SourceDescriptor,
 import {
   advanceHealth,
   DEFAULT_FAIL_AFTER,
+  DEFAULT_LATE_AFTER,
   DEFAULT_STALE_INTERVALS,
   health,
   HEALTH_MACHINE,
@@ -164,22 +165,38 @@ describe("the health of a source", () => {
     // A file feed at 64 minutes against a limit of 60 minutes: the fetches pass, but the source gives no new data.
     const late: CanaryResult = { pass: false, reason: "the newest file is 64 minutes old: the limit is 60 minutes", late: true };
     const good: CanaryResult = { pass: true, reason: "the newest file is 5 minutes old" };
-    const silent = run(BASE, [fetchAt(0), fetchAt(1, { canary: late }), fetchAt(2)], START + 3 * MINUTE);
-    expect(silent.health).toMatchObject({ state: "silent", reason: `The canary failed: ${late.reason}` });
+    expect(DEFAULT_LATE_AFTER).toBe(2);
+    // One late check is no outage: the next check of the source passes (AL-207).
+    const once = run(BASE, [fetchAt(0), fetchAt(1, { canary: late }), fetchAt(2)], START + 3 * MINUTE);
+    expect(once.health.state).toBe("healthy");
+    expect(once.transitions.map((transition) => transition.to)).toEqual(["healthy"]);
+    // A good check between two late checks starts the count again.
+    expect(run(BASE, [fetchAt(0), fetchAt(1, { canary: late }), fetchAt(2, { canary: good }), fetchAt(3, { canary: late })], START + 4 * MINUTE).health.state).toBe("healthy");
+    // A fetch with no check and a failed fetch keep the count.
+    const silent = run(BASE, [fetchAt(0), fetchAt(1, { canary: late }), fetchAt(2), fetchAt(3, { failure: failed }), fetchAt(4, { canary: late })], START + 5 * MINUTE);
+    expect(silent.health).toMatchObject({ state: "silent", reason: `The last 2 canary checks found old data: ${late.reason}` });
     expect(silent.transitions.at(-1)).toMatchObject({ from: "healthy", on: "app.canary-failed", to: "silent" });
+    // The option lateAfter 1 makes one late check silent.
+    expect(run(BASE, [fetchAt(0), fetchAt(1, { canary: late })], START + 2 * MINUTE, { lateAfter: 1 }).health.state).toBe("silent");
 
     // The same failure with no field late is a fault of the source, so the state is failing.
     const other: CanaryResult = { pass: false, reason: late.reason };
     expect(run(BASE, [fetchAt(0), fetchAt(1, { canary: other })], START + 2 * MINUTE).health.state).toBe("failing");
-    // A late canary after a canary that failed for another cause moves the state from failing to silent.
-    expect(run(BASE, [fetchAt(0), fetchAt(1, { canary: other }), fetchAt(2, { canary: late })], START + 3 * MINUTE).transitions.at(-1)).toMatchObject({
+    // A late canary after a canary that failed for another cause moves the state from failing to silent with lateAfter 1,
+    // and to healthy with the default.
+    expect(run(BASE, [fetchAt(0), fetchAt(1, { canary: other }), fetchAt(2, { canary: late })], START + 3 * MINUTE, { lateAfter: 1 }).transitions.at(-1)).toMatchObject({
       from: "failing",
       on: "app.canary-failed",
       to: "silent",
     });
+    expect(run(BASE, [fetchAt(0), fetchAt(1, { canary: other }), fetchAt(2, { canary: late })], START + 3 * MINUTE).transitions.at(-1)).toMatchObject({
+      from: "failing",
+      on: "app.canary-failed",
+      to: "healthy",
+    });
 
     // A canary that passes later moves the state back.
-    const back = run(BASE, [fetchAt(0), fetchAt(1, { canary: late }), fetchAt(2, { canary: good })], START + 3 * MINUTE);
+    const back = run(BASE, [fetchAt(0), fetchAt(1, { canary: late }), fetchAt(2, { canary: late }), fetchAt(3, { canary: good })], START + 4 * MINUTE);
     expect(back.health.state).toBe("healthy");
     expect(back.transitions.at(-1)).toMatchObject({ from: "silent", on: "app.canary-passed", to: "healthy" });
 
@@ -206,13 +223,16 @@ function oracle(descriptor: SourceDescriptor, records: readonly FetchRecord[], n
   for (let index = records.length - 1; index >= 0 && records[index]!.failure !== undefined; index -= 1) failures += 1;
   const last = passed.at(-1);
   const staleFrom = last === undefined ? START : end(last);
-  const canary = passed.filter((record) => record.canary !== undefined).at(-1)?.canary;
+  const checks = passed.filter((record) => record.canary !== undefined).map((record) => record.canary!);
+  const canary = checks.at(-1);
+  let lates = 0;
+  for (let index = checks.length - 1; index >= 0 && checks[index]!.late === true; index -= 1) lates += 1;
   if (failures >= (options.failAfter ?? DEFAULT_FAIL_AFTER)) return "failing";
   if (now - staleFrom >= (options.staleAfter ?? DEFAULT_STALE_INTERVALS * descriptor.interval)) return "failing";
   if (canary !== undefined && !canary.pass && canary.late !== true) return "failing";
   if (last === undefined) return "unknown";
   if (last.fatal + (last.lossy ?? 0) > 0) return "changed";
-  if (canary !== undefined && !canary.pass) return "silent";
+  if (canary !== undefined && !canary.pass && lates >= (options.lateAfter ?? DEFAULT_LATE_AFTER)) return "silent";
   const fresh = passed.filter((record) => record.fresh > 0).at(-1) ?? passed[0]!;
   if (descriptor.maxQuiet !== undefined && now - end(fresh) >= descriptor.maxQuiet) return "silent";
   if (last.took >= descriptor.slowAfter) return "slow";
@@ -253,7 +273,7 @@ describe("the health over random records", () => {
     const r = random(seed);
     for (let round = 0; round < 200; round += 1) {
       const descriptor = r.pick(descriptors);
-      const options: HealthOptions = r.chance(0.5) ? {} : { failAfter: r.int(1, 4), staleAfter: r.int(1, 20) * MINUTE };
+      const options: HealthOptions = r.chance(0.5) ? {} : { failAfter: r.int(1, 4), staleAfter: r.int(1, 20) * MINUTE, lateAfter: r.int(1, 3) };
       const records = randomRecords(r);
       const lastEnd = records.reduce((latest, record) => Math.max(latest, record.at + record.took), START);
       const now = lastEnd + r.int(0, 90 * MINUTE);
