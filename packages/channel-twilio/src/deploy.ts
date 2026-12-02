@@ -62,6 +62,11 @@ export interface OutageDeployInput {
    * `CHECK_IN_SYNC_VARIABLE`. Without it, the plan sets no such variable, and a deploy keeps the old value.
    */
   readonly syncService?: string | undefined;
+  /**
+   * The order of the code: the commit time of the code in seconds (AL-295). A deploy keeps a live build of newer code, thus two
+   * copies do not replace the Functions of each other. Without it, the deploy does not compare.
+   */
+  readonly order?: number | undefined;
 }
 
 /**
@@ -90,11 +95,15 @@ export function outageDeployPlan(input: OutageDeployInput): TwilioServerlessDepl
     build,
     variables: { OUTAGE_TOKEN: input.token, OUTAGE_FROM: input.from, ...(input.textFrom === undefined ? {} : { OUTAGE_TEXT_FROM: input.textFrom }), ...(input.syncService === undefined ? {} : { [CHECK_IN_SYNC_VARIABLE]: input.syncService }) },
     version: canonicalHash({ functions, assets, build }, { form: "json" }).slice(0, VERSION_LENGTH),
+    ...(input.order === undefined ? {} : { order: input.order }),
   };
 }
 
 /** The private parts of a deploy: the list, the token and the numbers. */
 export type OutageSecrets = Pick<OutageDeployInput, "list" | "token" | "from" | "textFrom">;
+
+/** The parts of a deploy that the copy gives: the private parts and the order of the code. */
+export type OutageDeployParts = OutageSecrets & Pick<OutageDeployInput, "order">;
 
 /**
  * The result of `deployOutage`: the result of `twilioServerlessDeploy`. A good deploy also has the SID of the Sync service of
@@ -118,7 +127,7 @@ export type OutageDeployResult =
 export async function deployOutage(
   ports: TwilioServerlessDeployPorts,
   credentials: TwilioCredentials,
-  secrets: OutageSecrets,
+  secrets: OutageDeployParts,
   bundleOptions: OutageBundlesOptions = {},
 ): Promise<OutageDeployResult> {
   const bundles = await outageBundles(bundleOptions);
