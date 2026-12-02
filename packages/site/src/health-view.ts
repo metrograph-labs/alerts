@@ -143,6 +143,18 @@ export function sourcesVerdict(rows: readonly SourceRow[], passed: boolean): Ver
   return { tone: "good", text: one ? "The source reads well." : `Each of the ${String(total)} sources reads well.` };
 }
 
+/**
+ * This function gives the sentence of the sources that are down with no good read for a long time (`longDown`, AL-287).
+ * With no such source, it gives nothing. Each source has the age of its last good read. A long fault needs a
+ * change of the source, thus the panel tells it apart from a short fault.
+ */
+export function longDownVerdict(payload: HealthPayload): Verdict | undefined {
+  const long = payload.longDown;
+  if (long.length === 0) return undefined;
+  const names = listOf(long.map((one) => `${one.source} (${ageText(one.age)})`));
+  return { tone: "bad", text: `${countOf(long.length, "source")} ${long.length === 1 ? "has" : "have"} no good read for a long time: ${names}.` };
+}
+
 /** One fact that stops or limits a message: a quota, a balance or a copy with a stage, a failed read or a failed channel. */
 export interface DeliveryFact {
   /** The part of the delivery that the fact is about. */
@@ -302,7 +314,7 @@ export function keepHealth(kept: KeptHealth, result: HealthRead | undefined, at:
 
 /** The words and the rows of the panel at one time. */
 export interface HealthPanel {
-  /** The sentences that sum the panel: the sources, then the way out of a message. */
+  /** The sentences that sum the panel: the sources, the sources that are down for a long time, then the way out of a message. */
   readonly verdicts: readonly Verdict[];
   /** The words of the failure of the last read of the health. */
   readonly problem: string | undefined;
@@ -318,7 +330,8 @@ export const NONE_TEXT = "The page has no health of the sources yet.";
 
 /**
  * This function gives the panel of a kept health at the time `at` of the page. A fresh health gives one sentence for
- * the sources and one sentence for the way out of a message. Its ages count back from the time of the read.
+ * the sources and one sentence for the way out of a message. The sources that are down for a long time get a sentence
+ * between the two. Its ages count back from the time of the read.
  *
  * A health from an older read gives one sentence that tells its time, and no sentence of a state. Thus the panel does
  * not tell an old state as the present state. Its rows stay, and their ages count back from `at`.
@@ -330,7 +343,8 @@ export function healthPanel(kept: KeptHealth, at: number, clock: Clock): HealthP
   const rows = sourceRows(payload, present, clock);
   const facts = deliveryFacts(payload, present, clock);
   if (!kept.fresh) return { verdicts: [{ tone: "warn", text: `The page has no new health. The panel shows the read of ${clock(kept.readAt ?? payload.now, at)}.` }], problem: kept.text, rows, facts };
-  return { verdicts: [sourcesVerdict(rows, payload.at !== null), deliveryVerdict(payload, facts)], problem: kept.text, rows, facts };
+  const long = longDownVerdict(payload);
+  return { verdicts: [sourcesVerdict(rows, payload.at !== null), ...(long === undefined ? [] : [long]), deliveryVerdict(payload, facts)], problem: kept.text, rows, facts };
 }
 
 /**
