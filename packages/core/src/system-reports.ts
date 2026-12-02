@@ -1510,13 +1510,23 @@ export const HELD_SHOWN = 3;
  * This function gives the text of a notice of the send limit (AL-98). It names the held alerts from the highest level,
  * with their levels, and the count of the rest. The text is the text of the first report of the line. Thus a later hold
  * in the window does not change it.
+ *
+ * The first line has the count and the names (AL-286). A receiver that shows only the first line of a body, as a webhook
+ * receiver can, thus shows them.
  */
 export function heldText(entry: Pick<HeldPerson, "alerts">): string {
-  const end = "The limit does not hold a life-safety warning.";
-  if (entry.alerts.length === 0) return `More new alerts came than your send limit lets through in one window. ${end}`;
-  const shown = entry.alerts.slice(0, HELD_SHOWN).map((alert) => `- ${alert.headline} (${alert.level})`);
+  const end = "The next digest tells each held alert. The limit does not hold a life-safety warning.";
+  if (entry.alerts.length === 0) return `More new alerts came than your send limit lets through in one window.\n${end}`;
+  const shown = entry.alerts.slice(0, HELD_SHOWN).map((alert) => `${alert.headline} (${alert.level})`);
   const rest = entry.alerts.length - shown.length;
-  return [`The send limit holds ${countOf(entry.alerts.length, "new alert")} for you:`, ...shown, ...(rest > 0 ? [`- ${countOf(rest, "other alert")}`] : []), end].join("\n");
+  const names = rest > 0 ? [...shown, countOf(rest, "other alert")] : shown;
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${heldHeadline(entry)}: ${list}.\n${end}`;
+}
+
+/** This function gives the headline of a notice of the send limit. It has the count of the held alerts when it is known (AL-286). */
+export function heldHeadline(entry: Pick<HeldPerson, "alerts">): string {
+  return entry.alerts.length === 0 ? "The send limit holds new alerts for you" : `The send limit holds ${countOf(entry.alerts.length, "new alert")} for you`;
 }
 
 function heldName(entry: HeldPerson): string {
@@ -1539,9 +1549,9 @@ function heldCondition(entry: HeldPerson): Condition {
     areas: [],
     about: [{ system: PERSON_SUBJECT, id: entry.person, label: `Person ${entry.person}` }],
     addresses: [entry.person],
-    headline: "The send limit holds new alerts for you",
+    // The notice has no instruction. Thus the first line of the body is the first line of the description (AL-286).
+    headline: heldHeadline(entry),
     description: heldText(entry),
-    instruction: "Read the next digest. It tells each held alert.",
     parameters: { person: [entry.person] },
   };
 }

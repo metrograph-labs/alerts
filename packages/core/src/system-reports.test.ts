@@ -39,6 +39,7 @@ import {
   jointStages,
   jointUnreadAt,
   HELD_SHOWN,
+  heldHeadline,
   heldText,
   latestIn,
   LOG_RECOVERY_WINDOW,
@@ -1814,25 +1815,36 @@ describe("the notices of the send limit (AL-81)", () => {
   it("names the held alerts from the highest level, and the count of the rest (AL-98)", () => {
     const alert = (index: number, level: "notice" | "urgent"): HeldAlert => ({ incident: String(index).repeat(64) as ReportId, level, headline: `Flood Statement ${index}` });
     const alerts = [alert(1, "urgent"), alert(2, "notice"), alert(3, "notice"), alert(4, "notice"), alert(5, "notice")];
+    const end = "The next digest tells each held alert. The limit does not hold a life-safety warning.";
+    expect(heldText({ alerts: alerts.slice(0, 1) }).split("\n")).toEqual(["The send limit holds 1 new alert for you: Flood Statement 1 (urgent).", end]);
     expect(heldText({ alerts: alerts.slice(0, HELD_SHOWN) }).split("\n")).toEqual([
-      "The send limit holds 3 new alerts for you:",
-      "- Flood Statement 1 (urgent)",
-      "- Flood Statement 2 (notice)",
-      "- Flood Statement 3 (notice)",
-      "The limit does not hold a life-safety warning.",
+      "The send limit holds 3 new alerts for you: Flood Statement 1 (urgent), Flood Statement 2 (notice) and Flood Statement 3 (notice).",
+      end,
     ]);
     expect(heldText({ alerts }).split("\n")).toEqual([
-      "The send limit holds 5 new alerts for you:",
-      "- Flood Statement 1 (urgent)",
-      "- Flood Statement 2 (notice)",
-      "- Flood Statement 3 (notice)",
-      "- 2 other alerts",
-      "The limit does not hold a life-safety warning.",
+      "The send limit holds 5 new alerts for you: Flood Statement 1 (urgent), Flood Statement 2 (notice), Flood Statement 3 (notice) and 2 other alerts.",
+      end,
     ]);
     // With no known report, the text names no alert.
-    expect(heldText({ alerts: [] })).toBe("More new alerts came than your send limit lets through in one window. The limit does not hold a life-safety warning.");
+    expect(heldText({ alerts: [] }).split("\n")).toEqual(["More new alerts came than your send limit lets through in one window.", end]);
+    expect(heldHeadline({ alerts: [] })).toBe("The send limit holds new alerts for you");
     const step = systemReports(NO_SYSTEM_LINES, snapshot({ held: [{ ...held(OPERATOR), alerts }] }), AT);
-    expect(step.reports[0]?.description).toBe(heldText({ alerts }));
+    expect(step.reports[0]).toMatchObject({ headline: "The send limit holds 5 new alerts for you", description: heldText({ alerts }) });
+    expect(step.reports[0]?.instruction).toBeUndefined();
+  });
+
+  it("gives the count and the names in the title and the first line of the message, for a receiver that shows only them (AL-286)", () => {
+    const alerts: HeldAlert[] = [1, 2, 3, 4].map((index) => ({ incident: String(index).repeat(64) as ReportId, level: "notice", headline: `Flood Statement ${index}` }));
+    const step = systemReports(NO_SYSTEM_LINES, snapshot({ held: [{ ...held(OPERATOR), alerts }] }), AT);
+    const [incident] = incidents(normalize({ reports: step.reports }), AT);
+    if (incident === undefined) throw new Error("The hold gives no incident.");
+    const send = { incident: incident.anchor, level: "notice" as const, person: OPERATOR.person, step: 0, channel: "webhook" as ChannelId, due: AT, wait: 0, quiet: false };
+    const message = messageOf(incident, step.reports, send);
+    expect(message.title).toBe("The send limit holds 4 new alerts for you");
+    // A webhook receiver can show only the title and the first line of the body that is not empty.
+    expect(message.body.split("\n").find((line) => line.trim() !== "")).toBe(
+      "The send limit holds 4 new alerts for you: Flood Statement 1 (notice), Flood Statement 2 (notice), Flood Statement 3 (notice) and 1 other alert.",
+    );
   });
 
   it("comes from one copy: the copy that reports the facts of a shared account", () => {
