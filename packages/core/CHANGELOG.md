@@ -1,5 +1,20 @@
 # @mark1russell7/alerts
 
+## 0.9.0
+
+### Minor Changes
+
+- cb171c9: The health payload `alerts-health/6` adds `longDown`: each source that is down with no good fetch for 7 days or more (AL-287).
+
+### Patch Changes
+
+- d689c7b: The health machine has the knob `late_after` (`HealthOptions.lateAfter`, default `DEFAULT_LATE_AFTER`, 2). A source is `silent` for old data only after `lateAfter` canary checks in a row find old data. `HealthTrack.lates` holds the count. One late check thus sends no notice (AL-207).
+- dc54948: The system reports have a memory watch of the host of each copy (AL-285). A free memory below the floor for the hold time gives the line `memory/low`, and each new out-of-memory stop gives the line `memory/kill`. The field `memory` of the copy settings sets the floor and the hold time.
+- fa22435: The notice of the send limit has the count of the held alerts in its headline (`heldHeadline`). The first line of its text has the count and the first names (`heldText`). The notice has no instruction. A receiver that shows only the title and the first line of a body thus shows the count and the names (AL-286).
+- 4cdf3c7: `liveChances` gives the live chance of each hazard case at each place from the open incidents. The band of each CAP certainty is `CERTAINTY_CHANCE`.
+- 1dbca0b: The file of the live chances (`live-chances/1`): `liveChancesFile` writes it and `parseLiveChances` reads it. A query of the risk in a window reads the file.
+- c7d5613: The types and the values that two modules shared in an import cycle moved to leaf modules (AL-265). The old modules re-export them. Thus the public entries do not change.
+
 ## 0.8.7
 
 ### Patch Changes
