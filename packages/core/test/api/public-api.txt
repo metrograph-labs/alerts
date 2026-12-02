@@ -4111,6 +4111,7 @@ export interface PersonPrior {
   readonly injuries: Estimate;
   readonly year: number;
   readonly sources: readonly string[];
+  readonly people?: number;
 }
 
 ### build/index.d.ts#PersonWatch

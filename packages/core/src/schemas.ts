@@ -1180,7 +1180,7 @@ export const alertAreaSchema: z.ZodType<AlertArea, AlertArea> = schemaOf<AlertAr
 
 /** This schema checks the harm to one person in one area under one active alert. */
 export const personPriorSchema: z.ZodType<PersonPrior, PersonPrior> = schemaOf<PersonPrior>()(
-  z.strictObject({ deaths: estimateSchema, injuries: estimateSchema, year: z.int().min(1900).max(9999), sources: z.array(z.string().min(1)).min(1).readonly() }).readonly(),
+  z.strictObject({ deaths: estimateSchema, injuries: estimateSchema, year: z.int().min(1900).max(9999), sources: z.array(z.string().min(1)).min(1).readonly(), people: z.number().positive().exactOptional() }).readonly(),
 );
 
 /** This schema checks the harm in one area under one active alert. */
