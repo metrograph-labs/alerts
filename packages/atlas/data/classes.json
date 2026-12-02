@@ -2185,7 +2185,7 @@
     "references": [
       "https://www.freddiemac.com/pmms"
     ],
-    "gap": "One source: fred-api. Its mortgage series comes from the survey of Freddie Mac. Round 28: the terms of Freddie Mac forbid automated reading.",
+    "gap": null,
     "round": 1
   },
   {
