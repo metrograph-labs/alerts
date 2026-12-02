@@ -12,6 +12,10 @@ import type { CopyWatch, Delivery, Duration, Incident, Instant, Level, PersonId,
 import type { EscalationHold, Route } from "./delivery.ts";
 import { messageKey } from "./ids.ts";
 import { copyStages } from "./system-reports.ts";
+import type { HeldAlert, HeldPerson } from "./system-inputs.ts";
+
+// These names are in a leaf module, so the other parts of the core use them with no import cycle (AL-265).
+export type { HeldAlert, HeldPerson } from "./system-inputs.ts";
 
 /** The levels with a send limit. A `life-safety` escalation has no limit, and the level `digest` has no escalation. */
 export type LimitedLevel = "notice" | "urgent";
@@ -81,31 +85,6 @@ export function isLimitedLevel(level: Level): level is LimitedLevel {
  */
 export function limitShare(watches: readonly CopyWatch[], at: Instant): number {
   return 1 / (1 + watches.filter((watch) => watch.read === undefined || copyStages(watch, at).includes("unread")).length);
-}
-
-/** The holds of one person in the window of the send limit (AL-81). */
-export interface HeldPerson {
-  readonly person: PersonId;
-  /** The time of the first hold in the window. */
-  readonly first: Instant;
-  /** The time of the last hold in the window. */
-  readonly last: Instant;
-  /** The time when the last hold leaves the window: one window after it. Then the person has no hold. */
-  readonly until: Instant;
-  /** The count of the holds in the window. */
-  readonly count: number;
-  /**
-   * The held alerts, one for each incident with its highest held level (AL-98). They come from the highest level, then
-   * from the earliest hold. A hold of a report that the state does not have gives no alert.
-   */
-  readonly alerts: readonly HeldAlert[];
-}
-
-/** One held alert of a person: the incident, its highest held level and its headline (AL-98). */
-export interface HeldAlert {
-  readonly incident: ReportId;
-  readonly level: Level;
-  readonly headline: string;
 }
 
 /**

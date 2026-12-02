@@ -33,7 +33,7 @@ import {
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { envelope, frameTag, type RetiredEvent } from "./events.ts";
 import { observingSources } from "./observe.ts";
-import type { RuntimeState } from "./state.ts";
+import type { RuntimeState } from "./state-shape.ts";
 
 /** The default interval between two searches for retirements: one hour. */
 export const RETIRE_EVERY: Duration = 3_600_000;

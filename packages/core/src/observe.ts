@@ -14,6 +14,12 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import { assess, reachedAssessment } from "./assess.ts";
 import type { AssessedLevel, AssessPolicy, Duration, Incident, Instant, MergeState, PersonId, PersonWatch, ReportId, SourceId, WatchedPlace } from "./contracts.ts";
 import { DEFAULT_SEND_LIMITS, LIMITED_LEVELS, type LimitedLevel, type SendLimits } from "./send-limit.ts";
+import type { ObserveCondition } from "./system-inputs.ts";
+import { durationText } from "./duration-text.ts";
+
+// These names are in a leaf module, so the other parts of the core use them with no import cycle (AL-265).
+export type { ObserveCondition } from "./system-inputs.ts";
+export { durationText } from "./duration-text.ts";
 
 const HOUR = 3_600_000;
 
@@ -106,24 +112,6 @@ export function observeCut(input: ObserveCutInput): ObserveCut {
 /** This function gives the level of an incident that reaches a person at a time. */
 function levelOf(incident: Incident, person: PersonWatch, places: readonly WatchedPlace[], policy: AssessPolicy | undefined, at: Instant): AssessedLevel {
   return reachedAssessment(assess(incident, person, places, policy, at)).level;
-}
-
-/** One condition of the observe mode, for the system reports. */
-export interface ObserveCondition {
-  readonly source: SourceId;
-  /**
-   * The state of the condition:
-   *
-   * - `held`: the source has its full observed time, and its verdict fails. The source stays in the observe mode.
-   * - `life-safety`: incidents of observing sources only reached a person at `life-safety`, and they went on.
-   */
-  readonly state: "held" | "life-safety";
-  /** The start of the observe mode of the source. */
-  readonly since: Instant;
-  /** The reason of the verdict, or the empty text. */
-  readonly reason: string;
-  /** The anchors of the incidents at `life-safety`, sorted. A `held` condition has none. */
-  readonly incidents: readonly ReportId[];
 }
 
 /**
@@ -221,14 +209,6 @@ export interface ObserveVerdict {
    * id: "person 1: 9 notices in 1 hour, limit 6".
    */
   readonly reason: string;
-}
-
-/** This function gives a duration in plain words: "1 hour", "2 hours" or "30 minutes". */
-export function durationText(length: Duration): string {
-  const hours = length / HOUR;
-  if (Number.isInteger(hours)) return `${String(hours)} ${hours === 1 ? "hour" : "hours"}`;
-  const minutes = Math.round(length / 60_000);
-  return `${String(minutes)} ${minutes === 1 ? "minute" : "minutes"}`;
 }
 
 /** The plain word of the incidents of each limited level. */

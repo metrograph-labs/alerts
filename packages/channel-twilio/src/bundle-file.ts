@@ -19,51 +19,11 @@ import { fileURLToPath } from "node:url";
 import { canonicalHash, sha256Hex } from "@mark1russell7/rigor-generators";
 import { errorMessage } from "@mark1russell7/text";
 import { z } from "zod";
+import { FUNCTION_DEPENDENCIES, FUNCTION_RUNTIME, FUNCTION_SOURCES, PACKAGE_ROOT, type BundleBuild, type FunctionBundle } from "./function-sources.ts";
 import { OUTAGE_PATHS } from "./outage.ts";
 
-/**
- * The Node runtime of the Functions on the server of Twilio. Node 24 is the Active LTS runtime of
- * Twilio Functions, and Node 22 is in maintenance.
- */
-export const FUNCTION_RUNTIME = "node24";
-
-/**
- * The npm packages of the build, each with an exact version. Twilio refuses a range for the runtime
- * handler. On Node 24 the platform keeps the handler at 2.1.2 or later.
- */
-export const FUNCTION_DEPENDENCIES: Readonly<Record<string, string>> = { "@twilio/runtime-handler": "2.1.2" };
-
-/** The bundle of one Function. */
-export interface FunctionBundle {
-  /** The path of the Function on the domain of the service. */
-  readonly path: (typeof OUTAGE_PATHS)[keyof typeof OUTAGE_PATHS];
-  /** The entry is public, and it checks its own token. Twilio signs each request to a protected Function. */
-  readonly visibility: "public" | "protected";
-  /** The CommonJS code of the bundle. */
-  readonly code: string;
-}
-
-/** The source of one Function: its path, its visibility, and its file relative to this module. */
-export interface FunctionSource {
-  readonly path: FunctionBundle["path"];
-  readonly visibility: FunctionBundle["visibility"];
-  readonly file: string;
-}
-
-/** The source file of each Function, by its path. */
-export const FUNCTION_SOURCES: readonly FunctionSource[] = [
-  { path: OUTAGE_PATHS.entry, visibility: "public", file: "./functions/outage.ts" },
-  { path: OUTAGE_PATHS.press, visibility: "protected", file: "./functions/press.ts" },
-  { path: OUTAGE_PATHS.ended, visibility: "protected", file: "./functions/ended.ts" },
-  // The press of the check-in reminders (AL-273) is on the same service.
-  { path: OUTAGE_PATHS.checkin, visibility: "protected", file: "./functions/checkin.ts" },
-];
-
-/**
- * The folder of this package. esbuild writes the path of each module into the bundle, relative to its working folder.
- * This folder is fixed. Thus the start folder of the process does not change the code or the version of the plan.
- */
-export const PACKAGE_ROOT: string = fileURLToPath(new URL("..", import.meta.url));
+// These names are in a leaf module, so the other modules use them with no import cycle (AL-265).
+export { FUNCTION_DEPENDENCIES, FUNCTION_RUNTIME, FUNCTION_SOURCES, PACKAGE_ROOT, type BundleBuild, type FunctionBundle, type FunctionSource } from "./function-sources.ts";
 
 /** The root folder of the workspace. */
 const WORKSPACE_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -88,12 +48,6 @@ const ROOT_FILES = ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"] as 
 
 /** The files of a package of the workspace that tell esbuild how to find and read its modules. */
 const PACKAGE_FILES = ["package.json", "tsconfig.json"] as const;
-
-/** The result of a build: the bundles and the input files, each relative to the folder of this package. */
-export interface BundleBuild {
-  readonly bundles: readonly FunctionBundle[];
-  readonly inputs: readonly string[];
-}
 
 /** The file of the bundles. */
 export interface BundleFile {

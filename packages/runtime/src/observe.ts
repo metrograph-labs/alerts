@@ -24,7 +24,7 @@ import {
   type WatchedPlace,
 } from "@mark1russell7/alerts";
 import { envelope, type ModeEvent, type SourceMode } from "./events.ts";
-import type { RuntimeState } from "./state.ts";
+import type { RuntimeState } from "./state-shape.ts";
 
 /** The reason of each mode event of the first start with modes. */
 export const SEED_REASON = "seed";

@@ -5,7 +5,7 @@
  * crosses a procedure call, a log row and a copy of the system without a change.
  */
 
-import type { SoftwareMatch, SoftwareStack } from "./software.ts";
+import type { SoftwareMatch, SoftwareStack } from "./software-shape.ts";
 
 // =============================================================================
 // Time, ids and references

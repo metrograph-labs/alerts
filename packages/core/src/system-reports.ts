@@ -59,9 +59,11 @@ import type { Exhaustion } from "./delivery.ts";
 import { drillVerdict, watchedDrillMiss, watchedDrillReportAt, type DrillConfig, type DrillRun, type DrillWatch, type DrillWatchMiss } from "./drill.ts";
 import { observationId, reportId } from "./ids.ts";
 import type { Lateness } from "./lateness.ts";
-import type { ObserveCondition } from "./observe.ts";
-import type { HeldPerson } from "./send-limit.ts";
+import type { ClockStep, HeldPerson, LoopBlock, ObserveCondition } from "./system-inputs.ts";
 import { kindLabel } from "./taxonomy.ts";
+
+// These names are in a leaf module, so the other parts of the core use them with no import cycle (AL-265).
+export type { ClockStep, LoopBlock } from "./system-inputs.ts";
 
 /** The system of the subjects of the health reports. The id of a subject is the id of a source. */
 export const SOURCE_SUBJECT = "alerts.source";
@@ -201,14 +203,6 @@ export function sourceClearAt(lines: SystemLines, snapshot: Pick<SystemSnapshot,
 /** The stages of an incident that make a gap of the coverage more dangerous. An incident with no stage also counts. */
 export const THREAT_STAGES: readonly Significance[] = ["warning", "watch"];
 
-/** One step of the wall clock. */
-export interface ClockStep {
-  /** The time of the step on the wall clock after the step. A later step moves it. */
-  readonly at: Instant;
-  /** The size of the step in milliseconds: negative for a step back. */
-  readonly size: Duration;
-}
-
 /**
  * One recovery of the log of the runtime from a broken file. The runtime moved the file into quarantine, and it wrote
  * each event that the salvage read into a new file.
@@ -242,23 +236,6 @@ export const LOG_RECOVERY_WINDOW: Duration = 24 * 60 * 60 * 1000;
 
 /** The time after a step during which its system report stays open. Thus the digest of the day shows the step. */
 export const CLOCK_STEP_WINDOW: Duration = 24 * 60 * 60 * 1000;
-
-/**
- * One block of the event loop of the runtime (AL-88). During a block, the runtime starts no timer, sends no alert and
- * answers no probe.
- */
-export interface LoopBlock {
-  /** The start of the block on the wall clock. A later step of the wall clock moves it. */
-  readonly at: Instant;
-  /** The length of the block in milliseconds. */
-  readonly size: Duration;
-  /** The processor time of the thread in the block, in milliseconds (AL-180). A block with much less processor time than its length waited. */
-  readonly cpu?: Duration;
-  /** The count of the reads of memory pages from the disk in the block, for example from swap (AL-180). */
-  readonly faults?: number;
-  /** The time of the pauses of the garbage collector in the block, in milliseconds (AL-180). */
-  readonly gc?: Duration;
-}
 
 /** The shortest block of the event loop that is a condition (AL-88). The runtime records only blocks of this length or longer. */
 export const LOOP_BLOCK_LIMIT: Duration = 1_000;

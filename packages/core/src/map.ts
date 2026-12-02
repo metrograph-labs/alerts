@@ -10,7 +10,6 @@ import type { IndicatorBreadth } from "./breadth.ts";
 import type { IndicatorSurprise } from "./threat.ts";
 import {
   ASSESSED_LEVELS,
-  type Area,
   type AssessedLevel,
   type Assessment,
   type AssessPolicy,
@@ -31,15 +30,10 @@ import {
 import { coverageShort } from "./coverage.ts";
 import { shadowScore } from "./score.ts";
 import { areasWithoutBlocks, distinctShapes } from "./shapes.ts";
+import type { MapRegion, MapShape, ShapeLookup } from "./map-shape.ts";
 
-/** A shape of the map in WGS 84: a polygon or a circle. A region code gets its shapes from the store. */
-export type MapShape = Extract<Area, { readonly type: "polygon" } | { readonly type: "circle" }>;
-
-/**
- * This function gives the shapes of a region code, or `undefined` when the store has no shape for it.
- * A region with many parts, for example a county with islands, has many shapes.
- */
-export type ShapeLookup = (code: RegionCode) => readonly MapShape[] | undefined;
+// These names are in a leaf module, so the other parts of the core use them with no import cycle (AL-265).
+export type { MapRegion, MapShape, ShapeLookup } from "./map-shape.ts";
 
 /** A place of the map. The label and the position stay on the machine of the instance. */
 export interface MapPlaceInput {
@@ -118,13 +112,6 @@ export interface MapView {
   readonly places: readonly MapPlace[];
   /** Each region code of a live incident with no shape, once, in the order of the system and the code. */
   readonly unshaped: readonly RegionCode[];
-}
-
-/** One region of the basemap: its code, its name and its shapes, from the store of shapes. */
-export interface MapRegion {
-  readonly code: RegionCode;
-  readonly name: string;
-  readonly shapes: readonly MapShape[];
 }
 
 /**
