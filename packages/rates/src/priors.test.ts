@@ -242,6 +242,8 @@ describe("the harm under an alert", () => {
     const years = eachYear(rates.under.years).map(String);
     const area = rates.under.kinds["met.tornado"]?.significances.W?.byArea[areaTypeOf(kind, rate)];
     if (area === undefined) throw new Error("The rates have no tornado warnings.");
+    // The committed rates can have a source of the people, so the test removes it.
+    delete rates.under.people;
     area.people = { people: Object.fromEntries(years.map((year) => [year, { areas: 1, people: 100 }])), harm: {} };
     expect(priorsOf(rates).kinds["met.tornado"]?.under?.warning?.perPerson).toBeUndefined();
     rates.under.people = { year: 2025, sources: ["census.pep-county"] };

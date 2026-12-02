@@ -2356,19 +2356,47 @@ Each reminder of a check-in can hold the link of the check-in page (AL-273). The
 
 #### The press of the key 1 in a reminder call
 
-Each reminder call of a check-in can ask for the key 1 (AL-273). The person presses 1, and the check-in goes to the intake of the copy.
+Each reminder call of a check-in can ask for the key 1 (AL-273). The Function of the press writes each press to Twilio Sync. The copy reads it (AL-278).
 
 - A reminder gets the field `press` of `Message`: the text `Press 1 to check in.` and the check-in that it is about.
 - A check-in with a code or a duress code gets no press. The person checks in with the link. AL-276 adds codes by the keypad.
 - The Twilio call channel asks for one key only when its option `press` gives an address. Without it, the call has no `<Gather>`.
 - The address is the protected Function `/checkin` of the service of the outage call. Twilio signs each request to it.
 - The address holds only the id of the check-in and the id of the copy. It holds no token.
-- Each copy deploys two variables: the address of its procedure `alerts.checkin` and the token of `checkin.token`. A copy deploys only its own two.
-- The runtime gives the press address only after a good deploy of the outage call in the same process, and only with `phoneIntake` and `checkin.token`.
-- The Function posts `{checkIn}` to `<phoneIntake>/tell/alerts/checkin` with the token, in 8 seconds or less.
-- Only the key 1 checks in. The call says that the check-in is received, or it tells the person to open the link.
-- No reply and no log line of the Function holds the token.
-- The servers of Twilio must reach `phoneIntake`. A proxy of only the private network does not give this. Then each press tells the person to open the link.
+
+The Function writes the press:
+
+- Only the key 1 counts. The Function writes one item to the map `presses` of the Sync service `alerts-checkin`, in 8 seconds or less.
+- The key of the item is `<copy>.<check-in>.<call SID>`. Its data is `{checkIn, copy, at}`. The item expires after 1 hour.
+- A second press in the same call has the same key. Twilio refuses the second item, and the Function takes this refusal as a success.
+- The call says that the check-in is recorded. When the write fails, the call tells the person to open the link.
+- No reply and no log line of the Function holds a SID of the account or a message of Twilio.
+
+The deploy makes the map:
+
+- Each deploy of the outage call finds or makes the Sync service and its map. The REST API of Sync does not set a unique name of a service, thus the deploy finds it by its friendly name.
+- The deploy gives the SID of the service to the Function in the variable `CHECKIN_SYNC_SERVICE`.
+- A failure of this step does not stop the deploy. The log tells it, and the press stays off until a deploy that passes.
+- The runtime gives the press address only after a good deploy with a Sync service in the same process.
+
+The copy reads the map:
+
+- The copy reads the map only while a reminder call is open. A window opens when the call channel builds a call that asks for the key 1.
+- The window ends 10 minutes after the call, or at the end of the cancel window when that is later.
+- In a window, the copy reads the map each 20 seconds. Outside a window, the copy does not read.
+- The copy takes each press of its own id as a tap with no duress. A press counts one time, and it closes its window.
+- A press from more than 1 minute before its window does not count.
+- After a restart the copy has no window. The press of an earlier call does not count, but the link of the push message still works.
+- The heartbeat tells a failed read. No log line, health field or note holds a key, a SID or a message of Twilio.
+
+The cost: a window of 10 minutes gives about 30 reads. A missed check-in with a cancel window of 45 minutes gives about 135 reads. Each page of 100 items is one read. A press is one write. A deploy makes 2 to 4 requests.
+
+The security gain:
+
+- The bearer token of `checkin.token` stays on the copy. No variable of Twilio holds it, and no request of Twilio carries it.
+- Thus a leak of the variables of the Twilio service gives no token of a copy. Before AL-278, each copy deployed its token to Twilio.
+- The servers of Twilio do not need a route to the copy. A copy behind a proxy of only the private network gets each press.
+- The old variables `CHECKIN_URL_<COPY>` and `CHECKIN_TOKEN_<COPY>` stay on Twilio, because a deploy removes no variable. Remove them by hand.
 
 #### The fault cases
 

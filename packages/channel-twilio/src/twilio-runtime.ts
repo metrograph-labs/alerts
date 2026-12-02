@@ -5,14 +5,14 @@
  * - The client of each port is the helper library of Twilio, from `context.getTwilioClient()`. The account of the Functions owns it, so the files hold no key.
  * - The list is the private Asset `OUTAGE_LIST_ASSET`. Only the Functions of the service can read it.
  * - The deploy sets the variables `OUTAGE_TOKEN` and `OUTAGE_FROM` of the environment, and `OUTAGE_TEXT_FROM` when the secrets name a sender of texts.
- * - A copy with check-in links also sets the two variables of its intake (`checkInPressVariables`, AL-273).
+ * - The deploy also sets `CHECKIN_SYNC_SERVICE`: the SID of the Sync service of the presses of the check-in reminders (AL-278).
  */
 
 import { errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { entryFunction, endedFunction, pressFunction, type FunctionReply, type OutagePorts, type OutageRequest } from "./function.ts";
 import { outageListProblems, outageListSchema, type OutageList } from "./outage.ts";
-import { checkInPressFunction, checkInPressVariables, type CheckInPressPorts, type CheckInPressTarget } from "./checkin-press.ts";
+import { CHECK_IN_PRESS_MAP, CHECK_IN_SYNC_VARIABLE, checkInPressFunction, type CheckInPressItem } from "./checkin-press.ts";
 
 /** The path of the private Asset that holds the list as JSON. */
 export const OUTAGE_LIST_ASSET = "/outage-list.json";
@@ -196,22 +196,82 @@ export function runtimePorts(context: RuntimeContext, globals: RuntimeGlobals): 
   };
 }
 
+/** The items of one Sync map, in the form of the helper library of Twilio. */
+export interface RuntimeSyncMapItems {
+  create(options: { readonly key: string; readonly data: object; readonly itemTtl: number }): Promise<unknown>;
+}
+
+/** The maps of one Sync service, in the form of the helper library of Twilio: `syncMaps(name)` and `syncMaps.create`. */
+export interface RuntimeSyncMaps {
+  (sidOrUniqueName: string): { readonly syncMapItems: RuntimeSyncMapItems };
+  create(options: { readonly uniqueName: string }): Promise<unknown>;
+}
+
+/** The part of Twilio Sync in the helper library of Twilio that the press Function uses: `client.sync.v1.services(sid)`. */
+export interface RuntimeSync {
+  readonly v1: { services(sid: string): { readonly syncMaps: RuntimeSyncMaps } };
+}
+
+/** The part of the context of a Function that the press Function of the check-in reminders reads. */
+export interface CheckInRuntimeContext {
+  /** The SID of the Sync service of the presses. The deploy sets the variable `CHECK_IN_SYNC_VARIABLE`. */
+  readonly CHECKIN_SYNC_SERVICE?: string | undefined;
+  getTwilioClient(): { readonly sync: RuntimeSync };
+}
+
+/** The handler of the press Function, in the form of the Functions runtime. */
+export type CheckInRuntimeHandler = (context: CheckInRuntimeContext, event: Readonly<Record<string, unknown>>, callback: RuntimeCallback) => void;
+
+// The fields of an error of the helper library of Twilio: the HTTP status and the error code of Twilio.
+function restFault(error: unknown): { readonly status?: unknown; readonly code?: unknown } {
+  return typeof error === "object" && error !== null ? (error as { readonly status?: unknown; readonly code?: unknown }) : {};
+}
+
+// The item or the map exists already: HTTP 409, or the error code 54208 of Sync.
+const exists = (error: unknown): boolean => restFault(error).status === 409 || restFault(error).code === 54208;
+
+// The map does not exist: HTTP 404, or the error code 20404 of Twilio.
+const missing = (error: unknown): boolean => restFault(error).status === 404 || restFault(error).code === 20404;
+
 /**
- * This function gives the handler of the press Function of the check-in reminders (AL-273). The variables of the service give
- * the intake of each copy (`checkInPressVariables`).
+ * This function writes one press to the map `CHECK_IN_PRESS_MAP` of a Sync service with the helper library of Twilio.
+ *
+ * - An item with the same key is a success. Twilio sent the same press two times.
+ * - When the map does not exist, the function makes it and writes the item again. A map that another write made is a success.
+ *
+ * @throws Error of the helper library for each other failure.
  */
-export function checkInRuntimeHandler(globals: () => RuntimeGlobals, post: CheckInPressPorts["post"]): RuntimeHandler {
+export async function recordCheckInPress(maps: RuntimeSyncMaps, item: CheckInPressItem): Promise<void> {
+  const write = async (): Promise<void> => {
+    await maps(CHECK_IN_PRESS_MAP).syncMapItems.create({ key: item.key, data: item.data, itemTtl: item.ttl });
+  };
+  const allowExisting = (error: unknown): void => {
+    if (!exists(error)) throw error;
+  };
+  try {
+    await write();
+    return;
+  } catch (error) {
+    if (exists(error)) return;
+    if (!missing(error)) throw error;
+  }
+  await maps.create({ uniqueName: CHECK_IN_PRESS_MAP }).catch(allowExisting);
+  await write().catch(allowExisting);
+}
+
+/**
+ * This function gives the handler of the press Function of the check-in reminders (AL-278). The variable `CHECK_IN_SYNC_VARIABLE`
+ * of the service gives the Sync service, and `context.getTwilioClient()` writes the press. The files hold no key.
+ */
+export function checkInRuntimeHandler(globals: () => RuntimeGlobals): CheckInRuntimeHandler {
   return (context, event, callback) => {
     const live = globals();
-    // The runtime of Twilio gives each variable of the environment as a field of the context.
-    const variables = context as unknown as Readonly<Record<string, unknown>>;
-    const target = (copy: string): CheckInPressTarget | undefined => {
-      const names = checkInPressVariables(copy);
-      const url = variables[names.url];
-      const token = variables[names.token];
-      return typeof url === "string" && url !== "" && typeof token === "string" && token !== "" ? { url, token } : undefined;
+    const record = async (item: CheckInPressItem): Promise<void> => {
+      const service = context.CHECKIN_SYNC_SERVICE ?? "";
+      if (service === "") throw new Error(`The environment has no variable ${CHECK_IN_SYNC_VARIABLE}.`);
+      await recordCheckInPress(context.getTwilioClient().sync.v1.services(service).syncMaps, item);
     };
-    checkInPressFunction({ target, post, log: live.log }, event).then(
+    checkInPressFunction({ record, now: live.now, log: live.log }, event).then(
       (reply) => callback(null, responseOf(live, reply)),
       (error: unknown) => callback(error),
     );

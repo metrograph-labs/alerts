@@ -6,7 +6,7 @@ import { deployOutage, OUTAGE_ENVIRONMENT, OUTAGE_SERVICE, outageDeployPlan, out
 import { CHANNEL_ID } from "./descriptor.ts";
 import { OUTAGE_PATHS, type OutageList } from "./outage.ts";
 import { OUTAGE_LIST_ASSET } from "./twilio-runtime.ts";
-import { checkInPressVariables } from "./checkin-press.ts";
+import { CHECK_IN_SYNC_VARIABLE } from "./checkin-press.ts";
 
 // Fake credentials, a fake token and fake numbers: the country code +999 has no country.
 const CREDENTIALS = { accountSid: `AC${"0".repeat(32)}`, secret: "fake-secret" };
@@ -76,13 +76,16 @@ describe("outageDeployPlan", () => {
     expect(texts.version).toBe(plan.version);
   });
 
-  it("sets the two variables of the intake of the copy for the press of the check-ins, and keeps the version (AL-273)", () => {
+  it("sets the variable of the Sync service of the presses, and keeps the version (AL-278)", () => {
     const plan = outageDeployPlan(INPUT);
-    const intake = { copy: "slot-b", url: "https://intake.example.net/tell/alerts/checkin", token: "c".repeat(40) };
-    const pressed = outageDeployPlan({ ...INPUT, checkIn: intake });
-    expect(pressed.variables).toEqual({ OUTAGE_TOKEN: TOKEN, OUTAGE_FROM: FROM, CHECKIN_URL_SLOT_B: intake.url, CHECKIN_TOKEN_SLOT_B: intake.token });
-    expect(checkInPressVariables(intake.copy)).toEqual({ url: "CHECKIN_URL_SLOT_B", token: "CHECKIN_TOKEN_SLOT_B" });
+    // A fake SID of a Sync service.
+    const service = `IS${"0".repeat(32)}`;
+    const pressed = outageDeployPlan({ ...INPUT, syncService: service });
+    expect(CHECK_IN_SYNC_VARIABLE).toBe("CHECKIN_SYNC_SERVICE");
+    expect(pressed.variables).toEqual({ OUTAGE_TOKEN: TOKEN, OUTAGE_FROM: FROM, CHECKIN_SYNC_SERVICE: service });
     expect(pressed.version).toBe(plan.version);
+    // No variable of a copy: the bearer token of a copy stays on the copy.
+    expect(Object.keys(pressed.variables ?? {}).some((name) => name.startsWith("CHECKIN_URL_") || name.startsWith("CHECKIN_TOKEN_"))).toBe(false);
   });
 
   it("throws unless the bundles have each path of the outage call one time", () => {
@@ -101,13 +104,29 @@ describe("outageEntryUrl", () => {
 describe("deployOutage", () => {
   it("makes the bundles and sends the plan: a refusal of the first request stops the deploy at the stage service", async () => {
     const urls: string[] = [];
+    const lines: string[] = [];
     const fetch: TwilioFetch = async (url) => {
       urls.push(url);
       return { status: 401, text: async () => JSON.stringify({ code: 20003, message: "Authenticate", status: 401 }), headers: { get: () => null } };
     };
+    const result = await deployOutage({ fetch, now: () => 0, sleep: async () => undefined, log: (line) => void lines.push(line) }, CREDENTIALS, { list: LIST, token: TOKEN, from: FROM });
+    expect(result).toMatchObject({ ok: false, stage: "service" });
+    // The Sync step goes first. Its failure goes to the log, and the deploy goes on (AL-278).
+    expect(urls).toEqual(["https://sync.twilio.com/v1/Services?PageSize=100", `https://serverless.twilio.com/v1/Services/${OUTAGE_SERVICE.uniqueName}`]);
+    expect(lines.some((line) => line.startsWith("The press of the check-in reminders stays off:"))).toBe(true);
+    expect(JSON.stringify(lines)).not.toContain(CREDENTIALS.secret);
+  }, 30_000);
+
+  it("gives no Sync service in a failed deploy after a good Sync step", async () => {
+    const service = `IS${"0".repeat(32)}`;
+    const fetch: TwilioFetch = async (url) => {
+      if (url.startsWith("https://sync.twilio.com/v1/Services?")) return { status: 200, text: async () => JSON.stringify({ services: [{ sid: service, friendly_name: "alerts-checkin" }], meta: {} }), headers: { get: () => null } };
+      if (url.startsWith("https://sync.twilio.com/")) return { status: 200, text: async () => JSON.stringify({ sid: `MP${"0".repeat(32)}` }), headers: { get: () => null } };
+      return { status: 401, text: async () => JSON.stringify({ code: 20003, message: "Authenticate", status: 401 }), headers: { get: () => null } };
+    };
     const result = await deployOutage({ fetch, now: () => 0, sleep: async () => undefined }, CREDENTIALS, { list: LIST, token: TOKEN, from: FROM });
     expect(result).toMatchObject({ ok: false, stage: "service" });
-    expect(urls).toEqual([`https://serverless.twilio.com/v1/Services/${OUTAGE_SERVICE.uniqueName}`]);
+    expect("syncService" in result).toBe(false);
   }, 30_000);
 
   it("takes the bundles from a good file of the store and makes no bundle (AL-112)", async () => {
@@ -124,7 +143,8 @@ describe("deployOutage", () => {
     };
     const result = await deployOutage({ fetch, now: () => 0, sleep: async () => undefined }, CREDENTIALS, { list: LIST, token: TOKEN, from: FROM }, { store, make });
     expect(result).toMatchObject({ ok: false, stage: "service" });
-    expect(urls).toHaveLength(1);
+    // One request of the Sync step and one of the deploy.
+    expect(urls).toHaveLength(2);
     expect(writes).toEqual([]);
   });
 });

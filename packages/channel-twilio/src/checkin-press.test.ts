@@ -1,32 +1,35 @@
-import { describe, expect, it } from "vitest";
-import { CHECK_IN_PRESS_PATH, CHECK_IN_PRESS_TEXTS, CHECK_IN_PRESS_TIMEOUT_MS, checkInPressFunction, checkInPressUrl, type CheckInPressAnswer, type CheckInPressPorts } from "./checkin-press.ts";
+import { describe, expect, it, vi } from "vitest";
+import {
+  CHECK_IN_PRESS_PATH,
+  CHECK_IN_PRESS_TEXTS,
+  CHECK_IN_PRESS_TIMEOUT_MS,
+  CHECK_IN_PRESS_TTL_S,
+  checkInPressFunction,
+  checkInPressKey,
+  checkInPressUrl,
+  type CheckInPressItem,
+  type CheckInPressPorts,
+} from "./checkin-press.ts";
 
-// A fake intake and a fake token: no value is real.
-const TARGET = { url: "https://intake.example.net/tell/alerts/checkin", token: "k".repeat(40) };
-const PRESS = { checkin: "daily", copy: "slot-b", Digits: "1" };
+// A fake call SID: no value is real.
+const CALL = `CA${"a1".repeat(16)}`;
+const PRESS = { checkin: "daily", copy: "slot-b", Digits: "1", CallSid: CALL };
+const NOW = Date.UTC(2026, 0, 2, 3, 4, 5);
 
-interface Posted {
-  readonly url: string;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly body: string;
-  readonly signal: AbortSignal;
-}
-
-function portsOf(answer: () => Promise<CheckInPressAnswer>, target: CheckInPressPorts["target"] = (copy) => (copy === "slot-b" ? TARGET : undefined)) {
-  const posted: Posted[] = [];
+function portsOf(record: (item: CheckInPressItem) => Promise<void> = async () => undefined) {
+  const items: CheckInPressItem[] = [];
   const lines: string[] = [];
   const ports: CheckInPressPorts = {
-    target,
-    post: (url, init) => {
-      posted.push({ url, headers: init.headers, body: init.body, signal: init.signal });
-      return answer();
+    record: (item) => {
+      items.push(item);
+      return record(item);
     },
+    now: () => NOW,
     log: (line) => void lines.push(line),
   };
-  return { ports, posted, lines };
+  return { ports, items, lines };
 }
 
-const answered = (status: number, body: unknown) => () => Promise.resolve({ ok: status >= 200 && status < 300, json: () => Promise.resolve(body) });
 const said = (text: string) => `<Say>${text}</Say>`;
 
 describe("checkInPressUrl", () => {
@@ -36,51 +39,73 @@ describe("checkInPressUrl", () => {
   });
 });
 
+describe("checkInPressKey", () => {
+  it("joins the copy, the check-in and the call with a dot", () => {
+    expect(checkInPressKey("slot-b", "daily", CALL)).toBe(`slot-b.daily.${CALL}`);
+  });
+});
+
 describe("checkInPressFunction", () => {
-  it("posts the check-in with the token of the copy, and says the text taken when the intake takes it", async () => {
-    const { ports, posted, lines } = portsOf(answered(200, { ok: true }));
+  it("writes one item with the key, the data and a TTL of one hour, and says the text taken (AL-278)", async () => {
+    const { ports, items, lines } = portsOf();
     const reply = await checkInPressFunction(ports, PRESS);
     expect(reply.status).toBe(200);
     expect(reply.type).toBe("text/xml");
     expect(reply.body).toContain(said(CHECK_IN_PRESS_TEXTS.taken));
-    expect(posted).toHaveLength(1);
-    expect(posted[0]).toMatchObject({ url: TARGET.url, headers: { "content-type": "application/json", authorization: `Bearer ${TARGET.token}` }, body: JSON.stringify({ checkIn: "daily" }) });
-    expect(posted[0]!.signal).toBeInstanceOf(AbortSignal);
+    expect(CHECK_IN_PRESS_TEXTS.taken).toBe("The check-in is recorded. Goodbye.");
+    expect(items).toEqual([{ key: `slot-b.daily.${CALL}`, data: { checkIn: "daily", copy: "slot-b", at: "2026-01-02T03:04:05.000Z" }, ttl: 3_600 }]);
+    expect(CHECK_IN_PRESS_TTL_S).toBe(3_600);
     expect(CHECK_IN_PRESS_TIMEOUT_MS).toBeLessThan(10_000);
-    // No reply and no log line holds the token.
-    expect(JSON.stringify({ reply, lines })).not.toContain(TARGET.token);
+    expect(lines).toHaveLength(1);
+    // The log line names no call SID.
+    expect(JSON.stringify(lines)).not.toContain(CALL);
   });
 
-  it("says the text key for each key other than 1, and posts nothing", async () => {
+  it("says the text key for each key other than 1, and writes nothing", async () => {
     for (const digits of ["2", "0", "#", "", undefined]) {
-      const { ports, posted } = portsOf(answered(200, { ok: true }));
+      const { ports, items } = portsOf();
       const reply = await checkInPressFunction(ports, { ...PRESS, Digits: digits });
       expect(reply.body).toContain(said(CHECK_IN_PRESS_TEXTS.key));
-      expect(posted).toEqual([]);
+      expect(items).toEqual([]);
     }
   });
 
-  it("says the text refused for a bad id, a copy with no intake, a refusal, a server fault and a failed post", async () => {
-    for (const params of [{ ...PRESS, checkin: "" }, { ...PRESS, checkin: "a b" }, { ...PRESS, copy: undefined }, { ...PRESS, copy: "x".repeat(65) }, { ...PRESS, copy: "slot-c" }]) {
-      const { ports, posted } = portsOf(answered(200, { ok: true }));
-      expect((await checkInPressFunction(ports, params)).body).toContain(said(CHECK_IN_PRESS_TEXTS.refused));
-      expect(posted).toEqual([]);
-    }
-    const failures: (() => Promise<CheckInPressAnswer>)[] = [
-      answered(200, { ok: false, message: "The intake did not take the check-in." }),
-      answered(200, null),
-      answered(401, { ok: true }),
-      answered(503, undefined),
-      () => Promise.reject(new Error("fetch failed")),
-      () => Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError("Unexpected token")) }),
+  it("says the text refused for a bad id or a bad call SID, and writes nothing", async () => {
+    const bad = [
+      { ...PRESS, checkin: "" },
+      { ...PRESS, checkin: "a b" },
+      { ...PRESS, copy: undefined },
+      { ...PRESS, copy: "x".repeat(65) },
+      { ...PRESS, CallSid: undefined },
+      { ...PRESS, CallSid: "CA123" },
+      { ...PRESS, CallSid: `CB${"0".repeat(32)}` },
+      { ...PRESS, CallSid: `CA${"g".repeat(32)}` },
     ];
-    for (const answer of failures) {
-      const { ports, posted, lines } = portsOf(answer);
-      const reply = await checkInPressFunction(ports, PRESS);
-      expect(reply.body).toContain(said(CHECK_IN_PRESS_TEXTS.refused));
-      expect(posted).toHaveLength(1);
+    for (const params of bad) {
+      const { ports, items, lines } = portsOf();
+      expect((await checkInPressFunction(ports, params)).body).toContain(said(CHECK_IN_PRESS_TEXTS.refused));
+      expect(items).toEqual([]);
       expect(lines).toHaveLength(1);
-      expect(JSON.stringify(lines)).not.toContain(TARGET.token);
+    }
+  });
+
+  it("says the text refused when the write fails, and logs the reason", async () => {
+    const { ports, items, lines } = portsOf(() => Promise.reject(new Error("The resource was not found.")));
+    const reply = await checkInPressFunction(ports, PRESS);
+    expect(reply.body).toContain(said(CHECK_IN_PRESS_TEXTS.refused));
+    expect(items).toHaveLength(1);
+    expect(lines.join(" ")).toContain("The resource was not found.");
+  });
+
+  it("says the text refused when the write takes longer than the time limit", async () => {
+    vi.useFakeTimers();
+    try {
+      const { ports } = portsOf(() => new Promise<void>(() => undefined));
+      const replied = checkInPressFunction(ports, PRESS);
+      await vi.advanceTimersByTimeAsync(CHECK_IN_PRESS_TIMEOUT_MS);
+      expect((await replied).body).toContain(said(CHECK_IN_PRESS_TEXTS.refused));
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

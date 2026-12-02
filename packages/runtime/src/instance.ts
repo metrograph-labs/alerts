@@ -71,6 +71,7 @@ import {
   type SourceProcedures,
   type SpendConfig,
   CHECK_IN_SYSTEM,
+  type CheckInConfig,
   type MessagePress,
 } from "@mark1russell7/alerts";
 import { placeContaining, withRegionAliases } from "./containing.ts";
@@ -92,7 +93,7 @@ import {
   twilioTextServices,
   type BundleStore,
   checkInPressUrl,
-  type CheckInPressIntake,
+  readCheckInPresses,
   type TextOptIn,
   type TwilioCredentials,
   type TwilioFetch,
@@ -151,8 +152,7 @@ import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
 import type { CheckInOptions } from "./checkins.ts";
 import { checkInLink } from "./checkin-page.ts";
-import { CHECK_IN_PATH } from "./checkin-intake.ts";
-import { TELL_BASE_PATH } from "./tell-intake.ts";
+import { pressTap, pressWatch, type PressWatch } from "./presses.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
@@ -1145,6 +1145,11 @@ export interface Instance {
   readonly billing?: BillingWatch;
   /** The watch of the STOP and START replies of the texts, when the instance has the text channel and an opt-in list. */
   readonly replies?: ReplyWatch;
+  /**
+   * The watch of the presses of the key 1 in the reminder calls of the check-ins (AL-278). The instance has it only with
+   * check-ins, the keys of Twilio and an outage call.
+   */
+  readonly presses?: PressWatch;
   /** The watch of the spend that Twilio reports for the month of the cap, when the configuration has a spend entry for Twilio. */
   readonly spend?: SpendWatch;
   /**
@@ -1498,15 +1503,19 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(options.pushoverQuota === undefined ? {} : { quota: options.pushoverQuota }),
     ...(options.pushoverReserveNotices === undefined ? {} : { reserveNotices: options.pushoverReserveNotices }),
   });
-  // The press of the key 1 in a reminder call (AL-273): the press Function of the last good deploy of the outage call, with the
-  // check-in and this copy. With no check-in links, or before that deploy, a reminder call asks for no key.
+  // The press of the key 1 in a reminder call (AL-273, AL-278): the press Function of the last good deploy of the outage call,
+  // with the check-in and this copy. The Function writes the press to Twilio Sync, and the watch of the presses reads it.
+  // Before a good deploy with the Sync service, a reminder call asks for no key. The build of such a call opens the window of the watch.
   let outage: OutageDeployWorker | undefined;
+  const presses = pressWatchOf(options, config.checkIns, copy.id, () => outage?.syncService(), (checkIn) => runtime.checkIn(checkIn, TWILIO_CHANNEL, false));
   const press =
-    checkInPressIntakeOf(options) === undefined
+    presses === undefined
       ? undefined
       : (about: MessagePress["about"]): string | undefined => {
           const base = outage?.base();
-          return base === undefined || about.system !== CHECK_IN_SYSTEM ? undefined : checkInPressUrl(base, about.id, copy.id);
+          if (base === undefined || outage?.syncService() === undefined || about.system !== CHECK_IN_SYSTEM) return undefined;
+          presses.opened(about.id, wall.now());
+          return checkInPressUrl(base, about.id, copy.id);
         };
   const twilio = twilioChannel(options, config.spend, options.config.optIn, press);
   const webhook = webhookChannel(options, () => wall.now());
@@ -1551,7 +1560,7 @@ export function openInstance(options: InstanceOptions): Instance {
     worker === undefined || billing === undefined ? worker : { watches: () => billing.watches(), shift: (size) => worker.shift(size), ready: () => worker.ready() };
   const replies = twilio?.replies;
   const spent = twilio?.spend;
-  const reads = [...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent])];
+  const reads = [...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent]), ...(presses === undefined ? [] : [presses])];
   // The text channel takes its units from the gates of the call channel. Thus the quota of the call channel counts the texts too.
   const channels = [
     pushover,
@@ -1693,7 +1702,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(options.phase === undefined ? {} : { phase: options.phase }),
     // A failed integrity check of the log is a line of system reports (AL-223).
     ...(options.logIntegrity === undefined ? {} : { integrity: options.logIntegrity }),
-    // Each pass reads the replies of the texts and the spend of Twilio when each read is due.
+    // Each pass reads the replies of the texts, the spend of Twilio and the presses of the reminder calls when each read is due.
     // The billing watch reads the billing of a down copy (AL-70).
     ...(reads.length === 0 && billing === undefined ? {} : { reads: [...reads, ...(billing === undefined ? [] : [billing])] }),
     // Each pass waits for the first round of the exchange, and its view has a line for each fault of another copy.
@@ -1715,6 +1724,8 @@ export function openInstance(options: InstanceOptions): Instance {
     // refresh starts.
     onPass: async (pass) => {
       // Each part of this work has a name (AL-222). Two blocks of 25 s in "pass: work after the pass" had no other name.
+      // The plans of the check-ins close the windows of the presses and move their ends (AL-278).
+      if (presses !== undefined && pass.checkIns !== undefined) presses.plans(pass.checkIns.plans, wall.now());
       const good = within("after pass: keep of the pass", () => {
         latest = keptPass(pass);
         first ??= { at: pass.at };
@@ -1856,6 +1867,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(drift === undefined ? {} : { drift }),
     ...(billing === undefined ? {} : { billing }),
     ...(replies === undefined ? {} : { replies }),
+    ...(presses === undefined ? {} : { presses }),
     ...(spent === undefined ? {} : { spend: spent }),
     ...(twilio?.useReads === undefined ? {} : { useReads: useReadsAt(twilio.useReads, options.wall) }),
     map,
@@ -1894,8 +1906,7 @@ function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseSc
   const fetch = options.twilio;
   if (fetch === undefined) throw new Error("The configuration has an outage call, and the instance has no fetch for the requests of Twilio.");
   const log = options.onOutageLog;
-  const intake = checkInPressIntakeOf(options);
-  const deploy = outageDeploy(intake === undefined ? setup.value : { ...setup.value, checkIn: intake }, {
+  const deploy = outageDeploy(setup.value, {
     fetch,
     clock: options.clock,
     ...(log === undefined ? {} : { log }),
@@ -1913,14 +1924,32 @@ function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseSc
 }
 
 /**
- * This function gives the intake of this copy for the press Function of the check-in reminders (AL-273). The intake is the
- * procedure `alerts.checkin` on the phone origin, with the token of the check-in links. Without the two, it gives undefined.
+ * This function makes the watch of the presses of the reminder calls (AL-278). It needs check-ins with the intake of the
+ * operator, the keys of Twilio and an outage call. Without them, it gives undefined, and no reminder call asks for a key.
+ * The bearer token of the check-in links stays on this copy: the press Function writes to Twilio Sync, and this watch reads it.
  */
-function checkInPressIntakeOf(options: InstanceOptions): CheckInPressIntake | undefined {
-  const copy = options.copy ?? ONLY_COPY;
-  const token = options.checkInToken;
-  if (copy.phoneIntake === undefined || token === undefined) return undefined;
-  return { copy: copy.id, url: `${new URL(copy.phoneIntake).origin}${TELL_BASE_PATH}/${CHECK_IN_PATH.join("/")}`, token };
+function pressWatchOf(
+  options: InstanceOptions,
+  checkIns: readonly CheckInConfig[] | undefined,
+  copy: string,
+  service: () => string | undefined,
+  tap: (checkIn: string) => boolean,
+): PressWatch | undefined {
+  if (checkIns === undefined || checkIns.length === 0 || options.tell === undefined || options.config.config.outage === undefined) return undefined;
+  const setup = twilioSetup(options.secret);
+  const fetch = options.twilio;
+  if (setup.tag === "err" || setup.value === undefined || fetch === undefined) return undefined;
+  const { credentials } = setup.value;
+  const log = options.onOutageLog;
+  return pressWatch({
+    read: async (since, signal) => {
+      const sync = service();
+      if (sync === undefined) return { ok: false, message: "No good deploy of the outage call gave the Sync service of the presses." };
+      return readCheckInPresses({ credentials, fetch, service: sync, copy, since }, signal);
+    },
+    tap: (checkIn) => pressTap(checkIns, checkIn, tap),
+    ...(log === undefined ? {} : { log }),
+  });
 }
 
 /** The Twilio channels of an instance: the call channel and the text channel. Also the gates of the spend, the watch of the balance, the watch of the spend and the watch of the replies. */
