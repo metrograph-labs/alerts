@@ -839,6 +839,7 @@ healthPayload: build/index.d.ts#healthPayload
 healthPayloadSchema: build/index.d.ts#healthPayloadSchema
 healthSource: build/index.d.ts#healthSource
 healthStateSchema: build/index.d.ts#healthStateSchema
+heldHeadline: build/index.d.ts#heldHeadline
 heldPersons: build/index.d.ts#heldPersons
 heldPlaces: build/index.d.ts#heldPlaces
 heldText: build/index.d.ts#heldText
@@ -5976,6 +5977,9 @@ export declare function healthSource(descriptor: HealthSource): HealthSource;
 
 ### build/index.d.ts#healthStateSchema
 export declare const healthStateSchema: z.ZodType<HealthState, HealthState>;
+
+### build/index.d.ts#heldHeadline
+export declare function heldHeadline(entry: Pick<HeldPerson, "alerts">): string;
 
 ### build/index.d.ts#heldPersons
 export declare function heldPersons(holds: readonly EscalationHold[], reports: readonly Pick<Report, "id" | "addresses" | "headline">[], window: Duration, at: Instant): HeldPerson[];
