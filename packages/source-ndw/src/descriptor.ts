@@ -29,12 +29,12 @@ const GROUP_TITLES: Readonly<Record<keyof typeof GROUP_MEASURES, string>> = {
   conditions: "The count of the valid records of poor road or weather conditions in the Netherlands",
 };
 
-/** This function gives the declaration of one count measure of the country. */
+/** This function gives the declaration of one count measure: one series for the country and one for each province. */
 function countMeasure(id: string, title: string): MeasureDeclaration {
-  return { id, dimension: "road-events", title, unit: RECORD_UNIT, area: "code", moves: "rise", baseline: "none", cadence: FETCH_INTERVAL_MS, delay: MEASURE_DELAY_MS };
+  return { id, dimension: "road-events", title: `${title}, and in each province`, unit: RECORD_UNIT, area: "code", moves: "rise", baseline: "none", cadence: FETCH_INTERVAL_MS, delay: MEASURE_DELAY_MS };
 }
 
-/** The measures of the source: the count of all valid records, and the count of each group. */
+/** The measures of the source: the count of all valid records, and the count of each group. Each measure has a series for the country and one for each province. */
 export const NDW_MEASURES: readonly MeasureDeclaration[] = [
   countMeasure(ALL_RECORDS, "The count of the valid situation records on the roads of the Netherlands"),
   ...Object.entries(GROUP_MEASURES).map(([group, id]) => countMeasure(id, GROUP_TITLES[group as keyof typeof GROUP_MEASURES])),
