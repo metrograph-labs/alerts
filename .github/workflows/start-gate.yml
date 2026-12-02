@@ -91,24 +91,24 @@ jobs:
     needs: changes
     # The nightly run is for the tail gate only.
     if: needs.changes.outputs.match == 'true' && github.event_name != 'schedule'
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@76e5be5fa60b48c9857bfb77510d316caa6f2dd6
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A dispatch has no base: the empty value keeps the commit of the plan.
       base: ${{ github.event.pull_request.base.sha || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+      capacity: 76e5be5fa60b48c9857bfb77510d316caa6f2dd6
 
   start-gate-tail:
     needs: tail-changes
     if: needs.tail-changes.outputs.match == 'true'
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@76e5be5fa60b48c9857bfb77510d316caa6f2dd6
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A dispatch and the nightly run have no base: the empty value keeps the commit of the plan.
       base: ${{ github.event.pull_request.base.sha || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+      capacity: 76e5be5fa60b48c9857bfb77510d316caa6f2dd6
       limits: alerts-tail-gate.limits.json
 
   summary:
