@@ -20,6 +20,7 @@ import { send, statusLine, type Exchange, type Pace, type Transport } from "poli
 import { envelope, type FlipEvent, type UptimeEvent } from "./events.ts";
 import { checkOfPingUrl, checksRequest, HEALTHCHECKS_API } from "./heartbeat.ts";
 import { readHealth, readSchedule, type ReadFailure, type ReadWatch } from "./schedule.ts";
+import { UPTIME_WINDOWS, type UptimeWindow, type UptimeWindowSize } from "./uptime-window.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -47,28 +48,6 @@ export const JOINT_READ_LIMIT: Duration = MINUTE;
 export const JOINT_CHECK = "joint";
 
 /** The size of a window of the up share, and its name. */
-export interface UptimeWindowSize {
-  readonly name: string;
-  readonly size: Duration;
-}
-
-/** The windows of the up share at each read (AL-261): 24 hours, 3 days and 7 days. */
-export const UPTIME_WINDOWS: readonly UptimeWindowSize[] = [
-  { name: "24h", size: DAY },
-  { name: "3d", size: 3 * DAY },
-  { name: "7d", size: 7 * DAY },
-];
-
-/** The up share of a check in one window. */
-export interface UptimeWindow extends UptimeWindowSize {
-  /** The sum of the down spans in the window. */
-  readonly down: Duration;
-  /** The count of the down spans in the window. */
-  readonly spans: number;
-  /** The share of the window with the check up, from 0 to 1. */
-  readonly share: number;
-}
-
 /** One flip of a check: the time when the check went up or down. */
 export interface Flip {
   readonly at: Instant;

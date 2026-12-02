@@ -7,7 +7,7 @@ import { distanceKm, distanceToGeometryKm, GeoError } from "@mark1russell7/geo";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Area, Position } from "./contracts.ts";
-import type { MapRegion, MapShape } from "./map.ts";
+import type { MapRegion, MapShape } from "./map-shape.ts";
 
 /** This function tells if an area is a shape: a polygon or a circle. */
 export function isShape(area: Area): area is MapShape {
