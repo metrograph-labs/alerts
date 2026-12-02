@@ -32999,5 +32999,436 @@
       "https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions"
     ],
     "round": 80
+  },
+  {
+    "id": "boc-valet-mortgage-rates",
+    "name": "Bank of Canada: the weekly posted rates of conventional mortgages of 1, 3 and 5 years through the Valet API",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://www.bankofcanada.ca/valet-api-how-to/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.bankofcanada.ca/terms/",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The terms permit free use, copy, distribution and transmission of the content with an attribution. A paid service must tell its buyers that the content is free on the website. The terms forbid a user to go around the request limits of the Valet API. The robots.txt disallows only /wp-admin/."
+    },
+    "cost": "free",
+    "delay": "Weekly: the read of 2026-12-02 had values to the week of 2026-11-25.",
+    "history": "The round asked for the last 3 weeks. The monthly series V122521 of the 5-year rate stops at 2019-09.",
+    "rateLimit": "unknown. The guide tells a user to start slow, to retry with a back-off and to keep a cache, and it gives no number.",
+    "calibration": null,
+    "coverage": "Canada: the rates that the major chartered banks post for conventional mortgages of 1, 3 and 5 years (series V80691333, V80691334 and V80691335).",
+    "origins": [
+      "bank-of-canada"
+    ],
+    "path": [
+      "www.bankofcanada.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The API gives the weekly posted mortgage rates of Canada as JSON with no key and no registration. The terms permit reuse with an attribution.",
+    "evidence": [
+      "https://www.bankofcanada.ca/valet/observations/V80691333,V80691334,V80691335,V80691346/json?recent=3",
+      "https://www.bankofcanada.ca/valet-api-how-to/",
+      "https://www.bankofcanada.ca/terms/",
+      "https://www.bankofcanada.ca/robots.txt"
+    ],
+    "round": 81
+  },
+  {
+    "id": "ecb-mir-house-purchase",
+    "name": "ECB Data Portal: the cost of borrowing of households for house purchase in each euro area country (dataset MIR)",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://data-api.ecb.europa.eu/service/data/MIR/M..B.A2C.AM.R.A.2250.EUR.N",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The reuse policy of the ESCB permits free reuse with a citation, if the statistics are not modified. The policy tells nothing of automated reading. The robots.txt of data.ecb.europa.eu disallows no path of the API."
+    },
+    "cost": "free",
+    "delay": "Monthly: the read of 2026-12-02 had values to 2026-10 for each area, with the update time of that day.",
+    "history": "The round asked for the last 2 values of each area.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The euro area: 21 countries and the aggregate of the area. The countries are Austria, Belgium, Bulgaria, Croatia, Cyprus, Estonia, Finland, France, Germany, Greece, Ireland and Italy. They are also Latvia, Lithuania, Luxembourg, Malta, the Netherlands, Portugal, Slovakia, Slovenia and Spain.",
+    "origins": [
+      "ecb"
+    ],
+    "path": [
+      "data-api.ecb.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One SDMX request gives the monthly cost of a new loan for house purchase in each euro area country as CSV with no key. An alert does not modify the value.",
+    "evidence": [
+      "https://data-api.ecb.europa.eu/service/data/MIR/M..B.A2C.AM.R.A.2250.EUR.N?lastNObservations=2&format=csvdata",
+      "https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html",
+      "https://data.ecb.europa.eu/robots.txt"
+    ],
+    "round": 81
+  },
+  {
+    "id": "rba-f6-housing-rates",
+    "name": "Reserve Bank of Australia: the statistical table F6 of housing lending rates as CSV",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://www.rba.gov.au/statistics/tables/csv/f6-data.csv",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.rba.gov.au/copyright/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The notice gives most material with the licence CC BY 4.0. Its terms for financial data permit personal and commercial use with an attribution, if the use does not suggest an endorsement of the RBA. The notice tells nothing of automated reading. The robots.txt disallows /assets/, /search/ and /s/, not /statistics/."
+    },
+    "cost": "free",
+    "delay": "Monthly: the file of 2026-11-06 had values to 2026-09.",
+    "history": "Monthly values from 2019-07.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the average rates of the outstanding loans and of the new loans for housing, by type of loan, fixed term, loan-to-value ratio and size.",
+    "origins": [
+      "apra",
+      "rba"
+    ],
+    "path": [
+      "www.rba.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The file gives the monthly rates of new housing loans in Australia with no key. Its source is APRA and the RBA, and the notice permits commercial use.",
+    "evidence": [
+      "https://www.rba.gov.au/statistics/tables/csv/f6-data.csv",
+      "https://www.rba.gov.au/copyright/",
+      "https://www.rba.gov.au/robots.txt"
+    ],
+    "round": 81
+  },
+  {
+    "id": "rba-f5-indicator-rates",
+    "name": "Reserve Bank of Australia: the statistical table F5 of indicator lending rates as CSV",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://www.rba.gov.au/statistics/tables/csv/f5-data.csv",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.rba.gov.au/copyright/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The table names CANSTAR data as a source. The notice tells that third-party material needs the consent of the third party. It tells nothing of automated reading."
+    },
+    "cost": "free",
+    "delay": "Monthly: the file of 2026-11-06 had values to 2026-10.",
+    "history": "Monthly values from 1959-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the standard and discounted variable rates of the housing loans of the banks, and other lending rates.",
+    "origins": [
+      "canstar",
+      "rba"
+    ],
+    "path": [
+      "www.rba.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The file gives the standard variable housing rate, but its source includes CANSTAR data. The reuse of third-party data needs the consent of the third party.",
+    "evidence": [
+      "https://www.rba.gov.au/statistics/tables/csv/f5-data.csv",
+      "https://www.rba.gov.au/copyright/"
+    ],
+    "round": 81
+  },
+  {
+    "id": "bcb-sgs-housing-rates",
+    "name": "Central Bank of Brazil: the monthly average rate of new housing loans to persons (SGS series 20774)",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://dadosabertos.bcb.gov.br/dataset/20774-taxa-media-de-juros-das-operacoes-de-credito-com-recursos-direcionados---pessoas-fisicas---fi",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://dadosabertos.bcb.gov.br/pages/sobre-o-portal",
+      "automated": "allowed",
+      "redistribution": "limited",
+      "note": "The dataset page gives the licence ODbL. ODbL permits reuse with an attribution, and a changed database must keep the same licence. The portal page tells that it gives raw data for processing by computers. The host api.bcb.gov.br has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Monthly: the read of 2026-12-02 had values to 2026-10.",
+    "history": "The round asked for the last 6 values. The dataset page gives the start 2011-03.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Brazil: the average annual rate of the new housing loans to persons from directed credit, weighted by the value of the loans.",
+    "origins": [
+      "bcb"
+    ],
+    "path": [
+      "api.bcb.gov.br"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The SGS API gives the monthly rate of new housing loans in Brazil as JSON with no key. The open licence permits reuse with an attribution.",
+    "evidence": [
+      "https://api.bcb.gov.br/dados/serie/bcdata.sgs.20774/dados/ultimos/6?formato=json",
+      "https://dadosabertos.bcb.gov.br/dataset/20774-taxa-media-de-juros-das-operacoes-de-credito-com-recursos-direcionados---pessoas-fisicas---fi",
+      "https://dadosabertos.bcb.gov.br/pages/sobre-o-portal",
+      "https://api.bcb.gov.br/robots.txt"
+    ],
+    "round": 81
+  },
+  {
+    "id": "cfpb-apor-tables",
+    "name": "CFPB: the weekly table of average prime offer rates (APOR) of fixed-rate mortgages",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://ffiec.cfpb.gov/documentation/tools/rate-spread",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.consumerfinance.gov/privacy/website-privacy-policy/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The legal notices tell that information that the CFPB creates is in the public domain. They ask for a citation. They tell nothing of automated reading. The host files.ffiec.cfpb.gov has no robots.txt, and the robots.txt of ffiec.cfpb.gov disallows no path."
+    },
+    "cost": "free",
+    "delay": "Weekly: the file of 2026-11-27 had the rates for the week from 2026-11-30.",
+    "history": "Weekly rows from 2017-01-02.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The United States: the annual percentage rate of a prime fixed-rate mortgage for each term of 1 to 50 years. It comes from survey data of eight products.",
+    "origins": [
+      "cfpb"
+    ],
+    "path": [
+      "files.ffiec.cfpb.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The text file gives the weekly prime offer rate of fixed-rate mortgages in the United States with no key. It is a second origin next to the Freddie Mac series of FRED.",
+    "evidence": [
+      "https://files.ffiec.cfpb.gov/apor/YieldTableFixed.txt",
+      "https://ffiec.cfpb.gov/documentation/tools/rate-spread",
+      "https://www.consumerfinance.gov/privacy/website-privacy-policy/",
+      "https://ffiec.cfpb.gov/robots.txt",
+      "https://files.ffiec.cfpb.gov/robots.txt"
+    ],
+    "round": 81
+  },
+  {
+    "id": "hkma-residential-mortgage-survey",
+    "name": "HKMA: the monthly residential mortgage survey through the open API",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://apidocs.hkma.gov.hk/documentation/market-data-and-statistics/monthly-statistical-bulletin/banking/residential-mortgage-survey/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.hkma.gov.hk/eng/other-information/terms-and-conditions-of-use/",
+      "automated": "allowed",
+      "redistribution": "limited",
+      "note": "The terms permit the use of the APIs for a commercial or non-commercial application. The information must stay unmodified and have an attribution, and the HKMA can tell a user to stop. The API host has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Monthly: the read of 2026-12-02 had values to 2026-09.",
+    "history": "The round asked for the last 2 months.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Hong Kong: the counts and amounts of new mortgage loans, the delinquency ratio and the share of new loans for each kind of rate. It gives no rate level.",
+    "origins": [
+      "hkma"
+    ],
+    "path": [
+      "api.hkma.gov.hk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API gives the share of new loans that use HIBOR, the best lending rate or a fixed rate, but no rate level.",
+    "evidence": [
+      "https://api.hkma.gov.hk/public/market-data-and-statistics/monthly-statistical-bulletin/banking/residential-mortgage-survey?segment=new&pagesize=2",
+      "https://www.hkma.gov.hk/eng/other-information/terms-and-conditions-of-use/",
+      "https://api.hkma.gov.hk/robots.txt"
+    ],
+    "round": 81
+  },
+  {
+    "id": "snb-zikrepro-mortgage-rates",
+    "name": "SNB data portal: the interest rates of new business, with the mortgage rates (cube zikrepro)",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://data.snb.ch/api/cube/zikrepro/data/csv/en",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.snb.ch/en/srv/disclaimer_copyright",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The copyright notice permits a user to save, translate, transmit or use the information and data for non-commercial purposes only. It tells nothing of automated reading. The robots.txt of data.snb.ch disallows no path."
+    },
+    "cost": "free",
+    "delay": "Monthly: the cube of 2026-12-01 had values to 2026-10.",
+    "history": "unknown. The CSV file of the full cube was about 6.9 MB.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Switzerland: the rates of the new business of the banks, among them the fixed-rate mortgages.",
+    "origins": [
+      "snb"
+    ],
+    "path": [
+      "data.snb.ch"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API gives the Swiss mortgage rates with no key, but the copyright notice permits non-commercial use only.",
+    "evidence": [
+      "https://data.snb.ch/api/cube/zikrepro/data/csv/en",
+      "https://www.snb.ch/en/srv/disclaimer_copyright",
+      "https://data.snb.ch/robots.txt"
+    ],
+    "round": 81
+  },
+  {
+    "id": "boe-iadb-mortgage-rates",
+    "name": "Bank of England database: the quoted household mortgage rates as CSV",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://www.bankofengland.co.uk/legal",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.bankofengland.co.uk/legal",
+      "automated": "forbidden",
+      "redistribution": "allowed",
+      "note": "The legal page gives the data of the database with the Open Government Licence. The robots.txt disallows /boeapps/database/_iadb-FromShowColumns.asp, the path of the CSV export, for each agent."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no data)",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The United Kingdom: the quoted rates of household mortgages. The round did not measure it.",
+    "origins": [
+      "boe"
+    ],
+    "path": [
+      "www.bankofengland.co.uk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The licence permits reuse, but the robots.txt disallows the CSV export path. The round did not fetch it.",
+    "evidence": [
+      "https://www.bankofengland.co.uk/robots.txt",
+      "https://www.bankofengland.co.uk/legal"
+    ],
+    "round": 81
+  },
+  {
+    "id": "rbnz-mortgage-rates",
+    "name": "Reserve Bank of New Zealand: the statistical files of retail mortgage rates",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://www.rbnz.govt.nz/about-our-site/terms-of-use",
+    "access": "file",
+    "auth": "unknown",
+    "terms": {
+      "url": "https://www.rbnz.govt.nz/about-our-site/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms page gave 403 with a page that told of restricted access. The robots.txt permits each path for each agent and gives the content signal ai-train=no."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no data)",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "New Zealand: the retail mortgage rates of the banks. The round did not measure it.",
+    "origins": [
+      "rbnz"
+    ],
+    "path": [
+      "www.rbnz.govt.nz"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The website refused the request for its terms page. The round did not go around the block.",
+    "evidence": [
+      "https://www.rbnz.govt.nz/robots.txt",
+      "https://www.rbnz.govt.nz/about-our-site/terms-of-use"
+    ],
+    "round": 81
+  },
+  {
+    "id": "cfpb-explore-rates",
+    "name": "CFPB: the tool Explore interest rates of the website",
+    "classes": [
+      "market.rates.mortgage"
+    ],
+    "url": "https://www.consumerfinance.gov/owning-a-home/explore-rates/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.consumerfinance.gov/privacy/website-privacy-policy/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The CFPB content is in the public domain, but a data company gives the rates of the tool. Third-party material keeps its own copyright. The robots.txt disallows no path of the tool."
+    },
+    "cost": "free",
+    "delay": "The page tells that the rates are from 2025-04-01.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The United States: the rates of lenders for a chosen loan, credit score and state.",
+    "origins": [
+      "cfpb"
+    ],
+    "path": [
+      "www.consumerfinance.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The page tells that the rates of the tool are from 2025-04-01, so the tool gives no current rate.",
+    "evidence": [
+      "https://www.consumerfinance.gov/owning-a-home/explore-rates/",
+      "https://www.consumerfinance.gov/robots.txt"
+    ],
+    "round": 81
   }
 ]

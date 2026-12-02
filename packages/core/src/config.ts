@@ -182,6 +182,24 @@ export interface DriftConfig {
   readonly commands: readonly DriftCommandConfig[];
 }
 
+/**
+ * The memory watch of the host of one copy (AL-285). A free memory below the floor for the time `hold` gives a system report.
+ * Each growth of the count of the out-of-memory stops of the host also gives a report. The field `memory` of `CopySettings`
+ * holds it.
+ */
+export interface MemoryConfig {
+  /** The floor of the free memory of the host in MiB: the field `MemAvailable` of a Linux host. */
+  readonly floor: number;
+  /** The time that the free memory stays below the floor before a report. The default is `MEMORY_HOLD`. */
+  readonly hold?: Duration;
+}
+
+/** The floor of the free memory of a Linux host with no field `memory` in its settings, in MiB (AL-285). */
+export const MEMORY_FLOOR = 100;
+
+/** The time below the floor before a report of the low memory, when the settings give no time (AL-285). */
+export const MEMORY_HOLD: Duration = 5 * 60_000;
+
 /** One subject of the sources that tells the state of a part of the stack of the alert chain (AL-90). */
 export interface ChainSubject {
   /** The system of the subject: for example `domain` for a status page. */
@@ -599,6 +617,11 @@ export interface CopySettings {
    * paths and the programs of one host. Thus the checks are a setting of the copy, and a mirror does not take them.
    */
   readonly drift?: DriftConfig;
+  /**
+   * The memory watch of the host of this copy (AL-285). Without it, a Linux host has the floor `MEMORY_FLOOR` and the time
+   * `MEMORY_HOLD`, and another host has no watch. Each host has its own memory, thus a mirror does not take it.
+   */
+  readonly memory?: MemoryConfig;
   /**
    * The origin of the intake of this copy that a phone opens (AL-273): `https` and a host name, with no path. A proxy of the
    * private network takes it to the loopback listener of the intake. The check-in links of the reminders of this copy use it.
