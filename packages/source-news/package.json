@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@mark1russell7/alerts-source-news",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The news source of the alert system: GDELT DOC news articles that the ladder of the news reader reads into reports with a kind, a place and a probability.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@mark1russell7/alerts": "workspace:*",
+    "@mark1russell7/alerts-fetch": "workspace:*",
+    "@mark1russell7/alerts-news-reader": "workspace:*",
+    "@mark1russell7/optional": "^1.5.0",
+    "@mark1russell7/rigor-generators": "^0.2.4",
+    "@mark1russell7/text": "^0.0.28",
+    "polite-crawler": "^0.8.1"
+  },
+  "devDependencies": {
+    "@mark1russell7/cue": "^2.0.0",
+    "@types/node": "^26.6.5",
+    "@vitest/coverage-v8": "^5.0.3",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
+  }
+}
