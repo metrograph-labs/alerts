@@ -1,0 +1,21 @@
+# The check of the rig records (docs/rigs.json) against the map of the rigs of rigor, before a change lands. The
+# shared workflow is reusable-rigs.yml of the template (CI.md, "The rig records"). A pull request that does not change
+# the file passes with no check.
+name: Rigs
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rigs-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rigs:
+    uses: mark1russell7/template/.github/workflows/reusable-rigs.yml@8ac6b01883c13c8b96445c4464723378af521842 # main
+    permissions:
+      contents: read
+      pull-requests: read
