@@ -979,6 +979,11 @@ export interface InstanceOptions {
   /** The store of the file of the outage bundles. The entry gives the file of the slot. Without it, each deploy makes the bundles. */
   readonly outageBundles?: BundleStore;
   /**
+   * The order of the code of this copy: the commit time of its stage in seconds (AL-295). The outage deploy keeps live
+   * Functions of newer code. Without it, each deploy writes the Functions of this copy.
+   */
+  readonly outageOrder?: number;
+  /**
    * The store of the counts of the caps of the spend. The entry gives the file `quotas.sqlite`, thus a count holds
    * across a restart. The instance needs it when a channel with a sender has a spend entry.
    */
@@ -1942,6 +1947,7 @@ function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseSc
     clock: options.clock,
     ...(log === undefined ? {} : { log }),
     ...(options.outageBundles === undefined ? {} : { bundles: options.outageBundles }),
+    ...(options.outageOrder === undefined ? {} : { order: options.outageOrder }),
   });
   return outageDeployWorker({
     // The part of a deploy before its first wait has a name (AL-222). The requests of a deploy go through the fetch of Twilio.

@@ -184,11 +184,15 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const held = await holdHome(home, nodeHostPorts());
   if (held.recovered !== undefined) out.log(`The lock of a runtime that stopped went: ${held.recovered}`);
   // The record of the code of this start (AL-167). The probes of a deploy do not tell the slot that runs.
+  // Its commit time is the order of the outage deploy (AL-295).
+  let codeTime: number | undefined;
   if (!fold) {
     const checkout = checkoutOf(liveRoot(process.env, process.argv[1], join(fileURLToPath(new URL(".", import.meta.url)), "..")));
-    await recordRunningCode(await slotsOfCheckout(checkout), checkout, hostFolder(home), process.pid, new Date()).catch((error: unknown) => {
+    const record = await recordRunningCode(await slotsOfCheckout(checkout), checkout, hostFolder(home), process.pid, new Date()).catch((error: unknown) => {
       out.error(`The record of the running code was not written: ${errorMessage(error)}`);
+      return undefined;
     });
+    codeTime = record?.time;
   }
 
   // The start checks config.json with the keys of secrets.env and the settings of copy.json. Files with problems, or files
@@ -553,6 +557,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     webhook: fetch,
     // The stage of the slot writes the outage bundles to this file. A deploy reads it, thus it starts no esbuild (AL-112).
     outageBundles: fileBundleStore(OUTAGE_BUNDLE_FILE),
+    ...(codeTime === undefined ? {} : { outageOrder: codeTime }),
     spendStore: quotas,
     run: randomUUID(),
     copy,

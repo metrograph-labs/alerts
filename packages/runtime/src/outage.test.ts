@@ -211,6 +211,14 @@ describe("outageDeployWorker", () => {
     expect(lines).toHaveLength(1);
   });
 
+  it("keeps the live Functions of newer code, uses their address and logs it (AL-295)", async () => {
+    const { outage, lines, errors } = await start([{ ...SAME, newer: 1_764_000_000 }]);
+    expect(outage.state()).toEqual({ state: "current", at: T0, changed: false });
+    expect(outage.base()).toBe(`https://${DONE.domainName}`);
+    expect(lines).toEqual(["The live outage Functions are of newer code (order 1764000000). This copy keeps them."]);
+    expect(errors).toEqual([]);
+  });
+
   it("keeps the Sync service of the presses from the last good deploy that has it (AL-278)", async () => {
     // A fake SID of a Sync service.
     const sync = `IS${"d".repeat(32)}`;
