@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { peopleLookupOf, type UgcPeopleRow } from "./people.ts";
+import { peopleLookupOf, peopleYearsOf, type UgcPeopleRow } from "./people.ts";
 import { AlertTally, peopleMap } from "./watchwarn.ts";
 
 const rows: UgcPeopleRow[] = [
@@ -21,6 +21,20 @@ describe("the lookup of the people", () => {
 
   it("is a lookup that the tally takes", () => {
     expect(() => new AlertTally({ first: 2024, last: 2025 }, peopleLookupOf(rows).lookup)).not.toThrow();
+  });
+
+  it("joins the rows of each year into one lookup, with the values of the vintage in people", () => {
+    const older: UgcPeopleRow[] = [{ read: true, ugc: "NMC031", value: 68_000, year: 2024, sources: ["census.pep-county"] }];
+    const { lookup, unread } = peopleYearsOf(new Map([[2024, older], [2025, rows]]), 2025);
+    expect(lookup).toEqual({
+      year: 2025,
+      sources: ["census.pep-county", "nws.zone-county"],
+      people: { NMC031: 70_000, NMZ201: 12_500.5 },
+      years: { "2024": { NMC031: 68_000 }, "2025": { NMC031: 70_000, NMZ201: 12_500.5 } },
+    });
+    expect(unread).toEqual(["ASZ001"]);
+    expect(() => peopleYearsOf(new Map([[2024, older]]), 2025)).toThrow("The rows of the people have no year 2025.");
+    expect(() => peopleYearsOf(new Map([[2023, older], [2025, rows]]), 2025)).toThrow("The rows of the people of 2023 have the year 2024.");
   });
 
   it("refuses two years, two rows with one code and a table with no read", () => {

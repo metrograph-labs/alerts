@@ -11,6 +11,7 @@ import {
   NATIONAL_NUMBERS,
   nationalNumber,
   peopleMap,
+  peopleOfYear,
   numberingDoubts,
   readWatchwarn,
   WATCHWARN_PARAMS,
@@ -200,6 +201,17 @@ describe("the count of the alerts", () => {
       },
     });
     expect(counts.people).toEqual({ year: 2025, sources: ["census.pep-county", "nws.zone-county"] });
+  });
+
+  it("sums the people of each year with the estimates of that year, and names the years in the source", () => {
+    const lookup = { year: 2025, sources: ["census.pep-county"], people: { KSC173: 1000 }, years: { "2024": { KSC173: 900 }, "2025": { KSC173: 1000 } } };
+    const tally = new AlertTally({ first: 2024, last: 2025 }, lookup);
+    tally.add({ rows: [row(), row({ year: 2025, eventId: 7 })], faults: {} });
+    const counts = tally.counts();
+    expect(counts.areas["TO.W"]?.people?.counties).toEqual({ "2024": { areas: 1, people: 900 }, "2025": { areas: 1, people: 1000 } });
+    expect(counts.people).toEqual({ year: 2025, sources: ["census.pep-county"], years: [2024, 2025] });
+    expect(peopleOfYear(lookup)(2023).get("KSC173")).toBe(1000);
+    expect(() => peopleOfYear({ ...lookup, years: { "2024": { KSC173: -5 } } })).toThrow(/-5 people for KSC173/);
   });
 
   it("refuses a lookup of the people with no source or a bad value", () => {
