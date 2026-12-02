@@ -1330,6 +1330,9 @@ function entitySubject(key: string): Subject[] {
 
 // The start of the name of each line of the observe mode.
 const OBSERVE_LINE = "observe/";
+// The held incidents that the headline of a cut line names, and the length of each shown id (AL-275). The parameters have all the ids.
+const CUT_IDS_SHOWN = 5;
+const CUT_ID_LENGTH = 8;
 
 function observeName(entry: ObserveCondition): string {
   return `${OBSERVE_LINE}${encodeURIComponent(entry.source)}/${entry.state}`;
@@ -1357,6 +1360,26 @@ function observeCondition(entry: ObserveCondition, title: string, context: boole
   }
   // Each new incident is a new fact, so it gives an update.
   const count = entry.incidents.length;
+  if (entry.state === "cut") {
+    // The held incidents reach the digest of the owner of the source at most (AL-275). A new held incident gives an update,
+    // and the digest tells an updated system line again. Thus no cut is silent.
+    const shown = entry.incidents.slice(0, CUT_IDS_SHOWN).map((id) => id.slice(0, CUT_ID_LENGTH));
+    const more = count - shown.length;
+    return {
+      facts: { source: entry.source, state: entry.state, incidents: entry.incidents },
+      kind: { code: `${HEALTH_KIND}.observe-cut`, label: "Alerts held by the observe mode" },
+      severity: "minor",
+      urgency: "future",
+      response: ["assess"],
+      ...(Number.isFinite(entry.since) ? { onset: entry.since } : {}),
+      areas: [],
+      about,
+      headline: `${title}: the observe mode held ${String(count)} ${count === 1 ? "alert" : "alerts"}: ${shown.join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}.`,
+      description: entry.reason === "" ? "The source is in the observe mode. Its alerts go to no person below life-safety." : `The source is over its volume bound: ${entry.reason}.`,
+      instruction: "Examine each held alert. The source goes live after one day with no cap passed, or when its count falls under its bound.",
+      parameters: { state: [entry.state], incident: entry.incidents },
+    };
+  }
   return {
     facts: { source: entry.source, state: entry.state, incidents: entry.incidents },
     kind: { code: `${HEALTH_KIND}.observe-life-safety`, label: "Life-safety alert from a source in observe mode" },

@@ -1443,6 +1443,10 @@ A new source starts in the observe mode (AL-73). It sends nothing below `life-sa
 - A held incident starts no escalation and no digest entry. The cut comes before the routes and the digest of the delivery step.
 - An incident that reaches a person at `life-safety` goes out. The operator gets a note: the kind `system.health.observe-life-safety`.
 - The note stays open while the incident reaches a person at `life-safety`, also after its send.
+- A held incident that reaches a person at `digest` or higher is missed (`missed` of `observeCut`). Its source gets the line `observe/<source>/cut` (AL-275).
+- The kind of the line is `system.health.observe-cut`, minor and future. Thus the owner gets it in the digest, and no push.
+- The headline gives the count of the missed incidents and the first 8 characters of each id, 5 ids at most. Thus no cut is silent.
+- The line updates when a new incident is missed, and it ends when the source holds no missed incident.
 - The verdict (`observeVerdict`) replays the incidents of the source from the last 24 hours. Each person gets the level of each incident.
 - Each cap is the send limit of the person times `limitShare`, with 1 at least. The digest cap is 20 entries in one day.
 - The verdict passes when the source has 24 hours in the observe mode and no person passes a cap. Then the source goes live.
@@ -1450,6 +1454,16 @@ A new source starts in the observe mode (AL-73). It sends nothing below `life-sa
 - The reason names each person by number, with no id: "person 1: 7 notices in 1 hour, limit 6".
 - The log holds the reports and the start of the mode. Thus a restart does not start the 24 hours again.
 - `GET /status` gives the mode of each source. A source that observes also has its hours, its rate in each hour, its highest share and its reason.
+
+A source can skip the observe mode only with a reason and a volume bound (AL-275). The field `observeSkip` of its descriptor gives them.
+
+- `observeSkipOf` refuses a skip with an empty reason, a bound count that is not a positive integer, or a window that is not positive.
+- A source with a skip goes live at its first pass. The reason of its event `mode` is `skip: <reason>`.
+- A source with a skip that observes from an earlier build goes live at its next pass.
+- The bound is a live gate. `overBound` counts the distinct reports of the source in the window that ends at the pass.
+- A source over its bound counts as a source that observes in the cut. Thus the cut holds its incidents, and the owner gets the cut line.
+- The text of the line gives the counts: "The source is over its volume bound: 3 reports in 1 hour, bound 2."
+- When the count falls to the bound, the cut sends the held incidents, and the cut line ends.
 
 ## The throttle
 
@@ -1532,6 +1546,8 @@ The rules of the entries:
 
 - Each incident is one entry, by its anchor. An incident of the night has the highest level of its quiet pushes.
 - An incident of the level `digest` goes in one digest of each step. A louder delivery to the person keeps it out, because the person already has its message.
+- A system line with a report after its last digest delivery goes in again (AL-275). The new report must come at or before the digest time.
+- Thus the next digest tells the new state of an updated line, for example a cut line with a new held incident.
 - A digest of the same digest time that told an incident of the night keeps it out.
 - A held incident has the highest level of its holds. A digest of the same digest time that told it keeps it out.
 - The entries go from the highest level to the lowest, then from the earliest receipt.
@@ -2092,6 +2108,7 @@ These are the limits of the intake:
 - A restart sets the count of the day to zero. The send limit of each person still holds the sends of each hour.
 - The source `tell` fetches each 15 seconds. Thus a message comes up to 15 seconds after its call, plus the time of the pass.
 - The intake is on the loopback address of one copy. Thus a message that needs the operator has no second copy. When that copy or its channel is down, the message does not come.
+- The source `tell` skips the observe mode, with a bound of 30 messages in 1 hour (AL-275). Its messages come from the sessions of the operator.
 - AL-95 moves the procedure onto the procedures host of the service. AL-96 gives each session of the operator one command for its messages.
 
 ### A report of a local producer (AL-242)
@@ -2106,6 +2123,8 @@ A local producer gives one report of the core to the procedure `alerts.report`. 
 - The field `source` of the report is `report`. The field `id` is `reportId({ source: "report", key, sent })` of the core.
 - A report with subjects in `about` and no area goes to each person who watches the system of a subject. The routes need no other rule.
 - A private report names its persons in `addresses`. The intake refuses a person that the configuration does not have. The text of a refusal names no person.
+- The source `report` skips the observe mode (AL-275). Its reports come from the local producers of the owner, with a token, not from an outside feed.
+- Its bound is 30 reports in 1 hour: 5 times the send limit of notices. Over the bound, the cut holds its incidents and the owner gets the cut line.
 - The answer is `{ "id": <report id>, "observation": <observation id> }`. The body of the observation is the canonical JSON of the report.
 - Thus the same report gives the same observation, and the merge keeps one report for each id. A second call with the same report changes nothing.
 - A report with a problem gets the status 400 (`BAD_REQUEST`). A bad token gets the status 401.

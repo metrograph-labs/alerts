@@ -54,6 +54,9 @@ export const TELL_FORMAT = "alerts-tell/1";
 /** The time limit of one call of the intake, in milliseconds. */
 export const TELL_CALL_LIMIT = 5_000;
 
+/** Why the source `tell` needs no observe mode (AL-275). */
+export const TELL_SKIP_REASON = "the messages come from the sessions of the operator, with a token, not from an outside feed";
+
 /**
  * The source of the messages of the operator. A fetch reads the buffer of the intake, thus a short interval costs no
  * request. The source covers no area: its reports go to the persons of their addresses.
@@ -70,6 +73,8 @@ export const TELL_DESCRIPTOR: SourceDescriptor = {
   interval: 15_000,
   slowAfter: 5_000,
   auth: "key",
+  // The bound is 5 times the send limit of notices: 30 messages in 1 hour (AL-275).
+  observeSkip: { reason: TELL_SKIP_REASON, bound: { reports: 30, per: 3_600_000 } },
 };
 
 /** The code of a refused message. */

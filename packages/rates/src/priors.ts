@@ -113,7 +113,8 @@ export function areaTypeOf(kind: UnderKind, rate: UnderRate): AreaType {
 
 /**
  * This function gives the harm to one person in one area under one alert. The value is the harm in the areas with a
- * read of their people, over the sum of their people. It gives undefined when the area has no read of the people.
+ * read of their people, over the sum of their people. The field `people` is the sum of the people over the sum of the
+ * areas with a read. It gives undefined when the area has no read of the people.
  */
 function personOf(area: AreaRate, source: PeopleSource | undefined, years: readonly string[], seed: string): PersonPrior | undefined {
   if (area.people === undefined || source === undefined) return undefined;
@@ -122,7 +123,9 @@ function personOf(area: AreaRate, source: PeopleSource | undefined, years: reado
   const deaths = perUnitOf(counts, "deaths", `${seed}/deaths`);
   const injuries = perUnitOf(counts, "injuries", `${seed}/injuries`);
   if (deaths === undefined || injuries === undefined) return undefined;
-  return { deaths, injuries, year: source.year, sources: [...source.sources] };
+  const areas = years.reduce((sum, year) => sum + (people[year]?.areas ?? 0), 0);
+  const total = counts.reduce((sum, year) => sum + year.units, 0);
+  return { deaths, injuries, year: source.year, sources: [...source.sources], people: total / areas };
 }
 
 /**
