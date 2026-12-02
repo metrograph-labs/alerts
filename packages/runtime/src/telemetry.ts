@@ -51,8 +51,8 @@ export interface TelemetryOptions {
 export const OTEL_ENV_FILE = "otel.env";
 
 /**
- * This function gives the span processors, the meter provider and the logger provider that export the spans, the metrics and
- * the log records of the runtime, for `startTelemetry`. With no value in `OTEL_EXPORTER_OTLP_ENDPOINT`, it gives none and it
+ * This function gives the span processors, the meter provider and the logger provider of `startTelemetry`. They export the
+ * spans, the metrics and the log records of the runtime. With no value in `OTEL_EXPORTER_OTLP_ENDPOINT`, it gives none and it
  * does not load the entry `/node/export`, which loads the exporters. `OTEL_TRACES_EXPORTER=none` gives no span processor,
  * `OTEL_METRICS_EXPORTER=none` gives no meter provider, and `OTEL_LOGS_EXPORTER=none` gives no logger provider.
  */
