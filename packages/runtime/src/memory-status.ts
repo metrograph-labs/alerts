@@ -28,8 +28,8 @@ export const memoryStatusPath = (home: string): string => join(hostFolder(home),
 /** The time between two writes of the file. */
 export const MEMORY_STATUS_EVERY: Duration = 60_000;
 
-/** The largest size of the text of the file in bytes. */
-export const MEMORY_STATUS_LIMIT = 2_048;
+/** The largest size of the text of the file in bytes. The troughs of the heap (AL-274) add approximately 450 bytes at most. */
+export const MEMORY_STATUS_LIMIT = 3_072;
 
 /** The count of the phases with blocks that the file names. The other phases go into one count. */
 export const MEMORY_STATUS_PHASES = 8;
@@ -94,6 +94,12 @@ export interface MemoryStatus {
     readonly totals: Readonly<Record<GcKind, GcTotal>>;
     /** The longest pauses, the longest first. */
     readonly longest: readonly { readonly kind: GcKind; readonly ms: Duration; readonly at: string }[];
+    /**
+     * The troughs of the used heap (AL-274), the oldest first. The first value of a pair is the start of a span, in minutes
+     * since the start of the child. The second value is the least used heap after a major pause in that span, in KiB. A
+     * tally with no troughs has no value.
+     */
+    readonly troughs?: readonly (readonly [number, number])[];
   };
 }
 
@@ -105,7 +111,7 @@ export interface MemoryStatusInput {
   readonly host?: HostMemory;
   readonly child: ChildMemory;
   readonly blocks: Pick<BlockTally, "counts" | "longest">;
-  readonly gc?: Pick<GcTally, "totals" | "longest">;
+  readonly gc?: Pick<GcTally, "totals" | "longest"> & Partial<Pick<GcTally, "troughs">>;
 }
 
 /** This function gives the text of the file. The text is one line of JSON and a line end. */
@@ -125,17 +131,19 @@ export function memoryStatusText(input: MemoryStatusInput): string {
       others: counts.slice(MEMORY_STATUS_PHASES).reduce((total, each) => total + each.count, 0),
       longest: input.blocks.longest().map((block) => ({ phase: block.phase, ms: block.ms, at: iso(block.at), ...(block.gcMs === undefined ? {} : { gcMs: Math.round(block.gcMs) }) })),
     },
-    ...(input.gc === undefined ? {} : { gc: gcText(input.gc) }),
+    ...(input.gc === undefined ? {} : { gc: gcText(input.gc, input.startedAt) }),
   };
   return `${JSON.stringify(status)}\n`;
 }
 
 /** This function gives the garbage collection of the file. Each time in milliseconds is a whole number. */
-function gcText(gc: Pick<GcTally, "totals" | "longest">): NonNullable<MemoryStatus["gc"]> {
+function gcText(gc: Pick<GcTally, "totals" | "longest"> & Partial<Pick<GcTally, "troughs">>, startedAt: Instant): NonNullable<MemoryStatus["gc"]> {
   const totals = gc.totals();
+  const troughs = gc.troughs?.() ?? [];
   return {
     totals: Object.fromEntries(GC_KINDS.map((kind) => [kind, { count: totals[kind].count, ms: Math.round(totals[kind].ms) }])) as Record<GcKind, GcTotal>,
     longest: gc.longest().map((pause) => ({ kind: pause.kind, ms: Math.round(pause.ms), at: iso(pause.at) })),
+    ...(troughs.length === 0 ? {} : { troughs: troughs.map((each) => [Math.round((each.at - startedAt) / 60_000), Math.round(each.heapUsed / 1024)] as const) }),
   };
 }
 
@@ -150,7 +158,7 @@ export interface MemoryStatusPorts {
   readonly readyAt: () => Instant | undefined;
   readonly blocks: Pick<BlockTally, "counts" | "longest">;
   /** The tally of the garbage collection. A reader with no tally writes no `gc` field. */
-  readonly gc?: Pick<GcTally, "totals" | "longest">;
+  readonly gc?: Pick<GcTally, "totals" | "longest"> & Partial<Pick<GcTally, "troughs">>;
   /** This function names the reads and the text for the watch of long blocks. The step has the phase `status: memory file`. */
   readonly within?: PhaseScope;
 }
