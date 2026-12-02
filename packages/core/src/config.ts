@@ -21,7 +21,7 @@ import { CHANNEL_SUBJECT, DRILL_SUBJECT, NO_SYSTEM_LINES, OPERATOR_SYSTEMS, REPO
 import type { TryChain } from "./chain.ts";
 import type { SoftwareStack } from "./software.ts";
 import type { Expectation } from "./lateness.ts";
-import { rankDelayProblems, rankFloorProblems, type RankDelays } from "./escalation.ts";
+import { escalationProblems, rankDelayProblems, rankFloorProblems, type RankDelays } from "./escalation.ts";
 import { sendLimitProblems, type SendLimitConfig } from "./send-limit.ts";
 import { throttleProblems, type ThrottleConfig } from "./throttle.ts";
 import type { LinkPolicy } from "./link.ts";
@@ -92,7 +92,8 @@ export interface PersonConfig {
   readonly label?: string;
   /**
    * The escalation policies of the person. When it is absent, the policies of the configuration apply. A person with
-   * policies of their own gets no policy of the configuration, also no policy with a subject.
+   * policies of their own gets no policy of the configuration, also no policy with a subject. Of a policy of the
+   * configuration, the person gets only the steps on the channels of their contacts (`reachablePolicies`).
    */
   readonly policies?: readonly EscalationPolicy[];
 }
@@ -881,7 +882,7 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
   const recipients = config.people.map((entry, index): Recipient => {
     const recipient: Recipient = {
       watch: watches[index] ?? entry.watch,
-      policies: entry.policies ?? config.policies,
+      policies: entry.policies ?? reachablePolicies(config.policies, addresses.get(entry.watch.person), channels),
       addresses: Object.fromEntries(addresses.get(entry.watch.person) ?? []),
     };
     for (const problem of recipientProblems(recipient, channels)) problems.push(`The person ${entry.watch.person}: ${problem}`);
@@ -1221,4 +1222,32 @@ export function configHash(config: AlertConfig): string {
 // A watched place has no label. It has the position only when `withPosition` is true.
 function watchedPlace(place: PlaceConfig, withPosition: boolean): WatchedPlace {
   return { id: place.id, codes: place.codes, bufferKm: place.bufferKm, ...(withPosition && place.at !== undefined ? { at: place.at } : {}) };
+}
+
+/**
+ * This function gives the policies of the configuration for a person with no policies of their own (AL-17). Each policy
+ * keeps only the steps on the channels where the person has a contact. The first step that stays moves to the time 0,
+ * and the other steps keep their distance from it. Thus a person with one contact gets each alert on that contact at
+ * once. A policy with no step that stays is not in the result. Thus `recipientProblems` finds a person with no channel
+ * for a life-safety alert.
+ *
+ * A step on an unknown channel stays, and a policy with a problem of `escalationProblems` stays as it is. Thus
+ * `recipientProblems` still finds these problems.
+ *
+ * @returns The same array when each step stays.
+ */
+export function reachablePolicies(
+  policies: readonly EscalationPolicy[],
+  addresses: ReadonlyMap<string, Address> | undefined,
+  channels: readonly ChannelDescriptor[],
+): readonly EscalationPolicy[] {
+  const known = new Set<string>(channels.map((channel) => channel.id));
+  const reaches = (channel: string): boolean => !known.has(channel) || addresses?.has(channel) === true;
+  if (policies.every((policy) => policy.steps.every((step) => reaches(step.channel)))) return policies;
+  return policies.flatMap((policy): EscalationPolicy[] => {
+    if (escalationProblems(policy).length > 0 || policy.steps.every((step) => reaches(step.channel))) return [policy];
+    const kept = policy.steps.filter((step) => reaches(step.channel));
+    const first = kept[0];
+    return first === undefined ? [] : [{ ...policy, steps: kept.map((step) => ({ ...step, at: step.at - first.at })) }];
+  });
 }
