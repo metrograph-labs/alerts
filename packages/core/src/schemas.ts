@@ -35,6 +35,7 @@ import {
   type CanaryResult,
   type Category,
   type CauseRead,
+  type CauseRate,
   type CauseShare,
   type CellResource,
   type Certainty,
@@ -94,6 +95,7 @@ import {
   type Reading,
   type ProviderBalance,
   type QuietWindow,
+  type RateRead,
   type QuotaStage,
   type Receipt,
   type RegionCode,
@@ -593,6 +595,19 @@ const cellUses = z
   .readonly()
   .refine((uses) => !uses.includes("internet") || uses.includes("dns"), "A use of the internet needs the DNS resolver of the cell: add dns to uses.");
 
+// The skip of the observe mode (AL-275): a reason that is not blank, and a bound of a whole count in a finite window.
+const observeSkip = z
+  .strictObject({
+    reason: z.string().refine((reason) => reason.trim() !== "", "The skip of the observe mode has no reason."),
+    bound: z
+      .strictObject({
+        reports: z.number().int("The bound is a whole count.").min(1, "The bound is 1 report or more."),
+        per: positiveDuration.refine(Number.isFinite, "The window of the bound is finite."),
+      })
+      .readonly(),
+  })
+  .readonly();
+
 /** This schema checks the facts of a source. Its `dependsOn` holds no resource of the cell. */
 export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescriptor> = schemaOf<SourceDescriptor>()(
   z
@@ -613,6 +628,7 @@ export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescripto
       canary: z.string().exactOptional(),
       measures: sourceMeasures.exactOptional(),
       matchesOnMachine: z.literal(true).exactOptional(),
+      observeSkip: observeSkip.exactOptional(),
     })
     .readonly(),
 );
@@ -1180,7 +1196,7 @@ export const alertAreaSchema: z.ZodType<AlertArea, AlertArea> = schemaOf<AlertAr
 
 /** This schema checks the harm to one person in one area under one active alert. */
 export const personPriorSchema: z.ZodType<PersonPrior, PersonPrior> = schemaOf<PersonPrior>()(
-  z.strictObject({ deaths: estimateSchema, injuries: estimateSchema, year: z.int().min(1900).max(9999), sources: z.array(z.string().min(1)).min(1).readonly() }).readonly(),
+  z.strictObject({ deaths: estimateSchema, injuries: estimateSchema, year: z.int().min(1900).max(9999), sources: z.array(z.string().min(1)).min(1).readonly(), people: z.number().positive().exactOptional() }).readonly(),
 );
 
 /** This schema checks the harm in one area under one active alert. */
@@ -1208,6 +1224,25 @@ export const causeReadSchema: z.ZodType<CauseRead, CauseRead> = schemaOf<CauseRe
 export const causeShareSchema: z.ZodType<CauseShare, CauseShare> = schemaOf<CauseShare>()(
   z.strictObject({ share: probabilitySchema, reads: z.array(causeReadSchema).min(1).readonly() }).readonly(),
 );
+
+/** This schema checks one cited count of the national deaths of one cause. The deaths of each year are in the range of the years. */
+export const rateReadSchema: z.ZodType<RateRead, RateRead> = schemaOf<RateRead>()(
+  z
+    .strictObject({
+      deaths: z.number().int().min(0),
+      years: z.number().int().min(1),
+      fewest: z.number().int().min(0),
+      most: z.number().int().min(0),
+      perMillion: z.number().min(0),
+      source: z.string().min(1),
+      url: z.string().regex(/^https:\/\/[^\s]+$/, "The URL of a source is an https URL."),
+    })
+    .refine((read) => read.fewest <= read.most && read.fewest * read.years <= read.deaths && read.deaths <= read.most * read.years, "The deaths are in the range of the fewest and the most deaths of one year.")
+    .readonly(),
+);
+
+/** This schema checks the national deaths of one person in one year from one cause. */
+export const causeRateSchema: z.ZodType<CauseRate, CauseRate> = schemaOf<CauseRate>()(z.strictObject({ rate: estimateSchema, read: rateReadSchema }).readonly());
 
 /** This schema checks the priors of one kind. */
 export const kindPriorSchema: z.ZodType<KindPrior, KindPrior> = schemaOf<KindPrior>()(
@@ -1237,6 +1272,7 @@ export const scorePriorsSchema: z.ZodType<ScorePriors, ScorePriors> = schemaOf<S
           unknown: probabilitySchema.exactOptional(),
         })
         .readonly(),
+      causeRates: z.record(causeIdSchema, causeRateSchema).readonly().exactOptional(),
     })
     .readonly(),
 );
