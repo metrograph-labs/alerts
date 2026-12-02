@@ -42,7 +42,33 @@ const fetchWith = (replies: readonly Reply[], start = LIVE_AT) => {
 };
 const bodiesOf = (outcome: FetchOutcome) => (outcome.ok ? outcome.observations.map((observation) => JSON.parse(observation.body) as { type: string }) : []);
 
+/** This function tells if an Accept header takes a media type: the range of the type, of its main type or of all types, with a q above 0. */
+const accepts = (accept: string, type: string): boolean =>
+  accept.split(",").some((part) => {
+    const [range = "", ...params] = part.split(";").map((piece) => piece.trim());
+    const q = params.find((param) => param.startsWith("q="));
+    if (q !== undefined && Number(q.slice(2)) <= 0) return false;
+    return range === "*/*" || range === type || range === `${type.split("/")[0] ?? ""}/*`;
+  });
+
 describe("createGtfsFetch", () => {
+  it("takes a feed that the server gives in a type of its own, as a server that refuses each other Accept by a 406 (AL-284)", async () => {
+    const ownType = "application/protocol-buffer";
+    const sent: Exchange[] = [];
+    const transport: Transport = async (exchange) => {
+      sent.push(exchange);
+      if (!accepts(exchange.headers["accept"] ?? "*/*", ownType)) return { status: 406, statusText: "Not Acceptable", headers: { "content-type": "text/html" }, body: "<html></html>" };
+      return { ...protobuf(LIVE), headers: { "content-type": ownType } };
+    };
+    let time = LIVE_AT;
+    const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
+    const fetch = createGtfsFetch({ feed: FEED, pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", minIntervalMs: 0, timeoutMs: 1000 });
+    const outcome = await fetch({ watch: WATCH });
+    expect(accepts("application/x-protobuf, application/octet-stream;q=0.9", ownType)).toBe(false);
+    expect(outcome).toMatchObject({ ok: true, complete: true });
+    expect(accepts(sent[0]?.headers["accept"] ?? "", "application/x-protobuf")).toBe(true);
+  });
+
   it("asks for the bytes of the feed URL with no place, and gives the census and each alert of a real feed", async () => {
     const { fetch, sent } = fetchWith([protobuf(LIVE)]);
     const outcome = await fetch({ watch: WATCH });
