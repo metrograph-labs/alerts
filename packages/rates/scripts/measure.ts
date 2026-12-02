@@ -52,6 +52,7 @@ import {
   cowSettings,
   cowWindows,
   detailsFiles,
+  eachYear,
   GATE_FORMATS,
   HarmJoin,
   measureYears,
@@ -59,7 +60,7 @@ import {
   NCEI_YEARS,
   numberingDoubts,
   parseYears,
-  peopleLookupOf,
+  peopleYearsOf,
   placeAll,
   priorsOf,
   RATES_FORMAT,
@@ -94,6 +95,9 @@ const COW_TIMEOUT_MS = 300_000;
 const NCEI_TIMEOUT_MS = 600_000;
 /** The time limit of one request of the alerts. A request that ends at the limit goes again as two halves. */
 const WATCHWARN_TIMEOUT_MS = 300_000;
+/** The first July 1 estimate of the files of a vintage. An earlier alert year takes the estimates of the vintage. */
+const FIRST_ESTIMATE_YEAR = 2020;
+
 /** The time limit of the download of one file of the people. */
 const PEOPLE_TIMEOUT_MS = 120_000;
 /** The count of tries of one request before the script cuts its window or stops. */
@@ -276,6 +280,7 @@ async function fileText(source: string, url: string, what: string): Promise<stri
 /**
  * The measure of the people of each county and zone, by UGC code. The vintage is the year before the start, or the
  * year before that when the Census Bureau has no file yet. A zone gets the people of its counties, split equally.
+ * The files of a vintage have a column for each July 1 from 2020. Each alert year in that range gets its own column.
  */
 async function measurePeople(): Promise<PeopleLookup> {
   const first = peopleVintage === undefined ? new Date(started).getUTCFullYear() - 1 : Number(peopleVintage);
@@ -295,13 +300,17 @@ async function measurePeople(): Promise<PeopleLookup> {
   const towns = await need("census", townEstimatesUrl(vintage, "09"), `the town totals of Connecticut of ${String(vintage)}`);
   const crosswalk = await need("census", CT_CROSSWALK_URL, "the county crosswalk of Connecticut");
   const zones = await need("nws", zoneCountyUrl(), "the zone-county file");
-  const rows = [
-    ...parseCountyEstimates(counties, vintage),
-    ...parsePuertoRicoEstimates(puertoRico, vintage),
-    ...oldCountyPeople(parseCountyChange(crosswalk), parseTownEstimates(towns, vintage)),
+  const zoneCounty = parseZoneCounty(zones);
+  const changes = parseCountyChange(crosswalk);
+  const rowsOf = (year: number) => [
+    ...parseCountyEstimates(counties, year),
+    ...parsePuertoRicoEstimates(puertoRico, year),
+    ...oldCountyPeople(changes, parseTownEstimates(towns, year)),
   ];
-  const { lookup, unread } = peopleLookupOf(ugcPeople(parseZoneCounty(zones), rows).values());
-  log(`people: ${String(Object.keys(lookup.people).length)} codes with a read, ${String(unread.length)} with no read, year ${String(lookup.year)}`);
+  const years = eachYear(alertYears).filter((year) => year >= FIRST_ESTIMATE_YEAR && year < vintage);
+  const byYear = new Map([...years, vintage].map((year) => [year, ugcPeople(zoneCounty, rowsOf(year)).values()] as const));
+  const { lookup, unread } = peopleYearsOf(byYear, vintage);
+  log(`people: ${String(Object.keys(lookup.people).length)} codes with a read, ${String(unread.length)} with no read, year ${String(lookup.year)}, own estimates for ${Object.keys(lookup.years ?? {}).join(", ")}`);
   return lookup;
 }
 

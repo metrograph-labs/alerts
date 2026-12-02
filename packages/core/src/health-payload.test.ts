@@ -2,9 +2,9 @@ import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { LAST_LINE_LIMIT, type ChannelId, type ChannelQuota, type CopyWatch, type Coverage, type LastEndReport, type PlaceId, type ProviderBalance, type ReportId, type SourceHealth, type SourceId } from "./contracts.ts";
 import { DEFAULT_CHANNEL_DOWN, type ChannelSnapshot } from "./channel-down.ts";
-import { FAILURE_MESSAGE_LIMIT, failureMessage, HEALTH_FORMAT, healthPayload, sourceHealthView, type HealthPayloadInput } from "./health-payload.ts";
+import { FAILURE_MESSAGE_LIMIT, failureMessage, HEALTH_FORMAT, healthPayload, LONG_DOWN_AFTER, longDown, sourceHealthView, type HealthPayloadInput, type SourceHealthView } from "./health-payload.ts";
 import type { Lateness } from "./lateness.ts";
-import { copyReadSchema, healthPayloadSchema, sourceHealthViewSchema } from "./schemas.ts";
+import { copyReadSchema, healthPayloadSchema, longDownSchema, sourceHealthViewSchema } from "./schemas.ts";
 import { balanceStages, copyStages, quotaStages } from "./system-reports.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4]);
@@ -214,7 +214,7 @@ describe("healthPayload", () => {
   it("gives a payload before the first pass, with empty lists", () => {
     // A runtime with no delivery gives no channel.
     const empty = healthPayload({ at: null, now: START, sources: [], lateness: [], coverage: [], copies: [], quotas: [], balances: [], reads: [] });
-    expect(empty).toEqual({ format: HEALTH_FORMAT, at: null, now: START, sources: [], lateness: [], coverage: [], copies: [], quotas: [], balances: [], reads: [], channels: [] });
+    expect(empty).toEqual({ format: HEALTH_FORMAT, at: null, now: START, sources: [], longDown: [], lateness: [], coverage: [], copies: [], quotas: [], balances: [], reads: [], channels: [] });
     expect(healthPayloadSchema.safeParse(empty).success).toBe(true);
   });
 
@@ -227,5 +227,52 @@ describe("healthPayload", () => {
     const [call] = payload.channels;
     expect(healthPayloadSchema.safeParse({ ...payload, channels: [{ ...call, run: { ...call?.run, message: KEY } }] }).success).toBe(false);
     expect(healthPayloadSchema.safeParse({ ...payload, channels: [{ ...call, down: undefined }] }).success).toBe(false);
+  });
+});
+
+describe("longDown (AL-287)", () => {
+  const DAY = 86_400_000;
+  const at = START + 30 * DAY;
+  // A source that the server refuses with 406 since 13 days, as the feed of AL-284: its last good fetch is 13 days old.
+  const refused: SourceHealthView = { source: "refused" as SourceId, state: "failing", since: at - 13 * DAY + 600_000, lastSuccess: at - 13 * DAY, lastFailure: { at: at - 60_000, kind: "server" }, reason: "The last 2 fetches failed: server." };
+  // A source that failed for 2 days only: a short fault ends by itself.
+  const short: SourceHealthView = { source: "short" as SourceId, state: "failing", since: at - 2 * DAY, lastSuccess: at - 2 * DAY, lastFailure: { at: at - 60_000, kind: "timeout" }, reason: "The last 2 fetches failed: timeout." };
+  // A source that went silent 3 days ago after a run of failures: its age counts from its last good fetch, 20 days ago.
+  const silent: SourceHealthView = { source: "silent" as SourceId, state: "silent", since: at - 3 * DAY, lastSuccess: at - 20 * DAY, reason: "No report for 3 days." };
+  // A source with no good fetch at all, down since 9 days.
+  const never: SourceHealthView = { source: "never" as SourceId, state: "changed", since: at - 9 * DAY, lastFailure: { at: at - DAY, kind: "refused" }, reason: "The format changed." };
+  // A healthy source and a slow source with an old good fetch are not down.
+  const up: SourceHealthView = { source: "up" as SourceId, state: "healthy", since: at - 40 * DAY, lastSuccess: at - 60_000, reason: "The last fetch passed." };
+  const slow: SourceHealthView = { source: "slow" as SourceId, state: "slow", since: at - 10 * DAY, lastSuccess: at - 10 * DAY, reason: "The fetches are slow." };
+
+  it("gives each down source with no good fetch for 7 days or more, from the oldest last good fetch", () => {
+    expect(LONG_DOWN_AFTER).toBe(7 * DAY);
+    expect(longDown([up, short, refused, slow, never, silent], at)).toEqual([
+      { source: "silent", state: "silent", since: at - 20 * DAY, age: 20 * DAY },
+      { source: "refused", state: "failing", since: at - 13 * DAY, age: 13 * DAY, failure: "server" },
+      { source: "never", state: "changed", since: at - 9 * DAY, age: 9 * DAY, failure: "refused" },
+    ]);
+  });
+
+  it("keeps a source at exactly the limit, drops one just below it, and takes a limit of its caller", () => {
+    expect(longDown([refused], at - 13 * DAY + LONG_DOWN_AFTER).map((one) => one.source)).toEqual(["refused"]);
+    expect(longDown([refused], at - 13 * DAY + LONG_DOWN_AFTER - 1)).toEqual([]);
+    expect(longDown([short, refused], at, DAY).map((one) => one.source)).toEqual(["refused", "short"]);
+  });
+
+  it("orders two sources with the same last good fetch by their ids", () => {
+    const twin = { ...refused, source: "a-twin" as SourceId };
+    expect(longDown([refused, twin], at).map((one) => one.source)).toEqual(["a-twin", "refused"]);
+  });
+
+  it("goes into the health payload at the time of the read, and passes its schema", () => {
+    const old: SourceHealth = { ...failing, since: NOW - 10 * DAY, lastSuccess: NOW - 12 * DAY };
+    const payload = healthPayload({ ...input, sources: [healthy, old] });
+    expect(payload.longDown).toEqual([{ source: FEED, state: "failing", since: NOW - 12 * DAY, age: 12 * DAY, failure: "server" }]);
+    expect(healthPayload({ ...input, sources: [healthy, old], longDownAfter: 13 * DAY }).longDown).toEqual([]);
+    expect(healthPayload(input).longDown).toEqual([]);
+    expect(healthPayloadSchema.safeParse(JSON.parse(JSON.stringify(payload))).success).toBe(true);
+    expect(longDownSchema.safeParse({ ...payload.longDown[0], failure: "other" }).success).toBe(false);
+    expect(longDownSchema.safeParse({ ...payload.longDown[0], extra: 1 }).success).toBe(false);
   });
 });
