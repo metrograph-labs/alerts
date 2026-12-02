@@ -14,6 +14,9 @@ import {
   loopNotifier,
   loopReceiver,
   loopStep,
+  isPlannedStop,
+  PLANNED_STOP_LIMIT,
+  plannedStopText,
   READY_EVENT,
   RESTARTS_EVENT,
   SUPERVISOR_WEBHOOK_KEY,
@@ -163,6 +166,53 @@ describe("loopReceiver", () => {
     const bad = loopReceiver(keys({ [SUPERVISOR_WEBHOOK_KEY]: URL_OF, [WEBHOOK_SECRET_KEY]: "whsec_not-a-secret-value" }));
     expect(bad.tag).toBe("err");
     expect(bad.tag === "err" && bad.error.join(" ")).not.toContain("not-a-secret-value");
+  });
+});
+
+describe("the mark of a planned stop (AL-294)", () => {
+  it("is a planned stop only for a good mark at most the limit before now", () => {
+    const text = plannedStopText("files", AT);
+    expect(JSON.parse(text)).toEqual({ format: 1, cause: "files", at: new Date(AT).toISOString() });
+    expect(isPlannedStop(text, AT)).toBe(true);
+    expect(isPlannedStop(text, AT + PLANNED_STOP_LIMIT)).toBe(true);
+    expect(isPlannedStop(text, AT + PLANNED_STOP_LIMIT + 1)).toBe(false);
+    expect(isPlannedStop(text, AT - 1)).toBe(false);
+    expect(isPlannedStop(undefined, AT)).toBe(false);
+    expect(isPlannedStop("{", AT)).toBe(false);
+    expect(isPlannedStop("null", AT)).toBe(false);
+    expect(isPlannedStop(JSON.stringify({ format: 2, at: new Date(AT).toISOString() }), AT)).toBe(false);
+    expect(isPlannedStop(JSON.stringify({ format: 1, at: "x" }), AT)).toBe(false);
+    // The limit covers the stop grace of the runtime, thus a slow shutdown is still a planned stop.
+    expect(PLANNED_STOP_LIMIT).toBeGreaterThan(60_000);
+  });
+
+  it("counts no planned stop toward a loop, as the three restarts after writes of the private files on 2026-12-02", async () => {
+    const { fetch, calls } = receiver();
+    const host = fakeHost({ platform: "win32" });
+    let planned = 0;
+    const notifier = loopNotifier({
+      copy: "home",
+      receiver: RECEIVER(),
+      fetch,
+      userAgent: "alerts-runtime-test",
+      clock: host.clock,
+      wall: () => AT,
+      warn: () => undefined,
+      planned: () => {
+        planned += 1;
+        return planned <= 3;
+      },
+    });
+    const fields = { program: RUNTIME_PROGRAM, code: 0, signal: null };
+    for (let index = 0; index < 3; index += 1) notifier.log("warn", `${RUNTIME_PROGRAM} stopped: it exited with the code 0`, fields);
+    await notifier.idle();
+    expect(calls).toHaveLength(0);
+    // The marks are gone. Three more stops in the window are a loop.
+    for (let index = 0; index < 3; index += 1) notifier.log("warn", `${RUNTIME_PROGRAM} stopped: it exited with the code 0`, fields);
+    await notifier.idle();
+    notifier.stop();
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0]!.body)).toMatchObject({ type: RESTARTS_EVENT, data: { stops: 3 } });
   });
 });
 
