@@ -1946,7 +1946,7 @@
       "UNDRR-ISC HIPs 2025: SO0401 Financial Shock",
       "CISA sectors: Financial Services"
     ],
-    "gap": "No plan source. Round 58: the Florida page has no feed and no terms that the round found. The NAIC page gave 403, and the NCIGF overview has no list.",
+    "gap": "No plan source with no risk. Round 58: the Florida page has no feed and no terms that the round found. The NAIC page gave 403, and the NCIGF overview has no list. Round 84: three plans have risks. The Cellar SPARQL endpoint gives the Solvency II notices of the EU, but some notices lack the link to the directive. The FIGA feed covers Florida only, with no terms. The EDGAR 8-K search covers only insurers with a listed parent. The other state lists are pages with no feed.",
     "round": 58
   },
   {
