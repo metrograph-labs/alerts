@@ -6,7 +6,8 @@
  * - Pushover (`provider:pushover`) and Twilio (`provider:twilio`) get the measure of the calls of their channels.
  * - Each source (`source:<id>`) gets one trial for each fetch.
  *
- * The window ends at the last event of the log and starts `--days` days before. The file holds only the parts of the
+ * The window ends at the last event of the log and starts `--days` days before. It starts at the first event of the log
+ * when the log is shorter, because the log has no evidence of the time before its first event. The file holds only the parts of the
  * joined stack. It holds no key, no number, no address and no id of a check. The script writes it with the mode 0o600.
  *
  * Usage: `node scripts/chances-read.ts --log <copy of runtime.sqlite> --copy <copy id> --joined <joined.json> --out <file> [--days 30]`
@@ -32,7 +33,7 @@ import {
   type FetchTry,
   type MeasuredChance,
 } from "../src/chances-read.ts";
-import { DAY_MS, FETCH_GAP_MS, measureChannel, measureSite, readChannelCalls, readFetchTimes, readLogEnd, type TimeWindow } from "../src/placement-chances.ts";
+import { DAY_MS, FETCH_GAP_MS, measureChannel, measureSite, readChannelCalls, readFetchTimes, readLogEnd, readLogStart, type TimeWindow } from "../src/placement-chances.ts";
 
 const print = createPrinter({ out: process.stdout, err: process.stderr });
 
@@ -56,7 +57,8 @@ if (end === undefined) {
   print.error(`The log ${log} has no event.`);
   process.exit(2);
 }
-const window: TimeWindow = { from: end - days * DAY_MS, to: end };
+const start = readLogStart(log) ?? end;
+const window: TimeWindow = { from: Math.max(end - days * DAY_MS, start), to: end };
 const inWindow = (time: number): boolean => time >= window.from && time <= window.to;
 const chances: MeasuredChance[] = [];
 const skipped: string[] = [];

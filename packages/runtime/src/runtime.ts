@@ -14,6 +14,7 @@ import type { BalanceWatch } from "./balance.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
 import { uptimeEvents, type JointWatch } from "./joint.ts";
+import { emitUptime } from "./telemetry.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
@@ -742,7 +743,11 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     if (uptime === undefined || uptime.at === uptimeAt) return [];
     uptimeAt = uptime.at;
     const events = uptimeEvents(uptime, clock.now(), frameTag(state.steps.length)).filter((event) => !log.has(event.id));
-    return events.length === 0 ? [] : append(events);
+    if (events.length === 0) return [];
+    const appended = append(events);
+    // Each new event also goes to the log export, after the write to the log (AL-262). A copy with no endpoint records nothing.
+    emitUptime(events);
+    return appended;
   };
   const followGap = (start: Instant): readonly string[] => {
     const gap = fetchGap(lastRound(state.fetched), start, period);

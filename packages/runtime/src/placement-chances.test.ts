@@ -43,6 +43,7 @@ import {
   readChannelCalls,
   readFetchTimes,
   readLogEnd,
+  readLogStart,
   readPageHistory,
   withMeasures,
   type CallRead,
@@ -275,7 +276,7 @@ describe("the measured chance of a site from its log", () => {
     expect(inLogWindow(6, { to: 5 })).toBe(false);
   });
 
-  it("reads the time of the last event of any type, and none for an empty log", () => {
+  it("reads the times of the first and the last event of any type, and none for an empty log", () => {
     const folder = mkdtempSync(join(tmpdir(), "alerts-log-end-"));
     try {
       const path = join(folder, "runtime.sqlite");
@@ -283,12 +284,14 @@ describe("the measured chance of a site from its log", () => {
       db.exec("CREATE TABLE events (seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, at TEXT NOT NULL, type TEXT NOT NULL, body TEXT NOT NULL) STRICT");
       db.close();
       expect(readLogEnd(path)).toBeUndefined();
+      expect(readLogStart(path)).toBeUndefined();
       const again = openDatabase(path);
       const add = again.prepare("INSERT INTO events (id, at, type, body) VALUES (?, ?, ?, '{}')");
       add.run("a", "2026-01-01T00:00:00.000Z", "fetch");
       add.run("b", "2026-01-01T00:07:00.000Z", "delivery");
       again.close();
       expect(readLogEnd(path)).toBe(at("2026-01-01T00:07:00.000Z"));
+      expect(readLogStart(path)).toBe(at("2026-01-01T00:00:00.000Z"));
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

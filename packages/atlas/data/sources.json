@@ -32326,5 +32326,359 @@
       "https://api.irail.be/robots.txt"
     ],
     "round": 78
+  },
+  {
+    "id": "tse-eleitorado-local-votacao",
+    "name": "Tribunal Superior Eleitoral (Brazil): the monthly file of the voters by polling place (Eleitorado por local de votação)",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://dadosabertos.tse.jus.br/dataset/eleitorado-atual",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://dadosabertos.tse.jus.br/dataset/eleitorado-atual",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset page gives the licence Creative Commons Attribution. The page tells nothing of automated reading. The robots.txt of dadosabertos.tse.jus.br disallows /api/ and asks a crawl delay of 10 seconds. The host cdn.tse.jus.br has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Monthly: the file of 2026-12-01 had the generation date 2026-12-01.",
+    "history": "The current file only. The round read the file of 2026-12-01, a ZIP archive of 46045006 bytes with 517624 rows.",
+    "rateLimit": "No published limit. The robots.txt of the dataset host asks a crawl delay of 10 seconds.",
+    "calibration": null,
+    "coverage": "Brazil: each voting section of the 27 federal units and of the voters abroad, with its polling place, address, coordinates and status. The file had 95773 polling places in 5759 municipality codes.",
+    "origins": [
+      "tse-brazil"
+    ],
+    "path": [
+      "cdn.tse.jus.br"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The file gives each polling place with its address and status, and the number, name and address of its original place. A change between two monthly files tells of a moved polling place. The licence permits commercial reuse with a citation.",
+    "evidence": [
+      "https://dadosabertos.tse.jus.br/dataset/eleitorado-atual",
+      "https://cdn.tse.jus.br/estatistica/sead/odsele/perfil_eleitorado/eleitorado_local_votacao_ATUAL.zip",
+      "https://dadosabertos.tse.jus.br/robots.txt",
+      "https://cdn.tse.jus.br/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "electionguide-upcoming",
+    "name": "IFES ElectionGuide: the page of the upcoming national elections in six months",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://www.electionguide.org/elections/type/upcoming/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.electionguide.org/p/use/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The data use policy permits free personal and non-commercial use with attribution. Other commercial use needs a licensing agreement. The policy tells nothing of automated reading. The robots.txt allows each path for each agent, with the content signal ai-train=no."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The elections of the next six months. In the read, the page listed 26 elections in 18 countries and territories, from 2026-12-05 to 2027-07-18.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: the national elections and referendums of each country and of some territories. 17 of the 26 dates in the read had the status confirmed.",
+    "origins": [
+      "ifes"
+    ],
+    "path": [
+      "www.electionguide.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page lists the national elections of the world, but its policy permits non-commercial use only (AL-195). The API needs credentials from a request form, and the round sent no request.",
+    "evidence": [
+      "https://www.electionguide.org/elections/type/upcoming/",
+      "https://www.electionguide.org/p/use/",
+      "https://www.electionguide.org/p/access/",
+      "https://www.electionguide.org/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "wikidata-sparql-elections",
+    "name": "Wikidata Query Service: a SPARQL query of the coming elections",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://query.wikidata.org/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "automated": "forbidden",
+      "redistribution": "allowed",
+      "note": "All structured data of Wikidata has the CC0 licence. The robots.txt of query.wikidata.org disallows /sparql and /bigdata for each agent. Thus the round sent no query."
+    },
+    "cost": "free",
+    "delay": "unknown (the round sent no query)",
+    "history": "unknown (the round sent no query)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: each election item that a contributor adds, with its date and country. The round did not measure it.",
+    "origins": [
+      "wikidata-contributors"
+    ],
+    "path": [
+      "query.wikidata.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The data has the CC0 licence and covers the world, but the robots.txt disallows the query path. The round did not go around the rule.",
+    "evidence": [
+      "https://query.wikidata.org/robots.txt",
+      "https://www.wikidata.org/wiki/Wikidata:Licensing"
+    ],
+    "round": 79
+  },
+  {
+    "id": "fec-api-election-dates",
+    "name": "OpenFEC API (United States): the election dates of the Federal Election Commission",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://api.open.fec.gov/developers/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://api.open.fec.gov/developers/",
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt of api.open.fec.gov disallows /v1/* for each agent. The developer page needs a key of api.data.gov. The round found no licence on the pages that it read."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no item)",
+    "history": "The page of election dates on www.fec.gov lists the primary dates of each federal election cycle as documents.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the dates of the federal primary and general elections in each state. It gives no polling place.",
+    "origins": [
+      "fec"
+    ],
+    "path": [
+      "api.open.fec.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows the paths of the API, and the API needs a key. Thus the round read no item.",
+    "evidence": [
+      "https://api.open.fec.gov/robots.txt",
+      "https://api.open.fec.gov/developers/",
+      "https://www.fec.gov/introduction-campaign-finance/how-to-research-public-records/election-dates/",
+      "https://www.fec.gov/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "google-civic-elections",
+    "name": "Google Civic Information API: the elections and the voter information of the United States",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://developers.google.com/civic-information/docs/v2/elections/electionQuery",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://developers.google.com/civic-information/docs/v2/elections/electionQuery",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The documentation page sent a redirect to a page in another language, and the round did not follow it. Thus the round read no terms. The robots.txt of developers.google.com permits the documentation paths."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no item)",
+    "history": "unknown (the round read no item)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the elections and the voter information of the API, from the name of the page. The round did not measure it.",
+    "origins": [
+      "google"
+    ],
+    "path": [
+      "civicinfo.googleapis.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API needs a key, and the round requested no key. The round also read no terms.",
+    "evidence": [
+      "https://developers.google.com/civic-information/docs/v2/elections/electionQuery",
+      "https://developers.google.com/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "democracy-club-developers-api",
+    "name": "Democracy Club (United Kingdom): the developer API in private beta",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://developers.democracyclub.org.uk/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://developers.democracyclub.org.uk/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page links to its terms of use, but the round did not read them. The host gave 404 for its robots.txt."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no item)",
+    "history": "unknown (the round read no item)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United Kingdom: the data of Democracy Club. The page names no data set.",
+    "origins": [
+      "democracy-club"
+    ],
+    "path": [
+      "developers.democracyclub.org.uk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API is in private beta. Each request needs a key, and a key comes only by contact. The round contacted no one.",
+    "evidence": [
+      "https://developers.democracyclub.org.uk/",
+      "https://developers.democracyclub.org.uk/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "voteinfo-ogd-abstimmungen",
+    "name": "Federal Statistical Office (Switzerland): the real-time JSON files of the federal votes on opendata.swiss",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://opendata.swiss/de/dataset/echtzeitdaten-am-abstimmungstag-zu-eidgenoessischen-abstimmungsvorlagen",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://opendata.swiss/de/terms-of-use#terms_ask",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The dataset has the term of use terms_ask: free non-commercial use, and commercial use only with the permission of the data owner. The terms tell nothing of automated reading. The robots.txt of ogd-static.voteinfo-app.ch gave 403, and opendata.swiss gave 404 for its robots.txt."
+    },
+    "cost": "free",
+    "delay": "The file of a vote day comes before the vote, and the results update on the vote day. The dataset page had the update date 2026-10-30, for the vote of 2026-11-29.",
+    "history": "The dataset page listed 8 files, from the vote of 2024-11-24 to the vote of 2026-11-29. The round read the file of 2025-11-30.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Switzerland: the federal votes, with each proposal and the results of each canton, district and commune. The file of 2025-11-30 had 2 proposals.",
+    "origins": [
+      "bfs-switzerland"
+    ],
+    "path": [
+      "ogd-static.voteinfo-app.ch"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The files give each federal vote day with its proposals. But commercial use needs the permission of the data owner (AL-195).",
+    "evidence": [
+      "https://opendata.swiss/de/dataset/echtzeitdaten-am-abstimmungstag-zu-eidgenoessischen-abstimmungsvorlagen",
+      "https://ogd-static.voteinfo-app.ch/v1/ogd/sd-t-17-02-20251130-eidgAbstimmung-o.json",
+      "https://opendata.swiss/de/terms-of-use",
+      "https://ogd-static.voteinfo-app.ch/robots.txt",
+      "https://ckan.opendata.swiss/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "insee-reu-bureaux-de-vote",
+    "name": "Insee (France): the polling stations and the addresses of their voters, from the single electoral register",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://www.data.gouv.fr/datasets/bureaux-de-vote-et-adresses-de-leurs-electeurs",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.data.gouv.fr/datasets/bureaux-de-vote-et-adresses-de-leurs-electeurs",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset has the Licence Ouverte 2.0, which permits commercial reuse with a citation. The licence tells nothing of automated reading. The robots.txt of www.data.gouv.fr does not disallow /api/."
+    },
+    "cost": "free",
+    "delay": "Every five years, from the frequency of the dataset. The last update was on 2023-06-27.",
+    "history": "One extract: the files of 2023-06-27.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "France: each polling station of the single electoral register, and the addresses of its voters. The address table is a CSV file of 1896219713 bytes.",
+    "origins": [
+      "insee"
+    ],
+    "path": [
+      "www.data.gouv.fr"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The files are from 2023, and the dataset updates every five years. They do not tell of a moved polling station before an election.",
+    "evidence": [
+      "https://www.data.gouv.fr/api/1/datasets/?q=bureaux%20de%20vote%20adresses%20electeurs&page_size=5",
+      "https://www.data.gouv.fr/datasets/bureaux-de-vote-et-adresses-de-leurs-electeurs",
+      "https://www.data.gouv.fr/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "aec-polling-places",
+    "name": "Australian Electoral Commission: the CSV file of the polling places of a federal election",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://results.aec.gov.au/31496/Website/Downloads/GeneralPollingPlacesDownload-31496.csv",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.aec.gov.au/footer/Copyright.htm",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The AEC applies the CC BY 4.0 licence to the material of its website, with some exceptions such as its maps and logos. The terms tell nothing of automated reading. The robots.txt of results.aec.gov.au disallows only some polling place pages of old events."
+    },
+    "cost": "free",
+    "delay": "After the election: the file of the 2025 federal election has the phase FinalResults and the generation date 2025-06-16.",
+    "history": "The polling places of each past event. The round read the file of the 2025 federal election.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the 8940 polling places of the 2025 federal election, with the premises, address and coordinates.",
+    "origins": [
+      "aec"
+    ],
+    "path": [
+      "results.aec.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The file comes with the results of an election, so it does not warn of a moved polling place before the vote. The licence permits reuse.",
+    "evidence": [
+      "https://results.aec.gov.au/31496/Website/Downloads/GeneralPollingPlacesDownload-31496.csv",
+      "https://www.aec.gov.au/footer/Copyright.htm",
+      "https://results.aec.gov.au/robots.txt",
+      "https://www.aec.gov.au/robots.txt"
+    ],
+    "round": 79
   }
 ]
