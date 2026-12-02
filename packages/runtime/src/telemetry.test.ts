@@ -1,18 +1,18 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fakeClock, type WallClock } from "@mark1russell7/algebra/clock";
 import { startScriptedServer, type ScriptedServer } from "@mark1russell7/rigor-testkit/http";
 import { captureTelemetry, type TelemetryCapture } from "@mark1russell7/rigor-testkit/otel";
 import { detachedLifecycle } from "@mark1russell7/service/testing";
-import { SpanStatusCode } from "@opentelemetry/api";
+import { SeverityNumber, SpanStatusCode } from "@opentelemetry/api";
+import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from "@opentelemetry/sdk-logs";
+import { MeterProvider, MetricReader } from "@opentelemetry/sdk-metrics";
 import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { fetchTransport } from "polite-crawler/api";
 import { afterEach, describe, expect, it } from "vitest";
 import { createLoop, type LoopTimes } from "./loop.ts";
 import { outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
-import { loadOtelEnv, OTEL_ENV_FILE, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry } from "./telemetry.ts";
+import type { FlipEvent, UptimeEvent } from "./events.ts";
+import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, uptimeLogRecords } from "./telemetry.ts";
 
 const SECOND = 1000;
 const T0 = Date.UTC(2026, 3, 1, 18);
@@ -143,31 +143,106 @@ describe("the context of the traces of the runtime", () => {
   });
 });
 
-// The settings of the export (telemetry.ts): the file otel.env of the private files, and processors only with an endpoint.
+// The settings of the export (telemetry.ts): processors and a logger provider only with an endpoint.
 // No test sends a span: the processors are made, then stopped.
 describe("the export of the runtime", () => {
-  it("sets only the OTEL_* variables of otel.env, keeps each variable of the environment, and sets nothing with no file", async () => {
-    const home = await mkdtemp(join(tmpdir(), "alerts-otel-env-"));
-    try {
-      expect(await loadOtelEnv(home, {})).toEqual({ set: [], kept: [], ignored: [] });
-      await writeFile(
-        join(home, OTEL_ENV_FILE),
-        "# The sink of this computer.\nOTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4328\nOTEL_EXPORTER_OTLP_PROTOCOL=http/json\nPORT=1\n",
-      );
-      const env: NodeJS.ProcessEnv = { OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf" };
-      expect(await loadOtelEnv(home, env)).toEqual({ set: ["OTEL_EXPORTER_OTLP_ENDPOINT"], kept: ["OTEL_EXPORTER_OTLP_PROTOCOL"], ignored: ["PORT"] });
-      expect(env).toEqual({ OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4328", OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf" });
-    } finally {
-      await rm(home, { recursive: true, force: true });
-    }
-  });
-
   it("gives no processor with no endpoint or with OTEL_TRACES_EXPORTER=none, and the processors of the export with an endpoint", async () => {
     expect(await runtimeExport({})).toEqual({});
     const env = { OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:9", OTEL_EXPORTER_OTLP_PROTOCOL: "http/json" };
-    const { spanProcessors = [] } = await runtimeExport(env);
+    const { spanProcessors = [], loggerProvider } = await runtimeExport(env);
     expect(spanProcessors.length).toBeGreaterThan(0);
     await Promise.all(spanProcessors.map((processor) => processor.shutdown()));
-    expect((await runtimeExport({ ...env, OTEL_TRACES_EXPORTER: "none" })).spanProcessors).toEqual([]);
+    expect(loggerProvider).toBeTypeOf("function");
+    const none = await runtimeExport({ ...env, OTEL_TRACES_EXPORTER: "none", OTEL_LOGS_EXPORTER: "none" });
+    expect(none.spanProcessors).toEqual([]);
+    expect(none.loggerProvider).toBeUndefined();
+  });
+
+  it("gives the meter provider of the export with an endpoint, and none with OTEL_METRICS_EXPORTER=none", async () => {
+    const env = { OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:9", OTEL_EXPORTER_OTLP_PROTOCOL: "http/json", OTEL_TRACES_EXPORTER: "none" };
+    expect((await runtimeExport(env)).meterProvider).toBeTypeOf("function");
+    expect((await runtimeExport({ ...env, OTEL_METRICS_EXPORTER: "none" })).meterProvider).toBeUndefined();
+  });
+
+  it("records the metrics of the Node runtime with a meter provider, and its shutdown stops them", async () => {
+    const reader = new TestReader();
+    const telemetry = startTelemetry({
+      version: "0.0.0-test",
+      copy: "copy-a",
+      meterProvider: (resource) => new MeterProvider({ resource, readers: [reader] }),
+      env: {},
+    });
+    stops.push(() => telemetry.shutdown());
+    // The runtime metrics start with `import()`, so collect again until they come, with a limit.
+    let names: string[] = [];
+    for (const limit = Date.now() + 5000; !names.includes("nodejs.eventloop.utilization") && Date.now() < limit; ) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const { resourceMetrics } = await reader.collect();
+      names = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics.map((metric) => metric.descriptor.name));
+    }
+    expect(names).toContain("nodejs.eventloop.utilization");
+  });
+});
+
+/** A reader that collects on demand, with no timer and no export. */
+class TestReader extends MetricReader {
+  protected override onShutdown(): Promise<void> {
+    return Promise.resolve();
+  }
+  protected override onForceFlush(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+// The up time events in the log export (AL-262). The names and the attributes are those that the sink reads.
+describe("the up time events in the log export", () => {
+  const flipDown: FlipEvent = { id: "flip:joint:1000:down", at: new Date(T0).toISOString(), type: "flip", time: T0, check: "joint", up: false, flipAt: T0 - 60 * SECOND };
+  const flipUp: FlipEvent = { ...flipDown, id: "flip:joint:2000:up", up: true, flipAt: T0 - 30 * SECOND };
+  const shares: UptimeEvent = {
+    id: "uptime:joint:3000",
+    at: new Date(T0).toISOString(),
+    type: "uptime",
+    time: T0,
+    check: "joint",
+    limit: 600 * SECOND,
+    windows: [
+      { name: "24h", size: 86_400 * SECOND, down: 30 * SECOND, spans: 1, share: 0.99965 },
+      { name: "7d", size: 7 * 86_400 * SECOND, down: 30 * SECOND, spans: 1, share: 0.99995 },
+    ],
+  };
+
+  it("gives one record for each flip at its time, and one record for each window of the shares", () => {
+    const records = uptimeLogRecords([flipDown, flipUp, shares]);
+    expect(records.map((record) => record.eventName)).toEqual([UPTIME_FLIP_EVENT, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_EVENT]);
+    expect(records[0]).toMatchObject({ timestamp: T0 - 60 * SECOND, severityNumber: SeverityNumber.WARN, attributes: { "alerts.check": "joint", "alerts.uptime.state": "down" } });
+    expect(records[1]).toMatchObject({ timestamp: T0 - 30 * SECOND, severityNumber: SeverityNumber.INFO, attributes: { "alerts.uptime.state": "up" } });
+    expect(records[2]).toMatchObject({
+      timestamp: T0,
+      attributes: { "alerts.check": "joint", "alerts.uptime.window": "24h", "alerts.uptime.share": 0.99965, "alerts.uptime.down_ms": 30 * SECOND, "alerts.uptime.spans": 1, "alerts.uptime.limit_ms": 600 * SECOND },
+    });
+    expect(uptimeLogRecords([])).toEqual([]);
+  });
+
+  it("sends the records to the logger provider of the context, with the resource of the runtime", async () => {
+    const exporter = new InMemoryLogRecordExporter();
+    let provider: LoggerProvider | undefined;
+    const context = startTelemetry({
+      version: "0.0.0-test",
+      copy: "copy-a",
+      loggerProvider: (resource) => (provider = new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter })] })),
+      env: {},
+    });
+    stops.push(() => context.shutdown());
+    emitUptime([flipDown, shares]);
+    // The simple processor exports after the async attributes of the resource. The flush waits for each export.
+    await provider?.forceFlush();
+    expect(provider).toBeDefined();
+    const finished = exporter.getFinishedLogRecords();
+    expect(finished.map((record) => record.eventName)).toEqual([UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_EVENT]);
+    expect(finished[0]?.resource.attributes).toMatchObject({ "service.name": SERVICE_NAME, "service.instance.id": "copy-a" });
+  });
+
+  it("records nothing with no logger provider", () => {
+    expect(() => emitUptime([flipDown, shares])).not.toThrow();
   });
 });

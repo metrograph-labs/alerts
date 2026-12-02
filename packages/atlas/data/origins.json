@@ -561,7 +561,7 @@
     "id": "ecb",
     "name": "The European Central Bank",
     "issues": null,
-    "note": "The ECB publishes the reference rates. Frankfurter publishes the same rates again."
+    "note": "The ECB publishes the reference rates. Frankfurter publishes the same rates again. The national central banks of the euro area compile the bank interest rates of ecb-mir-house-purchase, and the ECB publishes them."
   },
   {
     "id": "eccc",
@@ -861,7 +861,7 @@
     "id": "google",
     "name": "Google",
     "issues": null,
-    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
+    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-civic-elections, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
   },
   {
     "id": "greynoise",
@@ -2831,7 +2831,7 @@
     "id": "democracy-club",
     "name": "Democracy Club",
     "issues": null,
-    "note": "Democracy Club collects the elections of the United Kingdom. The record of democracy-club-elections names this issuer."
+    "note": "Democracy Club collects the elections of the United Kingdom. The records of democracy-club-elections and democracy-club-developers-api name this issuer."
   },
   {
     "id": "uk-aaib",
@@ -3432,5 +3432,149 @@
     "name": "SNCB, the national rail operator of Belgium",
     "issues": null,
     "note": "The record of irail-disturbances names this issuer."
+  },
+  {
+    "id": "tse-brazil",
+    "name": "The Tribunal Superior Eleitoral of Brazil, the superior electoral court",
+    "issues": null,
+    "note": "The record of tse-eleitorado-local-votacao names this issuer."
+  },
+  {
+    "id": "ifes",
+    "name": "IFES, the International Foundation for Electoral Systems, the publisher of ElectionGuide",
+    "issues": null,
+    "note": "The record of electionguide-upcoming names this issuer."
+  },
+  {
+    "id": "wikidata-contributors",
+    "name": "The contributors of Wikidata",
+    "issues": null,
+    "note": "The contributors add the items of Wikidata. The record of wikidata-sparql-elections names this origin."
+  },
+  {
+    "id": "fec",
+    "name": "The Federal Election Commission of the United States",
+    "issues": null,
+    "note": "The record of fec-api-election-dates names this issuer."
+  },
+  {
+    "id": "bfs-switzerland",
+    "name": "The Federal Statistical Office of Switzerland (BFS)",
+    "issues": null,
+    "note": "The record of voteinfo-ogd-abstimmungen names this issuer."
+  },
+  {
+    "id": "insee",
+    "name": "Insee, the national institute of statistics and economic studies of France",
+    "issues": null,
+    "note": "The record of insee-reu-bureaux-de-vote names this issuer."
+  },
+  {
+    "id": "aec",
+    "name": "The Australian Electoral Commission (AEC)",
+    "issues": null,
+    "note": "The record of aec-polling-places names this issuer."
+  },
+  {
+    "id": "eurostat",
+    "name": "Eurostat, the statistical office of the European Union",
+    "issues": null,
+    "note": "The records of eurostat-une-rt-m and ecb-lfsi-unemployment name this issuer."
+  },
+  {
+    "id": "statcan",
+    "name": "Statistics Canada",
+    "issues": null,
+    "note": "The record of statcan-wds-unemployment names this issuer."
+  },
+  {
+    "id": "ons",
+    "name": "The Office for National Statistics of the United Kingdom (ONS)",
+    "issues": null,
+    "note": "The record of ons-timeseries-mgsx names this issuer."
+  },
+  {
+    "id": "frbny",
+    "name": "FRBNY, the Federal Reserve Bank of the second district",
+    "issues": null,
+    "note": "The record of frbny-recession-probability names this issuer."
+  },
+  {
+    "id": "abs",
+    "name": "The Australian Bureau of Statistics (ABS)",
+    "issues": null,
+    "note": "The record of abs-data-api-labour-force names this issuer."
+  },
+  {
+    "id": "ilo",
+    "name": "The International Labour Organization (ILO)",
+    "issues": null,
+    "note": "The record of ilostat-sdmx-unemployment names this issuer."
+  },
+  {
+    "id": "nber",
+    "name": "The National Bureau of Economic Research (NBER)",
+    "issues": null,
+    "note": "The Business Cycle Dating Committee of the NBER keeps the chronology. The record of nber-business-cycle-dates names this issuer."
+  },
+  {
+    "id": "bank-of-canada",
+    "name": "The Bank of Canada",
+    "issues": null,
+    "note": "The record of boc-valet-mortgage-rates names this issuer."
+  },
+  {
+    "id": "rba",
+    "name": "The Reserve Bank of Australia (RBA)",
+    "issues": null,
+    "note": "The records of rba-f6-housing-rates and rba-f5-indicator-rates name this issuer."
+  },
+  {
+    "id": "apra",
+    "name": "The Australian Prudential Regulation Authority (APRA)",
+    "issues": null,
+    "note": "APRA collects the loan data of the banks. The table F6 of the RBA names APRA and the RBA as its source."
+  },
+  {
+    "id": "canstar",
+    "name": "CANSTAR, a private research company of Australia",
+    "issues": null,
+    "note": "The table F5 of the RBA names CANSTAR data as a source. The record of rba-f5-indicator-rates names this issuer."
+  },
+  {
+    "id": "bcb",
+    "name": "The Central Bank of Brazil (Banco Central do Brasil)",
+    "issues": null,
+    "note": "The record of bcb-sgs-housing-rates names this issuer."
+  },
+  {
+    "id": "cfpb",
+    "name": "The Consumer Financial Protection Bureau of the United States (CFPB)",
+    "issues": null,
+    "note": "The records of cfpb-apor-tables and cfpb-explore-rates name this issuer."
+  },
+  {
+    "id": "hkma",
+    "name": "The Hong Kong Monetary Authority (HKMA)",
+    "issues": null,
+    "note": "The record of hkma-residential-mortgage-survey names this issuer."
+  },
+  {
+    "id": "snb",
+    "name": "The Swiss National Bank (SNB)",
+    "issues": null,
+    "note": "The record of snb-zikrepro-mortgage-rates names this issuer."
+  },
+  {
+    "id": "boe",
+    "name": "The Bank of England",
+    "issues": null,
+    "note": "The record of boe-iadb-mortgage-rates names this issuer."
+  },
+  {
+    "id": "rbnz",
+    "name": "The Reserve Bank of New Zealand (RBNZ)",
+    "issues": null,
+    "note": "The record of rbnz-mortgage-rates names this issuer."
   }
 ]

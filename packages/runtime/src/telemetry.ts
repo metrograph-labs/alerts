@@ -7,16 +7,20 @@
  * - Each pass is one span (`loop.ts`). Each line of the pass has the trace id and the span id of the pass (`output.ts`).
  * - A request to the API joins the trace of its `traceparent` header (`api.ts`).
  * - The context has no instrumentation of `fetch`. Thus a request to the server of another party gets no `traceparent`.
- * - The runtime exports its spans only when `OTEL_EXPORTER_OTLP_ENDPOINT` has a value (`runtimeExport`). With no endpoint, it
- *   does not load the exporters. Thus a copy with no endpoint pays only for the context. A test gives a span processor with the
- *   exporter of its capture.
- * - The file `otel.env` of the folder of the private files holds the settings of the export of this copy (`loadOtelEnv`).
- *   The runtime reads only its `OTEL_*` variables, and a variable of the environment stays.
+ * - The runtime exports its spans, its metrics and its log records only when `OTEL_EXPORTER_OTLP_ENDPOINT` has a value
+ *   (`runtimeExport`). With no endpoint, it does not load the exporters. Thus a copy with no endpoint pays only for the context.
+ *   A test gives a span processor, a meter provider or a logger provider with the exporter of its capture.
+ * - With the export of the metrics, the runtime records the metrics of the Node runtime, for example the delay of the event
+ *   loop (`nodejs.eventloop.delay.p99`). They feed the capacity model of the runtime.
+ * - The file `otel.env` of the folder of the private files holds the settings of the export of this copy (`loadOtelEnv` of
+ *   `@mark1russell7/otel-ts/node/env`). The runtime reads only its `OTEL_*` variables, and a variable of the environment stays.
+ * - Each flip of the shared check and each up share goes to the log export as an event (AL-262, `emitUptime`).
  */
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { parseEnv } from "node:util";
 import { startNodeContext, type NodeContext, type NodeContextOptions } from "@mark1russell7/otel-ts/node/context";
+import { withRuntimeMetrics, type StoppableTelemetry } from "@mark1russell7/otel-ts/node/env";
+import { logs, SeverityNumber, type Logger, type LogRecord } from "@opentelemetry/api";
+import type { FlipEvent, UptimeEvent } from "./events.ts";
 
 /** The name of the service in the resource of each span, and the name of the tracer of the runtime. */
 export const SERVICE_NAME = "alerts-runtime";
@@ -35,6 +39,10 @@ export interface TelemetryOptions {
   readonly copy: string;
   /** The span processors: those of `runtimeExport`, or none. A test gives the processor of its capture. */
   readonly spanProcessors?: NodeContextOptions["spanProcessors"];
+  /** The logger provider: that of `runtimeExport`, or none. A test gives the provider of its capture. */
+  readonly loggerProvider?: NodeContextOptions["loggerProvider"];
+  /** The meter provider of `runtimeExport`. With it, the runtime also records the metrics of the Node runtime. */
+  readonly meterProvider?: NodeContextOptions["meterProvider"];
   /** The environment of the resource detectors (`OTEL_NODE_RESOURCE_DETECTORS`). The default is `process.env`. */
   readonly env?: NodeJS.ProcessEnv;
 }
@@ -42,63 +50,87 @@ export interface TelemetryOptions {
 /** The name of the file of the settings of the export, in the folder of the private files. */
 export const OTEL_ENV_FILE = "otel.env";
 
-/** What `loadOtelEnv` did with the variables of the file. */
-export interface OtelEnvLoad {
-  /** The `OTEL_*` variables that the file set. */
-  readonly set: readonly string[];
-  /** The `OTEL_*` variables of the file that the environment already had. They keep the value of the environment. */
-  readonly kept: readonly string[];
-  /** The variables of the file with no `OTEL_` prefix. The runtime does not set them. */
-  readonly ignored: readonly string[];
-}
-
 /**
- * This function reads the file `otel.env` of the folder `home` and sets each of its `OTEL_*` variables that `env` does not have.
- * The OTLP exporters read their endpoint from `process.env`, so the runtime gives `process.env`. A missing file sets nothing.
- * Each other variable of the file stays out: the file changes only the export, not the ports or the keys of the runtime.
+ * This function gives the span processors, the meter provider and the logger provider of `startTelemetry`. They export the
+ * spans, the metrics and the log records of the runtime. With no value in `OTEL_EXPORTER_OTLP_ENDPOINT`, it gives none and it
+ * does not load the entry `/node/export`, which loads the exporters. `OTEL_TRACES_EXPORTER=none` gives no span processor,
+ * `OTEL_METRICS_EXPORTER=none` gives no meter provider, and `OTEL_LOGS_EXPORTER=none` gives no logger provider.
  */
-export async function loadOtelEnv(home: string, env: NodeJS.ProcessEnv = process.env): Promise<OtelEnvLoad> {
-  let text: string;
-  try {
-    text = await readFile(join(home, OTEL_ENV_FILE), "utf8");
-  } catch (thrown) {
-    if ((thrown as NodeJS.ErrnoException).code === "ENOENT") return { set: [], kept: [], ignored: [] };
-    throw thrown;
-  }
-  const set: string[] = [];
-  const kept: string[] = [];
-  const ignored: string[] = [];
-  for (const [name, value] of Object.entries(parseEnv(text))) {
-    if (!name.startsWith("OTEL_")) ignored.push(name);
-    else if (env[name] !== undefined) kept.push(name);
-    else {
-      env[name] = value;
-      set.push(name);
-    }
-  }
-  return { set, kept, ignored };
-}
-
-/**
- * This function gives the span processors that export the spans of the runtime, for `startTelemetry`. With no value in
- * `OTEL_EXPORTER_OTLP_ENDPOINT`, it gives no processor and it does not load the entry `/node/export`, which loads the exporters.
- * `OTEL_TRACES_EXPORTER=none` also gives no processor.
- */
-export async function runtimeExport(env: NodeJS.ProcessEnv = process.env): Promise<Pick<TelemetryOptions, "spanProcessors">> {
+export async function runtimeExport(env: NodeJS.ProcessEnv = process.env): Promise<Pick<TelemetryOptions, "spanProcessors" | "meterProvider" | "loggerProvider">> {
   if (!env["OTEL_EXPORTER_OTLP_ENDPOINT"]) return {};
-  const { exportSpanProcessors } = await import("@mark1russell7/otel-ts/node/export");
-  return { spanProcessors: exportSpanProcessors({ env }) };
+  const { exportLoggerProvider, exportMeterProvider, exportSpanProcessors } = await import("@mark1russell7/otel-ts/node/export");
+  const meterProvider = exportMeterProvider({ env });
+  const loggerProvider = exportLoggerProvider({ env });
+  return {
+    spanProcessors: exportSpanProcessors({ env }),
+    ...(meterProvider === undefined ? {} : { meterProvider }),
+    ...(loggerProvider === undefined ? {} : { loggerProvider }),
+  };
+}
+
+/** The name of the event of a flip of a check in the log export (AL-262). The sink keeps the last flip of each check. */
+export const UPTIME_FLIP_EVENT = "alerts.uptime.flip";
+
+/** The name of the event of the up share of a check in one window, in the log export (AL-262). */
+export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
+
+/**
+ * This function gives the log records of the up time events of one read (AL-262). A flip gives one record at the time of the
+ * flip. A down flip has the severity `WARN`. The up shares give one record for each window, at the time of the write.
+ */
+export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): readonly LogRecord[] {
+  return events.flatMap((event): LogRecord[] => {
+    if (event.type === "flip") {
+      const state = event.up ? "up" : "down";
+      return [
+        {
+          eventName: UPTIME_FLIP_EVENT,
+          timestamp: event.flipAt,
+          severityNumber: event.up ? SeverityNumber.INFO : SeverityNumber.WARN,
+          severityText: event.up ? "INFO" : "WARN",
+          body: `The check ${event.check} went ${state}.`,
+          attributes: { "alerts.check": event.check, "alerts.uptime.state": state },
+        },
+      ];
+    }
+    return event.windows.map((window) => ({
+      eventName: UPTIME_WINDOW_EVENT,
+      timestamp: event.time,
+      severityNumber: SeverityNumber.INFO,
+      severityText: "INFO",
+      body: `The check ${event.check} was up for ${String(Math.round(window.share * 1000) / 10)}% of the window ${window.name}.`,
+      attributes: {
+        "alerts.check": event.check,
+        "alerts.uptime.window": window.name,
+        "alerts.uptime.share": window.share,
+        "alerts.uptime.down_ms": window.down,
+        "alerts.uptime.spans": window.spans,
+        "alerts.uptime.limit_ms": event.limit,
+      },
+    }));
+  });
+}
+
+/**
+ * This function sends the log records of the up time events to `logger` (AL-262). The default logger is that of the global
+ * logger provider. With no provider, the logger records nothing.
+ */
+export function emitUptime(events: readonly (FlipEvent | UptimeEvent)[], logger: Logger = logs.getLogger(SERVICE_NAME)): void {
+  for (const record of uptimeLogRecords(events)) logger.emit(record);
 }
 
 /**
  * This function registers the context of the traces of the runtime, with the resource of the service. A second start
  * before the `shutdown()` of the first throws. The service calls `shutdown()` in its last stage, `flush the output`.
  */
-export function startTelemetry(options: TelemetryOptions): NodeContext {
-  return startNodeContext({
+export function startTelemetry(options: TelemetryOptions): StoppableTelemetry {
+  const started: NodeContext = startNodeContext({
     serviceName: SERVICE_NAME,
     resourceAttributes: { "service.version": options.version, "service.instance.id": options.copy },
     ...(options.spanProcessors === undefined ? {} : { spanProcessors: options.spanProcessors }),
+    ...(options.meterProvider === undefined ? {} : { meterProvider: options.meterProvider }),
+    ...(options.loggerProvider === undefined ? {} : { loggerProvider: options.loggerProvider }),
     ...(options.env === undefined ? {} : { env: options.env }),
   });
+  return options.meterProvider === undefined ? started : withRuntimeMetrics(started);
 }

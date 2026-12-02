@@ -10,6 +10,7 @@ import {
   deliveryVerdict,
   healthPanel,
   keepHealth,
+  longDownVerdict,
   MOST_KINDS,
   needsAttention,
   NO_HEALTH,
@@ -409,6 +410,19 @@ describe("the panel of a kept health", () => {
     expect(healthPanel({ ...good, payload: FIRST_FIXTURE }, HEALTH_AT, clock).verdicts).toEqual([
       { tone: "quiet", text: "The runtime made no pass yet." },
       { tone: "quiet", text: "The runtime watches no quota and no balance." },
+    ]);
+  });
+
+  it("tells the sources that are down for a long time in a sentence of their own, between the two others (AL-287)", () => {
+    const one: HealthPayload["longDown"][number] = { source: "feed" as SourceId, state: "failing", since: HEALTH_AT - 13 * DAY, age: 13 * DAY, failure: "server" };
+    const two: HealthPayload["longDown"][number] = { source: "gauge" as SourceId, state: "silent", since: HEALTH_AT - 9 * DAY, age: 9 * DAY };
+    expect(longDownVerdict(HEALTH_FIXTURE)).toBeUndefined();
+    expect(longDownVerdict({ ...HEALTH_FIXTURE, longDown: [one] })).toEqual({ tone: "bad", text: "1 source has no good read for a long time: feed (13 days)." });
+    const panel = healthPanel({ ...good, payload: { ...HEALTH_FIXTURE, longDown: [one, two] } }, HEALTH_AT + 400, clock);
+    expect(panel.verdicts).toEqual([
+      { tone: "bad", text: "4 of 7 sources need attention." },
+      { tone: "bad", text: "2 sources have no good read for a long time: feed (13 days) and gauge (9 days)." },
+      { tone: "bad", text: "The channel voice cannot send a message." },
     ]);
   });
 

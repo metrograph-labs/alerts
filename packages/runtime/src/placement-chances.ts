@@ -319,11 +319,24 @@ export function measureSite(site: string, times: readonly number[], now: number,
  * is a copy. Then the end of the window is not the time of the copy (AL-215).
  */
 export function readLogEnd(path: string): number | undefined {
+  return readLogTime(path, "max");
+}
+
+/**
+ * This function gives the time of the first event of any type in a runtime log file, or `undefined` for a log with no
+ * event. The log has no evidence of the time before its first event. Thus a window of a measure starts at this time or
+ * later (AL-267).
+ */
+export function readLogStart(path: string): number | undefined {
+  return readLogTime(path, "min");
+}
+
+function readLogTime(path: string, edge: "min" | "max"): number | undefined {
   const db = openDatabase(path, { readOnly: true });
   try {
-    const row = db.prepare("SELECT max(at) AS last FROM events").get();
-    const last = row === undefined || row["last"] === null ? Number.NaN : Date.parse(String(row["last"]));
-    return Number.isFinite(last) ? last : undefined;
+    const row = db.prepare(`SELECT ${edge}(at) AS edge FROM events`).get();
+    const time = row === undefined || row["edge"] === null ? Number.NaN : Date.parse(String(row["edge"]));
+    return Number.isFinite(time) ? time : undefined;
   } finally {
     db.close();
   }

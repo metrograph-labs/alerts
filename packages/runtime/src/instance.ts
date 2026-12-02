@@ -110,6 +110,7 @@ import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type Nwws
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
 import { createRansomSource, RANSOM_PROVIDERS, ransomDescriptor, type RansomFetchOptions } from "@mark1russell7/alerts-source-ransomware";
 import { createNoticeSource, NOTICE_PROVIDERS, noticeDescriptor, type NoticeFetchOptions } from "@mark1russell7/alerts-source-breach-notices";
+import { createNasdaqHaltsSource, HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP30_INDEX, type GfzFetchOptions } from "@mark1russell7/alerts-source-gfz";
 import { createCatalogFetch, createGtfsSource, createStaticFetch, type CatalogCopy, type FeedPlaces, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { createEnergyChartsSource, ENERGY_CHARTS_DESCRIPTOR } from "@mark1russell7/alerts-source-energy-charts";
@@ -605,6 +606,10 @@ const PROVIDER_FEEDS = [
  * The lists of the attorneys general of California and Washington (`source-breach-notices`) give the data breach notices of
  * organizations, with no area and no subject. A person gets a notice when the person names its kind.
  *
+ * Nasdaq Trader (`source-nasdaq-halts`) gives the trading halts of the US equity markets, with no area. The work
+ * `finance` of `WORK_DEFAULTS` names the market-wide circuit breakers. A person gets the halt of one security when the
+ * person names its symbol as a ticker subject or names its kind.
+ *
  * The instance also reads the status pages that one of its persons can get (`pagesFor` of `source-statuspage`). They are
  * not in this list, because the persons choose them. The feeds of Google Cloud (`source-gcp`), AWS (`source-aws`)
  * and Azure (`source-azure`) have the same rule.
@@ -632,6 +637,7 @@ export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   ...OSV_PROVIDERS.map((provider) => osvDescriptor(provider)),
   ...RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),
   ...NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
+  HALTS_DESCRIPTOR,
 ];
 
 /**
@@ -1281,6 +1287,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...OSV_PROVIDERS.map((provider) => (fetchOptions: OsvFetchOptions) => createOsvSource(provider, fetchOptions)),
     ...RANSOM_PROVIDERS.map((provider) => (fetchOptions: RansomFetchOptions) => createRansomSource(provider, fetchOptions)),
     ...NOTICE_PROVIDERS.map((provider) => (fetchOptions: NoticeFetchOptions) => createNoticeSource(provider, fetchOptions)),
+    createNasdaqHaltsSource,
     ...(readsGdelt(options.config.config) ? [createGdeltSource] : []),
     ...(firmsKey === "" ? [] : [firmsFactory(firmsKey)]),
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
@@ -1362,6 +1369,8 @@ function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: Wa
  *
  * - The sources are the NWS API, IPAWS, the USGS, EMSC, the two tsunami warning centers, the SWPC, GFZ (Kp and Hp30),
  *   Energy-Charts and CISA KEV. The CSAF, CERT and OSV feeds, the ransomware claims of RansomLook and Ransomfeed, and the data breach notices of California and Washington are sources too. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
+ * - The sources are the NWS API, IPAWS, the USGS, EMSC, the two tsunami warning centers, the SWPC, GFZ (Kp and Hp30)
+ *   and Energy-Charts. CISA KEV, the CSAF, CERT and OSV feeds and the trading halts of Nasdaq Trader are sources too. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
  *   copy (`nwwsSetup`). The events of GDELT are a source when a place shares its position with it (`readsGdelt`). FIRMS is a source when a fixed place has a position and the secrets have its key (`readsFirms`, `FIRMS_KEY`). BoM is a source when the secrets have its key (`BOM_SWS_KEY`), and so is EIA-930 (`EIA_KEY`). The outages and the traffic
  *   anomalies of Cloudflare Radar are sources when the secrets have its token (`CLOUDFLARE_RADAR_KEY`). Each status page that one of the
  *   persons can get is a source (`pagesFor`). The feed of Google Cloud, AWS or Azure is a source when one of the persons
@@ -1369,6 +1378,7 @@ function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: Wa
  * - Each source gets the codes of the places. It gets the position of a place only when the place shares it with that
  *   source. The USGS, EMSC, the centers, the SWPC, GFZ, BoM, Energy-Charts, EIA-930, CISA KEV, GDELT, Radar, Google Cloud, AWS, Azure
  *   and the status pages ask for no place. RansomLook, Ransomfeed and the lists of data breach notices ask for no place too. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
+ *   and the status pages ask for no place. Nasdaq Trader asks for no place too. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
  * - The channels are Pushover, and the Twilio call channel when the secrets have its keys. Each time of the delivery comes
  *   from a fact of the channels.
  * - A spend entry of a channel gives its cap and the watch of the balance of its account.

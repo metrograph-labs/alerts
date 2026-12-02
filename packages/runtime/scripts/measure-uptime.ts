@@ -7,11 +7,20 @@
  * - The output holds no key of the API, no ping URL and no id of a check.
  * - The exit code is 1 when the shared check (`HEALTHCHECKS_LOUD_PING_URL`) is down longer than `JOINT_LIMIT` in 7 days.
  *
- * Usage: `node scripts/measure-uptime.ts` (the private folder is `ALERTS_HOME`, or `~/.alerts`)
+ * A fixed window (AL-148) reads the window from `--from` to `--to` in place of the windows before the read:
+ *
+ * - Each `--exclude <start>/<end>` cuts a span out of the counted time, for example a deploy of a copy.
+ * - The output gives the joint down share, the down share of each copy, their product and the excess (`jointWindowRead`).
+ *   Each has a 95% bootstrap interval over the days of the window.
+ * - The exit code is 1 when the joint down share is above the share of the target (`JOINT_LIMIT` in 7 days).
+ *
+ * Usage: `node scripts/measure-uptime.ts [--from <ISO time> --to <ISO time> [--exclude <ISO time>/<ISO time>]...]`
+ * (the private folder is `ALERTS_HOME`, or `~/.alerts`)
  */
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
 import { redactSecrets } from "@mark1russell7/text/redact";
@@ -21,8 +30,34 @@ import { alertsHome, parseSecrets, readText, SECRETS_FILE } from "../src/config.
 import { checkOfPingUrl, checksRequest } from "../src/heartbeat.ts";
 import { CHECKS_KEY, LOUD_PING_URL_KEY, USER_AGENT_NAME } from "../src/instance.ts";
 import { flipsOf, flipsRequest, JOINT_LIMIT, JOINT_WINDOW, uptimeWindows, type UptimeWindow } from "../src/joint.ts";
+import { jointWindowRead, type CheckFlips, type FixedWindow } from "../src/joint-window.ts";
 
 const print = createPrinter({ out: process.stdout, err: process.stderr });
+
+// The fixed window of the arguments, or undefined for the windows before the read.
+function windowOfArgs(): FixedWindow | undefined {
+  const { values } = parseArgs({ options: { from: { type: "string" }, to: { type: "string" }, exclude: { type: "string", multiple: true } } });
+  if (values.from === undefined && values.to === undefined && values.exclude === undefined) return undefined;
+  const time = (text: string | undefined, name: string): number => {
+    const at = text === undefined ? Number.NaN : Date.parse(text);
+    if (!Number.isFinite(at)) throw new RangeError(`The option ${name} needs an ISO time, for example 2026-12-02T02:30:00Z.`);
+    return at;
+  };
+  const exclude = (values.exclude ?? []).map((span) => {
+    const [start, end, ...rest] = span.split("/");
+    if (rest.length > 0) throw new RangeError("The option --exclude needs two ISO times with a slash between them.");
+    return { start: time(start, "--exclude"), end: time(end, "--exclude") };
+  });
+  return { from: time(values.from, "--from"), to: time(values.to, "--to"), exclude };
+}
+
+let fixed: FixedWindow | undefined;
+try {
+  fixed = windowOfArgs();
+} catch (error) {
+  print.error(errorMessage(error));
+  process.exit(2);
+}
 
 const home = alertsHome(process.env, process.cwd());
 const parsed = parseSecrets(await readText(() => readFile(join(home, SECRETS_FILE), "utf8")));
@@ -65,6 +100,7 @@ if ("problem" in listed) {
 }
 let failed = false;
 const at = realClock.now();
+const read: CheckFlips[] = [];
 for (const name of checks) {
   const found = checkOfPingUrl(listed.body, keys[name]!);
   if (!found.ok || found.check.id === "") {
@@ -79,6 +115,8 @@ for (const name of checks) {
     failed ||= name === LOUD_PING_URL_KEY;
     continue;
   }
+  read.push({ name, flips: flips.flips, status: found.check.status, lag: found.check.timeout + found.check.grace });
+  if (fixed !== undefined) continue;
   const windows = uptimeWindows({ flips: flips.flips, status: found.check.status, lag: found.check.timeout + found.check.grace, at });
   print.line(`${name}: ${found.check.status}. ${windows.map(windowText).join(", ")}.`);
   const week = windows.find((window) => window.size === JOINT_WINDOW);
@@ -87,4 +125,26 @@ for (const name of checks) {
     failed = true;
   }
 }
+if (fixed !== undefined) failed = windowReport(fixed, read) || failed;
 process.exitCode = failed ? 1 : 0;
+
+// The report of a fixed window. It gives true when the joint down share is above the share of the target.
+function windowReport(window: FixedWindow, flips: readonly CheckFlips[]): boolean {
+  const joint = flips.find((check) => check.name === LOUD_PING_URL_KEY);
+  if (joint === undefined) {
+    print.error(`The fixed window needs the flips of ${LOUD_PING_URL_KEY}.`);
+    return true;
+  }
+  const result = jointWindowRead(joint, flips.filter((check) => check !== joint), window);
+  const interval = (value: { readonly estimate: number; readonly low: number; readonly high: number }): string =>
+    `${value.estimate.toFixed(5)} (95% interval ${value.low.toFixed(5)} to ${value.high.toFixed(5)})`;
+  print.line(`Window ${new Date(window.from).toISOString()} to ${new Date(window.to).toISOString()}: ${hours(result.counted)} counted, ${countOf(result.blocks.length, "block")}.`);
+  print.line(`${joint.name}: joint down share ${interval(result.joint.interval)}, ${hours(result.joint.down)} down, ${countOf(result.joint.spans, "span")}.`);
+  for (const copy of result.copies) print.line(`${copy.name}: down share ${copy.downShare.toFixed(5)}, ${hours(copy.down)} down, ${countOf(copy.spans, "span")}.`);
+  if (result.product !== undefined) print.line(`The product of the copy shares: ${interval(result.product)}.`);
+  if (result.excess !== undefined) print.line(`The excess of the joint share over the product: ${interval(result.excess)}.`);
+  const target = JOINT_LIMIT / JOINT_WINDOW;
+  if (result.joint.downShare <= target) return false;
+  print.error(`${joint.name}: the joint down share ${result.joint.downShare.toFixed(5)} is above the share of the target, ${target.toFixed(5)}.`);
+  return true;
+}
