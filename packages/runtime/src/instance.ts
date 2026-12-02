@@ -167,7 +167,7 @@ import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type 
 import { processHeapLimit, routeLine, type RouteLine } from "./route-line.ts";
 import type { FoldContext } from "./state.ts";
 import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
-import { addZoneCodes, codesAtFix, keepShapes, phasedCache, placeCodesKey, refreshUntil, shapeSources, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
+import { addZoneCodes, codesAtFix, keepShapes, phasedCache, placeCodesKey, refreshUntil, shapeSources, statesOf, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { entryPlaces, keepTransitPlaces, PLACES_START_DELAY, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
 import { fixReads, type PositionIntake } from "./position-intake.ts";
@@ -790,11 +790,13 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
   );
   // A place that no regional source covers gets no alert of its area. The usual cause is a missing code or a wrong code.
   // A global source covers each place with no code, so it tells nothing about the codes of a place.
-  // The check adds the codes that hold each code of the place, as the coverage of the view does.
+  // The check adds the codes that hold each code of the place, as the coverage of the view does. A place with a position and
+  // no code of a state gets its zone codes from the outlines of the states near it (AL-17). Thus the check adds these states.
   const regional = descriptors.filter((descriptor) => descriptor.coverage !== "global");
   const kinds = [...new Set(regional.flatMap((descriptor) => descriptor.kinds))];
   const placeProblems = localPlaces(parsed.config).flatMap((place) => {
-    const widened = { ...place, codes: placeCodesWithContaining(place.codes, placeContaining) };
+    const states = statesOf(place.codes, place.at, place.bufferKm).map((code): RegionCode => ({ system: "state", code }));
+    const widened = { ...place, codes: placeCodesWithContaining([...place.codes, ...states], placeContaining) };
     return regional.some((descriptor) => kinds.some((kind) => sourceCovers(descriptor, widened, kind)))
       ? []
       : [`No regional source covers the place ${place.id}. Give the place a code that a source holds: an NWS zone or county, a SAME code, a state or a country (iso3166).`];

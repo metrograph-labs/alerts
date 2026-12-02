@@ -11,14 +11,17 @@
  * - A send that fails goes again after `LOOP_RETRY`, with the same id. Thus the receiver keeps one of each event.
  * - The supervisor reads the keys at its start. A change of the keys takes effect at the next start of the supervisor.
  * - A bad key does not stop the supervisor. The supervisor writes one warning, and it sends no notice.
+ * - A planned stop does not count (AL-294). Before a restart that it asks for, the runtime writes the mark `PLANNED_STOP_FILE`.
+ *   A change of the private files and a restart request are such restarts.
  */
 import { createHash } from "node:crypto";
 import type { Duration, Instant, SecretLookup, SendOutcome } from "@mark1russell7/alerts";
 import { sendWebhookEvent, WEBHOOK_URL, type WebhookFetch, type WebhookSecret } from "@mark1russell7/alerts-channel-webhook";
 import type { Clock } from "@mark1russell7/algebra/clock";
 import { err, ok, type Result } from "@mark1russell7/optional";
+import { valueIn } from "@mark1russell7/quantity";
 import type { LogFields, LogLevel } from "@mark1russell7/service";
-import { RUNTIME_PROGRAM } from "./host.ts";
+import { RUNTIME_GRACE, RUNTIME_PROGRAM } from "./host.ts";
 import { WEBHOOK_SECRET_KEY, webhookSetup } from "./instance.ts";
 
 /** The key of `secrets.env` with the URL of the receiver of the notices of the supervisor of this copy. */
@@ -41,6 +44,36 @@ export const READY_EVENT = "runtime.ready";
 
 /** The most characters of the end of the last stop in an event. */
 export const LAST_LIMIT = 200;
+
+/** The name of the mark of a planned stop, in the folder of the host (AL-294). The runtime writes it before it stops for a restart. */
+export const PLANNED_STOP_FILE = "planned-stop.json";
+
+/** The longest time from the mark of a planned stop to the stop: the stop grace of the runtime, plus 60 s. */
+export const PLANNED_STOP_LIMIT: Duration = valueIn(RUNTIME_GRACE, "ms") + 60_000;
+
+/** This function gives the text of the mark of a planned stop: its cause and its wall time. */
+export function plannedStopText(cause: string, at: Instant): string {
+  return `${JSON.stringify({ format: 1, cause, at: new Date(at).toISOString() })}
+`;
+}
+
+/**
+ * This function tells if the text of a mark is a planned stop of the runtime at `now`. The mark is good when it is
+ * `limit` or less before `now`, and not after `now`. A missing text, a bad text and an old mark are not planned stops.
+ */
+export function isPlannedStop(text: string | undefined, now: Instant, limit: Duration = PLANNED_STOP_LIMIT): boolean {
+  if (text === undefined) return false;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  if (typeof value !== "object" || value === null) return false;
+  const { format, at } = value as Record<string, unknown>;
+  const time = typeof at === "string" ? Date.parse(at) : Number.NaN;
+  return format === 1 && Number.isFinite(time) && time <= now && now - time <= limit;
+}
 
 // The start of the warning of the group at each end of the runtime.
 const STOPPED = `${RUNTIME_PROGRAM} stopped: `;
@@ -180,6 +213,11 @@ export interface LoopNotifierOptions {
   readonly wall: () => Instant;
   /** This function writes a warning of a failed send. The text holds no URL and no secret. */
   readonly warn: (text: string) => void;
+  /**
+   * This function tells if the runtime asked for its last stop (AL-294), and it takes the mark of that stop. A planned
+   * stop does not count toward a loop. Without it, each stop counts.
+   */
+  readonly planned?: (() => boolean) | undefined;
 }
 
 /** The notifier of the loops: the hook of the log of the supervisor, and the stop of its timers. */
@@ -246,6 +284,7 @@ export function loopNotifier(options: LoopNotifierOptions): LoopNotifier {
     if (stopped) return;
     const entry = supervisorEntry(level, message, fields, options.clock.now());
     if (entry === undefined) return;
+    if (entry.kind === "stop" && options.planned?.() === true) return;
     if (entry.kind === "stop") walls.set(entry.at, options.wall());
     apply(entry);
   };

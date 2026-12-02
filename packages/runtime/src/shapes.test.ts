@@ -2,7 +2,7 @@ import { CONFIG_FORMAT, type AlertConfig, type Incident, type MapRegion, type Pl
 import type { Refreshed, RefreshInput, ShapeStore } from "@mark1russell7/alerts-shapes-nws";
 import { NWS_DESCRIPTOR, NWS_PROVIDER } from "@mark1russell7/alerts-source-nws-api";
 import { describe, expect, it } from "vitest";
-import { addZoneCodes, keepShapes, liveCodes, placeCodesKey, refreshUntil, shapeReport, wantedShapes, withZoneCodes, zoneCodesText, type ShapeKeeper, type ShapeOutcome } from "./shapes.ts";
+import { addZoneCodes, codesAtFix, keepShapes, liveCodes, placeCodesKey, refreshUntil, shapeReport, statesOf, wantedShapes, withZoneCodes, zoneCodesText, type ShapeKeeper, type ShapeOutcome } from "./shapes.ts";
 
 /** This function reads the basemap, waits for the build that the read starts, and gives the basemap of that build (AL-213). */
 async function settled(keeper: ShapeKeeper): Promise<readonly MapRegion[]> {
@@ -113,6 +113,14 @@ describe("the codes of the outlines", () => {
     const world: WatchedPlace = { id: "place-us" as PlaceId, codes: [{ system: "iso3166", code: "US" }], bufferKm: 0 };
     expect(wantedShapes([world], [])).toEqual({ states: [], codes: [] });
   });
+
+  it("wants the states near the position of a place with no code of a state (AL-17)", () => {
+    // A public position in the middle of Kansas, and one on the line of Kansas and Missouri.
+    const middle: WatchedPlace = { id: "place-new" as PlaceId, at: [-97.61, 38.84], codes: [], bufferKm: 5 };
+    const line: WatchedPlace = { id: "place-line" as PlaceId, at: [-94.58, 39.1], codes: [{ system: "iso3166", code: "US" }], bufferKm: 5 };
+    expect(wantedShapes([middle], [])).toEqual({ states: ["KS"], codes: [] });
+    expect(wantedShapes([line], []).states).toEqual(["KS", "MO"]);
+  });
 });
 
 // Two squares of one degree in Kansas with a shared edge at the longitude -97, and a square in Texas.
@@ -133,6 +141,16 @@ const outlines = (state: string): readonly MapRegion[] => OUTLINES[state] ?? [];
 /** This function gives a configuration with these places and no person. */
 const configOf = (...places: PlaceConfig[]): AlertConfig => ({ format: CONFIG_FORMAT, places, people: [], contacts: [], policies: [] });
 const kansasPlace: PlaceConfig = { id: "place-ks" as PlaceId, label: "A place", at: [-97.5, 37.5], codes: [{ system: "same", code: "020173" }], bufferKm: 0 };
+
+describe("statesOf", () => {
+  it("takes the states of the codes first, and the states near the position only with no code of a state (AL-17)", () => {
+    expect(statesOf([{ system: "ugc", code: "TXC029" }], [-97.61, 38.84], 5)).toEqual(["TX"]);
+    expect(statesOf([], [-97.61, 38.84], 5)).toEqual(["KS"]);
+    expect(statesOf([], undefined, 5)).toEqual([]);
+    // A position far from each state gives no state.
+    expect(statesOf([], [-40, 35], 5)).toEqual([]);
+  });
+});
 
 describe("withZoneCodes", () => {
   it("adds the codes of the zones that contain the position, after the codes of the file", () => {
@@ -168,6 +186,34 @@ describe("withZoneCodes", () => {
     }).places;
     expect(asked).toEqual(["KS"]);
     expect(place?.codes).toEqual(wrong.codes);
+  });
+
+  it("gives the zone codes of a new place with only a position, from the outlines of the states near it (AL-17)", () => {
+    const asked: string[] = [];
+    const fresh: PlaceConfig = { id: "place-new" as PlaceId, label: "A new place", at: [-97.5, 37.5], codes: [], bufferKm: 0 };
+    const [place] = withZoneCodes(configOf(fresh), (state) => {
+      asked.push(state);
+      return outlines(state);
+    }).places;
+    expect(asked).toEqual(["KS"]);
+    expect(place?.codes).toEqual([
+      { system: "same", code: "020173" },
+      { system: "state", code: "KS" },
+      { system: "ugc", code: "KSC173" },
+      { system: "ugc", code: "KSZ083" },
+    ]);
+  });
+
+  it("gives the zone codes at a fix of a moving place with no code of a state (AL-17)", () => {
+    const moving: PlaceConfig = { id: "place-car" as PlaceId, label: "A car", codes: [{ system: "iso3166", code: "US" }], bufferKm: 0 };
+    expect(codesAtFix(moving, [-98.5, 29.5], 1, outlines)).toEqual([
+      { system: "iso3166", code: "US" },
+      { system: "same", code: "048029" },
+      { system: "state", code: "TX" },
+      { system: "ugc", code: "TXC029" },
+    ]);
+    // A fix far from each state keeps the codes of the file.
+    expect(codesAtFix(moving, [-40, 35], 1, outlines)).toEqual(moving.codes);
   });
 
   it("gives one key for the same codes, and a new key for new codes", () => {

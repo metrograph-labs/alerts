@@ -12,6 +12,7 @@
  *   its console, `conhost.exe`.
  * - A hold mark of a deploy stops the runtime, and the supervisor starts no runtime until the mark goes (`hold.ts`, AL-259).
  */
+import { readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +25,7 @@ import { readCopySettings } from "./copy.ts";
 import { holdWatch } from "./hold.ts";
 import { declareSupervisor, hostFolder, hostGroup, RUNTIME_HEAP_VARIABLE, runtimeHeap, supervisorDiscovery, supervisorHome, watchesConsole } from "./host.ts";
 import { WEBHOOK_USER_AGENT } from "./instance.ts";
-import { loopNotifier, loopReceiver, type LoopNotifier } from "./loop-notice.ts";
+import { isPlannedStop, loopNotifier, loopReceiver, PLANNED_STOP_FILE, type LoopNotifier } from "./loop-notice.ts";
 import { outputOf, timedLogger, type Output } from "./output.ts";
 import { checkoutOf, DEPLOY_LOCK_FILE, entryRoot, slotsOfCheckout, withDeployLock } from "./slots.ts";
 import { startAfterSwapBack, SWAP_BACK_START_LIMIT, swapBackEntry, swapBackWatch, type SwapBackWatch } from "./swap-back.ts";
@@ -50,7 +51,38 @@ async function notifierOf(home: string, clock: Clock, out: Output): Promise<Loop
   if (receiver.value === undefined) return undefined;
   const copy = await readCopySettings(home);
   if (copy.tag === "err") out.warn(`The notices of the supervisor use the copy id ${ONLY_COPY.id}: ${copy.error.join(" ")}`);
-  return loopNotifier({ copy: copy.tag === "ok" ? copy.value.id : ONLY_COPY.id, receiver: receiver.value, fetch, userAgent: WEBHOOK_USER_AGENT, clock, wall: () => Date.now(), warn: (line) => out.warn(line) });
+  return loopNotifier({
+    copy: copy.tag === "ok" ? copy.value.id : ONLY_COPY.id,
+    receiver: receiver.value,
+    fetch,
+    userAgent: WEBHOOK_USER_AGENT,
+    clock,
+    wall: () => Date.now(),
+    warn: (line) => out.warn(line),
+    planned: plannedStop(home),
+  });
+}
+
+/**
+ * This function gives the check of a planned stop (AL-294). The check reads the mark of the runtime, and it removes the
+ * mark. Thus one mark excuses one stop. The read and the remove are small and synchronous, because the hook of the log does not wait.
+ */
+function plannedStop(home: string): () => boolean {
+  const path = join(hostFolder(home), PLANNED_STOP_FILE);
+  return () => {
+    let text: string;
+    try {
+      text = readFileSync(path, "utf8");
+    } catch {
+      return false;
+    }
+    try {
+      rmSync(path, { force: true });
+    } catch {
+      // A mark that stays is old at the next stop, thus it excuses no other stop.
+    }
+    return isPlannedStop(text, Date.now());
+  };
 }
 
 /**
