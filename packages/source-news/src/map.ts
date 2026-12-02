@@ -6,6 +6,8 @@
  * with a probability below `LIKELY_FROM` gives the certainty `possible`, and a higher reading gives `likely`. A news
  * report is not `observed` at any time. A reading with no point gives no report and the problem "no place".
  *
+ * A point from the geocoder of the fetch adds the credit and the license of OpenStreetMap to the parameters of the report.
+ *
  * The news reports an event after it happens, so the urgency of each report is `past`. In an incident with an official
  * warning, the merge keeps the higher urgency of the warning.
  */
@@ -34,6 +36,12 @@ export const NEWS_CREDIT = "The GDELT Project, https://www.gdeltproject.org/";
 
 /** The terms of use of GDELT: free use and redistribution, with a citation and a link. */
 export const NEWS_TERMS_URL = "https://www.gdeltproject.org/about.html#termsofuse";
+
+/** The credit that the license of the data of OpenStreetMap asks for, with the link to its copyright page. The geocoder gives this data. */
+export const OSM_CREDIT = "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright";
+
+/** The license of the data of OpenStreetMap: the Open Database License (ODbL). */
+export const OSM_LICENSE_URL = "https://opendatacommons.org/licenses/odbl/";
 
 /**
  * The radius of the circle of a report, in kilometers. The reader gives the point of a named place, for example a
@@ -68,7 +76,9 @@ const decodeReading = decodeFields({
   reason: decodeOptional(decodeText),
 });
 
-const decodeBody = decodeFields({ item: decodeItem, reading: decodeReading });
+const decodeLocated = decodeFields({ by: decodeText, name: decodeOptional(decodeText) });
+
+const decodeBody = decodeFields({ item: decodeItem, reading: decodeReading, located: decodeOptional(decodeLocated) });
 
 /** The fields of a body that the map reads. */
 type Body = Decoded<typeof decodeBody>;
@@ -102,7 +112,7 @@ function mapOrThrow(observation: Observation): MapResult {
   const read = readBody(observation.body);
   if (read.tag === "err") return { reports: [], problems: [read.error] };
   if (read.value === "head") return { reports: [], problems: [] };
-  const { item, reading } = read.value;
+  const { item, reading, located } = read.value;
   const problems: MapProblem[] = [];
   if (!knownKind(reading.kind) || !hasKind(NEWS_KINDS, reading.kind)) problems.push({ path: "reading.kind", message: `the kind ${JSON.stringify(reading.kind)} is not a kind of this source`, fatal: true });
   if (reading.probability < 0 || reading.probability > 1) problems.push({ path: "reading.probability", message: "the probability is not from 0 to 1", fatal: true });
@@ -126,6 +136,7 @@ function mapOrThrow(observation: Observation): MapResult {
   ]
     .filter((part) => part !== "")
     .join(" ");
+  const geocoded = located?.by === "geocoder";
   const report: Report = {
     id: reportId({ source: SOURCE_ID, key: item.id, sent }),
     source: SOURCE_ID,
@@ -156,8 +167,10 @@ function mapOrThrow(observation: Observation): MapResult {
       probability: [String(reading.probability)],
       decider: [reading.decider],
       feed: [item.feed],
-      credit: [NEWS_CREDIT],
-      terms: [NEWS_TERMS_URL],
+      credit: geocoded ? [NEWS_CREDIT, OSM_CREDIT] : [NEWS_CREDIT],
+      terms: geocoded ? [NEWS_TERMS_URL, OSM_LICENSE_URL] : [NEWS_TERMS_URL],
+      ...(located === undefined ? {} : { located: [located.by] }),
+      ...(geocoded && located.name !== undefined ? { "place-found": [located.name] } : {}),
     },
   };
   return { reports: [report], problems: [] };
