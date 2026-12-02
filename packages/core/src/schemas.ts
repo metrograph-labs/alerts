@@ -593,6 +593,19 @@ const cellUses = z
   .readonly()
   .refine((uses) => !uses.includes("internet") || uses.includes("dns"), "A use of the internet needs the DNS resolver of the cell: add dns to uses.");
 
+// The skip of the observe mode (AL-275): a reason that is not blank, and a bound of a whole count in a finite window.
+const observeSkip = z
+  .strictObject({
+    reason: z.string().refine((reason) => reason.trim() !== "", "The skip of the observe mode has no reason."),
+    bound: z
+      .strictObject({
+        reports: z.number().int("The bound is a whole count.").min(1, "The bound is 1 report or more."),
+        per: positiveDuration.refine(Number.isFinite, "The window of the bound is finite."),
+      })
+      .readonly(),
+  })
+  .readonly();
+
 /** This schema checks the facts of a source. Its `dependsOn` holds no resource of the cell. */
 export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescriptor> = schemaOf<SourceDescriptor>()(
   z
@@ -613,6 +626,7 @@ export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescripto
       canary: z.string().exactOptional(),
       measures: sourceMeasures.exactOptional(),
       matchesOnMachine: z.literal(true).exactOptional(),
+      observeSkip: observeSkip.exactOptional(),
     })
     .readonly(),
 );
