@@ -509,6 +509,15 @@ The history of the up time stays in the log of each copy (AL-261). Healthchecks.
 - A build before AL-261 does not know these types. Thus after the first deploy with them, the watch of the swap does not swap back.
 - The script `scripts/measure-uptime.ts` gives the shares of each check of `secrets.env`. It gives the exit code 1 when the joint down time of 7 days is longer than the limit.
 
+A measure of a change (AL-148) reads a fixed window after the change. `jointWindowRead` gives this read, and `measure-uptime.ts --from --to` prints it.
+
+- The counted time is the window less the spans of `--exclude`, for example the deploy spans of a copy. A down span counts only in the counted time.
+- The shared check gives the joint down share. The check of each copy gives its own down share.
+- Copies with no shared cause have a joint down share equal to the product of the copy shares. The excess is the joint down share less the product.
+- Each share has a 95% bootstrap interval over the days of the window. The down hours of one day stay in one block.
+- The span sums use the range sets of `@mark1russell7/collections`.
+- The script gives the exit code 1 when the joint down share is above the share of the target: 10 minutes in 7 days.
+
 A drift report (AL-139) tells that a copy host does not agree with its code, or that its daily check cannot read. A drift report has no area. Its subject is `{ system: "alerts.copy", id: <name of the check> }` (`COPY_SUBJECT`). Its kind is `system.drift.<stage>`, and it gets `notice` at most. `driftStages` gives the stages of a `DriftCheck` at a time:
 
 | Stage | Condition | Severity, urgency |
