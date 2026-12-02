@@ -7,12 +7,12 @@
  * the series with no times. Thus a minute that two fetches give keeps its id, and the runtime keeps it one time.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
 import { createRequester } from "@mark1russell7/alerts-fetch";
 import { isRecord, readTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
-import { ENERGY_CHARTS_LICENSE, FREQUENCY_REGION, FREQUENCY_UNIT, minuteBody, MINUTE_MS, SECONDS, SOURCE_ID } from "./map.ts";
+import { ENERGY_CHARTS_LICENSE, FREQUENCY_REGION, FREQUENCY_UNIT, minuteBody, minuteText, MINUTE_MS, SECONDS, SOURCE_ID } from "./map.ts";
 
 /** The base URL of the API of Energy-Charts. */
 export const ENERGY_CHARTS_BASE_URL = "https://api.energy-charts.info";
@@ -45,15 +45,58 @@ export interface EnergyChartsFetchOptions {
   readonly timeoutMs?: number;
 }
 
+/**
+ * The count of whole minutes before the current minute that one query asks for at most: 12 hours. A gap of the meter
+ * fills late, and the longest gap that filled late in the record of 2026-11-18 to 2026-12-02 had 471 minutes (AL-270).
+ * A minute that is older than this span is lost.
+ */
+export const MAX_SPAN_MINUTES = 720;
+
 /** The input of the fetch function, as the contract gives it. */
 export interface EnergyChartsFetchInput {
   readonly watch: Watch;
+  /** The cursor of the last fetch that the runtime kept (`cursorOf`). With no cursor, the query asks for `WINDOW_MINUTES` minutes. */
+  readonly cursor?: Cursor;
 }
 
-/** This function gives the path of the query at the time `now`: the `WINDOW_MINUTES` whole minutes before the current minute, and the current minute. */
-export function queryPath(now: Instant): string {
-  const start = (Math.floor(now / MINUTE_MS) - WINDOW_MINUTES) * (MINUTE_MS / 1000);
+/** This function gives the cursor of the oldest minute that a fetch did not get: the next query starts at that minute. */
+export function cursorOf(missing: Instant): Cursor {
+  return { missing: minuteText(missing) };
+}
+
+/** This function reads the oldest missing minute of a cursor. A value that is not the start of a minute gives `undefined`. */
+export function readCursor(cursor: Cursor | undefined): Instant | undefined {
+  const text = cursor?.["missing"];
+  const time = text === undefined ? Number.NaN : Date.parse(text);
+  return Number.isFinite(time) && time % MINUTE_MS === 0 ? time : undefined;
+}
+
+/**
+ * This function gives the start of the query at the time `now`. The query asks for the `WINDOW_MINUTES` whole minutes
+ * before the current minute, or from the oldest missing minute `missing` when that minute is older. The query asks for
+ * at most `MAX_SPAN_MINUTES` minutes before the current minute.
+ */
+export function queryStart(now: Instant, missing?: Instant): Instant {
+  const current = Math.floor(now / MINUTE_MS) * MINUTE_MS;
+  const window = current - WINDOW_MINUTES * MINUTE_MS;
+  return missing === undefined ? window : Math.max(current - MAX_SPAN_MINUTES * MINUTE_MS, Math.min(window, missing));
+}
+
+/** This function gives the path of the query at the time `now`: from `queryStart` to the time `now`. */
+export function queryPath(now: Instant, missing?: Instant): string {
+  const start = queryStart(now, missing) / 1000;
   return `${FREQUENCY_PATH}?region=${FREQUENCY_REGION}&start=${String(start)}&end=${String(Math.floor(now / 1000))}`;
+}
+
+/**
+ * This function gives the oldest missing minute after one answer: the first minute from `start` with no complete
+ * minute in `minutes`. When no minute is missing, it gives the minute after the newest complete minute.
+ */
+export function oldestMissing(start: Instant, minutes: readonly Instant[]): Instant {
+  const got = new Set(minutes);
+  const newest = minutes.reduce((a, b) => Math.max(a, b), start - MINUTE_MS);
+  for (let minute = start; minute <= newest; minute += MINUTE_MS) if (!got.has(minute)) return minute;
+  return newest + MINUTE_MS;
 }
 
 /** The body of the answer of the API for a window with no rows (`fixtures/README.md`). */
@@ -72,6 +115,8 @@ export interface Read {
   readonly observations: readonly Observation[];
   /** True: the answer has the envelope of the frequency series with its license, and each row is valid. */
   readonly complete: boolean;
+  /** The start of each complete minute of the answer, in time order. An answer that is not the frequency series has none. */
+  readonly minutes: readonly Instant[];
 }
 
 /** This function gives the time of a row: a whole second. Each other value gives `undefined`. */
@@ -125,7 +170,7 @@ export function readAnswer(reply: Reply, url: string, series: string, fetched: I
     from === undefined ||
     until === undefined
   ) {
-    return { observations: [observation(reply.body)], complete: false };
+    return { observations: [observation(reply.body)], complete: false, minutes: [] };
   }
   const minutes = new Map<Instant, (number | null)[]>();
   const invalid = new Set<string>();
@@ -145,15 +190,18 @@ export function readAnswer(reply: Reply, url: string, series: string, fetched: I
   // A minute that starts before `available_from` is a part of a minute: the query or the data starts in it.
   const complete = [...minutes].filter(([minute]) => minute >= from && minute + MINUTE_MS - 1000 <= until).sort(([a], [b]) => a - b);
   const bodies = new Set([...complete.map(([minute, values]) => minuteBody(minute, values)), ...invalid]);
-  return { observations: [...bodies].map(observation), complete: invalid.size === 0 };
+  return { observations: [...bodies].map(observation), complete: invalid.size === 0, minutes: complete.map(([minute]) => minute) };
 }
 
 /**
  * This function makes the fetch function of the Energy-Charts source. The fetch does not throw for a failure of the
  * source: it gives `{ ok: false }`. It throws only when the signal of the caller aborts.
  *
- * Each fetch is one GET of the past minutes. The answers have no validators, so the fetch sends no condition. The fetch
- * gives no cursor. The canary check (`checkCanary`) tells of an old series.
+ * Each fetch is one GET of the past minutes. The answers have no validators, so the fetch sends no condition. The canary
+ * check (`checkCanary`) tells of an old series.
+ *
+ * The cursor holds the oldest missing minute (`oldestMissing`), and the next query starts at that minute (`queryStart`).
+ * Thus a gap of the meter that fills after more than `WINDOW_MINUTES` minutes comes in at the next fetch (AL-270).
  *
  * A cut with no framing can look whole to the HTTP client. A cut answer does not parse, so it fails the fetch.
  */
@@ -170,14 +218,17 @@ export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (inp
   const now = options.pace.now;
   const series = `${requester.baseUrl}${FREQUENCY_PATH}?region=${FREQUENCY_REGION}`;
 
-  return async (_input, signal) => {
-    const requested = await requester.get({ path: queryPath(now()), what: "the grid frequency of the past minutes" }, signal);
+  return async (input, signal) => {
+    const asked = now();
+    const start = queryStart(asked, readCursor(input.cursor));
+    const requested = await requester.get({ path: queryPath(asked, start), what: "the grid frequency of the past minutes" }, signal);
     // An empty window is a gap of the meter, not a refusal (AL-269). The canary tells of the old series.
-    if (!requested.ok && isEmptyWindow(requested.answer?.reply)) return { ok: true, observations: [], complete: true };
+    if (!requested.ok && isEmptyWindow(requested.answer?.reply)) return { ok: true, observations: [], complete: true, cursor: cursorOf(start) };
     if (!requested.ok) return { ok: false, failure: requested.failure };
     const { url, answer, latency } = requested;
     const read = readAnswer(answer.reply, url, series, now(), latency);
     if (read === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    return { ok: true, observations: read.observations, complete: read.complete };
+    const cursor = read.minutes.length === 0 && !read.complete ? {} : { cursor: cursorOf(oldestMissing(start, read.minutes)) };
+    return { ok: true, observations: read.observations, complete: read.complete, ...cursor };
   };
 }

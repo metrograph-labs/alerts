@@ -13,7 +13,7 @@ import { mapObservation } from "./map.ts";
 
 export { checkCanary, NEWEST_MAX_AGE_MS } from "./check.ts";
 export { ENERGY_CHARTS_DESCRIPTOR, ENERGY_CHARTS_MEASURES, FETCH_INTERVAL_MS, MEASURE_DELAY_MS } from "./descriptor.ts";
-export { createEnergyChartsFetch, ENERGY_CHARTS_BASE_URL, FREQUENCY_PATH, MIN_INTERVAL_MS, queryPath, readAnswer, WINDOW_MINUTES } from "./fetch.ts";
+export { createEnergyChartsFetch, cursorOf, ENERGY_CHARTS_BASE_URL, FREQUENCY_PATH, MAX_SPAN_MINUTES, MIN_INTERVAL_MS, oldestMissing, queryPath, queryStart, readAnswer, readCursor, WINDOW_MINUTES } from "./fetch.ts";
 export type { EnergyChartsFetchInput, EnergyChartsFetchOptions, Read } from "./fetch.ts";
 export {
   ENERGY_CHARTS_CREDIT,
