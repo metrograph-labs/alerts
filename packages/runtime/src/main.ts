@@ -356,7 +356,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const blocks = blockTally();
   // The tally of the garbage collection (AL-274). Only the profile daemon has the memory status file, thus only it observes.
   const gc = gcTally();
-  const stopGc = !fold && name === "daemon" ? watchGc({ tally: gc, wall: () => wall.now() }) : undefined;
+  const stopGc = !fold && name === "daemon" ? watchGc({ tally: gc, wall: () => wall.now(), heapUsed: () => getHeapStatistics().used_heap_size }) : undefined;
   // The watch of the event loop starts at the good start (AL-88). A start folds the log in one block, and the ready window of the supervisor measures it.
   let loopWatch: LoopWatch | undefined;
   // The worker of checkpoints (AL-222). It starts at the good start, thus the start has no more threads.

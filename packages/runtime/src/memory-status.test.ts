@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BLOCK_PHASES, BLOCK_TALLY_LONGEST, blockTally } from "./block-watch.ts";
-import { GC_KINDS, GC_TALLY_LONGEST, gcTally } from "./gc-tally.ts";
+import { GC_KINDS, GC_TALLY_LONGEST, GC_TROUGH_SPAN, GC_TROUGHS_KEPT, gcTally } from "./gc-tally.ts";
 import { MEMINFO_FIELDS, MEMINFO_PATH, MEMORY_STATUS_LIMIT, MEMORY_STATUS_PHASES, memoryStatusPath, memoryStatusReader, memoryStatusText, procFields, VMSTAT_FIELDS, VMSTAT_PATH, type HostMemory, type MemoryStatus } from "./memory-status.ts";
 
 const KIB = 1024;
@@ -82,6 +82,15 @@ describe("the memory status file of the child (AL-256)", () => {
         { kind: "minor", ms: 2, at: "2026-11-30T11:59:40.000Z" },
       ],
     });
+    // The troughs are pairs of minutes since the start of the child and KiB, the oldest first.
+    gc.trough(STARTED + 60_000, 200 * KIB * KIB);
+    gc.trough(STARTED + GC_TROUGH_SPAN + 60_000, 210.4 * KIB * KIB);
+    const withTroughs = JSON.parse(memoryStatusText({ at: AT, startedAt: STARTED, child: { ...CHILD, heapLimit: 1 }, blocks, gc })) as MemoryStatus;
+    const span = Math.floor((STARTED + 60_000) / GC_TROUGH_SPAN) * GC_TROUGH_SPAN;
+    expect(withTroughs.gc?.troughs).toEqual([
+      [Math.round((span - STARTED) / 60_000), 200 * KIB],
+      [Math.round((span + GC_TROUGH_SPAN - STARTED) / 60_000), Math.round(210.4 * KIB)],
+    ]);
     // A file with no tally of the garbage collection has no field of it.
     expect(JSON.parse(memoryStatusText({ at: AT, startedAt: STARTED, child: { ...CHILD, heapLimit: 1 }, blocks })) as MemoryStatus).not.toHaveProperty("gc");
   });
@@ -93,6 +102,8 @@ describe("the memory status file of the child (AL-256)", () => {
     for (const phase of long.slice(0, BLOCK_TALLY_LONGEST)) blocks.add({ phase, ms: 9e11, at: AT, gcMs: 9e11 });
     const gc = gcTally();
     for (const kind of GC_KINDS) for (let index = 0; index < GC_TALLY_LONGEST; index += 1) gc.add({ kind, ms: 9e11, at: AT });
+    // A child of a long age and a large heap gives the widest pairs of the troughs.
+    for (let span = 0; span < GC_TROUGHS_KEPT; span += 1) gc.trough(AT + 9e9 + span * GC_TROUGH_SPAN, 9e11);
     const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999], ["oomKills", 999_999_999]]) as HostMemory;
     const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11 }, blocks, gc });
     expect(Buffer.byteLength(text)).toBeLessThan(MEMORY_STATUS_LIMIT);
