@@ -14,7 +14,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
 import { isRecord, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
@@ -185,7 +185,7 @@ export function createStatusPageFetch(options: StatusPageFetchOptions): (input: 
     pace: options.pace,
     transport: options.transport,
     baseUrl: page.base,
-    headers: { accept: format.accept, "user-agent": options.userAgent },
+    headers: { accept: acceptAny(format.accept), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? SUMMARY_TIMEOUT_MS,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });

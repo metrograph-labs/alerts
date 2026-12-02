@@ -7,7 +7,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { CLAIM_LIFE_MS, DAY_MS, type ClaimBody } from "./claim.ts";
@@ -69,7 +69,7 @@ export function createRansomFetch(provider: RansomProvider, options: RansomFetch
     pace: options.pace,
     transport: options.transport,
     baseUrl: new URL(options.baseUrl ?? feedUrl.origin).origin,
-    headers: { accept: provider.accept, "user-agent": options.userAgent },
+    headers: { accept: acceptAny(provider.accept), "user-agent": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
   });

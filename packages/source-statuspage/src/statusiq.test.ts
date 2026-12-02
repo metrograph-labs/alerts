@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { FetchOutcome, Observation, ObservationId, PlaceId, Watch } from "@mark1russell7/alerts";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
+import { admits, takesAnyType } from "@mark1russell7/alerts-fetch";
 import { describe, expect, it } from "vitest";
 import { createStatusPageFetch, pagePath, SUMMARY_PATH } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
@@ -179,7 +180,9 @@ describe("the fetch of a page of StatusIQ", () => {
     expect(observationsOf(outcome)).toHaveLength(2);
     expect(observationsOf(outcome).every((observation) => observation.contentType === "application/json" && observation.source === PAGE.id)).toBe(true);
     expect(sent.map((exchange) => exchange.url)).toEqual(["https://status.pushover.net/rss"]);
-    expect(sent[0]?.headers["accept"]).toBe("application/rss+xml, application/xml;q=0.9");
+    expect(admits(sent[0]?.headers["accept"] ?? "", "application/rss+xml")).toBe(true);
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
     expect(sent[0]?.headers["user-agent"]).toBe("alerts-tests");
   });
 

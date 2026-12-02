@@ -8,7 +8,7 @@
  */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { readAdvisory } from "./document.ts";
@@ -96,7 +96,7 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
     pace: options.pace,
     transport: options.transport,
     baseUrl: origin,
-    headers: { accept: "application/json", "user-agent": options.userAgent },
+    headers: { accept: acceptAny("application/json"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? CSAF_TIMEOUT_MS,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });

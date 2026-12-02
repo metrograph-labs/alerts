@@ -3,6 +3,7 @@ import { observationId, type FetchOutcome, type PlaceId, type SourceId, type Wat
 import fc from "fast-check";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
+import { takesAnyType } from "@mark1russell7/alerts-fetch";
 import { describe, expect, it } from "vitest";
 import type { CapFeed } from "./feed.ts";
 import { createCapFeedFetch, SET_ASIDE_AFTER } from "./fetch.ts";
@@ -88,6 +89,9 @@ describe("createCapFeedFetch", () => {
     expect(sent[0]?.headers).toMatchObject({ "user-agent": "alerts-tests" });
     expect(sent[0]?.headers["accept"]).toContain("application/rss+xml");
     expect(sent[1]?.headers["accept"]).toContain("application/cap+xml");
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
+    expect(takesAnyType(sent[1]!.headers["accept"] ?? "")).toBe(true);
     expect(outcome).toMatchObject({ ok: true, complete: true });
     expect(outcome.ok && outcome.cursor).toBeUndefined();
     expect(urlsOf(outcome)).toEqual(URLS);
