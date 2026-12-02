@@ -1381,7 +1381,8 @@ describe("openInstance", () => {
   it("does not start when no regional source covers a place", () => {
     // A marine zone is in no state and no country, so no code of a country holds it. The coverage of each regional source is a list of countries.
     // The SWPC and GFZ cover the whole Earth, so they cover the place with no code. The check does not count them.
-    const place = CONFIG.places[0]!;
+    // A place with a position gets the states near it (AL-17). Thus this place has no position.
+    const { at: _at, ...place } = CONFIG.places[0]!;
     const config: AlertConfig = { ...CONFIG, places: [{ ...place, codes: [{ system: "ugc", code: "GMZ550" }] }] };
     expect(messageOf(() => open(store(SECRETS), config))).toContain("No regional source covers the place place-1.");
   });
@@ -2260,6 +2261,14 @@ describe("the check of the instance", () => {
 
   it("finds no problem in a configuration that starts", () => {
     expect(instanceProblems(parse(CONFIG, store(SECRETS)), store(SECRETS), INSTANCE_SOURCES, 0)).toEqual([]);
+  });
+
+  it("counts the states near the position of a place with no code as its cover (AL-17)", () => {
+    const fresh: AlertConfig = { ...CONFIG, places: [{ ...CONFIG.places[0]!, codes: [] }] };
+    expect(instanceProblems(parse(fresh, store(SECRETS)), store(SECRETS), INSTANCE_SOURCES, 0)).toEqual([]);
+    const { at: _at, ...noPosition } = CONFIG.places[0]!;
+    const lost: AlertConfig = { ...CONFIG, places: [{ ...noPosition, codes: [{ system: "ugc", code: "GMZ550" }] }] };
+    expect(instanceProblems(parse(lost, store(SECRETS)), store(SECRETS), INSTANCE_SOURCES, 0)).toEqual([expect.stringContaining("No regional source covers the place place-1.")]);
   });
 
   it("finds no problem in a place that has only its county code, because the county is in a state of the country", () => {
