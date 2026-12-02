@@ -1,7 +1,7 @@
 import { MEMORY_FLOOR, MEMORY_HOLD } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { hostMemoryWatch, MEMORY_KILLS_KEPT, memoryWatchSettings, statusKills } from "./host-memory.ts";
-import { MEMINFO_PATH, VMSTAT_PATH } from "./memory-status.ts";
+import { MEMINFO_PATH, VMSTAT_PATH } from "./host-memory.ts";
 
 const MIB = 1024 * 1024;
 const AT = Date.UTC(2026, 11, 2, 12);

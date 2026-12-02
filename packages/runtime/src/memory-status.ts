@@ -17,6 +17,7 @@ import { workerLoop, type WorkerLoop } from "@mark1russell7/service";
 import { BLOCK_TALLY_LEAST, type BlockTally, type PhaseScope } from "./block-watch.ts";
 import { GC_KINDS, type GcKind, type GcTally, type GcTotal } from "./gc-tally.ts";
 import { hostFolder, RUNTIME_PROGRAM } from "./host.ts";
+import { MEMINFO_PATH, procFields, VMSTAT_PATH } from "./host-memory.ts";
 
 /** The name of the memory status file in the folder of the logs of the host. */
 export const MEMORY_STATUS_FILE: string = `${RUNTIME_PROGRAM}-memory.json`;
@@ -33,28 +34,8 @@ export const MEMORY_STATUS_LIMIT = 2_048;
 /** The count of the phases with blocks that the file names. The other phases go into one count. */
 export const MEMORY_STATUS_PHASES = 8;
 
-/** The path of the memory counts of a Linux host. */
-export const MEMINFO_PATH = "/proc/meminfo";
-
-/** The path of the counts of the virtual memory of a Linux host. */
-export const VMSTAT_PATH = "/proc/vmstat";
-
-/**
- * This function reads the numbers of the named fields from the text of a file of `/proc`. It reads the lines of
- * `/proc/meminfo` (`MemTotal:  1024 kB`) and of `/proc/vmstat` (`pswpin 10`). A value in kB becomes a value in bytes. A
- * field with no line has no value.
- */
-export function procFields<N extends string>(text: string, names: readonly N[]): Partial<Record<N, number>> {
-  const fields: Partial<Record<N, number>> = {};
-  for (const line of text.split("\n")) {
-    const match = /^(\w+):?\s+(\d+)(\s+kB)?\s*$/.exec(line);
-    if (match === null) continue;
-    const name = match[1] as N;
-    if (!names.includes(name)) continue;
-    fields[name] = Number(match[2]) * (match[3] === undefined ? 1 : 1024);
-  }
-  return fields;
-}
+/** This module gives the `/proc` reader of `host-memory.ts` again, under its old names. */
+export { MEMINFO_PATH, procFields, VMSTAT_PATH };
 
 /** The fields of `/proc/meminfo` that the file holds, in bytes. */
 export const MEMINFO_FIELDS = ["MemAvailable", "MemTotal", "SwapTotal", "SwapFree", "Cached"] as const;

@@ -5,15 +5,38 @@
  * - The free memory is the field `MemAvailable` of `/proc/meminfo`.
  * - The count of the stops is the field `oom_kill` of `/proc/vmstat`, since the start of the host.
  * - A stop that stopped the runtime shows at the next start: the memory status file of the last run holds the old count.
+ * - This module imports no module of the runtime. The module `instance.ts` imports it, and an import of `host.ts` makes a loop.
  */
 import { MEMORY_FLOOR, MEMORY_HOLD, type Duration, type Instant, type MemoryConfig, type MemoryKill, type MemoryWatch } from "@mark1russell7/alerts";
-import { MEMINFO_PATH, procFields, VMSTAT_PATH } from "./memory-status.ts";
 
 /** The count of the stops that the watch keeps. The system report shows only the latest stop. */
 export const MEMORY_KILLS_KEPT = 8;
 
 /** The count of the bytes in one mebibyte. */
 const MIB = 1024 * 1024;
+
+/** The path of the memory counts of a Linux host. */
+export const MEMINFO_PATH = "/proc/meminfo";
+
+/** The path of the counts of the virtual memory of a Linux host. */
+export const VMSTAT_PATH = "/proc/vmstat";
+
+/**
+ * This function reads the numbers of the named fields from the text of a file of `/proc`. It reads the lines of
+ * `/proc/meminfo` (`MemTotal:  1024 kB`) and of `/proc/vmstat` (`pswpin 10`). A value in kB becomes a value in bytes. A
+ * field with no line has no value.
+ */
+export function procFields<N extends string>(text: string, names: readonly N[]): Partial<Record<N, number>> {
+  const fields: Partial<Record<N, number>> = {};
+  for (const line of text.split("\n")) {
+    const match = /^(\w+):?\s+(\d+)(\s+kB)?\s*$/.exec(line);
+    if (match === null) continue;
+    const name = match[1] as N;
+    if (!names.includes(name)) continue;
+    fields[name] = Number(match[2]) * (match[3] === undefined ? 1 : 1024);
+  }
+  return fields;
+}
 
 /** The options of `hostMemoryWatch()`. */
 export interface HostMemoryOptions {
