@@ -15,7 +15,7 @@ import { STATE_POSTAL } from "@mark1russell7/alerts";
 import { PHENOMENA } from "@mark1russell7/alerts-format-nws";
 
 import { NCEI_KINDS, nceiKind, type HarmRow, type NceiLocalTime, type YearHarm } from "./ncei.ts";
-import { ALERT_SIGNIFICANCES, MARINE_PHENOMENA, MARINE_REASON, NATIONAL_NUMBERS, WATCHWARN_PARAMS, WATCHWARN_URL, type AlertCounts, type AlertSignificance, type AreaPeople, type CodeCounts, type NumberingCheck, type PeopleLookup, type PeopleSource, peopleMap } from "./watchwarn.ts";
+import { ALERT_SIGNIFICANCES, MARINE_PHENOMENA, MARINE_REASON, NATIONAL_NUMBERS, WATCHWARN_PARAMS, WATCHWARN_URL, type AlertCounts, type AlertSignificance, type AreaPeople, type CodeCounts, type NumberingCheck, type PeopleLookup, type PeopleSource, peopleOfYear, peopleSourceOf } from "./watchwarn.ts";
 import { eachYear, type Years } from "./years.ts";
 
 /**
@@ -388,9 +388,9 @@ export function underSection(input: UnderInput): UnderSection {
   const years = eachYear(input.years).map(String);
   const source = input.counts.people;
   const lookup = input.people;
-  if (JSON.stringify(source) !== JSON.stringify(lookup === undefined ? undefined : { year: lookup.year, sources: lookup.sources }))
+  if (JSON.stringify(source) !== JSON.stringify(lookup === undefined ? undefined : peopleSourceOf(lookup)))
     throw new Error("The counts of the alerts and the input of the section do not have the same lookup of the people.");
-  const people = lookup === undefined ? undefined : peopleMap(lookup);
+  const peopleOf = lookup === undefined ? undefined : peopleOfYear(lookup);
   const kindPairs = new Map<string, Map<AlertSignificance, string[]>>();
   for (const pair of Object.keys(input.counts.alerts)) {
     const [phenomenon = "", significance = ""] = pair.split(".");
@@ -437,7 +437,7 @@ export function underSection(input: UnderInput): UnderSection {
         if (ncei !== null && nceiKind(event.type) === ncei) {
           addTo(harm.get(String(event.year)) as MutableCount, event);
           addTo(areaHarm[areaType(event.ugc)].get(String(event.year)) as MutableCount, event);
-          if (people?.has(event.ugc) === true) addTo(readHarm[areaType(event.ugc)].get(String(event.year)) as MutableCount, event);
+          if (peopleOf?.(event.year).has(event.ugc) === true) addTo(readHarm[areaType(event.ugc)].get(String(event.year)) as MutableCount, event);
           addTo(total, event);
         }
       }
@@ -453,7 +453,7 @@ export function underSection(input: UnderInput): UnderSection {
       const byArea = Object.fromEntries(
         AREA_TYPES.map((type) => {
           const rate = { areas: Object.fromEntries(years.map((year) => [year, areaCount(type, year)])), harm: Object.fromEntries(areaHarm[type]) };
-          if (people === undefined) return [type, rate];
+          if (peopleOf === undefined) return [type, rate];
           return [type, { ...rate, people: { people: Object.fromEntries(years.map((year) => [year, areaPeople(type, year)])), harm: Object.fromEntries(readHarm[type]) } }];
         }),
       ) as Record<AreaType, AreaRate>;
