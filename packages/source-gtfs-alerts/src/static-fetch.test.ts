@@ -83,6 +83,8 @@ describe("createStaticFetch", () => {
     expect(first).toMatchObject({ ok: true, bytes: ZIP, condition: { etag: '"z1"' } });
     expect(sent[0]?.url).toBe("https://files.example.test/feeds/42/latest.zip?v=1");
     expect(sent[0]?.headers).toMatchObject({ "user-agent": "alerts-tests" });
+    // A server that gives its own type refuses an Accept with no range of all types by a 406 (AL-284).
+    expect(sent[0]?.headers["accept"]?.split(",").map((part) => part.trim())).toContain("*/*;q=0.1");
     if (!first.ok) return;
     const second = await fetch("https://files.example.test/feeds/42/latest.zip?v=1", first.condition);
     expect(sent[1]?.headers).toMatchObject({ "if-none-match": '"z1"' });

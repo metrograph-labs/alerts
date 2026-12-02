@@ -68,7 +68,8 @@ export function createStaticFetch(options: StaticFetchOptions): StaticFetch {
         pace: options.pace,
         transport: options.transport,
         baseUrl: origin,
-        headers: { accept: "application/zip, application/octet-stream;q=0.9", "user-agent": options.userAgent },
+        // A server that gives its own type refuses an Accept with no `*/*` by a 406 (AL-284).
+        headers: { accept: "application/zip, application/octet-stream;q=0.9, */*;q=0.1", "user-agent": options.userAgent },
         timeoutMs: options.timeoutMs ?? STATIC_TIMEOUT_MS,
       });
       requesters.set(origin, requester);
