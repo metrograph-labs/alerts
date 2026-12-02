@@ -825,7 +825,7 @@
     "id": "ec.europa.eu",
     "name": "ec.europa.eu",
     "kind": "host",
-    "note": "The host of the feed of eu-safety-gate."
+    "note": "The host of the feed of eu-safety-gate, and of the Eurostat API, the API of eurostat-une-rt-m."
   },
   {
     "id": "ecrime.ch",
@@ -3916,5 +3916,47 @@
     "name": "results.aec.gov.au",
     "kind": "host",
     "note": "The host of the election results of the AEC, the file of aec-polling-places."
+  },
+  {
+    "id": "www150.statcan.gc.ca",
+    "name": "www150.statcan.gc.ca",
+    "kind": "host",
+    "note": "The host of the Web Data Service of Statistics Canada, the API of statcan-wds-unemployment."
+  },
+  {
+    "id": "www.ons.gov.uk",
+    "name": "www.ons.gov.uk",
+    "kind": "host",
+    "note": "The host of the website of the ONS and its series data, the API of ons-timeseries-mgsx."
+  },
+  {
+    "id": "www.newyorkfed.org",
+    "name": "www.newyorkfed.org",
+    "kind": "host",
+    "note": "The host of the website of FRBNY, the file of frbny-recession-probability."
+  },
+  {
+    "id": "data-api.ecb.europa.eu",
+    "name": "data-api.ecb.europa.eu",
+    "kind": "host",
+    "note": "The host of the API of the ECB Data Portal, the API of ecb-lfsi-unemployment."
+  },
+  {
+    "id": "data.api.abs.gov.au",
+    "name": "data.api.abs.gov.au",
+    "kind": "host",
+    "note": "The host of the ABS Data API, the API of abs-data-api-labour-force."
+  },
+  {
+    "id": "sdmx.ilo.org",
+    "name": "sdmx.ilo.org",
+    "kind": "host",
+    "note": "The host of the SDMX API of ILOSTAT, the API of ilostat-sdmx-unemployment."
+  },
+  {
+    "id": "data.nber.org",
+    "name": "data.nber.org",
+    "kind": "host",
+    "note": "The host of the data files of the NBER, the file of nber-business-cycle-dates."
   }
 ]

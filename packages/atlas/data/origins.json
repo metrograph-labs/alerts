@@ -3474,5 +3474,47 @@
     "name": "The Australian Electoral Commission (AEC)",
     "issues": null,
     "note": "The record of aec-polling-places names this issuer."
+  },
+  {
+    "id": "eurostat",
+    "name": "Eurostat, the statistical office of the European Union",
+    "issues": null,
+    "note": "The records of eurostat-une-rt-m and ecb-lfsi-unemployment name this issuer."
+  },
+  {
+    "id": "statcan",
+    "name": "Statistics Canada",
+    "issues": null,
+    "note": "The record of statcan-wds-unemployment names this issuer."
+  },
+  {
+    "id": "ons",
+    "name": "The Office for National Statistics of the United Kingdom (ONS)",
+    "issues": null,
+    "note": "The record of ons-timeseries-mgsx names this issuer."
+  },
+  {
+    "id": "frbny",
+    "name": "FRBNY, the Federal Reserve Bank of the second district",
+    "issues": null,
+    "note": "The record of frbny-recession-probability names this issuer."
+  },
+  {
+    "id": "abs",
+    "name": "The Australian Bureau of Statistics (ABS)",
+    "issues": null,
+    "note": "The record of abs-data-api-labour-force names this issuer."
+  },
+  {
+    "id": "ilo",
+    "name": "The International Labour Organization (ILO)",
+    "issues": null,
+    "note": "The record of ilostat-sdmx-unemployment names this issuer."
+  },
+  {
+    "id": "nber",
+    "name": "The National Bureau of Economic Research (NBER)",
+    "issues": null,
+    "note": "The Business Cycle Dating Committee of the NBER keeps the chronology. The record of nber-business-cycle-dates names this issuer."
   }
 ]
