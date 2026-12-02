@@ -1006,7 +1006,7 @@
       "EM-DAT: Sudden Subsidence (dry and wet)",
       "UNDRR-ISC HIPs 2025: GH0308 Sinkhole, GH0309 Subsidence and Uplift"
     ],
-    "gap": "One source: fgs-subsidence-reports, for Florida. Round 37: the research found static inventories only for other states. The road-closure feeds (WZDx, 511) carry the effect on roads.",
+    "gap": "One source: fgs-subsidence-reports, for Florida. Round 37: the research found static inventories only for other states. The road-closure feeds (WZDx, 511) carry the effect on roads. Round 82: insar-norway-api (Norway) and norfolk-work-orders (the city of Norfolk, Virginia) are plans with risks. InSAR Norway gives slow ground motion of five-year windows, not a sudden sinkhole. The Norfolk work orders mix cave-ins with potholes. EGMS needs EU Login, and the other 311 and issue feeds are later or rejected.",
     "round": 1
   },
   {
