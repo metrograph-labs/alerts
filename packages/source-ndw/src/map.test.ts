@@ -1,4 +1,4 @@
-import type { Observation, ObservationId } from "@mark1russell7/alerts";
+import { areaMeetsPlace, type Observation, type ObservationId, type PlaceId, type WatchedPlace } from "@mark1russell7/alerts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { countBody, mapObservation, NDW_AREA, provinceArea, publishedOf, SERIES, SOURCE_ID, type GroupCounts, type ProvinceCounts } from "./map.ts";
@@ -152,5 +152,15 @@ describe("the readings of the provinces", () => {
       }),
       { numRuns: 50 },
     );
+  });
+});
+
+describe("the area of the national readings (AL-282)", () => {
+  it("meets a place with the code of the Netherlands, and a place of a province, in the system of the places", () => {
+    const country: WatchedPlace = { id: "country" as PlaceId, codes: [{ system: "iso3166", code: "NL" }], bufferKm: 0 };
+    const province: WatchedPlace = { id: "province" as PlaceId, codes: [{ system: "iso3166", code: "NL-ZH" }], bufferKm: 0 };
+    expect(areaMeetsPlace(NDW_AREA, country)).toBe(true);
+    expect(areaMeetsPlace(NDW_AREA, province)).toBe(true);
+    expect(areaMeetsPlace(provinceArea("NL-ZH"), province)).toBe(true);
   });
 });
