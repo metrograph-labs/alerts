@@ -4,6 +4,7 @@ import { captureTelemetry, type TelemetryCapture } from "@mark1russell7/rigor-te
 import { detachedLifecycle } from "@mark1russell7/service/testing";
 import { SeverityNumber, SpanStatusCode } from "@opentelemetry/api";
 import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from "@opentelemetry/sdk-logs";
+import { MeterProvider, MetricReader } from "@opentelemetry/sdk-metrics";
 import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { fetchTransport } from "polite-crawler/api";
 import { afterEach, describe, expect, it } from "vitest";
@@ -156,7 +157,42 @@ describe("the export of the runtime", () => {
     expect(none.spanProcessors).toEqual([]);
     expect(none.loggerProvider).toBeUndefined();
   });
+
+  it("gives the meter provider of the export with an endpoint, and none with OTEL_METRICS_EXPORTER=none", async () => {
+    const env = { OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:9", OTEL_EXPORTER_OTLP_PROTOCOL: "http/json", OTEL_TRACES_EXPORTER: "none" };
+    expect((await runtimeExport(env)).meterProvider).toBeTypeOf("function");
+    expect((await runtimeExport({ ...env, OTEL_METRICS_EXPORTER: "none" })).meterProvider).toBeUndefined();
+  });
+
+  it("records the metrics of the Node runtime with a meter provider, and its shutdown stops them", async () => {
+    const reader = new TestReader();
+    const telemetry = startTelemetry({
+      version: "0.0.0-test",
+      copy: "copy-a",
+      meterProvider: (resource) => new MeterProvider({ resource, readers: [reader] }),
+      env: {},
+    });
+    stops.push(() => telemetry.shutdown());
+    // The runtime metrics start with `import()`, so collect again until they come, with a limit.
+    let names: string[] = [];
+    for (const limit = Date.now() + 5000; !names.includes("nodejs.eventloop.utilization") && Date.now() < limit; ) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const { resourceMetrics } = await reader.collect();
+      names = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics.map((metric) => metric.descriptor.name));
+    }
+    expect(names).toContain("nodejs.eventloop.utilization");
+  });
 });
+
+/** A reader that collects on demand, with no timer and no export. */
+class TestReader extends MetricReader {
+  protected override onShutdown(): Promise<void> {
+    return Promise.resolve();
+  }
+  protected override onForceFlush(): Promise<void> {
+    return Promise.resolve();
+  }
+}
 
 // The up time events in the log export (AL-262). The names and the attributes are those that the sink reads.
 describe("the up time events in the log export", () => {
