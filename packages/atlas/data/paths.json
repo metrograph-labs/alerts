@@ -3748,5 +3748,77 @@
     "name": "service.govdelivery.com",
     "kind": "host",
     "note": "The host of the subscription service of GovDelivery, the email of irs-enews-govdelivery."
+  },
+  {
+    "id": "postalpro.usps.com",
+    "name": "postalpro.usps.com",
+    "kind": "host",
+    "note": "The host of PostalPro, the site of USPS for the mailing industry, the feed of postalpro-industry-alerts-rss."
+  },
+  {
+    "id": "www.royalmail.com",
+    "name": "www.royalmail.com",
+    "kind": "host",
+    "note": "The host of the website of Royal Mail, the pages of royalmail-service-update and royalmail-international-bulletin."
+  },
+  {
+    "id": "www.post.japanpost.jp",
+    "name": "www.post.japanpost.jp",
+    "kind": "host",
+    "note": "The host of the website of Japan Post, the feed of japanpost-notice-rss."
+  },
+  {
+    "id": "www.nzpost.co.nz",
+    "name": "www.nzpost.co.nz",
+    "kind": "host",
+    "note": "The host of the website of NZ Post, the page of nzpost-delivery-updates."
+  },
+  {
+    "id": "www.anpost.com",
+    "name": "www.anpost.com",
+    "kind": "host",
+    "note": "The host of the website of An Post, the page of anpost-news."
+  },
+  {
+    "id": "auspost.com.au",
+    "name": "auspost.com.au",
+    "kind": "host",
+    "note": "The host of the website of Australia Post, the page of auspost-disruptions."
+  },
+  {
+    "id": "www.asendia.com",
+    "name": "www.asendia.com",
+    "kind": "host",
+    "note": "The host of the website of Asendia, the page of asendia-service-updates."
+  },
+  {
+    "id": "www.ukpworldwide.com",
+    "name": "www.ukpworldwide.com",
+    "kind": "host",
+    "note": "The host of the website of UKP Worldwide, the feed of ukp-service-alerts-feed."
+  },
+  {
+    "id": "www.upu.int",
+    "name": "www.upu.int",
+    "kind": "host",
+    "note": "The host of the website of the UPU, named by upu-emis."
+  },
+  {
+    "id": "www.hongkongpost.hk",
+    "name": "www.hongkongpost.hk",
+    "kind": "host",
+    "note": "The host of the website of Hongkong Post, the feeds of hongkongpost-notices-rss."
+  },
+  {
+    "id": "www.info.gov.hk",
+    "name": "www.info.gov.hk",
+    "kind": "host",
+    "note": "The host of the press releases of the Government of Hong Kong, the feed of hk-gia-press-releases-rss."
+  },
+  {
+    "id": "www.post.gov.tw",
+    "name": "www.post.gov.tw",
+    "kind": "host",
+    "note": "The host of the website of Chunghwa Post, the feed of chunghwa-post-rss."
   }
 ]

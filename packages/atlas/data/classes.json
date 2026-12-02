@@ -1419,7 +1419,7 @@
     "references": [
       "CISA sectors: Transportation Systems > Postal and Shipping"
     ],
-    "gap": "One source, a web page with no feed. Other postal operators are for round 2. Round 44: the Canada Post service alerts are a page with no feed, and its terms say nothing about automated reading. No postal operator with a feed was found.",
+    "gap": "The USPS and Canada Post alerts are pages with no feed. Round 77: hk-gia-press-releases-rss is the only plan, and it has a risk, because the feed mixes all press releases of Hong Kong. The feeds of Japan Post and Chunghwa Post permit non-commercial use only. Royal Mail, NZ Post and Australia Post give pages with no open terms. The UPU EmIS is for postal operators only.",
     "round": 1
   },
   {
