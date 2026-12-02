@@ -28,7 +28,7 @@ import { fetchStep } from "./fetch.ts";
 import { openIncidents } from "./metrics.ts";
 import { limited } from "./limit.ts";
 import type { RuntimeLog } from "./log.ts";
-import { cutIncidents, modeEvents, modeStatus, observeStep, type ModeStatus, type ObserveParts } from "./observe.ts";
+import { cutIncidents, modeEvents, modeStatus, observeStep, skipsOf, type ModeStatus, type ObserveParts } from "./observe.ts";
 import { READING_RETENTION, type ReadingStore } from "./readings.ts";
 import { SNAPSHOT_MISSES, snapshotStep } from "./snapshot.ts";
 import { contextKey, FOLD_VERSION, readSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows as rowsOfSnapshot, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
@@ -513,6 +513,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     assess: options.delivery?.assess,
     limits: options.delivery?.sendLimits,
     ...(copies === undefined ? {} : { share: (at: Instant) => limitShare(copies.watches(), at) }),
+    // The skips of the observe mode (AL-275). A skip with no reason or a bad bound stops the start here.
+    skips: skipsOf(config.sources),
   };
   // The window of the send limit (AL-72). The holds in it give the notice of the send limit to each person (AL-81).
   const holdWindow = (options.delivery?.sendLimits ?? DEFAULT_SEND_LIMITS).window;
@@ -520,6 +522,10 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   const personsOf = (list: readonly HeldPerson[]): string => JSON.stringify(list.map((entry) => entry.person));
   // The life-safety incidents of observing sources only that the last cut sent, in memory only.
   let lifeSafety: readonly Incident[] = [];
+  // The held incidents of the last cut that reach a person, and the sources over their bound, in memory only (AL-275). The
+  // owner of each source gets them in the digest. A restart gives them again at its first delivery step.
+  let cutMissed: readonly Incident[] = [];
+  let cutOver: ReadonlyMap<SourceId, string> = new Map();
   const dispatcher = options.delivery === undefined ? undefined : createDispatcher(options.delivery, {
           clock,
           run: options.run,
@@ -538,6 +544,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
           cut: (found: readonly Incident[], at: Instant) => {
             const cut = cutIncidents(state, state.merge, found, observeParts, at);
             lifeSafety = cut.lifeSafety;
+            cutMissed = cut.missed;
+            cutOver = cut.over;
             return cut.sent;
           },
         });
@@ -907,7 +915,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         // The conditions of the observe mode go into the view of the next pass. A new condition brings that pass at once. A new
         // reason with the same facts does not, because the system reports keep no reason as a fact.
         const since = new Map(Object.entries(state.modes).flatMap(([source, track]) => (track.since === undefined ? [] : [[source as SourceId, track.since] as const])));
-        const conditions = observeConditions(observed.verdicts, delivery === undefined ? [] : lifeSafety, state.merge, since);
+        const conditions = observeConditions(observed.verdicts, delivery === undefined ? [] : lifeSafety, state.merge, since, delivery === undefined ? [] : cutMissed, cutOver);
         const factsOf = (list: readonly ObserveCondition[] | undefined): string => JSON.stringify((list ?? []).map((entry) => [entry.source, entry.state, entry.incidents]));
         const observeChanged = factsOf(conditions) !== factsOf(observing);
         observing = conditions;

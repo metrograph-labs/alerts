@@ -657,6 +657,13 @@ describe("the round trip of real values", () => {
     holds(sourceDescriptorSchema, { ...DESCRIPTOR, coverage: "global", maxQuiet: HOUR });
     holds(sourceDescriptorSchema, { ...DESCRIPTOR, listing: "snapshot" });
     fails(sourceDescriptorSchema, { ...DESCRIPTOR, listing: "stream" });
+    // The skip of the observe mode needs a reason and a bound of a whole count in a finite window (AL-275).
+    const skip = { reason: "the reports come from the owner", bound: { reports: 30, per: HOUR } };
+    holds(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: skip });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { ...skip, reason: " " } });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { ...skip, bound: { reports: 1.5, per: HOUR } } });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { ...skip, bound: { reports: 30, per: Number.POSITIVE_INFINITY } } });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { reason: skip.reason } });
     holds(channelDescriptorSchema, CHANNEL);
     holds(channelDescriptorSchema, { ...CHANNEL, maxInFlight: 2 });
     fails(channelDescriptorSchema, { ...CHANNEL, maxInFlight: 0 });

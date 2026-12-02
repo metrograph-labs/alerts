@@ -63,6 +63,9 @@ export const REPORT_FILE_FORMAT = "alerts-report-file/1";
 /** The most bytes in the file `reports.ndjson`: 8 MiB. A call after this size has the code `TOO_MANY_REQUESTS`. */
 export const REPORT_FILE_LIMIT: number = 8 * 1024 * 1024;
 
+/** Why the source `report` needs no observe mode (AL-275). */
+export const REPORT_SKIP_REASON = "the reports come from the local producers of the owner, with a token, not from an outside feed";
+
 /**
  * The source of the reports of local producers. A fetch reads the buffer of the intake, thus a short interval costs no
  * request. The source covers no area and no kind: its reports go to the persons who watch their areas or their subjects.
@@ -79,6 +82,9 @@ export const REPORT_DESCRIPTOR: SourceDescriptor = {
   interval: 15_000,
   slowAfter: 5_000,
   auth: "key",
+  // The producers are the sessions and the checks of the owner, not a feed with an area (AL-275). The observe mode held the
+  // first check report of a producer from the digest. The bound is 5 times the send limit of notices: 30 reports in 1 hour.
+  observeSkip: { reason: REPORT_SKIP_REASON, bound: { reports: 30, per: 3_600_000 } },
 };
 
 /** One report as a producer gives it: a report of the core with no field `observation`. */

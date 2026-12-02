@@ -420,9 +420,11 @@ OWN_ENTRY_TIMES: build/index.d.ts#OWN_ENTRY_TIMES
 Observation: build/index.d.ts#Observation
 ObservationId: build/index.d.ts#ObservationId
 ObservationIdInput: build/index.d.ts#ObservationIdInput
+ObserveBound: build/index.d.ts#ObserveBound
 ObserveCondition: build/index.d.ts#ObserveCondition
 ObserveCut: build/index.d.ts#ObserveCut
 ObserveCutInput: build/index.d.ts#ObserveCutInput
+ObserveSkip: build/index.d.ts#ObserveSkip
 ObserveVerdict: build/index.d.ts#ObserveVerdict
 ObserveVerdictInput: build/index.d.ts#ObserveVerdictInput
 ObservedPerson: build/index.d.ts#ObservedPerson
@@ -951,6 +953,7 @@ observationSchema: build/index.d.ts#observationSchema
 observeConditions: build/index.d.ts#observeConditions
 observeCut: build/index.d.ts#observeCut
 observeFetch: build/index.d.ts#observeFetch
+observeSkipOf: build/index.d.ts#observeSkipOf
 observeVerdict: build/index.d.ts#observeVerdict
 operationSchema: build/index.d.ts#operationSchema
 optInConfigSchema: build/index.d.ts#optInConfigSchema
@@ -961,6 +964,7 @@ optedIn: build/index.d.ts#optedIn
 outageAudit: build/index.d.ts#outageAudit
 outageConfigSchema: build/index.d.ts#outageConfigSchema
 outagePersonConfigSchema: build/index.d.ts#outagePersonConfigSchema
+overBound: build/index.d.ts#overBound
 ownBaselineSchema: build/index.d.ts#ownBaselineSchema
 packMap: build/index.d.ts#packMap
 pairHistories: build/index.d.ts#pairHistories
@@ -3893,10 +3897,16 @@ export interface ObservationIdInput {
   readonly url?: string;
 }
 
+### build/index.d.ts#ObserveBound
+export interface ObserveBound {
+  readonly reports: number;
+  readonly per: Duration;
+}
+
 ### build/index.d.ts#ObserveCondition
 export interface ObserveCondition {
   readonly source: SourceId;
-  readonly state: "held" | "life-safety";
+  readonly state: "cut" | "held" | "life-safety";
   readonly since: Instant;
   readonly reason: string;
   readonly incidents: readonly ReportId[];
@@ -3906,6 +3916,7 @@ export interface ObserveCondition {
 export interface ObserveCut {
   readonly sent: readonly Incident[];
   readonly held: readonly Incident[];
+  readonly missed: readonly Incident[];
   readonly lifeSafety: readonly Incident[];
 }
 
@@ -3919,6 +3930,12 @@ export interface ObserveCutInput {
   readonly places: readonly WatchedPlace[];
   readonly assess?: AssessPolicy;
   readonly at: Instant;
+}
+
+### build/index.d.ts#ObserveSkip
+export interface ObserveSkip {
+  readonly reason: string;
+  readonly bound: ObserveBound;
 }
 
 ### build/index.d.ts#ObserveVerdict
@@ -4848,6 +4865,7 @@ export interface SourceDescriptor {
   readonly canary?: string;
   readonly measures?: readonly MeasureDeclaration[];
   readonly matchesOnMachine?: true;
+  readonly observeSkip?: ObserveSkip;
 }
 
 ### build/index.d.ts#SourceHealth
@@ -6246,13 +6264,16 @@ export declare const observationIdSchema: z.ZodType<ObservationId, ObservationId
 export declare const observationSchema: z.ZodType<Observation, Observation>;
 
 ### build/index.d.ts#observeConditions
-export declare function observeConditions(verdicts: readonly ObserveVerdict[], lifeSafety: readonly Incident[], state: MergeState, since: ReadonlyMap<SourceId, Instant>): ObserveCondition[];
+export declare function observeConditions(verdicts: readonly ObserveVerdict[], lifeSafety: readonly Incident[], state: MergeState, since: ReadonlyMap<SourceId, Instant>, missed?: readonly Incident[], over?: ReadonlyMap<SourceId, string>): ObserveCondition[];
 
 ### build/index.d.ts#observeCut
 export declare function observeCut(input: ObserveCutInput): ObserveCut;
 
 ### build/index.d.ts#observeFetch
 export declare function observeFetch(track: HealthTrack, record: FetchRecord, descriptor: HealthSource, options?: HealthOptions): HealthStep;
+
+### build/index.d.ts#observeSkipOf
+export declare function observeSkipOf(source: Pick<SourceDescriptor, "id" | "observeSkip">): ObserveSkip | undefined;
 
 ### build/index.d.ts#observeVerdict
 export declare function observeVerdict(input: ObserveVerdictInput): ObserveVerdict;
@@ -6283,6 +6304,9 @@ export declare const outageConfigSchema: z.ZodType<OutageConfig, OutageConfig>;
 
 ### build/index.d.ts#outagePersonConfigSchema
 export declare const outagePersonConfigSchema: z.ZodType<OutagePersonConfig, OutagePersonConfig>;
+
+### build/index.d.ts#overBound
+export declare function overBound(state: MergeState, skips: ReadonlyMap<SourceId, ObserveSkip>, at: Instant): Map<SourceId, string>;
 
 ### build/index.d.ts#ownBaselineSchema
 export declare const ownBaselineSchema: z.ZodType<OwnBaseline, OwnBaseline>;

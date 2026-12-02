@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssessPolicy, Delivery, Incident, MergeState, PersonId, PersonWatch, PlaceId, Report, ReportId, Severity, SourceId, WatchedPlace } from "./contracts.ts";
 import { incidents } from "./merge.ts";
-import { durationText, mostInWindow, OBSERVE_DIGEST_PER_DAY, OBSERVE_WINDOW, observeConditions, observeCut, observeVerdict } from "./observe.ts";
+import { durationText, mostInWindow, OBSERVE_DIGEST_PER_DAY, OBSERVE_WINDOW, observeConditions, observeCut, observeSkipOf, observeVerdict, overBound } from "./observe.ts";
 import { DEFAULT_SEND_LIMITS } from "./send-limit.ts";
 
 const HOUR = 3_600_000;
@@ -128,6 +128,47 @@ describe("observeCut", () => {
     expect(found.lifeSafety.map((incident) => incident.anchor)).toEqual([idOf(1)]);
     // Away from each place, the same incident reaches no person, so the mode holds it.
     expect(cut([report(1, T0, { severity: "extreme", areas: away })], [NEW]).held.map((incident) => incident.anchor)).toEqual([idOf(1)]);
+  });
+});
+
+describe("the skip of the observe mode (AL-275)", () => {
+  const skip = { reason: "the reports come from the owner", bound: { reports: 2, per: HOUR } };
+
+  it("gives the skip of a source, and refuses a skip with no reason or a bad bound", () => {
+    expect(observeSkipOf({ id: NEW })).toBeUndefined();
+    expect(observeSkipOf({ id: NEW, observeSkip: skip })).toBe(skip);
+    expect(() => observeSkipOf({ id: NEW, observeSkip: { ...skip, reason: "  " } })).toThrow(/no reason/);
+    for (const bound of [{ reports: 0, per: HOUR }, { reports: 1.5, per: HOUR }, { reports: 2, per: 0 }, { reports: 2, per: Number.POSITIVE_INFINITY }]) {
+      expect(() => observeSkipOf({ id: NEW, observeSkip: { ...skip, bound } })).toThrow(RangeError);
+    }
+  });
+
+  it("gives each source over its bound in the window that ends at the time, with the counts in plain words", () => {
+    const skips = new Map([[NEW, skip]]);
+    const reports = [report(1, T0 - HOUR), report(2, T0 - HOUR + 1), report(3, T0 - 1), report(4, T0, { source: OLD }), report(5, T0, { source: OLD }), report(6, T0, { source: OLD })];
+    // The report at T0 - HOUR is out of the window. Two reports are in it: not over the bound of 2.
+    expect(overBound(stateOf(reports), skips, T0)).toEqual(new Map());
+    expect(overBound(stateOf([...reports, report(7, T0)]), skips, T0)).toEqual(new Map([[NEW, "3 reports in 1 hour, bound 2"]]));
+    // A report after the time does not count. A source with no skip has no bound.
+    expect(overBound(stateOf([...reports, report(7, T0 + 1)]), skips, T0)).toEqual(new Map());
+    expect(overBound(stateOf([...reports, report(7, T0)]), new Map(), T0)).toEqual(new Map());
+  });
+});
+
+describe("the report of the held incidents (AL-275)", () => {
+  it("names each held incident that reaches a person as missed, and gives a cut condition with the anchors of each source", () => {
+    const reports = [report(1, T0), report(2, T0, { areas: away }), report(3, T0, { severity: "minor" })];
+    const state = stateOf(reports);
+    const found = observeCut({ incidents: incidents(state, T0), state, observing: new Set([NEW]), people: [watch], places, assess: BY_SEVERITY, at: T0 });
+    expect(found.held.map((incident) => incident.anchor)).toEqual([idOf(1), idOf(2), idOf(3)]);
+    // The incident away from the place reaches nobody, so the cut keeps nothing from a person.
+    expect(found.missed.map((incident) => incident.anchor)).toEqual([idOf(1), idOf(3)]);
+    expect(observeConditions([], [], state, new Map([[NEW, T0]]), found.missed)).toEqual([{ source: NEW, state: "cut", since: T0, reason: "", incidents: [idOf(1), idOf(3)] }]);
+    // A source over its bound gives the reason of the bound.
+    const over = new Map([[NEW, "3 reports in 1 hour, bound 2"]]);
+    expect(observeConditions([], [], state, new Map(), found.missed, over)).toEqual([
+      { source: NEW, state: "cut", since: Number.NEGATIVE_INFINITY, reason: "3 reports in 1 hour, bound 2", incidents: [idOf(1), idOf(3)] },
+    ]);
   });
 });
 
