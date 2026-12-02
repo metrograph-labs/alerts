@@ -35,6 +35,7 @@ import {
   type CanaryResult,
   type Category,
   type CauseRead,
+  type CauseRate,
   type CauseShare,
   type CellResource,
   type Certainty,
@@ -94,6 +95,7 @@ import {
   type Reading,
   type ProviderBalance,
   type QuietWindow,
+  type RateRead,
   type QuotaStage,
   type Receipt,
   type RegionCode,
@@ -1223,6 +1225,25 @@ export const causeShareSchema: z.ZodType<CauseShare, CauseShare> = schemaOf<Caus
   z.strictObject({ share: probabilitySchema, reads: z.array(causeReadSchema).min(1).readonly() }).readonly(),
 );
 
+/** This schema checks one cited count of the national deaths of one cause. The deaths of each year are in the range of the years. */
+export const rateReadSchema: z.ZodType<RateRead, RateRead> = schemaOf<RateRead>()(
+  z
+    .strictObject({
+      deaths: z.number().int().min(0),
+      years: z.number().int().min(1),
+      fewest: z.number().int().min(0),
+      most: z.number().int().min(0),
+      perMillion: z.number().min(0),
+      source: z.string().min(1),
+      url: z.string().regex(/^https:\/\/[^\s]+$/, "The URL of a source is an https URL."),
+    })
+    .refine((read) => read.fewest <= read.most && read.fewest * read.years <= read.deaths && read.deaths <= read.most * read.years, "The deaths are in the range of the fewest and the most deaths of one year.")
+    .readonly(),
+);
+
+/** This schema checks the national deaths of one person in one year from one cause. */
+export const causeRateSchema: z.ZodType<CauseRate, CauseRate> = schemaOf<CauseRate>()(z.strictObject({ rate: estimateSchema, read: rateReadSchema }).readonly());
+
 /** This schema checks the priors of one kind. */
 export const kindPriorSchema: z.ZodType<KindPrior, KindPrior> = schemaOf<KindPrior>()(
   z
@@ -1251,6 +1272,7 @@ export const scorePriorsSchema: z.ZodType<ScorePriors, ScorePriors> = schemaOf<S
           unknown: probabilitySchema.exactOptional(),
         })
         .readonly(),
+      causeRates: z.record(causeIdSchema, causeRateSchema).readonly().exactOptional(),
     })
     .readonly(),
 );
