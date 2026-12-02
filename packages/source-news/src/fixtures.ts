@@ -11,6 +11,7 @@ import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 
 import { createNewsFetch } from "./fetch.ts";
+import type { Geocoded, PlaceGeocoder } from "./geocode.ts";
 import { NEWS_KINDS } from "./map.ts";
 
 /** The synthetic answer of the DOC API (`fixtures/README.md`). */
@@ -56,13 +57,25 @@ export interface Harness {
   readonly fetch: () => Promise<FetchOutcome>;
   readonly sent: readonly Exchange[];
   readonly cursor: () => Cursor | undefined;
+  /** This function moves the clock of the harness forward. */
+  readonly advance: (ms: number) => void;
+}
+
+/** A fake geocoder. It records each place text and answers with the function of the test. */
+export function fakeGeocoder(answer: (place: string) => Geocoded | undefined): PlaceGeocoder & { readonly calls: string[] } {
+  const calls: string[] = [];
+  const geocoder: PlaceGeocoder = async (place) => {
+    calls.push(place);
+    return answer(place);
+  };
+  return Object.assign(geocoder, { calls });
 }
 
 /**
  * This function makes a fetch whose transport gives the reply of the test. As the runtime, the harness keeps the cursor
  * of each fetch that succeeds and gives it to the next fetch.
  */
-export function fetchWith(reply: () => Reply, ladder?: Ladder): Harness {
+export function fetchWith(reply: () => Reply, ladder?: Ladder, geocoder?: PlaceGeocoder): Harness {
   const sent: Exchange[] = [];
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
@@ -70,12 +83,20 @@ export function fetchWith(reply: () => Reply, ladder?: Ladder): Harness {
   };
   let time = NOW;
   const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  const fetch = createNewsFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: BASE, timeoutMs: 1000, ...(ladder === undefined ? {} : { ladder }) });
+  const fetch = createNewsFetch({
+    pace: { scheduler: new HostScheduler(clock, 1), now: clock.now },
+    transport,
+    userAgent: "alerts-tests",
+    baseUrl: BASE,
+    timeoutMs: 1000,
+    ...(ladder === undefined ? {} : { ladder }),
+    ...(geocoder === undefined ? {} : { geocoder }),
+  });
   let cursor: Cursor | undefined;
   const fetchOnce = async (): Promise<FetchOutcome> => {
     const outcome = await fetch({ watch: WATCH, ...(cursor === undefined ? {} : { cursor }) });
     if (outcome.ok && outcome.cursor !== undefined) cursor = outcome.cursor;
     return outcome;
   };
-  return { fetch: fetchOnce, sent, cursor: () => cursor };
+  return { fetch: fetchOnce, sent, cursor: () => cursor, advance: (ms) => void (time += ms) };
 }

@@ -4,7 +4,8 @@
  * its reading. Its certainty is `possible` or `likely`, and its urgency is `past`. Thus news goes into the same merge as
  * the official warnings.
  *
- * The list of GDELT is free to use with a citation of the GDELT Project and a link to its site.
+ * The list of GDELT is free to use with a citation of the GDELT Project and a link to its site. A point from the
+ * geocoder is data of OpenStreetMap under the ODbL, with its credit in the report.
  */
 
 import type { SourceProcedures } from "@mark1russell7/alerts";
@@ -17,7 +18,7 @@ import { mapObservation } from "./map.ts";
 export { itemIdOf, itemOf, ITEM_ID_HEX, LANGUAGE_TAGS, NEWS_FEED, readArticles, seenTime } from "./article.ts";
 export type { ArticleList, DocArticle } from "./article.ts";
 export { headBody, newsBody, traceOf, traceStep } from "./body.ts";
-export type { HeadFields, NewsBody, ReadMode, Trace, TraceStep } from "./body.ts";
+export type { HeadFields, Located, NewsBody, ReadMode, Trace, TraceStep } from "./body.ts";
 export { ARTICLE_MAX_AGE_MS, checkCanary, headNewest } from "./check.ts";
 export { NEWS_DESCRIPTOR } from "./descriptor.ts";
 export {
@@ -42,6 +43,24 @@ export {
 } from "./fetch.ts";
 export type { NewsFetchInput, NewsFetchOptions, NewsState } from "./fetch.ts";
 export {
+  createNominatimGeocoder,
+  createPlaceFinder,
+  dayOf,
+  GEOCODE_MIN_INTERVAL_MS,
+  GEOCODE_TIMEOUT_MS,
+  geocodeCursor,
+  MAX_GEOCODES_PER_DAY,
+  MAX_GEOCODES_PER_FETCH,
+  MAX_PLACE_NAME,
+  MAX_PLACES,
+  MAX_QUERY_LENGTH,
+  NOT_FOUND_RETRY_MS,
+  placeKey,
+  queryOf,
+  readGeocodeState,
+} from "./geocode.ts";
+export type { GeocodeState, Geocoded, NominatimOptions, PlaceEntry, PlaceFinder, PlaceGeocoder } from "./geocode.ts";
+export {
   certaintyOf,
   LIKELY_FROM,
   mapObservation,
@@ -52,6 +71,8 @@ export {
   NEWS_SENDER,
   NEWS_TERMS_URL,
   newsAreas,
+  OSM_CREDIT,
+  OSM_LICENSE_URL,
   REPORT_LIFE_MS,
   SOURCE_ID,
 } from "./map.ts";

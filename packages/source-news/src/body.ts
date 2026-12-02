@@ -4,6 +4,9 @@
  * and a replay of the observation sends no request to a model again.
  *
  * The trace has no token counts and no error text of a failed call. It keeps the decision of each rung and its cost.
+ *
+ * A reading with a point also has the source of the point. The source is the model, or the geocoder of the fetch with
+ * the name of the place that it found.
  */
 
 import type { AnswerError, LadderResult, NewsItem, NewsReading, RulesVerdict, RungStep } from "@mark1russell7/alerts-news-reader";
@@ -28,11 +31,16 @@ export interface Trace {
   readonly cost: number;
 }
 
+/** The source of the point of a reading: the model of the ladder, or the geocoder of the fetch. */
+export type Located = { readonly by: "model" } | { readonly by: "geocoder"; readonly name: string };
+
 /** The fields of the body of one kept article. */
 export interface NewsBody {
   readonly item: NewsItem;
   readonly reading: NewsReading;
   readonly trace: Trace;
+  /** The source of the point of the reading. A reading with no point has no value. */
+  readonly located?: Located;
 }
 
 /** This function gives the step of a trace from a step of the ladder. It removes the token counts. */
