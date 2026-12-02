@@ -509,6 +509,15 @@ The history of the up time stays in the log of each copy (AL-261). Healthchecks.
 - A build before AL-261 does not know these types. Thus after the first deploy with them, the watch of the swap does not swap back.
 - The script `scripts/measure-uptime.ts` gives the shares of each check of `secrets.env`. It gives the exit code 1 when the joint down time of 7 days is longer than the limit.
 
+A measure of a change (AL-148) reads a fixed window after the change. `jointWindowRead` gives this read, and `measure-uptime.ts --from --to` prints it.
+
+- The counted time is the window less the spans of `--exclude`, for example the deploy spans of a copy. A down span counts only in the counted time.
+- The shared check gives the joint down share. The check of each copy gives its own down share.
+- Copies with no shared cause have a joint down share equal to the product of the copy shares. The excess is the joint down share less the product.
+- Each share has a 95% bootstrap interval over the days of the window. The down hours of one day stay in one block.
+- The span sums use the range sets of `@mark1russell7/collections`.
+- The script gives the exit code 1 when the joint down share is above the share of the target: 10 minutes in 7 days.
+
 A drift report (AL-139) tells that a copy host does not agree with its code, or that its daily check cannot read. A drift report has no area. Its subject is `{ system: "alerts.copy", id: <name of the check> }` (`COPY_SUBJECT`). Its kind is `system.drift.<stage>`, and it gets `notice` at most. `driftStages` gives the stages of a `DriftCheck` at a time:
 
 | Stage | Condition | Severity, urgency |
@@ -2751,13 +2760,15 @@ The API also serves the built local page (`packages/site/dist`) on the same addr
 
 The route `GET /health` of the runtime gives the `HealthPayload` of `healthPayload`. The page reads it on its own origin, next to the map. `healthPayloadSchema` checks it.
 
-- `format`: `alerts-health/5` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
+- `format`: `alerts-health/6` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
 - The third format gives the list `floors` of each balance in place of one `floor` (AL-61).
 - The fourth format adds `channels` (AL-65). The schema refuses an unknown field, thus an added field breaks a reader too.
 - The fifth format adds the `message` of the last failure of each source (AL-182).
+- The sixth format adds `longDown` (AL-287).
 - `at`: the time of the last pass, or `null` before the first pass. The sources, the lateness and the coverage come from that pass.
 - `now`: the time of the read. The stages of the copies and of the balances are at this time.
 - `sources`: the health of each source. The last failure keeps its time, its kind and its redacted message (`failureMessage`). The redaction removes each value of `secrets.env`, each token of a known shape (`SECRET_SHAPES`, `CONTEXT_SHAPES` of `@mark1russell7/text/redact`), the user part of each URL (`URL_USER_SHAPE`) and the path, the query and the fragment of each URL (`URL_PATH_SHAPE`), because they can hold a key or a place. The message keeps the scheme and the host, and at most `FAILURE_MESSAGE_LIMIT` (300) code units. A failure with an empty message has no `message`.
+- `longDown`: each source in `DOWN_STATES` with no good fetch for `LONG_DOWN_AFTER` (7 days) or more, from the oldest last good fetch. Each entry has the time of the last good fetch, its age and the kind of the last failure. A source with no good fetch counts from the start of its state. A short fault ends by itself, but a long fault needs a change of the source. The local page tells these sources in a sentence of their own. The option `longDownAfter` of `healthPayload` changes the limit.
 - `lateness` and `coverage`: the lists of the view of the last pass.
 - `copies`, `quotas` and `balances`: each watch with its stages. The stages come from `copyStages`, `quotaStages` and `balanceStages`, thus the page and the system reports agree.
 - `reads`: each read on a schedule other than the balances, for example the replies of the texts and the spend of Twilio. Each read has the end of its last read that passed, a `failed` flag and the time of its next read. It holds no message and no value of the read.

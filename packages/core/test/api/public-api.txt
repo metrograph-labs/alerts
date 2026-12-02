@@ -318,6 +318,7 @@ LIMIT_SUBJECT: build/index.d.ts#LIMIT_SUBJECT
 LOG_KIND: build/index.d.ts#LOG_KIND
 LOG_RECOVERY_WINDOW: build/index.d.ts#LOG_RECOVERY_WINDOW
 LOG_SUBJECT: build/index.d.ts#LOG_SUBJECT
+LONG_DOWN_AFTER: build/index.d.ts#LONG_DOWN_AFTER
 LOOP_BLOCK_CLASSES: build/index.d.ts#LOOP_BLOCK_CLASSES
 LOOP_BLOCK_LIMIT: build/index.d.ts#LOOP_BLOCK_LIMIT
 LOOP_BLOCK_WINDOW: build/index.d.ts#LOOP_BLOCK_WINDOW
@@ -351,6 +352,7 @@ LoadedConfig: build/index.d.ts#LoadedConfig
 LocateOutcome: build/index.d.ts#LocateOutcome
 LogIntegrity: build/index.d.ts#LogIntegrity
 LogRecovery: build/index.d.ts#LogRecovery
+LongDown: build/index.d.ts#LongDown
 LoopBlock: build/index.d.ts#LoopBlock
 MAGNITUDE_PARAMETER: build/index.d.ts#MAGNITUDE_PARAMETER
 MAP_FORMAT: build/index.d.ts#MAP_FORMAT
@@ -918,6 +920,8 @@ liveCanaryLimit: build/index.d.ts#liveCanaryLimit
 loadConfig: build/index.d.ts#loadConfig
 localPlaces: build/index.d.ts#localPlaces
 locateOutcomeSchema: build/index.d.ts#locateOutcomeSchema
+longDown: build/index.d.ts#longDown
+longDownSchema: build/index.d.ts#longDownSchema
 longestPrefixOf: build/index.d.ts#longestPrefixOf
 lowerLevel: build/index.d.ts#lowerLevel
 mapPayload: build/index.d.ts#mapPayload
@@ -2854,7 +2858,7 @@ export declare const HEALTH_EVENTS: {
 };
 
 ### build/index.d.ts#HEALTH_FORMAT
-export declare const HEALTH_FORMAT = "alerts-health/5";
+export declare const HEALTH_FORMAT = "alerts-health/6";
 
 ### build/index.d.ts#HEALTH_KIND
 export declare const HEALTH_KIND = "system.health";
@@ -2886,6 +2890,7 @@ export interface HealthPayload {
   readonly at: Instant | null;
   readonly now: Instant;
   readonly sources: readonly SourceHealthView[];
+  readonly longDown: readonly LongDown[];
   readonly lateness: readonly Lateness[];
   readonly coverage: readonly Coverage[];
   readonly copies: readonly CopyHealth[];
@@ -2909,6 +2914,7 @@ export interface HealthPayloadInput {
   readonly channels?: readonly ChannelSnapshot[];
   readonly channelDown?: ChannelDownPolicy;
   readonly secrets?: readonly Secret[];
+  readonly longDownAfter?: Duration;
 }
 
 ### build/index.d.ts#HealthSource
@@ -3278,6 +3284,9 @@ export declare const LOG_RECOVERY_WINDOW: Duration;
 ### build/index.d.ts#LOG_SUBJECT
 export declare const LOG_SUBJECT = "alerts.log";
 
+### build/index.d.ts#LONG_DOWN_AFTER
+export declare const LONG_DOWN_AFTER: Duration;
+
 ### build/index.d.ts#LOOP_BLOCK_CLASSES
 export declare const LOOP_BLOCK_CLASSES: readonly Duration[];
 
@@ -3490,6 +3499,15 @@ export interface LogRecovery {
   readonly kept: number;
   readonly lost: number;
   readonly whole: boolean;
+}
+
+### build/index.d.ts#LongDown
+export interface LongDown {
+  readonly source: SourceId;
+  readonly state: SourceHealth["state"];
+  readonly since: Instant;
+  readonly age: Duration;
+  readonly failure?: FetchFailure["kind"];
 }
 
 ### build/index.d.ts#LoopBlock
@@ -6178,6 +6196,12 @@ export declare function localPlaces(config: AlertConfig): WatchedPlace[];
 
 ### build/index.d.ts#locateOutcomeSchema
 export declare const locateOutcomeSchema: z.ZodType<LocateOutcome, LocateOutcome>;
+
+### build/index.d.ts#longDown
+export declare function longDown(sources: readonly SourceHealthView[], at: Instant, after?: Duration): LongDown[];
+
+### build/index.d.ts#longDownSchema
+export declare const longDownSchema: z.ZodType<LongDown, LongDown>;
 
 ### build/index.d.ts#longestPrefixOf
 export declare function longestPrefixOf<P, T>(kinds: Readonly<Record<string, P>>, kind: string, pick: (prior: P) => T | undefined): {

@@ -10,22 +10,24 @@ import type {
   CopyStage,
   CopyWatch,
   Coverage,
+  Duration,
   FetchFailure,
   Instant,
   ProviderBalance,
   QuotaStage,
   SourceHealth,
+  SourceId,
 } from "./contracts.ts";
 import { DEFAULT_CHANNEL_DOWN, runOpens, type ChannelDownPolicy, type ChannelSnapshot } from "./channel-down.ts";
 import type { Lateness } from "./lateness.ts";
-import { balanceStages, copyStages, quotaStages } from "./system-reports.ts";
+import { balanceStages, copyStages, DOWN_STATES, quotaStages } from "./system-reports.ts";
 import { CONTEXT_SHAPES, redactSecrets, redactSecretShapes, SECRET_SHAPES, type Secret, type SecretShape } from "@mark1russell7/text/redact";
 
 /**
  * The name of the format of the health payload. A change that breaks a reader gets a new name. The fifth format adds the
- * message of the last failure of a source (AL-182).
+ * message of the last failure of a source (AL-182). The sixth format adds the sources that are down for a long time (AL-287).
  */
-export const HEALTH_FORMAT = "alerts-health/5";
+export const HEALTH_FORMAT = "alerts-health/6";
 
 /** The most UTF-16 code units of the message of the last failure in the payload. A longer message is cut, with `…` at its end. */
 export const FAILURE_MESSAGE_LIMIT = 300;
@@ -62,6 +64,40 @@ export interface SourceHealthView extends Omit<SourceHealth, "lastFailure"> {
     /** The redacted message of the failure, at most `FAILURE_MESSAGE_LIMIT` characters. An empty message gives none. */
     readonly message?: string;
   };
+}
+
+/** The time with no good fetch after which a down source is down for a long time (AL-287): 7 days. */
+export const LONG_DOWN_AFTER: Duration = 7 * 24 * 60 * 60_000;
+
+/**
+ * One source that is down with no good fetch for a long time (AL-287). A short fault of a source ends by itself. A
+ * source with no good fetch for days needs a change: a new URL, a new header or a new adapter.
+ */
+export interface LongDown {
+  readonly source: SourceId;
+  readonly state: SourceHealth["state"];
+  /** The time of the last good fetch. A source with no good fetch gives the start of its state. */
+  readonly since: Instant;
+  /** The time from `since` to the time of the query. */
+  readonly age: Duration;
+  /** The kind of the last failure of the source, when it has one. */
+  readonly failure?: FetchFailure["kind"];
+}
+
+/**
+ * This function gives each source that is down (`DOWN_STATES`) with no good fetch in `after` before `at`, from the oldest
+ * last good fetch. The age counts from the last good fetch, not from the start of the state. Thus a source that goes from
+ * `failing` to `silent` keeps its age.
+ */
+export function longDown(sources: readonly SourceHealthView[], at: Instant, after: Duration = LONG_DOWN_AFTER): LongDown[] {
+  const found: LongDown[] = [];
+  for (const health of sources) {
+    if (!DOWN_STATES.includes(health.state)) continue;
+    const since = health.lastSuccess ?? health.since;
+    if (at - since < after) continue;
+    found.push({ source: health.source, state: health.state, since, age: at - since, ...(health.lastFailure === undefined ? {} : { failure: health.lastFailure.kind }) });
+  }
+  return found.sort((a, b) => a.since - b.since || (a.source < b.source ? -1 : a.source > b.source ? 1 : 0));
 }
 
 /** The health of another copy of the system: its stages at the time of the read, and its last read that passed. */
@@ -120,6 +156,8 @@ export interface HealthPayload {
   /** The time of the read. The stages of the copies and of the balances are at this time. */
   readonly now: Instant;
   readonly sources: readonly SourceHealthView[];
+  /** The sources that are down with no good fetch for a long time (`longDown`), from the oldest last good fetch. */
+  readonly longDown: readonly LongDown[];
   readonly lateness: readonly Lateness[];
   readonly coverage: readonly Coverage[];
   readonly copies: readonly CopyHealth[];
@@ -155,6 +193,8 @@ export interface HealthPayloadInput {
   readonly channelDown?: ChannelDownPolicy;
   /** The secrets that the message of each failure must not hold, for example each value of `secrets.env`. The default is none. */
   readonly secrets?: readonly Secret[];
+  /** The time with no good fetch after which a down source is in `longDown`. The default is `LONG_DOWN_AFTER`. */
+  readonly longDownAfter?: Duration;
 }
 
 /**
@@ -199,11 +239,13 @@ export function sourceHealthView(health: SourceHealth, secrets: readonly Secret[
 export function healthPayload(input: HealthPayloadInput): HealthPayload {
   const { at, now } = input;
   const policy = input.channelDown ?? DEFAULT_CHANNEL_DOWN;
+  const views = input.sources.map((health) => sourceHealthView(health, input.secrets ?? []));
   return {
     format: HEALTH_FORMAT,
     at,
     now,
-    sources: input.sources.map((health) => sourceHealthView(health, input.secrets ?? [])),
+    sources: views,
+    longDown: longDown(views, now, input.longDownAfter),
     lateness: input.lateness,
     coverage: input.coverage,
     copies: input.copies.map((watch) => ({ copy: watch.copy, stages: copyStages(watch, now), ...(watch.read === undefined ? {} : { read: watch.read }) })),

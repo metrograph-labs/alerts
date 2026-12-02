@@ -14111,20 +14111,23 @@
     "cost": "free",
     "delay": "updated once a minute each trading day",
     "history": "Query strings give historical halts and halts by resumption date.",
-    "rateLimit": "Do not query more than once a minute.",
+    "rateLimit": "Do not query more than once a minute. The adapter asks once each 2 minutes.",
     "calibration": "not applicable (official record)",
     "coverage": "Fetched feed had 23 items with Market NASDAQ and AMEX; fields HaltDate, HaltTime, IssueSymbol, Market, ReasonCode, Resumption dates and times. Reason codes include MWC1, MWC2, MWC3 (market-wide circuit breaker levels), MWC0 (carry-over), LUDP (volatility pause), T1 (news pending), H10 (SEC trading suspension).",
     "origins": [
       "nasdaq"
     ],
     "path": [
-      "www.nasdaqtrader.com"
+      "www.nasdaqtrader.com",
+      "cdn:imperva"
     ],
-    "subjectIds": null,
+    "subjectIds": [
+      "ticker"
+    ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "One free official feed gives market-wide circuit breakers, single-stock halts and SEC suspensions with typed reason codes.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-nasdaq-halts",
+    "reason": "One free official feed gives market-wide circuit breakers, single-stock halts and SEC suspensions with typed reason codes. The adapter gives one report for each halt of a security, with its symbol as the subject, and one report for each breaker.",
     "evidence": [
       "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts",
       "https://www.nasdaqtrader.com/Trader.aspx?id=TradeHalts",
@@ -16177,12 +16180,12 @@
       "url": "https://www.oecd.org/en/about/terms-conditions.html",
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The terms page returned 403 to the fetch tool. The terms were not read."
+      "note": "The terms page returned 403 to the fetch tool. The terms were not read. Round 80: the terms page and the API page gave a Cloudflare check again. The robots.txt files of www.oecd.org and data-explorer.oecd.org disallow no data path, and sdmx.oecd.org has no robots.txt."
     },
     "cost": "free",
-    "delay": "Monthly. A read on 2026-11-22 had values to 2026-10 for the USA and the G20.",
+    "delay": "Monthly. A read on 2026-11-22 had values to 2026-10 for the USA and the G20. A read on 2026-12-02 had values to 2026-10 for 9 of the 10 asked areas.",
     "history": "unknown (lastNObservations=2 was asked)",
-    "rateLimit": "unknown",
+    "rateLimit": "unknown. A search result of round 80 names 60 data downloads in each hour, but the round could not open the page.",
     "calibration": null,
     "coverage": "OECD members, G20 and other areas, as a monthly amplitude-adjusted index (100 is the long-term trend).",
     "origins": [
@@ -16197,12 +16200,15 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "A monthly leading index for turning points of the business cycle in many countries, as CSV with no key. The terms page refused the fetch.",
+    "reason": "A monthly leading index for turning points of the business cycle in many countries, as CSV with no key. The terms page refused the fetch. Round 80: the terms page and the API page gave a Cloudflare check again, so the record stays later.",
     "evidence": [
       "https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/USA+G20.M.LI...AA...H?lastNObservations=2",
-      "https://www.oecd.org/en/about/terms-conditions.html"
+      "https://www.oecd.org/en/about/terms-conditions.html",
+      "https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/USA+G20+OECD+DEU+JPN+GBR+CAN+BRA+IND+CHN.M.LI...AA...H?startPeriod=2026-01",
+      "https://www.oecd.org/robots.txt",
+      "https://data-explorer.oecd.org/assets/oecd/data-explorer/robots.txt"
     ],
-    "round": 18
+    "round": 80
   },
   {
     "id": "ofac-recent-actions",
@@ -32680,5 +32686,318 @@
       "https://www.aec.gov.au/robots.txt"
     ],
     "round": 79
+  },
+  {
+    "id": "eurostat-une-rt-m",
+    "name": "Eurostat: the monthly unemployment rate of each area (dataset une_rt_m) through the dissemination API",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://ec.europa.eu/eurostat/help/copyright-notice",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The copyright notice permits the reuse of the statistical data for commercial or non-commercial purposes with a citation of the source. It tells nothing of automated reading. The robots.txt of ec.europa.eu disallows the old path /eurostat/SDMX/diss-web/rest/, not the path /eurostat/api/."
+    },
+    "cost": "free",
+    "delay": "Monthly: the read of 2026-12-02 had the update time 2026-11-24 and values to 2026-09 for most areas.",
+    "history": "The round asked for the months from 2025-06. The dataset starts many years before.",
+    "rateLimit": "unknown. The page of the API documentation redirected to an error page, so the round read no limit.",
+    "calibration": null,
+    "coverage": "Europe and more: 38 areas. They are the EU, the euro area, the 27 member states and 9 more countries, among them Norway, Switzerland, Turkey, the United States and Japan. In the read, 37 areas had values, and the United Kingdom had none.",
+    "origins": [
+      "eurostat"
+    ],
+    "path": [
+      "ec.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The API gives the seasonally adjusted unemployment rate of each area as JSON-stat with no key. A rise over the low of the last 12 months tells of a recession.",
+    "evidence": [
+      "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m?s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT&sinceTimePeriod=2025-06",
+      "https://ec.europa.eu/eurostat/help/copyright-notice",
+      "https://ec.europa.eu/robots.txt"
+    ],
+    "round": 80
+  },
+  {
+    "id": "statcan-wds-unemployment",
+    "name": "Statistics Canada: the monthly unemployment rate of Canada (vector 2062815) through the Web Data Service",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://www.statcan.gc.ca/en/developers/wds/user-guide",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.statcan.gc.ca/en/terms-conditions/open-licence",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The Statistics Canada Open Licence permits use, copy, publication and sale with a citation. The WDS guide gives a server limit of 25 requests per second for each IP address. The robots.txt asks a crawl delay of 2 seconds."
+    },
+    "cost": "free",
+    "delay": "Monthly: the value for 2026-10 had the release time 2026-11-06 08:30 Eastern time.",
+    "history": "The round asked for the months from 2025-06 and got 17 values. The series starts many years before.",
+    "rateLimit": "25 requests per second for each IP address, and 50 for the server. The robots.txt of the host asks a crawl delay of 2 seconds.",
+    "calibration": null,
+    "coverage": "Canada: the seasonally adjusted unemployment rate of the persons 15 years and over.",
+    "origins": [
+      "statcan"
+    ],
+    "path": [
+      "www150.statcan.gc.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The API gives the monthly unemployment rate of Canada as JSON with no key, with the release time of each value. The licence permits commercial use.",
+    "evidence": [
+      "https://www150.statcan.gc.ca/t1/wds/rest/getDataFromVectorByReferencePeriodRange?vectorIds=\"2062815\"&startRefPeriod=2025-06-01&endReferencePeriod=2026-12-01",
+      "https://www.statcan.gc.ca/en/developers/wds/user-guide",
+      "https://www.statcan.gc.ca/en/terms-conditions/open-licence",
+      "https://www150.statcan.gc.ca/robots.txt"
+    ],
+    "round": 80
+  },
+  {
+    "id": "ons-timeseries-mgsx",
+    "name": "Office for National Statistics (UK): the unemployment rate series MGSX of the labour market dataset as JSON",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ons.gov.uk/help/terms-conditions",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "Most ONS content has the Open Government Licence. The terms tell that the ONS gives most content through feeds for other websites and applications. They name no rule for automated reading. The host gave 404 for robots.txt."
+    },
+    "cost": "free",
+    "delay": "Monthly: the read of 2026-12-02 had the release of 2026-11-17 and the next release on 2026-12-15. The latest value was for the three months 2026 JUL-SEP.",
+    "history": "667 monthly values from 1971 FEB.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The United Kingdom: the seasonally adjusted unemployment rate of the persons 16 years and over, as a rolling average of three months.",
+    "origins": [
+      "ons"
+    ],
+    "path": [
+      "www.ons.gov.uk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The series page gives each value as JSON with no key, with the release date and the next release date. The Open Government Licence permits commercial use.",
+    "evidence": [
+      "https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms/data",
+      "https://www.ons.gov.uk/help/terms-conditions"
+    ],
+    "round": 80
+  },
+  {
+    "id": "frbny-recession-probability",
+    "name": "FRBNY: the yield curve model of the probability of a US recession in twelve months (file allmonth.xls)",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://www.newyorkfed.org/research/capital_markets/ycfaq",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.newyorkfed.org/privacy/termsofuse",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms of use permit access to the content through an automated process, if the access does not disable or damage the website. A copy needs the source identifiers, and a modified copy needs a label. The robots.txt disallows no path of the file."
+    },
+    "cost": "free",
+    "delay": "Monthly: the read of 2026-12-02 had the term spread to 2026-10 and the probability to 2027-10.",
+    "history": "Monthly values from 1959-01, with the recession months of the NBER chronology.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The United States: the probability of a recession twelve months ahead, from the spread between the 10-year and the 3-month Treasury yields.",
+    "origins": [
+      "frbny"
+    ],
+    "path": [
+      "www.newyorkfed.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The file gives a monthly recession probability with no key. The page of the model links it, and the terms permit automated access with a citation.",
+    "evidence": [
+      "https://www.newyorkfed.org/medialibrary/media/research/capital_markets/allmonth.xls",
+      "https://www.newyorkfed.org/research/capital_markets/ycfaq",
+      "https://www.newyorkfed.org/medialibrary/media/research/capital_markets/yield/main-es2015.js",
+      "https://www.newyorkfed.org/privacy/termsofuse",
+      "https://www.newyorkfed.org/robots.txt"
+    ],
+    "round": 80
+  },
+  {
+    "id": "ecb-lfsi-unemployment",
+    "name": "ECB Data Portal: the monthly unemployment rate of the euro area (series LFSI.M.I9.S.UNEHRT.TOTAL0.15_74.T)",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://data-api.ecb.europa.eu/service/data/LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The reuse policy of the ESCB permits free reuse with a citation, if the statistics are not modified. Third-party data needs the permission of its originator. The policy tells nothing of automated reading."
+    },
+    "cost": "free",
+    "delay": "Monthly: the read of 2026-12-02 had values to 2026-09.",
+    "history": "The round asked for the last 6 values.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The euro area of 20 countries as one aggregate, from the European Labour Force Survey.",
+    "origins": [
+      "eurostat"
+    ],
+    "path": [
+      "data-api.ecb.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The series is the Eurostat figure for the euro area only. The record eurostat-une-rt-m gives the same figure and the figure of each country.",
+    "evidence": [
+      "https://data-api.ecb.europa.eu/service/data/LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T?lastNObservations=6&format=csvdata",
+      "https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html",
+      "https://data.ecb.europa.eu/robots.txt"
+    ],
+    "round": 80
+  },
+  {
+    "id": "abs-data-api-labour-force",
+    "name": "Australian Bureau of Statistics: the Labour Force dataflow of the ABS Data API (SDMX)",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://data.api.abs.gov.au/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.abs.gov.au/website-privacy-copyright-and-disclaimer",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The ABS gives most material with the licence Creative Commons Attribution 4.0. The page tells nothing of automated reading. The robots.txt of data.api.abs.gov.au gave 403 with the text Request blocked."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no data)",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the monthly Labour Force survey. The round did not measure it.",
+    "origins": [
+      "abs"
+    ],
+    "path": [
+      "data.api.abs.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The licence permits reuse, but the API host blocked the request for its robots.txt. The round did not go around the block.",
+    "evidence": [
+      "https://data.api.abs.gov.au/robots.txt",
+      "https://www.abs.gov.au/website-privacy-copyright-and-disclaimer"
+    ],
+    "round": 80
+  },
+  {
+    "id": "ilostat-sdmx-unemployment",
+    "name": "ILOSTAT: the unemployment rates of the countries of the world through the SDMX API of the ILO",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://sdmx.ilo.org/rest/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host ilostat.ilo.org gave a Cloudflare check for robots.txt, and the rights page of www.ilo.org gave 404. Thus the round read no terms. The host sdmx.ilo.org has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no data)",
+    "history": "unknown (the round read no data)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: the unemployment rates that the statistics offices send to the ILO. The round did not measure it.",
+    "origins": [
+      "ilo"
+    ],
+    "path": [
+      "sdmx.ilo.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The data covers the world, but the round found no terms that it could read. Read the terms before a plan.",
+    "evidence": [
+      "https://ilostat.ilo.org/robots.txt",
+      "https://sdmx.ilo.org/robots.txt",
+      "https://www.ilo.org/about-ilo/rights-and-permissions"
+    ],
+    "round": 80
+  },
+  {
+    "id": "nber-business-cycle-dates",
+    "name": "NBER: the chronology of the peaks and troughs of the US business cycle",
+    "classes": [
+      "market.indicator.recession"
+    ],
+    "url": "https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt of data.nber.org disallows each path for each agent. The round did not read the terms of the NBER."
+    },
+    "cost": "free",
+    "delay": "Many months: the committee names a peak only after the decline. The page names the peak of February 2020 and the trough of April 2020.",
+    "history": "Each US business cycle in the chronology.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The United States: the months of each peak and trough of economic activity.",
+    "origins": [
+      "nber"
+    ],
+    "path": [
+      "data.nber.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows the data host, and the chronology comes many months after a peak. It can calibrate the other indicators.",
+    "evidence": [
+      "https://data.nber.org/robots.txt",
+      "https://www.nber.org/research/business-cycle-dating",
+      "https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions"
+    ],
+    "round": 80
   }
 ]

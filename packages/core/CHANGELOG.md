@@ -1,5 +1,14 @@
 # @mark1russell7/alerts
 
+## 0.8.7
+
+### Patch Changes
+
+- b649938: The doc comment of `IndicatorAreaKind` names `iso3166`, the system of the place codes, for a country and a subdivision.
+- bd1fb93: `ScorePriors` has the optional field `causeRates`: the national deaths of one person in one year from each cause (`CauseRate`, `RateRead`, `causeRateSchema`, `rateReadSchema`). The committed priors have the rate of unintentional CO poisoning, 1.5 per million persons in one year (CDC, MMWR 56(50), 2007). A planner uses it as a bound: no step of one person averts more deaths of a cause than this rate.
+- 79a46cf: A source can skip the observe mode only with a reason and a volume bound (`observeSkip`, `observeSkipOf`, `overBound`). A source over its bound observes again until its count falls. `observeCut` gives the held incidents that reach a person (`missed`). `observeConditions` gives a cut line for their source, with the count and the short ids. The digest tells an updated system line again (AL-275).
+- c0581ff: `PersonPrior` has the optional field `people`: the mean people of one area with a read. The committed priors have it for each kind with a read of the people. The deaths of one person times `people` give the deaths of one area with a read.
+
 ## 0.8.6
 
 ### Patch Changes
