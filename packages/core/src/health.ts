@@ -49,6 +49,12 @@ type HealthEvent = (typeof HEALTH_EVENTS)[keyof typeof HEALTH_EVENTS];
 /** The count of fetches in a row that fail before the state is `failing`, when the options do not give it. */
 export const DEFAULT_FAIL_AFTER = 2;
 
+/**
+ * The count of canary checks in a row that find old data before the state is `silent`, when the options do not give it
+ * (AL-207). One late publication of a source passes at the next check. Thus one late check is no outage.
+ */
+export const DEFAULT_LATE_AFTER = 2;
+
 /** The count of fetch intervals with no passed fetch before the state is `failing`, when the options do not give a time. */
 export const DEFAULT_STALE_INTERVALS = 3;
 
@@ -65,7 +71,7 @@ export const HEALTH_MACHINE: Machine = {
     healthy: { note: "the last fetch passed in less than slowAfter" },
     slow: { note: "the last fetch passed in slowAfter or more" },
     failing: { note: "fail_after fetches in a row failed, no fetch passed for stale_after, or the canary failed for a cause other than old data" },
-    silent: { note: "no fresh observation for max_quiet, for a source where quiet is not normal, or the canary found old data (AL-207)" },
+    silent: { note: "no fresh observation for max_quiet, for a source where quiet is not normal, or late_after canaries in a row found old data (AL-207)" },
     changed: { note: "the map gave fatal or lossy problems for the last passed fetch" },
   },
   events: {
@@ -83,6 +89,7 @@ export const HEALTH_MACHINE: Machine = {
     slow_after: { key: "SourceDescriptor.slowAfter", scope: "source", unit: "ms", default: null },
     max_quiet: { key: "SourceDescriptor.maxQuiet", scope: "source", unit: "ms", default: null, note: "absent: a quiet source is normal, and the quiet timer is off" },
     fail_after: { key: "HealthOptions.failAfter", scope: "cell", unit: "count", default: DEFAULT_FAIL_AFTER },
+    late_after: { key: "HealthOptions.lateAfter", scope: "cell", unit: "count", default: DEFAULT_LATE_AFTER },
     stale_after: { key: "HealthOptions.staleAfter", scope: "cell", unit: "ms", default: null, note: "absent: 3 times the interval" },
   },
   timers: {
@@ -103,8 +110,8 @@ export const HEALTH_MACHINE: Machine = {
     { id: "he.stale", from: ["unknown", "healthy", "slow", "silent", "changed"], to: "failing", on: "timer.stale", timer: "stale" },
     { id: "he.quiet", from: ["healthy", "slow"], to: "silent", on: "timer.quiet", timer: "quiet" },
     { id: "he.failed", from: ["unknown", "healthy", "slow", "silent", "changed"], to: "failing", on: "app.fetch-failed", guard: "fail_after fetches in a row failed" },
-    { id: "he.passed", from: ["unknown", "failing", "slow", "silent", "changed"], to: "healthy", on: "app.fetch-passed", guard: "the last canary did not fail" },
-    { id: "he.slow", from: ["unknown", "failing", "healthy", "silent", "changed"], to: "slow", on: "app.fetch-slow", guard: "the last canary did not fail" },
+    { id: "he.passed", from: ["unknown", "failing", "slow", "silent", "changed"], to: "healthy", on: "app.fetch-passed", guard: "the last canary did not fail, or fewer than late_after canaries in a row found old data" },
+    { id: "he.slow", from: ["unknown", "failing", "healthy", "silent", "changed"], to: "slow", on: "app.fetch-slow", guard: "the last canary did not fail, or fewer than late_after canaries in a row found old data" },
     {
       id: "he.changed",
       from: ["unknown", "failing", "healthy", "slow", "silent"],
@@ -117,8 +124,8 @@ export const HEALTH_MACHINE: Machine = {
       from: ["failing", "changed"],
       to: "silent",
       on: ["app.fetch-passed", "app.fetch-slow"],
-      guard: "no fresh observation for max_quiet, or the last canary found old data",
-      note: "the quiet timer fired in the state failing or changed, which hold it, or the last canary found old data (AL-207)",
+      guard: "no fresh observation for max_quiet, or late_after canaries in a row found old data",
+      note: "the quiet timer fired in the state failing or changed, which hold it, or late_after canaries in a row found old data (AL-207)",
     },
     { id: "he.canary-failed", from: ["healthy", "slow", "silent", "changed"], to: "failing", on: "app.canary-failed", guard: "the canary did not find old data" },
     {
@@ -126,7 +133,7 @@ export const HEALTH_MACHINE: Machine = {
       from: ["healthy", "slow", "failing"],
       to: "silent",
       on: "app.canary-failed",
-      guard: "the canary found old data",
+      guard: "late_after canaries in a row found old data, or no fresh observation for max_quiet",
       note: "old data of a source is silent, not failing (AL-207)",
     },
     {
@@ -138,6 +145,21 @@ export const HEALTH_MACHINE: Machine = {
     },
     { id: "he.canary-healthy", from: ["failing", "silent"], to: "healthy", on: "app.canary-passed" },
     { id: "he.canary-slow", from: ["failing", "silent"], to: "slow", on: "app.canary-passed" },
+    {
+      id: "he.canary-late-once",
+      from: "failing",
+      to: "healthy",
+      on: "app.canary-failed",
+      guard: "the canary found old data, fewer than late_after canaries in a row found old data, and the last fetch passed in less than slowAfter",
+      note: "one late check is no outage (AL-207)",
+    },
+    {
+      id: "he.canary-late-once-slow",
+      from: "failing",
+      to: "slow",
+      on: "app.canary-failed",
+      guard: "the canary found old data, fewer than late_after canaries in a row found old data, and the last fetch passed in slowAfter or more",
+    },
     { id: "he.canary-silent", from: "failing", to: "silent", on: "app.canary-passed" },
     { id: "he.canary-changed", from: "failing", to: "changed", on: "app.canary-passed" },
   ],
@@ -149,6 +171,8 @@ export interface HealthOptions {
   readonly failAfter?: number;
   /** The longest time with no passed fetch before the state is `failing`. */
   readonly staleAfter?: Duration;
+  /** The count of canary checks in a row that find old data before the state is `silent` (AL-207). */
+  readonly lateAfter?: number;
 }
 
 /** The last passed fetch of a source. */
@@ -180,6 +204,8 @@ export interface HealthTrack {
   readonly lastFailure?: { readonly at: Instant; readonly failure: FetchFailure };
   /** The result of the last canary check. */
   readonly canary?: CanaryResult;
+  /** The count of the last canary checks in a row that found old data (AL-207). An absent count is 0. */
+  readonly lates?: number;
 }
 
 /** The result of one step of the health. */
@@ -217,7 +243,7 @@ export function observeFetch(track: HealthTrack, record: FetchRecord, descriptor
     const event = record.fatal + lossy > 0 ? HEALTH_EVENTS.changed : record.took >= descriptor.slowAfter ? HEALTH_EVENTS.slow : HEALTH_EVENTS.passed;
     next = change(next, event, end, descriptor, options, transitions);
     if (record.canary !== undefined) {
-      next = { ...next, canary: record.canary };
+      next = { ...next, canary: record.canary, lates: record.canary.late === true ? (next.lates ?? 0) + 1 : 0 };
       const canaryEvent = record.canary.pass ? HEALTH_EVENTS.canaryPassed : HEALTH_EVENTS.canaryFailed;
       next = change(next, canaryEvent, end, descriptor, options, transitions);
     }
@@ -295,7 +321,8 @@ function changedReason(passed: PassedFetch): string {
 /**
  * The conditions in the order of their weight. The first condition that holds gives the state:
  * failing, then unknown, then changed, then silent, then slow, then healthy. A failed canary that found
- * old data (`late`) gives silent, not failing (AL-207). A failed canary for another cause gives failing.
+ * old data (`late`) gives silent, not failing (AL-207), when `lateAfter` canaries in a row found old data. A failed
+ * canary for another cause gives failing.
  */
 function classify(track: HealthTrack, descriptor: HealthSource, options: HealthOptions): { readonly state: HealthState; readonly reason: string } {
   const failAfter = Math.max(1, options.failAfter ?? DEFAULT_FAIL_AFTER);
@@ -313,7 +340,11 @@ function classify(track: HealthTrack, descriptor: HealthSource, options: HealthO
   if (track.passed === undefined) return { state: "unknown", reason: "No fetch passed yet." };
   if (track.passed.fatal + (track.passed.lossy ?? 0) > 0) return { state: "changed", reason: changedReason(track.passed) };
   // Old data of a source is silent, not failing (AL-207): the fetches pass, but the source gives no new data.
-  if (failedCanary !== undefined) return { state: "silent", reason: `The canary failed: ${failedCanary.reason}` };
+  // One late check is no outage: the state is silent only after lateAfter late checks in a row.
+  const lateAfter = Math.max(1, options.lateAfter ?? DEFAULT_LATE_AFTER);
+  if (failedCanary !== undefined && (track.lates ?? 0) >= lateAfter) {
+    return { state: "silent", reason: `The last ${track.lates ?? 0} canary checks found old data: ${failedCanary.reason}` };
+  }
   const quiet = maxQuiet(descriptor);
   if (quiet !== undefined && track.quietFrom !== undefined && track.time - track.quietFrom >= quiet) {
     return { state: "silent", reason: `No fresh observation in ${seconds(track.time - track.quietFrom)}, and the limit is ${seconds(quiet)}.` };

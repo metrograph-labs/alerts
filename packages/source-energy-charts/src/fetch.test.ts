@@ -5,7 +5,7 @@ import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { checkCanary } from "./check.ts";
-import { createEnergyChartsFetch, isEmptyWindow, NO_CONTENT_BODY, queryPath, readAnswer } from "./fetch.ts";
+import { createEnergyChartsFetch, cursorOf, isEmptyWindow, MAX_SPAN_MINUTES, NO_CONTENT_BODY, oldestMissing, queryPath, queryStart, readAnswer, readCursor, WINDOW_MINUTES } from "./fetch.ts";
 import { ENERGY_CHARTS_LICENSE, mapObservation, minuteBody, minuteText, SECONDS, SOURCE_ID } from "./map.ts";
 
 /** The real bytes of an answer (`fixtures/README.md`). */
@@ -63,8 +63,10 @@ describe("createEnergyChartsFetch", () => {
     expect(sent[0]?.headers).toMatchObject({ "user-agent": "alerts-tests", accept: "application/json" });
     expect(sent[0]?.headers["if-none-match"]).toBeUndefined();
     expect(outcome).toMatchObject({ ok: true, complete: true });
-    expect(outcome.ok && (outcome.cursor ?? outcome.asOf)).toBeUndefined();
+    expect(outcome.ok && outcome.asOf).toBeUndefined();
     // The answer starts at 03:07:29 and ends at 03:11:51. Thus the minutes 03:07 and 03:11 are parts of minutes.
+    // The query starts at 03:03, so the minutes 03:03 to 03:07 are missing, and the cursor keeps the oldest.
+    expect(outcome.ok && outcome.cursor).toEqual({ missing: "2026-11-18T03:03:00Z" });
     expect(minutesOf(outcome)).toEqual(["2026-11-18T03:08:00Z", "2026-11-18T03:09:00Z", "2026-11-18T03:10:00Z"]);
     const observations = observationsOf(outcome);
     expect(observations[0]).toMatchObject({
@@ -152,7 +154,7 @@ describe("createEnergyChartsFetch", () => {
   it("gives the 404 of an empty window as a passed fetch with no observation, and the canary finds old data (AL-269)", async () => {
     const empty = await fetchWith([{ ...json(NO_CONTENT), status: 404, statusText: "Not Found" }], LIVE_AT).fetch({ watch: WATCH });
     expect(NO_CONTENT).toBe(NO_CONTENT_BODY);
-    expect(empty).toEqual({ ok: true, observations: [], complete: true });
+    expect(empty).toEqual({ ok: true, observations: [], complete: true, cursor: { missing: "2026-11-18T03:03:00Z" } });
     expect(checkCanary(observationsOf(empty))).toMatchObject({ pass: false, late: true });
     // Each other 404 is a refusal.
     const gone = await fetchWith([{ ...json("Not Found"), status: 404, statusText: "Not Found" }], LIVE_AT).fetch({ watch: WATCH });
@@ -209,5 +211,65 @@ describe("the event of 2025-04-28", () => {
       ["2025-04-28T10:37:00Z", 49.9397],
     ]);
     expect(checkCanary(observationsOf(outcome)).pass).toBe(true);
+  });
+});
+
+describe("the cursor of the oldest missing minute (AL-270)", () => {
+  const MINUTE = 60_000;
+  const at = (text: string) => Date.parse(text);
+
+  it("starts the query at the window, at an older missing minute, and never before the longest span", () => {
+    const now = at("2026-12-01T21:30:30Z");
+    const window = at("2026-12-01T21:20:00Z");
+    expect(WINDOW_MINUTES).toBe(10);
+    expect(queryStart(now)).toBe(window);
+    expect(queryStart(now, at("2026-12-01T21:27:00Z"))).toBe(window);
+    expect(queryStart(now, at("2026-12-01T20:01:00Z"))).toBe(at("2026-12-01T20:01:00Z"));
+    expect(queryStart(now, at("2026-11-30T09:00:00Z"))).toBe(at("2026-12-01T21:30:00Z") - MAX_SPAN_MINUTES * MINUTE);
+    expect(queryPath(now, at("2026-12-01T20:01:00Z"))).toBe(`/v2/frequency?region=DE-Freiburg&start=${String(at("2026-12-01T20:01:00Z") / 1000)}&end=${String(Math.floor(now / 1000))}`);
+  });
+
+  it("writes and reads the minute of a cursor, and reads no value that is not the start of a minute", () => {
+    expect(readCursor(cursorOf(at("2026-12-01T20:01:00Z")))).toBe(at("2026-12-01T20:01:00Z"));
+    for (const missing of ["2026-12-01T20:01:30Z", "soon", ""]) expect(readCursor({ missing })).toBeUndefined();
+    expect(readCursor({})).toBeUndefined();
+    expect(readCursor(undefined)).toBeUndefined();
+  });
+
+  it("gives the first minute with no complete minute, or the minute after the newest", () => {
+    const start = at("2026-12-01T20:00:00Z");
+    const minutes = (...offsets: number[]) => offsets.map((offset) => start + offset * MINUTE);
+    expect(oldestMissing(start, minutes(0, 1, 2))).toBe(start + 3 * MINUTE);
+    expect(oldestMissing(start, minutes(0, 1, 57, 58))).toBe(start + 2 * MINUTE);
+    expect(oldestMissing(start, minutes(3, 4))).toBe(start);
+    expect(oldestMissing(start, [])).toBe(start);
+  });
+
+  it("asks again from the missing minute, and gets a gap that fills 56 minutes late", async () => {
+    // At 21:00 the meter gives the minutes after 20:57, but the minutes 20:01 to 20:56 are missing (2026-12-01).
+    const answer = (from: string, until: string): string => {
+      const data: { timestamp: string; values: { frequency: number } }[] = [];
+      for (let time = at(from); time <= at(until); time += 1000) data.push({ timestamp: new Date(time).toISOString(), values: { frequency: 50 } });
+      return JSON.stringify({ ...live(), available_from: from, available_until: until, data });
+    };
+    const before = await fetchWith([json(answer("2026-12-01T20:57:00Z", "2026-12-01T20:59:59Z"))], at("2026-12-01T21:00:10Z")).fetch({ watch: WATCH, cursor: cursorOf(at("2026-12-01T20:01:00Z")) });
+    expect(minutesOf(before)).toEqual(["2026-12-01T20:57:00Z", "2026-12-01T20:58:00Z", "2026-12-01T20:59:00Z"]);
+    expect(before.ok && before.cursor).toEqual({ missing: "2026-12-01T20:01:00Z" });
+    // At 21:40 the gap has filled. The query starts at 20:01, 99 minutes before, and the cursor moves past the newest minute.
+    const now = at("2026-12-01T21:40:10Z");
+    const { fetch, sent } = fetchWith([json(answer("2026-12-01T20:01:00Z", "2026-12-01T21:38:59Z"))], now);
+    const after = await fetch({ watch: WATCH, ...(before.ok && before.cursor !== undefined ? { cursor: before.cursor } : {}) });
+    expect(sent[0]?.url).toBe(`${BASE}${queryPath(now, at("2026-12-01T20:01:00Z"))}`);
+    expect(minutesOf(after)).toHaveLength(98);
+    expect(minutesOf(after)[0]).toBe("2026-12-01T20:01:00Z");
+    expect(after.ok && after.cursor).toEqual({ missing: "2026-12-01T21:39:00Z" });
+  });
+
+  it("keeps the cursor of an answer that is not the frequency series, and moves the cursor of an empty window to the start of its query", async () => {
+    const changed = await fetchWith([json(JSON.stringify({ ...live(), endpoint: "load" }))], LIVE_AT).fetch({ watch: WATCH, cursor: cursorOf(at("2026-11-18T02:00:00Z")) });
+    expect(changed.ok && changed.cursor).toBeUndefined();
+    const old = cursorOf(LIVE_AT - (MAX_SPAN_MINUTES + 60) * MINUTE - 30_000);
+    const empty = await fetchWith([{ ...json(NO_CONTENT), status: 404, statusText: "Not Found" }], LIVE_AT).fetch({ watch: WATCH, cursor: old });
+    expect(empty.ok && empty.cursor).toEqual(cursorOf(at("2026-11-18T03:13:00Z") - MAX_SPAN_MINUTES * MINUTE));
   });
 });

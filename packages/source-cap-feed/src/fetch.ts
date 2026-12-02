@@ -8,7 +8,7 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type Requester } from "@mark1russell7/alerts-fetch";
 import { readCapIndex, splitFeed, type CapIndexEntry } from "@mark1russell7/alerts-format-cap";
 import type { Condition, Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -119,7 +119,7 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
       pace: options.pace,
       transport: options.transport,
       baseUrl: base,
-      headers: { accept: ACCEPT, "user-agent": options.userAgent },
+      headers: { accept: acceptAny(ACCEPT), "user-agent": options.userAgent },
       ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
       ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     });

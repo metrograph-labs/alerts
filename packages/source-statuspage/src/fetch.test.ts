@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { FetchOutcome, PlaceId, SourceId, Watch } from "@mark1russell7/alerts";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
+import { takesAnyType } from "@mark1russell7/alerts-fetch";
 import { describe, expect, it } from "vitest";
 import { createStatusPageFetch, incidentBody, readIncidentList, readSummary, SUMMARY_PATH, SUMMARY_TIMEOUT_MS } from "./fetch.ts";
 import { HISTORY_PATH } from "./history.ts";
@@ -154,6 +155,8 @@ describe("createStatusPageFetch", () => {
     expect(observationsOf(outcome).every((observation) => observation.source === PAGE.id && observation.transport.status === 200)).toBe(true);
     expect(sent.map((exchange) => exchange.url)).toEqual([`${BASE}${SUMMARY_PATH}`]);
     expect(sent[0]?.headers["user-agent"]).toBe("alerts-tests");
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
   });
 
   it("sends the ETag of the last full answer, and gives the same observations for a 304", async () => {

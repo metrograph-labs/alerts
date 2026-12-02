@@ -39,6 +39,7 @@ import {
   jointStages,
   jointUnreadAt,
   HELD_SHOWN,
+  heldHeadline,
   heldText,
   latestIn,
   LOG_RECOVERY_WINDOW,
@@ -74,6 +75,10 @@ import {
   useUnreadAt,
   type LogRecovery,
   type LogIntegrity,
+  MEMORY_KILL_WINDOW,
+  memoryLowAt,
+  type MemoryWatch,
+  recentKill,
   type StalePlace,
   type RouteLoad,
   type StoreBound,
@@ -181,10 +186,13 @@ describe("the health reports", () => {
     const fetches = [
       { source: API.id, at: 0, took: 1_000, fresh: 1, fatal: 0 },
       { source: API.id, at: 60_000, took: 1_000, fresh: 0, fatal: 0, canary: { pass: false, reason, late: true } },
+      { source: API.id, at: 120_000, took: 1_000, fresh: 0, fatal: 0, canary: { pass: false, reason, late: true } },
     ] as const;
-    const late = health(API, 0, fetches, 62_000).health;
-    expect(late).toMatchObject({ state: "silent", reason: `The canary failed: ${reason}` });
-    const down = systemReports(NO_SYSTEM_LINES, snapshot({ health: [late] }), 62_000);
+    // One late check is no outage. The second late check in a row gives silent.
+    expect(health(API, 0, fetches.slice(0, 2), 62_000).health.state).toBe("healthy");
+    const late = health(API, 0, fetches, 122_000).health;
+    expect(late).toMatchObject({ state: "silent", reason: `The last 2 canary checks found old data: ${reason}` });
+    const down = systemReports(NO_SYSTEM_LINES, snapshot({ health: [late] }), 122_000);
     expect(down.reports).toMatchObject([{ op: "alert", kind: { code: "system.health.silent" }, headline: "The API: the source gives no new data." }]);
 
     // A canary that fails for another cause still gives the headline of failed fetches.
@@ -1461,6 +1469,77 @@ describe("the report of a failed integrity check of the log (AL-223)", () => {
   });
 });
 
+describe("the memory reports of the host of a copy (AL-285)", () => {
+  const START = Date.UTC(2026, 11, 2, 12);
+  const MIB = 1024 * 1024;
+  const HOLD = 5 * 60_000;
+  const WATCHER: PersonWatch = { ...NEIGHBOR, subjects: [{ system: COPY_SUBJECT }] };
+  // Made-up round numbers. They are not the memory of a real host.
+  const watch = (fields: Partial<MemoryWatch> = {}): MemoryWatch => ({ floor: 100 * MIB, hold: HOLD, read: { at: START, available: 400 * MIB }, kills: [], ...fields });
+  const codes = (reports: readonly Report[]) => reports.map((report) => [report.op, report.kind.code]);
+
+  it("gives an alert after the hold below the floor, no update while the memory changes, and a cancel above the floor", () => {
+    expect(unknownKinds(["system.copy.memory", "system.copy.oom"])).toEqual([]);
+    const low = watch({ read: { at: START, available: 60 * MIB }, lowSince: START });
+    expect(memoryLowAt(low)).toBe(START + HOLD);
+    expect(systemReports(NO_SYSTEM_LINES, snapshot({ memory: low, copy: "copy-a" }), START + HOLD - 1).reports).toEqual([]);
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ memory: low, copy: "copy-a" }), START + HOLD);
+    expect(first.reports).toMatchObject([
+      {
+        op: "alert",
+        kind: { code: "system.copy.memory", label: "Low memory of a copy host" },
+        severity: "moderate",
+        urgency: "expected",
+        onset: START,
+        about: [{ system: COPY_SUBJECT, id: "copy-a" }],
+        headline: "The free memory of the host of the copy copy-a is below 100 MiB since 2026-12-02T12:00:00.000Z.",
+        parameters: { floor: [String(100 * MIB)], available: [String(60 * MIB)] },
+      },
+    ]);
+    expect(first.reports[0]!.description).toContain("The last read was 60 MiB.");
+    expect(Object.keys(first.lines.open)).toEqual(["memory/low"]);
+    expect(levels(first.reports, WATCHER, START + HOLD)).toEqual(["notice"]);
+    // Only the start of the span is a fact. A new read in the span gives no update.
+    const lower = watch({ read: { at: START + HOLD + 60_000, available: 20 * MIB }, lowSince: START });
+    expect(systemReports(first.lines, snapshot({ memory: lower, copy: "copy-a" }), START + HOLD + 60_000).reports).toEqual([]);
+    const up = watch({ read: { at: START + HOLD + 120_000, available: 300 * MIB } });
+    expect(codes(systemReports(first.lines, snapshot({ memory: up, copy: "copy-a" }), START + HOLD + 120_000).reports)).toEqual([["cancel", "system.copy.memory"]]);
+  });
+
+  it("keeps the open lines with no read or no field, and ends them with null", () => {
+    const low = watch({ read: { at: START, available: 60 * MIB }, lowSince: START, kills: [{ at: START, count: 1 }] });
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ memory: low }), START + HOLD);
+    expect(codes(first.reports).sort()).toEqual([["alert", "system.copy.memory"], ["alert", "system.copy.oom"]]);
+    expect(first.reports.find((report) => report.kind.code === "system.copy.memory")!.headline).toContain("of this copy is below");
+    // A new start has no read and no kill in its list yet: the open lines stay, with the same facts, thus no report.
+    const unread: MemoryWatch = { floor: 100 * MIB, hold: HOLD, kills: [] };
+    expect(systemReports(first.lines, snapshot({ memory: unread }), START + HOLD + 60_000).reports).toEqual([]);
+    // The first read after the start is low again: the line keeps its start, thus no report.
+    const again = watch({ read: { at: START + HOLD + 120_000, available: 50 * MIB }, lowSince: START + HOLD + 120_000, kills: [] });
+    expect(systemReports(first.lines, snapshot({ memory: again }), START + HOLD + 120_000).reports).toEqual([]);
+    expect(systemReports(first.lines, snapshot({}), START + HOLD + 60_000).reports).toEqual([]);
+    expect(codes(systemReports(first.lines, snapshot({ memory: null }), START + HOLD + 60_000).reports).sort()).toEqual([["cancel", "system.copy.memory"], ["cancel", "system.copy.oom"]]);
+  });
+
+  it("gives an alert for a kill, an update for a later kill, and a cancel at the end of the window", () => {
+    const one = watch({ kills: [{ at: START, count: 3 }] });
+    expect(recentKill(one, START + MEMORY_KILL_WINDOW - 1)).toEqual({ at: START, count: 3 });
+    expect(recentKill(one, START + MEMORY_KILL_WINDOW)).toBeUndefined();
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ memory: one, copy: "copy-b" }), START);
+    expect(first.reports).toMatchObject([{ op: "alert", kind: { code: "system.copy.oom" }, onset: START, about: [{ system: COPY_SUBJECT, id: "copy-b" }], parameters: { count: ["3"] } }]);
+    expect(first.reports[0]!.description).toContain("became 3 at 2026-12-02T12:00:00.000Z or before");
+    expect(levels(first.reports, WATCHER, START)).toEqual(["notice"]);
+    expect(systemReports(first.lines, snapshot({ memory: one, copy: "copy-b" }), START + 60_000).reports).toEqual([]);
+    const two = watch({ kills: [{ at: START, count: 3 }, { at: START + 60_000, count: 4 }] });
+    const later = systemReports(first.lines, snapshot({ memory: two, copy: "copy-b" }), START + 60_000);
+    expect(codes(later.reports)).toEqual([["update", "system.copy.oom"]]);
+    // After a restart the list is empty: the open line stays in its window, and it ends at the end of the window.
+    const fresh = watch();
+    expect(systemReports(later.lines, snapshot({ memory: fresh, copy: "copy-b" }), START + 120_000).reports).toEqual([]);
+    expect(codes(systemReports(later.lines, snapshot({ memory: fresh, copy: "copy-b" }), START + 60_000 + MEMORY_KILL_WINDOW).reports)).toEqual([["cancel", "system.copy.oom"]]);
+  });
+});
+
 describe("the store reports (AL-86)", () => {
   const START = Date.UTC(2026, 10, 18, 12);
   const END = START + STORE_FILL_WINDOW;
@@ -1736,25 +1815,36 @@ describe("the notices of the send limit (AL-81)", () => {
   it("names the held alerts from the highest level, and the count of the rest (AL-98)", () => {
     const alert = (index: number, level: "notice" | "urgent"): HeldAlert => ({ incident: String(index).repeat(64) as ReportId, level, headline: `Flood Statement ${index}` });
     const alerts = [alert(1, "urgent"), alert(2, "notice"), alert(3, "notice"), alert(4, "notice"), alert(5, "notice")];
+    const end = "The next digest tells each held alert. The limit does not hold a life-safety warning.";
+    expect(heldText({ alerts: alerts.slice(0, 1) }).split("\n")).toEqual(["The send limit holds 1 new alert for you: Flood Statement 1 (urgent).", end]);
     expect(heldText({ alerts: alerts.slice(0, HELD_SHOWN) }).split("\n")).toEqual([
-      "The send limit holds 3 new alerts for you:",
-      "- Flood Statement 1 (urgent)",
-      "- Flood Statement 2 (notice)",
-      "- Flood Statement 3 (notice)",
-      "The limit does not hold a life-safety warning.",
+      "The send limit holds 3 new alerts for you: Flood Statement 1 (urgent), Flood Statement 2 (notice) and Flood Statement 3 (notice).",
+      end,
     ]);
     expect(heldText({ alerts }).split("\n")).toEqual([
-      "The send limit holds 5 new alerts for you:",
-      "- Flood Statement 1 (urgent)",
-      "- Flood Statement 2 (notice)",
-      "- Flood Statement 3 (notice)",
-      "- 2 other alerts",
-      "The limit does not hold a life-safety warning.",
+      "The send limit holds 5 new alerts for you: Flood Statement 1 (urgent), Flood Statement 2 (notice), Flood Statement 3 (notice) and 2 other alerts.",
+      end,
     ]);
     // With no known report, the text names no alert.
-    expect(heldText({ alerts: [] })).toBe("More new alerts came than your send limit lets through in one window. The limit does not hold a life-safety warning.");
+    expect(heldText({ alerts: [] }).split("\n")).toEqual(["More new alerts came than your send limit lets through in one window.", end]);
+    expect(heldHeadline({ alerts: [] })).toBe("The send limit holds new alerts for you");
     const step = systemReports(NO_SYSTEM_LINES, snapshot({ held: [{ ...held(OPERATOR), alerts }] }), AT);
-    expect(step.reports[0]?.description).toBe(heldText({ alerts }));
+    expect(step.reports[0]).toMatchObject({ headline: "The send limit holds 5 new alerts for you", description: heldText({ alerts }) });
+    expect(step.reports[0]?.instruction).toBeUndefined();
+  });
+
+  it("gives the count and the names in the title and the first line of the message, for a receiver that shows only them (AL-286)", () => {
+    const alerts: HeldAlert[] = [1, 2, 3, 4].map((index) => ({ incident: String(index).repeat(64) as ReportId, level: "notice", headline: `Flood Statement ${index}` }));
+    const step = systemReports(NO_SYSTEM_LINES, snapshot({ held: [{ ...held(OPERATOR), alerts }] }), AT);
+    const [incident] = incidents(normalize({ reports: step.reports }), AT);
+    if (incident === undefined) throw new Error("The hold gives no incident.");
+    const send = { incident: incident.anchor, level: "notice" as const, person: OPERATOR.person, step: 0, channel: "webhook" as ChannelId, due: AT, wait: 0, quiet: false };
+    const message = messageOf(incident, step.reports, send);
+    expect(message.title).toBe("The send limit holds 4 new alerts for you");
+    // A webhook receiver can show only the title and the first line of the body that is not empty.
+    expect(message.body.split("\n").find((line) => line.trim() !== "")).toBe(
+      "The send limit holds 4 new alerts for you: Flood Statement 1 (notice), Flood Statement 2 (notice), Flood Statement 3 (notice) and 1 other alert.",
+    );
   });
 
   it("comes from one copy: the copy that reports the facts of a shared account", () => {

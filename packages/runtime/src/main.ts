@@ -91,6 +91,7 @@ import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
 import { memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
+import { statusKills } from "./host-memory.ts";
 import { GC_SETTLE, gcTally, watchGc } from "./gc-tally.ts";
 import { checkpointNoteLine, startCheckpointWorker, WAL_AUTO_CHECKPOINT, type CheckpointWorker } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
@@ -128,6 +129,9 @@ const within: PhaseScope = (phase, work) => (blockWatch === undefined ? work() :
  * map of a source, and the work of the store of shapes. It ends before the next turn of the event loop.
  */
 const namedAnswers = <A extends readonly unknown[], R>(call: (...args: A) => Promise<R>): ((...args: A) => Promise<R>) => markedAnswers(call, () => blockWatch?.untilTurn("host: work after an answer"));
+
+// The field of the old count of the out-of-memory stops of the host, or no field (AL-285).
+const killsPart = (lastKills: number | undefined): { readonly lastKills?: number } => (lastKills === undefined ? {} : { lastKills });
 
 // The text of a small file, or undefined: the file `DEPLOY_MARK_FILE` of the host (AL-208) and the files of `/proc` (AL-256).
 // Each answer of the exchange reads `DEPLOY_MARK_FILE` again, thus a new deploy shows at once.
@@ -602,6 +606,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     // The block line of a step of a pass names the step (AL-222). With no watch, the step runs with no name.
     phase: within,
     logIntegrity: () => logCheck.failed(),
+    // The memory watch of the host (AL-285). The status file of the last run gives the old count of the out-of-memory stops.
+    hostMemory: { read: smallText, linux: process.platform === "linux", ...killsPart(statusKills(smallText(memoryStatusPath(home)))) },
     onOutageError: (error, failures) => out.error(`A deploy of the outage call failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
   });
   blockWatch?.phase("start: service and first pass");

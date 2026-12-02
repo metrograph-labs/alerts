@@ -154,6 +154,7 @@ DEFAULT_CHECK_IN_SCHEDULE: build/index.d.ts#DEFAULT_CHECK_IN_SCHEDULE
 DEFAULT_COVERAGE_POLICY: build/index.d.ts#DEFAULT_COVERAGE_POLICY
 DEFAULT_ENTRY_MAX: build/index.d.ts#DEFAULT_ENTRY_MAX
 DEFAULT_FAIL_AFTER: build/index.d.ts#DEFAULT_FAIL_AFTER
+DEFAULT_LATE_AFTER: build/index.d.ts#DEFAULT_LATE_AFTER
 DEFAULT_LINK_POLICY: build/index.d.ts#DEFAULT_LINK_POLICY
 DEFAULT_MAX_ACCURACY_KM: build/index.d.ts#DEFAULT_MAX_ACCURACY_KM
 DEFAULT_QUIET_SOUNDS: build/index.d.ts#DEFAULT_QUIET_SOUNDS
@@ -360,6 +361,9 @@ MAP_VIEW: build/index.d.ts#MAP_VIEW
 MAX_PLACE_CODES: build/index.d.ts#MAX_PLACE_CODES
 MAX_WEIGHTED_UNITS: build/index.d.ts#MAX_WEIGHTED_UNITS
 MEASURE_ID: build/index.d.ts#MEASURE_ID
+MEMORY_FLOOR: build/index.d.ts#MEMORY_FLOOR
+MEMORY_HOLD: build/index.d.ts#MEMORY_HOLD
+MEMORY_KILL_WINDOW: build/index.d.ts#MEMORY_KILL_WINDOW
 MIN_READS: build/index.d.ts#MIN_READS
 MODEL_SYSTEM: build/index.d.ts#MODEL_SYSTEM
 MOVES: build/index.d.ts#MOVES
@@ -382,6 +386,9 @@ MapWirePlace: build/index.d.ts#MapWirePlace
 MapWireRegion: build/index.d.ts#MapWireRegion
 type MatchVerdict: build/index.d.ts#MatchVerdict
 MeasureDeclaration: build/index.d.ts#MeasureDeclaration
+MemoryConfig: build/index.d.ts#MemoryConfig
+MemoryKill: build/index.d.ts#MemoryKill
+MemoryWatch: build/index.d.ts#MemoryWatch
 MergeParts: build/index.d.ts#MergeParts
 MergeState: build/index.d.ts#MergeState
 Message: build/index.d.ts#Message
@@ -833,6 +840,7 @@ healthPayload: build/index.d.ts#healthPayload
 healthPayloadSchema: build/index.d.ts#healthPayloadSchema
 healthSource: build/index.d.ts#healthSource
 healthStateSchema: build/index.d.ts#healthStateSchema
+heldHeadline: build/index.d.ts#heldHeadline
 heldPersons: build/index.d.ts#heldPersons
 heldPlaces: build/index.d.ts#heldPlaces
 heldText: build/index.d.ts#heldText
@@ -932,6 +940,8 @@ matchPlaces: build/index.d.ts#matchPlaces
 matchSubjects: build/index.d.ts#matchSubjects
 measureDeclarationSchema: build/index.d.ts#measureDeclarationSchema
 measureOf: build/index.d.ts#measureOf
+memoryConfigSchema: build/index.d.ts#memoryConfigSchema
+memoryLowAt: build/index.d.ts#memoryLowAt
 mergeParts: build/index.d.ts#mergeParts
 messageKey: build/index.d.ts#messageKey
 messageOf: build/index.d.ts#messageOf
@@ -1027,6 +1037,7 @@ readingProblems: build/index.d.ts#readingProblems
 readingSchema: build/index.d.ts#readingSchema
 receiptSchema: build/index.d.ts#receiptSchema
 recentBlocks: build/index.d.ts#recentBlocks
+recentKill: build/index.d.ts#recentKill
 recentRecovery: build/index.d.ts#recentRecovery
 recentStep: build/index.d.ts#recentStep
 recipientProblems: build/index.d.ts#recipientProblems
@@ -2003,6 +2014,7 @@ export interface CopySettings {
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
   readonly drift?: DriftConfig;
+  readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
 }
 
@@ -2128,6 +2140,9 @@ export declare const DEFAULT_ENTRY_MAX: AssessedLevel;
 
 ### build/index.d.ts#DEFAULT_FAIL_AFTER
 export declare const DEFAULT_FAIL_AFTER = 2;
+
+### build/index.d.ts#DEFAULT_LATE_AFTER
+export declare const DEFAULT_LATE_AFTER = 2;
 
 ### build/index.d.ts#DEFAULT_LINK_POLICY
 export declare const DEFAULT_LINK_POLICY: LinkPolicy;
@@ -2881,6 +2896,7 @@ export declare const HISTORY_STEP_ITEMS = 2048;
 export interface HealthOptions {
   readonly failAfter?: number;
   readonly staleAfter?: Duration;
+  readonly lateAfter?: number;
 }
 
 ### build/index.d.ts#HealthPayload
@@ -2945,6 +2961,7 @@ export interface HealthTrack {
     readonly failure: FetchFailure;
   };
   readonly canary?: CanaryResult;
+  readonly lates?: number;
 }
 
 ### build/index.d.ts#HeldAlert
@@ -3540,6 +3557,15 @@ export declare const MAX_WEIGHTED_UNITS: number;
 ### build/index.d.ts#MEASURE_ID
 export declare const MEASURE_ID: RegExp;
 
+### build/index.d.ts#MEMORY_FLOOR
+export declare const MEMORY_FLOOR = 100;
+
+### build/index.d.ts#MEMORY_HOLD
+export declare const MEMORY_HOLD: Duration;
+
+### build/index.d.ts#MEMORY_KILL_WINDOW
+export declare const MEMORY_KILL_WINDOW: Duration;
+
 ### build/index.d.ts#MIN_READS
 export declare const MIN_READS = 30;
 
@@ -3709,6 +3735,30 @@ export interface MeasureDeclaration {
   readonly cadence?: Duration;
   readonly delay?: Duration;
   readonly backfill?: Duration;
+}
+
+### build/index.d.ts#MemoryConfig
+export interface MemoryConfig {
+  readonly floor: number;
+  readonly hold?: Duration;
+}
+
+### build/index.d.ts#MemoryKill
+export interface MemoryKill {
+  readonly at: Instant;
+  readonly count: number;
+}
+
+### build/index.d.ts#MemoryWatch
+export interface MemoryWatch {
+  readonly floor: number;
+  readonly hold: Duration;
+  readonly read?: {
+    readonly at: Instant;
+    readonly available: number;
+  };
+  readonly lowSince?: Instant;
+  readonly kills: readonly MemoryKill[];
 }
 
 ### build/index.d.ts#MergeParts
@@ -5087,6 +5137,7 @@ export interface SystemSnapshot {
   readonly steps?: readonly ClockStep[];
   readonly recoveries?: readonly LogRecovery[];
   readonly integrity?: LogIntegrity | null;
+  readonly memory?: MemoryWatch | null;
   readonly blocks?: readonly LoopBlock[];
   readonly gaps?: readonly FetchGap[];
   readonly period?: Duration;
@@ -5933,6 +5984,9 @@ export declare function healthSource(descriptor: HealthSource): HealthSource;
 ### build/index.d.ts#healthStateSchema
 export declare const healthStateSchema: z.ZodType<HealthState, HealthState>;
 
+### build/index.d.ts#heldHeadline
+export declare function heldHeadline(entry: Pick<HeldPerson, "alerts">): string;
+
 ### build/index.d.ts#heldPersons
 export declare function heldPersons(holds: readonly EscalationHold[], reports: readonly Pick<Report, "id" | "addresses" | "headline">[], window: Duration, at: Instant): HeldPerson[];
 
@@ -6235,6 +6289,12 @@ export declare const measureDeclarationSchema: z.ZodType<MeasureDeclaration, Mea
 ### build/index.d.ts#measureOf
 export declare function measureOf(reading: Reading, source: SourceDescriptor): MeasureDeclaration | undefined;
 
+### build/index.d.ts#memoryConfigSchema
+export declare const memoryConfigSchema: z.ZodType<MemoryConfig, MemoryConfig>;
+
+### build/index.d.ts#memoryLowAt
+export declare function memoryLowAt(watch: MemoryWatch): Instant | undefined;
+
 ### build/index.d.ts#mergeParts
 export declare function mergeParts(root: AlertConfig, parts: readonly NamedPart[]): Result<AlertConfig, readonly string[]>;
 
@@ -6522,6 +6582,9 @@ export declare const receiptSchema: z.ZodType<Receipt, Receipt>;
 
 ### build/index.d.ts#recentBlocks
 export declare function recentBlocks(blocks: readonly LoopBlock[], at: Instant): readonly LoopBlock[];
+
+### build/index.d.ts#recentKill
+export declare function recentKill(watch: MemoryWatch, at: Instant): MemoryKill | undefined;
 
 ### build/index.d.ts#recentRecovery
 export declare function recentRecovery(recoveries: readonly LogRecovery[], at: Instant): LogRecovery | undefined;

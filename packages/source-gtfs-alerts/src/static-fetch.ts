@@ -4,7 +4,7 @@
  */
 
 import type { FetchFailure, FetchSignal, SourceId } from "@mark1russell7/alerts";
-import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type Requester } from "@mark1russell7/alerts-fetch";
 import { streamZipEntry } from "@mark1russell7/files/archive";
 import { textLines } from "@mark1russell7/text/lines";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
@@ -69,7 +69,7 @@ export function createStaticFetch(options: StaticFetchOptions): StaticFetch {
         transport: options.transport,
         baseUrl: origin,
         // A server that gives its own type refuses an Accept with no `*/*` by a 406 (AL-284).
-        headers: { accept: "application/zip, application/octet-stream;q=0.9, */*;q=0.1", "user-agent": options.userAgent },
+        headers: { accept: acceptAny("application/zip, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
         timeoutMs: options.timeoutMs ?? STATIC_TIMEOUT_MS,
       });
       requesters.set(origin, requester);

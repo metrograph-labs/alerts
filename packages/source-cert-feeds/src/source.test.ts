@@ -1,6 +1,7 @@
 import { categoryOf, type FetchOutcome, type Observation, type ObservationId, type SourceId, type Watch } from "@mark1russell7/alerts";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
+import { takesAnyType } from "@mark1russell7/alerts-fetch";
 import { describe, expect, it } from "vitest";
 
 import { checkCanary, newestOf } from "./check.ts";
@@ -127,6 +128,8 @@ describe("the fetch", () => {
     expect(outcome).toMatchObject({ ok: true, complete: true });
     expect(sent.map((exchange) => exchange.url)).toEqual([`${ORIGIN}/feeds/all.xml`]);
     expect(sent[0]!.headers["accept"]).toContain("application/rss+xml");
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
     const [head, ...entries] = bodiesOf(outcome);
     expect(head).toEqual({ feed: TEST.feed, newest: new Date(NOW - DAY_MS).toISOString(), entries: 4, invalid: 1 } satisfies HeadBody);
     expect(entries.map((body) => body["key"])).toEqual(["/news-events/alerts/2026/11/24/kev", "/news-events/ics-advisories/icsa-26-328-01"]);

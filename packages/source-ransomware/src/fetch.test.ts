@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { HostScheduler } from "polite-crawler/politeness";
+import { takesAnyType } from "@mark1russell7/alerts-fetch";
 import { describe, expect, it } from "vitest";
 
 import { createRansomFetch, recentClaims } from "./fetch.ts";
@@ -39,6 +40,8 @@ describe("the fetch", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.url).toBe("https://www.ransomlook.io/api/recent");
     expect(sent[0]!.headers["user-agent"]).toBe("alerts-tests");
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.observations).toHaveLength(7);
@@ -52,6 +55,8 @@ describe("the fetch", () => {
     const { fetch, sent } = fetchWith(RANSOMFEED, [{ status: 200, headers: XML, body: FEED }]);
     const outcome = await fetch();
     expect(sent[0]!.url).toBe("https://feeds.ransomfeed.it/rss-complete.php");
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.observations).toHaveLength(7);

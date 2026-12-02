@@ -364,10 +364,10 @@ The core calculates the health of each source from the records of its fetches, n
 | `healthy` | The last fetch passed, in less than `slowAfter`. |
 | `slow` | The last fetch passed, in `slowAfter` or more. |
 | `failing` | The last `failAfter` fetches failed, or no fetch passed for `staleAfter`, or the last canary check failed for a cause other than old data. |
-| `silent` | No fresh observation for `maxQuiet`, for a source where quiet is not normal, or the last canary check found old data (`late`). |
+| `silent` | No fresh observation for `maxQuiet`, for a source where quiet is not normal, or the last `lateAfter` canary checks in a row found old data (`late`). |
 | `changed` | The map gave fatal or lossy problems for the last passed fetch. |
 
-The default of `failAfter` is 2 fetches, and the default of `staleAfter` is 3 intervals. When two conditions are true, the first state of this order applies: `failing`, `unknown`, `changed`, `silent`, `slow`, `healthy`. A stuck loop of the runtime writes no record, so the stale timer makes the source `failing`. A failed canary holds until a canary check passes. A canary check that finds old data sets `late`. Old data of a source is `silent`, not `failing`: the fetches pass, but the source gives no new data.
+The default of `failAfter` is 2 fetches, the default of `staleAfter` is 3 intervals, and the default of `lateAfter` is 2 checks. When two conditions are true, the first state of this order applies: `failing`, `unknown`, `changed`, `silent`, `slow`, `healthy`. A stuck loop of the runtime writes no record, so the stale timer makes the source `failing`. A failed canary holds until a canary check passes. A canary check that finds old data sets `late`. Old data of a source is `silent`, not `failing`: the fetches pass, but the source gives no new data. One late check is no outage, because one late publication of a source passes at the next check. A passed check or a check that fails for another cause sets the count of late checks to 0. A fetch with no check keeps the count.
 
 An age check gives `age`, the age of the newest item, and `limit`, its hand limit (AL-207). The runtime keeps the last `CANARY_AGE_WINDOW` ages of each source. `liveCanaryLimit` gives the upper bound of the 0.99 quantile of the ages. The hand limit is its floor, and two times the hand limit is its ceiling. With fewer than 368 ages, the limit is the hand limit. The runtime judges each age check with this live limit before it writes the record.
 

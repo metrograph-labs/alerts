@@ -8,7 +8,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
 import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
 import { plainText } from "@mark1russell7/text/plain-text";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
@@ -148,7 +148,7 @@ export function createCertFetch(provider: CertProvider, options: CertFetchOption
     pace: options.pace,
     transport: options.transport,
     baseUrl: new URL(options.baseUrl ?? feedUrl.origin).origin,
-    headers: { accept: "application/rss+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8", "user-agent": options.userAgent },
+    headers: { accept: acceptAny("application/rss+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
