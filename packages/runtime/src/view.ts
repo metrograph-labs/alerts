@@ -22,6 +22,8 @@ import {
   sharedHandoverAt,
   sourceClearAt,
   LOG_RECOVERY_WINDOW,
+  MEMORY_KILL_WINDOW,
+  memoryLowAt,
   LOOP_BLOCK_WINDOW,
   coverage,
   incidents,
@@ -30,6 +32,7 @@ import {
   limitRule,
   linkRule,
   recentBlocks,
+  recentKill,
   recentRecovery,
   recentStep,
   startHealth,
@@ -48,6 +51,7 @@ import {
   type DrillWatch,
   type JointDown,
   type LogIntegrity,
+  type MemoryWatch,
   type DriftCheck,
   type Exhaustion,
   type HeldPerson,
@@ -210,6 +214,11 @@ export interface SystemParts {
    * a failed check stays open.
    */
   readonly integrity?: LogIntegrity | null;
+  /**
+   * The memory watch of the host of this copy (AL-285), or `null` when the copy has no watch. With no field, each open line
+   * of the memory stays open.
+   */
+  readonly memory?: MemoryWatch | null;
 }
 
 /**
@@ -224,13 +233,14 @@ export interface SystemParts {
  * - The drill watches read the starts of the drills of the other copies. The time of a miss of a start is a timer too.
  * - The latest step of the wall clock in its window is a line. The end of the window is a timer too.
  * - The latest recovery of the log in its window is a line. The end of the window is a timer too.
+ * - The memory watch of the host is a line for the low memory and a line for a stop (AL-285). The end of each hold or window is a timer too.
  * - The stack of the alert chain gives the state of each function from the live incidents (AL-90).
  * - The stores are the fills of their families. The end of the window of a family with no entry is a timer too.
  * - The held persons are the holds of the send limit. The time when the last hold of a person leaves the window is a timer too.
  * - The folds are the folds of the last view (`latenessStep`). With no folds, each fold starts again. The view is the same.
  */
 export function systemView(state: RuntimeState, config: ViewConfig, at: Instant, parts: SystemParts = {}): SystemView {
-  const { quotas, balances, uses, joint, drift, copies, copy, folds, drills, drillWatches, exhausted, held, channels, observing, stores, bounds, routes, stale, integrity } = parts;
+  const { quotas, balances, uses, joint, drift, copies, copy, folds, drills, drillWatches, exhausted, held, channels, observing, stores, bounds, routes, stale, integrity, memory } = parts;
   const steps = config.sources.map((source) => advanceHealth(state.health[source.id] ?? startHealth(source.id, state.start ?? at), at, source, config.health));
   const health = steps.map((step) => step.health);
   const found = incidents(state.merge, at, { link: linkRule(config.link ?? DEFAULT_LINK_POLICY) });
@@ -238,12 +248,12 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const { lateness: late, folds: next } = latenessStep(checks, config.expectations, at, ruleOf(config.delay), folds);
   const covered = coverage({ sources: config.sources, health, late: lateSources(late), places: config.places, kinds: config.kinds, containing: placeContaining }, config.coverage);
   // The gaps of a place that are not life-safety and have one grade are one line (AL-241). Thus a new source adds no line for each person.
-  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(integrity === undefined ? {} : { integrity }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
+  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(integrity === undefined ? {} : { integrity }), ...(memory === undefined ? {} : { memory }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
   // An incident that expires changes the threats, thus its end is a timer too.
   const ends = found.flatMap((incident) => (incident.live && incident.expires !== undefined && incident.expires > at ? [incident.expires] : []));
   // The handover of the facts of a shared account is a timer too, because this copy then reports a low balance.
   const handover = sharedHandoverAt(copy, copies);
-  const unread = [...(balances ?? []).map(balanceUnreadAt), ...(uses ?? []).map(useUnreadAt), ...(joint === undefined || joint === null ? [] : [jointUnreadAt(joint)]), ...(drift ?? []).map(driftUnreadAt), ...(copies ?? []).map(copyUnreadAt), ...(copies ?? []).flatMap((watch) => copyUnsteadyAt(watch) ?? []), ...(copies ?? []).flatMap((watch) => copyDarkAt(watch) ?? []), ...(stores ?? []).filter((fill) => fill.entries === 0).map(storeEmptyAt), ...(held ?? []).map((entry) => entry.until), ...(drillWatches ?? []).flatMap((watch) => drillWatchAt(step.lines, watch, copies ?? []) ?? []), ...(handover === undefined ? [] : [handover])].filter((time) => time > at);
+  const unread = [...(balances ?? []).map(balanceUnreadAt), ...(uses ?? []).map(useUnreadAt), ...(joint === undefined || joint === null ? [] : [jointUnreadAt(joint)]), ...(drift ?? []).map(driftUnreadAt), ...(copies ?? []).map(copyUnreadAt), ...(copies ?? []).flatMap((watch) => copyUnsteadyAt(watch) ?? []), ...(copies ?? []).flatMap((watch) => copyDarkAt(watch) ?? []), ...(stores ?? []).filter((fill) => fill.entries === 0).map(storeEmptyAt), ...(held ?? []).map((entry) => entry.until), ...(drillWatches ?? []).flatMap((watch) => drillWatchAt(step.lines, watch, copies ?? []) ?? []), ...(handover === undefined ? [] : [handover]), ...memoryTimes(memory, at)].filter((time) => time > at);
   const stepped = recentStep(state.steps, at);
   const recovered = recentRecovery(state.recoveries, at);
   // Each block leaves the window at its end. The line of the blocks ends at the end of the window of the last block.
@@ -254,6 +264,14 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const cleared = sourceClearAt(step.lines, { sources: config.sources, health, ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }) }, at);
   const wakeAt = earliest([...steps.map((entry) => entry.wakeAt), ...late.map((entry) => entry.wakeAt), ...ends, ...unread, ...cleared, ...blocked, stepped === undefined ? undefined : stepped.at + CLOCK_STEP_WINDOW, darkEnd, recovered === undefined ? undefined : recovered.at + LOG_RECOVERY_WINDOW]);
   return { at, health, incidents: found, lateness: late, coverage: covered, candidates: candidatesOf(config), step, ...(wakeAt === undefined ? {} : { wakeAt }), folds: next };
+}
+
+// The timers of the memory watch (AL-285): the end of the hold of the low memory, and the end of the window of the latest stop.
+function memoryTimes(memory: MemoryWatch | null | undefined, at: Instant): readonly Instant[] {
+  if (memory === undefined || memory === null) return [];
+  const low = memoryLowAt(memory);
+  const kill = recentKill(memory, at);
+  return [...(low === undefined ? [] : [low]), ...(kill === undefined ? [] : [kill.at + MEMORY_KILL_WINDOW])];
 }
 
 /** This function gives the event of the step of a view, or `undefined` when the step has no report. */

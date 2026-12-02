@@ -9,7 +9,7 @@ const STARTED = AT - 600_000;
 
 // Made-up round numbers. They are not the memory of a real host.
 const MEMINFO = ["MemTotal:        1000000 kB", "MemFree:           50000 kB", "MemAvailable:     200000 kB", "Cached:           100000 kB", "SwapCached:        10000 kB", "SwapTotal:       2000000 kB", "SwapFree:        1500000 kB", ""].join("\n");
-const vmstat = (pswpin: number, pswpout: number): string => [`nr_free_pages 12500`, `pswpin ${String(pswpin)}`, `pswpout ${String(pswpout)}`, `pgfault 900000`, ""].join("\n");
+const vmstat = (pswpin: number, pswpout: number, kills = 0): string => [`nr_free_pages 12500`, `pswpin ${String(pswpin)}`, `pswpout ${String(pswpout)}`, `pgfault 900000`, `oom_kill ${String(kills)}`, ""].join("\n");
 
 const CHILD = { rss: 300_000_000, heapUsed: 150_000_000, heapTotal: 200_000_000, external: 10_000_000, arrayBuffers: 5_000_000 };
 
@@ -20,7 +20,7 @@ describe("the memory status file of the child (AL-256)", () => {
 
   it("reads the named fields of /proc/meminfo in bytes, and of /proc/vmstat as counts", () => {
     expect(procFields(MEMINFO, MEMINFO_FIELDS)).toEqual({ MemTotal: 1_000_000 * KIB, MemAvailable: 200_000 * KIB, Cached: 100_000 * KIB, SwapTotal: 2_000_000 * KIB, SwapFree: 1_500_000 * KIB });
-    expect(procFields(vmstat(40, 70), VMSTAT_FIELDS)).toEqual({ pswpin: 40, pswpout: 70 });
+    expect(procFields(vmstat(40, 70, 2), VMSTAT_FIELDS)).toEqual({ pswpin: 40, pswpout: 70, oom_kill: 2 });
     expect(procFields("", MEMINFO_FIELDS)).toEqual({});
     expect(procFields("MemTotal: some text\nMemAvailable:\n", MEMINFO_FIELDS)).toEqual({});
   });
@@ -50,7 +50,7 @@ describe("the memory status file of the child (AL-256)", () => {
       for (let count = 0; count <= code; count += 1) tally.add({ phase, ms: 2_500, at: AT - code * 1_000 });
     });
     for (const phase of long.slice(0, BLOCK_TALLY_LONGEST)) tally.add({ phase, ms: 123_456, at: AT });
-    const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999]]) as HostMemory;
+    const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999], ["oomKills", 999_999_999]]) as HostMemory;
     const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11 }, blocks: tally });
     expect(Buffer.byteLength(text)).toBeLessThan(MEMORY_STATUS_LIMIT);
     const status = JSON.parse(text) as MemoryStatus;
@@ -93,7 +93,7 @@ describe("the memory status file of the child (AL-256)", () => {
     for (const phase of long.slice(0, BLOCK_TALLY_LONGEST)) blocks.add({ phase, ms: 9e11, at: AT, gcMs: 9e11 });
     const gc = gcTally();
     for (const kind of GC_KINDS) for (let index = 0; index < GC_TALLY_LONGEST; index += 1) gc.add({ kind, ms: 9e11, at: AT });
-    const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999]]) as HostMemory;
+    const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999], ["oomKills", 999_999_999]]) as HostMemory;
     const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11 }, blocks, gc });
     expect(Buffer.byteLength(text)).toBeLessThan(MEMORY_STATUS_LIMIT);
   });
@@ -115,11 +115,12 @@ describe("the memory status file of the child (AL-256)", () => {
       blocks: blockTally(),
     });
     expect(reads).toEqual([VMSTAT_PATH]);
-    swap = vmstat(1_040, 2_010);
+    swap = vmstat(1_040, 2_010, 3);
     const first = JSON.parse(read()) as MemoryStatus;
     expect(reads).toEqual([VMSTAT_PATH, MEMINFO_PATH, VMSTAT_PATH]);
     expect(first.readyAt).toBeUndefined();
-    expect(first.host).toMatchObject({ MemAvailable: 200_000 * KIB, swapInPages: 40, swapOutPages: 10 });
+    // The count of the kills is a total since the start of the host (AL-285). The next start reads it.
+    expect(first.host).toMatchObject({ MemAvailable: 200_000 * KIB, swapInPages: 40, swapOutPages: 10, oomKills: 3 });
     swap = vmstat(1_040, 2_010);
     ready = STARTED + 60_000;
     const second = JSON.parse(read()) as MemoryStatus;

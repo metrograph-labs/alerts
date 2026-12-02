@@ -360,6 +360,9 @@ MAP_VIEW: build/index.d.ts#MAP_VIEW
 MAX_PLACE_CODES: build/index.d.ts#MAX_PLACE_CODES
 MAX_WEIGHTED_UNITS: build/index.d.ts#MAX_WEIGHTED_UNITS
 MEASURE_ID: build/index.d.ts#MEASURE_ID
+MEMORY_FLOOR: build/index.d.ts#MEMORY_FLOOR
+MEMORY_HOLD: build/index.d.ts#MEMORY_HOLD
+MEMORY_KILL_WINDOW: build/index.d.ts#MEMORY_KILL_WINDOW
 MIN_READS: build/index.d.ts#MIN_READS
 MODEL_SYSTEM: build/index.d.ts#MODEL_SYSTEM
 MOVES: build/index.d.ts#MOVES
@@ -382,6 +385,9 @@ MapWirePlace: build/index.d.ts#MapWirePlace
 MapWireRegion: build/index.d.ts#MapWireRegion
 MatchVerdict: build/index.d.ts#MatchVerdict
 MeasureDeclaration: build/index.d.ts#MeasureDeclaration
+MemoryConfig: build/index.d.ts#MemoryConfig
+MemoryKill: build/index.d.ts#MemoryKill
+MemoryWatch: build/index.d.ts#MemoryWatch
 MergeParts: build/index.d.ts#MergeParts
 MergeState: build/index.d.ts#MergeState
 Message: build/index.d.ts#Message
@@ -932,6 +938,8 @@ matchPlaces: build/index.d.ts#matchPlaces
 matchSubjects: build/index.d.ts#matchSubjects
 measureDeclarationSchema: build/index.d.ts#measureDeclarationSchema
 measureOf: build/index.d.ts#measureOf
+memoryConfigSchema: build/index.d.ts#memoryConfigSchema
+memoryLowAt: build/index.d.ts#memoryLowAt
 mergeParts: build/index.d.ts#mergeParts
 messageKey: build/index.d.ts#messageKey
 messageOf: build/index.d.ts#messageOf
@@ -1027,6 +1035,7 @@ readingProblems: build/index.d.ts#readingProblems
 readingSchema: build/index.d.ts#readingSchema
 receiptSchema: build/index.d.ts#receiptSchema
 recentBlocks: build/index.d.ts#recentBlocks
+recentKill: build/index.d.ts#recentKill
 recentRecovery: build/index.d.ts#recentRecovery
 recentStep: build/index.d.ts#recentStep
 recipientProblems: build/index.d.ts#recipientProblems
@@ -2003,6 +2012,7 @@ export interface CopySettings {
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
   readonly drift?: DriftConfig;
+  readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
 }
 
@@ -3540,6 +3550,15 @@ export declare const MAX_WEIGHTED_UNITS: number;
 ### build/index.d.ts#MEASURE_ID
 export declare const MEASURE_ID: RegExp;
 
+### build/index.d.ts#MEMORY_FLOOR
+export declare const MEMORY_FLOOR = 100;
+
+### build/index.d.ts#MEMORY_HOLD
+export declare const MEMORY_HOLD: Duration;
+
+### build/index.d.ts#MEMORY_KILL_WINDOW
+export declare const MEMORY_KILL_WINDOW: Duration;
+
 ### build/index.d.ts#MIN_READS
 export declare const MIN_READS = 30;
 
@@ -3709,6 +3728,30 @@ export interface MeasureDeclaration {
   readonly cadence?: Duration;
   readonly delay?: Duration;
   readonly backfill?: Duration;
+}
+
+### build/index.d.ts#MemoryConfig
+export interface MemoryConfig {
+  readonly floor: number;
+  readonly hold?: Duration;
+}
+
+### build/index.d.ts#MemoryKill
+export interface MemoryKill {
+  readonly at: Instant;
+  readonly count: number;
+}
+
+### build/index.d.ts#MemoryWatch
+export interface MemoryWatch {
+  readonly floor: number;
+  readonly hold: Duration;
+  readonly read?: {
+    readonly at: Instant;
+    readonly available: number;
+  };
+  readonly lowSince?: Instant;
+  readonly kills: readonly MemoryKill[];
 }
 
 ### build/index.d.ts#MergeParts
@@ -5087,6 +5130,7 @@ export interface SystemSnapshot {
   readonly steps?: readonly ClockStep[];
   readonly recoveries?: readonly LogRecovery[];
   readonly integrity?: LogIntegrity | null;
+  readonly memory?: MemoryWatch | null;
   readonly blocks?: readonly LoopBlock[];
   readonly gaps?: readonly FetchGap[];
   readonly period?: Duration;
@@ -6235,6 +6279,12 @@ export declare const measureDeclarationSchema: z.ZodType<MeasureDeclaration, Mea
 ### build/index.d.ts#measureOf
 export declare function measureOf(reading: Reading, source: SourceDescriptor): MeasureDeclaration | undefined;
 
+### build/index.d.ts#memoryConfigSchema
+export declare const memoryConfigSchema: z.ZodType<MemoryConfig, MemoryConfig>;
+
+### build/index.d.ts#memoryLowAt
+export declare function memoryLowAt(watch: MemoryWatch): Instant | undefined;
+
 ### build/index.d.ts#mergeParts
 export declare function mergeParts(root: AlertConfig, parts: readonly NamedPart[]): Result<AlertConfig, readonly string[]>;
 
@@ -6522,6 +6572,9 @@ export declare const receiptSchema: z.ZodType<Receipt, Receipt>;
 
 ### build/index.d.ts#recentBlocks
 export declare function recentBlocks(blocks: readonly LoopBlock[], at: Instant): readonly LoopBlock[];
+
+### build/index.d.ts#recentKill
+export declare function recentKill(watch: MemoryWatch, at: Instant): MemoryKill | undefined;
 
 ### build/index.d.ts#recentRecovery
 export declare function recentRecovery(recoveries: readonly LogRecovery[], at: Instant): LogRecovery | undefined;
