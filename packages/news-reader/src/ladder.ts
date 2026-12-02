@@ -4,7 +4,7 @@
  * two rungs on the kind. The top rung can also need a level change.
  *
  * A rung whose worst cost passes the monthly cap does not start. Then the ladder gives the best reading so far and
- * marks it `capped`.
+ * marks it `capped`. With a spend store, the cap reads the durable total of the store, not the ledger (AL-296).
  */
 import type { Instant } from "@mark1russell7/alerts";
 import { knownKind } from "@mark1russell7/alerts";
@@ -14,7 +14,7 @@ import type { Effort, NewsItem, NewsReading } from "./item.ts";
 import type { Ask, Usage } from "./port.ts";
 import { answerSchema, buildPrompt, type PromptHint } from "./prompt.ts";
 import { compileRules, readRules, type CompiledRules, type RulesConfig, type RulesVerdict } from "./rules.ts";
-import { charge, checkCap, costOf, ledgerAt, worstInputTokens, type Prices, type SpendLedger } from "./spend.ts";
+import { charge, checkCap, costOf, ledgerAt, monthOf, worstInputTokens, type Prices, type SpendHold, type SpendLedger, type SpendStore } from "./spend.ts";
 
 /** A band of probabilities from `low` to `high`, with the two ends in the band. */
 export interface Band {
@@ -130,11 +130,17 @@ export interface LadderResult {
   readonly cost: number;
 }
 
-/** The state of one read: the ledger, the time and an optional signal. */
+/** The state of one read: the ledger, the time, an optional signal and an optional spend store. */
 export interface ReadState {
+  /** The spend of the month. With a spend store, the ladder does not read it, and the ledger of the result is a copy of the total of the store. */
   readonly ledger: SpendLedger;
   readonly now: Instant;
   readonly signal?: AbortSignal;
+  /**
+   * The durable spend. With a store, the cap reads its total, and each model call holds its worst cost in the store
+   * before the call. A call that ends settles its real cost. A call that fails keeps its worst cost.
+   */
+  readonly spend?: SpendStore;
 }
 
 /** The model part of a rung: what one call needs. */
@@ -156,12 +162,47 @@ export interface ModelReadInput {
 const describe = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown));
 
 /**
+ * This function gives the ledger of the month of a read: the total of the spend store, or else the ledger of the state.
+ * A store that cannot give its total gives an infinite spend. Thus the cap stops each call until the store works again.
+ */
+function ledgerOf(state: ReadState): SpendLedger {
+  const month = monthOf(state.now);
+  if (state.spend === undefined) return ledgerAt(state.ledger, state.now);
+  try {
+    return { month, spent: state.spend.total(state.now) };
+  } catch {
+    return { month, spent: Number.POSITIVE_INFINITY };
+  }
+}
+
+/** This function holds a worst cost in the store. A store that throws gives no hold, so the call does not start. */
+function holdIn(store: SpendStore, cost: number, at: Instant): SpendHold | undefined {
+  try {
+    return store.hold(cost, at);
+  } catch {
+    return undefined;
+  }
+}
+
+/** This function settles a hold. A store that throws keeps the worst cost, so the cap can stop a call too early, but not too late. */
+function settleIn(store: SpendStore, hold: SpendHold, actual: number): void {
+  try {
+    store.settle(hold, actual);
+  } catch {
+    // The worst cost stays in the store.
+  }
+}
+
+/**
  * This function reads an item with one model rung, under the cap. It examines the cap with the worst cost first. A
  * call that fails gets the worst cost, because the service can count it. The function does not throw.
+ *
+ * With a spend store, the store holds the worst cost before the call. A store that refuses the hold stops the call, as
+ * the cap does. After the call, the store settles the real cost. A call that fails keeps the worst cost in the store.
  */
 export async function readWithModel(input: ModelReadInput): Promise<{ readonly step: RungStep; readonly ledger: SpendLedger }> {
   const { ask, rung, item, kinds, kindSet, hint, cap, prices, state } = input;
-  const ledger = ledgerAt(state.ledger, state.now);
+  const ledger = ledgerOf(state);
   const schema = answerSchema(kinds);
   const prompt = buildPrompt(item, kinds, hint);
   const request = {
@@ -175,14 +216,22 @@ export async function readWithModel(input: ModelReadInput): Promise<{ readonly s
   const check = checkCap(ledger, cap, prices, rung.model, { inputTokens: worstInputTokens(request), outputTokens: rung.maxTokens });
   const base = { rung: rung.name, model: rung.model } as const;
   if (!check.allowed) return { step: { ...base, status: "capped", worst: check.worst, cost: 0 }, ledger };
+  const store = state.spend;
+  let hold: SpendHold | undefined;
+  if (store !== undefined) {
+    hold = holdIn(store, check.worst, state.now);
+    if (hold === undefined) return { step: { ...base, status: "capped", worst: check.worst, cost: 0 }, ledger };
+  }
   let response: Awaited<ReturnType<Ask>>;
   try {
     response = await ask(request, state.signal);
   } catch (thrown) {
-    return { step: { ...base, status: "failed", error: describe(thrown), cost: check.worst }, ledger: charge(ledger, check.worst, state.now) };
+    const after = store === undefined ? charge(ledger, check.worst, state.now) : ledgerOf(state);
+    return { step: { ...base, status: "failed", error: describe(thrown), cost: check.worst }, ledger: after };
   }
   const cost = costOf(prices, rung.model, response.usage) ?? check.worst;
-  const next = charge(ledger, cost, state.now);
+  if (store !== undefined && hold !== undefined) settleIn(store, hold, cost);
+  const next = store === undefined ? charge(ledger, cost, state.now) : ledgerOf(state);
   const parsed = parseAnswer(response.answer, kindSet);
   if (parsed.tag === "err") return { step: { ...base, status: "bad-answer", error: parsed.error, usage: response.usage, cost }, ledger: next };
   const answer = parsed.value;
@@ -212,7 +261,7 @@ export function enters(rule: EntryRule, readings: readonly NewsReading[], change
 /** A ladder that is ready to read items. */
 export interface Ladder {
   readonly config: LadderConfig;
-  /** This function reads one item. It gives the result and the new ledger. It does not throw. */
+  /** This function reads one item. It gives the result and the new ledger. It does not throw, also when a spend store fails. */
   read(item: NewsItem, state: ReadState): Promise<{ readonly result: LadderResult; readonly ledger: SpendLedger }>;
 }
 

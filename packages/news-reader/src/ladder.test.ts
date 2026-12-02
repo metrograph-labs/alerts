@@ -5,7 +5,7 @@ import { fakeAsk, item, KINDS, NOW, PRICES } from "./fixtures.ts";
 import { checkLadder, createLadder, type LadderConfig, type Rung } from "./ladder.ts";
 import type { AskRequest } from "./port.ts";
 import { DEFAULT_RUNGS } from "./rungs.ts";
-import { emptyLedger } from "./spend.ts";
+import { emptyLedger, memorySpendStore, type SpendStore } from "./spend.ts";
 import { DEFAULT_RULES } from "./terms.ts";
 
 const UNSURE = { low: 0.3, high: 0.8 };
@@ -124,5 +124,78 @@ describe("the ladder", () => {
         });
       }),
     );
+  });
+});
+
+describe("the ladder with a spend store (AL-296)", () => {
+  const sure = byModel({ "model-small": { kind: "met.flood.flash", probability: 0.95 } });
+
+  it("holds the worst cost before the call, and settles the real cost after it", async () => {
+    const store = memorySpendStore();
+    let during = 0;
+    const ask = fakeAsk((request) => {
+      during = store.total(NOW);
+      return sure(request);
+    });
+    const { result, ledger } = await createLadder(config(), ask).read(FLOOD, { ...state, spend: store });
+    const step = result.steps[0];
+    if (step?.status !== "read") throw new Error("the rung did not read");
+    // During the call, the store has the worst cost. After the call, it has the real cost.
+    expect(during).toBeGreaterThan(step.cost);
+    expect(store.total(NOW)).toBeCloseTo(step.cost, 12);
+    expect(ledger).toEqual({ month: "2026-12", spent: store.total(NOW) });
+  });
+
+  it("reads the cap from the store, not from the ledger of the state", async () => {
+    // The ledger of the state is empty, as after a lost cursor. The store has the spend of the month.
+    const store = memorySpendStore();
+    store.hold(0.9999, NOW);
+    const ask = fakeAsk(sure);
+    const { result } = await createLadder(config(1), ask).read(FLOOD, { ledger: emptyLedger(NOW), now: NOW, spend: store });
+    expect(ask.calls).toEqual([]);
+    expect(result).toMatchObject({ capped: true, steps: [{ status: "capped" }] });
+  });
+
+  it("keeps the worst cost of a failed call in the store", async () => {
+    const store = memorySpendStore();
+    const failing = async () => Promise.reject(new Error("down"));
+    const { result } = await createLadder(config(), failing).read(FLOOD, { ...state, spend: store });
+    expect(result.steps[0]).toMatchObject({ status: "failed" });
+    expect(store.total(NOW)).toBe(result.steps[0]!.cost);
+    expect(store.total(NOW)).toBeGreaterThan(0);
+  });
+
+  it("makes no call when the store refuses the hold or fails", async () => {
+    const refusing: SpendStore = { hold: () => undefined, settle: () => undefined, total: () => 0 };
+    const broken: SpendStore = {
+      hold: () => {
+        throw new Error("disk full");
+      },
+      settle: () => undefined,
+      total: () => {
+        throw new Error("disk full");
+      },
+    };
+    for (const spend of [refusing, broken]) {
+      const ask = fakeAsk(sure);
+      const { result } = await createLadder(config(), ask).read(FLOOD, { ...state, spend });
+      expect(ask.calls).toEqual([]);
+      expect(result).toMatchObject({ capped: true, reading: { decider: "rules" } });
+    }
+  });
+
+  it("keeps the worst cost when the settle fails", async () => {
+    const inner = memorySpendStore();
+    const store: SpendStore = {
+      hold: (cost, at) => inner.hold(cost, at),
+      settle: () => {
+        throw new Error("disk full");
+      },
+      total: (at) => inner.total(at),
+    };
+    const { result } = await createLadder(config(), fakeAsk(sure)).read(FLOOD, { ...state, spend: store });
+    const step = result.steps[0];
+    if (step?.status !== "read") throw new Error("the rung did not read");
+    expect(store.total(NOW)).toBeGreaterThan(step.cost);
   });
 });

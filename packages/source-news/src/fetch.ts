@@ -13,11 +13,14 @@
  * With a geocoder, the fetch asks for the point of each kept reading with a place text and no point (`geocode.ts`).
  * The observation then holds the point and its source, so the map stays pure. With no geocoder, the fetch sends no
  * request for a place.
+ *
+ * The spend of the ladder is in a spend store (AL-296), not in the cursor. The store holds the worst cost of each model
+ * call before the call. Thus a lost cursor, a failed fetch, a crash or a restart does not lose the spend of the month.
  */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
 import { createRequester } from "@mark1russell7/alerts-fetch";
-import { createLadder, DEFAULT_RULES, DEFAULT_UNSURE, emptyLedger, type Ladder, type RulesConfig, type SpendLedger } from "@mark1russell7/alerts-news-reader";
+import { createLadder, DEFAULT_RULES, DEFAULT_UNSURE, emptyLedger, type Ladder, type RulesConfig, type SpendLedger, type SpendStore } from "@mark1russell7/alerts-news-reader";
 import { isRecord } from "@mark1russell7/optional/read";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Pace, Transport } from "polite-crawler/api";
@@ -98,6 +101,11 @@ export interface NewsFetchOptions {
   readonly timeoutMs?: number;
   /** The ladder of the news reader with its model port. With no ladder, the fetch uses only the free rules. */
   readonly ladder?: Ladder;
+  /**
+   * The durable spend of the ladder, for example `quotaSpendStore` on the file of quotas of the runtime. A ladder with a
+   * model rung needs it. The cap of the ladder reads its total.
+   */
+  readonly spend?: SpendStore;
   /** The free rules with no ladder. The default is `DEFAULT_RULES` of the news reader. */
   readonly rules?: RulesConfig;
   /**
@@ -115,11 +123,15 @@ export interface NewsFetchInput {
 }
 
 /**
- * The state of the fetch between two fetches. It has the ids of the seen articles from the oldest, the spend ledger,
- * and the state of the geocoder.
+ * The state of the fetch between two fetches. It has the ids of the seen articles from the oldest and the state of the
+ * geocoder.
  */
 export interface NewsState {
   readonly seen: readonly string[];
+  /**
+   * The spend ledger of a cursor from before AL-296. The fetch reads it with no fault, but it does not use it and does not
+   * write it. The spend store holds the spend.
+   */
   readonly ledger?: SpendLedger;
   readonly geocodes?: GeocodeState;
 }
@@ -177,8 +189,7 @@ const abortOf = (signal: FetchSignal | undefined): AbortSignal | undefined => (s
  *
  * Each fetch reads one list. It reads each article of the list that the cursor does not have, from the oldest, with the
  * ladder. It then adds the id of each read article to the cursor, also of a dropped article. Thus no article costs a
- * model call two times. The cursor also keeps the spend ledger of the month. After `MAX_LADDER_READS` reads, the fetch
- * stops and the outcome is not complete.
+ * model call two times. After `MAX_LADDER_READS` reads, the fetch stops and the outcome is not complete.
  *
  * With a geocoder, the fetch asks for the point of a kept reading with a place text and no point. The finder of
  * `createPlaceFinder` keeps the limits of the geocoder and its cache. A place with no point gives the problem "no place"
@@ -186,7 +197,9 @@ const abortOf = (signal: FetchSignal | undefined): AbortSignal | undefined => (s
  * not ask for its place again.
  *
  * The runtime keeps no cursor when it does not write the observations. Then the next fetch reads the same articles
- * again, and the spend of the lost fetch is not in the ledger.
+ * again. The spend store keeps the spend of the lost fetch, so the cap counts it.
+ *
+ * @throws Error when the ladder has a model rung and the options have no spend store.
  */
 export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInput, signal?: FetchSignal) => Promise<FetchOutcome> {
   const requester = createRequester({
@@ -201,6 +214,8 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
   const now = options.pace.now;
   const mode: ReadMode = options.ladder === undefined ? "rules" : "ladder";
   const ladder = options.ladder ?? rulesOnlyLadder(options.rules);
+  const spend = options.spend;
+  if (spend === undefined && ladder.config.rungs.length > 0) throw new Error("A ladder with a model rung needs a spend store, so that the cap reads a durable spend.");
 
   return async (input, signal) => {
     const state = readCursor(input.cursor);
@@ -225,7 +240,8 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
     });
     const seen = new Set(state.seen);
     const order = [...state.seen];
-    let ledger = state.ledger ?? emptyLedger(now());
+    // With a spend store, the ladder reads the total of the store and gives a copy of it as the ledger.
+    let ledger = emptyLedger(now());
     const observations: Observation[] = [];
     let read = 0;
     let complete = true;
@@ -239,7 +255,7 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
       }
       if (signal?.aborted === true) throw signal.reason;
       const abort = abortOf(signal);
-      const done = await ladder.read(item, { ledger, now: now(), ...(abort === undefined ? {} : { signal: abort }) });
+      const done = await ladder.read(item, { ledger, now: now(), ...(abort === undefined ? {} : { signal: abort }), ...(spend === undefined ? {} : { spend }) });
       ledger = done.ledger;
       seen.add(item.id);
       order.push(item.id);
@@ -260,6 +276,6 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
     const newest = list.articles.reduce<number | null>((max, article) => (max === null || article.seen > max ? article.seen : max), null);
     observations.push(observe(headBody({ head: NEWS_FEED, articles: list.articles.length, read, kept: observations.length, newest })));
     const geocodes = finder?.state() ?? state.geocodes;
-    return { ok: true, observations, complete, cursor: cursorOf({ seen: order, ledger, ...(geocodes === undefined ? {} : { geocodes }) }) };
+    return { ok: true, observations, complete, cursor: cursorOf({ seen: order, ...(geocodes === undefined ? {} : { geocodes }) }) };
   };
 }
