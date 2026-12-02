@@ -1,6 +1,8 @@
 /**
  * The monthly spending cap of the news reader. The prices of the models are input data, so this module holds no
  * price. The ledger is a plain value: each function takes a ledger and gives a new ledger, with no file and no clock.
+ *
+ * The home of a spend ledger is `@mark1russell7/stack-spend`. This local copy stays only until AL-296 adds the ledger there.
  */
 import type { Instant } from "@mark1russell7/alerts";
 
