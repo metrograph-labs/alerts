@@ -127,6 +127,8 @@ export interface HostOptions {
    * memory of the host. On a small host, that limit can be more than the host holds.
    */
   readonly heap?: number | undefined;
+  /** The memory of the host in bytes. It sets the stall excuse of the liveness probe (`livenessStall`, AL-274). The default is no small host. */
+  readonly memory?: number | undefined;
 }
 
 /** The variable of the environment of the supervisor that sets the heap limit of the runtime in MiB (AL-274). */
@@ -220,6 +222,19 @@ export function discoveryPid(text: FileText): number | undefined {
 export const LIVENESS_STALL: AliveStall = { share: 0.5, most: 6 };
 
 /**
+ * The stall excuse of the liveness probe on a small host (AL-274). On a host with 1 GiB of memory, the runtime pages in and
+ * out of swap for minutes after each start. Thus 6 excused failures stopped a runtime that did not hang, two times in 9 min.
+ * Here, at most 30 failures in sequence are excused, approximately 5 min.
+ */
+export const SMALL_HOST_STALL: AliveStall = { share: LIVENESS_STALL.share, most: 30 };
+
+/** A host with less memory than this, in bytes, is a small host: it gets `SMALL_HOST_STALL` (AL-274). */
+export const SMALL_HOST_MEMORY: number = 2 * 1024 ** 3;
+
+/** This function gives the stall excuse of the liveness probe from the memory of the host in bytes (AL-274). */
+export const livenessStall = (memory: number): AliveStall => (memory < SMALL_HOST_MEMORY ? SMALL_HOST_STALL : LIVENESS_STALL);
+
+/**
  * This function gives the group of the supervisor: one program, the runtime.
  *
  * - The runtime is ready when `/readiness` passes in the ready window. The window comes from the measured starts of the host
@@ -228,7 +243,8 @@ export const LIVENESS_STALL: AliveStall = { share: 0.5, most: 6 };
  *   start at the same time.
  * - A ready runtime that fails `/liveness` 3 times in sequence, 10 s apart, stops. Then the supervisor
  *   starts it again. One slow answer does not stop it.
- * - A failure in a full stall of the host does not count, up to `LIVENESS_STALL.most` in sequence (AL-180).
+ * - A failure in a full stall of the host does not count, up to `LIVENESS_STALL.most` in sequence (AL-180). On a small host
+ *   (`options.memory`), the limit is `SMALL_HOST_STALL.most` (AL-274).
  * - The stop goes on the IPC channel, because a Windows process cannot catch a signal of its parent.
  * - The runtime starts with `nodeFlags()`. Thus a `SIGUSR1` does not open the inspector of a process that holds the keys.
  * - With `options.heap`, the runtime starts with that heap limit (AL-274).
@@ -249,7 +265,7 @@ export function hostGroup(options: HostOptions): GroupSpec {
         env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon" },
         ipc: true,
         ready: runtimeReady(probePort, options.readyWithin),
-        alive: { probe: { kind: "http", url: `${probes}/liveness` }, interval: s(10), timeout: PROBE_TIMEOUT, failures: 3, stall: LIVENESS_STALL },
+        alive: { probe: { kind: "http", url: `${probes}/liveness` }, interval: s(10), timeout: PROBE_TIMEOUT, failures: 3, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },
         stop: { grace: RUNTIME_GRACE, message: STOP_MESSAGE },
         listen: { port, url: `http://127.0.0.1:${port}/` },
       },
