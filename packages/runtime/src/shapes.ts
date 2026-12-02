@@ -10,6 +10,7 @@
 import { basemapToleranceKm, simplifyBasemapSteps, type AlertConfig, type Duration, type Incident, type Instant, type MapRegion, type MapShape, type PlaceConfig, type Position, type RegionCode, type ShapeLookup, type SourceDescriptor, type SourceId, type StoreFill, type WatchedPlace } from "@mark1russell7/alerts";
 import { runSlices, type SliceOptions } from "@mark1russell7/service/slices";
 import { stateOfCode } from "@mark1russell7/alerts-format-nws";
+import { usStatesNear } from "@mark1russell7/geo";
 import { compareCodes, ZONE_KINDS, zoneCodesNear, zoneKindOf, type Refreshed, type ShapeCache, type ShapeStore, type Wanted, type ZoneKind } from "@mark1russell7/alerts-shapes-nws";
 import { NWS_PROVIDER } from "@mark1russell7/alerts-source-nws-api";
 import { countOf, errorMessage } from "@mark1russell7/text";
@@ -85,18 +86,28 @@ export function liveCodes(incidents: readonly Incident[]): RegionCode[] {
  */
 export function wantedShapes(places: readonly WatchedPlace[], incidents: readonly Incident[]): Wanted {
   const states = new Set<string>();
-  for (const place of places) {
-    for (const code of place.codes) {
-      const state = stateOfCode(code);
-      if (state !== undefined) states.add(state);
-    }
-  }
+  for (const place of places) for (const state of statesOf(place.codes, place.at, place.bufferKm)) states.add(state);
   return { states: [...states].sort(compareCodes), codes: liveCodes(incidents) };
 }
 
 /**
+ * This function gives the states of the outlines of a place. The states come from the codes of the place. A place with no code
+ * of a state and with a position gets the states whose box is near the position (AL-17). Thus a new place with only a position
+ * gets its outlines, and then its zone codes. The search reads a table in memory, thus no request names the position.
+ */
+export function statesOf(codes: readonly RegionCode[], at: Position | undefined, bufferKm: number): readonly string[] {
+  const states = new Set<string>();
+  for (const code of codes) {
+    const state = stateOfCode(code);
+    if (state !== undefined) states.add(state);
+  }
+  if (states.size === 0 && at !== undefined) for (const state of usStatesNear({ lat: at[1], lon: at[0] }, bufferKm)) states.add(state.usps);
+  return [...states].sort(compareCodes);
+}
+
+/**
  * This function gives the configuration with the codes of the zones near each place with a position. The zones come from
- * `regionsOf`, for each state of a code of the place. The codes are the codes of `zoneCodesNear`, with the buffer of the place.
+ * `regionsOf`, for each state of `statesOf` of the place. The codes are the codes of `zoneCodesNear`, with the buffer of the place.
  *
  * - The codes of the file stay first, in their order. The added codes follow, and a code of the file is not added again.
  * - A place with no position, or with no outline of its states, keeps its codes.
@@ -116,12 +127,7 @@ interface PlaceZones {
 // The zones near a place, or `undefined` for a place with no position.
 function zonesOf(place: PlaceConfig, regionsOf: (state: string) => readonly MapRegion[]): PlaceZones | undefined {
   if (place.at === undefined) return undefined;
-  const states = new Set<string>();
-  for (const code of place.codes) {
-    const state = stateOfCode(code);
-    if (state !== undefined) states.add(state);
-  }
-  const regions = [...states].sort(compareCodes).flatMap((state) => regionsOf(state));
+  const regions = statesOf(place.codes, place.at, place.bufferKm).flatMap((state) => regionsOf(state));
   if (regions.length === 0) return { outlined: false, near: [], added: [] };
   const known = new Set(place.codes.map(codeKey));
   const near = zoneCodesNear(regions, place.at, place.bufferKm);
@@ -129,7 +135,8 @@ function zonesOf(place: PlaceConfig, regionsOf: (state: string) => readonly MapR
 }
 
 /**
- * This function gives the region codes of a moving place at a fix (AL-40). The states come from the codes of the file.
+ * This function gives the region codes of a moving place at a fix (AL-40). The states come from the codes of the file, or,
+ * with no code of a state, from the fix (`statesOf`).
  *
  * - A fix in or near an outline of these states gives the zone codes near it.
  * - The result also keeps the codes of the file that name no state.
@@ -137,12 +144,7 @@ function zonesOf(place: PlaceConfig, regionsOf: (state: string) => readonly MapR
  * - With no outline, or with a fix outside each outline, the place keeps the codes of the file.
  */
 export function codesAtFix(place: PlaceConfig, at: Position, accuracyKm: number, regionsOf: (state: string) => readonly MapRegion[]): readonly RegionCode[] {
-  const states = new Set<string>();
-  for (const code of place.codes) {
-    const state = stateOfCode(code);
-    if (state !== undefined) states.add(state);
-  }
-  const regions = [...states].sort(compareCodes).flatMap((state) => regionsOf(state));
+  const regions = statesOf(place.codes, at, place.bufferKm + accuracyKm).flatMap((state) => regionsOf(state));
   if (regions.length === 0) return place.codes;
   const near = zoneCodesNear(regions, at, place.bufferKm + accuracyKm);
   if (near.length === 0) return place.codes;
