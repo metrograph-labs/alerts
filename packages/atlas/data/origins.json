@@ -3384,5 +3384,53 @@
     "name": "Chunghwa Post, the postal operator of Taiwan",
     "issues": null,
     "note": "The record of chunghwa-post-rss names this issuer."
+  },
+  {
+    "id": "aeboe",
+    "name": "The Agencia Estatal Boletín Oficial del Estado, the publisher of the official journal of Spain",
+    "issues": null,
+    "note": "The record of boe-sumario-huelgas names this issuer."
+  },
+  {
+    "id": "mit-italy",
+    "name": "The Ministero delle Infrastrutture e dei Trasporti of Italy",
+    "issues": null,
+    "note": "The record of mit-scioperi-rss names this issuer."
+  },
+  {
+    "id": "cgsse",
+    "name": "The Commissione di Garanzia Sciopero of Italy, the commission for strikes in essential public services",
+    "issues": null,
+    "note": "The records of cgsse-calendario and infotreno-scioperi-copy name this issuer."
+  },
+  {
+    "id": "funzione-pubblica",
+    "name": "The Dipartimento della Funzione Pubblica of the Government of Italy",
+    "issues": null,
+    "note": "The record of funzione-pubblica-cruscotto-scioperi names this issuer."
+  },
+  {
+    "id": "dgert",
+    "name": "The Direção-Geral do Emprego e das Relações de Trabalho of Portugal",
+    "issues": null,
+    "note": "The record of dgert-avisos-previos-greve names this issuer."
+  },
+  {
+    "id": "fmcs",
+    "name": "The Federal Mediation and Conciliation Service of the United States",
+    "issues": null,
+    "note": "The record of fmcs-f7-notices names this issuer."
+  },
+  {
+    "id": "esdc-labour-program",
+    "name": "The Labour Program of Employment and Social Development Canada",
+    "issues": null,
+    "note": "The record of esdc-work-stoppages names this issuer."
+  },
+  {
+    "id": "sncb",
+    "name": "SNCB, the national rail operator of Belgium",
+    "issues": null,
+    "note": "The record of irail-disturbances names this issuer."
   }
 ]
