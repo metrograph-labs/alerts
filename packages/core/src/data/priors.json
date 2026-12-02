@@ -2698,5 +2698,23 @@
       "low": 0,
       "high": 1
     }
+  },
+  "causeRates": {
+    "co-poisoning": {
+      "rate": {
+        "value": 0.0000015,
+        "low": 0.0000013683010262257697,
+        "high": 0.0000016180159635119728
+      },
+      "read": {
+        "deaths": 2631,
+        "years": 6,
+        "fewest": 400,
+        "most": 473,
+        "perMillion": 1.5,
+        "source": "King M, Bailey C. Carbon Monoxide-Related Deaths -- United States, 1999-2004. MMWR 56(50), 2007",
+        "url": "https://www.cdc.gov/mmwr/preview/mmwrhtml/mm5650a1.htm"
+      }
+    }
   }
 }
