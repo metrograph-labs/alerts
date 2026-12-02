@@ -745,7 +745,7 @@ export interface LoadedConfig {
 /**
  * This function checks a configuration and makes the recipient of each person. It finds:
  *
- * - two places or two people with one id, and a place with no region code
+ * - two places or two people with one id, and a place with no region code and no position
  * - a place of a person or of a rule that the configuration or the person does not have
  * - a contact of an unknown person, two contacts of a person on one channel, and a secret that the store does not have
  * - two settings of one expectation
@@ -772,8 +772,9 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
   for (const place of config.places) {
     if (places.has(place.id)) problems.push(`Two places have the id ${place.id}.`);
     places.add(place.id);
-    // The core matches by the region codes only, until the home of geography has the tests of shapes.
-    if (place.codes.length === 0) problems.push(`The place ${place.id} has no region code, so no incident matches it.`);
+    // The core matches by the region codes only. A place with a position and no code gets its zone codes from the outlines
+    // of the runtime at the start (AL-17). Until then, no incident matches it.
+    if (place.codes.length === 0 && place.at === undefined) problems.push(`The place ${place.id} has no region code and no position, so no incident matches it.`);
     problems.push(...movingProblems(place, config.places));
   }
 

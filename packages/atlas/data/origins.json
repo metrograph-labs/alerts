@@ -645,7 +645,7 @@
     "id": "eu-commission",
     "name": "The European Commission, with the authorities of the member states",
     "issues": null,
-    "note": "The records of eu-safety-gate, eu-adis-weekly and rasff-window name this issuer."
+    "note": "The records of eu-safety-gate, eu-adis-weekly and rasff-window name this issuer. Round 84: the record of ec-fisma-winding-up-tables also names this issuer."
   },
   {
     "id": "eu-jrc",
@@ -1736,7 +1736,7 @@
     "id": "sec",
     "name": "US Securities and Exchange Commission",
     "issues": null,
-    "note": "The records of sec-edgar-8k-item-105, sec-enforcement-rss, sec-trading-suspensions-rss name this issuer."
+    "note": "The records of sec-edgar-8k-item-105, sec-enforcement-rss, sec-trading-suspensions-rss name this issuer. Round 84: the record of sec-edgar-8k-item-103 also names this issuer."
   },
   {
     "id": "service-vendors",
@@ -3684,5 +3684,101 @@
     "name": "The Office of Management and Budget (OMB) of the US",
     "issues": null,
     "note": "The record of omb-agency-contingency-plans names this issuer."
+  },
+  {
+    "id": "eu-insurance-authorities",
+    "name": "The insurance supervisors and courts of the EU and EEA states, through the notices of the Official Journal of the EU",
+    "issues": null,
+    "note": "The record of eu-cellar-solvency2-notices names this issuer. The Commission publishes each notice for the authority of the home state."
+  },
+  {
+    "id": "figa",
+    "name": "The Florida Insurance Guaranty Association (FIGA)",
+    "issues": null,
+    "note": "The record of figafacts-insolvency-feed names this issuer."
+  },
+  {
+    "id": "fl-dfs-receiver",
+    "name": "The Division of Rehabilitation and Liquidation of the Florida Department of Financial Services",
+    "issues": null,
+    "note": "The record of myfloridacfo-receiver-companies names this issuer."
+  },
+  {
+    "id": "tx-tdi",
+    "name": "The Texas Department of Insurance",
+    "issues": null,
+    "note": "The record of tdi-receiverships names this issuer."
+  },
+  {
+    "id": "tpciga",
+    "name": "The Texas Property and Casualty Insurance Guaranty Association (TPCIGA)",
+    "issues": null,
+    "note": "The record of tpciga-liquidation-directory names this issuer."
+  },
+  {
+    "id": "nciga",
+    "name": "The North Carolina Insurance Guaranty Association (NCIGA)",
+    "issues": null,
+    "note": "The record of nciga-insolvency-list names this issuer."
+  },
+  {
+    "id": "nc-doi",
+    "name": "The North Carolina Department of Insurance",
+    "issues": null,
+    "note": "The record of ncdoi-receiverships names this issuer."
+  },
+  {
+    "id": "de-doi",
+    "name": "The Delaware Department of Insurance",
+    "issues": null,
+    "note": "The record of delaware-doi-receiverships names this issuer."
+  },
+  {
+    "id": "mi-difs",
+    "name": "The Michigan Department of Insurance and Financial Services (DIFS)",
+    "issues": null,
+    "note": "The record of michigan-difs-receiverships names this issuer."
+  },
+  {
+    "id": "mo-dci",
+    "name": "The Missouri Department of Commerce and Insurance",
+    "issues": null,
+    "note": "The record of missouri-dci-receiverships names this issuer."
+  },
+  {
+    "id": "eiopa",
+    "name": "The European Insurance and Occupational Pensions Authority (EIOPA)",
+    "issues": null,
+    "note": "The record of eiopa-register names this issuer."
+  },
+  {
+    "id": "naic",
+    "name": "The National Association of Insurance Commissioners (NAIC) of the US",
+    "issues": null,
+    "note": "The record of naic-grid names this issuer."
+  },
+  {
+    "id": "nolhga",
+    "name": "The National Organization of Life and Health Insurance Guaranty Associations (NOLHGA)",
+    "issues": null,
+    "note": "The record of nolhga-insolvent-companies names this issuer."
+  },
+  {
+    "id": "fscs",
+    "name": "The Financial Services Compensation Scheme (FSCS) of the UK",
+    "issues": null,
+    "note": "The record of fscs-default-declarations names this issuer."
+  },
+  {
+    "id": "pacicc",
+    "name": "The Property and Casualty Insurance Compensation Corporation (PACICC) of Canada",
+    "issues": null,
+    "note": "The record of pacicc-insolvencies names this issuer."
+  },
+  {
+    "id": "ph-insurance-commission",
+    "name": "The Insurance Commission of the Philippines",
+    "issues": null,
+    "note": "The record of ph-insurance-commission names this issuer."
   }
 ]

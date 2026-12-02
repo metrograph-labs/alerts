@@ -130,13 +130,19 @@ describe("loadConfig", () => {
     for (const value of Object.values(SECRETS)) expect(all).not.toContain(value);
   });
 
-  it("finds two places or two people with one id, and a place with no region code", () => {
+  it("finds two places or two people with one id, and a place with no region code and no position", () => {
+    const { at: _at, ...noPosition } = PLACES[1]!;
     const loaded = loadConfig(
-      config({ places: [...PLACES, { ...PLACES[1]!, codes: [] }], people: [person(p1), person(p1)], contacts: contacts(p1) }),
+      config({ places: [...PLACES, { ...noPosition, codes: [] }], people: [person(p1), person(p1)], contacts: contacts(p1) }),
       CHANNELS,
       store,
     );
-    expect(loaded.problems).toEqual(["Two places have the id place-2.", "The place place-2 has no region code, so no incident matches it.", "Two people have the id person-1."]);
+    expect(loaded.problems).toEqual(["Two places have the id place-2.", "The place place-2 has no region code and no position, so no incident matches it.", "Two people have the id person-1."]);
+  });
+
+  it("keeps a place with a position and no region code, because the outlines give its codes at the start (AL-17)", () => {
+    const loaded = loadConfig(config({ places: [PLACES[0]!, { ...PLACES[1]!, codes: [] }] }), CHANNELS, store);
+    expect(loaded.problems.filter((problem) => problem.includes("region code"))).toEqual([]);
   });
 
   it("finds a place that the configuration does not have, and a rule at a place that the person does not watch", () => {

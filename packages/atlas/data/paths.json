@@ -837,7 +837,7 @@
     "id": "efts.sec.gov",
     "name": "efts.sec.gov",
     "kind": "host",
-    "note": "The host of the feed of sec-edgar-8k-item-105."
+    "note": "The host of the feed of sec-edgar-8k-item-105. Round 84: the search of sec-edgar-8k-item-103."
   },
   {
     "id": "endoflife.date",
@@ -4102,5 +4102,107 @@
     "name": "www.whitehouse.gov",
     "kind": "host",
     "note": "The host of the website of the White House: the feed of whitehouse-presidential-actions-feed and the page of omb-agency-contingency-plans."
+  },
+  {
+    "id": "publications.europa.eu",
+    "name": "publications.europa.eu",
+    "kind": "host",
+    "note": "The host of the Publications Office of the EU: the Cellar SPARQL endpoint of eu-cellar-solvency2-notices."
+  },
+  {
+    "id": "figafacts.com",
+    "name": "figafacts.com",
+    "kind": "host",
+    "note": "The host of the website of FIGA, the feed of figafacts-insolvency-feed."
+  },
+  {
+    "id": "www.myfloridacfo.com",
+    "name": "www.myfloridacfo.com",
+    "kind": "host",
+    "note": "The host of the Florida Department of Financial Services, the page of myfloridacfo-receiver-companies."
+  },
+  {
+    "id": "www.tdi.texas.gov",
+    "name": "www.tdi.texas.gov",
+    "kind": "host",
+    "note": "The host of the Texas Department of Insurance: the page and the news feed of tdi-receiverships."
+  },
+  {
+    "id": "tpciga.org",
+    "name": "tpciga.org",
+    "kind": "host",
+    "note": "The host of the website of TPCIGA, the table of tpciga-liquidation-directory."
+  },
+  {
+    "id": "www.ncrb.org",
+    "name": "www.ncrb.org",
+    "kind": "host",
+    "note": "The host of the North Carolina Rate Bureau, the page of nciga-insolvency-list."
+  },
+  {
+    "id": "www.ncdoi.gov",
+    "name": "www.ncdoi.gov",
+    "kind": "host",
+    "note": "The host of the North Carolina Department of Insurance, the page of ncdoi-receiverships."
+  },
+  {
+    "id": "insurance.delaware.gov",
+    "name": "insurance.delaware.gov",
+    "kind": "host",
+    "note": "The host of the Delaware Department of Insurance, the page of delaware-doi-receiverships."
+  },
+  {
+    "id": "www.michigan.gov",
+    "name": "www.michigan.gov",
+    "kind": "host",
+    "note": "The host of the government of Michigan, the page of michigan-difs-receiverships."
+  },
+  {
+    "id": "insurance.mo.gov",
+    "name": "insurance.mo.gov",
+    "kind": "host",
+    "note": "The host of the Missouri Department of Commerce and Insurance. Its robots.txt answered 429 in round 84."
+  },
+  {
+    "id": "register.eiopa.europa.eu",
+    "name": "register.eiopa.europa.eu",
+    "kind": "host",
+    "note": "The host of the registers of EIOPA. Its robots.txt answered 403 in round 84."
+  },
+  {
+    "id": "isiteplus.naic.org",
+    "name": "isiteplus.naic.org",
+    "kind": "host",
+    "note": "The host of the GRID page of the NAIC that naic-grid names. Round 84 did not read this host."
+  },
+  {
+    "id": "nolhga.com",
+    "name": "nolhga.com",
+    "kind": "host",
+    "note": "The host of the website of NOLHGA, the pages of nolhga-insolvent-companies."
+  },
+  {
+    "id": "www.fscs.org.uk",
+    "name": "www.fscs.org.uk",
+    "kind": "host",
+    "note": "The host of the website of the FSCS, the press releases of fscs-default-declarations."
+  },
+  {
+    "id": "www.pacicc.ca",
+    "name": "www.pacicc.ca",
+    "kind": "host",
+    "note": "The host of the website of PACICC, the sitemap feed of pacicc-insolvencies."
+  },
+  {
+    "id": "finance.ec.europa.eu",
+    "name": "finance.ec.europa.eu",
+    "kind": "host",
+    "note": "The host of the financial services pages of the European Commission, the tables of ec-fisma-winding-up-tables."
+  },
+  {
+    "id": "www.insurance.gov.ph",
+    "name": "www.insurance.gov.ph",
+    "kind": "host",
+    "note": "The host of the Insurance Commission of the Philippines. Its feed answered 403 in round 84."
   }
 ]

@@ -84,6 +84,20 @@ describe("liveChances", () => {
     expect(liveChances([incident({ lines })], places, { at: AT, days: 7 }).unread).toEqual([]);
   });
 
+  it("gives the area of the smallest shape that reaches a place with a position, and no area for a match by codes", () => {
+    // A public point in Sedgwick County KS. A circle of 25 km holds it, and a larger circle 40 km away reaches it in no buffer.
+    const at = [-97.34, 37.69] as const;
+    const placed: readonly WatchedPlace[] = [{ id: home, at, codes: [], bufferKm: 5 }];
+    const small = { type: "circle", center: at, radiusKm: 25 } as const;
+    const large = { type: "circle", center: at, radiusKm: 50 } as const;
+    const far = { type: "circle", center: [-96.8, 37.69], radiusKm: 1 } as const;
+    const [chance] = liveChances([incident({ areas: [large, small, far] })], placed, { at: AT, days: 7 }).chances;
+    expect(chance!.areaKm2).toBeGreaterThan(Math.PI * 625 * 0.999);
+    expect(chance!.areaKm2).toBeLessThan(Math.PI * 625);
+    // A place with no position matches by its codes, so its chance has no area.
+    expect(liveChances([incident({ areas: [...atHome, small] })], places, { at: AT, days: 7 }).chances[0]).not.toHaveProperty("areaKm2");
+  });
+
   it("gives no chance for an incident that covers no watched place", () => {
     expect(liveChances([incident({ areas: [{ type: "code", system: "ugc", code: "OKC109" }] })], places, { at: AT, days: 7 }).chances).toEqual([]);
   });
@@ -119,5 +133,7 @@ describe("liveChancesFile and parseLiveChances", () => {
     expect(problems({ ...file, chances: [{ ...file.chances[0], high: 0.7 }] })).toEqual(["The item 0 of chances is not valid."]);
     expect(problems({ ...file, unread: [{ case: "met.winter.storm", source: anchor }] })).toEqual(["The item 0 of unread is not valid."]);
     expect(problems({ ...file, chances: "none" })).toEqual(["The field chances is not a list."]);
+    expect(problems({ ...file, chances: [{ ...file.chances[0], areaKm2: 0 }] })).toEqual(["The item 0 of chances is not valid."]);
+    expect(problems({ ...file, chances: [{ ...file.chances[0], areaKm2: 12.5 }] })).toEqual([]);
   });
 });

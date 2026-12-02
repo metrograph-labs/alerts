@@ -3,7 +3,7 @@
  * home of geography, `@mark1russell7/geo`, gives the great-circle distances. An edge of a polygon is a
  * straight line in longitude and latitude, as in GeoJSON (RFC 7946).
  */
-import { distanceKm, distanceToGeometryKm, GeoError } from "@mark1russell7/geo";
+import { areaSquareMeters, distanceKm, distanceToGeometryKm, EARTH_MEAN_RADIUS_KM, GeoError } from "@mark1russell7/geo";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Area, Position } from "./contracts.ts";
@@ -67,6 +67,24 @@ export function shapeDistanceKm(shape: MapShape, at: Position): number | undefin
       return Math.max(0, distanceKm(point, center) - shape.radiusKm);
     }
     return distanceToGeometryKm(point, { type: "Polygon", coordinates: shape.rings });
+  } catch (error) {
+    if (error instanceof GeoError) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * This function gives the area of a shape in square kilometres. A circle is a cap of the sphere of the mean radius of the
+ * Earth: `2 * PI * R^2 * (1 - cos(r / R))`. A polygon has its area on the WGS 84 ellipsoid (`areaSquareMeters` of geo).
+ * The function gives `undefined` when `@mark1russell7/geo` refuses the shape or the area is not more than 0.
+ */
+export function shapeAreaKm2(shape: MapShape): number | undefined {
+  try {
+    const area =
+      shape.type === "circle"
+        ? 2 * Math.PI * EARTH_MEAN_RADIUS_KM ** 2 * (1 - Math.cos(Math.min(Math.PI, shape.radiusKm / EARTH_MEAN_RADIUS_KM)))
+        : areaSquareMeters({ type: "Polygon", coordinates: shape.rings }) / 1e6;
+    return Number.isFinite(area) && area > 0 ? area : undefined;
   } catch (error) {
     if (error instanceof GeoError) return undefined;
     throw error;
