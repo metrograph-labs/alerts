@@ -7,6 +7,9 @@ import { boundaries, defaultOptions, type Config } from "@mark1russell7/boundari
 const exclude = defaultOptions(import.meta.dirname)["exclude"] as { path: string[] };
 
 const config: Config = boundaries(import.meta.dirname, {
+  // An import cycle fails the check, also a cycle of type-only imports (AL-265). A type that two modules share goes to a
+  // leaf module, and the old module re-exports it.
+  cycles: "error",
   options: { exclude: { path: exclude.path.filter((path) => path !== "(^|/)node_modules/") } },
   forbidden: [
     {

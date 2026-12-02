@@ -8,7 +8,7 @@
  * - A problem of the list names the index of a record, and no number.
  */
 
-import type { AddressValue, SecretLookup } from "./config.ts";
+import type { AddressValue, SecretLookup } from "./secret-ref.ts";
 import type { AddressField, ChannelDescriptor, Instant } from "./contracts.ts";
 
 /** The versions of the consent words. The opt-in page of the site gives the words of each version. */

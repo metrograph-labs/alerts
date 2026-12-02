@@ -19,7 +19,6 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Exchange } from "polite-crawler/api";
 import { REFUSAL_FAULTS, type RefusalKind } from "./events.ts";
-import type { LoopTimes } from "./loop.ts";
 
 // The table of the kinds is `REFUSAL_FAULTS` of `events.ts`. The overdue sends of the delivery read the same table.
 const REFUSALS = REFUSAL_FAULTS;
@@ -197,7 +196,8 @@ export interface GapOptions {
  * - Thus the next ping starts `every` + 2 × `passLimit` + `retryCap` after the last ping at most. It arrives within `limit`.
  * - Each failed pass adds `passLimit` + `retryCap`.
  */
-export function heartbeatGap(times: Pick<LoopTimes, "passLimit" | "retryCap">, options: GapOptions = {}): Duration {
+// The two times of `LoopTimes` that the gap reads. A `LoopTimes` fits this type. The type names no loop, so the heartbeat does not import the loop (AL-265).
+export function heartbeatGap(times: { readonly passLimit: Duration; readonly retryCap: Duration }, options: GapOptions = {}): Duration {
   const every = options.every ?? HEARTBEAT_EVERY;
   const limit = options.limit ?? HEARTBEAT_LIMIT;
   const failed = options.failedPasses ?? TOLERATED_FAILED_PASSES;

@@ -9,6 +9,10 @@
 
 import { cpeProductOf, modelNumberMatches, packageKeyOf, parseVers, versContains, versEnd } from "@mark1russell7/package-id";
 import type { Subject } from "./contracts.ts";
+import type { MatchVerdict, SoftwareMatch, SoftwareStack } from "./software-shape.ts";
+
+// The types of the software are in a leaf module, so the contracts use them with no import cycle (AL-265).
+export type { InstalledPackage, MatchVerdict, ModelNumber, SoftwareMatch, SoftwarePart, SoftwareStack } from "./software-shape.ts";
 
 /** The system of the subject of a package: its purl with no version. */
 export const PACKAGE_SYSTEM = "purl";
@@ -24,14 +28,6 @@ export const CPE_SYSTEM = "cpe";
  * slash, and a pattern of CSAF 2.0. The pattern uses `*` and `?` as wildcards.
  */
 export const MODEL_SYSTEM = "model";
-
-/** One model number of a vendor: the hardware of a part, as its advisories name it. */
-export interface ModelNumber {
-  /** The name of the vendor, as the advisories give it. The match ignores its case. */
-  readonly vendor: string;
-  /** The model number, for example `6ES7212-1AE40-0XB0`. The match keeps its case. */
-  readonly number: string;
-}
 
 /** This function gives the id of a subject of the system `model`: the vendor in lower case and percent codes, a slash and the pattern. */
 export function modelSubjectId(vendor: string, pattern: string): string {
@@ -57,30 +53,6 @@ export function modelOfSubject(id: string): ModelPattern | undefined {
   }
 }
 
-/** One installed package of a part: its purl with no version, in the canonical form, and its version. */
-export interface InstalledPackage {
-  /** The purl of the package with no version, qualifiers or subpath, for example `pkg:npm/lodash`. */
-  readonly purl: string;
-  readonly version: string;
-  /** The CPE name of the package, for a product of a vendor that its advisories name by CPE. The match uses its product. */
-  readonly cpe?: string;
-  /** The model number of the hardware, for a device that its advisories name by model number. */
-  readonly model?: ModelNumber;
-}
-
-/** The software of one part of a stack. */
-export interface SoftwarePart {
-  /** The id of the part in the stack, for example `web-1`. */
-  readonly part: string;
-  readonly label?: string;
-  readonly packages: readonly InstalledPackage[];
-}
-
-/** The software of a stack: the installed packages of each part. The private configuration gives it. */
-export interface SoftwareStack {
-  readonly parts: readonly SoftwarePart[];
-}
-
 /** The result of the check of a version against one range. */
 export interface RangeResult {
   /** True: the version is in the range. `undefined`: the order of the scheme or of the version is not known. */
@@ -104,25 +76,6 @@ export const versRangeCheck: RangeCheck = (range, version) => {
   const fixed = versEnd(vers, version);
   return fixed === undefined ? { affected } : { affected, fixed };
 };
-
-/**
- * The verdict of a match. `affected`: a range holds the installed version. `unknown`: no range gives a decision, because
- * the advisory gives no range or the order of a version is not known.
- */
-export type MatchVerdict = "affected" | "unknown";
-
-/** One match of an advisory: a part with an installed package that the advisory names. */
-export interface SoftwareMatch {
-  readonly part: string;
-  readonly label?: string;
-  /** The purl of the package with no version. */
-  readonly purl: string;
-  /** The installed version. */
-  readonly installed: string;
-  readonly verdict: MatchVerdict;
-  /** The first fixed version above the installed version, when a range gives it. */
-  readonly fixed?: string;
-}
 
 /**
  * This function gives the matches of the subjects of an advisory to the software of a stack. The matches come in the

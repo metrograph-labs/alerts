@@ -13,7 +13,7 @@
  * incident leaves the list. A new update gives a new body, and the old body leaves the list.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { observationId, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
 import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
 import { isRecord, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
@@ -22,6 +22,10 @@ import { HISTORY_PATH } from "./history.ts";
 import { COMPONENT_FIELDS, INCIDENT_FIELDS, isIncident, PAGE_FIELDS, UPDATE_FIELDS } from "./map.ts";
 import type { PageFormat, StatusPage } from "./page.ts";
 import { readComponents, STATUSIQ_PATH } from "./statusiq.ts";
+import type { Summary } from "./summary.ts";
+
+// The type is in a leaf module, so the read of a StatusIQ page uses it with no import cycle (AL-265).
+export type { Summary } from "./summary.ts";
 
 /** The path of the summary of a page. */
 export const SUMMARY_PATH = "/api/v2/summary.json";
@@ -74,18 +78,6 @@ export function incidentBody(incident: Fields): string {
   if (body["components"] !== undefined) body["components"] = pickEach(body["components"], COMPONENT_FIELDS);
   if (body["incident_updates"] !== undefined) body["incident_updates"] = pickEach(body["incident_updates"], UPDATE_FIELDS);
   return JSON.stringify(body);
-}
-
-/** The parts of one answer that the fetch keeps until the next answer. */
-export interface Summary {
-  /** The body of the head of the page. */
-  readonly head: string;
-  /** The body of each incident that is not resolved. */
-  readonly incidents: readonly string[];
-  /** True: the answer has the structure of a summary, and each incident is valid. */
-  readonly complete: boolean;
-  /** The time of the last change of the page, from its field `updated_at`. */
-  readonly asOf?: Instant;
 }
 
 /**

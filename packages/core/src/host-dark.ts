@@ -16,7 +16,7 @@
  */
 import type { Duration, Instant } from "./contracts.ts";
 import type { HealthSource } from "./health.ts";
-import type { ClockStep, LoopBlock } from "./system-reports.ts";
+import type { ClockStep, LoopBlock } from "./system-inputs.ts";
 
 /** The cause of a dark span: a gap of the fetch rounds, a forward step of the wall clock, or a block of the loop. */
 export type DarkCause = "fetch" | "step" | "block";

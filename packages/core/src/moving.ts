@@ -5,6 +5,9 @@
 import type { Instant, PlaceId, Position, RegionCode, WatchedPlace } from "./contracts.ts";
 import { localPlaces, type AlertConfig, type PlaceConfig } from "./config.ts";
 
+// The check of the rule `moving` is in `config.ts`, because the load of a configuration calls it. Thus the two modules have no import cycle (AL-265).
+export { movingProblems } from "./config.ts";
+
 /** A fix in the future by more than this time gives no place. It is the drift of the clock of a phone. */
 export const FIX_FUTURE_LIMIT_MS = 60_000;
 
@@ -55,24 +58,6 @@ export function fixProblems(fix: PositionFix): string[] {
   if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) problems.push(`The fix of the place ${fix.place} has a position out of range.`);
   if (!Number.isFinite(fix.accuracyKm) || fix.accuracyKm < 0) problems.push(`The fix of the place ${fix.place} has no valid accuracy.`);
   if (!Number.isFinite(fix.observedAt)) problems.push(`The fix of the place ${fix.place} has no valid time.`);
-  return problems;
-}
-
-/**
- * This function gives the problems of the rule `moving` of a place. A moving place has no `at` and no `sharePosition`. Its
- * age limit is a positive finite number. Its device has a text, and no other moving place has the same device.
- */
-export function movingProblems(place: PlaceConfig, places: readonly PlaceConfig[]): string[] {
-  const rule = place.moving;
-  if (rule === undefined) return [];
-  const problems: string[] = [];
-  if (place.at !== undefined) problems.push(`The moving place ${place.id} has a position. A moving place gets its position only from its fixes.`);
-  if (place.sharePosition !== undefined) problems.push(`The moving place ${place.id} has sharePosition. No source gets the position of a moving place.`);
-  if (!Number.isFinite(rule.maxAgeMinutes) || rule.maxAgeMinutes <= 0) problems.push(`The moving place ${place.id} has no positive age limit.`);
-  if (rule.maxAccuracyKm !== undefined && (!Number.isFinite(rule.maxAccuracyKm) || rule.maxAccuracyKm <= 0)) problems.push(`The moving place ${place.id} has no positive accuracy limit.`);
-  if (rule.device.trim() === "") problems.push(`The moving place ${place.id} has no device.`);
-  const first = places.find((other) => other.moving?.device === rule.device);
-  if (first !== undefined && first.id !== place.id) problems.push(`The moving places ${first.id} and ${place.id} have one device.`);
   return problems;
 }
 

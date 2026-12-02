@@ -11,7 +11,7 @@ import { categoryOf, kindLabel, Problems, reportId, type MapResult, type Observa
 import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
 import { isRecord, readHttpTime, textOf, type Fields } from "@mark1russell7/optional/read";
 
-import type { Summary } from "./fetch.ts";
+import type { Summary } from "./summary.ts";
 import { subjectsOf, type StatusPage } from "./page.ts";
 
 /** The path of the RSS feed of a page. */

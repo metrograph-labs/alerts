@@ -13,7 +13,7 @@
  */
 import type { Machine, Transition } from "@mark1russell7/algebra";
 import { localTime, nextBoundary } from "@mark1russell7/algebra/clock";
-import type { AddressValue, SecretRef } from "./config.ts";
+import type { AddressValue, SecretRef } from "./secret-ref.ts";
 import { LEVELS } from "./contracts.ts";
 import type { ChannelDescriptor, ChannelId, Delivery, Duration, EscalationPolicy, Instant, Level, Message, PersonId, QuietWindow, ReportId } from "./contracts.ts";
 import { policyFor } from "./delivery.ts";

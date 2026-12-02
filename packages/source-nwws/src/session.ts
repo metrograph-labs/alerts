@@ -9,6 +9,7 @@
 /// <reference path="./xmpp-client.d.ts" />
 
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import type { Cancel, WallClock } from "@mark1russell7/algebra/clock";
 import { errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
@@ -115,6 +116,7 @@ export const openXmppSession: OpenSession = (options, handlers) => {
   // The supervisor decides each new session, so the client does not reconnect.
   xmpp.reconnect.stop();
   dropLateData(xmpp);
+  catchLoginReset(xmpp);
   let done = false;
   let joined = false;
   let keepalive: Cancel | undefined;
@@ -191,6 +193,36 @@ export function dropLateData(xmpp: XmppClient): void {
   const onData = connection._onData;
   connection._onData = function (this: DataHandler, data: Buffer): void {
     if (this.parser !== null && this.parser !== undefined) onData.call(this, data);
+  };
+}
+
+// The part of a connection of `@xmpp/connection` 0.14.0 that `catchLoginReset` changes.
+interface StartHandler extends NodeJS.EventEmitter {
+  status: string;
+  options: { readonly service?: string; readonly domain?: string; readonly lang?: string };
+  connect(service: string | undefined): Promise<unknown>;
+  open(options: { readonly domain?: string; readonly lang?: string }): Promise<unknown>;
+  start(): Promise<unknown>;
+}
+
+/**
+ * This function makes a reset of the link during the login an error of `start()` only (AL-291). In `@xmpp/connection`
+ * 0.14.0, `start()` makes a wait for the event `online` before it opens the stream. An error of the socket before the
+ * server opens its stream rejects that wait and the open. `start()` gives only the error of the open, thus nothing takes
+ * the error of the wait, and that error stops the process. On 2026-12-02, a reset by the server of NWWS-OI stopped two copies.
+ * This `start()` has the same steps, and its wait for `online` always has a handler.
+ */
+export function catchLoginReset(xmpp: XmppClient): void {
+  const connection = xmpp as unknown as StartHandler;
+  connection.start = async function (this: StartHandler): Promise<unknown> {
+    if (this.status !== "offline") throw new Error("Connection is not offline");
+    const { service, domain, lang } = this.options;
+    await this.connect(service);
+    // The function `once` of `node:events` rejects at the event `error`, as the wait of the library does.
+    const online = once(this, "online").then(([value]: unknown[]) => value);
+    online.catch(() => undefined);
+    await this.open({ ...(domain === undefined ? {} : { domain }), ...(lang === undefined ? {} : { lang }) });
+    return await online;
   };
 }
 

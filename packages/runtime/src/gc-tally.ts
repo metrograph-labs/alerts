@@ -8,6 +8,8 @@
  *   with the count of the pauses.
  * - The recent pauses are in a ring of typed arrays with a fixed size. The start gate measures the live memory of a start,
  *   and the ring adds approximately 16 KB to it.
+ * - The troughs are the least used heap after a major pause in each span of `GC_TROUGH_SPAN`. A leak lifts the troughs, and
+ *   a sawtooth of the heap does not. The tally keeps the last `GC_TROUGHS_KEPT` spans.
  *
  * This module only shows the garbage collection. It changes no setting of V8.
  */
@@ -48,6 +50,19 @@ export const GC_RECENT_COUNT = 1_024;
  */
 export const GC_SETTLE: Duration = 1_000;
 
+/** The time of one span of the troughs. */
+export const GC_TROUGH_SPAN: Duration = 15 * 60_000;
+
+/** The count of the spans of the troughs that the tally keeps: 6 hours. */
+export const GC_TROUGHS_KEPT = 24;
+
+/** The least used heap after a major pause in one span. The time `at` is the start of the span on the wall clock. */
+export interface GcTrough {
+  readonly at: number;
+  /** The used heap in bytes. */
+  readonly heapUsed: number;
+}
+
 /** The tally of the pauses of the garbage collection. */
 export interface GcTally {
   /** This function adds one pause. */
@@ -58,6 +73,10 @@ export interface GcTally {
   longest(): readonly GcPause[];
   /** This function gives the time of the recent pauses inside the time from `from` to `to` on the wall clock. */
   within(from: number, to: number): Duration;
+  /** This function adds the used heap just after a major pause at the time `at` on the wall clock. */
+  trough(at: number, heapUsed: number): void;
+  /** This function gives the troughs of the last `GC_TROUGHS_KEPT` spans with a major pause. The oldest span comes first. */
+  troughs(): readonly GcTrough[];
 }
 
 /** This function gives an empty tally of pauses. */
@@ -68,6 +87,7 @@ export function gcTally(): GcTally {
   const starts = new Float64Array(GC_RECENT_COUNT);
   const lengths = new Float64Array(GC_RECENT_COUNT);
   let next = 0;
+  let troughs: readonly GcTrough[] = [];
   return {
     add: (pause) => {
       totals[pause.kind].count += 1;
@@ -81,6 +101,16 @@ export function gcTally(): GcTally {
     },
     totals: () => Object.fromEntries(GC_KINDS.map((kind) => [kind, { ...totals[kind] }])) as Record<GcKind, GcTotal>,
     longest: () => longest,
+    trough: (at, heapUsed) => {
+      const span = Math.floor(at / GC_TROUGH_SPAN) * GC_TROUGH_SPAN;
+      const last = troughs[troughs.length - 1];
+      if (last !== undefined && last.at === span) {
+        if (heapUsed < last.heapUsed) troughs = [...troughs.slice(0, -1), { at: span, heapUsed }];
+      } else if (last === undefined || span > last.at) {
+        troughs = [...troughs, { at: span, heapUsed }].slice(-GC_TROUGHS_KEPT);
+      }
+    },
+    troughs: () => troughs,
     within: (from, to) => {
       let sum = 0;
       for (let index = 0; index < Math.min(next, GC_RECENT_COUNT); index += 1) sum += Math.max(0, Math.min(to, starts[index]! + lengths[index]!) - Math.max(from, starts[index]!));
@@ -99,9 +129,11 @@ export function gcKindOf(code: number): GcKind {
 
 /** The ports of `watchGc()`. */
 export interface GcWatchPorts {
-  readonly tally: Pick<GcTally, "add">;
+  readonly tally: Pick<GcTally, "add"> & Partial<Pick<GcTally, "trough">>;
   /** This function gives the time of the wall clock in milliseconds. */
   readonly wall: () => number;
+  /** This function gives the used heap in bytes. Without it, the observer adds no troughs. */
+  readonly heapUsed?: () => number;
 }
 
 /** This function starts the observer of the `gc` entries. It gives the function that stops the observer. */
@@ -110,12 +142,16 @@ export function watchGc(ports: GcWatchPorts): () => void {
     // The entries come after the pauses: the wall time of each start is the time of the wall clock less its age.
     const wall = ports.wall();
     const now = performance.now();
+    let major = false;
     for (const entry of list.getEntries()) {
       // The types of this version of Node have no field `detail` on an entry, but each `gc` entry has it.
       const detail = (entry as { readonly detail?: { readonly kind?: number } }).detail;
       const kind = gcKindOf(detail?.kind ?? 0);
       ports.tally.add({ kind, ms: entry.duration, at: Math.round(wall - (now - entry.startTime)) });
+      if (kind === "major") major = true;
     }
+    // The observer gets the entries just after the pauses. Thus the used heap now is the used heap after the last major pause.
+    if (major && ports.heapUsed !== undefined) ports.tally.trough?.(wall, ports.heapUsed());
   });
   observer.observe({ entryTypes: ["gc"] });
   return () => observer.disconnect();
