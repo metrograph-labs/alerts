@@ -2,7 +2,12 @@ import type { ChannelId, PersonId } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { CHANNEL_ID } from "./descriptor.ts";
 import type { OutageList } from "./outage.ts";
+import { CHECK_IN_PRESS_MAP, CHECK_IN_PRESS_TEXTS, type CheckInPressItem } from "./checkin-press.ts";
 import {
+  checkInRuntimeHandler,
+  recordCheckInPress,
+  type CheckInRuntimeContext,
+  type RuntimeSyncMaps,
   OUTAGE_LIST_ASSET,
   readOutageList,
   runtimeHandler,
@@ -201,6 +206,119 @@ describe("runtimeHandler", () => {
     const handler = runtimeHandler("ended", () => globalsOf(JSON.stringify(LIST), [], fakeResponse()));
     const error = await new Promise<unknown>((resolve) => handler(contextOf(fakeClient(), { DOMAIN_NAME: undefined }), {}, resolve));
     expect(error).toEqual(new Error("The context has no DOMAIN_NAME."));
+  });
+});
+
+// A fake of the maps of a Sync service. Each write and each make goes to a list. The answers are fake errors of the helper library.
+function fakeMaps(writes: readonly unknown[] = [], makes: readonly unknown[] = []) {
+  const written: { readonly map: string; readonly key: string; readonly data: object; readonly itemTtl: number }[] = [];
+  const made: string[] = [];
+  let write = 0;
+  let make = 0;
+  const answer = (outcome: unknown): Promise<unknown> => (outcome === undefined ? Promise.resolve({}) : Promise.reject(outcome));
+  const maps = Object.assign(
+    (map: string) => ({
+      syncMapItems: {
+        create: (options: { readonly key: string; readonly data: object; readonly itemTtl: number }) => {
+          written.push({ map, ...options });
+          return answer(writes[write++]);
+        },
+      },
+    }),
+    {
+      create: (options: { readonly uniqueName: string }) => {
+        made.push(options.uniqueName);
+        return answer(makes[make++]);
+      },
+    },
+  ) as RuntimeSyncMaps;
+  return { maps, written, made };
+}
+
+const fault = (status: number, code: number): Error => Object.assign(new Error(`HTTP ${String(status)}`), { status, code });
+const ITEM: CheckInPressItem = { key: `slot-b.daily.CA${"0".repeat(32)}`, data: { checkIn: "daily", copy: "slot-b", at: "2026-01-02T03:04:05.000Z" }, ttl: 3_600 };
+
+describe("recordCheckInPress", () => {
+  it("writes the item to the map of the presses with its TTL (AL-278)", async () => {
+    const { maps, written, made } = fakeMaps();
+    await recordCheckInPress(maps, ITEM);
+    expect(written).toEqual([{ map: CHECK_IN_PRESS_MAP, key: ITEM.key, data: ITEM.data, itemTtl: 3_600 }]);
+    expect(made).toEqual([]);
+  });
+
+  it("takes an item that exists as a success: HTTP 409 or the code 54208", async () => {
+    for (const error of [fault(409, 54208), fault(409, 0), fault(400, 54208)]) {
+      const { maps, written } = fakeMaps([error]);
+      await expect(recordCheckInPress(maps, ITEM)).resolves.toBeUndefined();
+      expect(written).toHaveLength(1);
+    }
+  });
+
+  it("makes the map when it does not exist, and writes again; a map that another write made is a success", async () => {
+    const first = fakeMaps([fault(404, 20404)]);
+    await recordCheckInPress(first.maps, ITEM);
+    expect(first.made).toEqual([CHECK_IN_PRESS_MAP]);
+    expect(first.written).toHaveLength(2);
+    const raced = fakeMaps([fault(404, 20404), fault(409, 54208)], [fault(409, 54301)]);
+    await expect(recordCheckInPress(raced.maps, ITEM)).resolves.toBeUndefined();
+    expect(raced.written).toHaveLength(2);
+  });
+
+  it("throws each other failure", async () => {
+    await expect(recordCheckInPress(fakeMaps([fault(401, 20003)]).maps, ITEM)).rejects.toThrow("HTTP 401");
+    await expect(recordCheckInPress(fakeMaps([fault(404, 20404)], [fault(500, 0)]).maps, ITEM)).rejects.toThrow("HTTP 500");
+    await expect(recordCheckInPress(fakeMaps([fault(404, 20404), fault(429, 20429)]).maps, ITEM)).rejects.toThrow("HTTP 429");
+    await expect(recordCheckInPress(fakeMaps(["no object"]).maps, ITEM)).rejects.toBe("no object");
+  });
+});
+
+describe("checkInRuntimeHandler", () => {
+  const event = { checkin: "daily", copy: "slot-b", Digits: "1", CallSid: `CA${"0".repeat(32)}` };
+
+  function contextWith(service: string | undefined, maps: RuntimeSyncMaps) {
+    const services: string[] = [];
+    const context: CheckInRuntimeContext = {
+      CHECKIN_SYNC_SERVICE: service,
+      getTwilioClient: () => ({
+        sync: {
+          v1: {
+            services: (sid: string) => {
+              services.push(sid);
+              return { syncMaps: maps };
+            },
+          },
+        },
+      }),
+    };
+    return { context, services };
+  }
+
+  it("writes the press to the Sync service of the variable, and says the text taken (AL-278)", async () => {
+    const response = fakeResponse();
+    const handler = checkInRuntimeHandler(() => globalsOf(JSON.stringify(LIST), [], response));
+    const { maps, written } = fakeMaps();
+    // A fake SID of a Sync service.
+    const { context, services } = contextWith(`IS${"0".repeat(32)}`, maps);
+    const reply = await new Promise<RuntimeResponse | undefined>((resolve, reject) => handler(context, event, (error, answer) => (error === null ? resolve(answer) : reject(error))));
+    expect(reply).toBe(response);
+    expect(services).toEqual([`IS${"0".repeat(32)}`]);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ map: CHECK_IN_PRESS_MAP, key: `slot-b.daily.${event.CallSid}`, itemTtl: 3_600 });
+    expect(response.headers).toEqual([["Content-Type", "text/xml"]]);
+    expect(response.bodies[0]).toContain(CHECK_IN_PRESS_TEXTS.taken);
+  });
+
+  it("says the text refused when the context has no Sync service, and writes nothing", async () => {
+    const response = fakeResponse();
+    const handler = checkInRuntimeHandler(() => globalsOf(JSON.stringify(LIST), [], response));
+    const { maps, written } = fakeMaps();
+    for (const service of [undefined, ""]) {
+      const { context } = contextWith(service, maps);
+      await new Promise<unknown>((resolve) => handler(context, event, (_error, answer) => resolve(answer)));
+    }
+    expect(written).toEqual([]);
+    expect(response.bodies).toHaveLength(2);
+    for (const body of response.bodies) expect(body).toContain(CHECK_IN_PRESS_TEXTS.refused);
   });
 });
 

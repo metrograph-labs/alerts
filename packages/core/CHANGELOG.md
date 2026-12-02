@@ -1,5 +1,29 @@
 # @mark1russell7/alerts
 
+## 0.8.6
+
+### Patch Changes
+
+- e7277a4: The priors of the shadow score come from the base rates of the rates run 46733268306.
+
+## 0.8.5
+
+### Patch Changes
+
+- 574fd66: Each step of `historySteps` is short at each size of the merge state (AL-266). The loops over all the reports, the end marks and the regions end a step after each `HISTORY_STEP_ITEMS` items. The groups come from the incidents of the full state, which a pass of the same state keeps. New: `reportLookup`, and `foreignIncidents` also takes a lookup by id.
+- 0659839: A reminder of a check-in can hold the check-in link of the copy, with the title `Check in` (AL-273). The settings of a copy get the field `phoneIntake`.
+- 6b433df: A message can hold a press: the call asks for the key 1, and the key checks in (AL-273).
+
+## 0.8.4
+
+### Patch Changes
+
+- b06c979: The digest plan reads the deliveries and the holds of each incident from an index (AL-222). Before, each incident read each delivery of the person. The plans do not change.
+- 600df6d: The alert `system.joint.over` gives the up share of its window in its headline and in the parameter `share` (AL-261).
+- 77b60ab: The new function `historySteps` gives the work of `historyPayload` as short steps. A caller does the steps in slices, thus one read of a long history does not hold the event loop (AL-266).
+- d907339: A check-in with the new optional field `drill` marks each reminder and each message to a contact as a drill, and the message to a contact asks for no action.
+- f162fd3: The harm prior under an alert (`UnderPrior`) has an optional field `perPerson` (`PersonPrior`). It gives the deaths and the injuries of one person in one area under one alert, with the year and the sources of the people. The schema `personPriorSchema` checks it.
+
 ## 0.8.3
 
 ### Patch Changes

@@ -29,7 +29,7 @@ describe("createTsunamiSource", () => {
       expect(descriptor).toMatchObject({
         id: center.id,
         origins: ["nws"],
-        dependsOn: ["provider:tsunami-gov"],
+        dependsOn: ["provider:tsunami-gov", "cdn:akamai"],
         kinds: [TSUNAMI_KIND],
         transport: "poll",
         interval: 60_000,

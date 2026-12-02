@@ -598,6 +598,7 @@ The heap of a start grows with the count of the routes (AL-154). A route is one 
 - CAP-108 measures the limit of a host with a larger heap.
 - Each instance takes its limit from its heap limit (AL-249). The input is `heap_size_limit` of V8 in the process of the copy, not the memory of the host.
 - The limit is the `hold` of the highest point of the capacity line with a `ceiling` at the heap limit or less. The line has no slope between two points.
+- The points come from the file `limits/alerts-routes.line.json` of the package `@mark1russell7/capacity` (AL-258). A new measure comes as a new version of the package.
 - Each start writes one line with the heap limit in bytes and the route line. The owner sends the bytes to capacity.
 - A heap limit below the lowest point keeps `ROUTE_LIMIT`, with no measurement. Its line is a warning, and the start continues.
 - The runtime counts the routes of each delivery step. The view of the next pass gives a `RouteLoad` with the count and the limit.
@@ -973,6 +974,7 @@ Each copy loads the same configuration: `config.json` and the parts. The sync of
 - `sounder`: the sounder channel of this copy (AL-41). The section "The sounder of a copy" tells the rules.
 - `mesh`: the mesh channel of this copy (AL-41-wire). The section "The mesh link of a copy" tells the rules.
 - `drift`: the drift checks of the host of this copy (AL-139). The section "System reports" tells their lines.
+- `phoneIntake`: the origin that a phone opens for the intake of this copy (AL-273). The section "The check-in link of a reminder" tells the rules.
 
 Without `copy.json`, the runtime is the only copy. It has rank 0 and no exchange. The key `COPY_TOKEN` of `secrets.env` gives the token of the exchange, the same for each copy. The check of the profile `daemon` needs it when the copy has other copies.
 
@@ -1432,6 +1434,10 @@ A new source starts in the observe mode (AL-73). It sends nothing below `life-sa
 - A held incident starts no escalation and no digest entry. The cut comes before the routes and the digest of the delivery step.
 - An incident that reaches a person at `life-safety` goes out. The operator gets a note: the kind `system.health.observe-life-safety`.
 - The note stays open while the incident reaches a person at `life-safety`, also after its send.
+- A held incident that reaches a person at `digest` or higher is missed (`missed` of `observeCut`). Its source gets the line `observe/<source>/cut` (AL-275).
+- The kind of the line is `system.health.observe-cut`, minor and future. Thus the owner gets it in the digest, and no push.
+- The headline gives the count of the missed incidents and the first 8 characters of each id, 5 ids at most. Thus no cut is silent.
+- The line updates when a new incident is missed, and it ends when the source holds no missed incident.
 - The verdict (`observeVerdict`) replays the incidents of the source from the last 24 hours. Each person gets the level of each incident.
 - Each cap is the send limit of the person times `limitShare`, with 1 at least. The digest cap is 20 entries in one day.
 - The verdict passes when the source has 24 hours in the observe mode and no person passes a cap. Then the source goes live.
@@ -1439,6 +1445,16 @@ A new source starts in the observe mode (AL-73). It sends nothing below `life-sa
 - The reason names each person by number, with no id: "person 1: 7 notices in 1 hour, limit 6".
 - The log holds the reports and the start of the mode. Thus a restart does not start the 24 hours again.
 - `GET /status` gives the mode of each source. A source that observes also has its hours, its rate in each hour, its highest share and its reason.
+
+A source can skip the observe mode only with a reason and a volume bound (AL-275). The field `observeSkip` of its descriptor gives them.
+
+- `observeSkipOf` refuses a skip with an empty reason, a bound count that is not a positive integer, or a window that is not positive.
+- A source with a skip goes live at its first pass. The reason of its event `mode` is `skip: <reason>`.
+- A source with a skip that observes from an earlier build goes live at its next pass.
+- The bound is a live gate. `overBound` counts the distinct reports of the source in the window that ends at the pass.
+- A source over its bound counts as a source that observes in the cut. Thus the cut holds its incidents, and the owner gets the cut line.
+- The text of the line gives the counts: "The source is over its volume bound: 3 reports in 1 hour, bound 2."
+- When the count falls to the bound, the cut sends the held incidents, and the cut line ends.
 
 ## The throttle
 
@@ -1521,6 +1537,8 @@ The rules of the entries:
 
 - Each incident is one entry, by its anchor. An incident of the night has the highest level of its quiet pushes.
 - An incident of the level `digest` goes in one digest of each step. A louder delivery to the person keeps it out, because the person already has its message.
+- A system line with a report after its last digest delivery goes in again (AL-275). The new report must come at or before the digest time.
+- Thus the next digest tells the new state of an updated line, for example a cut line with a new held incident.
 - A digest of the same digest time that told an incident of the night keeps it out.
 - A held incident has the highest level of its holds. A digest of the same digest time that told it keeps it out.
 - The entries go from the highest level to the lowest, then from the earliest receipt.
@@ -2081,6 +2099,7 @@ These are the limits of the intake:
 - A restart sets the count of the day to zero. The send limit of each person still holds the sends of each hour.
 - The source `tell` fetches each 15 seconds. Thus a message comes up to 15 seconds after its call, plus the time of the pass.
 - The intake is on the loopback address of one copy. Thus a message that needs the operator has no second copy. When that copy or its channel is down, the message does not come.
+- The source `tell` skips the observe mode, with a bound of 30 messages in 1 hour (AL-275). Its messages come from the sessions of the operator.
 - AL-95 moves the procedure onto the procedures host of the service. AL-96 gives each session of the operator one command for its messages.
 
 ### A report of a local producer (AL-242)
@@ -2095,6 +2114,8 @@ A local producer gives one report of the core to the procedure `alerts.report`. 
 - The field `source` of the report is `report`. The field `id` is `reportId({ source: "report", key, sent })` of the core.
 - A report with subjects in `about` and no area goes to each person who watches the system of a subject. The routes need no other rule.
 - A private report names its persons in `addresses`. The intake refuses a person that the configuration does not have. The text of a refusal names no person.
+- The source `report` skips the observe mode (AL-275). Its reports come from the local producers of the owner, with a token, not from an outside feed.
+- Its bound is 30 reports in 1 hour: 5 times the send limit of notices. Over the bound, the cut holds its incidents and the owner gets the cut line.
 - The answer is `{ "id": <report id>, "observation": <observation id> }`. The body of the observation is the canonical JSON of the report.
 - Thus the same report gives the same observation, and the merge keeps one report for each id. A second call with the same report changes nothing.
 - A report with a problem gets the status 400 (`BAD_REQUEST`). A bad token gets the status 401.
@@ -2318,6 +2339,64 @@ The listener of the intake serves the check-in page at `/checkin` (AL-68-runtime
 - The page has no external script, style, font or image. It works on the width of a phone, in the light and dark modes.
 - The policy of its content is `default-src 'none'`, with the hashes of its own script and style, and `connect-src 'self'`.
 - The policy also has `frame-ancestors 'none'`, `form-action 'none'` and `base-uri 'none'`.
+
+#### The check-in link of a reminder
+
+Each reminder of a check-in can hold the link of the check-in page (AL-273). The person taps it on the phone, also away from home.
+
+- The field `phoneIntake` of `copy.json` gives the origin that a phone opens, for example `https://intake.example.net`. It has `https`, a host name and no path.
+- A proxy of the private network takes that origin to the loopback listener of the intake. The runtime does not open a public port.
+- The face of the intake permits this origin and its host name in its browser checks. A page of another origin gets no tap.
+- Each copy has its own origin, thus the sync of the configuration does not give it. The shared configuration refuses the field.
+- The runtime makes the file `checkin.token` of the home at its first start with check-ins, with the mode 0600.
+- The token of `checkin.token` gets only the procedure `alerts.checkin`. A link in a push thus holds no token of the operator.
+- The host refuses a token of `checkin.token` that is the token of `tell.token` or of `report.token`.
+- The link is `<phoneIntake>/checkin#token=<token>&checkin=<id>`. A Pushover message shows it as a button with the title `Check in`.
+- A message to a contact holds no link. Without `phoneIntake`, the reminders hold no link, and the log of the start tells it.
+
+#### The press of the key 1 in a reminder call
+
+Each reminder call of a check-in can ask for the key 1 (AL-273). The Function of the press writes each press to Twilio Sync. The copy reads it (AL-278).
+
+- A reminder gets the field `press` of `Message`: the text `Press 1 to check in.` and the check-in that it is about.
+- A check-in with a code or a duress code gets no press. The person checks in with the link. AL-276 adds codes by the keypad.
+- The Twilio call channel asks for one key only when its option `press` gives an address. Without it, the call has no `<Gather>`.
+- The address is the protected Function `/checkin` of the service of the outage call. Twilio signs each request to it.
+- The address holds only the id of the check-in and the id of the copy. It holds no token.
+
+The Function writes the press:
+
+- Only the key 1 counts. The Function writes one item to the map `presses` of the Sync service `alerts-checkin`, in 8 seconds or less.
+- The key of the item is `<copy>.<check-in>.<call SID>`. Its data is `{checkIn, copy, at}`. The item expires after 1 hour.
+- A second press in the same call has the same key. Twilio refuses the second item, and the Function takes this refusal as a success.
+- The call says that the check-in is recorded. When the write fails, the call tells the person to open the link.
+- No reply and no log line of the Function holds a SID of the account or a message of Twilio.
+
+The deploy makes the map:
+
+- Each deploy of the outage call finds or makes the Sync service and its map. The REST API of Sync does not set a unique name of a service, thus the deploy finds it by its friendly name.
+- The deploy gives the SID of the service to the Function in the variable `CHECKIN_SYNC_SERVICE`.
+- A failure of this step does not stop the deploy. The log tells it, and the press stays off until a deploy that passes.
+- The runtime gives the press address only after a good deploy with a Sync service in the same process.
+
+The copy reads the map:
+
+- The copy reads the map only while a reminder call is open. A window opens when the call channel builds a call that asks for the key 1.
+- The window ends 10 minutes after the call, or at the end of the cancel window when that is later.
+- In a window, the copy reads the map each 20 seconds. Outside a window, the copy does not read.
+- The copy takes each press of its own id as a tap with no duress. A press counts one time, and it closes its window.
+- A press from more than 1 minute before its window does not count.
+- After a restart the copy has no window. The press of an earlier call does not count, but the link of the push message still works.
+- The heartbeat tells a failed read. No log line, health field or note holds a key, a SID or a message of Twilio.
+
+The cost: a window of 10 minutes gives about 30 reads. A missed check-in with a cancel window of 45 minutes gives about 135 reads. Each page of 100 items is one read. A press is one write. A deploy makes 2 to 4 requests.
+
+The security gain:
+
+- The bearer token of `checkin.token` stays on the copy. No variable of Twilio holds it, and no request of Twilio carries it.
+- Thus a leak of the variables of the Twilio service gives no token of a copy. Before AL-278, each copy deployed its token to Twilio.
+- The servers of Twilio do not need a route to the copy. A copy behind a proxy of only the private network gets each press.
+- The old variables `CHECKIN_URL_<COPY>` and `CHECKIN_TOKEN_<COPY>` stay on Twilio, because a deploy removes no variable. Remove them by hand.
 
 #### The fault cases
 

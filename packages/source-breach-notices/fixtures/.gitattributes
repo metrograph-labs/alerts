@@ -1,0 +1,2 @@
+# The CSV fixture keeps the CRLF line ends of the real answer.
+*.csv -text

@@ -212,7 +212,7 @@
     "references": [
       "No hazard list names this class. Found by the search for missing classes."
     ],
-    "gap": "One source: democracy-club-elections, for the United Kingdom. Round 37: the feed path of ElectionGuide gave 404.",
+    "gap": null,
     "round": 1
   },
   {
@@ -273,7 +273,7 @@
       "MAX Security: Industrial action",
       "Riskline: strikes"
     ],
-    "gap": "No live source. Round 56: the MIT and CGSSE strike lists of Italy gave no connection. Cornell data is only by email. BLS is one month late.",
+    "gap": "Round 78: boe-sumario-huelgas is the only plan with no risk, for Spain. The plan gdelt-events-strike covers the world, but it has a risk, because its strike code is noisy. The MIT and CGSSE strike lists of Italy gave no connection again, as in round 56. Cornell data is only by email. BLS is one month late.",
     "round": 1
   },
   {
@@ -363,7 +363,7 @@
     "references": [
       "No hazard list names this class. Found by the search for missing classes."
     ],
-    "gap": "One source, a page with no feed.",
+    "gap": "The IRS list is a page with no feed. Round 76: ird-adverse-events is the only plan with no risk, for New Zealand. The plans ato-new-information-rss and govuk-hmrc-atom have a risk, because few of their items tell of relief. The CRA terms limit commercial use.",
     "round": 1
   },
   {
@@ -1112,7 +1112,7 @@
     "references": [
       "UNDRR-ISC HIPs 2025: CH0604 Opioids & Other Addictive Substances, CH0603 Methanol"
     ],
-    "gap": "Round 1 found 1 adopted or planned source with no risk: cdc-han. cfsre-nps-discovery is later: see the reason of each. Round 34: nsw-health-drug-warnings is later, because its warnings come only on a page.",
+    "gap": null,
     "round": 1
   },
   {
@@ -1419,7 +1419,7 @@
     "references": [
       "CISA sectors: Transportation Systems > Postal and Shipping"
     ],
-    "gap": "One source, a web page with no feed. Other postal operators are for round 2. Round 44: the Canada Post service alerts are a page with no feed, and its terms say nothing about automated reading. No postal operator with a feed was found.",
+    "gap": "The USPS and Canada Post alerts are pages with no feed. Round 77: hk-gia-press-releases-rss is the only plan, and it has a risk, because the feed mixes all press releases of Hong Kong. The feeds of Japan Post and Chunghwa Post permit non-commercial use only. Royal Mail, NZ Post and Australia Post give pages with no open terms. The UPU EmIS is for postal operators only.",
     "round": 1
   },
   {
@@ -1484,7 +1484,7 @@
       "FEMA Lifelines: Energy > Power Grid",
       "EM-DAT: Technological > Miscellaneous"
     ],
-    "gap": null,
+    "gap": "Round 74: the robots.txt of ukpowernetworks.opendatasoft.com disallows /api/ for each agent. Thus the UK Power Networks source is later. ODIN of ORNL is the only plan, and it covers only the 159 US utilities that report to it.",
     "round": 1
   },
   {
@@ -1500,7 +1500,7 @@
       "CISA sectors: Energy",
       "DOE OE-417: Electric Emergency Incident and Disturbance Report"
     ],
-    "gap": "No live source. The OE-417 reports of the DOE list the physical attacks with a delay. A power outage adapter gives the cut, not its cause.",
+    "gap": "No live source. The OE-417 reports of the DOE list the physical attacks with a delay. A power outage adapter gives the cut, not its cause. Round 74: the host of the OE-417 summaries did not answer, and EIA suspended its table of these reports after 2023. The cause fields of ODIN, Hydro-Québec, NGED and the Pepco layer named no attack.",
     "round": 23
   },
   {
@@ -2746,7 +2746,7 @@
       "WARN Act: the notice of a plant closing or a mass layoff",
       "CAP 1.2: Other"
     ],
-    "gap": "The loss of income of one person has no public feed. Each US state publishes the WARN notices of mass layoffs, with the employer, about 60 days before. A user who names an employer can match its notices. No source is adopted.",
+    "gap": null,
     "round": 17
   },
   {

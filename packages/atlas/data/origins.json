@@ -861,7 +861,7 @@
     "id": "google",
     "name": "Google",
     "issues": null,
-    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
+    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-civic-elections, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
   },
   {
     "id": "greynoise",
@@ -1035,7 +1035,7 @@
     "id": "irs",
     "name": "US Internal Revenue Service",
     "issues": null,
-    "note": "The records of irs-disaster-relief name this issuer."
+    "note": "The records of irs-disaster-relief and irs-enews-govdelivery name this issuer."
   },
   {
     "id": "isc",
@@ -2831,7 +2831,7 @@
     "id": "democracy-club",
     "name": "Democracy Club",
     "issues": null,
-    "note": "Democracy Club collects the elections of the United Kingdom. The record of democracy-club-elections names this issuer."
+    "note": "Democracy Club collects the elections of the United Kingdom. The records of democracy-club-elections and democracy-club-developers-api name this issuer."
   },
   {
     "id": "uk-aaib",
@@ -3150,5 +3150,329 @@
     "name": "Traficom, the Finnish Transport and Communications Agency",
     "issues": null,
     "note": "The record of traficom-gnss-statistics names this issuer. Traficom monitors the GNSS frequencies in Finland."
+  },
+  {
+    "id": "twc",
+    "name": "The Texas Workforce Commission (TWC)",
+    "issues": null,
+    "note": "The records of twc-warn-listings and texas-open-data-warn name this issuer. Employers in Texas send their WARN notices to TWC."
+  },
+  {
+    "id": "ca-edd",
+    "name": "The California Employment Development Department (EDD)",
+    "issues": null,
+    "note": "The record of edd-warn-report names this issuer. Employers in California send their WARN notices to the EDD."
+  },
+  {
+    "id": "wa-esd",
+    "name": "The Washington Employment Security Department (ESD)",
+    "issues": null,
+    "note": "The record of wa-esd-warn-database names this issuer."
+  },
+  {
+    "id": "dila",
+    "name": "DILA, the directorate of legal and administrative information of France",
+    "issues": null,
+    "note": "The records of dila-bodacc-pcl and bodacc-ods-api name this issuer. The DILA publishes the BODACC, the official bulletin of civil and commercial notices."
+  },
+  {
+    "id": "eurofound",
+    "name": "Eurofound, the European Foundation for the Improvement of Living and Working Conditions",
+    "issues": null,
+    "note": "The record of eurofound-erm-events names this body. Its monitor records large restructuring events from media reports."
+  },
+  {
+    "id": "uk-gazette",
+    "name": "The Gazette, the official public record of the United Kingdom",
+    "issues": null,
+    "note": "The record of uk-gazette-insolvency names this issuer."
+  },
+  {
+    "id": "quebec-mtess",
+    "name": "The ministry of labour, employment and social solidarity of Quebec (MTESS)",
+    "issues": null,
+    "note": "The record of quebec-collective-layoff-lists names this issuer. Employers in Quebec send their notices of collective layoff to it."
+  },
+  {
+    "id": "doe-ceser",
+    "name": "The US Department of Energy, Office of Cybersecurity, Energy Security, and Emergency Response (CESER)",
+    "issues": null,
+    "note": "The record of doe-oe417-summaries names this issuer. Utilities and balancing authorities send their reports on form OE-417 to the DOE."
+  },
+  {
+    "id": "hydro-quebec",
+    "name": "Hydro-Québec, the public electric utility of Quebec",
+    "issues": null,
+    "note": "The record of hydro-quebec-bis-outages names this issuer."
+  },
+  {
+    "id": "pepco",
+    "name": "Pepco (the Potomac Electric Power Company)",
+    "issues": null,
+    "note": "The record of dc-pepco-outage-layer names this issuer. The layer copies the outage map of Pepco for the District of Columbia."
+  },
+  {
+    "id": "pnnl",
+    "name": "PNNL, the Pacific Northwest National Laboratory",
+    "issues": null,
+    "note": "The record of pnnl-event-correlated-outages names this publisher."
+  },
+  {
+    "id": "ladwp",
+    "name": "LADWP (the Los Angeles Department of Water and Power)",
+    "issues": null,
+    "note": "The record of ladwp-power-outages names this issuer."
+  },
+  {
+    "id": "nged",
+    "name": "National Grid Electricity Distribution (NGED)",
+    "issues": null,
+    "note": "The record of nged-live-power-cuts names this issuer. NGED is the distribution operator of the Midlands, the South West and South Wales."
+  },
+  {
+    "id": "ssen",
+    "name": "SSEN (Scottish and Southern Electricity Networks)",
+    "issues": null,
+    "note": "The record of ssen-power-track names this issuer."
+  },
+  {
+    "id": "vic-doh",
+    "name": "The Department of Health of Victoria, Australia",
+    "issues": null,
+    "note": "The records of vic-health-drug-alerts and theknow-drug-warnings name this issuer. It issues the public drug alerts of Victoria."
+  },
+  {
+    "id": "hse-ireland",
+    "name": "The Health Service Executive of Ireland (HSE)",
+    "issues": null,
+    "note": "The record of hse-drug-alerts names this issuer."
+  },
+  {
+    "id": "phs",
+    "name": "Public Health Scotland (PHS)",
+    "issues": null,
+    "note": "The record of phs-radar-alerts names this issuer. Its RADAR program issues the drug alerts of Scotland."
+  },
+  {
+    "id": "dianz",
+    "name": "Drug Information and Alerts Aotearoa New Zealand (DIANZ)",
+    "issues": null,
+    "note": "The record of highalert-nz names this issuer. It runs High Alert, the drug early warning system of New Zealand."
+  },
+  {
+    "id": "bccdc",
+    "name": "The BC Centre for Disease Control (BCCDC), with the regional health authorities of British Columbia",
+    "issues": null,
+    "note": "The record of towardtheheart-alerts names this issuer. Toward the Heart is a project of the BCCDC."
+  },
+  {
+    "id": "suchthilfe-wien",
+    "name": "Suchthilfe Wien, the addiction service of Vienna, with its checkit! program",
+    "issues": null,
+    "note": "The record of checkit-wien-warnings names this issuer."
+  },
+  {
+    "id": "diz-zurich",
+    "name": "The drug information centre (DIZ) of saferparty.ch in Zurich",
+    "issues": null,
+    "note": "The record of saferparty-warnings names this issuer. It publishes the warnings of the Swiss drug checking services."
+  },
+  {
+    "id": "ccsa",
+    "name": "The Canadian Centre on Substance Use and Addiction (CCSA)",
+    "issues": null,
+    "note": "The record of ccsa-ccendu-alerts names this issuer. Its CCENDU network issues national drug alerts."
+  },
+  {
+    "id": "qld-health",
+    "name": "Queensland Health, the health department of Queensland, Australia",
+    "issues": null,
+    "note": "The records of qld-drug-warnings and theknow-drug-warnings name this issuer."
+  },
+  {
+    "id": "ato",
+    "name": "The Australian Taxation Office (ATO)",
+    "issues": null,
+    "note": "The record of ato-new-information-rss names this issuer."
+  },
+  {
+    "id": "ird-nz",
+    "name": "Inland Revenue (Te Tari Taake), the tax department of New Zealand",
+    "issues": null,
+    "note": "The record of ird-adverse-events names this issuer."
+  },
+  {
+    "id": "hmrc",
+    "name": "HM Revenue and Customs (HMRC), the tax department of the United Kingdom",
+    "issues": null,
+    "note": "The record of govuk-hmrc-atom names this issuer."
+  },
+  {
+    "id": "cra",
+    "name": "The Canada Revenue Agency (CRA)",
+    "issues": null,
+    "note": "The record of cra-newsroom-atom names this issuer."
+  },
+  {
+    "id": "nta-japan",
+    "name": "The National Tax Agency of Japan (NTA)",
+    "issues": null,
+    "note": "The record of nta-disaster-pages names this issuer."
+  },
+  {
+    "id": "royal-mail",
+    "name": "Royal Mail, the postal operator of the United Kingdom",
+    "issues": null,
+    "note": "The record of royalmail-service-update names this issuer."
+  },
+  {
+    "id": "japan-post",
+    "name": "Japan Post, the postal operator of Japan",
+    "issues": null,
+    "note": "The record of japanpost-notice-rss names this issuer."
+  },
+  {
+    "id": "nz-post",
+    "name": "NZ Post, the postal operator of New Zealand",
+    "issues": null,
+    "note": "The record of nzpost-delivery-updates names this issuer."
+  },
+  {
+    "id": "an-post",
+    "name": "An Post, the postal operator of Ireland",
+    "issues": null,
+    "note": "The record of anpost-news names this issuer."
+  },
+  {
+    "id": "australia-post",
+    "name": "Australia Post, the postal operator of Australia",
+    "issues": null,
+    "note": "The record of auspost-disruptions names this issuer."
+  },
+  {
+    "id": "asendia",
+    "name": "Asendia, a company for international parcels",
+    "issues": null,
+    "note": "The record of asendia-service-updates names this issuer."
+  },
+  {
+    "id": "ukp-worldwide",
+    "name": "UKP Worldwide, a company for international parcels",
+    "issues": null,
+    "note": "The record of ukp-service-alerts-feed names this issuer."
+  },
+  {
+    "id": "upu",
+    "name": "The Universal Postal Union (UPU)",
+    "issues": null,
+    "note": "The record of upu-emis names this issuer."
+  },
+  {
+    "id": "hongkong-post",
+    "name": "Hongkong Post, the postal operator of Hong Kong",
+    "issues": null,
+    "note": "The record of hongkongpost-notices-rss names this issuer."
+  },
+  {
+    "id": "hk-isd",
+    "name": "The Information Services Department of the Government of Hong Kong",
+    "issues": null,
+    "note": "The record of hk-gia-press-releases-rss names this issuer."
+  },
+  {
+    "id": "chunghwa-post",
+    "name": "Chunghwa Post, the postal operator of Taiwan",
+    "issues": null,
+    "note": "The record of chunghwa-post-rss names this issuer."
+  },
+  {
+    "id": "aeboe",
+    "name": "The Agencia Estatal Boletín Oficial del Estado, the publisher of the official journal of Spain",
+    "issues": null,
+    "note": "The record of boe-sumario-huelgas names this issuer."
+  },
+  {
+    "id": "mit-italy",
+    "name": "The Ministero delle Infrastrutture e dei Trasporti of Italy",
+    "issues": null,
+    "note": "The record of mit-scioperi-rss names this issuer."
+  },
+  {
+    "id": "cgsse",
+    "name": "The Commissione di Garanzia Sciopero of Italy, the commission for strikes in essential public services",
+    "issues": null,
+    "note": "The records of cgsse-calendario and infotreno-scioperi-copy name this issuer."
+  },
+  {
+    "id": "funzione-pubblica",
+    "name": "The Dipartimento della Funzione Pubblica of the Government of Italy",
+    "issues": null,
+    "note": "The record of funzione-pubblica-cruscotto-scioperi names this issuer."
+  },
+  {
+    "id": "dgert",
+    "name": "The Direção-Geral do Emprego e das Relações de Trabalho of Portugal",
+    "issues": null,
+    "note": "The record of dgert-avisos-previos-greve names this issuer."
+  },
+  {
+    "id": "fmcs",
+    "name": "The Federal Mediation and Conciliation Service of the United States",
+    "issues": null,
+    "note": "The record of fmcs-f7-notices names this issuer."
+  },
+  {
+    "id": "esdc-labour-program",
+    "name": "The Labour Program of Employment and Social Development Canada",
+    "issues": null,
+    "note": "The record of esdc-work-stoppages names this issuer."
+  },
+  {
+    "id": "sncb",
+    "name": "SNCB, the national rail operator of Belgium",
+    "issues": null,
+    "note": "The record of irail-disturbances names this issuer."
+  },
+  {
+    "id": "tse-brazil",
+    "name": "The Tribunal Superior Eleitoral of Brazil, the superior electoral court",
+    "issues": null,
+    "note": "The record of tse-eleitorado-local-votacao names this issuer."
+  },
+  {
+    "id": "ifes",
+    "name": "IFES, the International Foundation for Electoral Systems, the publisher of ElectionGuide",
+    "issues": null,
+    "note": "The record of electionguide-upcoming names this issuer."
+  },
+  {
+    "id": "wikidata-contributors",
+    "name": "The contributors of Wikidata",
+    "issues": null,
+    "note": "The contributors add the items of Wikidata. The record of wikidata-sparql-elections names this origin."
+  },
+  {
+    "id": "fec",
+    "name": "The Federal Election Commission of the United States",
+    "issues": null,
+    "note": "The record of fec-api-election-dates names this issuer."
+  },
+  {
+    "id": "bfs-switzerland",
+    "name": "The Federal Statistical Office of Switzerland (BFS)",
+    "issues": null,
+    "note": "The record of voteinfo-ogd-abstimmungen names this issuer."
+  },
+  {
+    "id": "insee",
+    "name": "Insee, the national institute of statistics and economic studies of France",
+    "issues": null,
+    "note": "The record of insee-reu-bureaux-de-vote names this issuer."
+  },
+  {
+    "id": "aec",
+    "name": "The Australian Electoral Commission (AEC)",
+    "issues": null,
+    "note": "The record of aec-polling-places names this issuer."
   }
 ]

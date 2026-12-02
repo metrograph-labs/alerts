@@ -38,6 +38,22 @@ export {
 export { createAzureFetch, FEED_TIMEOUT_MS, INCIDENT_CONTENT_TYPE, incidentBodies } from "./fetch.ts";
 export type { AzureFetchInput, AzureFetchOptions, Incidents } from "./fetch.ts";
 export { AZURE_SEVERITY, mapObservation, plainText } from "./map.ts";
+export {
+  HISTORY_API_PATH,
+  HISTORY_END_TEXT,
+  HISTORY_HOST,
+  historyPagePath,
+  HOST_WORDS,
+  MANAGEMENT_WORDS,
+  readReviewPage,
+  regionSlug,
+  regionsIn,
+  REVIEW_ZONES,
+  SEPARATE_CLOUD_WORDS,
+  spanOfReview,
+  stopsHost,
+} from "./history.ts";
+export type { ReviewIncident, ReviewPage } from "./history.ts";
 
 /**
  * This function makes the procedures of the source: `describe`, `fetch` and `map`. The source has no `check`, because

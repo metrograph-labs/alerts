@@ -2,6 +2,7 @@ import { hasKind, type SourceDescriptor } from "@mark1russell7/alerts";
 import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
 import { BOM_SWS_DESCRIPTOR } from "@mark1russell7/alerts-source-bom-sws";
+import { NOTICE_PROVIDERS, noticeDescriptor } from "@mark1russell7/alerts-source-breach-notices";
 import { ANOMALIES_DESCRIPTOR, OUTAGES_DESCRIPTOR } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { KEV_DESCRIPTOR } from "@mark1russell7/alerts-source-cisa-kev";
 import { CERT_PROVIDERS, certDescriptor } from "@mark1russell7/alerts-source-cert-feeds";
@@ -22,6 +23,7 @@ import { NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { NWWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nwws";
 import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { OSV_PROVIDERS, osvDescriptor } from "@mark1russell7/alerts-source-osv";
+import { RANSOM_PROVIDERS, ransomDescriptor } from "@mark1russell7/alerts-source-ransomware";
 import { SWPC_DESCRIPTOR } from "@mark1russell7/alerts-source-swpc";
 import { descriptorOf, TSUNAMI_CENTERS } from "@mark1russell7/alerts-source-tsunami";
 import { USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
@@ -33,6 +35,7 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-aws": [AWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-azure": [AZURE_DESCRIPTOR],
   "@mark1russell7/alerts-source-bom-sws": [BOM_SWS_DESCRIPTOR],
+  "@mark1russell7/alerts-source-breach-notices": NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
   "@mark1russell7/alerts-source-cloudflare-radar": [OUTAGES_DESCRIPTOR, ANOMALIES_DESCRIPTOR],
   "@mark1russell7/alerts-source-cisa-kev": [KEV_DESCRIPTOR],
   "@mark1russell7/alerts-source-eia-930": [EIA_930_DESCRIPTOR],
@@ -53,6 +56,7 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-nwws": [NWWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-nasdaq-halts": [HALTS_DESCRIPTOR],
   "@mark1russell7/alerts-source-osv": OSV_PROVIDERS.map((provider) => osvDescriptor(provider)),
+  "@mark1russell7/alerts-source-ransomware": RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),
   "@mark1russell7/alerts-source-swpc": [SWPC_DESCRIPTOR],
   "@mark1russell7/alerts-source-tsunami": [descriptorOf(TSUNAMI_CENTERS.ntwc), descriptorOf(TSUNAMI_CENTERS.ptwc)],
   "@mark1russell7/alerts-source-usgs": [USGS_DESCRIPTOR],

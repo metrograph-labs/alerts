@@ -137,6 +137,7 @@ export {
   underSection,
   zoneHours,
   type ActiveRow,
+  type AreaPeopleRate,
   type HarmCount,
   type HarmEvent,
   type JoinMatch,
@@ -160,6 +161,7 @@ export {
   NUMBERING_MIN_SHARED,
   NUMBERING_TOGETHER_SHARE,
   numberingDoubts,
+  peopleMap,
   readWatchwarn,
   TOGETHER_MS,
   WATCHWARN_COLUMNS,
@@ -170,8 +172,13 @@ export {
   type AlertCounts,
   type AlertRow,
   type AlertSignificance,
+  type AreaPeople,
   type CodeCounts,
   type NumberingCheck,
+  type PeopleCounts,
+  type PeopleLookup,
+  type PeopleSource,
   type WatchwarnRead,
 } from "./watchwarn.ts";
+export { peopleLookupOf, type PeopleLookupResult, type UgcPeopleRow } from "./people.ts";
 export { ALERT_YEARS, COW_YEARS, eachYear, lastFullYear, measureYears, NCEI_YEARS, parseYears, type Years } from "./years.ts";

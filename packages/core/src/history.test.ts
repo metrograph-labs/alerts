@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { assess, EARTHQUAKE_PAST_WITHIN, reachedAssessment } from "./assess.ts";
 import type { InterestGraph, MergeState, ObservationId, PersonId, PersonWatch, PlaceId, RegionCode, Report, ReportId, SourceId } from "./contracts.ts";
-import { HISTORY_FORMAT, historyPayload, OWN_ENTRY_TIMES, type EntryTimes, type HistoryInput } from "./history.ts";
+import { HISTORY_FORMAT, HISTORY_STEP_ITEMS, historyPayload, historySteps, OWN_ENTRY_TIMES, type EntryTimes, type HistoryInput } from "./history.ts";
 import { reportId } from "./ids.ts";
 import type { MapPlaceInput, MapShape, ShapeLookup } from "./map.ts";
-import { EMPTY_STATE, incidents } from "./merge.ts";
+import { EMPTY_STATE, incidents, normalize, type LinkRule } from "./merge.ts";
 import { historyPayloadSchema } from "./schemas.ts";
 import { placeNode } from "./why.ts";
 
@@ -161,6 +161,63 @@ describe("historyPayload", () => {
     // A since at the newest change gives that incident again.
     expect(historyPayload(input(state, { since: T0 + 40 * MINUTE })).incidents).toHaveLength(1);
     expect(historyPayload(input(state, { since: T0 + 40 * MINUTE + 1 })).incidents).toEqual([]);
+  });
+
+  it("gives the same payload as short steps, with one step after the groups, each change and each incident (AL-266)", () => {
+    const other = report({ key: "o1", sent: T0 + 40 * MINUTE, kind: { code: "hydro.flood", significance: "warning", label: "Flood Warning" }, areas: [{ type: "code", ...county }] });
+    const state = merge([first, update, other]);
+    for (const since of [null, T0 + 30 * MINUTE]) {
+      const steps = historySteps(input(state, { since }));
+      let count = 0;
+      let step = steps.next();
+      for (; step.done !== true; step = steps.next()) count += 1;
+      const payload = historyPayload(input(state, { since }));
+      expect(step.value).toEqual(payload);
+      const changes = payload.incidents.reduce((sum, incident) => sum + incident.changes.length, 0);
+      expect(count).toBe(1 + changes + payload.incidents.length);
+    }
+  });
+
+  it("ends a step of the loops over the reports and the end marks after each HISTORY_STEP_ITEMS items, at each size of the state (AL-266)", () => {
+    // Each report is its own incident, and each has an end mark. The probe counts the reads of the times of entry in each step.
+    const size = 2 * HISTORY_STEP_ITEMS + 5;
+    const many = Array.from({ length: size }, (_, index) => report({ key: `n${String(index)}`, sent: T0 + index }));
+    const state = merge(many, { ends: many.map((one) => ({ report: one.id, at: one.sent + MINUTE, ended: true })) });
+    let reads = 0;
+    const entered: EntryTimes = {
+      report: (one) => ((reads += 1), one.received),
+      mark: (mark) => ((reads += 1), mark.at),
+    };
+    // A since after each change keeps the incident loop short. The probe reads the loops before it.
+    const steps = historySteps(input(state, { entered, since: T0 + 1000 * MINUTE }));
+    let most = 0;
+    let step = steps.next();
+    for (; step.done !== true; step = steps.next()) {
+      most = Math.max(most, reads);
+      reads = 0;
+    }
+    most = Math.max(most, reads);
+    expect(most).toBeLessThanOrEqual(HISTORY_STEP_ITEMS);
+    expect(step.value.incidents).toEqual([]);
+  });
+
+  it("reads the groups of a state in the one form from the pass of that state, thus a second read makes no group again (AL-266)", () => {
+    // One block for each report: a new build of the groups of the state tests each pair of reports. The probe counts the
+    // pairs of two kinds. Such a pair is in no incident, thus only a build of the groups of the state tests it.
+    let tests = 0;
+    const link: LinkRule = { blocks: () => ["one block"], matches: (a, b) => ((tests += a.kind.code === b.kind.code ? 0 : 1), false) };
+    const secret = report({ key: "p1", sent: T0 + 30 * MINUTE, addresses: [person.person], areas: [] });
+    const other = report({ key: "o1", sent: T0 + 40 * MINUTE, kind: { code: "hydro.flood", significance: "warning", label: "Flood Warning" } });
+    const state = normalize({ reports: [first, update, secret, other], ends: [{ report: secret.id, at: T0 + 50 * MINUTE, ended: true }] });
+    // The pass of the state makes the groups.
+    incidents(state, T0 + 120 * MINUTE, { link });
+    tests = 0;
+    const payload = historyPayload(input(state, { link }));
+    expect(tests).toBe(0);
+    // A state that is not in the one form gets a full build, and the same payload.
+    expect(historyPayload(input(merge(state.reports, { ends: state.ends }), { link }))).toEqual(payload);
+    expect(payload.incidents.flatMap((history) => history.reports)).not.toContain(secret.id);
+    expect(payload.incidents).toHaveLength(2);
   });
 
   it("uses the time of entry on this copy, thus a late import comes after the since of a reader", () => {

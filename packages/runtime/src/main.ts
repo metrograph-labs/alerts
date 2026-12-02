@@ -70,7 +70,7 @@ import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
 import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } from "./report-intake.ts";
-import { createCheckInIntake } from "./checkin-intake.ts";
+import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { heartbeat, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
@@ -78,6 +78,7 @@ import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
 import { LAG_FILE, lagFile } from "./lag-file.ts";
 import { holdHome } from "./home-lock.ts";
 import { quotaNote } from "./quota.ts";
+import { pressNotes } from "./presses.ts";
 import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
@@ -89,6 +90,7 @@ import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
 import { memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
+import { GC_SETTLE, gcTally, watchGc } from "./gc-tally.ts";
 import { checkpointNoteLine, startCheckpointWorker, WAL_AUTO_CHECKPOINT, type CheckpointWorker } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
@@ -278,7 +280,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       userAgent: agent,
       held: (at) => heldOf(instance.runtime.state(), at),
       // The body of each ping tells the state of each quota, and each failed read of the replies or of the spend. Thus the check shows the reserve.
-      notes: () => [...instance.quotas().map(quotaNote), ...replyNotes(instance.replies), ...spendNotes(instance.spend)],
+      notes: () => [...instance.quotas().map(quotaNote), ...replyNotes(instance.replies), ...pressNotes(instance.presses), ...spendNotes(instance.spend)],
       // The shared loud check gets only the success pings, after a steady run (AL-100). Thus it calls only when no copy can
       // tell the person, and one time for each outage.
       successOnly: target.successOnly,
@@ -348,6 +350,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The time of the good start and the tally of the blocks, for the memory status file (AL-256).
   let readyAt: number | undefined;
   const blocks = blockTally();
+  // The tally of the garbage collection (AL-274). Only the profile daemon has the memory status file, thus only it observes.
+  const gc = gcTally();
+  const stopGc = !fold && name === "daemon" ? watchGc({ tally: gc, wall: () => wall.now() }) : undefined;
   // The watch of the event loop starts at the good start (AL-88). A start folds the log in one block, and the ready window of the supervisor measures it.
   let loopWatch: LoopWatch | undefined;
   // The worker of checkpoints (AL-222). It starts at the good start, thus the start has no more threads.
@@ -400,8 +405,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
           const from = monoNow() - (wall.now() - block.at);
           const phases = blockWatch?.phasesOf(from, from + block.size);
-          // The tally of the memory status file gets the longest phase of each block (AL-256).
-          blocks.add({ phase: phases?.[0]?.phase ?? "none", ms: block.size, at: block.at });
+          // The tally of the memory status file gets the longest phase of each block (AL-256), and the time of the garbage
+          // collection inside the block (AL-274). The observer gives the pauses after the block, thus the entry waits for them.
+          const phase = phases?.[0]?.phase ?? "none";
+          setTimeout(() => blocks.add({ phase, ms: block.size, at: block.at, gcMs: gc.within(block.at, block.at + block.size) }), GC_SETTLE).unref();
           out.error(blockLine(block, phases, blockWatch?.workerOf(from, from + block.size)));
           instance.loop.wake();
         }),
@@ -520,6 +527,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       ? undefined
       : createPositionIntake({ config: config.config, fixes: stored.fixes, write: (fixes) => writeFixes(home, fixes), onFault: (error) => out.error(`The runtime did not write the file ${FIXES_FILE}: ${errorMessage(error)}`) });
   if (moving && tellIntake === undefined) out.error("The configuration has a moving place, but no entry tell. This copy takes no fix, and it does not watch the moving places.");
+  // The token of the check-in links (AL-273). It gets only the procedure alerts.checkin, thus a link in a push holds no token of the operator.
+  const checkInToken = tellIntake === undefined || (config.config.checkIns ?? []).length === 0 ? undefined : await tokenFile(home, CHECK_IN_TOKEN_FILE);
+  if (checkInToken !== undefined && copy.phoneIntake === undefined) out.log("The reminders of the check-ins have no check-in link: copy.json has no phoneIntake.");
   const instance = openInstance({
     config,
     secret,
@@ -542,6 +552,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     run: randomUUID(),
     copy,
     ...(tellIntake === undefined ? {} : { tell: tellIntake }),
+    ...(checkInToken === undefined ? {} : { checkInToken }),
     ...(reportIntake === undefined ? {} : { report: reportIntake }),
     ...(positionIntake === undefined ? {} : { position: positionIntake }),
     ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(smallText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }) }, onExchange }),
@@ -640,6 +651,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           port: tellConfig.port,
           ...(positionIntake === undefined ? {} : { position: positionIntake }),
           ...(checkInIntake === undefined ? {} : { checkIn: checkInIntake }),
+          ...(checkInIntake === undefined || checkInToken === undefined ? {} : { checkInToken }),
+          ...(checkInIntake === undefined || copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
   // The service gives these parts and the API to the one host (AL-212). The host checks the length of each token.
@@ -668,6 +681,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
             startedAt: Math.round(performance.timeOrigin),
             readyAt: () => readyAt,
             blocks,
+            gc,
             within,
           }),
           write: async (text) => {
@@ -685,11 +699,12 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     profile,
     loop: instance.loop,
     log,
-    // The stop ends the worker of checkpoints and does not wait for it (AL-222).
+    // The stop ends the worker of checkpoints and does not wait for it (AL-222). It also ends the observer of the garbage collection (AL-274).
     logCheck: {
       close: () => {
         logStop.abort(new Error("The runtime stops."));
         void checkpoints?.stop();
+        stopGc?.();
       },
     },
     shapes: instance.shapes,

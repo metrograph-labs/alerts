@@ -22,7 +22,7 @@ import { discoveryOf, type GroupSupervisor, nodeHostPorts, removeDiscovery, supe
 import { parseSecrets, readText, SECRETS_FILE } from "./config.ts";
 import { readCopySettings } from "./copy.ts";
 import { holdWatch } from "./hold.ts";
-import { declareSupervisor, hostFolder, hostGroup, supervisorDiscovery, supervisorHome, watchesConsole } from "./host.ts";
+import { declareSupervisor, hostFolder, hostGroup, RUNTIME_HEAP_VARIABLE, runtimeHeap, supervisorDiscovery, supervisorHome, watchesConsole } from "./host.ts";
 import { WEBHOOK_USER_AGENT } from "./instance.ts";
 import { loopNotifier, loopReceiver, type LoopNotifier } from "./loop-notice.ts";
 import { outputOf, timedLogger, type Output } from "./output.ts";
@@ -80,13 +80,16 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
     },
   };
   const ports = nodeHostPorts({ logger: hooked });
+  // The heap limit of the runtime comes from the environment of the supervisor (AL-274). A bad value gives a warning and no
+  // limit, because a supervisor that does not start sends no alert.
+  const heap = runtimeHeap(process.env[RUNTIME_HEAP_VARIABLE], (text) => out.warn(text));
   // The ready window of each start comes from the measured starts of this host, in the file `host/runtime.ready.json` (AL-84).
   // The supervisor reads it at each start of the runtime, and it writes the time of each start that ends.
   // The supervisor also writes its lines about the runtime into the log of the runtime. Thus the next start names the stop (AL-222).
   // A release of a hold makes a new group, because a stopped group does not start again (AL-259).
   // Each start waits for the swap back after the stops so far. Thus a start after the last stop runs the good code (AL-252).
   const newGroup = (): GroupSupervisor =>
-    superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath }), ports, {
+    superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath, heap }), ports, {
       notesInLog: true,
       beforeStart: startAfterSwapBack(() => swapBack),
       beforeStartLimit: SWAP_BACK_START_LIMIT,

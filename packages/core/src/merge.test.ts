@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Acknowledgment, ChannelId, Delivery, EndMark, Incident, MergeState, ObservationId, PersonId, Report, Severity, SourceId, Status } from "./contracts.ts";
 import { reportId } from "./ids.ts";
 import { areasWithoutBlocks } from "./shapes.ts";
-import { EMPTY_STATE, acknowledgedLevel, add, endedReports, incidents, join, knowsReport, normalize, sentLevel, type IncidentOptions, type LinkRule, type MergeParts } from "./merge.ts";
+import { EMPTY_STATE, acknowledgedLevel, add, endedReports, incidents, join, knowsReport, normalize, reportLookup, sentLevel, type IncidentOptions, type LinkRule, type MergeParts } from "./merge.ts";
 
 // The count of canonical JSON texts. The mock gives the real text, thus each test reads the same values.
 const texts = vi.hoisted(() => ({ count: 0 }));
@@ -283,6 +283,18 @@ describe("the cache of the incidents", () => {
     expect(incidents(state, T0)[0]!.live).toBe(true);
     expect(incidents(state, T0 + 2 * HOUR)[0]!.live).toBe(false);
     expect(incidents(state, T0)[0]!.live).toBe(true);
+  });
+});
+
+describe("the lookup of the reports of a state (AL-266)", () => {
+  it("gives the report of each id, and undefined for an id with no report, for a state in the one form and for another state", () => {
+    const reports = [report({ key: "a" }), report({ key: "b" }), report({ key: "c" })];
+    const missing = report({ key: "d" }).id;
+    for (const state of [normalize({ reports }), { ...EMPTY_STATE, reports: [...reports].reverse() }]) {
+      const lookup = reportLookup(state);
+      for (const one of reports) expect(lookup(one.id)).toBe(one);
+      expect(lookup(missing)).toBeUndefined();
+    }
   });
 });
 

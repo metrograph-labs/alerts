@@ -7,6 +7,7 @@ import { committedPriors, PRIORS_URL } from "./committed.ts";
 import { areaTypeOf, priorsOf } from "./priors.ts";
 import { LEVEL, type RatesFile } from "./rates.ts";
 import type { UnderKind, UnderRate } from "./under.ts";
+import { eachYear } from "./years.ts";
 
 const RATES_TEXT = readFileSync(new URL("../data/rates.json", import.meta.url), "utf8");
 const PRIORS_TEXT = readFileSync(PRIORS_URL, "utf8");
@@ -208,6 +209,64 @@ describe("the harm under an alert", () => {
     const prior = priorsOf(rates).kinds["met.tornado"];
     expect(prior?.under).toBeUndefined();
     expect(prior?.deaths).toEqual(PRIORS.kinds["met.tornado"]?.deaths);
+  });
+
+  it("gives the harm to one person from the people of the areas with a read", () => {
+    const rates = copy();
+    const { kind, rate } = tornado();
+    const years = eachYear(rates.under.years).map(String);
+    const area = rates.under.kinds["met.tornado"]?.significances.W?.byArea[areaTypeOf(kind, rate)];
+    if (area === undefined) throw new Error("The rates have no tornado warnings.");
+    area.people = {
+      people: Object.fromEntries(years.map((year) => [year, { areas: 10, people: 1_000_000 }])),
+      harm: Object.fromEntries(years.map((year) => [year, { events: 1, deaths: 2, injuries: 3 }])),
+    };
+    rates.under.people = { year: 2025, sources: ["census.pep-county"] };
+    const priors = priorsOf(rates);
+    const warning = priors.kinds["met.tornado"]?.under?.warning;
+    const person = warning?.perPerson;
+    expect(person?.deaths.value).toBe(2 / 1_000_000);
+    expect(person?.injuries.value).toBe(3 / 1_000_000);
+    expect(person).toMatchObject({ year: 2025, sources: ["census.pep-county"], people: 100_000 });
+    for (const estimate of [person?.deaths, person?.injuries]) {
+      expect(estimate?.low).toBeLessThanOrEqual(estimate?.value ?? -1);
+      expect(estimate?.value).toBeLessThanOrEqual(estimate?.high ?? -1);
+    }
+    expect(warning?.deaths).toEqual(PRIORS.kinds["met.tornado"]?.under?.warning?.deaths);
+    expect(scorePriorsSchema.parse(JSON.parse(text(priors)))).toEqual(priors);
+  });
+
+  it("gives the people of one area as the sum of the people over the sum of the areas", () => {
+    const rates = copy();
+    const { kind, rate } = tornado();
+    const years = eachYear(rates.under.years).map(String);
+    const area = rates.under.kinds["met.tornado"]?.significances.W?.byArea[areaTypeOf(kind, rate)];
+    if (area === undefined) throw new Error("The rates have no tornado warnings.");
+    const [first, ...rest] = years;
+    if (first === undefined) throw new Error("The rates have no years.");
+    area.people = {
+      people: { [first]: { areas: 3, people: 900 }, ...Object.fromEntries(rest.map((year) => [year, { areas: 1, people: 100 }])) },
+      harm: Object.fromEntries(years.map((year) => [year, { events: 1, deaths: 1, injuries: 0 }])),
+    };
+    rates.under.people = { year: 2025, sources: ["census.pep-county"] };
+    const person = priorsOf(rates).kinds["met.tornado"]?.under?.warning?.perPerson;
+    expect(person?.people).toBe((900 + 100 * rest.length) / (3 + rest.length));
+    expect((person?.deaths.value ?? 0) * (person?.people ?? 0)).toBeCloseTo(years.length / (3 + rest.length), 12);
+  });
+
+  it("has no harm to one person without the source of the people, or with no people", () => {
+    const rates = copy();
+    const { kind, rate } = tornado();
+    const years = eachYear(rates.under.years).map(String);
+    const area = rates.under.kinds["met.tornado"]?.significances.W?.byArea[areaTypeOf(kind, rate)];
+    if (area === undefined) throw new Error("The rates have no tornado warnings.");
+    // The committed rates can have a source of the people, so the test removes it.
+    delete rates.under.people;
+    area.people = { people: Object.fromEntries(years.map((year) => [year, { areas: 1, people: 100 }])), harm: {} };
+    expect(priorsOf(rates).kinds["met.tornado"]?.under?.warning?.perPerson).toBeUndefined();
+    rates.under.people = { year: 2025, sources: ["census.pep-county"] };
+    area.people = { people: {}, harm: {} };
+    expect(priorsOf(rates).kinds["met.tornado"]?.under?.warning?.perPerson).toBeUndefined();
   });
 
   it("is absent for a significance with no area in the years", () => {

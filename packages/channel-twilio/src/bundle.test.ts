@@ -153,11 +153,12 @@ describe("bundleFunctions", () => {
     expect((await bundleFunctions()).map((bundle) => bundle.code)).toEqual(bundles.map((bundle) => bundle.code));
   }, 60_000);
 
-  it("gives one bundle for each path: a public entry and two protected Functions", () => {
+  it("gives one bundle for each path: a public entry and three protected Functions", () => {
     expect(bundles.map((bundle) => [bundle.path, bundle.visibility])).toEqual([
       [OUTAGE_PATHS.entry, "public"],
       [OUTAGE_PATHS.press, "protected"],
       [OUTAGE_PATHS.ended, "protected"],
+      [OUTAGE_PATHS.checkin, "protected"],
     ]);
   });
 

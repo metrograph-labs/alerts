@@ -2,8 +2,10 @@
 # the verified share of the NWS warnings (IEM Cow) and the deaths and injuries of each event type (NCEI Storm Events).
 # It also counts the alerts of each kind (the IEM archive of the VTEC alerts) and the harm under an active alert.
 # The requests name no state and no office. The script compares each value with packages/rates/data/rates.json.
-# A value out of its gate interval stops the job. Then a person examines the change and commits the new files from the artifact:
-# rates.json to packages/rates/data and priors.json to packages/core/src/data. A test holds priors.json equal to the priors of rates.json.
+# A value out of its gate interval stops the job. Then the job branch puts the new files on the branch rates/run-<run id>:
+# rates.json to packages/rates/data, priors.json to packages/core/src/data and a changeset of the core.
+# A person opens a pull request of the branch and examines the change. A test holds priors.json equal to the priors of rates.json.
+# The input from_run takes the artifact of a past run. Then the run measures nothing and only makes the branch.
 # The job calls outside servers for a long time, so it runs in CI only.
 name: Rates
 
@@ -11,7 +13,17 @@ on:
   schedule:
     - cron: "15 6 3 * *"
   # A person starts a run with gh workflow run rates.yml.
+  # The branch of a past run: gh workflow run rates.yml -f from_run=<run id> [-f from_attempt=<attempt>]
   workflow_dispatch:
+    inputs:
+      from_run:
+        description: The id of a past run of this workflow. With it, the run measures nothing and puts the files of that run on a branch.
+        required: false
+        default: ""
+      from_attempt:
+        description: The attempt of the past run
+        required: false
+        default: "1"
 
 permissions:
   contents: read
@@ -26,6 +38,7 @@ defaults:
 
 jobs:
   rates:
+    if: ${{ !inputs.from_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     permissions:
@@ -50,3 +63,53 @@ jobs:
           path: rates/
           if-no-files-found: warn
           retention-days: 90
+
+  # The new files on a branch. The job pushes no branch when the files do not change.
+  branch:
+    needs: rates
+    if: ${{ always() && (needs.rates.result == 'success' || needs.rates.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      SOURCE_RUN: ${{ inputs.from_run || github.run_id }}
+      SOURCE_ATTEMPT: ${{ inputs.from_run && inputs.from_attempt || github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rates-${{ env.SOURCE_RUN }}-${{ env.SOURCE_ATTEMPT }}
+          path: ${{ runner.temp }}/rates
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Put the new files on a branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RATES: ${{ runner.temp }}/rates
+        run: |
+          set -euo pipefail
+          test -s "$RATES/rates.json"
+          test -s "$RATES/priors.json"
+          if [ -f "$RATES/summary.md" ]; then cat "$RATES/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          cp "$RATES/rates.json" packages/rates/data/rates.json
+          cp "$RATES/priors.json" packages/core/src/data/priors.json
+          if git diff --quiet; then
+            echo "The base rates of run $SOURCE_RUN are equal to the committed files. The job pushes no branch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="rates/run-$SOURCE_RUN"
+          printf -- '---\n"@mark1russell7/alerts": patch\n---\n\nThe priors of the shadow score come from the base rates of the rates run %s.\n' "$SOURCE_RUN" > ".changeset/rates-run-$SOURCE_RUN.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q -c "$branch"
+          git add packages/rates/data/rates.json packages/core/src/data/priors.json ".changeset/rates-run-$SOURCE_RUN.md"
+          git commit -q -m "data(rates): the base rates of the rates run $SOURCE_RUN (AL-31)"
+          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          {
+            echo "The branch $branch has the new files."
+            echo "Open its pull request: gh pr create --head $branch --fill"
+          } >> "$GITHUB_STEP_SUMMARY"

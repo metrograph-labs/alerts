@@ -5,6 +5,7 @@
  * at once at the heap limit. Thus the line of a copy is a step function of its heap limit, with no slope between two points.
  */
 import { getHeapStatistics } from "node:v8";
+import routes from "@mark1russell7/capacity/limits/alerts-routes.line.json" with { type: "json" };
 import { ROUTE_LIMIT } from "./runtime.ts";
 
 /** One measured point of the route line (format `capacity-line/1`). */
@@ -17,19 +18,17 @@ export interface RoutePoint {
   readonly fail: number;
 }
 
+/** The format of the route line file of the capacity project. */
+export const ROUTE_LINE_FORMAT = "capacity-line/1";
+
 /**
- * The measured points of the route line, in the order of their `ceiling`. The capacity project measured them.
+ * The measured points of the route line, in the order of their `ceiling`. The capacity project measured them (AL-258).
  *
- * The points come from the repository `metrograph-labs/capacity`, the file `packages/capacity/limits/alerts-routes.line.json`,
- * the commit `9fda98f0b9dfeb5cc99b4922064a3c11632bf4be`, the format `capacity-line/1`. The capacity package is not on npm.
- * This constant is a copy of the capacity file `limits/alerts-routes.line.json` at `9fda98f`. The copy ends at CAP-116 of the
- * capacity project: after the first publish of `@mark1russell7/capacity`, the runtime imports that file (AL-258).
+ * The points come from the file `limits/alerts-routes.line.json` of the package `@mark1russell7/capacity`. A new measure of the
+ * line comes as a new version of that package. A file of another format gives no point, and each copy keeps `ROUTE_LIMIT`.
  */
-export const ROUTE_POINTS: readonly RoutePoint[] = [
-  { ceiling: 556_269_568, hold: 60_480, fail: 68_000 },
-  { ceiling: 1_174_405_120, hold: 183_000, fail: 201_600 },
-  { ceiling: 2_348_810_240, hold: 408_000, fail: 458_000 },
-];
+export const ROUTE_POINTS: readonly RoutePoint[] =
+  routes.format === ROUTE_LINE_FORMAT ? routes.points.map(({ ceiling, hold, fail }) => ({ ceiling, hold, fail })).sort((a, b) => a.ceiling - b.ceiling) : [];
 
 /** The route line of one copy. */
 export interface RouteLine {

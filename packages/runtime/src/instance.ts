@@ -13,7 +13,7 @@ import {
   expectationProblems,
   foreignIncidents,
   healthPayload,
-  historyPayload,
+  historySteps,
   interestsPayload,
   linkRule,
   localPlaces,
@@ -70,6 +70,9 @@ import {
   type SourceDescriptor,
   type SourceProcedures,
   type SpendConfig,
+  CHECK_IN_SYSTEM,
+  type CheckInConfig,
+  type MessagePress,
 } from "@mark1russell7/alerts";
 import { placeContaining, withRegionAliases } from "./containing.ts";
 import {
@@ -89,6 +92,8 @@ import {
   twilioTextDescriptor,
   twilioTextServices,
   type BundleStore,
+  checkInPressUrl,
+  readCheckInPresses,
   type TextOptIn,
   type TwilioCredentials,
   type TwilioFetch,
@@ -103,6 +108,8 @@ import { createShapeStore, type ShapeCache, type ShapeStore } from "@mark1russel
 import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type NwwsAccount, type OpenSession } from "@mark1russell7/alerts-source-nwws";
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
+import { createRansomSource, RANSOM_PROVIDERS, ransomDescriptor, type RansomFetchOptions } from "@mark1russell7/alerts-source-ransomware";
+import { createNoticeSource, NOTICE_PROVIDERS, noticeDescriptor, type NoticeFetchOptions } from "@mark1russell7/alerts-source-breach-notices";
 import { createNasdaqHaltsSource, HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP30_INDEX, type GfzFetchOptions } from "@mark1russell7/alerts-source-gfz";
 import { createCatalogFetch, createGtfsSource, createStaticFetch, type CatalogCopy, type FeedPlaces, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
@@ -145,7 +152,10 @@ import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_L
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
 import type { CheckInOptions } from "./checkins.ts";
-import type { PhaseScope } from "./block-watch.ts";
+import { checkInLink } from "./checkin-page.ts";
+import { pressTap, pressWatch, type PressWatch } from "./presses.ts";
+import { phasedSteps, type PhaseScope } from "./block-watch.ts";
+import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics } from "./metrics.ts";
@@ -589,6 +599,12 @@ const PROVIDER_FEEDS = [
  * The OSV sources (`source-osv`) give the records of malicious packages, with no area. A person gets a record when the
  * person names its package as a purl subject or names its kind. Each new source starts in the observe mode.
  *
+ * RansomLook and Ransomfeed (`source-ransomware`) give the victims that ransomware groups claim, with no area. No work
+ * names their kind. A person gets a claim when the person names its kind, or names the domain of the victim as a subject.
+ *
+ * The lists of the attorneys general of California and Washington (`source-breach-notices`) give the data breach notices of
+ * organizations, with no area and no subject. A person gets a notice when the person names its kind.
+ *
  * Nasdaq Trader (`source-nasdaq-halts`) gives the trading halts of the US equity markets, with no area. The work
  * `finance` of `WORK_DEFAULTS` names the market-wide circuit breakers. A person gets the halt of one security when the
  * person names its symbol as a ticker subject or names its kind.
@@ -618,6 +634,8 @@ export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   ...CSAF_PROVIDERS.map((provider) => csafDescriptor(provider)),
   ...CERT_PROVIDERS.map((provider) => certDescriptor(provider)),
   ...OSV_PROVIDERS.map((provider) => osvDescriptor(provider)),
+  ...RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),
+  ...NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
   HALTS_DESCRIPTOR,
 ];
 
@@ -900,6 +918,11 @@ export interface InstanceOptions {
    */
   readonly tell?: TellIntake;
   /**
+   * The token of the check-in links (AL-273): the text of the file `checkin.token`. With it and the field `phoneIntake` of
+   * `copy.json`, each reminder of a check-in holds the check-in link of this copy.
+   */
+  readonly checkInToken?: string;
+  /**
    * The intake of the reports of local producers (AL-242, `report-intake.ts`). With it, the instance has the source `report`.
    * Its fetch gives the observations of the intake, and the merge keeps one report for each id.
    */
@@ -1128,6 +1151,11 @@ export interface Instance {
   readonly billing?: BillingWatch;
   /** The watch of the STOP and START replies of the texts, when the instance has the text channel and an opt-in list. */
   readonly replies?: ReplyWatch;
+  /**
+   * The watch of the presses of the key 1 in the reminder calls of the check-ins (AL-278). The instance has it only with
+   * check-ins, the keys of Twilio and an outage call.
+   */
+  readonly presses?: PressWatch;
   /** The watch of the spend that Twilio reports for the month of the cap, when the configuration has a spend entry for Twilio. */
   readonly spend?: SpendWatch;
   /**
@@ -1149,7 +1177,7 @@ export interface Instance {
    * This function gives the history payload of the merge state: the changes of each incident at each time of entry on this
    * copy. The value `since` keeps only the incidents with a change at that time or later.
    */
-  readonly history: (since: Instant | null) => HistoryPayload;
+  readonly history: (since: Instant | null) => Promise<HistoryPayload>;
   /** This function gives the rows of the interest graph of each person, from the configuration at the start. */
   readonly interests: () => InterestsPayload;
   /** The worker of the deploy of the outage call, when the configuration has an outage call. The service declares it. */
@@ -1244,6 +1272,8 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...CSAF_PROVIDERS.map((provider) => (fetchOptions: CsafFetchOptions) => createCsafSource(provider, fetchOptions)),
     ...CERT_PROVIDERS.map((provider) => (fetchOptions: CertFetchOptions) => createCertSource(provider, fetchOptions)),
     ...OSV_PROVIDERS.map((provider) => (fetchOptions: OsvFetchOptions) => createOsvSource(provider, fetchOptions)),
+    ...RANSOM_PROVIDERS.map((provider) => (fetchOptions: RansomFetchOptions) => createRansomSource(provider, fetchOptions)),
+    ...NOTICE_PROVIDERS.map((provider) => (fetchOptions: NoticeFetchOptions) => createNoticeSource(provider, fetchOptions)),
     createNasdaqHaltsSource,
     ...(readsGdelt(options.config.config) ? [createGdeltSource] : []),
     ...(firmsKey === "" ? [] : [firmsFactory(firmsKey)]),
@@ -1324,6 +1354,8 @@ function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: Wa
  * problem. A problem is a missing token, a key with a bad form, or a place that no regional source covers.
  * The message names ids, fields and the names of secrets, and no value.
  *
+ * - The sources are the NWS API, IPAWS, the USGS, EMSC, the two tsunami warning centers, the SWPC, GFZ (Kp and Hp30),
+ *   Energy-Charts and CISA KEV. The CSAF, CERT and OSV feeds, the ransomware claims of RansomLook and Ransomfeed, and the data breach notices of California and Washington are sources too. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
  * - The sources are the NWS API, IPAWS, the USGS, EMSC, the two tsunami warning centers, the SWPC, GFZ (Kp and Hp30)
  *   and Energy-Charts. CISA KEV, the CSAF, CERT and OSV feeds and the trading halts of Nasdaq Trader are sources too. The stream of NWWS-OI is a source when the secrets have the keys of the account of the
  *   copy (`nwwsSetup`). The events of GDELT are a source when a place shares its position with it (`readsGdelt`). FIRMS is a source when a fixed place has a position and the secrets have its key (`readsFirms`, `FIRMS_KEY`). BoM is a source when the secrets have its key (`BOM_SWS_KEY`), and so is EIA-930 (`EIA_KEY`). The outages and the traffic
@@ -1332,6 +1364,7 @@ function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: Wa
  *   can get its reports (`watchReads`). The stack of the alert chain reads the pages and the feeds of its subjects too (`chainWatch`). Each transit feed of the copy of the catalog whose box meets a place is a source.
  * - Each source gets the codes of the places. It gets the position of a place only when the place shares it with that
  *   source. The USGS, EMSC, the centers, the SWPC, GFZ, BoM, Energy-Charts, EIA-930, CISA KEV, GDELT, Radar, Google Cloud, AWS, Azure
+ *   and the status pages ask for no place. RansomLook, Ransomfeed and the lists of data breach notices ask for no place too. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
  *   and the status pages ask for no place. Nasdaq Trader asks for no place too. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
  * - The channels are Pushover, and the Twilio call channel when the secrets have its keys. Each time of the delivery comes
  *   from a fact of the channels.
@@ -1480,7 +1513,21 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(options.pushoverQuota === undefined ? {} : { quota: options.pushoverQuota }),
     ...(options.pushoverReserveNotices === undefined ? {} : { reserveNotices: options.pushoverReserveNotices }),
   });
-  const twilio = twilioChannel(options, config.spend, options.config.optIn);
+  // The press of the key 1 in a reminder call (AL-273, AL-278): the press Function of the last good deploy of the outage call,
+  // with the check-in and this copy. The Function writes the press to Twilio Sync, and the watch of the presses reads it.
+  // Before a good deploy with the Sync service, a reminder call asks for no key. The build of such a call opens the window of the watch.
+  let outage: OutageDeployWorker | undefined;
+  const presses = pressWatchOf(options, config.checkIns, copy.id, () => outage?.syncService(), (checkIn) => runtime.checkIn(checkIn, TWILIO_CHANNEL, false));
+  const press =
+    presses === undefined
+      ? undefined
+      : (about: MessagePress["about"]): string | undefined => {
+          const base = outage?.base();
+          if (base === undefined || outage?.syncService() === undefined || about.system !== CHECK_IN_SYSTEM) return undefined;
+          presses.opened(about.id, wall.now());
+          return checkInPressUrl(base, about.id, copy.id);
+        };
+  const twilio = twilioChannel(options, config.spend, options.config.optIn, press);
   const webhook = webhookChannel(options, () => wall.now());
   const sounding = sounderOptions(copy, options.sounderRunner ?? commandRunner, () => wall.now());
   const sounder = sounding === undefined ? undefined : createSounderChannel(sounding);
@@ -1523,7 +1570,7 @@ export function openInstance(options: InstanceOptions): Instance {
     worker === undefined || billing === undefined ? worker : { watches: () => billing.watches(), shift: (size) => worker.shift(size), ready: () => worker.ready() };
   const replies = twilio?.replies;
   const spent = twilio?.spend;
-  const reads = [...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent])];
+  const reads = [...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent]), ...(presses === undefined ? [] : [presses])];
   // The text channel takes its units from the gates of the call channel. Thus the quota of the call channel counts the texts too.
   const channels = [
     pushover,
@@ -1564,6 +1611,10 @@ export function openInstance(options: InstanceOptions): Instance {
   // operates them. A copy of rank 1 waits its rank before each send, as in the delivery step. The wait of a check-in is the
   // longer wait of its two levels. With no entry `checkIns`, the runtime has no check-in. With no intake of the operator, the
   // person has no way to check in on this copy, thus the copy operates no check-in.
+  // The check-in link of each reminder (AL-273): the page on the phone origin of the intake of this copy, with the token of the links.
+  const phoneIntake = copy.phoneIntake;
+  const linkToken = options.checkInToken;
+  const linkOf = phoneIntake === undefined || linkToken === undefined ? undefined : (checkIn: string): string => checkInLink(phoneIntake, linkToken, checkIn);
   const checkIns: CheckInOptions | undefined =
     config.checkIns === undefined || config.checkIns.length === 0 || options.tell === undefined
       ? undefined
@@ -1581,6 +1632,7 @@ export function openInstance(options: InstanceOptions): Instance {
             config.rankFloor ?? RANK_FLOOR,
           ),
           ...(copy.leaveChannels === undefined ? {} : { leaveChannels: copy.leaveChannels }),
+          ...(linkOf === undefined ? {} : { link: linkOf }),
         };
 
   // The kept part of the last pass of the runtime, from the loop or from a direct call of `pass`. The map reads it. It has
@@ -1660,7 +1712,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(options.phase === undefined ? {} : { phase: options.phase }),
     // A failed integrity check of the log is a line of system reports (AL-223).
     ...(options.logIntegrity === undefined ? {} : { integrity: options.logIntegrity }),
-    // Each pass reads the replies of the texts and the spend of Twilio when each read is due.
+    // Each pass reads the replies of the texts, the spend of Twilio and the presses of the reminder calls when each read is due.
     // The billing watch reads the billing of a down copy (AL-70).
     ...(reads.length === 0 && billing === undefined ? {} : { reads: [...reads, ...(billing === undefined ? [] : [billing])] }),
     // Each pass waits for the first round of the exchange, and its view has a line for each fault of another copy.
@@ -1682,6 +1734,8 @@ export function openInstance(options: InstanceOptions): Instance {
     // refresh starts.
     onPass: async (pass) => {
       // Each part of this work has a name (AL-222). Two blocks of 25 s in "pass: work after the pass" had no other name.
+      // The plans of the check-ins close the windows of the presses and move their ends (AL-278).
+      if (presses !== undefined && pass.checkIns !== undefined) presses.plans(pass.checkIns.plans, wall.now());
       const good = within("after pass: keep of the pass", () => {
         latest = keptPass(pass);
         first ??= { at: pass.at };
@@ -1773,9 +1827,10 @@ export function openInstance(options: InstanceOptions): Instance {
     );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.
   const link = linkRule(runtime.config.link ?? DEFAULT_LINK_POLICY);
-  const history = (since: Instant | null): HistoryPayload =>
-    within("api: history", () =>
-      historyPayload({
+  // The steps run in slices with a turn of the event loop between them (AL-266). On 2026-11-30 one read of the full
+  // history held the event loop of a home copy for 3.2 s. The merge state of the read is the state at its start.
+  const history = async (since: Instant | null): Promise<HistoryPayload> => {
+    const steps = historySteps({
       at: latest?.at ?? null,
       since,
       merge: runtime.state().merge,
@@ -1786,8 +1841,9 @@ export function openInstance(options: InstanceOptions): Instance {
       sources: delivery.sources,
       shape: shapes.display,
       link,
-      }),
-    );
+    });
+    return (await runSlices(phasedSteps(within, "api: history", steps))).value;
+  };
   // A round that imports an event or changes the stage of a copy starts a pass soon.
   const rounds =
     worker === undefined
@@ -1805,7 +1861,7 @@ export function openInstance(options: InstanceOptions): Instance {
     options.exchange === undefined
       ? undefined
       : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), fetched: () => lastRound(runtime.state().fetched), ...periodOf(runtime.config.sources), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
-  const outage = outageWorker(options, loop.times.passLimit, within);
+  outage = outageWorker(options, loop.times.passLimit, within);
   return {
     runtime,
     loop,
@@ -1821,6 +1877,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(drift === undefined ? {} : { drift }),
     ...(billing === undefined ? {} : { billing }),
     ...(replies === undefined ? {} : { replies }),
+    ...(presses === undefined ? {} : { presses }),
     ...(spent === undefined ? {} : { spend: spent }),
     ...(twilio?.useReads === undefined ? {} : { useReads: useReadsAt(twilio.useReads, options.wall) }),
     map,
@@ -1876,6 +1933,35 @@ function outageWorker(options: InstanceOptions, limit: Duration, within: PhaseSc
   });
 }
 
+/**
+ * This function makes the watch of the presses of the reminder calls (AL-278). It needs check-ins with the intake of the
+ * operator, the keys of Twilio and an outage call. Without them, it gives undefined, and no reminder call asks for a key.
+ * The bearer token of the check-in links stays on this copy: the press Function writes to Twilio Sync, and this watch reads it.
+ */
+function pressWatchOf(
+  options: InstanceOptions,
+  checkIns: readonly CheckInConfig[] | undefined,
+  copy: string,
+  service: () => string | undefined,
+  tap: (checkIn: string) => boolean,
+): PressWatch | undefined {
+  if (checkIns === undefined || checkIns.length === 0 || options.tell === undefined || options.config.config.outage === undefined) return undefined;
+  const setup = twilioSetup(options.secret);
+  const fetch = options.twilio;
+  if (setup.tag === "err" || setup.value === undefined || fetch === undefined) return undefined;
+  const { credentials } = setup.value;
+  const log = options.onOutageLog;
+  return pressWatch({
+    read: async (since, signal) => {
+      const sync = service();
+      if (sync === undefined) return { ok: false, message: "No good deploy of the outage call gave the Sync service of the presses." };
+      return readCheckInPresses({ credentials, fetch, service: sync, copy, since }, signal);
+    },
+    tap: (checkIn) => pressTap(checkIns, checkIn, tap),
+    ...(log === undefined ? {} : { log }),
+  });
+}
+
 /** The Twilio channels of an instance: the call channel and the text channel. Also the gates of the spend, the watch of the balance, the watch of the spend and the watch of the replies. */
 interface TwilioParts {
   readonly channel: ChannelProcedures;
@@ -1904,7 +1990,7 @@ function webhookChannel(options: InstanceOptions, now: () => Instant): ChannelPr
  * This function makes the Twilio channels when the secrets have their keys. The function `instanceProblems` checked the keys before.
  * A spend entry gives one cap of the two channels and the watch of the balance. Its floor is in the currency of the account.
  */
-function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[]): TwilioParts | undefined {
+function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"]) => string | undefined): TwilioParts | undefined {
   const setup = twilioSetup(options.secret);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   const { credentials, from, textFrom } = setup.value;
@@ -1925,7 +2011,9 @@ function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] |
     textFrom === undefined
       ? {}
       : { text: createTwilioTextChannel({ credentials, from: textFrom, fetch, now, optIn, ...(gates === undefined ? {} : { spend: { ...gates, units: spendUnits(TWILIO_TEXT_COST_USD) } }) }) };
-  if (entry === undefined) return { channel: createTwilioCallChannel({ credentials, from, fetch, now }), ...text(), ...watched };
+  // The address of the press of the key 1 in a reminder call (AL-273).
+  const pressed = press === undefined ? {} : { press };
+  if (entry === undefined) return { channel: createTwilioCallChannel({ credentials, from, fetch, now, ...pressed }), ...text(), ...watched };
   const store = options.spendStore;
   if (store === undefined) throw new Error(`The configuration has a spend entry for ${entry.provider}, and the instance has no store for its count.`);
   // The key names the provider, not the account SID.
@@ -1939,7 +2027,7 @@ function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] |
   });
   // The watch of the spend adds the other usage of the account to the count of the gates (AL-57).
   const spent = spendWatch({ provider: entry.provider, gates, timeZone: entry.timeZone, read: (start, signal) => readTwilioSpend({ credentials, fetch, from: start, to: now() }, signal) });
-  const channel = createTwilioCallChannel({ credentials, from, fetch, now, spend: { ...gates, units: spendUnits(TWILIO_CALL_COST_USD) } });
+  const channel = createTwilioCallChannel({ credentials, from, fetch, now, ...pressed, spend: { ...gates, units: spendUnits(TWILIO_CALL_COST_USD) } });
   // The gate of the own count gives the count read of this copy, and the watch of the spend gives the read of the account (AL-91).
   const uses = { provider: entry.provider, copy: (options.copy ?? ONLY_COPY).id, timeZone: entry.timeZone, own: gates.own, spend: () => spent.spend() };
   return { channel, gates, watch, spend: spent, useReads: (at) => spendUseReads(uses, at), ...text(gates), ...watched };

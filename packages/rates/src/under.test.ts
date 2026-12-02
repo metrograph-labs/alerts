@@ -222,6 +222,46 @@ describe("the section of the harm under an active alert", () => {
   });
 });
 
+describe("the people of the areas under an alert", () => {
+  const years = { first: 2024, last: 2025 };
+  const lookup = { year: 2025, sources: ["census.pep-county"], people: { KSC173: 2000 } };
+  const tally = new AlertTally(years, lookup);
+  tally.add({ rows: [alert(), alert({ wfo: "TOP", eventId: 30, ugc: "KSC177" })], faults: {} });
+  const join = new HarmJoin([event(), event({ id: "2", ugc: "KSC177", deaths: 1, injuries: 1 })]);
+  join.add(alert());
+  join.add(alert({ wfo: "TOP", eventId: 30, ugc: "KSC177" }));
+  const input = { years, windows: [], counts: tally.counts(), matches: join.matches(), unplaced: [] };
+  const zero = { events: 0, deaths: 0, injuries: 0 };
+
+  it("sums the people and the harm of the areas with a read only", () => {
+    const section = underSection({ ...input, people: lookup });
+    const counties = section.kinds["met.tornado"]?.significances.W?.byArea.counties;
+    expect(counties?.harm).toEqual({ "2024": { events: 2, deaths: 3, injuries: 6 }, "2025": zero });
+    expect(counties?.people).toEqual({
+      people: { "2024": { areas: 1, people: 2000 }, "2025": { areas: 0, people: 0 } },
+      harm: { "2024": { events: 1, deaths: 2, injuries: 5 }, "2025": zero },
+    });
+    expect(section.kinds["met.tornado"]?.significances.W?.byArea.zones.people?.people).toEqual({ "2024": { areas: 0, people: 0 }, "2025": { areas: 0, people: 0 } });
+    expect(section.people).toEqual({ year: 2025, sources: ["census.pep-county"] });
+  });
+
+  it("has no people without a lookup", () => {
+    const plain = new AlertTally(years);
+    plain.add({ rows: [alert()], faults: {} });
+    const section = underSection({ years, windows: [], counts: plain.counts(), matches: join.matches(), unplaced: [] });
+    expect(section.people).toBeUndefined();
+    expect(section.kinds["met.tornado"]?.significances.W?.byArea.counties.people).toBeUndefined();
+  });
+
+  it("throws an error when the counts and the input do not have the same lookup", () => {
+    expect(() => underSection(input)).toThrow(/same lookup of the people/);
+    expect(() => underSection({ ...input, people: { ...lookup, year: 2024 } })).toThrow(/same lookup of the people/);
+    const plain = new AlertTally(years);
+    plain.add({ rows: [alert()], faults: {} });
+    expect(() => underSection({ ...input, counts: plain.counts(), people: lookup })).toThrow(/same lookup of the people/);
+  });
+});
+
 describe("the margin", () => {
   it("is one hour", () => {
     expect(UNDER_MARGIN_MS).toBe(HOUR);

@@ -4,8 +4,10 @@
  * map gives one indicator reading for each measure of it: the count of a group, and the count of all valid records. The
  * body of one record gives one report: the module `record.ts` maps it.
  *
- * The counts are for the whole country. Thus the area of each reading is the code of the Netherlands. A rise of the
- * accidents, the obstructions or the closures tells of a disruption of the roads, for example in a storm.
+ * The series `nl` of each measure holds the counts of the whole country, with the code of the Netherlands as its area. Since
+ * AL-211, each province also has a series of each measure. The ISO 3166-2 code of the province, for example `NL-ZH`, is
+ * the id and the area of the series. A rise of the accidents, the obstructions or the closures tells of a disruption of the roads, for
+ * example in a storm. A rise in one province tells of a local disruption that the count of the country hides.
  */
 
 import { Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type Reading } from "@mark1russell7/alerts";
@@ -14,6 +16,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 
 import { NDW_COUNTRY, NDW_LICENSE, SOURCE_ID } from "./ids.ts";
+import { PROVINCE_CODES } from "./province.ts";
 import { isRecordBody, mapRecord } from "./record.ts";
 
 export { NDW_COUNTRY, NDW_LICENSE, NDW_ORIGIN, SOURCE_ID } from "./ids.ts";
@@ -22,7 +25,7 @@ export { NDW_COUNTRY, NDW_LICENSE, NDW_ORIGIN, SOURCE_ID } from "./ids.ts";
 export const SERIES = "nl";
 
 /** The area of each reading: the Netherlands, by its ISO 3166-1 code. */
-export const NDW_AREA: IndicatorArea = { type: "code", system: "iso3166-1", code: "NL" };
+export const NDW_AREA: IndicatorArea = { type: "code", system: "iso3166", code: "NL" };
 
 /** The unit of each value: a count of situation records. */
 export const RECORD_UNIT = "{record}";
@@ -43,8 +46,18 @@ export const GROUP_MEASURES: Readonly<Record<Exclude<RecordGroup, "other">, stri
 /** The count of the valid records of each group, with `other`. */
 export type GroupCounts = Readonly<Record<RecordGroup, number>>;
 
-/** The fields of the body of one publication, in their order. */
-export const COUNT_FIELDS = ["published", "country", "license", "records", "groups", "unreal", "faults"] as const;
+/**
+ * The counts of the valid records of each group in each province, and of the records in no province. A record with no
+ * location is in no province.
+ */
+export interface ProvinceCounts {
+  /** The counts of each province, by its ISO 3166-2 code, for example `NL-ZH`. */
+  readonly provinces: Readonly<Record<string, GroupCounts>>;
+  readonly unplaced: GroupCounts;
+}
+
+/** The fields of the body of one publication, in their order. A body of a fetch before AL-211 has no `provinces` and no `unplaced`. */
+export const COUNT_FIELDS = ["published", "country", "license", "records", "groups", "unreal", "faults", "provinces", "unplaced"] as const;
 
 /** The body of one publication. */
 export interface CountBody {
@@ -59,13 +72,31 @@ export interface CountBody {
   readonly unreal: number;
   /** The count of the records that the reader cannot read. */
   readonly faults: number;
+  /** The counts of each province of `PROVINCE_CODES`, in that order. Each list has one count for each group of `RECORD_GROUPS`, in that order. */
+  readonly provinces?: Readonly<Record<string, readonly number[]>>;
+  /** The counts of the records in no province, one for each group of `RECORD_GROUPS`, in that order. */
+  readonly unplaced?: readonly number[];
 }
 
-/** This function gives the body of one publication: the JSON text of the fields of `COUNT_FIELDS`, in that order. The groups keep the order of `RECORD_GROUPS`. */
-export function countBody(published: Instant, country: string, groups: GroupCounts, unreal: number, faults: number): string {
+/** This function gives the counts of the groups as a list in the order of `RECORD_GROUPS`. */
+const countList = (groups: GroupCounts): number[] => RECORD_GROUPS.map((group) => groups[group]);
+
+/**
+ * This function gives the body of one publication: the JSON text of the fields of `COUNT_FIELDS`, in that order. The groups
+ * keep the order of `RECORD_GROUPS`. With no counts of the provinces, the body has no `provinces` and no `unplaced`. A
+ * province that is not in `regions` gets a count of 0 for each group.
+ */
+export function countBody(published: Instant, country: string, groups: GroupCounts, unreal: number, faults: number, regions?: ProvinceCounts): string {
   const ordered = Object.fromEntries(RECORD_GROUPS.map((group) => [group, groups[group]])) as unknown as GroupCounts;
   const records = RECORD_GROUPS.reduce((total, group) => total + groups[group], 0);
-  const body: CountBody = { published: new Date(published).toISOString(), country, license: NDW_LICENSE, records, groups: ordered, unreal, faults };
+  const provinces =
+    regions === undefined
+      ? {}
+      : {
+          provinces: Object.fromEntries(PROVINCE_CODES.map((code) => [code, regions.provinces[code] === undefined ? RECORD_GROUPS.map(() => 0) : countList(regions.provinces[code])])),
+          unplaced: countList(regions.unplaced),
+        };
+  const body: CountBody = { published: new Date(published).toISOString(), country, license: NDW_LICENSE, records, groups: ordered, unreal, faults, ...provinces };
   return JSON.stringify(body);
 }
 
@@ -123,10 +154,52 @@ function mapOrThrow(observation: Observation): MapResult {
   // A record that the reader cannot read is not in a count. Thus a count is low by the count of the faults.
   if (isCount(fields["faults"]) && fields["faults"] > 0) problems.add("faults", `${String(fields["faults"])} records of the publication have a fault: the counts do not hold them`);
 
-  const reading = (measure: string, value: number): Reading => ({ source: SOURCE_ID, measure, series: SERIES, at, value, area: NDW_AREA, observation: observation.id });
-  const readings = [
-    reading(ALL_RECORDS, records),
-    ...Object.entries(GROUP_MEASURES).map(([group, measure]) => reading(measure, groups[group] as number)),
+  const readingsOf = (series: string, area: IndicatorArea, counts: Readonly<Record<string, number>>, total: number): Reading[] => [
+    { source: SOURCE_ID, measure: ALL_RECORDS, series, at, value: total, area, observation: observation.id },
+    ...Object.entries(GROUP_MEASURES).map(([group, measure]): Reading => ({ source: SOURCE_ID, measure, series, at, value: counts[group] as number, area, observation: observation.id })),
   ];
+  const readings = readingsOf(SERIES, NDW_AREA, groups as Record<string, number>, records);
+  if (fields["provinces"] === undefined && fields["unplaced"] === undefined) return { reports: [], problems: problems.list, readings };
+  const provinces = provinceCountsOf(fields["provinces"], fields["unplaced"], groups as Record<string, number>);
+  if (typeof provinces === "string") {
+    problems.add("provinces", `${provinces}: the map gives no reading of a province`);
+    return { reports: [], problems: problems.list, readings };
+  }
+  for (const [code, counts] of provinces) readings.push(...readingsOf(code, provinceArea(code), counts, RECORD_GROUPS.reduce((total, group) => total + (counts[group] ?? 0), 0)));
   return { reports: [], problems: problems.list, readings };
+}
+
+/** This function gives the area of the readings of a province: its ISO 3166-2 code in the system `iso3166` of the places. */
+export function provinceArea(code: string): IndicatorArea {
+  return { type: "code", system: "iso3166", code };
+}
+
+/** This function reads a list of one count for each group of `RECORD_GROUPS`, or gives `undefined`. */
+function groupsOfList(value: unknown): Record<string, number> | undefined {
+  if (!Array.isArray(value) || value.length !== RECORD_GROUPS.length || !value.every(isCount)) return undefined;
+  return Object.fromEntries(RECORD_GROUPS.map((group, index) => [group, value[index] as number]));
+}
+
+/**
+ * This function reads the counts of the provinces of a body. It gives the counts of each province of `PROVINCE_CODES`,
+ * in that order, or the reason of a refusal. For each group, the sum of the provinces and of `unplaced` must be the count
+ * of the country.
+ */
+function provinceCountsOf(value: unknown, unplacedValue: unknown, country: Readonly<Record<string, number>>): [string, Record<string, number>][] | string {
+  if (!isRecord(value)) return "the counts of the provinces are not an object";
+  const unknown = Object.keys(value).filter((code) => !PROVINCE_CODES.includes(code));
+  if (unknown.length > 0) return `the provinces ${unknown.join(", ")} are not provinces of the Netherlands`;
+  const unplaced = groupsOfList(unplacedValue);
+  if (unplaced === undefined) return "the counts of the records in no province are not a list of a count for each group";
+  const provinces: [string, Record<string, number>][] = [];
+  for (const code of PROVINCE_CODES) {
+    const counts = groupsOfList(value[code]);
+    if (counts === undefined) return `the counts of the province ${code} are not a list of a count for each group`;
+    provinces.push([code, counts]);
+  }
+  for (const group of RECORD_GROUPS) {
+    const sum = provinces.reduce((total, [, counts]) => total + (counts[group] ?? 0), unplaced[group] ?? 0);
+    if (sum !== country[group]) return `the sum ${String(sum)} of the group ${group} in the provinces and in no province is not the count ${String(country[group])} of the country`;
+  }
+  return provinces;
 }

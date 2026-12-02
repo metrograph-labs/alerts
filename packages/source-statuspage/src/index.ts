@@ -23,18 +23,22 @@ export { createStatusPageFetch, ENDED_STATUSES, incidentBody, pagePath, readInci
 export type { StatusPageFetchInput, StatusPageFetchOptions, Summary } from "./fetch.ts";
 export {
   COMPONENTS_PATH,
+  GROUP_SEPARATOR,
   HISTORY_FILE_PATH,
   HISTORY_LIMIT,
   HISTORY_PATH,
+  readComponentGroups,
   readComponentNames,
   readHistory,
   readHistoryFile,
   spanOf,
   ZONE_OFFSETS,
+  type ComponentGroups,
   type HistoryFileRead,
   type HistoryIncident,
   type HistoryRead,
 } from "./history.ts";
+export { feedSpanOf, HISTORY_RSS_PATH, readHistoryFeed, type FeedHistory, type FeedIncident } from "./history-rss.ts";
 export {
   COMPONENT_FIELDS,
   componentsOf,

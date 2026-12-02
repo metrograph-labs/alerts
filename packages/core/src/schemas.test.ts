@@ -423,6 +423,7 @@ const SCHEMA_NAMES = [
   "canaryResultSchema",
   "categorySchema",
   "causeIdSchema",
+  "causeRateSchema",
   "causeReadSchema",
   "causeShareSchema",
   "cellResourceSchema",
@@ -533,6 +534,7 @@ const SCHEMA_NAMES = [
   "ownBaselineSchema",
   "personConfigSchema",
   "personIdSchema",
+  "personPriorSchema",
   "personWatchSchema",
   "placeConfigSchema",
   "placeIdSchema",
@@ -543,6 +545,7 @@ const SCHEMA_NAMES = [
   "quotaHealthSchema",
   "quotaStageSchema",
   "rankDelaysSchema",
+  "rateReadSchema",
   "readHealthSchema",
   "readingSchema",
   "receiptSchema",
@@ -640,11 +643,29 @@ describe("the JSON Schema of each schema", () => {
 });
 
 describe("the round trip of real values", () => {
+  it("accepts the harm to one person under an alert, with its year and sources", () => {
+    const estimate = { value: 2e-6, low: 1e-6, high: 4e-6 };
+    const under = { deaths: estimate, injuries: estimate, area: "county" };
+    const perPerson = { deaths: estimate, injuries: estimate, year: 2025, sources: ["census.pep-county"] };
+    holds(schemas.underPriorSchema, under);
+    holds(schemas.underPriorSchema, { ...under, perPerson });
+    fails(schemas.underPriorSchema, { ...under, perPerson: { ...perPerson, sources: [] } });
+    fails(schemas.underPriorSchema, { ...under, perPerson: { ...perPerson, year: 25 } });
+    fails(schemas.underPriorSchema, { ...under, perPerson: { ...perPerson, extra: 1 } });
+  });
+
   it("accepts the values of the source and the channel contracts", () => {
     holds(sourceDescriptorSchema, DESCRIPTOR);
     holds(sourceDescriptorSchema, { ...DESCRIPTOR, coverage: "global", maxQuiet: HOUR });
     holds(sourceDescriptorSchema, { ...DESCRIPTOR, listing: "snapshot" });
     fails(sourceDescriptorSchema, { ...DESCRIPTOR, listing: "stream" });
+    // The skip of the observe mode needs a reason and a bound of a whole count in a finite window (AL-275).
+    const skip = { reason: "the reports come from the owner", bound: { reports: 30, per: HOUR } };
+    holds(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: skip });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { ...skip, reason: " " } });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { ...skip, bound: { reports: 1.5, per: HOUR } } });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { ...skip, bound: { reports: 30, per: Number.POSITIVE_INFINITY } } });
+    fails(sourceDescriptorSchema, { ...DESCRIPTOR, observeSkip: { reason: skip.reason } });
     holds(channelDescriptorSchema, CHANNEL);
     holds(channelDescriptorSchema, { ...CHANNEL, maxInFlight: 2 });
     fails(channelDescriptorSchema, { ...CHANNEL, maxInFlight: 0 });
@@ -977,6 +998,15 @@ describe("the private configuration", () => {
     fails(driftCommandConfigSchema, { ...command, shell: "check-host --check" });
     fails(driftConfigSchema, { commands: [] });
     fails(driftConfigSchema, { commands: [command, { ...command, kind: "tofu" }] });
+  });
+
+  it("accepts the phone origin of the intake of a copy: https and a host name, with no path (AL-273)", () => {
+    const copy: CopySettings = { format: COPY_FORMAT, id: "home", rank: 0 };
+    holds(copySettingsSchema, { ...copy, phoneIntake: "https://intake.example.net" });
+    holds(copySettingsSchema, { ...copy, phoneIntake: "https://intake.example.net:8443" });
+    for (const phoneIntake of ["http://intake.example.net", "https://intake.example.net/", "https://intake.example.net/tell", "https://localhost", "https://10.0.0.2", "https://intake.example.net#x", ""]) fails(copySettingsSchema, { ...copy, phoneIntake });
+    // The origin is a setting of each copy. The shared configuration refuses it.
+    fails(alertConfigSchema, { ...CONFIG, phoneIntake: "https://intake.example.net" });
   });
 
   it("checks the failure of a drill with the policy of a subject, and a real notice keeps its policy", () => {

@@ -154,7 +154,7 @@ export const outageListSchema: z.ZodType<OutageList, OutageList> = schemaOf<Outa
 export const MAX_PRESS_ROUNDS = 3;
 
 /** The paths of the three Functions. The entry is public and checks its own token. The press and end Functions are protected: Twilio signs each request to them. */
-export const OUTAGE_PATHS = { entry: "/outage", press: "/press", ended: "/ended" } as const;
+export const OUTAGE_PATHS = { entry: "/outage", press: "/press", ended: "/ended", checkin: "/checkin" } as const;
 
 /** The state of one try in the URLs of its callbacks. */
 export interface OutageCursor {

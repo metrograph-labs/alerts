@@ -8,7 +8,7 @@ import { assess, classOf, DEFAULT_ASSESS_POLICY, foreignIncidents, higherLevel, 
 import { isPrivate } from "./audience.ts";
 import type { AssessedLevel, AssessPolicy, Certainty, EndMark, Incident, Instant, Kind, MergeState, PersonWatch, PlaceId, RegionCode, Report, ReportId, Severity, Status } from "./contracts.ts";
 import { compareRegionCodes, regionCodeKey, SEVERITY_ORDER, type MapPlaceInput, type MapShape, type ShapeLookup } from "./map.ts";
-import { CERTAINTY_ORDER, incidents, type IncidentOptions, type LinkRule } from "./merge.ts";
+import { CERTAINTY_ORDER, incidents, reportLookup, type IncidentOptions, type LinkRule } from "./merge.ts";
 import { areasWithoutBlocks, distinctShapes } from "./shapes.ts";
 
 /** The name of the format of the history payload. A change that breaks a reader gets a new name. */
@@ -119,6 +119,12 @@ export interface EntryTimes {
 /** The times of entry with no import: the time of receipt of each report, and the time of each end mark. */
 export const OWN_ENTRY_TIMES: EntryTimes = { report: (report) => report.received, mark: (mark) => mark.at };
 
+/**
+ * The count of items of one step of `historySteps` in a loop over all the reports, all the end marks or all the regions
+ * (AL-266). Each item is a small work: a time of entry, a mark or a region. Thus a step of the loop stays short at each size of the state.
+ */
+export const HISTORY_STEP_ITEMS = 2048;
+
 /** These are the inputs of the history payload. */
 export interface HistoryInput {
   /** The time of the history: the time of the last pass, or `null` before the first pass. */
@@ -148,27 +154,60 @@ export interface HistoryInput {
  * `since` or later is only the read of its times.
  */
 export function historyPayload(input: HistoryInput): HistoryPayload {
+  const steps = historySteps(input);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/**
+ * This function gives the work of `historyPayload` as short steps (AL-266). A caller does the steps in slices, with a turn of
+ * the event loop between two slices. On 2026-11-30 one read of the full history held the event loop of a home copy for 3.2 s.
+ * The input must not change while the steps run. The merge state of the runtime is a new value at each change.
+ *
+ * - The loops over all the reports, all the end marks and all the regions end a step after each `HISTORY_STEP_ITEMS` items.
+ * - The groups of the reports are the incidents of the full merge state. A pass of the same state keeps them, and the next
+ *   state changes only the groups of its new reports (AL-116). Thus that step makes no new group of each report.
+ * - The work of each incident ends a step after each time of a change, and after the incident.
+ */
+export function* historySteps(input: HistoryInput): Generator<void, HistoryPayload, undefined> {
   const since = input.since ?? null;
   const policy = input.policy ?? DEFAULT_ASSESS_POLICY;
   const mutes = input.people.flatMap((person) => (person.interests?.mutes ?? []).flatMap((mute) => (mute.until === undefined ? [] : [mute.until])));
   const entered = input.entered ?? OWN_ENTRY_TIMES;
   const options: IncidentOptions = input.link === undefined ? {} : { link: input.link };
   // Each viewer of the page sees the history, so it reads no private report and no end mark of one (AL-92, `audience.ts`).
-  // A private report never joins a public one, thus the other incidents do not change.
-  const reports = input.merge.reports.filter((report) => !isPrivate(report));
-  const publicIds = new Set(reports.map((report) => report.id));
-  const state: MergeState = { ...input.merge, reports, ends: input.merge.ends.filter((mark) => publicIds.has(mark.report)) };
-  const byId = new Map(state.reports.map((report) => [report.id, report]));
-  const foreign = foreignIncidents(state.reports, input.sources);
-  const entries = new Map(state.reports.map((report) => [report.id, entered.report(report)]));
-  // Each end mark has its time of entry. Thus the parts at a time have only the marks that this copy knew at that time.
-  const marks = new Map<ReportId, EndMark[]>();
-  for (const mark of state.ends) marks.set(mark.report, [...(marks.get(mark.report) ?? []), { ...mark, at: entered.mark(mark) }]);
+  // Each key and each block of a report holds its audience. Thus a private report never joins a public one, and the public
+  // incidents of the full state are the incidents of the public reports.
+  const state = input.merge;
+  const byId = reportLookup(state);
+  const foreign = foreignIncidents(byId, input.sources);
   // The time edges count up to the horizon: the time of the payload, or the newest time of entry when it is later. A take
   // of the exchange after the last pass gives a later time of entry. Thus a later read finds each new edge after its since.
   let horizon = input.at ?? Number.NEGATIVE_INFINITY;
-  for (const time of entries.values()) if (time > horizon) horizon = time;
-  for (const list of marks.values()) for (const mark of list) if (mark.at > horizon) horizon = mark.at;
+  let count = 0;
+  const entries = new Map<ReportId, Instant>();
+  for (const report of state.reports) {
+    if (!isPrivate(report)) {
+      const time = entered.report(report);
+      entries.set(report.id, time);
+      if (time > horizon) horizon = time;
+    }
+    if (++count % HISTORY_STEP_ITEMS === 0) yield;
+  }
+  // Each end mark of a public report has its time of entry. Thus the parts at a time have only the marks that this copy knew at that time.
+  const marks = new Map<ReportId, EndMark[]>();
+  for (const mark of state.ends) {
+    if (entries.has(mark.report)) {
+      const at = entered.mark(mark);
+      const list = marks.get(mark.report);
+      if (list === undefined) marks.set(mark.report, [{ ...mark, at }]);
+      else list.push({ ...mark, at });
+      if (at > horizon) horizon = at;
+    }
+    if (++count % HISTORY_STEP_ITEMS === 0) yield;
+  }
   const lookups = new Map<string, readonly MapShape[] | undefined>();
   const lookup = (code: RegionCode): readonly MapShape[] | undefined => {
     const key = regionCodeKey(code);
@@ -179,8 +218,11 @@ export function historyPayload(input: HistoryInput): HistoryPayload {
   let next: Instant | null = null;
   const shown: HistoryIncident[] = [];
   // The groups of the reports do not read the time. Thus the time of the current incidents changes nothing.
-  for (const incident of incidents(state, input.at ?? 0, options)) {
-    const own = incident.reports.flatMap((id) => byId.get(id) ?? []);
+  const groups = incidents(state, input.at ?? 0, options);
+  yield;
+  for (const incident of groups) {
+    if (incident.addresses !== undefined) continue;
+    const own = incident.reports.flatMap((id) => byId(id) ?? []);
     const ownMarks = incident.reports.flatMap((id) => marks.get(id) ?? []);
     const entryTimes = [...own.map((report) => entries.get(report.id)!), ...ownMarks.map((mark) => mark.at)];
     if (entryTimes.length === 0) continue;
@@ -205,15 +247,20 @@ export function historyPayload(input: HistoryInput): HistoryPayload {
       // A time edge with no new fact gives a change only when the view changes.
       if (!fact && previous !== undefined && sameView(previous, change)) continue;
       changes.push(change);
+      yield;
     }
     shown.push({ anchor: incident.anchor, reports: incident.reports, status: incident.status, kind: incident.kind, changes });
+    yield;
   }
 
   const regions = new Map<string, HistoryRegion>();
-  for (const change of shown.flatMap((incident) => incident.changes)) {
-    for (const code of change.codes) {
-      const key = regionCodeKey(code);
-      if (!regions.has(key)) regions.set(key, { code, shapes: distinctShapes(lookup(code) ?? []) });
+  for (const incident of shown) {
+    for (const change of incident.changes) {
+      for (const code of change.codes) {
+        const key = regionCodeKey(code);
+        if (!regions.has(key)) regions.set(key, { code, shapes: distinctShapes(lookup(code) ?? []) });
+        if (++count % HISTORY_STEP_ITEMS === 0) yield;
+      }
     }
   }
   return { format: HISTORY_FORMAT, at: input.at, since, next, incidents: shown, regions: [...regions.values()].sort((a, b) => compareRegionCodes(a.code, b.code)) };

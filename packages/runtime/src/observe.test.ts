@@ -1,5 +1,6 @@
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import {
+  DEFAULT_ASSESS_POLICY,
   incidents,
   reportId,
   type AssessPolicy,
@@ -24,7 +25,7 @@ import {
 } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
-import { cutIncidents, modeEvent, modeEvents, observingSources, SEED_REASON } from "./observe.ts";
+import { cutIncidents, modeEvent, modeEvents, observingSources, SEED_REASON, SKIP_REASON } from "./observe.ts";
 import { openRuntime, type Pass, type RuntimeOptions } from "./runtime.ts";
 import { rebuild } from "./state.ts";
 
@@ -34,6 +35,9 @@ const DAY = 24 * HOUR;
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
 const OLD = "nws-api" as SourceId;
 const NEW = "gtfs-new" as SourceId;
+// A source with a skip of the observe mode and a bound of 2 reports in 1 hour (AL-275).
+const SKIP = "local-skip" as SourceId;
+const SKIP_REASON_TEXT = "the reports come from the owner";
 const PUSH = "push" as ChannelId;
 const PERSON = "person-1" as PersonId;
 
@@ -67,6 +71,7 @@ function descriptor(id: SourceId, kinds: readonly string[] = ["met"]): SourceDes
     interval: MINUTE,
     slowAfter: 10_000,
     auth: "none",
+    ...(id === SKIP ? { observeSkip: { reason: SKIP_REASON_TEXT, bound: { reports: 2, per: HOUR } } } : {}),
   };
 }
 
@@ -134,13 +139,14 @@ function channel(now: () => number): { readonly procedures: ChannelProcedures; r
 }
 
 /** One world of a test: a log, a clock, a channel and the planned reports of each source. A runtime opens on them. */
-function world() {
+function world(recipients: readonly Recipient[] = [RECIPIENT], assess: AssessPolicy = BY_SEVERITY) {
   const clock = fakeWallClock(T0);
   const log = openRuntimeLog(":memory:");
   const push = channel(() => clock.now());
   const plans = new Map<SourceId, Planned[]>([
     [OLD, []],
     [NEW, []],
+    [SKIP, []],
   ]);
   const open = (ids: readonly SourceId[]) =>
     openRuntime({
@@ -150,7 +156,7 @@ function world() {
       watch: () => ({ places: [KANSAS], kinds: ["met"] }),
       view: VIEW,
       run: `run-${String(clock.now())}`,
-      delivery: { recipients: [RECIPIENT], channels: [push.procedures], assess: BY_SEVERITY, pollEvery: 30_000, retry: 15_000, callLimit: 10_000, flightLimit: 40_000 },
+      delivery: { recipients, channels: [push.procedures], assess, pollEvery: 30_000, retry: 15_000, callLimit: 10_000, flightLimit: 40_000 },
     });
   const plan = (id: SourceId, ...entries: Planned[]) => plans.get(id)!.push(...entries);
   return { clock, log, push, open, plan };
@@ -198,7 +204,7 @@ describe("cutIncidents", () => {
     const parts = { people: [RECIPIENT.watch], places: [KANSAS], assess: BY_SEVERITY };
     const start: EscalationStart = { incident: reports[0]!.id, level: "notice", person: PERSON, at: T0 };
     const hold: EscalationHold = { incident: reports[1]!.id, level: "notice", person: PERSON, episode: 0, at: T0 };
-    expect(cutIncidents({ modes: {}, starts: [start], holds: [hold] }, merge, found, parts, T0)).toEqual({ sent: found, held: [], lifeSafety: [] });
+    expect(cutIncidents({ modes: {}, starts: [start], holds: [hold] }, merge, found, parts, T0)).toEqual({ sent: found, held: [], missed: [], lifeSafety: [], over: new Map() });
     const cut = cutIncidents({ modes: { [NEW]: { since: T0 } }, starts: [start], holds: [hold] }, merge, found, parts, T0);
     expect(cut.sent.map((incident) => incident.anchor)).toEqual([reports[0]!.id, reports[1]!.id]);
     expect(cut.held.map((incident) => incident.anchor)).toEqual([reports[2]!.id]);
@@ -266,8 +272,12 @@ describe("the observe mode in the passes of the runtime (AL-73)", () => {
     await clock.advance(burst + DAY - clock.now() + MINUTE);
     const passed = await runtime.pass();
     expect(passed.modes?.find((entry) => entry.source === NEW)?.mode).toBe("live");
+    // The cut line of the held notices (AL-275) ends with the held line.
     await clock.advance(1);
-    expect(kindsOf(await runtime.pass(), "system.health.observe")).toEqual([["cancel", "system.health.observe"]]);
+    expect(kindsOf(await runtime.pass(), "system.health.observe")).toEqual([
+      ["cancel", "system.health.observe-cut"],
+      ["cancel", "system.health.observe"],
+    ]);
     log.close();
   });
 
@@ -282,17 +292,95 @@ describe("the observe mode in the passes of the runtime (AL-73)", () => {
     expect(first.wakeAt).toBe(first.at + 1);
     await clock.advance(1);
     const next = await runtime.pass();
-    expect(kindsOf(next, "system.health.observe")).toEqual([["alert", "system.health.observe-life-safety"]]);
+    // The cut holds b2, a notice, from the person. Thus the owner gets a cut line too (AL-275).
+    expect(kindsOf(next, "system.health.observe")).toEqual([
+      ["alert", "system.health.observe-cut"],
+      ["alert", "system.health.observe-life-safety"],
+    ]);
     // The incident has a delivery now. The note stays open, because the incident still reaches the person at life-safety.
     await clock.advance(MINUTE);
     expect(kindsOf(await runtime.pass(), "system.health.observe")).toEqual([]);
-    expect(Object.keys(runtime.state().lines.open).filter((line) => line.startsWith("observe/"))).toEqual([`observe/${NEW}/life-safety`]);
+    expect(Object.keys(runtime.state().lines.open).filter((line) => line.startsWith("observe/")).sort()).toEqual([`observe/${NEW}/cut`, `observe/${NEW}/life-safety`]);
     // The incident expires after three days. The note ends in the pass after.
     await clock.advance(3 * DAY);
     await runtime.pass();
     await clock.advance(1);
-    expect(kindsOf(await runtime.pass(), "system.health.observe")).toEqual([["cancel", "system.health.observe-life-safety"]]);
+    expect(kindsOf(await runtime.pass(), "system.health.observe")).toEqual([
+      ["cancel", "system.health.observe-cut"],
+      ["cancel", "system.health.observe-life-safety"],
+    ]);
     expect(titles(push.sent)).toEqual(["Flood b1"]);
     log.close();
+  });
+
+  it("tells the owner each held report of a source in the observe mode in the next digest, with the count and the short id (AL-275)", async () => {
+    // The owner watches the sources (the subjects of the system alerts.source) and gets a digest at 07:00 in Chicago.
+    const OWNER = "owner-1" as PersonId;
+    const daily = { zone: "America/Chicago", time: "07:00" };
+    const owner: Recipient = {
+      watch: { person: OWNER, places: [], rules: [], subjects: [{ system: "alerts.source" }] },
+      policies: [...POLICIES, { level: "digest", steps: [{ channel: PUSH, at: 0 }], exhaustedAfter: 0, daily }],
+      addresses: { push: { user: "fake-owner" } },
+    };
+    // The default policy gives the system lines their levels: the cut line is minor and future, thus a digest.
+    const { clock, log, push, open, plan } = world([RECIPIENT, owner], DEFAULT_ASSESS_POLICY);
+    await open([OLD]).pass();
+    await clock.advance(MINUTE);
+    const start = clock.now();
+    plan(NEW, { key: "b1", issued: start, severity: "moderate" });
+    const runtime = open([OLD, NEW]);
+    const first = await runtime.pass();
+    expect(titles(push.sent)).toEqual([]);
+    expect(first.wakeAt).toBe(first.at + 1);
+    // The cut line goes into the view of the next pass.
+    await clock.advance(1);
+    const next = await runtime.pass();
+    expect(kindsOf(next, "system.health.observe-cut")).toEqual([["alert", "system.health.observe-cut"]]);
+    // The next digest of the owner is at 07:00 in Chicago (12:00 UTC). The source still observes then.
+    await clock.advance(Date.UTC(2026, 3, 2, 12, 0, 0) - clock.now());
+    await runtime.pass();
+    const anchor = reportId({ source: NEW, key: "b1", sent: start });
+    const digests = push.sent.filter((message) => message.level === "digest" && message.person === OWNER);
+    expect(digests).toHaveLength(1);
+    expect(digests[0]!.body).toContain(`The source ${NEW}: the observe mode held 1 alert: ${anchor.slice(0, 8)}.`);
+    expect(titles(push.sent)).toEqual([]);
+    log.close();
+  });
+
+  it("puts a source with a skip live at its first pass, and holds its incidents while it is over its bound, with a cut line (AL-275)", async () => {
+    const { clock, log, push, open, plan } = world();
+    await open([OLD]).pass();
+    await clock.advance(MINUTE);
+    const start = clock.now();
+    plan(SKIP, { key: "s1", issued: start, severity: "moderate" });
+    const runtime = open([OLD, SKIP]);
+    const first = await runtime.pass();
+    expect(first.modes?.find((entry) => entry.source === SKIP)).toEqual({ source: SKIP, mode: "live", live: start });
+    expect(modeIds(log)).toEqual([`mode:${OLD}:live`, `mode:${SKIP}:live`]);
+    expect([...log.read()].find((event) => event.id === `mode:${SKIP}:live`)).toMatchObject({ reason: `${SKIP_REASON}${SKIP_REASON_TEXT}` });
+    expect(titles(push.sent)).toEqual(["Flood s1"]);
+    // Two more reports in the hour: 3 reports over the bound of 2. The cut holds the new incidents.
+    await clock.advance(MINUTE);
+    plan(SKIP, { key: "s2", issued: clock.now(), severity: "moderate" }, { key: "s3", issued: clock.now(), severity: "moderate" });
+    await runtime.pass();
+    expect(titles(push.sent)).toEqual(["Flood s1"]);
+    await clock.advance(1);
+    const next = await runtime.pass();
+    expect(kindsOf(next, "system.health.observe-cut")).toEqual([["alert", "system.health.observe-cut"]]);
+    expect(next.view.step.reports.find((entry) => entry.kind.code === "system.health.observe-cut")?.description).toBe("The source is over its volume bound: 3 reports in 1 hour, bound 2.");
+    // One hour after the first report, 2 reports are in the window. The cut sends the held incidents, and the cut line ends.
+    await clock.advance(start + HOUR - clock.now());
+    await runtime.pass();
+    expect(titles(push.sent).sort()).toEqual(["Flood s1", "Flood s2", "Flood s3"]);
+    await clock.advance(1);
+    expect(kindsOf(await runtime.pass(), "system.health.observe-cut")).toEqual([["cancel", "system.health.observe-cut"]]);
+    log.close();
+  });
+
+  it("puts a source with a skip that observes from an earlier build live at its next pass (AL-275)", () => {
+    const events = modeEvents({ modes: { [SKIP]: { since: T0 } } }, [descriptor(SKIP), descriptor(OLD)], T0 + HOUR);
+    expect(events.map((event) => [event.id, event.reason])).toEqual([[`mode:${SKIP}:live`, `${SKIP_REASON}${SKIP_REASON_TEXT}`], [`mode:${OLD}:observe`, "new source"]]);
+    expect(modeEvents({ modes: { [SKIP]: { since: T0, live: T0 + HOUR } } }, [descriptor(SKIP)], T0 + 2 * HOUR)).toEqual([]);
+    expect(() => modeEvents({ modes: {} }, [{ ...descriptor(SKIP), observeSkip: { reason: "", bound: { reports: 2, per: HOUR } } }], T0)).toThrow(/no reason/);
   });
 });

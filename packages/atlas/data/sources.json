@@ -2896,12 +2896,12 @@
       "url": "https://oag.ca.gov/conditions",
       "automated": "unclear",
       "redistribution": "allowed",
-      "note": "The conditions of use put the content in the public domain. They do not address automated access. The full list is a CSV at /privacy/databreach/list-export."
+      "note": "The conditions of use put the content in the public domain. They do not address automated access. The robots file asks for 10 s between two requests and does not disallow the CSV. The full list is a CSV at /privacy/databreach/list-export."
     },
     "cost": "free",
-    "delay": "Notices appear on the reported date. The newest was dated 17 Nov 2026 at the check.",
-    "history": "The CSV holds more than 1,000 rows. The start date is not stated.",
-    "rateLimit": "unknown",
+    "delay": "Notices appear on the reported date. The CSV of 2026-11-28 had 67 notices in the last 30 days.",
+    "history": "The CSV of 2026-11-28 held 5466 rows of approximately 350 kB, the newest first.",
+    "rateLimit": "Crawl-delay 10 in robots.txt. The adapter asks for the CSV once each 6 hours, with etag and last-modified.",
     "calibration": null,
     "coverage": "Breach notices that organizations send to the California AG, with breach dates and report date.",
     "origins": [
@@ -2914,9 +2914,9 @@
       "topic"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A public CSV of all notices with a new row on most days. A new row is a new breach notice.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-breach-notices",
+    "reason": "A public CSV of all notices with a new row on most days. A new row is a new breach notice. The adapter reads the CSV: each notice with a reported date in the last 30 days gives one likely report, with no area. The columns are the name, the dates of the breach (none, one or more) and the reported date.",
     "evidence": [
       "https://oag.ca.gov/privacy/databreach/list",
       "https://oag.ca.gov/privacy/databreach/list-export",
@@ -4158,25 +4158,25 @@
   },
   {
     "id": "cfsre-nps-discovery",
-    "name": "CFSRE NPS Discovery public alerts",
+    "name": "CFSRE NPS Discovery: the public alerts (RSS and Atom feeds)",
     "classes": [
       "health.drug-supply-threat"
     ],
-    "url": "https://www.cfsre.org/nps-discovery/public-alerts",
-    "access": "page",
+    "url": "https://www.cfsre.org/nps-discovery/public-alerts?format=feed&type=rss",
+    "access": "feed",
     "auth": "none",
     "terms": {
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The page returned HTTP 403 to the fetch tool."
+      "note": "The round found no terms page on www.cfsre.org, and a search found none. The robots.txt permits the path of the public alerts (round 75)."
     },
-    "cost": "unknown",
-    "delay": "unknown",
-    "history": "unknown",
+    "cost": "free",
+    "delay": "unknown (on 2026-12-01 the newest item of the feed was of 2026-04-23)",
+    "history": "The page lists the alerts in 6 pages of 10 items. The feed gives the newest 10 alerts, from 2024-08-08.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US: new psychoactive substances and adulterants found in drug testing.",
+    "coverage": "United States, with some global alerts: new psychoactive substances and toxic adulterants in the drug supply, from forensic and drug checking samples. Each item has a title, a link and a date.",
     "origins": [
       "cfsre"
     ],
@@ -4185,10 +4185,14 @@
     ],
     "subjectIds": null,
     "risks": [],
-    "decision": "later",
+    "decision": "plan",
     "adapter": null,
-    "reason": "Early notice of dangerous drugs; access needs a check.",
-    "evidence": [],
+    "reason": "The feed gives each public alert about a new dangerous substance in the drug supply, with no key. The alerts come from forensic and drug checking samples.",
+    "evidence": [
+      "https://www.cfsre.org/nps-discovery/public-alerts",
+      "https://www.cfsre.org/nps-discovery/public-alerts?format=feed&type=rss",
+      "https://www.cfsre.org/robots.txt"
+    ],
     "round": 1
   },
   {
@@ -12152,7 +12156,7 @@
   },
   {
     "id": "irs-disaster-relief",
-    "name": "IRS tax relief in disaster situations",
+    "name": "IRS: tax relief in disaster situations (web page)",
     "classes": [
       "civic.tax-relief"
     ],
@@ -12162,15 +12166,15 @@
     "terms": {
       "url": null,
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "A list of announcements; no feed."
+      "redistribution": "allowed",
+      "note": "The pages are works of the US government, with no copyright. The round found no rule on automated reading. The robots.txt permits the paths of the newsroom (round 76)."
     },
     "cost": "free",
-    "delay": "unknown",
-    "history": "unknown",
+    "delay": "unknown (on 2026-12-01 the newest item, TX-2026-05, had the date 2026-10-27)",
+    "history": "The page lists the relief items by year, from 2018. The list of 2026 had 33 items on 2026-12-01.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US states, counties, tribes and territories.",
+    "coverage": "United States: the states, tribal areas and territories with a FEMA declaration. Each release names the counties and the new deadline.",
     "origins": [
       "irs"
     ],
@@ -12181,9 +12185,12 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Useful but low urgency; page only.",
+    "reason": "The page is the full list of the disaster relief of the IRS, but it has no feed. The round found no rule that lets automated reading of a page.",
     "evidence": [
-      "https://www.irs.gov/newsroom/tax-relief-in-disaster-situations"
+      "https://www.irs.gov/newsroom/tax-relief-in-disaster-situations",
+      "https://www.irs.gov/newsroom/around-the-nation",
+      "https://www.irs.gov/newsroom/irs-announces-tax-relief-for-texans-impacted-by-july-storms-various-deadlines-postponed-to-feb-1-2027",
+      "https://www.irs.gov/robots.txt"
     ],
     "round": 1
   },
@@ -18713,23 +18720,25 @@
     "cost": "free",
     "delay": "Immediate feed every 60 minutes, complete feed every 6 hours.",
     "history": "unknown",
-    "rateLimit": "unknown",
+    "rateLimit": "unknown. The complete feed changes each 6 hours, and the adapter asks once each hour.",
     "calibration": null,
     "coverage": "Ransomware victim claims with group and date, and a complete feed with the target country.",
     "origins": [
-      "ransomfeed"
+      "ransomfeed",
+      "ransomware-groups"
     ],
     "path": [
-      "feeds.ransomfeed.it"
+      "feeds.ransomfeed.it",
+      "cdn:hostinger"
     ],
     "subjectIds": [
       "topic",
-      "iso3166"
+      "domain"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A free, open source of claims for cross-checks. Feeds for USA and Italy give a simple country filter.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-ransomware",
+    "reason": "A free, open source of claims for cross-checks. The adapter reads the complete feed: each claim of the last 7 days gives one report with its group, its country and the domain of the victim. The text of a post is not kept.",
     "evidence": [
       "https://ransomfeed.it/",
       "https://ransomfeed.it/?page=rss"
@@ -18754,22 +18763,24 @@
     "cost": "free",
     "delay": "unknown",
     "history": "unknown",
-    "rateLimit": "unknown",
+    "rateLimit": "unknown. The adapter asks for /api/recent once each 15 minutes.",
     "calibration": null,
     "coverage": "Victim posts from 647 ransomware and extortion groups, with group, date and description.",
     "origins": [
-      "ransomlook"
+      "ransomlook",
+      "ransomware-groups"
     ],
     "path": [
       "www.ransomlook.io"
     ],
     "subjectIds": [
-      "topic"
+      "topic",
+      "domain"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "An open-license second source next to ransomware.live, with JSON and RSS. The site says posts are claims, so the alert must say so too.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-ransomware",
+    "reason": "An open-license second source next to ransomware.live, with JSON and RSS. The site says posts are claims, so the alert must say so too. The adapter reads /api/recent: each public post of the last 7 days gives one report that says who claims the attack. The description, the magnet link and the screenshot are not kept.",
     "evidence": [
       "https://www.ransomlook.io/doc/",
       "https://www.ransomlook.io/about",
@@ -21925,7 +21936,8 @@
       "nws"
     ],
     "path": [
-      "www.tsunami.gov"
+      "www.tsunami.gov",
+      "cdn:akamai"
     ],
     "subjectIds": [
       "ugc",
@@ -22636,7 +22648,7 @@
   },
   {
     "id": "usps-service-alerts",
-    "name": "USPS service alerts",
+    "name": "USPS: the service alerts of the newsroom (web page)",
     "classes": [
       "infra.postal.disruption",
       "civic.labor-action"
@@ -22645,17 +22657,17 @@
     "access": "page",
     "auth": "none",
     "terms": {
-      "url": null,
+      "url": "https://about.usps.com/who/legal/terms-of-use.htm",
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "No RSS or subscription named on the page."
+      "redistribution": "limited",
+      "note": "The terms of use permit personal, non-commercial use only. A copy, a transmission or a distribution needs written permission. The terms say nothing about automated reading. The robots.txt of about.usps.com is empty (round 77)."
     },
     "cost": "free",
-    "delay": "unknown",
-    "history": "unknown",
+    "delay": "Hours: on 2026-12-01 the page showed an update of 10:30 a.m. ET of the same day.",
+    "history": "The page shows only the current alerts. It links a page for residential delivery and a page for international suspensions.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US: weather, facility closures, suspended ZIP codes, international suspensions.",
+    "coverage": "United States: weather, facility closures, suspended ZIP codes of military and diplomatic mail, and international suspensions. On 2026-12-01 it told that mail to Canada was suspended because of a strike.",
     "origins": [
       "usps"
     ],
@@ -22666,9 +22678,13 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Official mail disruptions by area. The decision is later because a page source needs terms that let automated reading.",
+    "reason": "The page has no feed, and the terms limit use to personal, non-commercial use (AL-195). A page source needs terms that let automated reading.",
     "evidence": [
-      "https://about.usps.com/newsroom/service-alerts/"
+      "https://about.usps.com/newsroom/service-alerts/",
+      "https://about.usps.com/newsroom/service-alerts/residential/",
+      "https://about.usps.com/newsroom/service-alerts/international/",
+      "https://about.usps.com/who/legal/terms-of-use.htm",
+      "https://about.usps.com/robots.txt"
     ],
     "round": 1
   },
@@ -22931,8 +22947,7 @@
     "id": "washington-ag-breach-data",
     "name": "Washington AG data breach notifications (data.wa.gov sb4j-ca4h)",
     "classes": [
-      "cyber.data-breach",
-      "cyber.ransomware.victim"
+      "cyber.data-breach"
     ],
     "url": "https://data.wa.gov/resource/sb4j-ca4h.json",
     "access": "api",
@@ -22941,12 +22956,12 @@
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "A Socrata dataset with JSON, CSV and XML. The data.gov catalog page states no license. The data.wa.gov terms page was not opened."
+      "note": "A Socrata dataset with JSON, CSV and XML. The data.gov catalog page and the metadata of the dataset state no license. The attribution is the Washington State Attorney General's Office Consumer Protection Division. The robots file allows /resource with a crawl delay of 1."
     },
     "cost": "free",
-    "delay": "Days: the newest record was submitted 14 Nov 2026 and the dataset was updated 17 Nov 2026.",
-    "history": "unknown",
-    "rateLimit": "unknown",
+    "delay": "Days: the dataset gets new rows each day. The newest record on 2026-11-28 was submitted 14 Nov 2026.",
+    "history": "The dataset held 1710 rows on 2026-11-28.",
+    "rateLimit": "Crawl-delay 1 in robots.txt. The adapter asks for the newest 200 rows once each 6 hours, with etag.",
     "calibration": null,
     "coverage": "Breach notices to the Washington AG, with residents affected, cause, cyberattack type and dates.",
     "origins": [
@@ -22959,9 +22974,9 @@
       "topic"
     ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A structured open-data API with cause and attack-type fields, simple to poll each day. The attack type can mark ransomware cases.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-breach-notices",
+    "reason": "A structured open-data API with cause and attack-type fields, simple to poll. The adapter reads the newest rows: each notice with a submitted date in the last 30 days gives one likely report, with no area, and the count of residents, the cause, the attack type and the industry as parameters. The attack type Ransomware stays a parameter: a notice is not a claim of a group, so the class cyber.ransomware.victim is not given.",
     "evidence": [
       "https://data.wa.gov/resource/sb4j-ca4h.json?$limit=3&$order=datesubmitted%20DESC",
       "https://catalog.data.gov/dataset/data-breach-notifications-affecting-washington-residents"
@@ -24516,7 +24531,7 @@
     "risks": [],
     "adapter": null,
     "round": 26,
-    "decision": "plan",
+    "decision": "later",
     "id": "ukpn-national-energy-outage",
     "name": "UK Power Networks power cuts (Opendatasoft API)",
     "classes": [
@@ -24527,9 +24542,9 @@
     "auth": "none",
     "terms": {
       "url": "https://ukpowernetworks.opendatasoft.com/explore/dataset/ukpn-national-energy-outage/information/",
-      "automated": "allowed",
+      "automated": "unclear",
       "redistribution": "allowed",
-      "note": "The metadata of the dataset gives the licence CC BY 4.0."
+      "note": "The metadata of the dataset gives the licence CC BY 4.0. But the robots.txt of ukpowernetworks.opendatasoft.com disallows /api/ for each agent (round 74)."
     },
     "delay": "One read on 2026-11-25 gave 117 records with an as_at_date of 13:31 UTC. The dataset changed at 13:36 UTC.",
     "history": "unknown (the dataset holds the open and the recent power cuts)",
@@ -24541,7 +24556,7 @@
     "path": [
       "ukpowernetworks.opendatasoft.com"
     ],
-    "reason": "A distribution operator gives its live power cuts under an open licence, with no key. Other operators also publish on Opendatasoft, so one adapter can read more of them.",
+    "reason": "A distribution operator gives its live power cuts under an open licence, with no key. But the robots.txt disallows the /api/ path, so the source waits for an allowed path.",
     "evidence": [
       "https://ukpowernetworks.opendatasoft.com/api/explore/v2.1/catalog/datasets/ukpn-national-energy-outage/records?limit=5",
       "https://ukpowernetworks.opendatasoft.com/api/explore/v2.1/catalog/datasets/ukpn-national-energy-outage"
@@ -30090,5 +30105,2583 @@
       "https://tieto.traficom.fi/robots.txt",
       "https://tieto.traficom.fi/en/statistics/satellite-navigation-service-interferences-finland"
     ]
+  },
+  {
+    "id": "twc-warn-listings",
+    "name": "Texas Workforce Commission: the WARN notices of each year (Excel files)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://www.twc.texas.gov/data-reports/warn-notice",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.twc.texas.gov/agency/laws-rules-policy",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The policies of TWC say nothing about automated reading. TWC asserts its copyright and reserves all other rights. The policies forbid frames and the display of TWC content as the content of another body. The robots.txt of www.twc.texas.gov permits the path of the files."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown (the file of 2026-11-24 had notices up to 2026-11-23)",
+    "history": "The page gives one file for each year from 2020 to 2026.",
+    "rateLimit": "unknown",
+    "coverage": "Texas: each WARN notice of a plant closure or a mass layoff. Each row has the job site, the county, the city, the count of workers and the layoff date. On 2026-11-30 the file of 2026 had 123 notices.",
+    "origins": [
+      "twc"
+    ],
+    "path": [
+      "www.twc.texas.gov"
+    ],
+    "decision": "plan",
+    "reason": "The file gives each WARN notice of Texas with no key, and TWC updates it during the year. A notice comes about 60 days before the layoff. A user who names an employer can match it.",
+    "evidence": [
+      "https://www.twc.texas.gov/data-reports/warn-notice",
+      "https://www.twc.texas.gov/sites/default/files/oei/docs/warn-act-listings-2026-twc.xlsx",
+      "https://www.twc.texas.gov/agency/laws-rules-policy",
+      "https://www.twc.texas.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "texas-open-data-warn",
+    "name": "Texas Open Data Portal: the WARN notices of TWC (Socrata dataset 8w53-c4f6, JSON)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://data.texas.gov/resource/8w53-c4f6.json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The metadata of the dataset has no licence. The footer of the portal links to the terms of service of Socrata, and the round did not read them. The robots.txt of data.texas.gov permits the /resource paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "Months: on 2026-11-30 the newest notice date was 2026-06-23, and the rows had their last update on 2026-07-07.",
+    "history": "The description tells of the notices of the current year. The read gave 2368 rows.",
+    "rateLimit": "unknown",
+    "coverage": "Texas: the same fields as the Excel files of TWC. A search of the Socrata catalog for WARN and for worker adjustment found no other WARN dataset.",
+    "origins": [
+      "twc"
+    ],
+    "path": [
+      "data.texas.gov"
+    ],
+    "decision": "later",
+    "reason": "The API gives the WARN notices of Texas as JSON with no key. But the rows stopped on 2026-07-07, and the Excel file of TWC is current.",
+    "evidence": [
+      "https://data.texas.gov/api/views/8w53-c4f6.json",
+      "https://data.texas.gov/resource/8w53-c4f6.json?$select=count(*),max(notice_date),max(wfdd_received_date)",
+      "https://data.texas.gov/robots.txt",
+      "https://data.texas.gov/",
+      "https://api.us.socrata.com/api/catalog/v1?q=WARN&limit=100"
+    ]
+  },
+  {
+    "id": "edd-warn-report",
+    "name": "California EDD: the WARN report of the current fiscal year (Excel file)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://edd.ca.gov/en/jobs_and_training/layoff_services_warn",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://edd.ca.gov/en/about_edd/conditions_of_use/",
+      "automated": "forbidden",
+      "redistribution": "allowed",
+      "note": "The conditions of use forbid bots, spiders and other automated tools that scrape data, unless the State explicitly permits them. They tell that most of the information is public and can be shared or copied. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "The EDD updates the file each Tuesday and Thursday. The file of 2026-11-24 had notices processed up to 2026-11-18.",
+    "history": "The file covers the fiscal year from 2026-07-01. PDF reports give the earlier fiscal years from 2014.",
+    "rateLimit": "unknown",
+    "coverage": "California: each WARN notice, with the county, the notice date, the effective date, the company, the type, the count of workers and the address. The file had 594 notices.",
+    "origins": [
+      "ca-edd"
+    ],
+    "path": [
+      "edd.ca.gov"
+    ],
+    "decision": "reject",
+    "reason": "The file gives each WARN notice of California with no key. But the conditions of use of the site forbid automated tools that scrape data.",
+    "evidence": [
+      "https://edd.ca.gov/en/jobs_and_training/layoff_services_warn",
+      "https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx",
+      "https://edd.ca.gov/en/about_edd/conditions_of_use/",
+      "https://edd.ca.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "wa-esd-warn-database",
+    "name": "Washington Employment Security Department: the WARN layoff and closure database (HTML table in a frame)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://esd.wa.gov/employer-requirements/layoffs-and-employee-notifications/worker-adjustment-and-retraining-notification-warn-layoff-and-closure-database",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms for the database. The robots.txt of esd.wa.gov permits the page. The read of the robots.txt of fortress.wa.gov, the host of the frame, ended with a connection reset."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Washington: each WARN notice, with the employer, the places, the effective date, the count of workers, the type and the date of receipt.",
+    "origins": [
+      "wa-esd"
+    ],
+    "path": [
+      "esd.wa.gov"
+    ],
+    "decision": "later",
+    "reason": "The page shows the table in a frame from fortress.wa.gov, with no feed. The round could not read the robots.txt of that host, so it read no other path.",
+    "evidence": [
+      "https://esd.wa.gov/about-employees/warn",
+      "https://esd.wa.gov/employer-requirements/layoffs-and-employee-notifications/worker-adjustment-and-retraining-notification-warn-layoff-and-closure-database",
+      "https://esd.wa.gov/robots.txt",
+      "https://fortress.wa.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "dila-bodacc-pcl",
+    "name": "DILA: the BODACC files of the collective procedures (PCL, XML in a tar file for each issue)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://echanges.dila.gouv.fr/OPENDATA/BODACC/FluxAnneeCourante/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.data.gouv.fr/datasets/bodacc",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The dataset on data.gouv.fr has the Licence Ouverte (fr-lo), which permits reuse with credit. The terms say nothing about automated reading. echanges.dila.gouv.fr has no robots.txt. A discussion of the dataset asks reusers to delete the notices that the BODACC removes."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "One file for each issue of the BODACC, about each working day. The file of the issue of 2026-11-30 had the time 12:00:31 GMT.",
+    "history": "The folder FluxAnneeCourante holds the files of the current year. The folder FluxHistorique holds the earlier years.",
+    "rateLimit": "unknown",
+    "coverage": "France: the judgments of the commercial courts on companies and traders, with the court, the company and its RCS number. The file of 2026-11-30 had 628 notices, 124 of them openings of a judicial liquidation.",
+    "origins": [
+      "dila"
+    ],
+    "path": [
+      "echanges.dila.gouv.fr"
+    ],
+    "decision": "plan",
+    "reason": "The files give each judgment of safeguard, receivership or liquidation of a French company, with no key. A closure is a loss of income for each worker. A user who names an employer can match its RCS number.",
+    "evidence": [
+      "https://www.data.gouv.fr/api/1/datasets/bodacc/",
+      "https://echanges.dila.gouv.fr/OPENDATA/BODACC/",
+      "https://echanges.dila.gouv.fr/OPENDATA/BODACC/FluxAnneeCourante/",
+      "https://echanges.dila.gouv.fr/OPENDATA/BODACC/FluxAnneeCourante/PCL_BXA20260230.taz",
+      "https://echanges.dila.gouv.fr/robots.txt"
+    ]
+  },
+  {
+    "id": "bodacc-ods-api",
+    "name": "DILA: the BODACC API on Opendatasoft (dataset annonces-commerciales, JSON)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://bodacc-datadila.opendatasoft.com/api/explore/v2.0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.data.gouv.fr/dataservices/672cf66ea47b8d4c15d13d5b",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The DILA offers the API free of charge for reuse, under the Licence Ouverte. But the robots.txt of bodacc-datadila.opendatasoft.com and of www.bodacc.fr disallows /api/ for each agent."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "France: the same notices as the files of the BODACC, with filters.",
+    "origins": [
+      "dila"
+    ],
+    "path": [
+      "bodacc-datadila.opendatasoft.com"
+    ],
+    "decision": "later",
+    "reason": "The robots.txt disallows the /api/ paths, so the round did not read the API. The files of echanges.dila.gouv.fr give the same notices.",
+    "evidence": [
+      "https://www.data.gouv.fr/api/1/dataservices/672cf66ea47b8d4c15d13d5b/",
+      "https://bodacc-datadila.opendatasoft.com/robots.txt",
+      "https://www.bodacc.fr/robots.txt"
+    ]
+  },
+  {
+    "id": "eurofound-erm-events",
+    "name": "Eurofound: the restructuring events database of the European Restructuring Monitor",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://apps.eurofound.europa.eu/restructuring-events/search",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.eurofound.europa.eu gave 429. apps.eurofound.europa.eu has no robots.txt. The round read no terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "Since 2002, according to search results.",
+    "rateLimit": "unknown",
+    "coverage": "The 27 EU Member States and Norway: large restructuring events with the announced job losses, from media reports, according to search results.",
+    "origins": [
+      "eurofound"
+    ],
+    "path": [
+      "apps.eurofound.europa.eu"
+    ],
+    "decision": "later",
+    "reason": "The database gives the announced job losses of large employers in Europe. But the main host gave 429, so the round read no other path.",
+    "evidence": [
+      "https://www.eurofound.europa.eu/robots.txt",
+      "https://apps.eurofound.europa.eu/robots.txt"
+    ]
+  },
+  {
+    "id": "uk-gazette-insolvency",
+    "name": "The Gazette: the insolvency notices of the United Kingdom",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://www.thegazette.co.uk/insolvency",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.thegazette.co.uk/data",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.thegazette.co.uk gave 202 with an empty body, so the round read no other path. Search results tell of a linked data API and a paid data service."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The United Kingdom: the notices of winding-up, administration and bankruptcy, according to search results.",
+    "origins": [
+      "uk-gazette"
+    ],
+    "path": [
+      "www.thegazette.co.uk"
+    ],
+    "decision": "later",
+    "reason": "The notices tell of the insolvency of a company. But the robots.txt gave no rules, so the round read no other path.",
+    "evidence": [
+      "https://www.thegazette.co.uk/robots.txt"
+    ]
+  },
+  {
+    "id": "quebec-collective-layoff-lists",
+    "name": "The Quebec ministry of labour (MTESS): the monthly lists of the notices of collective layoff (PDF)",
+    "classes": [
+      "personal.income-loss"
+    ],
+    "url": "https://www.quebec.ca/entreprises-et-travailleurs-autonomes/administrer-gerer/embauche-gestion-personnel/licenciement-depart-employe/licenciement-collectif",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.quebec.ca/conditions-utilisation",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The conditions of use of Québec.ca permit only personal and non-commercial use. The government keeps the exclusive rights of the information. cdn-contenu.quebec.ca has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 72,
+    "delay": "A month or more: one PDF list for each month. The list of 2026-10 gave 404 on 2026-11-30.",
+    "history": "Search results give monthly lists from 2024.",
+    "rateLimit": "unknown",
+    "coverage": "Quebec: each notice of collective layoff, with the region, the employer, the dates and the count of workers, according to search results.",
+    "origins": [
+      "quebec-mtess"
+    ],
+    "path": [
+      "cdn-contenu.quebec.ca"
+    ],
+    "decision": "reject",
+    "reason": "The lists are monthly PDF files, so they are records, not alerts. The conditions of use permit only personal and non-commercial use.",
+    "evidence": [
+      "https://www.quebec.ca/entreprises-et-travailleurs-autonomes/administrer-gerer/embauche-gestion-personnel/licenciement-depart-employe/licenciement-collectif",
+      "https://www.quebec.ca/conditions-utilisation",
+      "https://www.quebec.ca/robots.txt",
+      "https://cdn-contenu.quebec.ca/robots.txt",
+      "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/emploi-solidarite-sociale/publications-adm/documents-administratifs/avis_licenciements_collectifs/LI_licenciement-collectif_2026-10_MESS.pdf"
+    ]
+  },
+  {
+    "id": "doe-oe417-summaries",
+    "name": "US DOE: the annual summaries of the electric disturbance events of form OE-417 (Excel files)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://www.oe.netl.doe.gov/OE417_annual_summary.aspx",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.oe.netl.doe.gov/oe417.aspx",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round could not read the host, so it read no terms. Search results tell that the data of Schedule 1 of the form is not confidential. The robots.txt of doe417.pnnl.gov gave the HTML of an application."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "unknown (the host did not answer)",
+    "history": "From 2000, according to search results.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: each event that a utility or a balancing authority reports on form OE-417. Round 23 found that the summaries give the cases of this class.",
+    "origins": [
+      "doe-ceser"
+    ],
+    "path": [
+      "www.oe.netl.doe.gov"
+    ],
+    "decision": "later",
+    "reason": "The summaries give each physical attack on the grid with its date, its area and the customers out. But the connection to the host timed out at three reads.",
+    "evidence": [
+      "https://www.oe.netl.doe.gov/robots.txt",
+      "https://doe417.pnnl.gov/robots.txt"
+    ]
+  },
+  {
+    "id": "eia-major-disturbances",
+    "name": "US EIA: the major disturbances and unusual occurrences (Appendix B of the Electric Power Monthly and its archive)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://www.eia.gov/electricity/data/disturbance/disturb_events_archive.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms of EIA. The robots.txt of www.eia.gov permits the paths of the archive and of the Electric Power Monthly."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "Stopped: the archive page tells of a last update in September 2022.",
+    "history": "The archive gives a file for each year from 1999 to 2022.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the events of form OE-417 up to 2023.",
+    "origins": [
+      "eia"
+    ],
+    "path": [
+      "www.eia.gov"
+    ],
+    "decision": "reject",
+    "reason": "The tables come from form OE-417, but they stopped. The Electric Power Monthly marks Appendix B as suspended, and its newest table is of 2023.",
+    "evidence": [
+      "https://www.eia.gov/robots.txt",
+      "https://www.eia.gov/electricity/data/disturbance/disturb_events_archive.html",
+      "https://www.eia.gov/electricity/monthly/"
+    ]
+  },
+  {
+    "id": "hydro-quebec-bis-outages",
+    "name": "Hydro-Québec: the current outages (the BIS files, JSON)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/information/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.hydroquebec.com/documents-data/open-data/licence.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "Hydro-Québec gives its open data under the licence CC BY-NC 4.0, which forbids commercial use. The licence says nothing about automated reading. The robots.txt of pannes.hydroquebec.com permits the path of the files."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "About 10 minutes: two reads on 2026-11-30 gave the versions of 15:30 and 15:40 local time.",
+    "history": "None: the files hold the current outages.",
+    "rateLimit": "unknown",
+    "coverage": "Quebec: each current outage with the customers out, the start, the estimated end, a point, the status and a cause code. The read of 2026-11-30 had 38 outages.",
+    "origins": [
+      "hydro-quebec"
+    ],
+    "path": [
+      "pannes.hydroquebec.com"
+    ],
+    "decision": "reject",
+    "reason": "The cause codes have groups for equipment, weather, accident or incident, vegetation and animals. No code names an attack, vandalism or theft, so the class gets no signal.",
+    "evidence": [
+      "https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/information/",
+      "https://www.hydroquebec.com/documents-data/open-data/licence.html",
+      "https://pannes.hydroquebec.com/robots.txt",
+      "https://pannes.hydroquebec.com/pannes/donnees/v3_0/bisversion.json",
+      "https://pannes.hydroquebec.com/pannes/donnees/v3_0/bismarkers20261130154008.json"
+    ]
+  },
+  {
+    "id": "dc-pepco-outage-layer",
+    "name": "DC GIS: the Pepco power outages of the District of Columbia (ArcGIS map service)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The description of the service names one use limit: emergency management. The District uses the data of the outage map of Pepco with permission for that use. maps2.dcgis.dc.gov has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "Up to 5 minutes behind the outage map of Pepco, according to the description of the service.",
+    "history": "None: the layer holds the current outages.",
+    "rateLimit": "unknown",
+    "coverage": "The District of Columbia: each outage order of Pepco with its point, the customers out, the start and the cause. Each order also has the crew status and the estimated restoration. The read of 2026-11-30 had 6 records.",
+    "origins": [
+      "pepco"
+    ],
+    "path": [
+      "maps2.dcgis.dc.gov"
+    ],
+    "decision": "reject",
+    "reason": "The service permits only emergency management. The CAUSE field of the read had only the values Under Evaluation and Planned Outage.",
+    "evidence": [
+      "https://maps2.dcgis.dc.gov/robots.txt",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer?f=pjson",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer/0?f=pjson",
+      "https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_APPS/PepcoPowerOutages2020/MapServer/0/query?where=1%3D1&outFields=CAUSE,OUTAGE_START,KUBRA_TIMESTAMP,CUST_AFFECTED&returnGeometry=false&f=json"
+    ]
+  },
+  {
+    "id": "pnnl-event-correlated-outages",
+    "name": "PNNL: the event-correlated outage dataset of the United States (ZIP files on OpenEI)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://data.openei.org/submissions/6458",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://creativecommons.org/licenses/by/4.0/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The record of the dataset on catalog.data.gov gives the licence CC BY 4.0. The licence says nothing about automated reading. data.openei.org has no robots.txt."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "Years: the release of 2025-04-24 ends in 2023.",
+    "history": "2014 to 2023.",
+    "rateLimit": "unknown",
+    "coverage": "The United States: the major disturbances of DOE-417, such as extreme weather and physical disruptions, each with the outages of EAGLE-I in its counties.",
+    "origins": [
+      "pnnl"
+    ],
+    "path": [
+      "data.openei.org"
+    ],
+    "decision": "reject",
+    "reason": "The dataset joins the events of DOE-417 and the outages of EAGLE-I for 2014 to 2023. It is a study of past events, not an alert.",
+    "evidence": [
+      "https://catalog.data.gov/harvest_record/0e869740-121d-44c7-aa1f-59989a95e223/raw",
+      "https://data.openei.org/robots.txt"
+    ]
+  },
+  {
+    "id": "ladwp-power-outages",
+    "name": "LADWP: the count of power outages of each fiscal year (Socrata dataset r95y-gwez)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://catalog.data.gov/dataset/ladwp-power-outages",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "http://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The record on catalog.data.gov gives the licence CC0 1.0. The robots.txt of catalog.data.gov has no rule, with a crawl delay of 10 seconds. The round did not read data.lacity.org."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "Years: the dataset had its last update on 2020-11-30.",
+    "history": "A count for each fiscal year.",
+    "rateLimit": "unknown",
+    "coverage": "Los Angeles: the count of the power outages of LADWP for each fiscal year, with no cause of each outage.",
+    "origins": [
+      "ladwp"
+    ],
+    "path": [
+      "data.lacity.org"
+    ],
+    "decision": "reject",
+    "reason": "The dataset gives a count for each year, with no event and no cause. Its last update was in 2020.",
+    "evidence": [
+      "https://catalog.data.gov/robots.txt",
+      "https://catalog.data.gov/dataset/ladwp-power-outages"
+    ]
+  },
+  {
+    "id": "nged-live-power-cuts",
+    "name": "National Grid Electricity Distribution (NGED): the live detailed power cuts (CSV)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The dataset page names the NGED Open Data Licence, and the round did not read it. The robots.txt disallows /api/ and each path with a query, with a crawl delay of 10 seconds. It permits the path of the file."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "Minutes: the file of 2026-11-30 had an upload time 1 minute before the read.",
+    "history": "None: the file holds the current faults.",
+    "rateLimit": "unknown",
+    "coverage": "The East Midlands, West Midlands, South West and South Wales areas of NGED: each fault with its area, category, status, voltage, customers off and point. The read had 20 faults.",
+    "origins": [
+      "nged"
+    ],
+    "path": [
+      "connecteddata.nationalgrid.co.uk"
+    ],
+    "decision": "reject",
+    "reason": "The file gives each live fault with a category such as LV DAMAGE or HV OVERHEAD, and no cause. No field names an attack, vandalism or theft.",
+    "evidence": [
+      "https://connecteddata.nationalgrid.co.uk/robots.txt",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts/datapackage.json",
+      "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts/resource/a1365982-4e05-463c-8304-8323a2ba0ccd",
+      "https://connecteddata.nationalgrid.co.uk/dataset/d6672e1e-c684-4cea-bb78-c7e5248b62a2/resource/a1365982-4e05-463c-8304-8323a2ba0ccd/download/live_detailed_power_cuts.csv"
+    ]
+  },
+  {
+    "id": "ssen-power-track",
+    "name": "SSEN: the Power Track real-time outage API (CKAN)",
+    "classes": [
+      "infra.power.physical-attack"
+    ],
+    "url": "https://data-api.ssen.co.uk/dataset/realtime_outage_dataset",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt gave 403 with the text Access restricted to UK for this endpoint. The round read no other path and no terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 74,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "The distribution areas of SSEN in the United Kingdom: the live power cuts, according to search results.",
+    "origins": [
+      "ssen"
+    ],
+    "path": [
+      "data-api.ssen.co.uk"
+    ],
+    "decision": "later",
+    "reason": "The host serves only clients in the United Kingdom, so the round could not read the fields. The round did not go around the block.",
+    "evidence": [
+      "https://data-api.ssen.co.uk/robots.txt"
+    ]
+  },
+  {
+    "id": "vic-health-drug-alerts",
+    "name": "Department of Health of Victoria: the public drug alerts (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.health.vic.gov.au/alcohol-and-drugs/drug-alerts",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.health.vic.gov.au/copyright",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The copyright page permits limited copies for research, study and news. It forbids the publication, communication or other use of any part of the website. The robots.txt asks for a crawl delay of 10 seconds."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown (on 2026-12-01 the newest alert page in the sitemap had a time of 2026-11-17)",
+    "history": "The sitemap of 2026-12-01 listed 27 alert pages.",
+    "rateLimit": "unknown",
+    "coverage": "Victoria, Australia: false or contaminated drugs, such as nitazenes in powders, liquids or tablets. Each alert page has a date of issue.",
+    "origins": [
+      "vic-doh"
+    ],
+    "path": [
+      "www.health.vic.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The alerts are web pages with no feed, and a script loads the list. The copyright page forbids the communication of any part of the website.",
+    "evidence": [
+      "https://www.health.vic.gov.au/alcohol-and-drugs/drug-alerts",
+      "https://www.health.vic.gov.au/copyright",
+      "https://www.health.vic.gov.au/sitemap.xml",
+      "https://www.health.vic.gov.au/robots.txt",
+      "https://www.health.vic.gov.au/drug-alerts/nitazene-found-in-pale-purple-liquid-sold-as-oxycodone"
+    ]
+  },
+  {
+    "id": "hse-drug-alerts",
+    "name": "HSE: the drug alerts of Ireland (web page)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.hse.ie/living-well/drugs/alerts/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www2.hse.ie/disclaimer/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The disclaimer limits the liability of the HSE and says nothing about automated reading or copies. The robots.txt permits the path, with the content signals search=yes and ai-input=yes."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "On 2026-12-01 the page listed one alert of 2026, of October.",
+    "rateLimit": "unknown",
+    "coverage": "Ireland: drugs of extra risk that the HSE finds in the drug supply, with the area of each alert.",
+    "origins": [
+      "hse-ireland"
+    ],
+    "path": [
+      "www.hse.ie"
+    ],
+    "decision": "later",
+    "reason": "The alerts are web pages with no feed, and the page had one alert in 2026. The terms say nothing about automated reading.",
+    "evidence": [
+      "https://www.hse.ie/living-well/drugs/alerts/",
+      "https://www2.hse.ie/disclaimer/",
+      "https://www.hse.ie/robots.txt"
+    ]
+  },
+  {
+    "id": "phs-radar-alerts",
+    "name": "Public Health Scotland: the RADAR drug alerts (publication pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://publichealthscotland.scot/publications/rapid-action-drug-alerts-and-response-radar-alert-nitazenes/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The footer gives all content under the Open Government Licence v3.0, unless the page states otherwise. The robots.txt permits the publication paths."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "The nitazene alert has versions from 1.0 of 2023-01-24 to 2.1 of 2026-10-27.",
+    "rateLimit": "unknown",
+    "coverage": "Scotland: public health alerts for action about harmful drugs, such as nitazenes. A new version of an alert replaces the older version.",
+    "origins": [
+      "phs"
+    ],
+    "path": [
+      "publichealthscotland.scot"
+    ],
+    "decision": "later",
+    "reason": "The alerts have an open licence, but they come as publication pages with no feed. The round found no list of the RADAR alerts.",
+    "evidence": [
+      "https://publichealthscotland.scot/publications/rapid-action-drug-alerts-and-response-radar-alert-nitazenes/rapid-action-drug-alerts-and-response-radar-alert-nitazenes-version-21/public-health-alert-for-action-nitazene-type-drugs-in-scotland/",
+      "https://publichealthscotland.scot/publications/rapid-action-drug-alerts-and-response-radar-alerts/",
+      "https://publichealthscotland.scot/robots.txt"
+    ]
+  },
+  {
+    "id": "highalert-nz",
+    "name": "High Alert: the drug alerts and notifications of New Zealand (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.highalert.org.nz/alerts-and-notifications/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read terms. The robots.txt asks for a crawl delay of 60 seconds and disallows the filter paths of the alerts."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "New Zealand: alerts and notifications about dangerous or contaminated drugs, from Drug Information and Alerts Aotearoa New Zealand (DIANZ).",
+    "origins": [
+      "dianz"
+    ],
+    "path": [
+      "www.highalert.org.nz"
+    ],
+    "decision": "later",
+    "reason": "The alerts page gave a bot check page of Incapsula with no content. The round did not get around it.",
+    "evidence": [
+      "https://www.highalert.org.nz/alerts-and-notifications/",
+      "https://www.highalert.org.nz/robots.txt",
+      "https://www.highalert.org.nz/sitemap.xml"
+    ]
+  },
+  {
+    "id": "towardtheheart-alerts",
+    "name": "Toward the Heart (BCCDC): the toxic drug and health alerts of British Columbia (web page)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://towardtheheart.com/alerts",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://towardtheheart.com/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms of use say nothing about automated reading. The footer reserves all rights. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "On 2026-12-01 the page of active alerts and bulletins had one alert, of 2026-11-20.",
+    "rateLimit": "unknown",
+    "coverage": "British Columbia: the toxic drug alerts of the regional health authorities, for each region. The alerts also go out by text message.",
+    "origins": [
+      "bccdc"
+    ],
+    "path": [
+      "towardtheheart.com"
+    ],
+    "decision": "later",
+    "reason": "The alerts come only on a page with no feed. The terms say nothing about automated reading, and the footer reserves all rights.",
+    "evidence": [
+      "https://towardtheheart.com/alerts",
+      "https://towardtheheart.com/active-alerts-bulletins",
+      "https://towardtheheart.com/terms-of-use",
+      "https://towardtheheart.com/robots.txt"
+    ]
+  },
+  {
+    "id": "checkit-wien-warnings",
+    "name": "checkit! (Suchthilfe Wien): the weekly drug checking warnings of Vienna (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://checkit.wien/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://checkit.wien/impressum/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The imprint gives the rules of liability and says nothing about automated reading. The robots.txt permits each path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "Search results show weekly warning pages from 2013 to 2026.",
+    "rateLimit": "unknown",
+    "coverage": "Vienna, Austria: drug checking samples whose content differs from the claim of the seller, such as a synthetic cannabinoid in cannabis.",
+    "origins": [
+      "suchthilfe-wien"
+    ],
+    "path": [
+      "checkit.wien"
+    ],
+    "decision": "later",
+    "reason": "The REST API of the WordPress site needs a login, and the feed path sends a redirect to the home page. Thus the warnings come only on pages.",
+    "evidence": [
+      "https://checkit.wien/wp-json/wp/v2/posts?per_page=8&_fields=id,date,modified,link,title,categories",
+      "https://checkit.wien/feed/",
+      "https://checkit.wien/impressum/",
+      "https://checkit.wien/robots.txt"
+    ]
+  },
+  {
+    "id": "saferparty-warnings",
+    "name": "saferparty.ch: the drug checking warnings of Switzerland (web page)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.saferparty.ch/warnungen",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.saferparty.ch/about/disclaimer",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The disclaimer limits liability and says nothing about automated reading. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Switzerland: warnings about the drug checking samples of Zurich, Basel, Bern, Biel and Lucerne.",
+    "origins": [
+      "diz-zurich"
+    ],
+    "path": [
+      "www.saferparty.ch"
+    ],
+    "decision": "later",
+    "reason": "The HTML of the page had no warning text and no feed. The terms say nothing about automated reading.",
+    "evidence": [
+      "https://www.saferparty.ch/warnungen",
+      "https://www.saferparty.ch/about/disclaimer",
+      "https://www.saferparty.ch/robots.txt"
+    ]
+  },
+  {
+    "id": "ccsa-ccendu-alerts",
+    "name": "CCSA: the CCENDU drug alerts and bulletins of Canada (web page and PDF files)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://ccsa.ca/en/data-trends/ccendu-alerts-and-bulletins",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://ccsa.ca/en/website-terms-use-and-legal-restrictions",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not read the terms, because the alerts page gave 403. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "Search results show alerts and bulletins from 2013 to 2025.",
+    "rateLimit": "unknown",
+    "coverage": "Canada: national alerts and bulletins of the Canadian Community Epidemiology Network on Drug Use (CCENDU) about new drug harms.",
+    "origins": [
+      "ccsa"
+    ],
+    "path": [
+      "ccsa.ca"
+    ],
+    "decision": "later",
+    "reason": "The alerts page gave 403, and the alerts come as PDF files with no feed.",
+    "evidence": [
+      "https://ccsa.ca/en/data-trends/ccendu-alerts-and-bulletins",
+      "https://ccsa.ca/robots.txt"
+    ]
+  },
+  {
+    "id": "qld-drug-warnings",
+    "name": "Queensland Health: the Queensland drug warnings (web page and PDF files)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://www.poisonsinfo.health.qld.gov.au/medicine-or-drug-overdose",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.poisonsinfo.health.qld.gov.au gave 403. The round read no other path."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Queensland, Australia: drug warnings, such as tablets sold as oxycodone that contain a strong nitazene.",
+    "origins": [
+      "qld-health"
+    ],
+    "path": [
+      "www.poisonsinfo.health.qld.gov.au"
+    ],
+    "decision": "later",
+    "reason": "The robots.txt gave 403, so the round did not read the warnings. Search results show the warnings as PDF files.",
+    "evidence": [
+      "https://www.poisonsinfo.health.qld.gov.au/robots.txt"
+    ]
+  },
+  {
+    "id": "theknow-drug-warnings",
+    "name": "The Know: community copies of the public drug warnings of Australia (web pages)",
+    "classes": [
+      "health.drug-supply-threat"
+    ],
+    "url": "https://community.theknow.org.au/news",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows /terms, /legal and /privacy-policy for each agent. Thus the round did not read the terms."
+    },
+    "cost": "free",
+    "calibration": null,
+    "subjectIds": null,
+    "risks": [],
+    "adapter": null,
+    "round": 75,
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "coverage": "Australia: copies of the public drug warnings of the states, such as Victoria, New South Wales and Queensland, as news posts.",
+    "origins": [
+      "vic-doh",
+      "nsw-health",
+      "qld-health"
+    ],
+    "path": [
+      "community.theknow.org.au"
+    ],
+    "decision": "later",
+    "reason": "The site copies the warnings of many states into one list. But the robots.txt disallows the terms pages, so the terms are unknown.",
+    "evidence": [
+      "https://community.theknow.org.au/robots.txt"
+    ]
+  },
+  {
+    "id": "ato-new-information-rss",
+    "name": "ATO: the RSS feed of all new information on ato.gov.au",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.ato.gov.au/rss/all-new-information.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ato.gov.au/about-ato/using-our-website/copyright-notice",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The copyright notice lets any person copy, adapt, transmit and distribute the material, with no suggestion of an endorsement. It says nothing about automated reading. The robots.txt permits the path /rss/."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date of publication.",
+    "history": "The feed gives only the newest items. On 2026-12-01 it had 14 items, from 2026-11-24 to 2026-12-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: each new page of the ATO. A disaster support page tells of lodgment deferrals and other help for the people of an event.",
+    "origins": [
+      "ato"
+    ],
+    "path": [
+      "www.ato.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The round did not see a disaster item in the feed. The feed keeps only about one week of items, and an adapter must filter them by their words."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The feed gives each new page of the ATO with no key, and the copyright notice lets any distribution. A new disaster support page comes in it.",
+    "evidence": [
+      "https://www.ato.gov.au/ato-forms/rss-news-feeds",
+      "https://www.ato.gov.au/rss/all-new-information.xml",
+      "https://www.ato.gov.au/rss/tax-professionals.xml",
+      "https://www.ato.gov.au/tax-and-super-professionals/for-tax-professionals/services-resources-and-support/disaster-event-support",
+      "https://www.ato.gov.au/about-ato/using-our-website/copyright-notice",
+      "https://www.ato.gov.au/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "ird-adverse-events",
+    "name": "Inland Revenue of New Zealand: the list of adverse events with tax help (sitemap and pages)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.ird.govt.nz/sitemap.xml",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ird.govt.nz/about-this-site/conditions-of-use/copyright",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The copyright page gives the material under the Creative Commons Attribution 4.0 licence. It says nothing about automated reading. The robots.txt names the sitemap and blocks no path of the events."
+    },
+    "cost": "free",
+    "delay": "unknown (the page of the event of 2026-10-01 had a sitemap time of 2026-10-08)",
+    "history": "On 2026-12-01 the list had 12 events, from the weather of 2023 to the event of 2026-10-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "New Zealand: the adverse and emergency events for which Inland Revenue gives extra help. Each event page tells the relief, the dates and the districts.",
+    "origins": [
+      "ird-nz"
+    ],
+    "path": [
+      "www.ird.govt.nz"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "A new page under the path of the events list is a new event with tax help. The sitemap gives each page with its time.",
+    "evidence": [
+      "https://www.ird.govt.nz/sitemap.xml",
+      "https://www.ird.govt.nz/natural-disasters-adverse-emergency/events-list",
+      "https://www.ird.govt.nz/about-this-site/conditions-of-use/copyright",
+      "https://www.ird.govt.nz/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "govuk-hmrc-atom",
+    "name": "GOV.UK: the Atom feed of the activity of HMRC",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.gov.uk/government/organisations/hm-revenue-customs.atom",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gov.uk/help/terms-conditions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms give most content under the Open Government Licence. They tell that GOV.UK makes most content available through feeds for other applications. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "delay": "The same day: each entry has its time of update.",
+    "history": "The feed gives the newest 20 entries. On 2026-12-01 they were all of that day.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United Kingdom: each new or changed page of HMRC on GOV.UK. A relief item tells of a new deadline or a waiver of penalties.",
+    "origins": [
+      "hmrc"
+    ],
+    "path": [
+      "www.gov.uk"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Few entries of the feed tell of tax relief. Most entries are changes of guidance, so an adapter must filter the entries by their words."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The GOV.UK Atom format is general, and its terms let automated use. The feed gives each relief notice of HMRC, among many other entries.",
+    "evidence": [
+      "https://www.gov.uk/government/organisations/hm-revenue-customs.atom",
+      "https://www.gov.uk/help/terms-conditions",
+      "https://www.gov.uk/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "cra-newsroom-atom",
+    "name": "CRA: the Atom feed of the CRA newsroom (tax tips and alerts)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.canada.ca/content/dam/cra-arc/migration/cra-arc/esrvc-srvce/rss/mdrm-eng.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.canada.ca/en/transparency/terms.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The terms permit a non-commercial copy with the title, the author and the source URL. A commercial redistribution needs written permission. The terms say nothing about automated reading."
+    },
+    "cost": "free",
+    "delay": "The same day: each entry has its time of publication.",
+    "history": "On 2026-12-01 the feed had 506 entries, from 2015-07-06 to 2026-10-29.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Canada: the tax tips and alerts of the CRA. 3 entries told of relief after a disaster, and the newest was of 2023-08-31.",
+    "origins": [
+      "cra"
+    ],
+    "path": [
+      "www.canada.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The terms limit commercial redistribution (AL-195). The CRA now judges each request for relief, and its feed had no disaster item after 2023.",
+    "evidence": [
+      "https://www.canada.ca/en/revenue-agency/services/e-services/feeds.html",
+      "https://www.canada.ca/content/dam/cra-arc/migration/cra-arc/esrvc-srvce/rss/mdrm-eng.xml",
+      "https://www.canada.ca/en/revenue-agency/corporate/about-canada-revenue-agency-cra/managing-tax-affairs-during-after-disaster.html",
+      "https://www.canada.ca/en/transparency/terms.html",
+      "https://api.io.canada.ca/io-server/gc/news/en/v2?dept=revenueagency&sort=publishedDate&orderBy=desc&pick=100&format=atom",
+      "https://www.canada.ca/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "nta-disaster-pages",
+    "name": "National Tax Agency of Japan: the disaster information pages (web pages)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.nta.go.jp/taxes/shiraberu/saigai/index.htm",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nta.go.jp/chuijiko/copy.htm",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The terms give the content under the Public Data License 1.0 of Japan, with the source named. They say nothing about automated reading. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The page lists the notices of each disaster from 2019. Older notices are in the archive of the National Diet Library.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Japan: the extensions of the deadlines to file and pay for an area after a disaster, and other tax help.",
+    "origins": [
+      "nta-japan"
+    ],
+    "path": [
+      "www.nta.go.jp"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The notices are web pages in Shift_JIS with no feed. The round found no rule that lets automated reading of a page.",
+    "evidence": [
+      "https://www.nta.go.jp/taxes/shiraberu/saigai/index.htm",
+      "https://www.nta.go.jp/chuijiko/copy.htm",
+      "https://www.nta.go.jp/",
+      "https://www.nta.go.jp/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "irs-enews-govdelivery",
+    "name": "IRS: the e-News subscriptions by GovDelivery (email)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.irs.gov/newsroom/irs-news-bulletins",
+    "access": "email",
+    "auth": "account",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The bulletins are works of the US government. The round found no terms of the subscription service."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the news releases and tips of the IRS, with the weekly e-News for Tax Professionals that tells of disaster relief.",
+    "origins": [
+      "irs"
+    ],
+    "path": [
+      "service.govdelivery.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A subscription needs an email address. The guessed RSS path of the account gave 406, and its list of bulletins sends a redirect to a login.",
+    "evidence": [
+      "https://www.irs.gov/newsroom/irs-news-bulletins",
+      "https://content.govdelivery.com/accounts/USIRS/bulletins.rss",
+      "https://content.govdelivery.com/accounts/USIRS/bulletins"
+    ],
+    "round": 76
+  },
+  {
+    "id": "postalpro-industry-alerts-rss",
+    "name": "USPS PostalPro: the RSS feed of the site for the mailing industry",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://postalpro.usps.com/rss.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://about.usps.com/who/legal/terms-of-use.htm",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "PostalPro has no terms page of its own, so the USPS terms of use apply. They permit personal, non-commercial use only. The robots.txt permits the feed but disallows the folder of the PDF files."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date.",
+    "history": "On 2026-12-01 the feed had 10 items. One item of 2026-11-30 told of power outages at two plants, with possible delays.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the industry alerts of USPS, such as a suspended post office, a processing delay or a power outage at a plant. Most items tell of other topics.",
+    "origins": [
+      "usps"
+    ],
+    "path": [
+      "postalpro.usps.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The USPS terms limit use to personal, non-commercial use (AL-195). The text of each alert is a PDF in a folder that the robots.txt disallows.",
+    "evidence": [
+      "https://postalpro.usps.com/RSS_feed",
+      "https://postalpro.usps.com/rss.xml",
+      "https://postalpro.usps.com/industryoutreach/alert_and_notices",
+      "https://about.usps.com/who/legal/terms-of-use.htm",
+      "https://postalpro.usps.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "royalmail-service-update",
+    "name": "Royal Mail: the service update page (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.royalmail.com/service-update",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.royalmail.com/terms-website",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms tell that all material is the copyright of Royal Mail Group. They give no licence to copy it and say nothing about automated reading. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "The same day: on 2026-12-01 the page gave a round-up of that day.",
+    "history": "The page shows only the current day.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United Kingdom: the mail centres with delays by postcode area, the delivery offices with affected deliveries, weather warnings and the public holidays.",
+    "origins": [
+      "royal-mail"
+    ],
+    "path": [
+      "www.royalmail.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page names the postcode areas with delays, but it has no feed. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.royalmail.com/service-update",
+      "https://www.royalmail.com/terms-website",
+      "https://www.royalmail.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "royalmail-international-bulletin",
+    "name": "Royal Mail: the international incident bulletin (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.royalmail.com/international-incident-bulletin",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.royalmail.com/terms-website",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms tell that all material is the copyright of Royal Mail Group. They give no licence to copy it and say nothing about automated reading. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "Days: each country has the date of its latest update.",
+    "history": "Each incident stays on the page with its start date until it ends. The oldest open incident started in 2021.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: each destination with a suspension or a delay of mail from the United Kingdom. Each row gives its start date, latest update, end date and type.",
+    "origins": [
+      "royal-mail"
+    ],
+    "path": [
+      "www.royalmail.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The bulletin is a clear table of incidents for each country, but only as a page. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.royalmail.com/international-incident-bulletin",
+      "https://www.royalmail.com/terms-website",
+      "https://www.royalmail.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "japanpost-notice-rss",
+    "name": "Japan Post: the RSS feed of notices",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.post.japanpost.jp/rss/notice.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.post.japanpost.jp/sitepolicy.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The site policy permits download and print. Other copies, publication, distribution or reuse need prior consent, except private use and uses that the law permits. It says nothing about automated reading. The robots.txt permits /rss/."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date.",
+    "history": "On 2026-12-01 the feed had 30 items of about 5 weeks.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Japan: the delays and stops of mail after heavy rain, typhoons, rough seas, earthquakes and changes of flight times. Some items tell of other news.",
+    "origins": [
+      "japan-post"
+    ],
+    "path": [
+      "www.post.japanpost.jp"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The feed gives the mail delays of each disaster in Japan, but the site policy needs consent for reuse beyond private use (AL-195).",
+    "evidence": [
+      "https://www.post.japanpost.jp/rss/notice.xml",
+      "https://www.post.japanpost.jp/rss/news.xml",
+      "https://www.post.japanpost.jp/newsrelease/saigai/",
+      "https://www.post.japanpost.jp/sitepolicy.html",
+      "https://www.post.japanpost.jp/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "nzpost-delivery-updates",
+    "name": "NZ Post: the domestic delivery updates (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.nzpost.co.nz/contact-support/domestic-delivery-updates",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nzpost.co.nz/about-us/who-we-are/terms-of-business/website-terms-conditions",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms permit a copy for personal use only. Other use needs written consent. They say nothing about automated reading. The robots.txt address sent a redirect to the home page."
+    },
+    "cost": "free",
+    "delay": "unknown (on 2026-12-01 the page showed an update of 5 November)",
+    "history": "The page shows only the current state.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "New Zealand: the state of the delivery of parcels and mail. On 2026-12-01 it told of no significant delays.",
+    "origins": [
+      "nz-post"
+    ],
+    "path": [
+      "www.nzpost.co.nz"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page has no feed, and the terms permit personal use only. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://www.nzpost.co.nz/contact-support/domestic-delivery-updates",
+      "https://www.nzpost.co.nz/about-us/who-we-are/terms-of-business/website-terms-conditions",
+      "https://www.nzpost.co.nz/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "anpost-news",
+    "name": "An Post: the news of the media centre (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.anpost.com/Media-Centre/News",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.anpost.com/Terms-of-Use",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The terms forbid a copy, a transmission or a reproduction without prior consent. They also forbid the storage of any part in another electronic retrieval system. They say nothing about automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The page lists the news items with their dates.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Ireland: the news of An Post, with some suspensions of mail to other countries. One item told of a suspension of mail to Argentina.",
+    "origins": [
+      "an-post"
+    ],
+    "path": [
+      "www.anpost.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The terms forbid the storage of the material in another retrieval system without consent. Most news items do not tell of a disruption.",
+    "evidence": [
+      "https://www.anpost.com/Media-Centre/News",
+      "https://www.anpost.com/Terms-of-Use",
+      "https://www.anpost.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "auspost-disruptions",
+    "name": "Australia Post: disruptions and updates (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://auspost.com.au/disruptions-and-updates",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://auspost.com.au/about-us/about-our-site/website-terms-conditions",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The website terms permit display and print for personal, non-commercial use only. A copy or a distribution to a third party needs prior written consent. They say nothing about automated reading. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "unknown (the static HTML showed no item)",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the delays of mail and parcels, according to the name of the page. The items load with scripts, and the static HTML showed none.",
+    "origins": [
+      "australia-post"
+    ],
+    "path": [
+      "auspost.com.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The items load with scripts, and the terms permit personal, non-commercial use only. A page source needs terms that let automated reading.",
+    "evidence": [
+      "https://auspost.com.au/disruptions-and-updates",
+      "https://auspost.com.au/service-updates",
+      "https://auspost.com.au/about-us/about-our-site/website-terms-conditions",
+      "https://auspost.com.au/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "asendia-service-updates",
+    "name": "Asendia: the service updates of a parcel company (web page)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.asendia.com/service-updates",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.asendia.com/legal-notice",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The legal notice loads with scripts, and the static HTML showed no terms. The robots.txt permits the page."
+    },
+    "cost": "free",
+    "delay": "Weeks: on 2026-12-01 the newest item was of 2026-03-05.",
+    "history": "The page lists the past items with their dates.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: copies of the notices of postal operators about suspensions and delays of mail to their countries.",
+    "origins": [
+      "asendia"
+    ],
+    "path": [
+      "www.asendia.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The page copies the notices of other operators, and its newest item was about nine months old. The round read no terms.",
+    "evidence": [
+      "https://www.asendia.com/service-updates",
+      "https://www.asendia.com/legal-notice",
+      "https://www.asendia.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "ukp-service-alerts-feed",
+    "name": "UKP Worldwide: the RSS feed of service alerts of a parcel company",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.ukpworldwide.com/category/service-alerts/feed/",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ukpworldwide.com/terms-and-conditions/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms page is a contract for the delivery service. It has no terms for the use of the website. The robots.txt permits all paths."
+    },
+    "cost": "free",
+    "delay": "unknown (the feed had no item)",
+    "history": "On 2026-12-01 the feed had no item.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: the service alerts of a parcel company, according to the name of the category.",
+    "origins": [
+      "ukp-worldwide"
+    ],
+    "path": [
+      "www.ukpworldwide.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The feed had no item, and a parcel company only copies the notices of the postal operators.",
+    "evidence": [
+      "https://www.ukpworldwide.com/category/service-alerts/feed/",
+      "https://www.ukpworldwide.com/terms-and-conditions/",
+      "https://www.ukpworldwide.com/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "upu-emis",
+    "name": "UPU: the Emergency Information System (EmIS) of the postal operators",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.upu.int/",
+    "access": "push",
+    "auth": "account",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round read no terms. The robots.txt address of upu.int sent a redirect to www.upu.int, and that address sent a redirect back. Thus the round read no other path."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The world: each designated postal operator sends EmIS messages about a suspension or a delay of mail to its country.",
+    "origins": [
+      "upu"
+    ],
+    "path": [
+      "www.upu.int"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "EmIS is the general format of postal disruptions. Search results tell that only member countries and their designated operators get its messages.",
+    "evidence": [
+      "https://www.upu.int/robots.txt",
+      "https://upu.int/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "hongkongpost-notices-rss",
+    "name": "Hongkong Post: the RSS feeds of notices and press releases",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.hongkongpost.hk/en/about_us/whats_new/notices/notices.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt of www.hongkongpost.hk disallows the folders of the notices, the press releases and the service delays. Thus the round did not fetch the feeds."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Hong Kong, and the world for mail from Hong Kong: the notices and press releases of Hongkong Post.",
+    "origins": [
+      "hongkong-post"
+    ],
+    "path": [
+      "www.hongkongpost.hk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows the paths of the feeds. The press release feed of the government gives the same notices.",
+    "evidence": [
+      "https://www.gov.hk/en/about/rss.htm",
+      "https://www.hongkongpost.hk/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "hk-gia-press-releases-rss",
+    "name": "HKSAR Government: the RSS feed of the press releases (English)",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.info.gov.hk/gia/rss/general_en.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://data.gov.hk/en/terms-and-conditions",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "DATA.GOV.HK lists this feed of the Information Services Department. Its terms let each user download, distribute and reproduce the data, also for commercial use, with acknowledgement of the source. The notice of the site forbids copies for re-sale. The terms tell nothing of automated reading. The robots.txt of www.info.gov.hk permits /gia/."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its time of publication.",
+    "history": "On 2026-12-01 the feed had 100 items of about 2.5 days, from 2026-11-29 to 2026-12-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Hong Kong, and the world for mail from Hong Kong: Hongkong Post announces each suspension, delay and return of mail to another country in these press releases.",
+    "origins": [
+      "hk-isd",
+      "hongkong-post"
+    ],
+    "path": [
+      "www.info.gov.hk"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The feed gives all press releases of the government and keeps only about 2.5 days. An adapter must poll often and filter the items of Hongkong Post."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The feed gives the notices of Hongkong Post with no key, and DATA.GOV.HK lets commercial use. On 2026-12-01 it told that mail to the Cayman Islands was back to normal.",
+    "evidence": [
+      "https://www.gov.hk/en/about/rss.htm",
+      "https://www.info.gov.hk/gia/rss/general_en.xml",
+      "https://www.info.gov.hk/gia/general/202612/01/P2026120100423.htm",
+      "https://data.gov.hk/en-data/api/3/action/package_search?q=press%20releases",
+      "https://data.gov.hk/en/terms-and-conditions",
+      "https://www.info.gov.hk/gia/ISD_public_important_notice_en.html",
+      "https://www.info.gov.hk/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "chunghwa-post-rss",
+    "name": "Chunghwa Post: the RSS feed of the postal news",
+    "classes": [
+      "infra.postal.disruption"
+    ],
+    "url": "https://www.post.gov.tw/post/RSS/0",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.post.gov.tw/post/internet/Message/index.jsp?ID=150301",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The RSS page permits personal and non-profit sites to use the feeds for non-commercial purposes, with the source of each item. It says nothing about automated reading. www.post.gov.tw has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date.",
+    "history": "On 2026-12-01 the feed had 33 items, from 2025-12-23 to 2026-11-27.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Taiwan, and the world for mail from Taiwan: the suspensions and returns of mail to other countries, and the delays after holidays or flight stops.",
+    "origins": [
+      "chunghwa-post"
+    ],
+    "path": [
+      "www.post.gov.tw"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The feed gives the mail suspensions of Chunghwa Post, but its terms permit non-commercial use only (AL-195).",
+    "evidence": [
+      "https://www.post.gov.tw/post/internet/Message/index.jsp?ID=150301",
+      "https://www.post.gov.tw/post/RSS/0",
+      "https://www.post.gov.tw/post/internet/Group/default.jsp",
+      "https://www.post.gov.tw/robots.txt"
+    ],
+    "round": 77
+  },
+  {
+    "id": "gdelt-events-strike",
+    "name": "GDELT 2.0 Event Database: the events with the CAMEO code 143, conduct strike or boycott",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.gdeltproject.org/data.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gdeltproject.org/about.html#termsofuse",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms permit unlimited and unrestricted use of each dataset with no fee, and redistribution in any form. Each use or redistribution cites the GDELT Project with a link to its site. The robots.txt of gdeltproject.org disallows only /data/, and data.gdeltproject.org has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "every 15 minutes",
+    "history": "The files of 15 minutes. The round read the 96 files of 2026-12-01, from 00:00 UTC to 23:45 UTC.",
+    "rateLimit": "No published limit. The adapter of gdelt-events asks once each 15 minutes.",
+    "calibration": null,
+    "coverage": "World: the news events that GDELT codes as 143, conduct strike or boycott. The 96 files had 49 such events in 117151 events, from 35 articles.",
+    "origins": [
+      "news-media"
+    ],
+    "path": [
+      "data.gdeltproject.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Most events of the code are not labor actions. In the read, 7 of 35 articles told of a strike, a strike vote or a union protest. Many others told of military strikes. An adapter must confirm each event."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The code 143 includes the strikes, and the event files give it with a place and no key. The adapter of gdelt-events reads its root code 14 already. But the code is noisy, so an adapter must confirm each event.",
+    "evidence": [
+      "https://www.gdeltproject.org/data.html",
+      "https://www.gdeltproject.org/about.html#termsofuse",
+      "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "https://data.gdeltproject.org/gdeltv2/20261201120000.export.CSV.zip",
+      "https://gdeltproject.org/robots.txt",
+      "https://data.gdeltproject.org/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "boe-sumario-huelgas",
+    "name": "Agencia Estatal BOE (Spain): the open data API of the daily summary of the official journal, for the orders of minimum services in a strike",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.boe.es/datosabiertos/api/api.php",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The reuse conditions follow the standard licence of a resolution of the agency of 2024-06-27. They permit commercial and non-commercial reuse, copy, distribution and change. Each reuse cites the BOE with a link and keeps the meaning of the content. The terms tell nothing of automated reading. The robots.txt of www.boe.es does not disallow /datosabiertos/."
+    },
+    "cost": "free",
+    "delay": "The same day: each order comes in the summary of its day, 5 or 6 days before the strike in the read. The summary has no issue on Sundays.",
+    "history": "The round read the 26 summaries from 2026-11-01 to 2026-12-01 (https://www.boe.es/datosabiertos/api/boe/sumario/{aaaammdd}). The 5 Sundays gave 404.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Spain: the orders of the government that set the minimum services of a strike in an essential service of the state. The 26 summaries had 6402 titles and 7 such orders.",
+    "origins": [
+      "aeboe"
+    ],
+    "path": [
+      "www.boe.es"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The API gives each daily summary with no key, and the terms permit commercial reuse. In November 2026 it gave the minimum services of a general strike and of two Correos strikes.",
+    "evidence": [
+      "https://www.boe.es/datosabiertos/api/api.php",
+      "https://www.boe.es/datosabiertos/api/boe/sumario/20261106",
+      "https://www.boe.es/datosabiertos/api/boe/sumario/20261107",
+      "https://www.boe.es/datosabiertos/api/boe/sumario/20261119",
+      "https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion",
+      "https://www.boe.es/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "mit-scioperi-rss",
+    "name": "Ministero delle Infrastrutture e dei Trasporti (Italy): the RSS feed of the strike calendar",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://scioperi.mit.gov.it/mit2/public/scioperi/rss",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.mit.gov.it/note-legali",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The legal notes of www.mit.gov.it give the content under CC-BY 3.0 IT, with a citation of the source. They tell nothing of automated reading. The robots.txt of scioperi.mit.gov.it gave no connection."
+    },
+    "cost": "free",
+    "delay": "unknown (the host did not answer)",
+    "history": "unknown (the host did not answer)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the strikes in transport that the ministry lists. A project on GitHub names this feed as its data source.",
+    "origins": [
+      "mit-italy"
+    ],
+    "path": [
+      "scioperi.mit.gov.it"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The host gave no connection again, as in round 56. Thus the round read no item and no robots.txt.",
+    "evidence": [
+      "https://www.mit.gov.it/calendario-scioperi",
+      "https://www.mit.gov.it/note-legali",
+      "https://www.mit.gov.it/robots.txt",
+      "https://scioperi.mit.gov.it/robots.txt",
+      "https://github.com/MRJonam91/sciopero-oggi"
+    ],
+    "round": 78
+  },
+  {
+    "id": "cgsse-calendario",
+    "name": "Commissione di Garanzia Sciopero (Italy): the public calendar of strikes",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.cgsse.it/calendario-scioperi",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.cgsse.it/calendario-scioperi",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host gave no connection, so the round read no terms and no robots.txt."
+    },
+    "cost": "free",
+    "delay": "unknown (the host did not answer)",
+    "history": "unknown (the host did not answer)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the strikes in the essential public services of all sectors. An unofficial copy tells that each strike has its sector, company, scope, area, unions and status.",
+    "origins": [
+      "cgsse"
+    ],
+    "path": [
+      "www.cgsse.it"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The host gave no connection again, as in round 56.",
+    "evidence": [
+      "https://www.cgsse.it/robots.txt",
+      "https://github.com/Matti111/infotreno-data"
+    ],
+    "round": 78
+  },
+  {
+    "id": "infotreno-scioperi-copy",
+    "name": "infotreno-data: an unofficial copy of the rail strikes of the CGSSE calendar on GitHub (scioperi.json)",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://github.com/Matti111/infotreno-data",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://github.com/Matti111/infotreno-data",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The root of the repository has no licence file. Its README tells that the file is not an official service."
+    },
+    "cost": "free",
+    "delay": "Twice each day, from a scheduled workflow.",
+    "history": "The rail strikes of the next 90 days only.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the national, rail and transport strikes of the CGSSE calendar, with the dates, company, scope, area, hours and status.",
+    "origins": [
+      "cgsse"
+    ],
+    "path": [
+      "github.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The file is an unofficial copy with no licence. The atlas needs the official calendar of the CGSSE.",
+    "evidence": [
+      "https://github.com/Matti111/infotreno-data",
+      "https://api.github.com/repos/Matti111/infotreno-data/readme",
+      "https://api.github.com/repos/Matti111/infotreno-data/contents/"
+    ],
+    "round": 78
+  },
+  {
+    "id": "funzione-pubblica-cruscotto-scioperi",
+    "name": "Dipartimento della Funzione Pubblica (Italy): the dashboard of the strikes in the public sector (GEPAS)",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://crusc-gepas.perlapa.gov.it/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.perlapa.gov.it/note-legali-di-gepas-cruscotto-degli-scioperi.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The legal notes give the content under CC-BY-SA 4.0. Reuse is free, also for commercial use, with the source and the same licence for each derived work. They tell nothing of automated reading. The robots.txt of each host gave 404."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the strikes that the unions announce in the public administrations.",
+    "origins": [
+      "funzione-pubblica"
+    ],
+    "path": [
+      "crusc-gepas.perlapa.gov.it"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page is a script application with no item in its HTML. Its script calls an API with no documentation, and the round did not call it.",
+    "evidence": [
+      "https://crusc-gepas.perlapa.gov.it/",
+      "https://crusc-gepas.perlapa.gov.it/main-B5LEWSXC.js",
+      "https://crusc-gepas.perlapa.gov.it/robots.txt",
+      "https://www.perlapa.gov.it/note-legali-di-gepas-cruscotto-degli-scioperi.html",
+      "https://www.perlapa.gov.it/robots.txt",
+      "https://www.funzionepubblica.gov.it/it/note-legali/"
+    ],
+    "round": 78
+  },
+  {
+    "id": "dgert-avisos-previos-greve",
+    "name": "DGERT (Portugal): the page of the advance notices of strikes",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.dgert.gov.pt/etiquetas/avisos-previos-de-greve",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.dgert.gov.pt/etiquetas/avisos-previos-de-greve",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host failed its TLS check, so the round read no terms and no robots.txt."
+    },
+    "cost": "free",
+    "delay": "unknown (the host failed its TLS check)",
+    "history": "unknown (the host failed its TLS check)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Portugal: the advance notices of strikes, from the name of the page.",
+    "origins": [
+      "dgert"
+    ],
+    "path": [
+      "www.dgert.gov.pt"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The host failed its TLS check two times, and the round did not go around the error.",
+    "evidence": [
+      "https://www.dgert.gov.pt/robots.txt",
+      "https://www.dgert.gov.pt/etiquetas/avisos-previos-de-greve"
+    ],
+    "round": 78
+  },
+  {
+    "id": "fmcs-f7-notices",
+    "name": "FMCS (United States): the monthly Excel files of the F-7 notices of collective bargaining",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.fmcs.gov/resources/documents-and-data/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.fmcs.gov/resources/documents-and-data/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms page. The robots.txt of www.fmcs.gov permits all paths."
+    },
+    "cost": "free",
+    "delay": "Monthly: on 2026-12-01 the page had the file of November 2026.",
+    "history": "The page lists one file for each month of 2025 and 2026.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: each notice that a party sends to FMCS before a contract ends or opens. A notice is not a strike, but it tells of a coming negotiation.",
+    "origins": [
+      "fmcs"
+    ],
+    "path": [
+      "www.fmcs.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A notice of bargaining is a lead indicator, not a labor action. The files come once each month.",
+    "evidence": [
+      "https://www.fmcs.gov/resources/documents-and-data/",
+      "https://www.fmcs.gov/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "esdc-work-stoppages",
+    "name": "ESDC Labour Program (Canada): the page of the work stoppage data",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.canada.ca/en/employment-social-development/services/collective-bargaining-data/work-stoppages.html",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.canada.ca/en/transparency/terms.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The terms of Canada.ca permit non-commercial reproduction with no further permission. The round found no grant for commercial use. The terms tell nothing of automated reading."
+    },
+    "cost": "free",
+    "delay": "Months: the page of 2026-09-30 had the data to September 2026.",
+    "history": "The figures of earlier years, and the months of 2026 to September.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Canada: the strikes and lockouts of 10 or more person-days not worked, as totals by sector and jurisdiction.",
+    "origins": [
+      "esdc-labour-program"
+    ],
+    "path": [
+      "www.canada.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page gives totals with a delay of months, not each event. The terms limit commercial copies.",
+    "evidence": [
+      "https://www.canada.ca/en/employment-social-development/services/collective-bargaining-data/work-stoppages.html",
+      "https://www.canada.ca/en/transparency/terms.html",
+      "https://www.canada.ca/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "irail-disturbances",
+    "name": "iRail (Belgium): the API of the disturbances of the national rail",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://api.irail.be/v1/disturbances/?format=json&lang=en",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://docs.irail.be/",
+      "automated": "limited",
+      "redistribution": "unclear",
+      "note": "The documentation permits 3 requests each second, with 5 burst requests, and gives no licence. The host api.irail.be has no robots.txt. iRail is a third-party service on the data of SNCB."
+    },
+    "cost": "free",
+    "delay": "The current disturbances and planned works.",
+    "history": "On 2026-12-01 the API gave 32 items, and all of them were planned works.",
+    "rateLimit": "3 requests each second for each IP address, with 5 burst requests.",
+    "calibration": null,
+    "coverage": "Belgium: the disturbances and planned works of the national rail. A rail strike is a possible item, but the read had none.",
+    "origins": [
+      "sncb"
+    ],
+    "path": [
+      "api.irail.be"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The read had no strike item, and the documentation gives no licence. The service is a third-party copy of the data of SNCB.",
+    "evidence": [
+      "https://api.irail.be/v1/disturbances/?format=json&lang=en",
+      "https://docs.irail.be/",
+      "https://api.irail.be/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "tse-eleitorado-local-votacao",
+    "name": "Tribunal Superior Eleitoral (Brazil): the monthly file of the voters by polling place (Eleitorado por local de votação)",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://dadosabertos.tse.jus.br/dataset/eleitorado-atual",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://dadosabertos.tse.jus.br/dataset/eleitorado-atual",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset page gives the licence Creative Commons Attribution. The page tells nothing of automated reading. The robots.txt of dadosabertos.tse.jus.br disallows /api/ and asks a crawl delay of 10 seconds. The host cdn.tse.jus.br has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Monthly: the file of 2026-12-01 had the generation date 2026-12-01.",
+    "history": "The current file only. The round read the file of 2026-12-01, a ZIP archive of 46045006 bytes with 517624 rows.",
+    "rateLimit": "No published limit. The robots.txt of the dataset host asks a crawl delay of 10 seconds.",
+    "calibration": null,
+    "coverage": "Brazil: each voting section of the 27 federal units and of the voters abroad, with its polling place, address, coordinates and status. The file had 95773 polling places in 5759 municipality codes.",
+    "origins": [
+      "tse-brazil"
+    ],
+    "path": [
+      "cdn.tse.jus.br"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The file gives each polling place with its address and status, and the number, name and address of its original place. A change between two monthly files tells of a moved polling place. The licence permits commercial reuse with a citation.",
+    "evidence": [
+      "https://dadosabertos.tse.jus.br/dataset/eleitorado-atual",
+      "https://cdn.tse.jus.br/estatistica/sead/odsele/perfil_eleitorado/eleitorado_local_votacao_ATUAL.zip",
+      "https://dadosabertos.tse.jus.br/robots.txt",
+      "https://cdn.tse.jus.br/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "electionguide-upcoming",
+    "name": "IFES ElectionGuide: the page of the upcoming national elections in six months",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://www.electionguide.org/elections/type/upcoming/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.electionguide.org/p/use/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The data use policy permits free personal and non-commercial use with attribution. Other commercial use needs a licensing agreement. The policy tells nothing of automated reading. The robots.txt allows each path for each agent, with the content signal ai-train=no."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The elections of the next six months. In the read, the page listed 26 elections in 18 countries and territories, from 2026-12-05 to 2027-07-18.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: the national elections and referendums of each country and of some territories. 17 of the 26 dates in the read had the status confirmed.",
+    "origins": [
+      "ifes"
+    ],
+    "path": [
+      "www.electionguide.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page lists the national elections of the world, but its policy permits non-commercial use only (AL-195). The API needs credentials from a request form, and the round sent no request.",
+    "evidence": [
+      "https://www.electionguide.org/elections/type/upcoming/",
+      "https://www.electionguide.org/p/use/",
+      "https://www.electionguide.org/p/access/",
+      "https://www.electionguide.org/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "wikidata-sparql-elections",
+    "name": "Wikidata Query Service: a SPARQL query of the coming elections",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://query.wikidata.org/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "automated": "forbidden",
+      "redistribution": "allowed",
+      "note": "All structured data of Wikidata has the CC0 licence. The robots.txt of query.wikidata.org disallows /sparql and /bigdata for each agent. Thus the round sent no query."
+    },
+    "cost": "free",
+    "delay": "unknown (the round sent no query)",
+    "history": "unknown (the round sent no query)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: each election item that a contributor adds, with its date and country. The round did not measure it.",
+    "origins": [
+      "wikidata-contributors"
+    ],
+    "path": [
+      "query.wikidata.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The data has the CC0 licence and covers the world, but the robots.txt disallows the query path. The round did not go around the rule.",
+    "evidence": [
+      "https://query.wikidata.org/robots.txt",
+      "https://www.wikidata.org/wiki/Wikidata:Licensing"
+    ],
+    "round": 79
+  },
+  {
+    "id": "fec-api-election-dates",
+    "name": "OpenFEC API (United States): the election dates of the Federal Election Commission",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://api.open.fec.gov/developers/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://api.open.fec.gov/developers/",
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt of api.open.fec.gov disallows /v1/* for each agent. The developer page needs a key of api.data.gov. The round found no licence on the pages that it read."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no item)",
+    "history": "The page of election dates on www.fec.gov lists the primary dates of each federal election cycle as documents.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the dates of the federal primary and general elections in each state. It gives no polling place.",
+    "origins": [
+      "fec"
+    ],
+    "path": [
+      "api.open.fec.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows the paths of the API, and the API needs a key. Thus the round read no item.",
+    "evidence": [
+      "https://api.open.fec.gov/robots.txt",
+      "https://api.open.fec.gov/developers/",
+      "https://www.fec.gov/introduction-campaign-finance/how-to-research-public-records/election-dates/",
+      "https://www.fec.gov/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "google-civic-elections",
+    "name": "Google Civic Information API: the elections and the voter information of the United States",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://developers.google.com/civic-information/docs/v2/elections/electionQuery",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://developers.google.com/civic-information/docs/v2/elections/electionQuery",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The documentation page sent a redirect to a page in another language, and the round did not follow it. Thus the round read no terms. The robots.txt of developers.google.com permits the documentation paths."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no item)",
+    "history": "unknown (the round read no item)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the elections and the voter information of the API, from the name of the page. The round did not measure it.",
+    "origins": [
+      "google"
+    ],
+    "path": [
+      "civicinfo.googleapis.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API needs a key, and the round requested no key. The round also read no terms.",
+    "evidence": [
+      "https://developers.google.com/civic-information/docs/v2/elections/electionQuery",
+      "https://developers.google.com/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "democracy-club-developers-api",
+    "name": "Democracy Club (United Kingdom): the developer API in private beta",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://developers.democracyclub.org.uk/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://developers.democracyclub.org.uk/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page links to its terms of use, but the round did not read them. The host gave 404 for its robots.txt."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no item)",
+    "history": "unknown (the round read no item)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United Kingdom: the data of Democracy Club. The page names no data set.",
+    "origins": [
+      "democracy-club"
+    ],
+    "path": [
+      "developers.democracyclub.org.uk"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The API is in private beta. Each request needs a key, and a key comes only by contact. The round contacted no one.",
+    "evidence": [
+      "https://developers.democracyclub.org.uk/",
+      "https://developers.democracyclub.org.uk/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "voteinfo-ogd-abstimmungen",
+    "name": "Federal Statistical Office (Switzerland): the real-time JSON files of the federal votes on opendata.swiss",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://opendata.swiss/de/dataset/echtzeitdaten-am-abstimmungstag-zu-eidgenoessischen-abstimmungsvorlagen",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://opendata.swiss/de/terms-of-use#terms_ask",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The dataset has the term of use terms_ask: free non-commercial use, and commercial use only with the permission of the data owner. The terms tell nothing of automated reading. The robots.txt of ogd-static.voteinfo-app.ch gave 403, and opendata.swiss gave 404 for its robots.txt."
+    },
+    "cost": "free",
+    "delay": "The file of a vote day comes before the vote, and the results update on the vote day. The dataset page had the update date 2026-10-30, for the vote of 2026-11-29.",
+    "history": "The dataset page listed 8 files, from the vote of 2024-11-24 to the vote of 2026-11-29. The round read the file of 2025-11-30.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Switzerland: the federal votes, with each proposal and the results of each canton, district and commune. The file of 2025-11-30 had 2 proposals.",
+    "origins": [
+      "bfs-switzerland"
+    ],
+    "path": [
+      "ogd-static.voteinfo-app.ch"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The files give each federal vote day with its proposals. But commercial use needs the permission of the data owner (AL-195).",
+    "evidence": [
+      "https://opendata.swiss/de/dataset/echtzeitdaten-am-abstimmungstag-zu-eidgenoessischen-abstimmungsvorlagen",
+      "https://ogd-static.voteinfo-app.ch/v1/ogd/sd-t-17-02-20251130-eidgAbstimmung-o.json",
+      "https://opendata.swiss/de/terms-of-use",
+      "https://ogd-static.voteinfo-app.ch/robots.txt",
+      "https://ckan.opendata.swiss/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "insee-reu-bureaux-de-vote",
+    "name": "Insee (France): the polling stations and the addresses of their voters, from the single electoral register",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://www.data.gouv.fr/datasets/bureaux-de-vote-et-adresses-de-leurs-electeurs",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.data.gouv.fr/datasets/bureaux-de-vote-et-adresses-de-leurs-electeurs",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset has the Licence Ouverte 2.0, which permits commercial reuse with a citation. The licence tells nothing of automated reading. The robots.txt of www.data.gouv.fr does not disallow /api/."
+    },
+    "cost": "free",
+    "delay": "Every five years, from the frequency of the dataset. The last update was on 2023-06-27.",
+    "history": "One extract: the files of 2023-06-27.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "France: each polling station of the single electoral register, and the addresses of its voters. The address table is a CSV file of 1896219713 bytes.",
+    "origins": [
+      "insee"
+    ],
+    "path": [
+      "www.data.gouv.fr"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The files are from 2023, and the dataset updates every five years. They do not tell of a moved polling station before an election.",
+    "evidence": [
+      "https://www.data.gouv.fr/api/1/datasets/?q=bureaux%20de%20vote%20adresses%20electeurs&page_size=5",
+      "https://www.data.gouv.fr/datasets/bureaux-de-vote-et-adresses-de-leurs-electeurs",
+      "https://www.data.gouv.fr/robots.txt"
+    ],
+    "round": 79
+  },
+  {
+    "id": "aec-polling-places",
+    "name": "Australian Electoral Commission: the CSV file of the polling places of a federal election",
+    "classes": [
+      "civic.election"
+    ],
+    "url": "https://results.aec.gov.au/31496/Website/Downloads/GeneralPollingPlacesDownload-31496.csv",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.aec.gov.au/footer/Copyright.htm",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The AEC applies the CC BY 4.0 licence to the material of its website, with some exceptions such as its maps and logos. The terms tell nothing of automated reading. The robots.txt of results.aec.gov.au disallows only some polling place pages of old events."
+    },
+    "cost": "free",
+    "delay": "After the election: the file of the 2025 federal election has the phase FinalResults and the generation date 2025-06-16.",
+    "history": "The polling places of each past event. The round read the file of the 2025 federal election.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the 8940 polling places of the 2025 federal election, with the premises, address and coordinates.",
+    "origins": [
+      "aec"
+    ],
+    "path": [
+      "results.aec.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The file comes with the results of an election, so it does not warn of a moved polling place before the vote. The licence permits reuse.",
+    "evidence": [
+      "https://results.aec.gov.au/31496/Website/Downloads/GeneralPollingPlacesDownload-31496.csv",
+      "https://www.aec.gov.au/footer/Copyright.htm",
+      "https://results.aec.gov.au/robots.txt",
+      "https://www.aec.gov.au/robots.txt"
+    ],
+    "round": 79
   }
 ]

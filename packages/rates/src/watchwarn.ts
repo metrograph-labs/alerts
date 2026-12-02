@@ -228,6 +228,50 @@ export interface NumberingCheck {
 export interface AreaCounts {
   readonly counties: Readonly<Record<string, number>>;
   readonly zones: Readonly<Record<string, number>>;
+  /** The people of the areas in each year, when the tally has a lookup of the people (`PeopleLookup`). */
+  readonly people?: PeopleCounts;
+}
+
+/**
+ * The people of each county or zone, by UGC code, from one year of estimates. The tally and the join take it as
+ * data. Thus a new year of estimates is a change of data, not of code.
+ */
+export interface PeopleLookup {
+  /** The year of the estimates, for example 2025. */
+  readonly year: number;
+  /** The ids of the sources of the values, for example `census.pep-county`. */
+  readonly sources: readonly string[];
+  /** The people of each county or zone, by UGC code, for example `TXC001` or `TXZ001`. A code with no read is absent. */
+  readonly people: Readonly<Record<string, number>>;
+}
+
+/** The areas of one kind with a read of their people in one year, and the sum of their people. */
+export interface AreaPeople {
+  readonly areas: number;
+  readonly people: number;
+}
+
+/** The people of the areas of one pair in each year, in counties and in zones. An area with no read does not count. */
+export interface PeopleCounts {
+  readonly counties: Readonly<Record<string, AreaPeople>>;
+  readonly zones: Readonly<Record<string, AreaPeople>>;
+}
+
+/** The year and the sources of the people of a measure, without the values. */
+export interface PeopleSource {
+  readonly year: number;
+  readonly sources: readonly string[];
+}
+
+/**
+ * This function gives the people of each UGC code of a lookup as a map. It throws an error for a value that is
+ * negative or not finite, and for a lookup with no source.
+ */
+export function peopleMap(lookup: PeopleLookup): ReadonlyMap<string, number> {
+  if (lookup.sources.length === 0) throw new Error("The lookup of the people has no source.");
+  const map = new Map(Object.entries(lookup.people));
+  for (const [code, people] of map) if (!Number.isFinite(people) || people < 0) throw new Error(`The lookup gives ${String(people)} people for ${code}.`);
+  return map;
 }
 
 /**
@@ -253,6 +297,8 @@ export interface AlertCounts {
   readonly numbering: Readonly<Record<string, NumberingCheck>>;
   /** The rows with each fault (`readWatchwarn`). */
   readonly faults: Readonly<Record<string, number>>;
+  /** The year and the sources of the people of the areas (`AreaCounts.people`), when the tally has a lookup. */
+  readonly people?: PeopleSource;
 }
 
 /**
@@ -269,9 +315,14 @@ export class AlertTally {
   readonly #numbers = new Map<string, Map<string, Map<string, number>>>();
   readonly #faults = new Map<string, number>();
   #rows = 0;
+  readonly #lookup: PeopleLookup | undefined;
+  readonly #people: ReadonlyMap<string, number> | undefined;
 
-  constructor(years: Years) {
+  /** The lookup of the people is optional. Without it, the counts have no people, and their JSON text does not change. */
+  constructor(years: Years, people?: PeopleLookup) {
     this.#years = years;
+    this.#lookup = people;
+    this.#people = people === undefined ? undefined : peopleMap(people);
   }
 
   /** This function adds the rows and the faults of one window. */
@@ -320,13 +371,25 @@ export class AlertTally {
         const byYear = this.#areas.get(pair) as Map<number, Set<string>>;
         const counties: Record<string, number> = {};
         const zones: Record<string, number> = {};
+        const people = { counties: {} as Record<string, AreaPeople>, zones: {} as Record<string, AreaPeople> };
         for (const year of years) {
           let county = 0;
-          for (const area of byYear.get(year) ?? []) if (area[area.lastIndexOf("|") + 3] === "C") county += 1;
+          const read = { counties: { areas: 0, people: 0 }, zones: { areas: 0, people: 0 } };
+          for (const area of byYear.get(year) ?? []) {
+            const at = area.lastIndexOf("|");
+            const type = area[at + 3] === "C" ? "counties" : "zones";
+            if (type === "counties") county += 1;
+            const count = this.#people?.get(area.slice(at + 1));
+            if (count === undefined) continue;
+            read[type].areas += 1;
+            read[type].people += count;
+          }
           counties[String(year)] = county;
           zones[String(year)] = (byYear.get(year)?.size ?? 0) - county;
+          people.counties[String(year)] = read.counties;
+          people.zones[String(year)] = read.zones;
         }
-        return [pair, { counties, zones }];
+        return [pair, this.#people === undefined ? { counties, zones } : { counties, zones, people }];
       }),
     );
     const numbering = Object.fromEntries(
@@ -353,7 +416,8 @@ export class AlertTally {
       }),
     );
     const faults = Object.fromEntries([...this.#faults.keys()].sort().map((name) => [name, this.#faults.get(name) as number]));
-    return { rows: this.#rows, alerts, areas, codes, numbering, faults };
+    const counts = { rows: this.#rows, alerts, areas, codes, numbering, faults };
+    return this.#lookup === undefined ? counts : { ...counts, people: { year: this.#lookup.year, sources: [...this.#lookup.sources] } };
   }
 }
 

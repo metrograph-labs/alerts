@@ -13,7 +13,11 @@
  * value with the gate interval of the committed file. A value out of its interval gives the exit
  * code 1. A value that the gate cannot read gives a warning annotation of the workflow, and no failure.
  *
- * Start: `node scripts/measure.ts --out=<folder> [--check=data/rates.json] [--cow-years=2021-2025] [--ncei-years=2016-2025] [--alert-years=2021-2025]`
+ * - The people of each county and zone: the county totals of the Census Population Estimates, the municipio totals of
+ *   Puerto Rico, the town totals and the county crosswalk of Connecticut, and the zone-county file of the NWS. The
+ *   functions of `@procedures/geo` read them. The tally then gives the harm to one person under each alert.
+ *
+ * Start: `node scripts/measure.ts --out=<folder> [--check=data/rates.json] [--cow-years=2021-2025] [--ncei-years=2016-2025] [--alert-years=2021-2025] [--people-vintage=2025] [--people=off]`
  */
 
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -23,6 +27,20 @@ import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
 import { fetchTransport, send, type FetchLike, type Transport } from "polite-crawler/api";
 import { HostScheduler, realClock } from "polite-crawler/politeness";
 import { decide, robotsFromResponse } from "polite-crawler/robots";
+import {
+  countyEstimatesUrl,
+  CT_CROSSWALK_URL,
+  oldCountyPeople,
+  parseCountyChange,
+  parseCountyEstimates,
+  parsePuertoRicoEstimates,
+  parseTownEstimates,
+  parseZoneCounty,
+  puertoRicoEstimatesUrl,
+  townEstimatesUrl,
+  ugcPeople,
+  zoneCountyUrl,
+} from "@procedures/geo";
 import {
   ALERT_YEARS,
   AlertTally,
@@ -41,6 +59,7 @@ import {
   NCEI_YEARS,
   numberingDoubts,
   parseYears,
+  peopleLookupOf,
   placeAll,
   priorsOf,
   RATES_FORMAT,
@@ -57,6 +76,7 @@ import {
   type CowWindow,
   type DetailsFile,
   type GateResult,
+  type PeopleLookup,
   type RatesFile,
   type UnderInput,
   type WatchwarnRead,
@@ -74,6 +94,8 @@ const COW_TIMEOUT_MS = 300_000;
 const NCEI_TIMEOUT_MS = 600_000;
 /** The time limit of one request of the alerts. A request that ends at the limit goes again as two halves. */
 const WATCHWARN_TIMEOUT_MS = 300_000;
+/** The time limit of the download of one file of the people. */
+const PEOPLE_TIMEOUT_MS = 120_000;
 /** The count of tries of one request before the script cuts its window or stops. */
 const TRIES = 3;
 
@@ -81,6 +103,8 @@ const option = (name: string): string | undefined => process.argv.find((arg) => 
 const out = option("out");
 if (out === undefined) throw new Error("Give the folder of the results: --out=<folder>.");
 const check = option("check");
+const peopleOff = option("people") === "off";
+const peopleVintage = option("people-vintage");
 
 const pace = { scheduler: new HostScheduler(realClock, 1), now: realClock.now };
 const started = realClock.now();
@@ -219,17 +243,79 @@ async function measureNcei(): Promise<{ files: DetailsFile[]; harms: YearHarm[] 
   return { files, harms };
 }
 
+/** The fetch of a file of the Census Bureau: the files are Latin-1, so the body is not read as UTF-8. */
+const latin1Fetch: FetchLike = async (url, init) => {
+  const response = await globalThis.fetch(url, init);
+  return {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+    async text(): Promise<string> {
+      return new TextDecoder("latin1").decode(await response.arrayBuffer());
+    },
+  };
+};
+
+/** This function gives the text of one public file, with the tries of each request. A refusal (for example a 404) gives undefined. */
+async function fileText(source: string, url: string, what: string): Promise<string | undefined> {
+  const { origin, pathname } = new URL(url);
+  const intervalMs = await allow(url);
+  const service = requester(source, origin, intervalMs, PEOPLE_TIMEOUT_MS, fetchTransport({ userAgent: USER_AGENT, timeoutMs: PEOPLE_TIMEOUT_MS, fetch: latin1Fetch }));
+  for (let attempt = 1; attempt <= TRIES; attempt += 1) {
+    const result = await service.get({ path: pathname, what });
+    if (result.ok) {
+      log(`people ${what}: ${String(Math.round(result.answer.reply.body.length / 1000))} kB`);
+      return result.answer.reply.body;
+    }
+    log(`people ${what}: try ${String(attempt)} failed: ${result.failure.kind}: ${result.failure.message}`);
+    if (result.failure.kind === "refused") return undefined;
+  }
+  throw new Error(`The server did not give ${what} in ${String(TRIES)} tries.`);
+}
+
+/**
+ * The measure of the people of each county and zone, by UGC code. The vintage is the year before the start, or the
+ * year before that when the Census Bureau has no file yet. A zone gets the people of its counties, split equally.
+ */
+async function measurePeople(): Promise<PeopleLookup> {
+  const first = peopleVintage === undefined ? new Date(started).getUTCFullYear() - 1 : Number(peopleVintage);
+  let vintage = first;
+  let counties = await fileText("census", countyEstimatesUrl(vintage), `the county totals of ${String(vintage)}`);
+  if (counties === undefined && peopleVintage === undefined) {
+    vintage -= 1;
+    counties = await fileText("census", countyEstimatesUrl(vintage), `the county totals of ${String(vintage)}`);
+  }
+  if (counties === undefined) throw new Error(`The Census Bureau has no county totals of ${String(vintage)}.`);
+  const need = async (source: string, url: string, what: string): Promise<string> => {
+    const text = await fileText(source, url, what);
+    if (text === undefined) throw new Error(`The server refused ${what}: ${url}`);
+    return text;
+  };
+  const puertoRico = await need("census", puertoRicoEstimatesUrl(vintage), `the municipio totals of ${String(vintage)}`);
+  const towns = await need("census", townEstimatesUrl(vintage, "09"), `the town totals of Connecticut of ${String(vintage)}`);
+  const crosswalk = await need("census", CT_CROSSWALK_URL, "the county crosswalk of Connecticut");
+  const zones = await need("nws", zoneCountyUrl(), "the zone-county file");
+  const rows = [
+    ...parseCountyEstimates(counties, vintage),
+    ...parsePuertoRicoEstimates(puertoRico, vintage),
+    ...oldCountyPeople(parseCountyChange(crosswalk), parseTownEstimates(towns, vintage)),
+  ];
+  const { lookup, unread } = peopleLookupOf(ugcPeople(parseZoneCounty(zones), rows).values());
+  log(`people: ${String(Object.keys(lookup.people).length)} codes with a read, ${String(unread.length)} with no read, year ${String(lookup.year)}`);
+  return lookup;
+}
+
 /**
  * The measure of the harm under an alert: the alerts of each month, counted, and each alert row joined with the NCEI
  * events of its county or zone. A window that fails goes again, then as two halves. A text that the reader cannot read
  * counts as a failed try.
  */
-async function measureUnder(harms: readonly YearHarm[]): Promise<UnderInput> {
+async function measureUnder(harms: readonly YearHarm[], people: PeopleLookup | undefined): Promise<UnderInput> {
   const placed = placeAll(harms, alertYears);
   const join = new HarmJoin(placed.events);
   const intervalMs = await allow(WATCHWARN_URL);
   const service = requester("iem-watchwarn", WATCHWARN_URL, intervalMs, WATCHWARN_TIMEOUT_MS, fetchTransport({ userAgent: USER_AGENT, timeoutMs: WATCHWARN_TIMEOUT_MS }));
-  const tally = new AlertTally(alertYears);
+  const tally = new AlertTally(alertYears, people);
   const windows: CowWindow[] = [];
   log(`the join has ${String(placed.events.length)} events with harm in ${String(join.ugcs.size)} areas, and ${String(placed.unplaced.length)} events that it cannot place`);
   const take = async (window: CowWindow): Promise<void> => {
@@ -261,7 +347,8 @@ async function measureUnder(harms: readonly YearHarm[]): Promise<UnderInput> {
     for (const half of halves) await take(half);
   };
   for (const window of alertWindows(alertYears)) await take(window);
-  return { years: alertYears, windows, counts: tally.counts(), matches: join.matches(), unplaced: placed.unplaced };
+  const input = { years: alertYears, windows, counts: tally.counts(), matches: join.matches(), unplaced: placed.unplaced };
+  return people === undefined ? input : { ...input, people };
 }
 
 /** This function reads the committed file. It gives undefined when there is no file. The gate reads each format of `GATE_FORMATS`. */
@@ -283,8 +370,10 @@ log(
 );
 // NCEI comes first. Thus an outage of NCEI stops the run in a minute, not after the long read of the Cow warnings.
 const ncei = await measureNcei();
+// The people come before the long reads too. A file that is not there stops the run early.
+const people = peopleOff ? undefined : await measurePeople();
 const cow = await measureCow();
-const under = await measureUnder(ncei.harms);
+const under = await measureUnder(ncei.harms, people);
 const file = ratesFile({
   fetched: started,
   cow: { years: cowYears, params: cow.params, queries: cow.queries, tally: tallyCow(cow.warnings) },

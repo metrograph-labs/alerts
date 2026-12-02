@@ -3,6 +3,8 @@ import { fakeClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
 import {
   agreedAt,
+  CHECK_IN_LINK_TITLE,
+  CHECK_IN_PRESS_TEXT,
   CHECK_IN_MACHINE,
   CHECK_IN_SYSTEM,
   checkInDrillGaps,
@@ -25,7 +27,7 @@ import { CONFIG_FORMAT, loadConfig, type AlertConfig, type SecretLookup } from "
 import type { ChannelDescriptor, ChannelId, Delivery, EscalationPolicy, Instant, PersonId, PlaceId, QuietWindow } from "./contracts.ts";
 import type { DrillConfig } from "./drill.ts";
 import { checkInAnchor, messageKey } from "./ids.ts";
-import { alertConfigSchema, checkInConfigSchema, parseConfig } from "./schemas.ts";
+import { alertConfigSchema, checkInConfigSchema, messageSchema, parseConfig } from "./schemas.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -161,6 +163,45 @@ describe("checkInPlan: the ladder", () => {
     replays(later);
   });
 
+  it("gives 4 reminders of a policy with 3 pushes and a call, then the cancel window of 15 minutes (AL-273)", () => {
+    // The reminder policy of the drill: a push at once, after 10 and after 20 minutes, a call after 30 minutes.
+    const ladder = [
+      { channel: push, at: 0 },
+      { channel: push, at: 10 * MINUTE },
+      { channel: push, at: 20 * MINUTE },
+      { channel: voice, at: 30 * MINUTE },
+    ];
+    const policies: readonly EscalationPolicy[] = [
+      ...POLICIES.filter((policy) => policy.about === undefined),
+      { level: "urgent", about, steps: ladder, exhaustedAfter: 45 * MINUTE },
+      { level: "life-safety", about, steps: ladder, exhaustedAfter: 45 * MINUTE },
+    ];
+    const incident = checkInAnchor({ checkIn: "daily", at: T0, kind: "cycle" });
+    const sent = (count: number): Delivery[] =>
+      ladder.slice(0, count).map((step, index) => ({ key: messageKey({ incident, level: "urgent", person, step: index, episode: 0 }), incident, level: "urgent", person, channel: step.channel, step: index, at: DUE + step.at }));
+    const at = (count: number, now: Instant): CheckInPlan => checkInPlan(input({ policies, deliveries: sent(count), now }));
+    // Each step comes at its time, and the plan wakes at the next step.
+    for (const [index, step] of ladder.entries()) {
+      const plan = at(index, DUE + step.at);
+      expect(plan.reminders.map((send) => [send.step, send.channel])).toEqual([[index, step.channel]]);
+      expect(plan.contacts).toEqual([]);
+      if (index < ladder.length - 1) expect(plan.wakeAt).toBe(DUE + ladder[index + 1]!.at);
+    }
+    // After the call, the cancel window runs for 15 minutes. Then each agreed contact gets the message.
+    const window = at(4, DUE + 30 * MINUTE);
+    expect(window.state).toBe("grace");
+    expect(window.tellAt).toBe(DUE + 45 * MINUTE);
+    expect(at(4, DUE + 44 * MINUTE).contacts).toEqual([]);
+    const tell = at(4, DUE + 45 * MINUTE);
+    expect(tell.state).toBe("told");
+    expect(tell.contacts.map((send) => send.contact)).toEqual(["contact-a"]);
+    replays(tell);
+    // A check-in in the cancel window stops the ladder: no contact gets a message.
+    const tapped = checkInPlan(input({ policies, deliveries: sent(4), checkIns: [tap(DUE + 40 * MINUTE)], now: DUE + 45 * MINUTE }));
+    expect(tapped.contacts).toEqual([]);
+    expect(tapped.state).not.toBe("told");
+  });
+
   it("tells each agreed contact after the cancel window, with the time of the last check-in", () => {
     const plan = checkInPlan(input({ checkIns: [tap(T0 - HOUR)], since: T0 - 2 * HOUR, deliveries: reminders(T0 - HOUR, DUE - HOUR), now: TELL - HOUR }));
     expect(plan.state).toBe("told");
@@ -192,6 +233,20 @@ describe("checkInPlan: the ladder", () => {
     expect(reminder.title).toBe("Drill: check in now");
     expect(reminder.body.startsWith("This is a drill of the check-in service. Your check-in was due at")).toBe(true);
     expect(reminderMessage(CONFIG, due, due.reminders[0]!).title).toBe("Check in now");
+    // With a check-in link, the reminder holds it as its URL, with the title of a button (AL-273).
+    const linked = reminderMessage(CONFIG, due, due.reminders[0]!, "https://intake.example.net/checkin#token=t&checkin=daily");
+    expect(linked).toMatchObject({ url: "https://intake.example.net/checkin#token=t&checkin=daily", urlTitle: CHECK_IN_LINK_TITLE });
+    expect(linked.body.endsWith("Open the link to check in.")).toBe(true);
+    expect(linked.key).toBe(reminderMessage(CONFIG, due, due.reminders[0]!).key);
+    expect(reminderMessage(CONFIG, due, due.reminders[0]!)).not.toHaveProperty("url");
+    // A check-in with no code gets the press of the key 1 (AL-273). A check-in with a code or a duress code gets none.
+    const { code: _code, duress: _duress, ...open } = CONFIG;
+    expect(reminderMessage(CONFIG, due, due.reminders[0]!)).not.toHaveProperty("press");
+    expect(reminderMessage({ ...open, duress: { code: { secret: "CHECKIN_DURESS" } } }, due, due.reminders[0]!)).not.toHaveProperty("press");
+    const pressed = reminderMessage(open, due, due.reminders[0]!);
+    expect(pressed.press).toEqual({ text: CHECK_IN_PRESS_TEXT, about: { system: CHECK_IN_SYSTEM, id: CONFIG.id } });
+    expect(messageSchema.safeParse(pressed).success).toBe(true);
+    expect(pressed.key).toBe(reminderMessage(CONFIG, due, due.reminders[0]!).key);
     expect(checkInConfigSchema.safeParse(drill).success).toBe(true);
     expect(checkInConfigSchema.safeParse({ ...CONFIG, drill: "yes" }).success).toBe(false);
   });
