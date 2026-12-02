@@ -87,6 +87,7 @@ import { PROFILES, declare } from "./index.ts";
 import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
+import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, runChancesChild } from "./chances-job.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
@@ -434,6 +435,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     within("after pass: log check and reload hook", () => {
       // After the good start, each pass starts the check of the log when it is due (AL-223). Most passes start nothing.
       if (marked) void logCheck.step();
+      // The weekly read of the chances starts a child process when it is due (AL-267). With no chances.json, it does nothing.
+      if (marked) void chances.step();
       reload?.onPass();
     });
     // The use reads of the cap of Twilio go into the private folder when they change (AL-91).
@@ -470,6 +473,21 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       onError: (message) => out.error(message),
     },
     { checkedAt: checked ? openedAt : undefined, signal: logStop.signal },
+  );
+  // The weekly read of the measured chances (AL-267): a child process at the lowest priority. The stop of the service aborts it.
+  const readOptional = (path: string): Promise<string | undefined> =>
+    readFile(path, "utf8").catch((error: unknown) => (error instanceof Error && "code" in error && error.code === "ENOENT" ? undefined : Promise.reject(error)));
+  const chancesStatePath = join(home, CHANCES_STATE_FILE);
+  const chances = chancesJob(
+    {
+      now: () => wall.now(),
+      readSettings: () => readOptional(join(home, CHANCES_SETTINGS_FILE)),
+      readState: () => readOptional(chancesStatePath),
+      writeState: (text) => writeFileAtomic(chancesStatePath, text, { mode: 0o600 }),
+      run: (settings, signal) => runChancesChild({ home, live: logPath, copy: copy.id, settings, signal }),
+      onError: (message) => out.error(message),
+    },
+    { signal: logStop.signal },
   );
   if (recovered !== undefined) out.error(`The log file was broken. It is in the quarantine folder ${recovered.quarantine}. The new log kept ${String(recovered.added)} events and lost ${String(recovered.lost)}.`);
   // The snapshots of the start (AL-105), one for each key (AL-169). A salvaged log has a new key, and the clear frees the rows of the old log.

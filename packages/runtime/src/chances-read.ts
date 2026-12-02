@@ -13,8 +13,11 @@
  * calculates it again with the same function, thus the record and the gate agree. A record holds no private value.
  */
 
+import { CHANNEL_ID as PUSHOVER } from "@mark1russell7/alerts-channel-pushover";
+import { CHANNEL_ID as TWILIO_CALL, TEXT_CHANNEL_ID as TWILIO_TEXT } from "@mark1russell7/alerts-channel-twilio";
 import { wilson, Z95 } from "@mark1russell7/rigor-statistics";
-import type { ChanceMeasure, TimeWindow } from "./placement-chances.ts";
+import { openDatabase } from "@mark1russell7/sqlite";
+import { DAY_MS, FETCH_GAP_MS, measureChannel, measureSite, readChannelCalls, readFetchTimes, readLogEnd, readLogStart, type ChanceMeasure, type TimeWindow } from "./placement-chances.ts";
 
 /** The schema of the file of the measured chances. */
 export const CHANCES_READ_SCHEMA = "chances-read/1";
@@ -173,16 +176,19 @@ export interface ChancesReadResult {
 }
 
 /**
- * This function gives the file of the measured chances. It keeps only the records of the parts of the joined stack, one
- * record for each part: the first record of a part wins. The records are in the order of `PART_ORDER`, then of the part ids.
+ * This function gives the file of the measured chances, with one record for each part: the first record of a part wins.
+ * The records are in the order of `PART_ORDER`, then of the part ids.
  *
- * @param parts - The ids of the parts of the joined stack.
+ * - With `parts`, the file keeps only the records of the parts of the joined stack.
+ * - With no `parts`, the file keeps each record. Then the gate of the joined stack ignores the parts that it does not have.
+ *
+ * @param parts - The ids of the parts of the joined stack, or `undefined` to keep each record.
  */
-export function chancesRead(input: { readonly date: string; readonly reader: string; readonly chances: readonly MeasuredChance[]; readonly parts: ReadonlySet<string> }): ChancesReadResult {
+export function chancesRead(input: { readonly date: string; readonly reader: string; readonly chances: readonly MeasuredChance[]; readonly parts?: ReadonlySet<string> | undefined }): ChancesReadResult {
   const kept = new Map<string, MeasuredChance>();
   const unknown: string[] = [];
   for (const chance of input.chances) {
-    if (!input.parts.has(chance.part)) unknown.push(chance.part);
+    if (input.parts !== undefined && !input.parts.has(chance.part)) unknown.push(chance.part);
     else if (!kept.has(chance.part)) kept.set(chance.part, chance);
   }
   const chances = [...kept.values()].sort((a, b) => rankOf(a.part) - rankOf(b.part) || (a.part < b.part ? -1 : a.part > b.part ? 1 : 0));
@@ -202,4 +208,111 @@ export function joinedParts(text: string): ReadonlySet<string> | undefined {
     typeof part === "object" && part !== null && typeof (part as { readonly id?: unknown }).id === "string" ? [(part as { readonly id: string }).id] : [],
   );
   return new Set(ids);
+}
+
+/** This function gives the local date of a time, as `YYYY-MM-DD`. The time zone is the time zone of the process. */
+export function localDate(time: number): string {
+  const date = new Date(time);
+  return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** The fewest days of the window of a read. */
+export const MIN_CHANCE_DAYS = 2;
+
+/** The days of the window of a read when the input gives no days. */
+export const DEFAULT_CHANCE_DAYS = 30;
+
+/** The program name in the field `reader` of the file. */
+export const CHANCES_READER = "alerts-runtime";
+
+/** The providers of the channels, and the channels of each provider. */
+const PROVIDERS: readonly { readonly provider: string; readonly channels: readonly string[] }[] = [
+  { provider: "pushover", channels: [PUSHOVER] },
+  { provider: "twilio", channels: [TWILIO_CALL, TWILIO_TEXT] },
+];
+
+/** The input of `chancesFromLog`. */
+export interface LogChancesInput {
+  /** The path of a copy of the log (`runtime.sqlite`). The function opens it to read only. Do not give the live file. */
+  readonly log: string;
+  /** The id of the copy of the system that wrote the log. */
+  readonly copy: string;
+  /** The days of the window, `MIN_CHANCE_DAYS` or more. */
+  readonly days: number;
+  /** The ids of the parts of the joined stack. With no parts, the file keeps each record. */
+  readonly parts?: ReadonlySet<string> | undefined;
+}
+
+/** The result of `chancesFromLog`. */
+export interface LogChances extends ChancesReadResult {
+  readonly window: TimeWindow;
+  /** The parts with no record, each with its reason. */
+  readonly skipped: readonly string[];
+}
+
+/**
+ * This function gives the file of the measured chances from a copy of the log of one copy of the system. The script
+ * `chances-read.ts` and the weekly read of the runtime use it.
+ *
+ * - The copy (`program-<copy>`) gets the measure of the fetch gaps of its log, one trial for each hour.
+ * - Pushover and Twilio get the measure of the calls of their channels.
+ * - Each source gets one trial for each fetch.
+ *
+ * The window ends at the last event of the log and starts `days` days before. It starts at the first event of the log
+ * when the log is shorter. The date of the file is the local date of the end of the window.
+ *
+ * @returns The file and its window, or `undefined` for a log with no event.
+ * @throws RangeError when `days` is not a whole count of `MIN_CHANCE_DAYS` or more.
+ */
+export function chancesFromLog(input: LogChancesInput): LogChances | undefined {
+  const { log, copy, days } = input;
+  if (!Number.isInteger(days) || days < MIN_CHANCE_DAYS) throw new RangeError(`The window needs ${String(MIN_CHANCE_DAYS)} or more whole days.`);
+  const end = readLogEnd(log);
+  if (end === undefined) return undefined;
+  const start = readLogStart(log) ?? end;
+  const window: TimeWindow = { from: Math.max(end - days * DAY_MS, start), to: end };
+  const inWindow = (time: number): boolean => time >= window.from && time <= window.to;
+  const chances: MeasuredChance[] = [];
+  const skipped: string[] = [];
+
+  // The copy: the fetch gaps of its log.
+  const site = measureSite(copy, readFetchTimes(log), end, FETCH_GAP_MS, window);
+  if (site.ok) chances.push(hourChance(programPart(copy), "fetch-gaps", site.measure, `the fetch gaps of the log of the copy ${copy}: a gap of more than 5 minutes is down time`));
+  else skipped.push(`${programPart(copy)}: ${site.reason}`);
+
+  // The providers: the calls of their channels.
+  for (const { provider, channels } of PROVIDERS) {
+    const part = providerPart(provider);
+    const calls = channels.flatMap((channel) => readChannelCalls(log, channel)).filter((call) => inWindow(call.time));
+    const measured = measureChannel({ part, channel: channels.join("+"), works: 0, kind: "assumed", source: "" }, calls, end);
+    if (measured.ok) chances.push(hourChance(part, "channel-calls", measured.measure, `the calls of the channels ${channels.join(" and ")} in the log of the copy ${copy}: an hour is down when a call failed by network, time-out or server error and no call had an answer`));
+    else skipped.push(`${part}: ${measured.reason}`);
+  }
+
+  // The sources: one trial for each fetch.
+  const db = openDatabase(log, { readOnly: true });
+  let fetches: readonly FetchTry[];
+  try {
+    fetches = db
+      .prepare("SELECT body FROM events WHERE type = 'fetch' ORDER BY seq")
+      .all()
+      .flatMap((row) => {
+        const fetch = fetchTryOf(String(row["body"]));
+        return fetch === undefined ? [] : [fetch];
+      });
+  } finally {
+    db.close();
+  }
+  for (const count of sourceCounts(fetches, window)) {
+    chances.push(
+      measuredChance({ part: sourcePart(count.source), successes: count.successes, trials: count.trials, unit: "fetch", window, method: "fetch-gaps", source: `the fetches of the source ${count.source} in the log of the copy ${copy}: a fetch with no failure is a success` }),
+    );
+  }
+
+  return { ...chancesRead({ date: localDate(end), reader: CHANCES_READER, chances, parts: input.parts }), window, skipped };
+}
+
+/** This function gives the text of the file of the measured chances: JSON with an indent of 2 and a last new line. */
+export function chancesReadText(read: ChancesRead): string {
+  return `${JSON.stringify(read, null, 2)}\n`;
 }
