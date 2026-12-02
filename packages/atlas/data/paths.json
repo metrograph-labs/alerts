@@ -825,7 +825,7 @@
     "id": "ec.europa.eu",
     "name": "ec.europa.eu",
     "kind": "host",
-    "note": "The host of the feed of eu-safety-gate."
+    "note": "The host of the feed of eu-safety-gate, and of the Eurostat API, the API of eurostat-une-rt-m."
   },
   {
     "id": "ecrime.ch",
@@ -3916,5 +3916,101 @@
     "name": "results.aec.gov.au",
     "kind": "host",
     "note": "The host of the election results of the AEC, the file of aec-polling-places."
+  },
+  {
+    "id": "www150.statcan.gc.ca",
+    "name": "www150.statcan.gc.ca",
+    "kind": "host",
+    "note": "The host of the Web Data Service of Statistics Canada, the API of statcan-wds-unemployment."
+  },
+  {
+    "id": "www.ons.gov.uk",
+    "name": "www.ons.gov.uk",
+    "kind": "host",
+    "note": "The host of the website of the ONS and its series data, the API of ons-timeseries-mgsx."
+  },
+  {
+    "id": "www.newyorkfed.org",
+    "name": "www.newyorkfed.org",
+    "kind": "host",
+    "note": "The host of the website of FRBNY, the file of frbny-recession-probability."
+  },
+  {
+    "id": "data-api.ecb.europa.eu",
+    "name": "data-api.ecb.europa.eu",
+    "kind": "host",
+    "note": "The host of the API of the ECB Data Portal, the API of ecb-lfsi-unemployment and ecb-mir-house-purchase."
+  },
+  {
+    "id": "data.api.abs.gov.au",
+    "name": "data.api.abs.gov.au",
+    "kind": "host",
+    "note": "The host of the ABS Data API, the API of abs-data-api-labour-force."
+  },
+  {
+    "id": "sdmx.ilo.org",
+    "name": "sdmx.ilo.org",
+    "kind": "host",
+    "note": "The host of the SDMX API of ILOSTAT, the API of ilostat-sdmx-unemployment."
+  },
+  {
+    "id": "data.nber.org",
+    "name": "data.nber.org",
+    "kind": "host",
+    "note": "The host of the data files of the NBER, the file of nber-business-cycle-dates."
+  },
+  {
+    "id": "www.bankofcanada.ca",
+    "name": "www.bankofcanada.ca",
+    "kind": "host",
+    "note": "The host of the website of the Bank of Canada and its Valet API, the API of boc-valet-mortgage-rates."
+  },
+  {
+    "id": "www.rba.gov.au",
+    "name": "www.rba.gov.au",
+    "kind": "host",
+    "note": "The host of the website of the RBA and its statistical tables, the files of rba-f6-housing-rates and rba-f5-indicator-rates."
+  },
+  {
+    "id": "api.bcb.gov.br",
+    "name": "api.bcb.gov.br",
+    "kind": "host",
+    "note": "The host of the API of the time series system (SGS) of the Central Bank of Brazil, the API of bcb-sgs-housing-rates."
+  },
+  {
+    "id": "files.ffiec.cfpb.gov",
+    "name": "files.ffiec.cfpb.gov",
+    "kind": "host",
+    "note": "The host of the files of the HMDA platform of the CFPB, the APOR tables of cfpb-apor-tables."
+  },
+  {
+    "id": "api.hkma.gov.hk",
+    "name": "api.hkma.gov.hk",
+    "kind": "host",
+    "note": "The host of the open API of the HKMA, the API of hkma-residential-mortgage-survey."
+  },
+  {
+    "id": "data.snb.ch",
+    "name": "data.snb.ch",
+    "kind": "host",
+    "note": "The host of the data portal of the SNB, the API of snb-zikrepro-mortgage-rates."
+  },
+  {
+    "id": "www.bankofengland.co.uk",
+    "name": "www.bankofengland.co.uk",
+    "kind": "host",
+    "note": "The host of the website of the Bank of England and its database, the file of boe-iadb-mortgage-rates."
+  },
+  {
+    "id": "www.rbnz.govt.nz",
+    "name": "www.rbnz.govt.nz",
+    "kind": "host",
+    "note": "The host of the website of the RBNZ, the files of rbnz-mortgage-rates."
+  },
+  {
+    "id": "www.consumerfinance.gov",
+    "name": "www.consumerfinance.gov",
+    "kind": "host",
+    "note": "The host of the website of the CFPB, the page of cfpb-explore-rates."
   }
 ]

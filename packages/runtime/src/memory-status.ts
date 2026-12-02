@@ -17,6 +17,7 @@ import { workerLoop, type WorkerLoop } from "@mark1russell7/service";
 import { BLOCK_TALLY_LEAST, type BlockTally, type PhaseScope } from "./block-watch.ts";
 import { GC_KINDS, type GcKind, type GcTally, type GcTotal } from "./gc-tally.ts";
 import { hostFolder, RUNTIME_PROGRAM } from "./host.ts";
+import { MEMINFO_PATH, procFields, VMSTAT_PATH } from "./host-memory.ts";
 
 /** The name of the memory status file in the folder of the logs of the host. */
 export const MEMORY_STATUS_FILE: string = `${RUNTIME_PROGRAM}-memory.json`;
@@ -33,39 +34,26 @@ export const MEMORY_STATUS_LIMIT = 2_048;
 /** The count of the phases with blocks that the file names. The other phases go into one count. */
 export const MEMORY_STATUS_PHASES = 8;
 
-/** The path of the memory counts of a Linux host. */
-export const MEMINFO_PATH = "/proc/meminfo";
-
-/** The path of the counts of the virtual memory of a Linux host. */
-export const VMSTAT_PATH = "/proc/vmstat";
-
-/**
- * This function reads the numbers of the named fields from the text of a file of `/proc`. It reads the lines of
- * `/proc/meminfo` (`MemTotal:  1024 kB`) and of `/proc/vmstat` (`pswpin 10`). A value in kB becomes a value in bytes. A
- * field with no line has no value.
- */
-export function procFields<N extends string>(text: string, names: readonly N[]): Partial<Record<N, number>> {
-  const fields: Partial<Record<N, number>> = {};
-  for (const line of text.split("\n")) {
-    const match = /^(\w+):?\s+(\d+)(\s+kB)?\s*$/.exec(line);
-    if (match === null) continue;
-    const name = match[1] as N;
-    if (!names.includes(name)) continue;
-    fields[name] = Number(match[2]) * (match[3] === undefined ? 1 : 1024);
-  }
-  return fields;
-}
+/** This module gives the `/proc` reader of `host-memory.ts` again, under its old names. */
+export { MEMINFO_PATH, procFields, VMSTAT_PATH };
 
 /** The fields of `/proc/meminfo` that the file holds, in bytes. */
 export const MEMINFO_FIELDS = ["MemAvailable", "MemTotal", "SwapTotal", "SwapFree", "Cached"] as const;
 
-/** The fields of `/proc/vmstat` that the file holds: the pages of swap in and of swap out since the start of the host. */
-export const VMSTAT_FIELDS = ["pswpin", "pswpout"] as const;
+/**
+ * The fields of `/proc/vmstat` that the file holds, since the start of the host. They are the pages of swap in and of swap
+ * out, and the count of the out-of-memory stops.
+ */
+export const VMSTAT_FIELDS = ["pswpin", "pswpout", "oom_kill"] as const;
 
-/** The memory of the host in bytes, and the pages of swap in and out since the last write. Each field can be absent. */
+/**
+ * The memory of the host in bytes, and the pages of swap in and out since the last write. The field `oomKills` is the count
+ * of the out-of-memory stops since the start of the host (AL-285). The next start reads it. Each field can be absent.
+ */
 export type HostMemory = Partial<Record<(typeof MEMINFO_FIELDS)[number], number>> & {
   readonly swapInPages?: number;
   readonly swapOutPages?: number;
+  readonly oomKills?: number;
 };
 
 /** The memory of the child in bytes: the fields of `process.memoryUsage()` and the heap limit of V8. */
@@ -178,7 +166,7 @@ export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
   const text = (): string => {
     const meminfo = ports.read(MEMINFO_PATH);
     const swap = swapOf();
-    const since = (field: (typeof VMSTAT_FIELDS)[number]): number | undefined => {
+    const since = (field: "pswpin" | "pswpout"): number | undefined => {
       const now = swap[field];
       const before = last[field];
       return now === undefined || before === undefined ? undefined : Math.max(0, now - before);
@@ -189,7 +177,12 @@ export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
     const host: HostMemory | undefined =
       meminfo === undefined
         ? undefined
-        : { ...procFields(meminfo, MEMINFO_FIELDS), ...(swapIn === undefined ? {} : { swapInPages: swapIn }), ...(swapOut === undefined ? {} : { swapOutPages: swapOut }) };
+        : {
+            ...procFields(meminfo, MEMINFO_FIELDS),
+            ...(swapIn === undefined ? {} : { swapInPages: swapIn }),
+            ...(swapOut === undefined ? {} : { swapOutPages: swapOut }),
+            ...(swap.oom_kill === undefined ? {} : { oomKills: swap.oom_kill }),
+          };
     const usage = ports.usage();
     const readyAt = ports.readyAt();
     return memoryStatusText({
