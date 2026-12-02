@@ -8,11 +8,16 @@
  * passes a cap in that day. Thus a source with a burst goes live one day after the burst, when no new burst comes. The caps are the send limit of each person (`send-limit.ts`) times the share of this copy.
  * Thus a split of the copies does not let a new source pass on a double count.
  *
+ * A source with a skip (`SourceDescriptor.observeSkip`, AL-275) needs no observed time. Its volume bound is a live gate:
+ * while the source has more reports than its bound in the last window, its incidents are held (`overBound`). The owner of
+ * each source with held incidents gets the count and the ids of the incidents in the digest (the state `cut` of
+ * `observeConditions`). Thus no cut is silent.
+ *
  * The functions are pure folds over the merge state and the time. They read no clock.
  */
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { assess, reachedAssessment } from "./assess.ts";
-import type { AssessedLevel, AssessPolicy, Duration, Incident, Instant, MergeState, PersonId, PersonWatch, ReportId, SourceId, WatchedPlace } from "./contracts.ts";
+import type { AssessedLevel, AssessPolicy, Duration, Incident, Instant, MergeState, ObserveSkip, PersonId, PersonWatch, ReportId, SourceDescriptor, SourceId, WatchedPlace } from "./contracts.ts";
 import { DEFAULT_SEND_LIMITS, LIMITED_LEVELS, type LimitedLevel, type SendLimits } from "./send-limit.ts";
 import type { ObserveCondition } from "./system-inputs.ts";
 import { durationText } from "./duration-text.ts";
@@ -60,6 +65,11 @@ export interface ObserveCut {
   /** The incidents that the observe mode holds. */
   readonly held: readonly Incident[];
   /**
+   * The held incidents that reach a person at `digest` or higher: the alerts that the cut keeps from a person (AL-275). The
+   * owner of the source gets their count and their ids in the digest. A held incident that reaches nobody is not in the list.
+   */
+  readonly missed: readonly Incident[];
+  /**
    * The incidents of observing sources only that go on, because they reach a person at `life-safety`. Each one needs a note to
    * the operator. An incident stays in the list after its send, while it reaches a person at `life-safety`.
    */
@@ -80,11 +90,12 @@ const reportsOf = (incident: Incident): readonly ReportId[] => [incident.anchor,
  *   level. The route continues or ends its escalation.
  */
 export function observeCut(input: ObserveCutInput): ObserveCut {
-  if (input.observing.size === 0) return { sent: input.incidents, held: [], lifeSafety: [] };
+  if (input.observing.size === 0) return { sent: input.incidents, held: [], missed: [], lifeSafety: [] };
   const sourceOf = new Map(input.state.reports.map((report) => [report.id as string, report.source]));
   const delivered = new Set<string>(input.state.deliveries.map((delivery) => delivery.incident));
   const sent: Incident[] = [];
   const held: Incident[] = [];
+  const missed: Incident[] = [];
   const lifeSafety: Incident[] = [];
   for (const incident of input.incidents) {
     const ids = reportsOf(incident);
@@ -104,9 +115,10 @@ export function observeCut(input: ObserveCutInput): ObserveCut {
       sent.push(incident);
     } else {
       held.push(incident);
+      if (levels.some((level) => level !== "none")) missed.push(incident);
     }
   }
-  return { sent, held, lifeSafety };
+  return { sent, held, missed, lifeSafety };
 }
 
 /** This function gives the level of an incident that reaches a person at a time. */
@@ -115,22 +127,79 @@ function levelOf(incident: Incident, person: PersonWatch, places: readonly Watch
 }
 
 /**
+ * This function gives the skip of the observe mode of a source, or `undefined` when the source has none (AL-275). It throws
+ * a `RangeError` for a skip with no reason or with a bad bound. Thus a skip always states its reason and its bound.
+ */
+export function observeSkipOf(source: Pick<SourceDescriptor, "id" | "observeSkip">): ObserveSkip | undefined {
+  const skip = source.observeSkip;
+  if (skip === undefined) return undefined;
+  if (skip.reason.trim() === "") throw new RangeError(`The skip of the observe mode of the source ${source.id} has no reason.`);
+  if (!Number.isInteger(skip.bound.reports) || skip.bound.reports < 1) throw new RangeError(`The bound of the source ${source.id} must be an integer count of reports above 0.`);
+  if (!Number.isFinite(skip.bound.per) || skip.bound.per <= 0) throw new RangeError(`The window of the bound of the source ${source.id} must be a duration above 0.`);
+  return skip;
+}
+
+/**
+ * This function gives each source with a skip that is over its volume bound at `at` (AL-275), with the reason in plain words:
+ * "40 reports in 1 hour, bound 30". The count is the reports of the source with a receipt in the window that ends at `at`.
+ * The cut holds the incidents of these sources, as for a source in the observe mode.
+ */
+export function overBound(state: MergeState, skips: ReadonlyMap<SourceId, ObserveSkip>, at: Instant): Map<SourceId, string> {
+  const over = new Map<SourceId, string>();
+  if (skips.size === 0) return over;
+  const counts = new Map<SourceId, Set<string>>();
+  for (const report of state.reports) {
+    const skip = skips.get(report.source);
+    if (skip === undefined || !(report.received <= at && report.received > at - skip.bound.per)) continue;
+    const set = counts.get(report.source) ?? new Set<string>();
+    set.add(report.id);
+    counts.set(report.source, set);
+  }
+  for (const [source, set] of counts) {
+    const { bound } = skips.get(source)!;
+    if (set.size > bound.reports) over.set(source, `${String(set.size)} reports in ${durationText(bound.per)}, bound ${String(bound.reports)}`);
+  }
+  return over;
+}
+/**
  * This function gives the conditions of the observe mode, in the order of the sources and then of the states.
  *
  * - Each verdict that does not pass with its full observed time gives a `held` condition.
  * - Each source of an incident in `lifeSafety` (`observeCut`) gives a `life-safety` condition. Thus the operator sees
  *   a wrong map in its first hour, and not after one day.
+ * - Each source of an incident in `missed` (`observeCut`) gives a `cut` condition with the held anchors (AL-275). Its
+ *   reason is the reason of `over` for a source over its bound, or the empty text.
  *
  * @param since - The start of the observe mode of each source.
+ * @param missed - The held incidents that reach a person (`missed` of `observeCut`).
+ * @param over - The sources over their bound, with the reason of each (`overBound`).
  */
-export function observeConditions(verdicts: readonly ObserveVerdict[], lifeSafety: readonly Incident[], state: MergeState, since: ReadonlyMap<SourceId, Instant>): ObserveCondition[] {
+export function observeConditions(
+  verdicts: readonly ObserveVerdict[],
+  lifeSafety: readonly Incident[],
+  state: MergeState,
+  since: ReadonlyMap<SourceId, Instant>,
+  missed: readonly Incident[] = [],
+  over: ReadonlyMap<SourceId, string> = new Map(),
+): ObserveCondition[] {
   const conditions: ObserveCondition[] = [];
   for (const verdict of verdicts) {
     if (!verdict.pass && verdict.at - verdict.since >= verdict.window) conditions.push({ source: verdict.source, state: "held", since: verdict.since, reason: verdict.reason, incidents: [] });
   }
   const sourceOf = new Map(state.reports.map((report) => [report.id as string, report.source]));
+  for (const [source, set] of anchorsBySource(lifeSafety, sourceOf)) {
+    conditions.push({ source, state: "life-safety", since: since.get(source) ?? Number.NEGATIVE_INFINITY, reason: "", incidents: [...set].sort(compareCodeUnits) });
+  }
+  for (const [source, set] of anchorsBySource(missed, sourceOf)) {
+    conditions.push({ source, state: "cut", since: since.get(source) ?? Number.NEGATIVE_INFINITY, reason: over.get(source) ?? "", incidents: [...set].sort(compareCodeUnits) });
+  }
+  return conditions.sort((a, b) => compareCodeUnits(a.source, b.source) || compareCodeUnits(a.state, b.state));
+}
+
+/** This function gives the anchors of the incidents of each source of a report of the incidents. */
+function anchorsBySource(list: readonly Incident[], sourceOf: ReadonlyMap<string, SourceId>): Map<SourceId, Set<ReportId>> {
   const anchors = new Map<SourceId, Set<ReportId>>();
-  for (const incident of lifeSafety) {
+  for (const incident of list) {
     for (const id of reportsOf(incident)) {
       const source = sourceOf.get(id);
       if (source === undefined) continue;
@@ -139,10 +208,7 @@ export function observeConditions(verdicts: readonly ObserveVerdict[], lifeSafet
       anchors.set(source, set);
     }
   }
-  for (const [source, set] of anchors) {
-    conditions.push({ source, state: "life-safety", since: since.get(source) ?? Number.NEGATIVE_INFINITY, reason: "", incidents: [...set].sort(compareCodeUnits) });
-  }
-  return conditions.sort((a, b) => compareCodeUnits(a.source, b.source) || compareCodeUnits(a.state, b.state));
+  return anchors;
 }
 
 /** The input of `observeVerdict`. */

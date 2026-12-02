@@ -64,12 +64,13 @@ export interface ObserveCondition {
    *
    * - `held`: the source has its full observed time, and its verdict fails. The source stays in the observe mode.
    * - `life-safety`: incidents of observing sources only reached a person at `life-safety`, and they went on.
+   * - `cut`: the cut held incidents of the source (AL-275). The owner gets their count and their ids in the digest.
    */
-  readonly state: "held" | "life-safety";
+  readonly state: "cut" | "held" | "life-safety";
   /** The start of the observe mode of the source. */
   readonly since: Instant;
-  /** The reason of the verdict, or the empty text. */
+  /** The reason of the verdict, the reason of a source over its bound (`overBound`), or the empty text. */
   readonly reason: string;
-  /** The anchors of the incidents at `life-safety`, sorted. A `held` condition has none. */
+  /** The anchors of the incidents at `life-safety`, or of the held incidents, sorted. A `held` condition has none. */
   readonly incidents: readonly ReportId[];
 }

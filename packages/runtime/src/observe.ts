@@ -5,16 +5,22 @@
  *
  * The mode of a source is a fold of its mode events (`ModeEvent`). Thus a restart keeps each mode, and the time of a mode
  * does not change after its first event.
+ *
+ * A source with a skip (`observeSkip` of its descriptor, AL-275) goes live at its first pass, with the reason `skip: <reason>`.
+ * The cut holds its incidents while it is over its volume bound.
  */
 import {
   contextSource,
   observeCut,
+  observeSkipOf,
   observeVerdict,
+  overBound,
   type AssessPolicy,
   type Incident,
   type Instant,
   type MergeState,
   type ObserveCut,
+  type ObserveSkip,
   type ObserveVerdict,
   type PersonWatch,
   type ReportId,
@@ -29,6 +35,9 @@ import type { RuntimeState } from "./state-shape.ts";
 /** The reason of each mode event of the first start with modes. */
 export const SEED_REASON = "seed";
 
+/** The start of the reason of the event `live` of a source with a skip (AL-275). The reason of the skip follows it. */
+export const SKIP_REASON = "skip: ";
+
 /** This function gives the mode event of a source at `at`. Its id has no time: the log keeps the first event of each mode. */
 export function modeEvent(source: SourceId, mode: SourceMode, reason: string, at: Instant): ModeEvent {
   return { ...envelope("mode", `mode:${source}:${mode}`, at), source, mode, reason };
@@ -40,6 +49,8 @@ export function modeEvent(source: SourceId, mode: SourceMode, reason: string, at
  * - At the first start with modes, the state has no mode. Each source of the configuration operated before this build, thus it
  *   goes live with the reason `seed`. A source of context only (`contextSource`) starts in the observe mode.
  * - After that, each source with no mode is new, and it starts in the observe mode.
+ * - A source with a skip (`observeSkipOf`) goes live at once with the reason `skip: <reason>` (AL-275). A source with a skip
+ *   that observes, for example from a build before its skip, also goes live.
  *
  * A copy with no source at its first start writes no mode. Thus its first sources get the seed later. The state keeps no
  * other mark of the seed.
@@ -47,6 +58,8 @@ export function modeEvent(source: SourceId, mode: SourceMode, reason: string, at
 export function modeEvents(state: Pick<RuntimeState, "modes">, sources: readonly SourceDescriptor[], at: Instant): ModeEvent[] {
   const seed = Object.keys(state.modes).length === 0;
   return sources.flatMap((source) => {
+    const skip = observeSkipOf(source);
+    if (skip !== undefined) return state.modes[source.id]?.live === undefined ? [modeEvent(source.id, "live", `${SKIP_REASON}${skip.reason}`, at)] : [];
     if (state.modes[source.id] !== undefined) return [];
     const mode: SourceMode = seed && !contextSource(source) ? "live" : "observe";
     return [modeEvent(source.id, mode, seed ? SEED_REASON : "new source", at)];
@@ -71,6 +84,18 @@ export interface ObserveParts {
   readonly limits?: SendLimits | undefined;
   /** The share of the send limit for this copy at a time. Without it, the share is 1. */
   readonly share?: ((at: Instant) => number) | undefined;
+  /** The skip of each source with a skip (`skipsOf`, AL-275). The cut holds the incidents of a source over its bound. */
+  readonly skips?: ReadonlyMap<SourceId, ObserveSkip> | undefined;
+}
+
+/** This function gives the skip of each source with a skip (AL-275). It throws for a skip with no reason or a bad bound. */
+export function skipsOf(sources: readonly SourceDescriptor[]): Map<SourceId, ObserveSkip> {
+  const skips = new Map<SourceId, ObserveSkip>();
+  for (const source of sources) {
+    const skip = observeSkipOf(source);
+    if (skip !== undefined) skips.set(source.id, skip);
+  }
+  return skips;
 }
 
 /** The result of `observeStep`. */
@@ -103,14 +128,21 @@ export function observeStep(state: Pick<RuntimeState, "modes" | "merge">, incide
   return { verdicts, events };
 }
 
+/** The result of `cutIncidents`: the cut, and the sources over their bound with the reason of each (AL-275). */
+export interface IncidentCut extends ObserveCut {
+  readonly over: ReadonlyMap<SourceId, string>;
+}
+
 /**
  * This function gives the cut of the incidents of a delivery step (`observeCut` of the core). It takes the sources that
- * observe, and the escalation starts and the holds, from the state.
+ * observe, and the escalation starts and the holds, from the state. A source with a skip over its bound (`overBound`)
+ * observes for the cut (AL-275).
  */
-export function cutIncidents(state: Pick<RuntimeState, "modes" | "starts" | "holds">, merge: MergeState, found: readonly Incident[], parts: ObserveParts, at: Instant): ObserveCut {
-  const observing = new Set(observingSources(state).keys());
-  if (observing.size === 0) return { sent: found, held: [], lifeSafety: [] };
-  return observeCut({
+export function cutIncidents(state: Pick<RuntimeState, "modes" | "starts" | "holds">, merge: MergeState, found: readonly Incident[], parts: ObserveParts, at: Instant): IncidentCut {
+  const over = overBound(merge, parts.skips ?? new Map(), at);
+  const observing = new Set([...observingSources(state).keys(), ...over.keys()]);
+  if (observing.size === 0) return { sent: found, held: [], missed: [], lifeSafety: [], over };
+  const cut = observeCut({
     incidents: found,
     state: merge,
     observing,
@@ -120,6 +152,7 @@ export function cutIncidents(state: Pick<RuntimeState, "modes" | "starts" | "hol
     ...(parts.assess === undefined ? {} : { assess: parts.assess }),
     at,
   });
+  return { ...cut, over };
 }
 
 /** The mode of one source in `GET /status`. It has no person, no place and no incident. */

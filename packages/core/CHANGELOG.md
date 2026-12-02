@@ -1,5 +1,11 @@
 # @mark1russell7/alerts
 
+## 0.8.6
+
+### Patch Changes
+
+- e7277a4: The priors of the shadow score come from the base rates of the rates run 46733268306.
+
 ## 0.8.5
 
 ### Patch Changes
