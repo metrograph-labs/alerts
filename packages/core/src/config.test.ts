@@ -1,6 +1,6 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
-import { type AlertConfig, balanceFloors, CONFIG_FORMAT, CONFIG_PART_FORMAT, configHash, configuredExpectations, channelDownRules, type ContactConfig, contactChannels, drillRules, expectationProblems, loadConfig, localPlaces, mergeParts, type NamedPart, type PersonConfig, type PlaceConfig, placeLabels, type SecretLookup, sendCapUsd, sourceNear, sourcePlaces } from "./config.ts";
+import { type AlertConfig, balanceFloors, CONFIG_FORMAT, CONFIG_PART_FORMAT, configHash, configuredExpectations, channelDownRules, type ContactConfig, contactChannels, drillRules, expectationProblems, loadConfig, localPlaces, mergeParts, type NamedPart, type PersonConfig, type PlaceConfig, placeLabels, reachablePolicies, type SecretLookup, sendCapUsd, sourceNear, sourcePlaces } from "./config.ts";
 import type { ChannelDescriptor, ChannelId, ContactServices, EscalationPolicy, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId, Position, SourceId } from "./contracts.ts";
 import { RANK_DELAY_LIMIT } from "./escalation.ts";
 import { DRILL_SUBJECT } from "./system-reports.ts";
@@ -97,6 +97,28 @@ describe("loadConfig", () => {
       [p1, [LIFE_SAFETY, URGENT]],
       [p2, own],
     ]);
+  });
+
+  it("gives a person with no policies only the steps of the configuration on the channels of their contacts (AL-17)", () => {
+    const loaded = loadConfig(config({ contacts: [contacts(p1)[1]!] }), CHANNELS, store);
+    expect(loaded.problems).toEqual([]);
+    // The step on sms moves to the time 0. The urgent policy has only a step on pushover, so the person gets no urgent policy.
+    expect(loaded.recipients[0]!.policies).toEqual([{ ...LIFE_SAFETY, steps: [{ channel: sms, at: 0 }] }]);
+    expect(reachablePolicies([LIFE_SAFETY, URGENT], new Map(), CHANNELS)).toEqual([]);
+    const both = new Map(contacts(p1).map((contact) => [contact.channel as string, {}]));
+    const policies = [LIFE_SAFETY, URGENT];
+    expect(reachablePolicies(policies, both, CHANNELS)).toBe(policies);
+  });
+
+  it("keeps a step on an unknown channel and finds a person with no channel for a life-safety alert (AL-17)", () => {
+    const fax = "fax" as ChannelId;
+    const withFax: EscalationPolicy = { ...LIFE_SAFETY, steps: [...LIFE_SAFETY.steps, { channel: fax, at: 10 * MINUTE }] };
+    expect(reachablePolicies([withFax], new Map([[pushover as string, {}]]), CHANNELS)).toEqual([
+      { ...withFax, steps: [{ channel: pushover, at: 0 }, { channel: fax, at: 10 * MINUTE }] },
+    ]);
+    const loaded = loadConfig(config({ contacts: [] }), CHANNELS, store);
+    expect(loaded.recipients[0]!.policies).toEqual([]);
+    expect(loaded.problems).toContain("The person person-1: The person watches a place or a subject, and has no policy of the level life-safety. A life-safety alert sends nothing to the person.");
   });
 
   it("names a missing or an empty secret, and no problem holds the value of a secret", () => {
@@ -432,9 +454,11 @@ describe("loadConfig", () => {
       polled,
       store,
     ).problems;
-    // The person person-1 also has no contact on the channel of a step. Only the problems of the drills count here.
+    // The person person-1 has no contact on pushover, so the policies of the person have no step on it (AL-17). Only the
+    // problems of the drills count here.
     expect(problems.filter((problem) => /^(The drill|Two drills|The run of|The failure of)/.test(problem))).toEqual([
       "The drill push-weekly uses the channel pushover, and the person person-1 has no contact on it.",
+      "The run of the drill push-weekly reaches the person person-1 at the level life-safety, and its policy has no step on the channel pushover. It sends nothing.",
       "Two drills have the id push-weekly.",
       "The drill push-weekly is for the person person-9, and the configuration has no such person.",
       // The failure of the drill text goes on each channel other than sms, and the notice policy has only sms.
@@ -508,7 +532,6 @@ describe("loadConfig", () => {
       "The outage chain of the person person-1 has no step, so no outage call reaches the person.",
       "The outage chain of the person person-2 uses the channel sms, and the person has no contact on it.",
       "The outage call names the person person-9, and the configuration has no such person.",
-      "The person person-2: Step 1 of life-safety uses the channel sms, and the person has no address on it.",
     ]);
   });
 

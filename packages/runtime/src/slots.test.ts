@@ -218,6 +218,13 @@ describe("the marks of a stage and the swap rule (AL-89)", () => {
     expect(parseDeployFile(text)).toEqual({ format: 1, marks: { a: goodMark } });
   });
 
+  it("keeps the commit time of a mark only when it is a whole number (AL-295)", () => {
+    const timed = { ...goodMark, time: 1_764_000_000 };
+    expect(parseDeployFile(JSON.stringify({ format: 1, marks: { a: timed } }))).toEqual({ format: 1, marks: { a: timed } });
+    expect(parseDeployFile(JSON.stringify({ format: 1, marks: { a: { ...goodMark, time: "x" } } }))).toEqual({ format: 1, marks: { a: goodMark } });
+    expect(parseDeployFile(JSON.stringify({ format: 1, marks: { a: { ...goodMark, time: 1.5 } } }))).toEqual({ format: 1, marks: { a: goodMark } });
+  });
+
   it("sets and removes the mark of one slot", () => {
     const file = withMark({ format: 1, marks: {} }, "b", goodMark);
     expect(file.marks.b).toEqual(goodMark);

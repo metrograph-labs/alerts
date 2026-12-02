@@ -24,7 +24,7 @@
     "@mark1russell7/optional": "^1.5.0",
     "@mark1russell7/rigor-generators": "^0.2.4",
     "@mark1russell7/text": "^0.0.18",
-    "@procedures/notify": "^0.68.0",
+    "@procedures/notify": "^0.69.8",
     "esbuild": "^0.28.2",
     "libphonenumber-js": "^1.13.16",
     "polite-crawler": "^0.8.1",
