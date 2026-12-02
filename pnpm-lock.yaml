@@ -919,8 +919,8 @@ importers:
         specifier: ^0.0.10
         version: 0.0.10
       '@mark1russell7/geo':
-        specifier: ^0.5.23
-        version: 0.5.27(zod@4.6.7)
+        specifier: ^0.5.29
+        version: 0.5.29(zod@4.6.7)
       '@mark1russell7/lag':
         specifier: ^0.5.4
         version: 0.5.4(@opentelemetry/api@1.10.0)(async-browser-context@0.3.3(@opentelemetry/api@1.10.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
@@ -3139,6 +3139,10 @@ packages:
 
   '@mark1russell7/geo@0.5.27':
     resolution: {integrity: sha512-rGf32PQ0MYOBeNEiz93aROGqx1eTa8jqGXPraKOQQeAT/b25KzFF5Lr8jXOM5BibkjikIhKcDttcfmBDxGt1vw==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/geo@0.5.29':
+    resolution: {integrity: sha512-C3d9S1VxSILt2cGGjekhFyOLzDeDZB+4hMG+5qmnSJfpj461qC36ToB3mGA6NaF1qJGVTfVYOGXTT1welhrKCA==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/guidebook@0.5.2':
@@ -6015,6 +6019,14 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
+  '@mark1russell7/geo@0.5.29(zod@4.6.7)':
+    dependencies:
+      '@mark1russell7/collections': 0.12.4(zod@4.6.7)
+      '@mark1russell7/optional': 1.5.1
+      '@mark1russell7/predicates': 0.1.6
+    transitivePeerDependencies:
+      - zod
+
   '@mark1russell7/guidebook@0.5.2':
     dependencies:
       '@mark1russell7/text': 0.0.18
@@ -6863,7 +6875,7 @@ snapshots:
 
   '@procedures/geo@0.69.7(@opentelemetry/api@1.10.0)(ws@8.23.1)':
     dependencies:
-      '@mark1russell7/geo': 0.5.27(zod@4.6.7)
+      '@mark1russell7/geo': 0.5.29(zod@4.6.7)
       '@mark1russell7/optional': 1.5.1
       '@mark1russell7/rigor-statistics': 0.2.41
       '@procedures/client': 0.69.7
