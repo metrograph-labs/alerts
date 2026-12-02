@@ -144,6 +144,15 @@ export interface DownSum {
  * - A flip after `at` does not count. A second flip with the same state changes nothing.
  */
 export function jointDownTime(input: DownInput): DownSum {
+  const spans = downSpanList(input);
+  return { down: spans.reduce((total, span) => total + span.end - span.start, 0), spans: spans.length };
+}
+
+/**
+ * This function gives the down spans of a check in the window [`at` − `window`, `at`], with the rules of `jointDownTime`.
+ * Two spans can touch: a span can start at the up flip of the span before it. The spans are in the order of time.
+ */
+export function downSpanList(input: DownInput): readonly { readonly start: Instant; readonly end: Instant }[] {
   const from = input.at - input.window;
   const flips = [...input.flips].filter((flip) => flip.at <= input.at).sort((a, b) => a.at - b.at);
   const before = flips.filter((flip) => flip.at <= from);
@@ -152,22 +161,17 @@ export function jointDownTime(input: DownInput): DownSum {
   const downAtStart = last !== undefined ? !last.up : inside.length === 0 && input.status === "down";
   let start: Instant | undefined = downAtStart ? from : undefined;
   let previous = from;
-  let down = 0;
-  let spans = 0;
+  const spans: { readonly start: Instant; readonly end: Instant }[] = [];
   for (const flip of inside) {
     if (!flip.up && start === undefined) start = Math.max(flip.at - input.lag, previous);
     else if (flip.up && start !== undefined) {
-      down += flip.at - start;
-      spans += 1;
+      spans.push({ start, end: flip.at });
       start = undefined;
     }
     previous = flip.at;
   }
-  if (start !== undefined) {
-    down += input.at - start;
-    spans += 1;
-  }
-  return { down, spans };
+  if (start !== undefined) spans.push({ start, end: input.at });
+  return spans;
 }
 
 /** This function gives the up share of a check in each window before `at`. Each window has the rules of `jointDownTime`. */
