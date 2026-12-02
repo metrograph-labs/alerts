@@ -9,11 +9,15 @@
  */
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { isPrivate, type Audience } from "./audience.ts";
-import { LEVELS, type ChannelId, type Delivery, type Duration, type Instant, type Kind, type Level, type PersonId, type Report, type ReportId } from "./contracts.ts";
+import { LEVELS, type ChannelId, type Delivery, type Duration, type Instant, type Kind, type Level, type PersonId, type Report } from "./contracts.ts";
 import type { Route } from "./delivery.ts";
 import type { EscalationSend } from "./escalation.ts";
 import { messageKey } from "./ids.ts";
 import { hasKind } from "./kind-prefix.ts";
+import type { Suppression } from "./suppression.ts";
+
+// These names are in a leaf module, so the other parts of the core use them with no import cycle (AL-265).
+export type { Suppression, SuppressionReason } from "./suppression.ts";
 
 /** The family of the kinds of the system lines: `system.health`, `system.quota` and the other kinds `system.*` of `assess.ts`. */
 const SYSTEM_KINDS: readonly string[] = ["system"];
@@ -114,31 +118,6 @@ export function throttleProblems(config: ThrottleConfig): string[] {
     if (!LEVELS.includes(level) || level === "digest") problems.push(`The throttle cannot exempt the level ${String(level)}. A level with an exemption is notice, urgent or life-safety.`);
   }
   return problems;
-}
-
-/**
- * The reason of a suppression.
- *
- * - `same-level`: the channel already sent a message of the same level and stream to the person in the window.
- * - `lower-level`: the channel already sent a message of a higher level and of the same stream to the person in the window.
- */
-export type SuppressionReason = "same-level" | "lower-level";
-
-/** A send that the throttle stopped. The send does not go, and the next digest tells its incident. */
-export interface Suppression {
-  /** The delivery key of the send (`messageKey`). */
-  readonly key: string;
-  readonly incident: ReportId;
-  readonly level: Level;
-  readonly person: PersonId;
-  readonly channel: ChannelId;
-  readonly step: number;
-  /** The episode of the escalation. */
-  readonly episode: number;
-  readonly at: Instant;
-  readonly reason: SuppressionReason;
-  /** The highest level of the stream that the channel sent to the person in the window, or that it sends in the same pass. */
-  readonly over: Level;
 }
 
 /** The input of `throttleRoutes`. */

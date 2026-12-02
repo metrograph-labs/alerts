@@ -23,7 +23,7 @@ import type {
   SourceId,
   Suppression,
 } from "@mark1russell7/alerts";
-import type { UptimeWindow } from "./joint.ts";
+import type { UptimeWindow } from "./uptime-window.ts";
 
 // The kind of a failed call of a channel has its home in the core. The runtime gives it again, as before.
 export type { ChannelFailureKind };

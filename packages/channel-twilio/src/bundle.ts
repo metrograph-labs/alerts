@@ -10,7 +10,7 @@
 
 import { fileURLToPath } from "node:url";
 import { build, stop } from "esbuild";
-import { FUNCTION_RUNTIME, FUNCTION_SOURCES, PACKAGE_ROOT, type BundleBuild, type FunctionBundle } from "./bundle-file.ts";
+import { FUNCTION_RUNTIME, FUNCTION_SOURCES, PACKAGE_ROOT, type BundleBuild, type FunctionBundle } from "./function-sources.ts";
 
 /**
  * This pattern finds the folder of a package in the store of pnpm, in a module path of a bundle. The tool pnpm names this

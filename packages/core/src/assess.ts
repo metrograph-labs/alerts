@@ -37,7 +37,7 @@ import type {
 } from "./contracts.ts";
 import { ASSESSED_LEVELS, SUBJECT_SYSTEMS, SYSTEM_SOURCE } from "./contracts.ts";
 import { hasKind } from "./kind-prefix.ts";
-import type { MapShape } from "./map.ts";
+import type { MapShape } from "./map-shape.ts";
 import { DEFAULT_ENTRY_MAX, DEFAULT_RELEVANCE_POLICY, canReach, relevance, topicEntry } from "./relevance.ts";
 import { shadowScore } from "./score.ts";
 import { SOFTWARE_PART_SYSTEM, softwareMatches, versRangeCheck, type SoftwareMatch, type SoftwareStack } from "./software.ts";
