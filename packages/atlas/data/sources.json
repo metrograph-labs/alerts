@@ -33940,5 +33940,288 @@
       "https://www.bgr.bund.de/robots.txt"
     ],
     "round": 82
+  },
+  {
+    "id": "govinfo-billstatus-bulk",
+    "name": "GovInfo: the Bill Status XML of each bill in the bulk data repository of the GPO",
+    "classes": [
+      "civic.government-shutdown"
+    ],
+    "url": "https://www.govinfo.gov/bulkdata/BILLSTATUS",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.govinfo.gov/about/policies",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The policy page cites Title 17 Section 105: the works of the US government have no copyright. The robots.txt permits /bulkdata/ and /rss/. The developer page offers the bulk XML to developers, with RSS feeds of each update. The batch feed gives a ttl of 15 minutes."
+    },
+    "cost": "free",
+    "delay": "Hours: the House actions of 2026-12-01 near 17:50 Eastern time were in the files of three bills by 16:35 UTC on 2026-12-02. The batch feed tells of an update about each four hours.",
+    "history": "The Bill Status files from the 113th Congress. The file of H.R. 5371 gives Public Law 119-37 of 2025-11-12.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The federal appropriations of the US: each bill with its actions in the House and the Senate, the signature of the President and the law.",
+    "origins": [
+      "us-congress"
+    ],
+    "path": [
+      "www.govinfo.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The files give the same bill actions as congress-gov-api as XML with no key, through a second path. They tell of the law that ends or prevents a federal shutdown.",
+    "evidence": [
+      "https://www.govinfo.gov/developers",
+      "https://www.govinfo.gov/feeds",
+      "https://www.govinfo.gov/rss/billstatus-batch.xml",
+      "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5371.xml",
+      "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr6500.xml",
+      "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr185.xml",
+      "https://www.govinfo.gov/about/policies",
+      "https://www.govinfo.gov/robots.txt"
+    ],
+    "round": 83
+  },
+  {
+    "id": "house-floor-proceedings-xml",
+    "name": "Clerk of the US House: the XML of the floor proceedings of each legislative day",
+    "classes": [
+      "civic.government-shutdown"
+    ],
+    "url": "https://clerk.house.gov/FloorSummary",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "Each file states that it is in the public domain under Title 17 Section 105. The host has no robots.txt. The round found no terms page, and the terms are silent on automated reading."
+    },
+    "cost": "free",
+    "delay": "Minutes: the file of 2026-12-02 had a pubDate of 12:39 Eastern time when the round read it at that time.",
+    "history": "One file for each legislative day. The file of 2025-11-12 holds the debate and the actions on H.R. 5371, the law that ended the lapse of 2025.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The floor of the US House: each action, vote and bill of the day, with its time.",
+    "origins": [
+      "us-house-clerk"
+    ],
+    "path": [
+      "clerk.house.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A House action is one step of a law. The Senate and the President also act, so the file alone does not tell of a lapse."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The file gives each floor action of the House within minutes, in the public domain. It gives an early signal of a vote on a continuing resolution.",
+    "evidence": [
+      "https://clerk.house.gov/FloorSummary",
+      "https://clerk.house.gov/floor/20261202.xml",
+      "https://clerk.house.gov/floor/20261201.xml",
+      "https://clerk.house.gov/floor/20251112.xml",
+      "https://clerk.house.gov/robots.txt"
+    ],
+    "round": 83
+  },
+  {
+    "id": "senate-roll-call-votes-xml",
+    "name": "US Senate: the XML list of the roll call votes of each session",
+    "classes": [
+      "civic.government-shutdown"
+    ],
+    "url": "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_2.xml",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The request for robots.txt went to a page of a missing file, so the host has no robots.txt. The list gives no licence, and the round found no terms page."
+    },
+    "cost": "free",
+    "delay": "One day or less: the list of 2026-12-02 had the votes of 2026-12-01.",
+    "history": "The list of the first session of the 119th Congress had 659 votes, with the cloture votes on H.R. 5371 in 2025-11.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US Senate: each roll call vote, with its question, its result and the title of the measure.",
+    "origins": [
+      "us-senate"
+    ],
+    "path": [
+      "www.senate.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The list gives the cloture votes on each continuing resolution. The round found no terms, and the list has no voice votes.",
+    "evidence": [
+      "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_1.xml",
+      "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_2.xml",
+      "https://www.senate.gov/robots.txt"
+    ],
+    "round": 83
+  },
+  {
+    "id": "federal-register-hiatus-notices",
+    "name": "Federal Register API: the notices of the OFR on publication during a funding hiatus",
+    "classes": [
+      "civic.government-shutdown"
+    ],
+    "url": "https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=federal-register-office&conditions[term]=hiatus",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The robots.txt disallows the search pages, not /api/. The developer page sent a redirect to an unblock page, so the round read no terms. The documents are works of the US government."
+    },
+    "cost": "free",
+    "delay": "The notice came 1 day before the lapses of 2013 and 2025-10, and 12 days before the lapse of 2018-12. The public inspection API shows each document one day before its publication.",
+    "history": "The search gave 13 notices from 1995-09-29 to 2026-02-02.",
+    "rateLimit": "unknown",
+    "calibration": "None. The round compared the 13 notices with known lapses. Eight notices came before deadlines with no lapse, and the lapse of 2018-01 had no notice.",
+    "coverage": "The US federal government: a notice near a deadline of appropriations, from the office that publishes the Federal Register.",
+    "origins": [
+      "us-ofr"
+    ],
+    "path": [
+      "www.federalregister.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Eight of the 13 notices came before a deadline that passed with no lapse. The notice tells of a threat, not of a lapse.",
+      "The round found no notice for the lapse of 2018-01."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The API gives the notice with no key, near each deadline. It is an early signal of a possible shutdown, not a proof of a lapse.",
+    "evidence": [
+      "https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=federal-register-office&conditions[term]=hiatus&per_page=50&order=newest&fields[]=title&fields[]=publication_date&fields[]=agencies&fields[]=type&fields[]=document_number",
+      "https://www.federalregister.gov/api/v1/public-inspection-documents/current.json",
+      "https://www.federalregister.gov/robots.txt"
+    ],
+    "round": 83
+  },
+  {
+    "id": "govinfo-plaw-rss",
+    "name": "GovInfo: the RSS feed of the public and private laws",
+    "classes": [
+      "civic.government-shutdown"
+    ],
+    "url": "https://www.govinfo.gov/rss/plaw.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.govinfo.gov/about/policies",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The policy page cites Title 17 Section 105: the works of the US government have no copyright. The robots.txt permits /bulkdata/ and /rss/. The developer page offers the bulk XML to developers, with RSS feeds of each update. The feed gives a ttl of 15 minutes."
+    },
+    "cost": "free",
+    "delay": "Weeks to months: Public Law 119-103 of 2026-09-02 came in the feed on 2026-10-30.",
+    "history": "The 100 newest slip laws.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US: each public and private law as a slip law, with its PDF, text and USLM files.",
+    "origins": [
+      "us-congress"
+    ],
+    "path": [
+      "www.govinfo.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The slip laws come weeks or months after the signature. The Bill Status files give the law within hours.",
+    "evidence": [
+      "https://www.govinfo.gov/rss/plaw.xml",
+      "https://www.govinfo.gov/rss/bills-enr.xml",
+      "https://www.govinfo.gov/feeds"
+    ],
+    "round": 83
+  },
+  {
+    "id": "whitehouse-presidential-actions-feed",
+    "name": "The White House: the RSS feed of the presidential actions",
+    "classes": [
+      "civic.government-shutdown"
+    ],
+    "url": "https://www.whitehouse.gov/presidential-actions/feed/",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.whitehouse.gov/copyright/",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The robots.txt disallows only the search paths. The copyright page licenses third-party content under CC BY 3.0. It gives no rule on automated reading."
+    },
+    "cost": "free",
+    "delay": "The newest item of the read of 2026-12-02 was from 2026-12-01.",
+    "history": "The 30 newest presidential actions.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US: the executive orders, proclamations and memoranda of the President.",
+    "origins": [
+      "us-white-house"
+    ],
+    "path": [
+      "www.whitehouse.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The 30 newest items had no item of appropriations, of a lapse or of a shutdown. The Bill Status files give the signature of each law.",
+    "evidence": [
+      "https://www.whitehouse.gov/presidential-actions/feed/",
+      "https://www.whitehouse.gov/copyright/",
+      "https://www.whitehouse.gov/robots.txt"
+    ],
+    "round": 83
+  },
+  {
+    "id": "omb-agency-contingency-plans",
+    "name": "OMB: the page of the contingency plans of the agencies for a lapse of appropriations",
+    "classes": [
+      "civic.government-shutdown"
+    ],
+    "url": "https://www.whitehouse.gov/omb/information-resources/guidance/agency-contingency-plans/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.whitehouse.gov/copyright/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The copyright page gives no rule on automated reading. The round did not read the page of the redirect."
+    },
+    "cost": "free",
+    "delay": "unknown (the round read no plan)",
+    "history": "unknown (the round read no plan)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US federal agencies: the plans for a lapse of appropriations.",
+    "origins": [
+      "us-omb"
+    ],
+    "path": [
+      "www.whitehouse.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page sent a redirect to a page of other guidance. A search result tells that each agency now keeps its plan on its own website.",
+    "evidence": [
+      "https://www.whitehouse.gov/omb/information-resources/guidance/agency-contingency-plans/"
+    ],
+    "round": 83
   }
 ]
