@@ -36,6 +36,8 @@ export {
 export { createAwsFetch, EVENT_CONTENT_TYPE, eventBodies, FEED_TIMEOUT_MS } from "./fetch.ts";
 export type { AwsFetchInput, AwsFetchOptions, Events } from "./fetch.ts";
 export { LEVEL_OF_STATUS, mapObservation, statusOf, type StatusLevel } from "./map.ts";
+export { HISTORY_HOST, HISTORY_LEVELS, HISTORY_PATH, HOST_SERVICES, hostSpans, readHealthHistory, RESOLVED_MARK, spansOf } from "./history.ts";
+export type { HealthEvent, HealthHistory, LevelSpan } from "./history.ts";
 
 /**
  * This function makes the procedures of the source: `describe`, `fetch` and `map`. The source has no `check`, because

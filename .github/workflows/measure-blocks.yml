@@ -14,6 +14,8 @@
 # write, and the other runners had 97 ms to 167 ms. Thus the limit is 20.8 + 12.2, which is 33 ms.
 # A study of the start on a small cloud machine is outside this workflow. The input leave adds two starts of a copy that
 # leaves sources (AL-160): one folds the whole log for its new snapshot key, and one reads the snapshot of that key.
+# After the passes, each start reads the history route two times (AL-266). The record gives the blocks of the phases
+# history and history-again. The gate does not read them yet: five runs give the limit first.
 # This file is a gate with paths (CI.md): the job changes gives the match, and the job Measure blocks OK gives the result.
 name: Measure blocks
 
@@ -64,6 +66,8 @@ jobs:
         with:
           paths: |
             packages/runtime/src/**
+            packages/core/src/history.ts
+            packages/core/src/merge.ts
             packages/testkit/scripts/start-blocks.ts
             packages/testkit/src/seed-*.ts
             pnpm-lock.yaml

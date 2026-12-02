@@ -12156,7 +12156,7 @@
   },
   {
     "id": "irs-disaster-relief",
-    "name": "IRS tax relief in disaster situations",
+    "name": "IRS: tax relief in disaster situations (web page)",
     "classes": [
       "civic.tax-relief"
     ],
@@ -12166,15 +12166,15 @@
     "terms": {
       "url": null,
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "A list of announcements; no feed."
+      "redistribution": "allowed",
+      "note": "The pages are works of the US government, with no copyright. The round found no rule on automated reading. The robots.txt permits the paths of the newsroom (round 76)."
     },
     "cost": "free",
-    "delay": "unknown",
-    "history": "unknown",
+    "delay": "unknown (on 2026-12-01 the newest item, TX-2026-05, had the date 2026-10-27)",
+    "history": "The page lists the relief items by year, from 2018. The list of 2026 had 33 items on 2026-12-01.",
     "rateLimit": "unknown",
     "calibration": null,
-    "coverage": "US states, counties, tribes and territories.",
+    "coverage": "United States: the states, tribal areas and territories with a FEMA declaration. Each release names the counties and the new deadline.",
     "origins": [
       "irs"
     ],
@@ -12185,9 +12185,12 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Useful but low urgency; page only.",
+    "reason": "The page is the full list of the disaster relief of the IRS, but it has no feed. The round found no rule that lets automated reading of a page.",
     "evidence": [
-      "https://www.irs.gov/newsroom/tax-relief-in-disaster-situations"
+      "https://www.irs.gov/newsroom/tax-relief-in-disaster-situations",
+      "https://www.irs.gov/newsroom/around-the-nation",
+      "https://www.irs.gov/newsroom/irs-announces-tax-relief-for-texans-impacted-by-july-storms-various-deadlines-postponed-to-feb-1-2027",
+      "https://www.irs.gov/robots.txt"
     ],
     "round": 1
   },
@@ -31155,5 +31158,251 @@
     "evidence": [
       "https://community.theknow.org.au/robots.txt"
     ]
+  },
+  {
+    "id": "ato-new-information-rss",
+    "name": "ATO: the RSS feed of all new information on ato.gov.au",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.ato.gov.au/rss/all-new-information.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ato.gov.au/about-ato/using-our-website/copyright-notice",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The copyright notice lets any person copy, adapt, transmit and distribute the material, with no suggestion of an endorsement. It says nothing about automated reading. The robots.txt permits the path /rss/."
+    },
+    "cost": "free",
+    "delay": "The same day: each item has its date of publication.",
+    "history": "The feed gives only the newest items. On 2026-12-01 it had 14 items, from 2026-11-24 to 2026-12-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: each new page of the ATO. A disaster support page tells of lodgment deferrals and other help for the people of an event.",
+    "origins": [
+      "ato"
+    ],
+    "path": [
+      "www.ato.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The round did not see a disaster item in the feed. The feed keeps only about one week of items, and an adapter must filter them by their words."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The feed gives each new page of the ATO with no key, and the copyright notice lets any distribution. A new disaster support page comes in it.",
+    "evidence": [
+      "https://www.ato.gov.au/ato-forms/rss-news-feeds",
+      "https://www.ato.gov.au/rss/all-new-information.xml",
+      "https://www.ato.gov.au/rss/tax-professionals.xml",
+      "https://www.ato.gov.au/tax-and-super-professionals/for-tax-professionals/services-resources-and-support/disaster-event-support",
+      "https://www.ato.gov.au/about-ato/using-our-website/copyright-notice",
+      "https://www.ato.gov.au/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "ird-adverse-events",
+    "name": "Inland Revenue of New Zealand: the list of adverse events with tax help (sitemap and pages)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.ird.govt.nz/sitemap.xml",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ird.govt.nz/about-this-site/conditions-of-use/copyright",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The copyright page gives the material under the Creative Commons Attribution 4.0 licence. It says nothing about automated reading. The robots.txt names the sitemap and blocks no path of the events."
+    },
+    "cost": "free",
+    "delay": "unknown (the page of the event of 2026-10-01 had a sitemap time of 2026-10-08)",
+    "history": "On 2026-12-01 the list had 12 events, from the weather of 2023 to the event of 2026-10-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "New Zealand: the adverse and emergency events for which Inland Revenue gives extra help. Each event page tells the relief, the dates and the districts.",
+    "origins": [
+      "ird-nz"
+    ],
+    "path": [
+      "www.ird.govt.nz"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "A new page under the path of the events list is a new event with tax help. The sitemap gives each page with its time.",
+    "evidence": [
+      "https://www.ird.govt.nz/sitemap.xml",
+      "https://www.ird.govt.nz/natural-disasters-adverse-emergency/events-list",
+      "https://www.ird.govt.nz/about-this-site/conditions-of-use/copyright",
+      "https://www.ird.govt.nz/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "govuk-hmrc-atom",
+    "name": "GOV.UK: the Atom feed of the activity of HMRC",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.gov.uk/government/organisations/hm-revenue-customs.atom",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gov.uk/help/terms-conditions",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms give most content under the Open Government Licence. They tell that GOV.UK makes most content available through feeds for other applications. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "delay": "The same day: each entry has its time of update.",
+    "history": "The feed gives the newest 20 entries. On 2026-12-01 they were all of that day.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United Kingdom: each new or changed page of HMRC on GOV.UK. A relief item tells of a new deadline or a waiver of penalties.",
+    "origins": [
+      "hmrc"
+    ],
+    "path": [
+      "www.gov.uk"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Few entries of the feed tell of tax relief. Most entries are changes of guidance, so an adapter must filter the entries by their words."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The GOV.UK Atom format is general, and its terms let automated use. The feed gives each relief notice of HMRC, among many other entries.",
+    "evidence": [
+      "https://www.gov.uk/government/organisations/hm-revenue-customs.atom",
+      "https://www.gov.uk/help/terms-conditions",
+      "https://www.gov.uk/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "cra-newsroom-atom",
+    "name": "CRA: the Atom feed of the CRA newsroom (tax tips and alerts)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.canada.ca/content/dam/cra-arc/migration/cra-arc/esrvc-srvce/rss/mdrm-eng.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.canada.ca/en/transparency/terms.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The terms permit a non-commercial copy with the title, the author and the source URL. A commercial redistribution needs written permission. The terms say nothing about automated reading."
+    },
+    "cost": "free",
+    "delay": "The same day: each entry has its time of publication.",
+    "history": "On 2026-12-01 the feed had 506 entries, from 2015-07-06 to 2026-10-29.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Canada: the tax tips and alerts of the CRA. 3 entries told of relief after a disaster, and the newest was of 2023-08-31.",
+    "origins": [
+      "cra"
+    ],
+    "path": [
+      "www.canada.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The terms limit commercial redistribution (AL-195). The CRA now judges each request for relief, and its feed had no disaster item after 2023.",
+    "evidence": [
+      "https://www.canada.ca/en/revenue-agency/services/e-services/feeds.html",
+      "https://www.canada.ca/content/dam/cra-arc/migration/cra-arc/esrvc-srvce/rss/mdrm-eng.xml",
+      "https://www.canada.ca/en/revenue-agency/corporate/about-canada-revenue-agency-cra/managing-tax-affairs-during-after-disaster.html",
+      "https://www.canada.ca/en/transparency/terms.html",
+      "https://api.io.canada.ca/io-server/gc/news/en/v2?dept=revenueagency&sort=publishedDate&orderBy=desc&pick=100&format=atom",
+      "https://www.canada.ca/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "nta-disaster-pages",
+    "name": "National Tax Agency of Japan: the disaster information pages (web pages)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.nta.go.jp/taxes/shiraberu/saigai/index.htm",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nta.go.jp/chuijiko/copy.htm",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The terms give the content under the Public Data License 1.0 of Japan, with the source named. They say nothing about automated reading. The robots.txt permits the path."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The page lists the notices of each disaster from 2019. Older notices are in the archive of the National Diet Library.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Japan: the extensions of the deadlines to file and pay for an area after a disaster, and other tax help.",
+    "origins": [
+      "nta-japan"
+    ],
+    "path": [
+      "www.nta.go.jp"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The notices are web pages in Shift_JIS with no feed. The round found no rule that lets automated reading of a page.",
+    "evidence": [
+      "https://www.nta.go.jp/taxes/shiraberu/saigai/index.htm",
+      "https://www.nta.go.jp/chuijiko/copy.htm",
+      "https://www.nta.go.jp/",
+      "https://www.nta.go.jp/robots.txt"
+    ],
+    "round": 76
+  },
+  {
+    "id": "irs-enews-govdelivery",
+    "name": "IRS: the e-News subscriptions by GovDelivery (email)",
+    "classes": [
+      "civic.tax-relief"
+    ],
+    "url": "https://www.irs.gov/newsroom/irs-news-bulletins",
+    "access": "email",
+    "auth": "account",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The bulletins are works of the US government. The round found no terms of the subscription service."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: the news releases and tips of the IRS, with the weekly e-News for Tax Professionals that tells of disaster relief.",
+    "origins": [
+      "irs"
+    ],
+    "path": [
+      "service.govdelivery.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A subscription needs an email address. The guessed RSS path of the account gave 406, and its list of bulletins sends a redirect to a login.",
+    "evidence": [
+      "https://www.irs.gov/newsroom/irs-news-bulletins",
+      "https://content.govdelivery.com/accounts/USIRS/bulletins.rss",
+      "https://content.govdelivery.com/accounts/USIRS/bulletins"
+    ],
+    "round": 76
   }
 ]

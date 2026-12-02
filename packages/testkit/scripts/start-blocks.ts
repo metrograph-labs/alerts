@@ -29,6 +29,10 @@
  * capacity tail gate seeds 10 feeds, 10 persons, 10 incidents and a tail. With a tail above 0, the first start is `tail`:
  * it reads the old snapshot of the seed, folds the tail and writes a new snapshot. The start `snapshot` reads that snapshot,
  * as the second start of the tail gate does. The gate reads only the start `full`, thus a seed with a tail has no gate.
+ *
+ * After the passes, each start reads the history route two times (AL-266): the phases `history` and `history-again`. On
+ * 2026-11-30 one read of the history held the event loop of a home copy for 3.2 s. The second read is of the same merge state,
+ * as a page that reads again. The field `history` of the line gives the count of incidents and of changes of the first read.
  */
 import { statSync, writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
@@ -211,6 +215,7 @@ for (const kind of KINDS) {
   const collector = new PerformanceObserver((list) => pauses.push(...list.getEntries()));
   collector.observe({ entryTypes: ["gc"] });
   let measured: MeasuredRuntime | undefined;
+  let history: { readonly incidents: number; readonly changes: number } | undefined;
   const lines: string[] = [];
   try {
     await phase("open", phases, async () => {
@@ -219,6 +224,12 @@ for (const kind of KINDS) {
     await profiled(kind, "passes", async () => {
       for (let at = 2; at <= passes; at += 1) await phase(`pass-${String(at)}`, phases, () => measured!.pass());
     });
+    // The history route reads the whole merge state (AL-266). The watch gives each block of its read over LONG_MS.
+    await phase("history", phases, async () => {
+      const payload = await measured!.instance.history(null);
+      history = { incidents: payload.incidents.length, changes: payload.incidents.reduce((sum, incident) => sum + incident.changes.length, 0) };
+    });
+    await phase("history-again", phases, () => measured!.instance.history(null));
   } finally {
     const span = watch.span();
     watch.stop();
@@ -283,6 +294,7 @@ for (const kind of KINDS) {
     })),
     files: { snapshot: fileBytes(join(dir, START_SNAPSHOT_FILE)), wal: fileBytes(join(dir, `${START_SNAPSHOT_FILE}-wal`)) },
     reports: lines.length,
+    ...(history === undefined ? {} : { history }),
   };
   console.log(JSON.stringify(record));
   if (kind === "full" && writes.length > 0) {

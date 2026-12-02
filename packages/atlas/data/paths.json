@@ -2319,7 +2319,7 @@
     "id": "www.gov.uk",
     "name": "www.gov.uk",
     "kind": "host",
-    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance."
+    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance. Round 76: the feed of govuk-hmrc-atom."
   },
   {
     "id": "www.hkcert.org",
@@ -2397,7 +2397,7 @@
     "id": "www.irs.gov",
     "name": "www.irs.gov",
     "kind": "host",
-    "note": "The host of the feed of irs-disaster-relief."
+    "note": "The host of the IRS website, the pages of irs-disaster-relief and the subscription page of irs-enews-govdelivery."
   },
   {
     "id": "www.isc.ac.uk",
@@ -3718,5 +3718,35 @@
     "name": "community.theknow.org.au",
     "kind": "host",
     "note": "The host of the community site of The Know, the news posts of theknow-drug-warnings."
+  },
+  {
+    "id": "www.ato.gov.au",
+    "name": "www.ato.gov.au",
+    "kind": "host",
+    "note": "The host of the website of the ATO, the feed of ato-new-information-rss."
+  },
+  {
+    "id": "www.ird.govt.nz",
+    "name": "www.ird.govt.nz",
+    "kind": "host",
+    "note": "The host of the website of Inland Revenue, the sitemap and pages of ird-adverse-events."
+  },
+  {
+    "id": "www.canada.ca",
+    "name": "www.canada.ca",
+    "kind": "host",
+    "note": "The host of the website of the Government of Canada, the feed of cra-newsroom-atom."
+  },
+  {
+    "id": "www.nta.go.jp",
+    "name": "www.nta.go.jp",
+    "kind": "host",
+    "note": "The host of the website of the NTA, the pages of nta-disaster-pages."
+  },
+  {
+    "id": "service.govdelivery.com",
+    "name": "service.govdelivery.com",
+    "kind": "host",
+    "note": "The host of the subscription service of GovDelivery, the email of irs-enews-govdelivery."
   }
 ]

@@ -1035,7 +1035,7 @@
     "id": "irs",
     "name": "US Internal Revenue Service",
     "issues": null,
-    "note": "The records of irs-disaster-relief name this issuer."
+    "note": "The records of irs-disaster-relief and irs-enews-govdelivery name this issuer."
   },
   {
     "id": "isc",
@@ -3288,5 +3288,35 @@
     "name": "Queensland Health, the health department of Queensland, Australia",
     "issues": null,
     "note": "The records of qld-drug-warnings and theknow-drug-warnings name this issuer."
+  },
+  {
+    "id": "ato",
+    "name": "The Australian Taxation Office (ATO)",
+    "issues": null,
+    "note": "The record of ato-new-information-rss names this issuer."
+  },
+  {
+    "id": "ird-nz",
+    "name": "Inland Revenue (Te Tari Taake), the tax department of New Zealand",
+    "issues": null,
+    "note": "The record of ird-adverse-events names this issuer."
+  },
+  {
+    "id": "hmrc",
+    "name": "HM Revenue and Customs (HMRC), the tax department of the United Kingdom",
+    "issues": null,
+    "note": "The record of govuk-hmrc-atom names this issuer."
+  },
+  {
+    "id": "cra",
+    "name": "The Canada Revenue Agency (CRA)",
+    "issues": null,
+    "note": "The record of cra-newsroom-atom names this issuer."
+  },
+  {
+    "id": "nta-japan",
+    "name": "The National Tax Agency of Japan (NTA)",
+    "issues": null,
+    "note": "The record of nta-disaster-pages names this issuer."
   }
 ]

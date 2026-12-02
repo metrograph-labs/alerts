@@ -271,6 +271,11 @@ describe("the reports of another copy (AL-76)", () => {
     // A report with no known source counts as a report of this copy.
     expect(foreignIncidents(reports.slice(0, 1), new Set(["source-1"]))(both)).toBe(false);
     expect(foreignIncidents(reports, undefined)(both)).toBe(false);
+    // A lookup by id gives the same test as the list (AL-266).
+    const lookup = (id: string) => reports.find((one) => one.id === id);
+    expect(foreignIncidents(lookup, new Set(["source-1"]))(both)).toBe(true);
+    expect(foreignIncidents(lookup, new Set(["source-1", "source-3"]))(both)).toBe(false);
+    expect(foreignIncidents((id) => (id === a ? reports[0] : undefined), new Set(["source-1"]))(both)).toBe(false);
   });
 
   it("counts a system report as a report of this copy", () => {

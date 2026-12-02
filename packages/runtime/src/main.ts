@@ -90,6 +90,7 @@ import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
 import { memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
+import { GC_SETTLE, gcTally, watchGc } from "./gc-tally.ts";
 import { checkpointNoteLine, startCheckpointWorker, WAL_AUTO_CHECKPOINT, type CheckpointWorker } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
@@ -349,6 +350,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The time of the good start and the tally of the blocks, for the memory status file (AL-256).
   let readyAt: number | undefined;
   const blocks = blockTally();
+  // The tally of the garbage collection (AL-274). Only the profile daemon has the memory status file, thus only it observes.
+  const gc = gcTally();
+  const stopGc = !fold && name === "daemon" ? watchGc({ tally: gc, wall: () => wall.now() }) : undefined;
   // The watch of the event loop starts at the good start (AL-88). A start folds the log in one block, and the ready window of the supervisor measures it.
   let loopWatch: LoopWatch | undefined;
   // The worker of checkpoints (AL-222). It starts at the good start, thus the start has no more threads.
@@ -401,8 +405,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           // The start of the block on the clock of the ring of the block watch names the phase of the block (AL-222).
           const from = monoNow() - (wall.now() - block.at);
           const phases = blockWatch?.phasesOf(from, from + block.size);
-          // The tally of the memory status file gets the longest phase of each block (AL-256).
-          blocks.add({ phase: phases?.[0]?.phase ?? "none", ms: block.size, at: block.at });
+          // The tally of the memory status file gets the longest phase of each block (AL-256), and the time of the garbage
+          // collection inside the block (AL-274). The observer gives the pauses after the block, thus the entry waits for them.
+          const phase = phases?.[0]?.phase ?? "none";
+          setTimeout(() => blocks.add({ phase, ms: block.size, at: block.at, gcMs: gc.within(block.at, block.at + block.size) }), GC_SETTLE).unref();
           out.error(blockLine(block, phases, blockWatch?.workerOf(from, from + block.size)));
           instance.loop.wake();
         }),
@@ -675,6 +681,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
             startedAt: Math.round(performance.timeOrigin),
             readyAt: () => readyAt,
             blocks,
+            gc,
             within,
           }),
           write: async (text) => {
@@ -692,11 +699,12 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     profile,
     loop: instance.loop,
     log,
-    // The stop ends the worker of checkpoints and does not wait for it (AL-222).
+    // The stop ends the worker of checkpoints and does not wait for it (AL-222). It also ends the observer of the garbage collection (AL-274).
     logCheck: {
       close: () => {
         logStop.abort(new Error("The runtime stops."));
         void checkpoints?.stop();
+        stopGc?.();
       },
     },
     shapes: instance.shapes,
