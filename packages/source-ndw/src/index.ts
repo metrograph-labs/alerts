@@ -1,6 +1,7 @@
 /**
  * The NDW source of the alert system: the road situations of the Netherlands from NDW (Nationaal Dataportaal
- * Wegverkeer), the national road data portal. Each publication gives one indicator reading for each group of records.
+ * Wegverkeer), the national road data portal. Each publication gives one indicator reading for each group of records,
+ * for the country and for each province.
  * Each valid accident, closure and obstruction near a place with a position gives one report. The data is under the
  * license CC0 1.0.
  */
@@ -43,12 +44,15 @@ export {
   NDW_COUNTRY,
   NDW_LICENSE,
   NDW_ORIGIN,
+  provinceArea,
   publishedOf,
   RECORD_UNIT,
   SERIES,
   SOURCE_ID,
 } from "./map.ts";
-export type { CountBody, GroupCounts } from "./map.ts";
+export type { CountBody, GroupCounts, ProvinceCounts } from "./map.ts";
+export { PROVINCE_CODES, PROVINCE_READ, PROVINCE_SHAPES, PROVINCE_TOLERANCE_KM, provinceOf } from "./province.ts";
+export type { ProvinceShape, RingText } from "./province.ts";
 
 /**
  * This function makes the procedures of the NDW source. The source has a canary: the age of the newest publication. It
