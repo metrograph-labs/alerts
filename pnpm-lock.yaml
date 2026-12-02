@@ -773,7 +773,7 @@ importers:
         version: 2.1.5
       '@procedures/geo':
         specifier: ^0.69.7
-        version: 0.69.7(@opentelemetry/api@1.10.0)(ws@8.23.1)
+        version: 0.69.8(@opentelemetry/api@1.10.0)(ws@8.23.1)
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.11
@@ -3972,8 +3972,17 @@ packages:
       express:
         optional: true
 
-  '@procedures/client@0.69.7':
-    resolution: {integrity: sha512-+lYZZXd5/E9aq8lUG0uTLI5Rk1bLD7DXNbRbQFrDGRhPxfFDi087+TZXtsIqX6hGXxWcbvtTOy48j8PL9EwTUw==}
+  '@procedures/client@0.69.3':
+    resolution: {integrity: sha512-PSnsXQtsXXWDveMwVemOhQXExt4R94N26ksv1CIBG2IVPBgrKYAUjQ1tz/QwifeAlTmDKAAEM3KwRjg6gpfK7A==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      express: ^4.0.0 || ^5.0.0
+    peerDependenciesMeta:
+      express:
+        optional: true
+
+  '@procedures/client@0.69.8':
+    resolution: {integrity: sha512-s9gLdoyAYVzh38t5eckI5pMB1piPkHOvqStSL1b7JbJXRHmLpOIT9N8miZLP4fx2L4KMdOh0t7RjCTjIoEBy2w==}
     engines: {node: '>=22'}
     peerDependencies:
       express: ^4.0.0 || ^5.0.0
@@ -3990,8 +3999,17 @@ packages:
       typescript-api:
         optional: true
 
-  '@procedures/compiler@0.69.7':
-    resolution: {integrity: sha512-lriDwlrLQJp3EcPqjs4TJbvIJJuNjXMfRJHnhNBn36DKHbHLcFm7KNHkouDHE1h9OBMySQ5KUQ59k7vOUEGRDw==}
+  '@procedures/compiler@0.69.3':
+    resolution: {integrity: sha512-2CcBWrPBk6vDFV9IAqgtKYkVMvU9EBCzW4ottrNK157AxeXi58vSCbiIfj2zZ1VZ9c1mFWqTDgjsSDgykCoYXQ==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      typescript-api: npm:typescript@^5.9.3
+    peerDependenciesMeta:
+      typescript-api:
+        optional: true
+
+  '@procedures/compiler@0.69.8':
+    resolution: {integrity: sha512-KC7+poQjogBFrbtx4L/BO83ZjRFMB+PEoRhu8V2XGomxk3K/j8e2B/XTcrL1hHrI8wtnK8poBq8/F/KiY3BnBg==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript-api: npm:typescript@^5.9.3
@@ -4003,8 +4021,12 @@ packages:
     resolution: {integrity: sha512-1tpwOwuaDiVShkTzrGbMNYKyJ+c3Wv5m/C8ZWnzYnWN3lJhq0BngJ79fwJeBXpgwyZof9WL+PM1KD5nws8cYtw==}
     engines: {node: '>=22'}
 
-  '@procedures/geo@0.69.7':
-    resolution: {integrity: sha512-DicSn9MPSoG/gdf51YpsFOgeGp6m2PzjXDE0JW/LSFkX2/l9evPphMCDaW0HuXv6iNs5xHHZRbkBmfOCJOpylw==}
+  '@procedures/geo@0.69.3':
+    resolution: {integrity: sha512-QD3CfMqlcBMlA3qjRgBC9gjOJOeEtmJ6YRsnxwot2a6H8FPKLIswxrDAO9+evUK9WLHmZXv6Twg4Dxi05V9BFg==}
+    engines: {node: '>=22'}
+
+  '@procedures/geo@0.69.8':
+    resolution: {integrity: sha512-mT2cj4PtiSF5wgeRw8KEgIFmu7RbBBiZUS4zocgRGbnluLXptEDZJwTRDW/Kv03KvWdMVA3SM2RGBNzUeD8/Rg==}
     engines: {node: '>=22'}
 
   '@procedures/gh@0.68.19':
@@ -4019,8 +4041,8 @@ packages:
     resolution: {integrity: sha512-fw1L9pUKF2Sivb4PjBJFhmkmvXo70UO+EhJ7lNOsjXLcH7L+CpgMj/SktET8kMxCekuR/OnaNYd5hBuXdjdzFg==}
     engines: {node: '>=22'}
 
-  '@procedures/json@0.69.7':
-    resolution: {integrity: sha512-XuQsDw3eDM4bMYpRq3rr7YG8LyBARy/wfFkMAizvascswV/nduTSfz2sLS7dnlHh7QXqqyMx1e6EUtPn7rUSnQ==}
+  '@procedures/json@0.69.8':
+    resolution: {integrity: sha512-vVi3VTvhAmJ7HUfdGPtoEVfDud4ArlqOQG2K0+fQ/XUD036PsjdRTLbiWP65RmUoZOHsYtNUo314FUq3+3/yhA==}
     engines: {node: '>=22'}
 
   '@procedures/notify@0.68.19':
@@ -6789,7 +6811,29 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/client@0.69.7':
+  '@procedures/client@0.69.3':
+    dependencies:
+      '@mark1russell7/algebra': 0.9.13(zod@4.6.7)
+      '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
+      '@mark1russell7/collections': 0.10.2(zod@4.6.7)
+      '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
+      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.12.6(88d37890a344f4c8d9fd6eeb78e7efeb))(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
+      '@opentelemetry/api': 1.10.0
+      '@types/ws': 8.18.2
+      ws: 8.23.1
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@mark1russell7/otel-ts'
+      - amqplib
+      - bufferutil
+      - ioredis
+      - mongodb
+      - pg
+      - utf-8-validate
+
+  '@procedures/client@0.69.8':
     dependencies:
       '@mark1russell7/algebra': 0.9.13(zod@4.6.7)
       '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
@@ -6845,11 +6889,28 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/compiler@0.69.7':
+  '@procedures/compiler@0.69.3':
     dependencies:
       '@cfworker/json-schema': 4.1.7
       '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
-      '@procedures/client': 0.69.7
+      '@procedures/client': 0.69.3
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@mark1russell7/otel-ts'
+      - amqplib
+      - bufferutil
+      - express
+      - ioredis
+      - mongodb
+      - pg
+      - utf-8-validate
+
+  '@procedures/compiler@0.69.8':
+    dependencies:
+      '@cfworker/json-schema': 4.1.7
+      '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
+      '@procedures/client': 0.69.8
       zod: 4.6.7
     transitivePeerDependencies:
       - '@grpc/grpc-js'
@@ -6879,14 +6940,40 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/geo@0.69.7(@opentelemetry/api@1.10.0)(ws@8.23.1)':
+  '@procedures/geo@0.69.3(@opentelemetry/api@1.10.0)(ws@8.23.1)':
+    dependencies:
+      '@mark1russell7/geo': 0.5.29(zod@4.6.7)
+      '@mark1russell7/rigor-statistics': 0.2.41
+      '@procedures/client': 0.69.3
+      '@procedures/compiler': 0.69.3
+      polite-crawler: 0.7.14(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@huggingface/transformers'
+      - '@mark1russell7/otel-ts'
+      - '@napi-rs/canvas'
+      - '@opentelemetry/api'
+      - amqplib
+      - bufferutil
+      - canvas
+      - express
+      - ioredis
+      - mongodb
+      - pg
+      - playwright-core
+      - typescript-api
+      - utf-8-validate
+      - ws
+
+  '@procedures/geo@0.69.8(@opentelemetry/api@1.10.0)(ws@8.23.1)':
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
       '@mark1russell7/optional': 1.5.1
       '@mark1russell7/rigor-statistics': 0.2.41
-      '@procedures/client': 0.69.7
-      '@procedures/compiler': 0.69.7
-      '@procedures/json': 0.69.7
+      '@procedures/client': 0.69.8
+      '@procedures/compiler': 0.69.8
+      '@procedures/json': 0.69.8
       polite-crawler: 0.7.14(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
       zod: 4.6.7
     transitivePeerDependencies:
@@ -6978,10 +7065,10 @@ snapshots:
       - typescript-api
       - utf-8-validate
 
-  '@procedures/json@0.69.7':
+  '@procedures/json@0.69.8':
     dependencies:
-      '@procedures/client': 0.69.7
-      '@procedures/compiler': 0.69.7
+      '@procedures/client': 0.69.8
+      '@procedures/compiler': 0.69.8
       yaml: 2.9.1
       zod: 4.6.7
     transitivePeerDependencies:
