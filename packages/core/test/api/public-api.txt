@@ -1100,6 +1100,7 @@ severitySchema: build/index.d.ts#severitySchema
 shadowDifferences: build/index.d.ts#shadowDifferences
 shadowScore: build/index.d.ts#shadowScore
 shadowScoreSchema: build/index.d.ts#shadowScoreSchema
+shapeAreaKm2: build/index.d.ts#shapeAreaKm2
 shapeDistanceKm: build/index.d.ts#shapeDistanceKm
 sharedHandoverAt: build/index.d.ts#sharedHandoverAt
 shiftDelivery: build/index.d.ts#shiftDelivery
@@ -3107,6 +3108,7 @@ export interface IncidentChance {
   readonly high: number;
   readonly source: ReportId;
   readonly certainty: Certainty;
+  readonly areaKm2?: number;
 }
 
 ### build/index.d.ts#IncidentLine
@@ -6802,6 +6804,9 @@ export declare function shadowScore(incident: Pick<Incident, "kind" | "certainty
 
 ### build/index.d.ts#shadowScoreSchema
 export declare const shadowScoreSchema: z.ZodType<ShadowScore, ShadowScore>;
+
+### build/index.d.ts#shapeAreaKm2
+export declare function shapeAreaKm2(shape: MapShape): number | undefined;
 
 ### build/index.d.ts#shapeDistanceKm
 export declare function shapeDistanceKm(shape: MapShape, at: Position): number | undefined;

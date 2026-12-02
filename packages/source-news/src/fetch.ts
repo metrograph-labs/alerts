@@ -9,6 +9,10 @@
  * With no ladder (no model port yet), the fetch uses only the free rules. Then the fetch keeps each flagged article
  * with a probability of at most `RULES_ONLY_LIMIT` and with no place. The map gives no report for it, only the problem
  * "no place". This output counts the flagged news and costs nothing.
+ *
+ * With a geocoder, the fetch asks for the point of each kept reading with a place text and no point (`geocode.ts`).
+ * The observation then holds the point and its source, so the map stays pure. With no geocoder, the fetch sends no
+ * request for a place.
  */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
@@ -19,7 +23,8 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { itemOf, NEWS_FEED, readArticles } from "./article.ts";
-import { headBody, newsBody, traceOf, type ReadMode } from "./body.ts";
+import { headBody, newsBody, traceOf, type Located, type ReadMode } from "./body.ts";
+import { createPlaceFinder, geocodeCursor, readGeocodeState, type GeocodeState, type PlaceGeocoder } from "./geocode.ts";
 import { NEWS_KINDS, SOURCE_ID } from "./map.ts";
 
 /** The base URL of the APIs of GDELT. */
@@ -95,6 +100,11 @@ export interface NewsFetchOptions {
   readonly ladder?: Ladder;
   /** The free rules with no ladder. The default is `DEFAULT_RULES` of the news reader. */
   readonly rules?: RulesConfig;
+  /**
+   * The geocoder of the place texts of the readings, for example `createNominatimGeocoder`. With no geocoder, a reading
+   * with no point stays with no point. Only one copy of the runtime turns it on, as the policy of Nominatim asks.
+   */
+  readonly geocoder?: PlaceGeocoder;
 }
 
 /** The input of one fetch. */
@@ -104,10 +114,14 @@ export interface NewsFetchInput {
   readonly cursor?: Cursor;
 }
 
-/** The state of the fetch between two fetches: the ids of the seen articles, from the oldest, and the spend ledger. */
+/**
+ * The state of the fetch between two fetches. It has the ids of the seen articles from the oldest, the spend ledger,
+ * and the state of the geocoder.
+ */
 export interface NewsState {
   readonly seen: readonly string[];
   readonly ledger?: SpendLedger;
+  readonly geocodes?: GeocodeState;
 }
 
 /** The form of the id of an item in the cursor. */
@@ -131,12 +145,17 @@ export function readCursor(cursor: Cursor | undefined): NewsState {
   } catch {
     ledger = undefined;
   }
-  return { seen, ...(ledger === undefined ? {} : { ledger }) };
+  const geocodes = readGeocodeState(cursor?.["geocodes"], cursor?.["places"]);
+  return { seen, ...(ledger === undefined ? {} : { ledger }), ...(geocodes === undefined ? {} : { geocodes }) };
 }
 
 /** This function gives the cursor of a state. It keeps the newest `MAX_SEEN` ids. */
 export function cursorOf(state: NewsState): Cursor {
-  return { seen: state.seen.slice(-MAX_SEEN).join(" "), ...(state.ledger === undefined ? {} : { ledger: JSON.stringify(state.ledger) }) };
+  return {
+    seen: state.seen.slice(-MAX_SEEN).join(" "),
+    ...(state.ledger === undefined ? {} : { ledger: JSON.stringify(state.ledger) }),
+    ...(state.geocodes === undefined ? {} : geocodeCursor(state.geocodes)),
+  };
 }
 
 /** This function gives a model port that always fails. The ladder of the free rules has no model rung, so it does not use the port. */
@@ -161,6 +180,11 @@ const abortOf = (signal: FetchSignal | undefined): AbortSignal | undefined => (s
  * model call two times. The cursor also keeps the spend ledger of the month. After `MAX_LADDER_READS` reads, the fetch
  * stops and the outcome is not complete.
  *
+ * With a geocoder, the fetch asks for the point of a kept reading with a place text and no point. The finder of
+ * `createPlaceFinder` keeps the limits of the geocoder and its cache. A place with no point gives the problem "no place"
+ * in the map, as before. The id of a read article goes into the cursor also when the geocoder failed, so the fetch does
+ * not ask for its place again.
+ *
  * The runtime keeps no cursor when it does not write the observations. Then the next fetch reads the same articles
  * again, and the spend of the lost fetch is not in the ledger.
  */
@@ -180,6 +204,7 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
 
   return async (input, signal) => {
     const state = readCursor(input.cursor);
+    const finder = options.geocoder === undefined ? undefined : createPlaceFinder(options.geocoder, state.geocodes, now);
     const path = docPath();
     const listed = await requester.get({ path, what: "the newest news articles about hazards" }, signal);
     if (!listed.ok) return { ok: false, failure: listed.failure };
@@ -221,11 +246,20 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
       read += 1;
       const result = done.result;
       if (result.outcome !== "keep" || result.reading === undefined) continue;
-      const reading = mode === "rules" ? { ...result.reading, probability: Math.min(result.reading.probability, RULES_ONLY_LIMIT) } : result.reading;
-      observations.push(observe(newsBody({ item, reading, trace: traceOf(result, mode) })));
+      let reading = mode === "rules" ? { ...result.reading, probability: Math.min(result.reading.probability, RULES_ONLY_LIMIT) } : result.reading;
+      let located: Located | undefined = reading.point === undefined ? undefined : { by: "model" };
+      if (finder !== undefined && reading.point === undefined && reading.place !== undefined) {
+        const found = await finder.find(reading.place, abort);
+        if (found !== undefined) {
+          reading = { ...reading, point: found.point };
+          located = { by: "geocoder", name: found.name };
+        }
+      }
+      observations.push(observe(newsBody({ item, reading, trace: traceOf(result, mode), ...(located === undefined ? {} : { located }) })));
     }
     const newest = list.articles.reduce<number | null>((max, article) => (max === null || article.seen > max ? article.seen : max), null);
     observations.push(observe(headBody({ head: NEWS_FEED, articles: list.articles.length, read, kept: observations.length, newest })));
-    return { ok: true, observations, complete, cursor: cursorOf({ seen: order, ledger }) };
+    const geocodes = finder?.state() ?? state.geocodes;
+    return { ok: true, observations, complete, cursor: cursorOf({ seen: order, ledger, ...(geocodes === undefined ? {} : { geocodes }) }) };
   };
 }

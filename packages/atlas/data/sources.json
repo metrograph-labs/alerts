@@ -34223,5 +34223,733 @@
       "https://www.whitehouse.gov/omb/information-resources/guidance/agency-contingency-plans/"
     ],
     "round": 83
+  },
+  {
+    "id": "eu-cellar-solvency2-notices",
+    "name": "Cellar of the Publications Office: the Official Journal notices of the reorganisation and winding-up of insurers under Solvency II",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://publications.europa.eu/webapi/rdf/sparql",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://op.europa.eu/en/web/cellar/legal-notice",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The legal notice dedicates the Cellar data and metadata to the public domain under CC0 1.0. The robots.txt of op.europa.eu does not disallow /webapi. The robots.txt of publications.europa.eu sends a redirect to it."
+    },
+    "cost": "free",
+    "delay": "Weeks to months: the notice C/2025/5739 of 2025-10-24 tells of a winding-up order of 2025-07-24.",
+    "history": "The query by the link to Directive 2009/138/EC gave notices from 2023, with ten notices of reorganisation or winding-up from 2023-06-12 to 2026-08-07.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The EU and EEA states: each reorganisation measure and winding-up proceeding of an insurer under Articles 270 and 280 of Solvency II.",
+    "origins": [
+      "eu-insurance-authorities"
+    ],
+    "path": [
+      "publications.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Some notices have no link to the directive. The notice C/2025/1606 of 2025-03-11 on a liquidation in Luxembourg has no link, so the query misses it.",
+      "The notice comes weeks or months after the order of the court or the supervisor."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One open endpoint gives the insurer failures of all EU and EEA states as structured data under CC0. A filter on the link and the notice type finds them.",
+    "evidence": [
+      "https://publications.europa.eu/webapi/rdf/sparql?query=PREFIX%20cdm%3A%20%3Chttp%3A%2F%2Fpublications.europa.eu%2Fontology%2Fcdm%23%3E%0APREFIX%20xsd%3A%20%3Chttp%3A%2F%2Fwww.w3.org%2F2001%2FXMLSchema%23%3E%0ASELECT%20%3Fw%20%3Fdate%20%3Frt%20(SAMPLE(%3Ft)%20AS%20%3Ftitle)%20WHERE%20%7B%0A%20%20%3Fw%20cdm%3Aresource_legal_based_on_resource_legal%20%3Chttp%3A%2F%2Fpublications.europa.eu%2Fresource%2Fcellar%2Fb11ac130-fd92-46f8-a63a-940b0663bd79%3E%20%3B%0A%20%20%20%20%20cdm%3Awork_date_document%20%3Fdate%20%3B%0A%20%20%20%20%20cdm%3Awork_has_resource-type%20%3Frt%20.%0A%20%20FILTER(%3Fdate%20%3E%3D%20%222023-01-01%22%5E%5Exsd%3Adate)%0A%20%20OPTIONAL%20%7B%20%3Fw%20cdm%3Awork_title%20%3Ft%20%7D%0A%7D%20GROUP%20BY%20%3Fw%20%3Fdate%20%3Frt%20ORDER%20BY%20DESC(%3Fdate)%20LIMIT%20300&format=application%2Fsparql-results%2Bjson",
+      "https://publications.europa.eu/webapi/rdf/sparql?query=PREFIX%20cdm%3A%20%3Chttp%3A%2F%2Fpublications.europa.eu%2Fontology%2Fcdm%23%3E%0APREFIX%20xsd%3A%20%3Chttp%3A%2F%2Fwww.w3.org%2F2001%2FXMLSchema%23%3E%0ASELECT%20%3Fw%20%3Fp%20%3Fo%20WHERE%20%7B%20%3Fw%20cdm%3Aresource_legal_eli%20%22http%3A%2F%2Fdata.europa.eu%2Feli%2FC%2F2025%2F5739%2Foj%22%5E%5Exsd%3AanyURI%20.%20%3Fw%20%3Fp%20%3Fo%20.%20%7D%20LIMIT%20300&format=application%2Fsparql-results%2Bjson",
+      "https://publications.europa.eu/webapi/rdf/sparql?query=PREFIX%20cdm%3A%20%3Chttp%3A%2F%2Fpublications.europa.eu%2Fontology%2Fcdm%23%3E%0APREFIX%20xsd%3A%20%3Chttp%3A%2F%2Fwww.w3.org%2F2001%2FXMLSchema%23%3E%0ASELECT%20%3Fp%20%3Fo%20WHERE%20%7B%20%3Fw%20cdm%3Aresource_legal_eli%20%22http%3A%2F%2Fdata.europa.eu%2Feli%2FC%2F2025%2F1606%2Foj%22%5E%5Exsd%3AanyURI%20.%20%3Fw%20%3Fp%20%3Fo%20.%0A%20FILTER(%3Fp%20IN%20(cdm%3Awork_has_resource-type%2C%20cdm%3Aresource_legal_based_on_resource_legal%2C%20cdm%3Awork_title%2C%20cdm%3Awork_date_document%2C%20cdm%3Aofficial-journal-act_subsection_oj%2C%20cdm%3Aofficial-journal-act_section_oj))%20%7D%20LIMIT%2050&format=application%2Fsparql-results%2Bjson",
+      "https://op.europa.eu/en/web/cellar/legal-notice",
+      "https://op.europa.eu/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "figafacts-insolvency-feed",
+    "name": "FIGA: the RSS feed of the insolvency category of its website",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://figafacts.com/category/insolvency/feed/",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows only /wp-admin/. The round found no terms page. The footer states that FIGA keeps all rights, so the terms are silent on automated reading."
+    },
+    "cost": "free",
+    "delay": "Hours to one day for most items: the item of the UPC liquidation of 2023-02-27 came the same day. One item came two years after the order.",
+    "history": "The feed has 10 items, from a liquidation of 2021-09-28 to an item of 2025-12-10.",
+    "rateLimit": "unknown",
+    "calibration": "Each item gives the liquidation date, the NAIC number, the claim deadline and the date that the policies end.",
+    "coverage": "Florida: the property and casualty insurers that FIGA covers after a liquidation order.",
+    "origins": [
+      "figa"
+    ],
+    "path": [
+      "figafacts.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The round found no terms, and the footer keeps all rights.",
+      "The item of Arrowood Indemnity came on 2025-12-10, two years after its liquidation order of 2023-11-08."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "A feed gives each liquidation that triggers the Florida fund, with the date that the policies end. Florida has the most home insurer failures of the US.",
+    "evidence": [
+      "https://figafacts.com/category/insolvency/feed/",
+      "https://figafacts.com/robots.txt",
+      "https://figafacts.com/"
+    ],
+    "round": 84
+  },
+  {
+    "id": "sec-edgar-8k-item-103",
+    "name": "SEC EDGAR Form 8-K Item 1.03 filings (bankruptcy or receivership), filtered on the insurance SIC codes",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://efts.sec.gov/LATEST/search-index?q=%22Item%201.03%22&forms=8-K",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The page permits automated access at 10 requests a second with a User-Agent that declares a company and a contact. The robots.txt of efts.sec.gov gave 403."
+    },
+    "cost": "free",
+    "delay": "Four business days or less: an 8-K comes within four business days of the event.",
+    "history": "The search gave 1047 hits for Item 1.03 with receivership and insurance from 2023 to 2026. Hits from 2015 also came back.",
+    "rateLimit": "10 requests per second.",
+    "calibration": null,
+    "coverage": "The US: the public companies that file with the SEC. Each hit has its items and SIC codes, and the codes 6311 to 6399 mark insurers.",
+    "origins": [
+      "sec"
+    ],
+    "path": [
+      "efts.sec.gov",
+      "cdn:akamai"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A filter on SIC 63 still gives false hits, for example the bankruptcy of a holding company. Most failed insurers have no listed parent."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The 8-K of Unico American of 2023-06 tells of the order that put its insurer into conservation. One adapter already reads Item 1.05.",
+    "evidence": [
+      "https://efts.sec.gov/LATEST/search-index?q=%22Item%201.03%22%20receivership%20insurance&forms=8-K&dateRange=custom&startdt=2023-01-01&enddt=2026-12-01",
+      "https://efts.sec.gov/LATEST/search-index?q=%22Item%201.03%22%20%22insurance%20company%22%20rehabilitation&forms=8-K&dateRange=custom&startdt=2015-01-01&enddt=2026-12-01",
+      "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data",
+      "https://www.sec.gov/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "myfloridacfo-receiver-companies",
+    "name": "Florida Department of Financial Services: the companies in rehabilitation or liquidation",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.myfloridacfo.com/division/receiver/companies",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://myfloridacfo.com/required/terms-of-site-use",
+      "automated": "forbidden",
+      "redistribution": "forbidden",
+      "note": "The terms forbid the publication, copy or redistribution of the material without permission, except for personal or educational use. The robots.txt permits / with a malformed line."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The page lists 12 companies in rehabilitation or liquidation.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Florida: the insurers that the state receiver holds.",
+    "origins": [
+      "fl-dfs-receiver"
+    ],
+    "path": [
+      "www.myfloridacfo.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The terms forbid redistribution without permission. The FIGA feed gives the same liquidations with dates.",
+    "evidence": [
+      "https://www.myfloridacfo.com/division/receiver/companies",
+      "https://myfloridacfo.com/required/terms-of-site-use",
+      "https://www.myfloridacfo.com/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "tdi-receiverships",
+    "name": "Texas Department of Insurance: the receiverships page and the news feed",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.tdi.texas.gov/receiverships/index.html",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.tdi.texas.gov/general/disclaim.html",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host has no robots.txt (404). The disclaimer refers to the link policy of the state, and it is silent on automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The news feed had 50 items from 2026-03-13 to 2026-11-30, with no item of a receivership.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Texas: the insurers that the Texas regulator puts into receivership.",
+    "origins": [
+      "tx-tdi"
+    ],
+    "path": [
+      "www.tdi.texas.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The receiverships page has no feed, and the news feed had no receivership item."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page lists the estates, but a change of the page is the only signal. Look for a receivership item in the news feed later.",
+    "evidence": [
+      "https://www.tdi.texas.gov/receiverships/index.html",
+      "https://www.tdi.texas.gov/news/index.rss",
+      "https://www.tdi.texas.gov/alert/rsshome.html",
+      "https://www.tdi.texas.gov/general/disclaim.html"
+    ],
+    "round": 84
+  },
+  {
+    "id": "tpciga-liquidation-directory",
+    "name": "TPCIGA: the table of insolvent insurers with their liquidation dates",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://tpciga.org/resources/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt permits all paths. The round found only a privacy policy, so the terms are silent on automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The table has 95 insurers. The newest rows are liquidations of 2025-09-03 and 2025-09-23.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Texas: the property and casualty insurers that the Texas fund covers, with orders from other states.",
+    "origins": [
+      "tpciga"
+    ],
+    "path": [
+      "tpciga.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A page with no feed. The WordPress feed of the site has no items."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The table gives each liquidation with its date and state, but it is a page with no terms and no feed.",
+    "evidence": [
+      "https://tpciga.org/resources/",
+      "https://tpciga.org/feed/",
+      "https://tpciga.org/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "nciga-insolvency-list",
+    "name": "NCIGA: the list of insolvent insurers with the date of insolvency and the bar date",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.ncrb.org/nciga/Insolvencies",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt permits all paths. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The newest rows are the insolvencies of 2023-11-08 and 2023-02-27.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "North Carolina: the property and casualty insurers that the state fund covers.",
+    "origins": [
+      "nciga"
+    ],
+    "path": [
+      "www.ncrb.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A page with no feed and no terms."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The list gives the NAIC number, the insolvency date and the bar date, but it is a page with no terms.",
+    "evidence": [
+      "https://www.ncrb.org/nciga/Insolvencies",
+      "https://www.ncrb.org/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "ncdoi-receiverships",
+    "name": "North Carolina Department of Insurance: the receiverships page",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.ncdoi.gov/insurance-industry/receiverships",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt is the standard file of Drupal and does not disallow this path. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "North Carolina: the estates in rehabilitation or liquidation under the state regulator.",
+    "origins": [
+      "nc-doi"
+    ],
+    "path": [
+      "www.ncdoi.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A page with no feed and no terms."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page lists the open estates, but it has no feed and no dates in a structure.",
+    "evidence": [
+      "https://www.ncdoi.gov/insurance-industry/receiverships",
+      "https://www.ncdoi.gov/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "delaware-doi-receiverships",
+    "name": "Delaware Department of Insurance: the estates of the Delaware Insurance Rehabilitation and Liquidation Office",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://insurance.delaware.gov/divisions/rehab_bureau/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows only /wp-admin/. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Delaware: the estates in rehabilitation, liquidation or supervision under the state regulator.",
+    "origins": [
+      "de-doi"
+    ],
+    "path": [
+      "insurance.delaware.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A page with no feed. The WordPress feed of the site has no items."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page lists the open estates, with Arrowood Indemnity in liquidation, but it has no feed and no terms.",
+    "evidence": [
+      "https://insurance.delaware.gov/divisions/rehab_bureau/",
+      "https://insurance.delaware.gov/feed/",
+      "https://insurance.delaware.gov/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "michigan-difs-receiverships",
+    "name": "Michigan DIFS: the receiverships page with the court orders",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.michigan.gov/difs/legal/receiverships",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows /rss/ and other paths, but not this path. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The newest order on the page is of 2025-11-19.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Michigan: the insurers in rehabilitation or liquidation under the state regulator.",
+    "origins": [
+      "mi-difs"
+    ],
+    "path": [
+      "www.michigan.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "A page with no feed and no terms."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page gives the court orders of each estate, but a change of the page is the only signal.",
+    "evidence": [
+      "https://www.michigan.gov/difs/legal/receiverships",
+      "https://www.michigan.gov/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "missouri-dci-receiverships",
+    "name": "Missouri Department of Commerce and Insurance: the receiverships of insurers",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://insurance.mo.gov/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt answered 429. The round did not read any other path of the host."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Missouri: the insurers in receivership under the state regulator.",
+    "origins": [
+      "mo-dci"
+    ],
+    "path": [
+      "insurance.mo.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The host answered 429 to the request for robots.txt."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The host refused the first request with 429, so the round read nothing. Try again in a later round.",
+    "evidence": [
+      "https://insurance.mo.gov/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "eiopa-register",
+    "name": "EIOPA: the register of insurance undertakings of the EU and EEA",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://register.eiopa.europa.eu/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt answered 403 from a gateway. The round did not read the register."
+    },
+    "cost": "free",
+    "delay": "A search result tells of a weekly update.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The EU and EEA states: the authorised insurers, with the withdrawals of authorisation.",
+    "origins": [
+      "eiopa"
+    ],
+    "path": [
+      "register.eiopa.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The host answered 403 to the request for robots.txt."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A search result tells of a CSV export, but the host refused the first request with 403.",
+    "evidence": [
+      "https://register.eiopa.europa.eu/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "naic-grid",
+    "name": "NAIC: the Global Receivership Information Database (GRID)",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://isiteplus.naic.org/grid/gridDisc.jsp",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt of content.naic.org answered 403. The round did not read the GRID host."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US: the receiverships of insurers in each state.",
+    "origins": [
+      "naic"
+    ],
+    "path": [
+      "isiteplus.naic.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The NAIC host answered 403 in rounds 58 and 84."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The Michigan page links the GRID, the one list of all US states. The NAIC host refused the first request with 403.",
+    "evidence": [
+      "https://content.naic.org/robots.txt",
+      "https://www.michigan.gov/difs/legal/receiverships"
+    ],
+    "round": 84
+  },
+  {
+    "id": "nolhga-insolvent-companies",
+    "name": "NOLHGA: the insolvent life and health insurers",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://nolhga.com/the-guaranty-system/insolvent-insurance-companies/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt permits all paths with a crawl delay of 10 seconds. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US: the life and health insurer failures that affect more than three states.",
+    "origins": [
+      "nolhga"
+    ],
+    "path": [
+      "nolhga.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The feed of the site has no items, and the list covers only failures in many states."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The list page sent a redirect that the round did not follow. The feed of the site is empty.",
+    "evidence": [
+      "https://nolhga.com/robots.txt",
+      "https://nolhga.com/feed/"
+    ],
+    "round": 84
+  },
+  {
+    "id": "fscs-default-declarations",
+    "name": "FSCS: the press releases on the firms in default",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.fscs.org.uk/media/press/2025/dec/13-firms-in-default-august-and-november-2025/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows /search, /archive and query strings, not the press pages. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "About four months: one release lists the firms in default from 2025-08 to 2025-11.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The UK: the firms that the FSCS declares in default, with few insurers.",
+    "origins": [
+      "fscs"
+    ],
+    "path": [
+      "www.fscs.org.uk"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The round found no feed, and most firms in default are not insurers."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A release comes about each four months and lists 13 firms, mostly not insurers. The source is too slow for an alert.",
+    "evidence": [
+      "https://www.fscs.org.uk/media/press/2025/dec/13-firms-in-default-august-and-november-2025/",
+      "https://www.fscs.org.uk/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "pacicc-insolvencies",
+    "name": "PACICC: the insolvencies of property and casualty insurers in Canada",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.pacicc.ca/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt asks a crawl delay of 10 seconds. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "A search result tells that no property and casualty insurer of Canada failed after 2003.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Canada: the property and casualty insurers that PACICC covers.",
+    "origins": [
+      "pacicc"
+    ],
+    "path": [
+      "www.pacicc.ca"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The sitemap feed lists pages, not events."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The sitemap feed lists pages only, and the events are very rare. Look again after a new failure.",
+    "evidence": [
+      "https://www.pacicc.ca/sitemap.rss",
+      "https://www.pacicc.ca/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "ec-fisma-winding-up-tables",
+    "name": "European Commission: the tables of the reorganisation and winding-up notices in the Official Journal",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://finance.ec.europa.eu/publications/reorganisation-measures-and-winding-notices-published-official-journal_en",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt is the standard file of Drupal and does not disallow this path. The round did not read the reuse terms of the site."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The PDF tables cover 2007 to 2020. The page had its last update on 2021-06-10.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The EU and EEA states: the notices of the Official Journal on insurers and credit institutions.",
+    "origins": [
+      "eu-commission"
+    ],
+    "path": [
+      "finance.ec.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The tables stopped in 2020. The Cellar endpoint gives the same notices up to date.",
+    "evidence": [
+      "https://finance.ec.europa.eu/publications/reorganisation-measures-and-winding-notices-published-official-journal_en",
+      "https://finance.ec.europa.eu/robots.txt"
+    ],
+    "round": 84
+  },
+  {
+    "id": "ph-insurance-commission",
+    "name": "Insurance Commission of the Philippines: the news and the orders on insurers",
+    "classes": [
+      "market.insurer.insolvency"
+    ],
+    "url": "https://www.insurance.gov.ph/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "limited",
+      "redistribution": "unclear",
+      "note": "The robots.txt permits / with a content signal of search=yes, ai-train=no and use=reference. It disallows some AI crawlers by name."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The Philippines: the insurers under the Insurance Commission.",
+    "origins": [
+      "ph-insurance-commission"
+    ],
+    "path": [
+      "www.insurance.gov.ph"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The feed answered 403."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The feed answered 403, and the round found no other list of closed insurers.",
+    "evidence": [
+      "https://www.insurance.gov.ph/robots.txt",
+      "https://www.insurance.gov.ph/feed/"
+    ],
+    "round": 84
   }
 ]
