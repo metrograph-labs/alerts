@@ -76,6 +76,10 @@ describe("the decision of the watch of long blocks (AL-119)", () => {
       "indicators: record of the units",
       "status: memory file",
       "pass: events of the up time",
+      "delivery: incidents of the merge",
+      "delivery: cut of the incidents",
+      "delivery: holds of the places",
+      "delivery: routes",
     ]);
   });
 

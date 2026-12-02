@@ -59,6 +59,7 @@ import {
 import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { envelope, frameTag, REFUSAL_FAULTS, type ChannelFailureKind, type RefusalKind, type RefusedEvent, type RuntimeEvent } from "./events.ts";
+import type { PhaseScope } from "./block-watch.ts";
 import { limited } from "./limit.ts";
 import { cancelledKeys, REFUSAL_LIMIT, refusalStreak, refusalWait, type RuntimeState } from "./state.ts";
 import { earliest } from "./view.ts";
@@ -244,6 +245,16 @@ export interface DeliveryContext {
    * (AL-73). Without it, each incident goes on.
    */
   readonly cut?: ((found: readonly Incident[], at: Instant) => readonly Incident[]) | undefined;
+  /**
+   * This function names one part of the step for the block watch (AL-300). Each named part is synchronous work. Without it,
+   * the parts have no name.
+   */
+  readonly phase?: PhaseScope | undefined;
+  /**
+   * This function gives one turn of the event loop (AL-300). The step waits for a turn between its large parts before its
+   * first call. Thus a liveness probe gets its answer between the parts. Without it, the step does not wait.
+   */
+  readonly turn?: (() => Promise<void>) | undefined;
 }
 
 /** The dispatcher of the deliveries: one step for each pass. */
@@ -411,6 +422,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       }
     },
     async step(at) {
+      const named = context.phase ?? ((_, work) => work());
       if (restarted) {
         restarted = false;
         for (const [copy, target] of Object.entries(context.state().copies)) stopping.set(copy, target);
@@ -419,10 +431,16 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       }
       // A wait that is over keeps nothing. Thus the map holds only the waits of the last retry time.
       for (const [call, until] of waits) if (until <= at) waits.delete(call);
-      const merged = incidents(context.state().merge, at, { link });
-      const found = context.cut === undefined ? merged : context.cut(merged, at);
+      // On 2026-12-02 the part of the step before its first call blocked a small host for 2.5 to 4.7 s, about each 5 s, and
+      // the liveness probe failed 3 times in sequence (AL-300). Each large part has a name, and a turn comes between them.
+      const merged = named("delivery: incidents of the merge", () => incidents(context.state().merge, at, { link }));
+      if (context.turn !== undefined) await context.turn();
+      const cut = context.cut;
+      const found = cut === undefined ? merged : named("delivery: cut of the incidents", () => cut(merged, at));
       // The holds read each incident of the merge, also an incident that the observe mode cuts. Thus a cut keeps its holds.
-      if (context.moving !== undefined) holds = holdPlaces(holds, merged, context.places, context.moving);
+      const moving = context.moving;
+      if (moving !== undefined) holds = named("delivery: holds of the places", () => holdPlaces(holds, merged, context.places, moving));
+      if (context.turn !== undefined) await context.turn();
       // The routes at the time of the step, after the send limit of each person and the throttle of each channel. The new
       // holds and suppressions go to the log in step 2.
       // The routes of the last call, with the state, the count of the writes of the step and the count of the sends in flight
@@ -549,7 +567,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       sent.push(...fresh.map(({ delivery }) => delivery));
 
       // 1. The polls. An acknowledgment changes the escalations, thus the routes come again after it.
-      const first = routesNow();
+      const first = named("delivery: routes", routesNow);
       const due: { readonly delivery: Delivery; readonly release: () => void }[] = [];
       for (const delivery of first.routes.flatMap((entry) => entry.polls).filter(kept)) {
         if (!((polled.get(delivery.key) ?? Number.NEGATIVE_INFINITY) + options.pollEvery <= at && ready("status", delivery.key))) continue;
@@ -570,7 +588,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       });
       write(acks);
       const acknowledged = acks.map((event) => event.acknowledgment);
-      const capped = acknowledged.length === 0 ? first : routesNow();
+      const capped = acknowledged.length === 0 ? first : named("delivery: routes", routesNow);
       const routes = capped.routes;
 
       // 2. The start of each new escalation, before its first send. The end of each person that the incident no longer

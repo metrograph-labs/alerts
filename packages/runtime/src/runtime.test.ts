@@ -663,6 +663,10 @@ describe("one pass of the runtime", () => {
       "pass: view of the state",
       "pass: observe step",
       "pass: delivery step",
+      // The delivery step names its parts too (AL-300). The holds of the places run only with places.
+      "delivery: incidents of the merge",
+      "delivery: cut of the incidents",
+      "delivery: routes",
       "pass: steps after the delivery",
       "pass: work after the pass",
     ]);
@@ -686,9 +690,22 @@ describe("one pass of the runtime", () => {
     await runtime.pass();
     const sections = names.slice(names.indexOf("pass: indicator reads"));
     const named = sections.filter((name) => name !== "turn");
-    expect(named).toEqual(["pass: indicator reads", "pass: steps before the view", "pass: view of the state", "pass: observe step", "pass: delivery step", "pass: steps after the delivery", "pass: work after the pass"]);
-    // Each section after the first comes after the turn that the section before it asked for.
-    for (const name of named.slice(1)) expect(sections[sections.indexOf(name) - 1], name).toBe("turn");
+    expect(named).toEqual([
+      "pass: indicator reads",
+      "pass: steps before the view",
+      "pass: view of the state",
+      "pass: observe step",
+      "pass: delivery step",
+      "delivery: incidents of the merge",
+      "delivery: cut of the incidents",
+      "delivery: routes",
+      "pass: steps after the delivery",
+      "pass: work after the pass",
+    ]);
+    // Each section after the first comes after the turn that the section before it asked for. The first part of the
+    // delivery step is inside the section of the step, thus no turn comes before it (AL-300).
+    const inside = new Set(["delivery: incidents of the merge"]);
+    for (const name of named.slice(1)) if (!inside.has(name)) expect(sections[sections.indexOf(name) - 1], name).toBe("turn");
     log.close();
   });
 
