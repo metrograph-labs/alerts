@@ -53,6 +53,7 @@ import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES } from "@mark1russell7/alerts-
 import { OUTAGE_BUNDLE_FILE } from "@mark1russell7/alerts-channel-twilio";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
+import { loadOtelEnv } from "@mark1russell7/otel-ts/node/env";
 import type { ServiceBuilder } from "@mark1russell7/service";
 import { nodeHostPorts } from "@mark1russell7/service/host";
 import { checkIntegrityInBackground, type FoldSnapshot } from "@mark1russell7/sqlite";
@@ -110,7 +111,7 @@ import { openStartSnapshots, SNAPSHOT_UPGRADES, START_SNAPSHOT_FILE, START_SNAPS
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { outputOf, timedLogger } from "./output.ts";
-import { loadOtelEnv, OTEL_ENV_FILE, runtimeExport, runtimeVersion, startTelemetry } from "./telemetry.ts";
+import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, startTelemetry } from "./telemetry.ts";
 
 // Each line of the runtime starts with the time of the wall clock: the log file of the runtime has no other time (AL-120).
 const out = outputOf(timedLogger());
@@ -210,9 +211,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   for (const note of loaded.notes) out.error(note);
   // The settings of this copy of the system, from the files of the start.
   const copy = loaded.copy;
-  // The context of the traces, with the resource of this copy (AL-82). The service stops it. The spans leave the process only
+  // The context of the traces, with the resource of this copy (AL-82). The service stops it. The spans and the log records leave the process only
   // when the environment or the file otel.env of the private files names an endpoint (telemetry.ts).
-  const otelEnv = await loadOtelEnv(home);
+  const otelEnv = loadOtelEnv(join(home, OTEL_ENV_FILE));
   if (otelEnv.ignored.length > 0) out.error(`The file ${OTEL_ENV_FILE} has variables with no OTEL_ prefix. The runtime does not set them: ${otelEnv.ignored.join(", ")}.`);
   const telemetry = startTelemetry({ version: await runtimeVersion(), copy: copy.id, ...(await runtimeExport()) });
   const peers = copy.peers ?? [];

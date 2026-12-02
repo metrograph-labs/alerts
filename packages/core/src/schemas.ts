@@ -35,6 +35,7 @@ import {
   type CanaryResult,
   type Category,
   type CauseRead,
+  type CauseRate,
   type CauseShare,
   type CellResource,
   type Certainty,
@@ -94,6 +95,7 @@ import {
   type Reading,
   type ProviderBalance,
   type QuietWindow,
+  type RateRead,
   type QuotaStage,
   type Receipt,
   type RegionCode,
@@ -191,7 +193,7 @@ import type { DrillConfig, DrillPath } from "./drill.ts";
 import type { CheckInConfig, CheckInConsent, CheckInContactConfig, CheckInDuress, CheckInLadder, CheckInSchedule } from "./checkin.ts";
 import { OPT_IN_WAYS, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { RankDelays } from "./escalation.ts";
-import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
+import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
 import { HISTORY_FORMAT, type HistoryChange, type HistoryIncident, type HistoryPayload, type HistoryPlace, type HistoryRegion } from "./history.ts";
@@ -1223,6 +1225,25 @@ export const causeShareSchema: z.ZodType<CauseShare, CauseShare> = schemaOf<Caus
   z.strictObject({ share: probabilitySchema, reads: z.array(causeReadSchema).min(1).readonly() }).readonly(),
 );
 
+/** This schema checks one cited count of the national deaths of one cause. The deaths of each year are in the range of the years. */
+export const rateReadSchema: z.ZodType<RateRead, RateRead> = schemaOf<RateRead>()(
+  z
+    .strictObject({
+      deaths: z.number().int().min(0),
+      years: z.number().int().min(1),
+      fewest: z.number().int().min(0),
+      most: z.number().int().min(0),
+      perMillion: z.number().min(0),
+      source: z.string().min(1),
+      url: z.string().regex(/^https:\/\/[^\s]+$/, "The URL of a source is an https URL."),
+    })
+    .refine((read) => read.fewest <= read.most && read.fewest * read.years <= read.deaths && read.deaths <= read.most * read.years, "The deaths are in the range of the fewest and the most deaths of one year.")
+    .readonly(),
+);
+
+/** This schema checks the national deaths of one person in one year from one cause. */
+export const causeRateSchema: z.ZodType<CauseRate, CauseRate> = schemaOf<CauseRate>()(z.strictObject({ rate: estimateSchema, read: rateReadSchema }).readonly());
+
 /** This schema checks the priors of one kind. */
 export const kindPriorSchema: z.ZodType<KindPrior, KindPrior> = schemaOf<KindPrior>()(
   z
@@ -1251,6 +1272,7 @@ export const scorePriorsSchema: z.ZodType<ScorePriors, ScorePriors> = schemaOf<S
           unknown: probabilitySchema.exactOptional(),
         })
         .readonly(),
+      causeRates: z.record(causeIdSchema, causeRateSchema).readonly().exactOptional(),
     })
     .readonly(),
 );
@@ -2074,6 +2096,9 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
 // The health payload
 // =============================================================================
 
+/** The kinds of a failure of a fetch. */
+const FETCH_FAILURE_KINDS = ["network", "timeout", "server", "rate-limited", "auth", "refused"] as const;
+
 /** This schema checks the health of one source in the health payload: the time, the kind and the redacted message of its last failure. */
 export const sourceHealthViewSchema: z.ZodType<SourceHealthView, SourceHealthView> = schemaOf<SourceHealthView>()(
   z
@@ -2085,7 +2110,7 @@ export const sourceHealthViewSchema: z.ZodType<SourceHealthView, SourceHealthVie
       lastFailure: z
         .strictObject({
           at: instantSchema,
-          kind: z.enum(["network", "timeout", "server", "rate-limited", "auth", "refused"]),
+          kind: z.enum(FETCH_FAILURE_KINDS),
           message: z.string().min(1).max(FAILURE_MESSAGE_LIMIT).exactOptional(),
         })
         .readonly()
@@ -2213,6 +2238,19 @@ export const channelHealthSchema: z.ZodType<ChannelHealth, ChannelHealth> = sche
     .readonly(),
 );
 
+/** This schema checks one source that is down with no good fetch for a long time (AL-287). */
+export const longDownSchema: z.ZodType<LongDown, LongDown> = schemaOf<LongDown>()(
+  z
+    .strictObject({
+      source: sourceIdSchema,
+      state: healthStateSchema,
+      since: instantSchema,
+      age: durationSchema,
+      failure: z.enum(FETCH_FAILURE_KINDS).exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks the answer of the health route of the runtime. */
 export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = schemaOf<HealthPayload>()(
   z
@@ -2221,6 +2259,7 @@ export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = sche
       at: instantSchema.nullable(),
       now: instantSchema,
       sources: z.array(sourceHealthViewSchema).readonly(),
+      longDown: z.array(longDownSchema).readonly(),
       lateness: z.array(latenessSchema).readonly(),
       coverage: z.array(coverageSchema).readonly(),
       copies: z.array(copyHealthSchema).readonly(),

@@ -1695,6 +1695,35 @@ export interface CauseShare {
   readonly reads: readonly CauseRead[];
 }
 
+/** One cited count of the national deaths of one cause over some years, with the rate of the source. */
+export interface RateRead {
+  /** The deaths of the cause over the years. */
+  readonly deaths: number;
+  /** The count of the years, 1 or more. */
+  readonly years: number;
+  /** The deaths in the year with the fewest deaths. */
+  readonly fewest: number;
+  /** The deaths in the year with the most deaths. */
+  readonly most: number;
+  /** The deaths of one million persons in one year, as the source gives it. */
+  readonly perMillion: number;
+  /** The citation of the source: the authors or the publisher, the title, the volume and the year. */
+  readonly source: string;
+  /** The URL of the source. */
+  readonly url: string;
+}
+
+/**
+ * The national deaths of one person in one year from one cause. No step of one person can avert more deaths of a cause
+ * than this rate, so a planner can use it as a bound.
+ */
+export interface CauseRate {
+  /** The deaths of one person in one year. The interval holds the exact Poisson interval of the count and the range of the years. */
+  readonly rate: Estimate;
+  /** The cited count that gives the rate. */
+  readonly read: RateRead;
+}
+
 /** The kinds of area of an alert: a county, or a forecast zone. */
 export type AlertArea = "county" | "zone";
 
@@ -1743,6 +1772,8 @@ export interface ScorePriors {
   readonly kinds: Readonly<Record<string, KindPrior>>;
   /** The probability of each CAP certainty value, from 0 to 1. */
   readonly certainty: Readonly<Partial<Record<Certainty, Estimate>>>;
+  /** The national deaths of one person in one year from each cause, by the id of the cause. A cause with no cited rate is absent. */
+  readonly causeRates?: Readonly<Record<string, CauseRate>>;
 }
 
 /**

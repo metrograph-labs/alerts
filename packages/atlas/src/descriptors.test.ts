@@ -21,6 +21,7 @@ import { IEM_DESCRIPTOR } from "@mark1russell7/alerts-source-iem";
 import { IPAWS_DESCRIPTOR } from "@mark1russell7/alerts-source-ipaws";
 import { NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { NWWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nwws";
+import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { OSV_PROVIDERS, osvDescriptor } from "@mark1russell7/alerts-source-osv";
 import { RANSOM_PROVIDERS, ransomDescriptor } from "@mark1russell7/alerts-source-ransomware";
 import { SWPC_DESCRIPTOR } from "@mark1russell7/alerts-source-swpc";
@@ -53,6 +54,7 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-ipaws": [IPAWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-nws-api": [NWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-nwws": [NWWS_DESCRIPTOR],
+  "@mark1russell7/alerts-source-nasdaq-halts": [HALTS_DESCRIPTOR],
   "@mark1russell7/alerts-source-osv": OSV_PROVIDERS.map((provider) => osvDescriptor(provider)),
   "@mark1russell7/alerts-source-ransomware": RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),
   "@mark1russell7/alerts-source-swpc": [SWPC_DESCRIPTOR],

@@ -49,6 +49,7 @@ export const HEALTHY_FIXTURE: HealthPayload = {
   at: HEALTH_AT - 20_000,
   now: HEALTH_AT,
   sources: [passed(FEED, 40_000), passed(RELAY, 2 * MINUTE), passed(GAUGE, 4 * MINUTE), passed(ROADS, 9 * MINUTE)],
+  longDown: [],
   lateness: [{ expectation: "relay-carries-warnings", from: FEED, to: RELAY, state: "met", limit: { delay: 5 * MINUTE, misses: 2 }, missed: [] }],
   coverage: [covered(FARM, "met.tornado", 2, FEED, RELAY), covered(FARM, "met.flood.flash", 1, FEED, GAUGE), covered(SHOP, "met.flood.flash", 1, GAUGE), covered(CABIN, "met.wind", 1, FEED, ROADS)],
   copies: [{ copy: "cabin-copy", stages: [], read: { at: HEALTH_AT - MINUTE, skew: 300, sameConfig: true } }],
@@ -94,6 +95,7 @@ export const HEALTH_FIXTURE: HealthPayload = {
       reason: "The canary failed: the page has no table of notices.",
     },
   ],
+  longDown: [],
   lateness: [
     {
       expectation: "relay-carries-warnings",
@@ -130,6 +132,7 @@ export const FIRST_FIXTURE: HealthPayload = {
   at: null,
   now: HEALTH_AT,
   sources: [FEED, GAUGE].map((source): HealthPayload["sources"][number] => ({ source, state: "unknown", since: HEALTH_AT - 5000, reason: "No fetch passed yet." })),
+  longDown: [],
   lateness: [],
   coverage: [],
   copies: [],

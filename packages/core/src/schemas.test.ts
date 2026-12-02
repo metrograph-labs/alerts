@@ -72,6 +72,7 @@ import type {
 } from "./contracts.ts";
 import { coverage } from "./coverage.ts";
 import { escalate } from "./escalation.ts";
+import type { LongDown } from "./health-payload.ts";
 import { observeFetch, startHealth } from "./health.ts";
 import { messageKey, observationId, reportId } from "./ids.ts";
 import { lateness, limitRule, type Lateness, type LatenessLimit, type LatenessState } from "./lateness.ts";
@@ -141,6 +142,7 @@ import {
   linkFamilySchema,
   linkPolicySchema,
   locateOutcomeSchema,
+  longDownSchema,
   mapProblemSchema,
   mapResultSchema,
   messageSchema,
@@ -370,6 +372,7 @@ describe("the type of each schema", () => {
     expectTypeOf<z.output<typeof latenessSchema>>().toEqualTypeOf<Lateness>();
     expectTypeOf<z.output<typeof linkFamilySchema>>().toEqualTypeOf<LinkFamily>();
     expectTypeOf<z.output<typeof linkPolicySchema>>().toEqualTypeOf<LinkPolicy>();
+    expectTypeOf<z.output<typeof longDownSchema>>().toEqualTypeOf<LongDown>();
   });
 
   it("is the input type too", () => {
@@ -423,6 +426,7 @@ const SCHEMA_NAMES = [
   "canaryResultSchema",
   "categorySchema",
   "causeIdSchema",
+  "causeRateSchema",
   "causeReadSchema",
   "causeShareSchema",
   "cellResourceSchema",
@@ -515,6 +519,7 @@ const SCHEMA_NAMES = [
   "linkFamilySchema",
   "linkPolicySchema",
   "locateOutcomeSchema",
+  "longDownSchema",
   "mapProblemSchema",
   "mapResultSchema",
   "mapShapeSchema",
@@ -544,6 +549,7 @@ const SCHEMA_NAMES = [
   "quotaHealthSchema",
   "quotaStageSchema",
   "rankDelaysSchema",
+  "rateReadSchema",
   "readHealthSchema",
   "readingSchema",
   "receiptSchema",

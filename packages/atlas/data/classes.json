@@ -212,7 +212,7 @@
     "references": [
       "No hazard list names this class. Found by the search for missing classes."
     ],
-    "gap": "One source: democracy-club-elections, for the United Kingdom. Round 37: the feed path of ElectionGuide gave 404.",
+    "gap": null,
     "round": 1
   },
   {
@@ -1929,7 +1929,7 @@
       "https://fred.stlouisfed.org/docs/api/terms_of_use.html",
       "WEF Global Risks: economic downturn (not opened)"
     ],
-    "gap": "FRED is the only live source. The OECD leading indicators are later, because its terms page refused the read.",
+    "gap": null,
     "round": 1
   },
   {

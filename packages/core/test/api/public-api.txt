@@ -75,6 +75,7 @@ CancelTarget: build/index.d.ts#CancelTarget
 CapMessageKeyInput: build/index.d.ts#CapMessageKeyInput
 Carriage: build/index.d.ts#Carriage
 Category: build/index.d.ts#Category
+CauseRate: build/index.d.ts#CauseRate
 CauseRead: build/index.d.ts#CauseRead
 CauseShare: build/index.d.ts#CauseShare
 CellResource: build/index.d.ts#CellResource
@@ -317,6 +318,7 @@ LIMIT_SUBJECT: build/index.d.ts#LIMIT_SUBJECT
 LOG_KIND: build/index.d.ts#LOG_KIND
 LOG_RECOVERY_WINDOW: build/index.d.ts#LOG_RECOVERY_WINDOW
 LOG_SUBJECT: build/index.d.ts#LOG_SUBJECT
+LONG_DOWN_AFTER: build/index.d.ts#LONG_DOWN_AFTER
 LOOP_BLOCK_CLASSES: build/index.d.ts#LOOP_BLOCK_CLASSES
 LOOP_BLOCK_LIMIT: build/index.d.ts#LOOP_BLOCK_LIMIT
 LOOP_BLOCK_WINDOW: build/index.d.ts#LOOP_BLOCK_WINDOW
@@ -350,6 +352,7 @@ LoadedConfig: build/index.d.ts#LoadedConfig
 LocateOutcome: build/index.d.ts#LocateOutcome
 LogIntegrity: build/index.d.ts#LogIntegrity
 LogRecovery: build/index.d.ts#LogRecovery
+LongDown: build/index.d.ts#LongDown
 type LoopBlock: build/index.d.ts#LoopBlock
 MAGNITUDE_PARAMETER: build/index.d.ts#MAGNITUDE_PARAMETER
 MAP_FORMAT: build/index.d.ts#MAP_FORMAT
@@ -486,6 +489,7 @@ RULED_STATUSES: build/index.d.ts#RULED_STATUSES
 RangeCheck: build/index.d.ts#RangeCheck
 RangeResult: build/index.d.ts#RangeResult
 RankDelays: build/index.d.ts#RankDelays
+RateRead: build/index.d.ts#RateRead
 ReachArithmetic: build/index.d.ts#ReachArithmetic
 ReachEnd: build/index.d.ts#ReachEnd
 ReadHealth: build/index.d.ts#ReadHealth
@@ -692,6 +696,7 @@ carriages: build/index.d.ts#carriages
 categoryOf: build/index.d.ts#categoryOf
 categorySchema: build/index.d.ts#categorySchema
 causeIdSchema: build/index.d.ts#causeIdSchema
+causeRateSchema: build/index.d.ts#causeRateSchema
 causeReadSchema: build/index.d.ts#causeReadSchema
 causeShareSchema: build/index.d.ts#causeShareSchema
 cellResourceSchema: build/index.d.ts#cellResourceSchema
@@ -914,6 +919,8 @@ liveCanaryLimit: build/index.d.ts#liveCanaryLimit
 loadConfig: build/index.d.ts#loadConfig
 localPlaces: build/index.d.ts#localPlaces
 locateOutcomeSchema: build/index.d.ts#locateOutcomeSchema
+longDown: build/index.d.ts#longDown
+longDownSchema: build/index.d.ts#longDownSchema
 longestPrefixOf: build/index.d.ts#longestPrefixOf
 lowerLevel: build/index.d.ts#lowerLevel
 mapPayload: build/index.d.ts#mapPayload
@@ -1011,6 +1018,7 @@ rankDelayProblems: build/index.d.ts#rankDelayProblems
 rankDelaysSchema: build/index.d.ts#rankDelaysSchema
 rankFloorProblems: build/index.d.ts#rankFloorProblems
 rankFloors: build/index.d.ts#rankFloors
+rateReadSchema: build/index.d.ts#rateReadSchema
 reachOf: build/index.d.ts#reachOf
 reachedAssessment: build/index.d.ts#reachedAssessment
 readHealthSchema: build/index.d.ts#readHealthSchema
@@ -1556,6 +1564,12 @@ export interface Carriage {
 
 ### build/index.d.ts#Category
 export type Category = "geo" | "met" | "safety" | "security" | "rescue" | "fire" | "health" | "env" | "transport" | "infra" | "cbrne" | "other" | "cyber" | "market" | "civic" | "personal" | "system";
+
+### build/index.d.ts#CauseRate
+export interface CauseRate {
+  readonly rate: Estimate;
+  readonly read: RateRead;
+}
 
 ### build/index.d.ts#CauseRead
 export interface CauseRead {
@@ -2843,7 +2857,7 @@ export declare const HEALTH_EVENTS: {
 };
 
 ### build/index.d.ts#HEALTH_FORMAT
-export declare const HEALTH_FORMAT = "alerts-health/5";
+export declare const HEALTH_FORMAT = "alerts-health/6";
 
 ### build/index.d.ts#HEALTH_KIND
 export declare const HEALTH_KIND = "system.health";
@@ -2875,6 +2889,7 @@ export interface HealthPayload {
   readonly at: Instant | null;
   readonly now: Instant;
   readonly sources: readonly SourceHealthView[];
+  readonly longDown: readonly LongDown[];
   readonly lateness: readonly Lateness[];
   readonly coverage: readonly Coverage[];
   readonly copies: readonly CopyHealth[];
@@ -2898,6 +2913,7 @@ export interface HealthPayloadInput {
   readonly channels?: readonly ChannelSnapshot[];
   readonly channelDown?: ChannelDownPolicy;
   readonly secrets?: readonly Secret[];
+  readonly longDownAfter?: Duration;
 }
 
 ### build/index.d.ts#HealthSource
@@ -3267,6 +3283,9 @@ export declare const LOG_RECOVERY_WINDOW: Duration;
 ### build/index.d.ts#LOG_SUBJECT
 export declare const LOG_SUBJECT = "alerts.log";
 
+### build/index.d.ts#LONG_DOWN_AFTER
+export declare const LONG_DOWN_AFTER: Duration;
+
 ### build/index.d.ts#LOOP_BLOCK_CLASSES
 export declare const LOOP_BLOCK_CLASSES: readonly Duration[];
 
@@ -3479,6 +3498,15 @@ export interface LogRecovery {
   readonly kept: number;
   readonly lost: number;
   readonly whole: boolean;
+}
+
+### build/index.d.ts#LongDown
+export interface LongDown {
+  readonly source: SourceId;
+  readonly state: SourceHealth["state"];
+  readonly since: Instant;
+  readonly age: Duration;
+  readonly failure?: FetchFailure["kind"];
 }
 
 ### build/index.d.ts#LoopBlock
@@ -4302,6 +4330,17 @@ export interface RangeResult {
 ### build/index.d.ts#RankDelays
 export type RankDelays = Readonly<Partial<Record<Level, Duration>>>;
 
+### build/index.d.ts#RateRead
+export interface RateRead {
+  readonly deaths: number;
+  readonly years: number;
+  readonly fewest: number;
+  readonly most: number;
+  readonly perMillion: number;
+  readonly source: string;
+  readonly url: string;
+}
+
 ### build/index.d.ts#ReachArithmetic
 export interface ReachArithmetic<N> {
   readonly ring: OrderedRing<N>;
@@ -4602,6 +4641,7 @@ export interface ScorePriors {
   readonly format: "alerts-priors/2";
   readonly kinds: Readonly<Record<string, KindPrior>>;
   readonly certainty: Readonly<Partial<Record<Certainty, Estimate>>>;
+  readonly causeRates?: Readonly<Record<string, CauseRate>>;
 }
 
 ### build/index.d.ts#ScoreRule
@@ -5474,6 +5514,9 @@ export declare const categorySchema: z.ZodType<Category, Category>;
 ### build/index.d.ts#causeIdSchema
 export declare const causeIdSchema: z.ZodType<string, string>;
 
+### build/index.d.ts#causeRateSchema
+export declare const causeRateSchema: z.ZodType<CauseRate, CauseRate>;
+
 ### build/index.d.ts#causeReadSchema
 export declare const causeReadSchema: z.ZodType<CauseRead, CauseRead>;
 
@@ -6150,6 +6193,12 @@ export declare function localPlaces(config: AlertConfig): WatchedPlace[];
 ### build/index.d.ts#locateOutcomeSchema
 export declare const locateOutcomeSchema: z.ZodType<LocateOutcome, LocateOutcome>;
 
+### build/index.d.ts#longDown
+export declare function longDown(sources: readonly SourceHealthView[], at: Instant, after?: Duration): LongDown[];
+
+### build/index.d.ts#longDownSchema
+export declare const longDownSchema: z.ZodType<LongDown, LongDown>;
+
 ### build/index.d.ts#longestPrefixOf
 export declare function longestPrefixOf<P, T>(kinds: Readonly<Record<string, P>>, kind: string, pick: (prior: P) => T | undefined): {
   readonly value: T;
@@ -6446,6 +6495,9 @@ export declare function rankFloorProblems(floor: Duration | undefined): string[]
 
 ### build/index.d.ts#rankFloors
 export declare function rankFloors(channels: readonly ChannelDescriptor[], floor: Duration | undefined): ReadonlyMap<ChannelId, Duration>;
+
+### build/index.d.ts#rateReadSchema
+export declare const rateReadSchema: z.ZodType<RateRead, RateRead>;
 
 ### build/index.d.ts#reachOf
 export declare function reachOf<N>(input: RelevanceInput, graph: InterestGraph, policy: RelevancePolicy, arithmetic: ReachArithmetic<N>, end?: ReachEnd, options?: RelevanceOptions): TwoTerminalReliability<N>;
