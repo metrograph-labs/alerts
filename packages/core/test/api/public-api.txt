@@ -154,6 +154,7 @@ DEFAULT_CHECK_IN_SCHEDULE: build/index.d.ts#DEFAULT_CHECK_IN_SCHEDULE
 DEFAULT_COVERAGE_POLICY: build/index.d.ts#DEFAULT_COVERAGE_POLICY
 DEFAULT_ENTRY_MAX: build/index.d.ts#DEFAULT_ENTRY_MAX
 DEFAULT_FAIL_AFTER: build/index.d.ts#DEFAULT_FAIL_AFTER
+DEFAULT_LATE_AFTER: build/index.d.ts#DEFAULT_LATE_AFTER
 DEFAULT_LINK_POLICY: build/index.d.ts#DEFAULT_LINK_POLICY
 DEFAULT_MAX_ACCURACY_KM: build/index.d.ts#DEFAULT_MAX_ACCURACY_KM
 DEFAULT_QUIET_SOUNDS: build/index.d.ts#DEFAULT_QUIET_SOUNDS
@@ -2125,6 +2126,9 @@ export declare const DEFAULT_ENTRY_MAX: AssessedLevel;
 ### build/index.d.ts#DEFAULT_FAIL_AFTER
 export declare const DEFAULT_FAIL_AFTER = 2;
 
+### build/index.d.ts#DEFAULT_LATE_AFTER
+export declare const DEFAULT_LATE_AFTER = 2;
+
 ### build/index.d.ts#DEFAULT_LINK_POLICY
 export declare const DEFAULT_LINK_POLICY: LinkPolicy;
 
@@ -2877,6 +2881,7 @@ export declare const HISTORY_STEP_ITEMS = 2048;
 export interface HealthOptions {
   readonly failAfter?: number;
   readonly staleAfter?: Duration;
+  readonly lateAfter?: number;
 }
 
 ### build/index.d.ts#HealthPayload
@@ -2939,6 +2944,7 @@ export interface HealthTrack {
     readonly failure: FetchFailure;
   };
   readonly canary?: CanaryResult;
+  readonly lates?: number;
 }
 
 ### build/index.d.ts#HeldAlert
