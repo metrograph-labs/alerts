@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkWith, CONFIG_FORMAT, reportSchema, type AlertConfig, type PersonId, type PlaceId, type Recipient, type Report, type TellConfig } from "@mark1russell7/alerts";
+import { checkWith, CONFIG_FORMAT, observeSkipOf, reportSchema, type AlertConfig, type PersonId, type PlaceId, type Recipient, type Report, type TellConfig } from "@mark1russell7/alerts";
 import { embeddedProcess, service, type ServiceBuilder } from "@mark1russell7/service";
 import { ms, seconds } from "@procedures/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -91,6 +91,8 @@ describe("the source tell (AL-92)", () => {
     const logged: Report[] = [];
     const source = tellSource(intake, () => logged, () => now.at);
     expect(source.describe()).toBe(TELL_DESCRIPTOR);
+    // The source skips the observe mode with a reason and a bound (AL-275).
+    expect(observeSkipOf(TELL_DESCRIPTOR)).toEqual({ reason: expect.stringContaining("sessions of the operator"), bound: { reports: 30, per: 3_600_000 } });
     intake.take(ASK);
     // The same facts in the same fetch give no second report.
     intake.take(ASK);

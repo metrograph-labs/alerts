@@ -2319,7 +2319,7 @@
     "id": "www.gov.uk",
     "name": "www.gov.uk",
     "kind": "host",
-    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance."
+    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance. Round 76: the feed of govuk-hmrc-atom."
   },
   {
     "id": "www.hkcert.org",
@@ -2397,7 +2397,7 @@
     "id": "www.irs.gov",
     "name": "www.irs.gov",
     "kind": "host",
-    "note": "The host of the feed of irs-disaster-relief."
+    "note": "The host of the IRS website, the pages of irs-disaster-relief and the subscription page of irs-enews-govdelivery."
   },
   {
     "id": "www.isc.ac.uk",
@@ -3718,5 +3718,203 @@
     "name": "community.theknow.org.au",
     "kind": "host",
     "note": "The host of the community site of The Know, the news posts of theknow-drug-warnings."
+  },
+  {
+    "id": "www.ato.gov.au",
+    "name": "www.ato.gov.au",
+    "kind": "host",
+    "note": "The host of the website of the ATO, the feed of ato-new-information-rss."
+  },
+  {
+    "id": "www.ird.govt.nz",
+    "name": "www.ird.govt.nz",
+    "kind": "host",
+    "note": "The host of the website of Inland Revenue, the sitemap and pages of ird-adverse-events."
+  },
+  {
+    "id": "www.canada.ca",
+    "name": "www.canada.ca",
+    "kind": "host",
+    "note": "The host of the website of the Government of Canada, the feed of cra-newsroom-atom."
+  },
+  {
+    "id": "www.nta.go.jp",
+    "name": "www.nta.go.jp",
+    "kind": "host",
+    "note": "The host of the website of the NTA, the pages of nta-disaster-pages."
+  },
+  {
+    "id": "service.govdelivery.com",
+    "name": "service.govdelivery.com",
+    "kind": "host",
+    "note": "The host of the subscription service of GovDelivery, the email of irs-enews-govdelivery."
+  },
+  {
+    "id": "postalpro.usps.com",
+    "name": "postalpro.usps.com",
+    "kind": "host",
+    "note": "The host of PostalPro, the site of USPS for the mailing industry, the feed of postalpro-industry-alerts-rss."
+  },
+  {
+    "id": "www.royalmail.com",
+    "name": "www.royalmail.com",
+    "kind": "host",
+    "note": "The host of the website of Royal Mail, the pages of royalmail-service-update and royalmail-international-bulletin."
+  },
+  {
+    "id": "www.post.japanpost.jp",
+    "name": "www.post.japanpost.jp",
+    "kind": "host",
+    "note": "The host of the website of Japan Post, the feed of japanpost-notice-rss."
+  },
+  {
+    "id": "www.nzpost.co.nz",
+    "name": "www.nzpost.co.nz",
+    "kind": "host",
+    "note": "The host of the website of NZ Post, the page of nzpost-delivery-updates."
+  },
+  {
+    "id": "www.anpost.com",
+    "name": "www.anpost.com",
+    "kind": "host",
+    "note": "The host of the website of An Post, the page of anpost-news."
+  },
+  {
+    "id": "auspost.com.au",
+    "name": "auspost.com.au",
+    "kind": "host",
+    "note": "The host of the website of Australia Post, the page of auspost-disruptions."
+  },
+  {
+    "id": "www.asendia.com",
+    "name": "www.asendia.com",
+    "kind": "host",
+    "note": "The host of the website of Asendia, the page of asendia-service-updates."
+  },
+  {
+    "id": "www.ukpworldwide.com",
+    "name": "www.ukpworldwide.com",
+    "kind": "host",
+    "note": "The host of the website of UKP Worldwide, the feed of ukp-service-alerts-feed."
+  },
+  {
+    "id": "www.upu.int",
+    "name": "www.upu.int",
+    "kind": "host",
+    "note": "The host of the website of the UPU, named by upu-emis."
+  },
+  {
+    "id": "www.hongkongpost.hk",
+    "name": "www.hongkongpost.hk",
+    "kind": "host",
+    "note": "The host of the website of Hongkong Post, the feeds of hongkongpost-notices-rss."
+  },
+  {
+    "id": "www.info.gov.hk",
+    "name": "www.info.gov.hk",
+    "kind": "host",
+    "note": "The host of the press releases of the Government of Hong Kong, the feed of hk-gia-press-releases-rss."
+  },
+  {
+    "id": "www.post.gov.tw",
+    "name": "www.post.gov.tw",
+    "kind": "host",
+    "note": "The host of the website of Chunghwa Post, the feed of chunghwa-post-rss."
+  },
+  {
+    "id": "www.boe.es",
+    "name": "www.boe.es",
+    "kind": "host",
+    "note": "The host of the official journal of Spain and its open data API, the API of boe-sumario-huelgas."
+  },
+  {
+    "id": "scioperi.mit.gov.it",
+    "name": "scioperi.mit.gov.it",
+    "kind": "host",
+    "note": "The host of the strike calendar of the Italian transport ministry, the feed of mit-scioperi-rss."
+  },
+  {
+    "id": "www.cgsse.it",
+    "name": "www.cgsse.it",
+    "kind": "host",
+    "note": "The host of the website of the CGSSE, the page of cgsse-calendario."
+  },
+  {
+    "id": "crusc-gepas.perlapa.gov.it",
+    "name": "crusc-gepas.perlapa.gov.it",
+    "kind": "host",
+    "note": "The host of the strike dashboard of the Italian public sector, the page of funzione-pubblica-cruscotto-scioperi."
+  },
+  {
+    "id": "www.dgert.gov.pt",
+    "name": "www.dgert.gov.pt",
+    "kind": "host",
+    "note": "The host of the website of DGERT, the page of dgert-avisos-previos-greve."
+  },
+  {
+    "id": "www.fmcs.gov",
+    "name": "www.fmcs.gov",
+    "kind": "host",
+    "note": "The host of the website of FMCS, the files of fmcs-f7-notices."
+  },
+  {
+    "id": "api.irail.be",
+    "name": "api.irail.be",
+    "kind": "host",
+    "note": "The host of the iRail API, the API of irail-disturbances."
+  },
+  {
+    "id": "cdn.tse.jus.br",
+    "name": "cdn.tse.jus.br",
+    "kind": "host",
+    "note": "The host of the data files of the TSE, the file of tse-eleitorado-local-votacao."
+  },
+  {
+    "id": "www.electionguide.org",
+    "name": "www.electionguide.org",
+    "kind": "host",
+    "note": "The host of the website of ElectionGuide, the page of electionguide-upcoming."
+  },
+  {
+    "id": "query.wikidata.org",
+    "name": "query.wikidata.org",
+    "kind": "host",
+    "note": "The host of the Wikidata Query Service, the API of wikidata-sparql-elections."
+  },
+  {
+    "id": "api.open.fec.gov",
+    "name": "api.open.fec.gov",
+    "kind": "host",
+    "note": "The host of the OpenFEC API, the API of fec-api-election-dates."
+  },
+  {
+    "id": "civicinfo.googleapis.com",
+    "name": "civicinfo.googleapis.com",
+    "kind": "host",
+    "note": "The host of the Google Civic Information API, the API of google-civic-elections."
+  },
+  {
+    "id": "developers.democracyclub.org.uk",
+    "name": "developers.democracyclub.org.uk",
+    "kind": "host",
+    "note": "The host of the developer API of Democracy Club, the API of democracy-club-developers-api."
+  },
+  {
+    "id": "ogd-static.voteinfo-app.ch",
+    "name": "ogd-static.voteinfo-app.ch",
+    "kind": "host",
+    "note": "The host of the vote files of the BFS, the files of voteinfo-ogd-abstimmungen."
+  },
+  {
+    "id": "www.data.gouv.fr",
+    "name": "www.data.gouv.fr",
+    "kind": "host",
+    "note": "The host of the open data portal of France and its API, the dataset of insee-reu-bureaux-de-vote."
+  },
+  {
+    "id": "results.aec.gov.au",
+    "name": "results.aec.gov.au",
+    "kind": "host",
+    "note": "The host of the election results of the AEC, the file of aec-polling-places."
   }
 ]

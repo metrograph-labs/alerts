@@ -6,6 +6,9 @@
  *
  * The bundles need esbuild. The stage of a slot writes them to a file (`bundle-file.ts`), and `deployOutage` reads the file.
  * Only a missing or old file loads the module `bundle.ts`, with a dynamic import. Thus the import of this module does not load esbuild.
+ *
+ * Before the deploy, `deployOutage` makes sure that the Sync service of the presses of the check-in reminders exists (AL-278).
+ * The plan then sets its SID in the variable `CHECK_IN_SYNC_VARIABLE`.
  */
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
@@ -19,6 +22,8 @@ import {
 import type { TwilioCredentials } from "@procedures/notify/twilio";
 import { FUNCTION_DEPENDENCIES, FUNCTION_RUNTIME, outageBundles, type FunctionBundle, type OutageBundlesOptions } from "./bundle-file.ts";
 import { OUTAGE_PATHS, type OutageList } from "./outage.ts";
+import { CHECK_IN_SYNC_VARIABLE } from "./checkin-press.ts";
+import { ensureCheckInSync } from "./presses.ts";
 import { OUTAGE_LIST_ASSET } from "./twilio-runtime.ts";
 
 export type { TwilioServerlessDeployPorts, TwilioServerlessDeployResult } from "@procedures/notify/twilio-serverless";
@@ -52,6 +57,11 @@ export interface OutageDeployInput {
   readonly from: string;
   /** The Twilio number that sends the texts. Without it, the plan sets no variable `OUTAGE_TEXT_FROM`. */
   readonly textFrom?: string | undefined;
+  /**
+   * The SID of the Sync service of the presses of the check-in reminders (AL-278). The plan sets it in the variable
+   * `CHECK_IN_SYNC_VARIABLE`. Without it, the plan sets no such variable, and a deploy keeps the old value.
+   */
+  readonly syncService?: string | undefined;
 }
 
 /**
@@ -78,7 +88,7 @@ export function outageDeployPlan(input: OutageDeployInput): TwilioServerlessDepl
     functions,
     assets,
     build,
-    variables: { OUTAGE_TOKEN: input.token, OUTAGE_FROM: input.from, ...(input.textFrom === undefined ? {} : { OUTAGE_TEXT_FROM: input.textFrom }) },
+    variables: { OUTAGE_TOKEN: input.token, OUTAGE_FROM: input.from, ...(input.textFrom === undefined ? {} : { OUTAGE_TEXT_FROM: input.textFrom }), ...(input.syncService === undefined ? {} : { [CHECK_IN_SYNC_VARIABLE]: input.syncService }) },
     version: canonicalHash({ functions, assets, build }, { form: "json" }).slice(0, VERSION_LENGTH),
   };
 }
@@ -87,11 +97,21 @@ export function outageDeployPlan(input: OutageDeployInput): TwilioServerlessDepl
 export type OutageSecrets = Pick<OutageDeployInput, "list" | "token" | "from" | "textFrom">;
 
 /**
+ * The result of `deployOutage`: the result of `twilioServerlessDeploy`. A good deploy also has the SID of the Sync service of
+ * the presses, when the Sync step passed.
+ */
+export type OutageDeployResult =
+  | (Extract<TwilioServerlessDeployResult, { readonly ok: true }> & { readonly syncService?: string })
+  | Extract<TwilioServerlessDeployResult, { readonly ok: false }>;
+
+/**
  * This function gets the bundles of the Functions and deploys the plan. It gives the result of
  * `twilioServerlessDeploy`. It throws when the bundles fail, when the plan breaks a rule, and at the abort of `ports.signal`.
  *
  * - With `bundles.store`, a good file of the bundles gives them with no esbuild. A missing or old file makes them and writes the file.
  * - Without a store, the function makes the bundles with esbuild at each deploy.
+ * - The Sync step (`ensureCheckInSync`) goes first. Its failure goes to the log and does not stop the deploy. Then the result
+ *   has no Sync service, and the copy reads no presses until a good deploy.
  *
  * The address of the entry is `https://`, the domain name of the result and `OUTAGE_PATHS.entry`.
  */
@@ -100,10 +120,17 @@ export async function deployOutage(
   credentials: TwilioCredentials,
   secrets: OutageSecrets,
   bundleOptions: OutageBundlesOptions = {},
-): Promise<TwilioServerlessDeployResult> {
+): Promise<OutageDeployResult> {
   const bundles = await outageBundles(bundleOptions);
-  const plan = outageDeployPlan({ ...secrets, bundles, build: { runtime: FUNCTION_RUNTIME, dependencies: FUNCTION_DEPENDENCIES } });
-  return twilioServerlessDeploy(ports, credentials, plan);
+  const sync = await ensureCheckInSync(
+    { credentials, fetch: ports.fetch, ...(ports.timeoutMs === undefined ? {} : { timeoutMs: ports.timeoutMs }), ...(ports.log === undefined ? {} : { log: ports.log }) },
+    ports.signal,
+  );
+  if (!sync.ok) ports.log?.(`The press of the check-in reminders stays off: ${sync.message}`);
+  const syncService = sync.ok ? sync.service : undefined;
+  const plan = outageDeployPlan({ ...secrets, syncService, bundles, build: { runtime: FUNCTION_RUNTIME, dependencies: FUNCTION_DEPENDENCIES } });
+  const result = await twilioServerlessDeploy(ports, credentials, plan);
+  return result.ok && syncService !== undefined ? { ...result, syncService } : result;
 }
 
 /** This function gives the address of the entry of the outage call on a domain of Twilio. The webhook of the outside check calls it. */

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   agreedAt,
   CHECK_IN_LINK_TITLE,
+  CHECK_IN_PRESS_TEXT,
   CHECK_IN_MACHINE,
   CHECK_IN_SYSTEM,
   checkInDrillGaps,
@@ -26,7 +27,7 @@ import { CONFIG_FORMAT, loadConfig, type AlertConfig, type SecretLookup } from "
 import type { ChannelDescriptor, ChannelId, Delivery, EscalationPolicy, Instant, PersonId, PlaceId, QuietWindow } from "./contracts.ts";
 import type { DrillConfig } from "./drill.ts";
 import { checkInAnchor, messageKey } from "./ids.ts";
-import { alertConfigSchema, checkInConfigSchema, parseConfig } from "./schemas.ts";
+import { alertConfigSchema, checkInConfigSchema, messageSchema, parseConfig } from "./schemas.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -238,6 +239,14 @@ describe("checkInPlan: the ladder", () => {
     expect(linked.body.endsWith("Open the link to check in.")).toBe(true);
     expect(linked.key).toBe(reminderMessage(CONFIG, due, due.reminders[0]!).key);
     expect(reminderMessage(CONFIG, due, due.reminders[0]!)).not.toHaveProperty("url");
+    // A check-in with no code gets the press of the key 1 (AL-273). A check-in with a code or a duress code gets none.
+    const { code: _code, duress: _duress, ...open } = CONFIG;
+    expect(reminderMessage(CONFIG, due, due.reminders[0]!)).not.toHaveProperty("press");
+    expect(reminderMessage({ ...open, duress: { code: { secret: "CHECKIN_DURESS" } } }, due, due.reminders[0]!)).not.toHaveProperty("press");
+    const pressed = reminderMessage(open, due, due.reminders[0]!);
+    expect(pressed.press).toEqual({ text: CHECK_IN_PRESS_TEXT, about: { system: CHECK_IN_SYSTEM, id: CONFIG.id } });
+    expect(messageSchema.safeParse(pressed).success).toBe(true);
+    expect(pressed.key).toBe(reminderMessage(CONFIG, due, due.reminders[0]!).key);
     expect(checkInConfigSchema.safeParse(drill).success).toBe(true);
     expect(checkInConfigSchema.safeParse({ ...CONFIG, drill: "yes" }).success).toBe(false);
   });

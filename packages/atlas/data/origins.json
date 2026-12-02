@@ -861,7 +861,7 @@
     "id": "google",
     "name": "Google",
     "issues": null,
-    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
+    "note": "The records of android-security-bulletins, chrome-releases-feed, firebase-status, gcp-status-json, google-workspace-status, go-vulndb, google-civic-elections, google-pollen-api, google-trends, pixel-update-bulletins, project-zero-0day-itw name this issuer."
   },
   {
     "id": "greynoise",
@@ -1035,7 +1035,7 @@
     "id": "irs",
     "name": "US Internal Revenue Service",
     "issues": null,
-    "note": "The records of irs-disaster-relief name this issuer."
+    "note": "The records of irs-disaster-relief and irs-enews-govdelivery name this issuer."
   },
   {
     "id": "isc",
@@ -2831,7 +2831,7 @@
     "id": "democracy-club",
     "name": "Democracy Club",
     "issues": null,
-    "note": "Democracy Club collects the elections of the United Kingdom. The record of democracy-club-elections names this issuer."
+    "note": "Democracy Club collects the elections of the United Kingdom. The records of democracy-club-elections and democracy-club-developers-api name this issuer."
   },
   {
     "id": "uk-aaib",
@@ -3288,5 +3288,191 @@
     "name": "Queensland Health, the health department of Queensland, Australia",
     "issues": null,
     "note": "The records of qld-drug-warnings and theknow-drug-warnings name this issuer."
+  },
+  {
+    "id": "ato",
+    "name": "The Australian Taxation Office (ATO)",
+    "issues": null,
+    "note": "The record of ato-new-information-rss names this issuer."
+  },
+  {
+    "id": "ird-nz",
+    "name": "Inland Revenue (Te Tari Taake), the tax department of New Zealand",
+    "issues": null,
+    "note": "The record of ird-adverse-events names this issuer."
+  },
+  {
+    "id": "hmrc",
+    "name": "HM Revenue and Customs (HMRC), the tax department of the United Kingdom",
+    "issues": null,
+    "note": "The record of govuk-hmrc-atom names this issuer."
+  },
+  {
+    "id": "cra",
+    "name": "The Canada Revenue Agency (CRA)",
+    "issues": null,
+    "note": "The record of cra-newsroom-atom names this issuer."
+  },
+  {
+    "id": "nta-japan",
+    "name": "The National Tax Agency of Japan (NTA)",
+    "issues": null,
+    "note": "The record of nta-disaster-pages names this issuer."
+  },
+  {
+    "id": "royal-mail",
+    "name": "Royal Mail, the postal operator of the United Kingdom",
+    "issues": null,
+    "note": "The record of royalmail-service-update names this issuer."
+  },
+  {
+    "id": "japan-post",
+    "name": "Japan Post, the postal operator of Japan",
+    "issues": null,
+    "note": "The record of japanpost-notice-rss names this issuer."
+  },
+  {
+    "id": "nz-post",
+    "name": "NZ Post, the postal operator of New Zealand",
+    "issues": null,
+    "note": "The record of nzpost-delivery-updates names this issuer."
+  },
+  {
+    "id": "an-post",
+    "name": "An Post, the postal operator of Ireland",
+    "issues": null,
+    "note": "The record of anpost-news names this issuer."
+  },
+  {
+    "id": "australia-post",
+    "name": "Australia Post, the postal operator of Australia",
+    "issues": null,
+    "note": "The record of auspost-disruptions names this issuer."
+  },
+  {
+    "id": "asendia",
+    "name": "Asendia, a company for international parcels",
+    "issues": null,
+    "note": "The record of asendia-service-updates names this issuer."
+  },
+  {
+    "id": "ukp-worldwide",
+    "name": "UKP Worldwide, a company for international parcels",
+    "issues": null,
+    "note": "The record of ukp-service-alerts-feed names this issuer."
+  },
+  {
+    "id": "upu",
+    "name": "The Universal Postal Union (UPU)",
+    "issues": null,
+    "note": "The record of upu-emis names this issuer."
+  },
+  {
+    "id": "hongkong-post",
+    "name": "Hongkong Post, the postal operator of Hong Kong",
+    "issues": null,
+    "note": "The record of hongkongpost-notices-rss names this issuer."
+  },
+  {
+    "id": "hk-isd",
+    "name": "The Information Services Department of the Government of Hong Kong",
+    "issues": null,
+    "note": "The record of hk-gia-press-releases-rss names this issuer."
+  },
+  {
+    "id": "chunghwa-post",
+    "name": "Chunghwa Post, the postal operator of Taiwan",
+    "issues": null,
+    "note": "The record of chunghwa-post-rss names this issuer."
+  },
+  {
+    "id": "aeboe",
+    "name": "The Agencia Estatal Boletín Oficial del Estado, the publisher of the official journal of Spain",
+    "issues": null,
+    "note": "The record of boe-sumario-huelgas names this issuer."
+  },
+  {
+    "id": "mit-italy",
+    "name": "The Ministero delle Infrastrutture e dei Trasporti of Italy",
+    "issues": null,
+    "note": "The record of mit-scioperi-rss names this issuer."
+  },
+  {
+    "id": "cgsse",
+    "name": "The Commissione di Garanzia Sciopero of Italy, the commission for strikes in essential public services",
+    "issues": null,
+    "note": "The records of cgsse-calendario and infotreno-scioperi-copy name this issuer."
+  },
+  {
+    "id": "funzione-pubblica",
+    "name": "The Dipartimento della Funzione Pubblica of the Government of Italy",
+    "issues": null,
+    "note": "The record of funzione-pubblica-cruscotto-scioperi names this issuer."
+  },
+  {
+    "id": "dgert",
+    "name": "The Direção-Geral do Emprego e das Relações de Trabalho of Portugal",
+    "issues": null,
+    "note": "The record of dgert-avisos-previos-greve names this issuer."
+  },
+  {
+    "id": "fmcs",
+    "name": "The Federal Mediation and Conciliation Service of the United States",
+    "issues": null,
+    "note": "The record of fmcs-f7-notices names this issuer."
+  },
+  {
+    "id": "esdc-labour-program",
+    "name": "The Labour Program of Employment and Social Development Canada",
+    "issues": null,
+    "note": "The record of esdc-work-stoppages names this issuer."
+  },
+  {
+    "id": "sncb",
+    "name": "SNCB, the national rail operator of Belgium",
+    "issues": null,
+    "note": "The record of irail-disturbances names this issuer."
+  },
+  {
+    "id": "tse-brazil",
+    "name": "The Tribunal Superior Eleitoral of Brazil, the superior electoral court",
+    "issues": null,
+    "note": "The record of tse-eleitorado-local-votacao names this issuer."
+  },
+  {
+    "id": "ifes",
+    "name": "IFES, the International Foundation for Electoral Systems, the publisher of ElectionGuide",
+    "issues": null,
+    "note": "The record of electionguide-upcoming names this issuer."
+  },
+  {
+    "id": "wikidata-contributors",
+    "name": "The contributors of Wikidata",
+    "issues": null,
+    "note": "The contributors add the items of Wikidata. The record of wikidata-sparql-elections names this origin."
+  },
+  {
+    "id": "fec",
+    "name": "The Federal Election Commission of the United States",
+    "issues": null,
+    "note": "The record of fec-api-election-dates names this issuer."
+  },
+  {
+    "id": "bfs-switzerland",
+    "name": "The Federal Statistical Office of Switzerland (BFS)",
+    "issues": null,
+    "note": "The record of voteinfo-ogd-abstimmungen names this issuer."
+  },
+  {
+    "id": "insee",
+    "name": "Insee, the national institute of statistics and economic studies of France",
+    "issues": null,
+    "note": "The record of insee-reu-bureaux-de-vote names this issuer."
+  },
+  {
+    "id": "aec",
+    "name": "The Australian Electoral Commission (AEC)",
+    "issues": null,
+    "note": "The record of aec-polling-places names this issuer."
   }
 ]

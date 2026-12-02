@@ -340,6 +340,8 @@ export interface TalliedBlock {
   readonly phase: BlockPhase;
   readonly ms: Duration;
   readonly at: number;
+  /** The time of the garbage collection inside the block (AL-274). A block with no value has no measure. */
+  readonly gcMs?: Duration;
 }
 
 /** The phase of the blocks and their count. */

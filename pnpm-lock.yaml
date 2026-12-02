@@ -428,6 +428,9 @@ importers:
       '@mark1russell7/algebra':
         specifier: ^0.9.9
         version: 0.9.13(zod@4.6.7)
+      '@mark1russell7/optional':
+        specifier: ^1.5.0
+        version: 1.5.1
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.4
         version: 0.2.9
@@ -870,8 +873,8 @@ importers:
         specifier: ^0.1.0
         version: 0.1.1(esbuild@0.28.2)(zod@4.6.7)
       '@mark1russell7/files':
-        specifier: ^0.0.9
-        version: 0.0.9
+        specifier: ^0.0.10
+        version: 0.0.10
       '@mark1russell7/geo':
         specifier: ^0.5.23
         version: 0.5.27(zod@4.6.7)
@@ -1740,8 +1743,8 @@ importers:
         specifier: workspace:*
         version: link:../fetch
       '@mark1russell7/files':
-        specifier: ^0.0.9
-        version: 0.0.9
+        specifier: ^0.0.10
+        version: 0.0.10
       '@mark1russell7/geo':
         specifier: ^0.5.22
         version: 0.5.27(zod@4.6.7)
@@ -1826,8 +1829,8 @@ importers:
         specifier: workspace:*
         version: link:../fetch
       '@mark1russell7/files':
-        specifier: ^0.0.9
-        version: 0.0.9
+        specifier: ^0.0.10
+        version: 0.0.10
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.5.1
@@ -2449,8 +2452,8 @@ importers:
         specifier: ^0.9.9
         version: 0.9.13(zod@4.6.7)
       '@mark1russell7/files':
-        specifier: ^0.0.9
-        version: 0.0.9
+        specifier: ^0.0.10
+        version: 0.0.10
       '@mark1russell7/lag':
         specifier: ^0.5.4
         version: 0.5.4(@opentelemetry/api@1.10.0)(async-browser-context@0.3.3(@opentelemetry/api@1.10.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
@@ -2987,6 +2990,10 @@ packages:
     resolution: {integrity: sha512-mmlHp9mw0YL7NCwF0bZclVclRkycDL7+hPTPyOqvKDjLz5U1ebSKlxb5VMKm5RMZyjGxwzEQdyJ+I15XaP63kQ==}
     engines: {node: '>=22'}
     hasBin: true
+
+  '@mark1russell7/files@0.0.10':
+    resolution: {integrity: sha512-E0QFAslI3kJmoZ8yUeeCssVmms101qgTBResu5TwSnmpjpv901K360iyYHCWwQhz6GEzFZaMv3gGONF0LYOW/Q==}
+    engines: {node: '>=22'}
 
   '@mark1russell7/files@0.0.3':
     resolution: {integrity: sha512-FiiKK/sAbp39ypGv+2XzYRc+s911pdCtu97UQ4LiKmQKHjqPiyocGO48r2YObucxUkQhnm9mCdkiQxW6rFjiAg==}
@@ -5768,6 +5775,8 @@ snapshots:
       yaml: 2.9.1
 
   '@mark1russell7/cue@2.1.5': {}
+
+  '@mark1russell7/files@0.0.10': {}
 
   '@mark1russell7/files@0.0.3': {}
 

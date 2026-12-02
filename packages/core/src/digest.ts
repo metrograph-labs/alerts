@@ -8,6 +8,7 @@
  * - Each incident that a quiet message of the level `notice` or `urgent` told in the quiet window since the digest time before.
  *   Thus the morning digest tells again what came in the night.
  * - Each incident that the send limit held or the throttle stopped since the digest time before, with no message to the person (AL-72).
+ * - Each system line of the level `digest` with a report after its last digest, for example a new held alert of the observe mode (AL-275).
  *
  * The record of a digest is one delivery for each incident in it (`digestDeliveries`). The merge state keeps each delivery, thus
  * a restart and each other copy of the system know which incidents a digest told. A send that failed makes no record, thus
@@ -111,6 +112,9 @@ export interface DigestPlan {
  *   the person has no message of the incident. The hold is after the digest time before, and at or before the digest
  *   time. The entry has the highest level of such holds. A digest of this digest time that told the incident keeps it
  *   out.
+ * - An incident of the status `system` with a report after its last digest entry goes in again (AL-275). A system line gives
+ *   a report only when a fact changes. Thus the digest tells each new fact of a line, for example each alert that the observe
+ *   mode held.
  * - A digest with no incident sends nothing.
  * - Each step of a person sends one digest for each digest time, across the copies. A digest delivery of the step at or
  *   after the digest time keeps the step quiet. Thus the entries that only this copy knows wait for the next digest.
@@ -130,6 +134,8 @@ export function planDigests(input: DigestInput): DigestPlan {
   }
   // The earliest receipt of a report of the incident. An incident with no time of receipt is not in a digest.
   const receiptOf = (incident: Incident): Instant => Math.min(...[incident.anchor, ...incident.reports].map((id) => received.get(id) ?? Number.POSITIVE_INFINITY));
+  // The latest receipt of a report of the incident, for the updates of a system line.
+  const latestOf = (incident: Incident): Instant => Math.max(...[incident.anchor, ...incident.reports].map((id) => received.get(id) ?? Number.NEGATIVE_INFINITY));
   const sends: DigestSend[] = [];
   const wakes: Instant[] = [];
   for (const recipient of input.recipients) {
@@ -171,7 +177,10 @@ export function planDigests(input: DigestInput): DigestPlan {
           if (!told.some((delivery) => delivery.at >= at)) entries.push({ incident, level: highest(held.map((hold) => hold.level)) });
           continue;
         }
-        if (louder.length > 0 || told.length > 0 || !incident.live || !(receiptOf(incident) <= at)) continue;
+        // A system line with a report after its last digest entry, at or before the digest time, goes in again (AL-275).
+        const latest = told.length > 0 && incident.status === "system" ? latestOf(incident) : Number.NEGATIVE_INFINITY;
+        const updated = latest <= at && latest > Math.max(...told.map((delivery) => delivery.at));
+        if (louder.length > 0 || (told.length > 0 && !updated) || !incident.live || !(receiptOf(incident) <= at)) continue;
         if (reachedAssessment(assess(incident, watch, input.places, policy, now, isForeign(incident))).level === "digest") entries.push({ incident, level: "digest" });
       }
       if (entries.length === 0) return;

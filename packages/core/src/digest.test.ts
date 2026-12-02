@@ -221,6 +221,19 @@ describe("planDigests", () => {
     expect(anchors({ incidents: both, merge: { deliveries: yesterday } })).toEqual([["a:digest", "b:digest"]]);
   });
 
+  it("tells a system line again after a report that came after its last digest entry, and no other incident (AL-275)", () => {
+    const told = (at: number): Delivery => ({ key: `told-${String(at)}`, incident: first, level: "digest", person, channel: pushover, step: 0, at, receipt: {} });
+    const cut = { code: "system.health.observe-cut", label: "Alerts held by the observe mode" };
+    const line = incident(first, { reports: [first, second], status: "system", kind: cut, urgency: "future" });
+    // An earlier digest told the line at T0 + 30 minutes. Its update came at T0 + 1 hour, before the digest time.
+    expect(anchors({ incidents: [line], merge: { deliveries: [told(T0 + 30 * MINUTE)] } })).toEqual([["a:digest"]]);
+    // A digest after the update keeps the line out. An incident that is not a system line is not told again.
+    expect(anchors({ incidents: [line], merge: { deliveries: [told(T0 + 2 * HOUR)] } })).toEqual([]);
+    expect(anchors({ incidents: [incident(first, { reports: [first, second] })], merge: { deliveries: [told(T0 + 30 * MINUTE)] } })).toEqual([]);
+    // An update after the digest time waits for the next digest.
+    expect(anchors({ incidents: [line], merge: { deliveries: [told(T0 + 30 * MINUTE)], reports: [REPORTS[0]!, report(second, DIGEST + 1, "Later")] } })).toEqual([]);
+  });
+
   it("keeps an incident that came after the digest time for the next digest", () => {
     const late = report(third, DIGEST + HOUR, "Flood Statement");
     const merge = { reports: [...REPORTS.slice(0, 2), late] };

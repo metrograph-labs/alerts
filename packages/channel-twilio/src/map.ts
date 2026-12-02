@@ -3,11 +3,11 @@
  * the delivery state of a read of a call.
  */
 
-import { addressProblems, type Address, type DeliveryStatus, type Instant, type Message, type SendOutcome } from "@mark1russell7/alerts";
+import { addressProblems, type Address, type DeliveryStatus, type Instant, type Message, type MessagePress, type SendOutcome } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { truncate } from "@mark1russell7/text/length";
 import { redactSecrets } from "@mark1russell7/text/redact";
-import { type TwilioCall, type TwilioCallRead, type TwilioFailure, twilioSayTwiml } from "@procedures/notify/twilio";
+import { type TwilioCall, type TwilioCallRead, type TwilioFailure, twilioGatherTwiml, twilioSayTwiml } from "@procedures/notify/twilio";
 import { twilioCallDescriptor } from "./descriptor.ts";
 
 /** The most code points of the text that a call says one time, before the last sentence. */
@@ -28,6 +28,11 @@ export interface TwilioCallMapOptions {
   readonly from: string;
   /** The time that the call rings before it is not answered. Without it, Twilio uses 60 seconds. */
   readonly ringMs?: number | undefined;
+  /**
+   * This function gives the address that gets the key 1 of a message with a press, or undefined (AL-273). Without the
+   * function or without an address, the call says its text with no wait for a key.
+   */
+  readonly press?: ((about: MessagePress["about"]) => string | undefined) | undefined;
 }
 
 /** The reason that the channel does not make a call. */
@@ -73,6 +78,8 @@ export function spokenTextOf(message: Message): string {
  * - A message that expired gets no call.
  * - The address has the fields of `TWILIO_CALL_ADDRESS`: `addressProblems` of the core examines it. A refusal names the field, not its value.
  * - The call says its text `CALL_REPEATS` times, and its machine detection tells a person from a machine.
+ * - A message with a press and an address of the press gets a call that asks for the key 1 (AL-273). Twilio sends the key to
+ *   that address. A key during the text also counts. With no key, the call ends after the text.
  */
 export function twilioCallOf(message: Message, address: Address, at: Instant, options: TwilioCallMapOptions): TwilioCall | Refusal {
   if (message.quiet) return { refused: "A call has no silent mode, thus a quiet message gets no call.", kind: "quiet" };
@@ -80,9 +87,13 @@ export function twilioCallOf(message: Message, address: Address, at: Instant, op
   const problems = addressProblems(address, twilioCallDescriptor());
   const to = address["to"];
   if (problems.length > 0 || to === undefined) return { refused: problems.join(" ") };
+  const action = message.press === undefined ? undefined : options.press?.(message.press.about);
   let twiml: string;
   try {
-    twiml = twilioSayTwiml(spokenTextOf(message), CALL_REPEATS);
+    twiml =
+      message.press === undefined || action === undefined
+        ? twilioSayTwiml(spokenTextOf(message), CALL_REPEATS)
+        : twilioGatherTwiml(`${spokenTextOf(message)} ${sentence(message.press.text)}`, { action, digits: 1, repeats: CALL_REPEATS });
   } catch (error) {
     return { refused: `The text of the call breaks a rule of TwiML: ${errorMessage(error)}` };
   }

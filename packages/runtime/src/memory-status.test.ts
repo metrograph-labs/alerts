@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BLOCK_PHASES, BLOCK_TALLY_LONGEST, blockTally } from "./block-watch.ts";
+import { GC_KINDS, GC_TALLY_LONGEST, gcTally } from "./gc-tally.ts";
 import { MEMINFO_FIELDS, MEMINFO_PATH, MEMORY_STATUS_LIMIT, MEMORY_STATUS_PHASES, memoryStatusPath, memoryStatusReader, memoryStatusText, procFields, VMSTAT_FIELDS, VMSTAT_PATH, type HostMemory, type MemoryStatus } from "./memory-status.ts";
 
 const KIB = 1024;
@@ -60,6 +61,41 @@ describe("the memory status file of the child (AL-256)", () => {
     // The last phase of the list has the most blocks.
     expect(status.blocks.counts[BLOCK_PHASES[BLOCK_PHASES.length - 1]!]).toBe(BLOCK_PHASES.length);
     expect(status.blocks.longest).toHaveLength(BLOCK_TALLY_LONGEST);
+  });
+
+  it("holds the garbage collection and the time of it inside each long block (AL-274)", () => {
+    const blocks = blockTally();
+    blocks.add({ phase: "pass: indicator reads", ms: 8_000, at: AT - 9_000, gcMs: 6_400.4 });
+    blocks.add({ phase: "api: map", ms: 3_000, at: AT - 4_000 });
+    const gc = gcTally();
+    gc.add({ kind: "minor", ms: 2.4, at: AT - 20_000 });
+    gc.add({ kind: "major", ms: 6_400.4, at: AT - 8_900 });
+    const status = JSON.parse(memoryStatusText({ at: AT, startedAt: STARTED, child: { ...CHILD, heapLimit: 1 }, blocks, gc })) as MemoryStatus;
+    expect(status.blocks.longest).toEqual([
+      { phase: "pass: indicator reads", ms: 8_000, at: "2026-11-30T11:59:51.000Z", gcMs: 6_400 },
+      { phase: "api: map", ms: 3_000, at: "2026-11-30T11:59:56.000Z" },
+    ]);
+    expect(status.gc).toEqual({
+      totals: { minor: { count: 1, ms: 2 }, major: { count: 1, ms: 6_400 }, incremental: { count: 0, ms: 0 }, weak: { count: 0, ms: 0 } },
+      longest: [
+        { kind: "major", ms: 6_400, at: "2026-11-30T11:59:51.100Z" },
+        { kind: "minor", ms: 2, at: "2026-11-30T11:59:40.000Z" },
+      ],
+    });
+    // A file with no tally of the garbage collection has no field of it.
+    expect(JSON.parse(memoryStatusText({ at: AT, startedAt: STARTED, child: { ...CHILD, heapLimit: 1 }, blocks })) as MemoryStatus).not.toHaveProperty("gc");
+  });
+
+  it("stays under the limit with the garbage collection and the largest numbers", () => {
+    const blocks = blockTally();
+    const long = [...BLOCK_PHASES].sort((a, b) => b.length - a.length);
+    BLOCK_PHASES.forEach((phase) => blocks.add({ phase, ms: 2_500, at: AT }));
+    for (const phase of long.slice(0, BLOCK_TALLY_LONGEST)) blocks.add({ phase, ms: 9e11, at: AT, gcMs: 9e11 });
+    const gc = gcTally();
+    for (const kind of GC_KINDS) for (let index = 0; index < GC_TALLY_LONGEST; index += 1) gc.add({ kind, ms: 9e11, at: AT });
+    const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999]]) as HostMemory;
+    const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11 }, blocks, gc });
+    expect(Buffer.byteLength(text)).toBeLessThan(MEMORY_STATUS_LIMIT);
   });
 
   it("reads /proc one time in each write, and gives the pages of swap since the last write", () => {

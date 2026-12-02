@@ -55,6 +55,8 @@ export const FUNCTION_SOURCES: readonly FunctionSource[] = [
   { path: OUTAGE_PATHS.entry, visibility: "public", file: "./functions/outage.ts" },
   { path: OUTAGE_PATHS.press, visibility: "protected", file: "./functions/press.ts" },
   { path: OUTAGE_PATHS.ended, visibility: "protected", file: "./functions/ended.ts" },
+  // The press of the check-in reminders (AL-273) is on the same service.
+  { path: OUTAGE_PATHS.checkin, visibility: "protected", file: "./functions/checkin.ts" },
 ];
 
 /**

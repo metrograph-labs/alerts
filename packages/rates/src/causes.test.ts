@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
-import { causeShareSchema, type CauseRead } from "@mark1russell7/alerts";
-import { wilson } from "@mark1russell7/rigor-statistics";
+import { causeRateSchema, causeShareSchema, type CauseRead, type RateRead } from "@mark1russell7/alerts";
+import { poissonInterval, wilson } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
 
-import { CAUSE_READS, causeShareOf, causeSharesOf } from "./causes.ts";
+import { CAUSE_READS, causeRateOf, causeRatesOf, causeShareOf, causeSharesOf, RATE_READS } from "./causes.ts";
 import { priorsOf } from "./priors.ts";
 import type { RatesFile } from "./rates.ts";
 
@@ -77,5 +77,56 @@ describe("the cited table", () => {
     expect(priorsOf(rates).kinds["met.tropical"]?.causes).toEqual(shares.get("met.tropical"));
     expect(priorsOf(rates).kinds["met.winter"]?.causes).toEqual(shares.get("met.winter"));
     expect(priorsOf(rates).kinds["met.flood"]?.causes).toEqual(shares.get("met.flood"));
+  });
+});
+
+describe("the national rate of a cause", () => {
+  const rateRead = (deaths: number, years: number, fewest: number, most: number, perMillion: number): RateRead => ({
+    deaths,
+    years,
+    fewest,
+    most,
+    perMillion,
+    source: `A source of ${deaths} deaths in ${years} years`,
+    url: "https://example.org/source",
+  });
+
+  it("gives the rate of the source, scaled by the hull of the Poisson interval of the count and the range of the years", () => {
+    const rate = causeRateOf(rateRead(600, 6, 80, 130, 2));
+    const exact = poissonInterval(600, 600, 0.95);
+    expect(rate.rate.value).toBe(2e-6);
+    expect(rate.rate.low).toBeCloseTo(2e-6 * Math.min(exact.low, 0.8), 18);
+    expect(rate.rate.high).toBeCloseTo(2e-6 * Math.max(exact.high, 1.3), 18);
+  });
+
+  it("holds the rate in its interval, also for a count with no spread over the years", () => {
+    for (const read of [rateRead(600, 6, 100, 100, 2), rateRead(5, 1, 5, 5, 0.1)]) {
+      const { rate } = causeRateOf(read);
+      expect(rate.low).toBeLessThan(rate.value);
+      expect(rate.value).toBeLessThan(rate.high);
+    }
+  });
+
+  it("refuses a read with a count that is not valid", () => {
+    expect(() => causeRateOf(rateRead(0, 6, 0, 0, 1))).toThrow(RangeError);
+    expect(() => causeRateOf(rateRead(600, 0, 100, 100, 2))).toThrow(RangeError);
+    expect(() => causeRateOf(rateRead(600, 6, 120, 110, 2))).toThrow(RangeError);
+    expect(() => causeRateOf(rateRead(600, 6, 110, 120, 2))).toThrow(RangeError);
+    expect(() => causeRateOf(rateRead(600, 6, 90, 120, 0))).toThrow(RangeError);
+    expect(() => causeRateOf(rateRead(600.5, 6, 90, 120, 2))).toThrow(RangeError);
+  });
+
+  it("gives the CO poisoning of the CDC count of 1999 to 2004: 1.5 per million persons in one year", () => {
+    const rates = causeRatesOf(RATE_READS);
+    expect(Object.keys(rates)).toEqual(["co-poisoning"]);
+    const co = rates["co-poisoning"];
+    expect(co?.rate.value).toBe(1.5e-6);
+    expect(co?.read).toMatchObject({ deaths: 2631, years: 6, fewest: 400, most: 473 });
+    for (const rate of Object.values(rates)) expect(causeRateSchema.parse(rate)).toEqual(rate);
+  });
+
+  it("goes into the priors", () => {
+    const rates = JSON.parse(readFileSync(new URL("../data/rates.json", import.meta.url), "utf8")) as RatesFile;
+    expect(priorsOf(rates).causeRates).toEqual(causeRatesOf(RATE_READS));
   });
 });

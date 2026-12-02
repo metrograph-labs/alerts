@@ -1,5 +1,19 @@
 # @mark1russell7/alerts
 
+## 0.8.6
+
+### Patch Changes
+
+- e7277a4: The priors of the shadow score come from the base rates of the rates run 46733268306.
+
+## 0.8.5
+
+### Patch Changes
+
+- 574fd66: Each step of `historySteps` is short at each size of the merge state (AL-266). The loops over all the reports, the end marks and the regions end a step after each `HISTORY_STEP_ITEMS` items. The groups come from the incidents of the full state, which a pass of the same state keeps. New: `reportLookup`, and `foreignIncidents` also takes a lookup by id.
+- 0659839: A reminder of a check-in can hold the check-in link of the copy, with the title `Check in` (AL-273). The settings of a copy get the field `phoneIntake`.
+- 6b433df: A message can hold a press: the call asks for the key 1, and the key checks in (AL-273).
+
 ## 0.8.4
 
 ### Patch Changes

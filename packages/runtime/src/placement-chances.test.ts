@@ -8,8 +8,12 @@ import type { HistoryIncident, HistoryRead } from "@mark1russell7/alerts-source-
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import {
+  AZURE_PAGE_LIMIT,
+  awsHistory,
+  azureHistory,
   codePlace,
   DAY_MS,
+  DIGITALOCEAN_HOST_GROUPS,
   downShare,
   downSpans,
   downTime,
@@ -19,6 +23,7 @@ import {
   FETCH_GAP_MS,
   fetchGapTime,
   googleHistory,
+  groupPlace,
   historyWindow,
   inLogWindow,
   HISTORY_GAPS,
@@ -32,9 +37,13 @@ import {
   measurePart,
   measureProvider,
   measureSite,
+  oracleHistory,
+  oraclePlace,
+  oracleStopsHost,
   readChannelCalls,
   readFetchTimes,
   readLogEnd,
+  readLogStart,
   readPageHistory,
   withMeasures,
   type CallRead,
@@ -267,7 +276,7 @@ describe("the measured chance of a site from its log", () => {
     expect(inLogWindow(6, { to: 5 })).toBe(false);
   });
 
-  it("reads the time of the last event of any type, and none for an empty log", () => {
+  it("reads the times of the first and the last event of any type, and none for an empty log", () => {
     const folder = mkdtempSync(join(tmpdir(), "alerts-log-end-"));
     try {
       const path = join(folder, "runtime.sqlite");
@@ -275,12 +284,14 @@ describe("the measured chance of a site from its log", () => {
       db.exec("CREATE TABLE events (seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, at TEXT NOT NULL, type TEXT NOT NULL, body TEXT NOT NULL) STRICT");
       db.close();
       expect(readLogEnd(path)).toBeUndefined();
+      expect(readLogStart(path)).toBeUndefined();
       const again = openDatabase(path);
       const add = again.prepare("INSERT INTO events (id, at, type, body) VALUES (?, ?, ?, '{}')");
       add.run("a", "2026-01-01T00:00:00.000Z", "fetch");
       add.run("b", "2026-01-01T00:07:00.000Z", "delivery");
       again.close();
       expect(readLogEnd(path)).toBe(at("2026-01-01T00:07:00.000Z"));
+      expect(readLogStart(path)).toBe(at("2026-01-01T00:00:00.000Z"));
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
@@ -521,6 +532,250 @@ describe("the history of a dashboard of Google", () => {
     expect(outcome.ok && outcome.history.read.incidents.map((each) => each.impact)).toEqual(["major"]);
     const wrong = await readPageHistory(GOOGLE, { scheduler: new HostScheduler(clock, 1), now: clock.now }, async () => ({ status: 200, statusText: "OK", headers: {}, body: "{}" }));
     expect(wrong).toEqual({ ok: false, problem: "The incident file is not a list of incidents." });
+  });
+});
+
+describe("the pages with groups (AL-271)", () => {
+  const clock = { now: () => 0, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const placeOf = groupPlace(["Hosts", "Network"]);
+  const GROUPED: HistorySource = { provider: "provider-g", host: "status.provider-g.test", kind: "statuspage", placeOf, groups: true };
+
+  it("counts only the groups of a plain host: Global is the provider, and a code is its region", () => {
+    expect(placeOf("Hosts / Global")).toEqual({ kind: "global" });
+    expect(placeOf("Network / AAA1")).toEqual({ kind: "region", region: "aaa1" });
+    for (const name of ["Databases / AAA1", "Databases / Global", "Hosts / Block Storage", "Control API", "AAA1", "Global"]) expect(placeOf(name), name).toEqual({ kind: "product" });
+  });
+
+  it("names DigitalOcean with groups, and only its host and network count", () => {
+    const source = HISTORY_SOURCES.find((each) => each.provider === "digitalocean");
+    expect(source?.groups).toBe(true);
+    expect(DIGITALOCEAN_HOST_GROUPS).toEqual(["Droplets", "Networking"]);
+    expect(source?.placeOf("Droplets / NYC1")).toEqual({ kind: "region", region: "nyc1" });
+    expect(source?.placeOf("Kubernetes / Global")).toEqual({ kind: "product" });
+  });
+
+  it("reads the names of the groups, and an outage of another product with the same names does not count", async () => {
+    // A made-up page: the region AAA1 and the component Global are in the group of each product.
+    const components = [
+      { id: "g1", name: "Hosts", group: true },
+      { id: "g2", name: "Databases", group: true },
+      { id: "c1", name: "Global", group_id: "g1" },
+      { id: "c2", name: "AAA1", group_id: "g1" },
+      { id: "c3", name: "Global", group_id: "g2" },
+      { id: "c4", name: "AAA1", group_id: "g2" },
+      { id: "c5", name: "Control API" },
+    ];
+    const down = (id: string, start: string, end: string, parts: readonly string[]) => ({ id, impact: "critical", started_at: start, resolved_at: end, updated_at: end, components: parts.map((part) => components.find((each) => each.id === part)) });
+    const bodies: Record<string, string> = {
+      "/api/v2/incidents.json": JSON.stringify({
+        incidents: [
+          down("db", "2026-02-20T00:00:00Z", "2026-02-20T10:00:00Z", ["c3", "c4"]),
+          down("api", "2026-02-10T00:00:00Z", "2026-02-11T00:00:00Z", ["c5"]),
+          down("host", "2026-02-01T00:00:00Z", "2026-02-01T02:00:00Z", ["c2"]),
+          down("all", "2026-01-15T00:00:00Z", "2026-01-15T01:00:00Z", ["c1"]),
+        ],
+      }),
+      "/api/v2/components.json": JSON.stringify({ components }),
+    };
+    const outcome = await readPageHistory(GROUPED, pace(), async (exchange) => ({ status: 200, statusText: "OK", headers: {}, body: bodies[new URL(exchange.url).pathname] ?? "" }));
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(outcome.history.components).toEqual(["Hosts / Global", "Hosts / AAA1", "Databases / Global", "Databases / AAA1", "Control API"]);
+    const measured = measureProvider(GROUPED, outcome.history, NOW, 60);
+    if (!measured.ok) throw new Error(measured.reason);
+    // The provider gets the one hour of the incident of Global of the hosts, and the region gets the two hours of its host.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:provider-g", 1],
+      ["region:provider-g/aaa1", 2],
+    ]);
+  });
+});
+
+describe("the history of Azure (AL-271)", () => {
+  const clock = { now: () => NOW, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const AZURE = HISTORY_SOURCES.find((each) => each.provider === "azure")!;
+  // A made-up page of reviews: the structure of a page of the history, not the text of a real review.
+  const review = (date: string, title: string, id: string, text: string): string =>
+    `<button class="row incident-history-header"><span class="hide-text">${date}</span><div class="col-md-8 incident-history-title"> Post Incident Review (PIR) – ${title} </div><div class="col-md-3 incident-history-tracking-id"> Tracking ID: ${id} </div></button><div class="card-body"><p><strong>What happened?</strong></p><p>${text}</p></div>`;
+  const RECENT = review("02/20/2026", "Network Connectivity – Made-up loss in East US 2", "R1", "Between 10:00 and 13:00 UTC on 20 February 2026, made up.");
+  const PAGES: Record<string, string> = {
+    "1": [
+      RECENT,
+      review("02/18/2026", "Made-up AI service – Made-up errors in East US 2", "R2", "Between 00:00 and 05:00 UTC on 18 February 2026, made up."),
+      review("02/10/2026", "Network Connectivity – Made-up loss in multiple regions", "R3", "Between 01:00 and 02:00 UTC on 10 February 2026, made up."),
+    ].join(""),
+    "2": [
+      review("01/01/2026", "Multiple services – Made-up power event – West US 2", "R4", "Between 00:00 and 04:00 UTC on 1 January 2026, made up."),
+      review("06/01/2025", "Network Connectivity – Made-up loss in East US 2", "R5", "Between 00:00 and 09:00 UTC on 1 June 2025, made up."),
+    ].join(""),
+  };
+
+  it("reads the pages up to the start of the window, and only a review of the host counts", async () => {
+    const asked: string[] = [];
+    const outcome = await readPageHistory(
+      AZURE,
+      pace(),
+      async (exchange) => {
+        const url = new URL(exchange.url);
+        asked.push(`${url.host} ${url.searchParams.get("page") ?? ""} ${String(exchange.headers?.["accept"])}`);
+        return { status: 200, statusText: "OK", headers: {}, body: PAGES[url.searchParams.get("page") ?? ""] ?? "There is no status history information available" };
+      },
+      undefined,
+      60,
+    );
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(asked).toEqual(["azure.status.microsoft 1 text/html", "azure.status.microsoft 2 text/html"]);
+    expect(feedOf(AZURE)).toBe("azure.status.microsoft/en-us/statushistoryapi/");
+    expect(outcome.history.since).toBe(0);
+    expect(outcome.history.components).toEqual(["eastus2", "westus2"]);
+    const measured = measureProvider(AZURE, outcome.history, NOW, 60, ["eastus2", "westeurope", "westus2"]);
+    if (!measured.ok) throw new Error(measured.reason);
+    // The review with no region is the provider. Each region of the offers gets a measure, also a region with no review.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:azure", 1],
+      ["region:azure/eastus2", 3],
+      ["region:azure/westeurope", 0],
+      ["region:azure/westus2", 4],
+    ]);
+  });
+
+  it("stops at the page limit with the start of the oldest review, and gives the problem of a page of another kind", async () => {
+    let asked = 0;
+    const full = await readPageHistory(AZURE, pace(), async () => {
+      asked += 1;
+      return { status: 200, statusText: "OK", headers: {}, body: RECENT };
+    });
+    if (!full.ok) throw new Error(full.problem);
+    expect(asked).toBe(AZURE_PAGE_LIMIT);
+    expect(full.history.since).toBe(at("2026-02-20T10:00:00Z"));
+    const wrong = await readPageHistory(AZURE, pace(), async () => ({ status: 200, statusText: "OK", headers: {}, body: "<html>An error</html>" }));
+    expect(wrong).toEqual({ ok: false, problem: "Page 1 of the history is not a list of reviews." });
+    const refused = await readPageHistory(AZURE, pace(), async () => ({ status: 503, statusText: "Service Unavailable", headers: {}, body: "" }));
+    expect(refused.ok).toBe(false);
+  });
+
+  it("keeps a review of the host with the slugs of its regions, and leaves out each other review", () => {
+    const reviews = [
+      { id: "a", title: "Network Connectivity – Made-up loss", start: 1, end: 2, regions: ["East US 2", "North Central US"] },
+      { id: "b", title: "Made-up AI service – Made-up errors", start: 3, end: 4, regions: ["West US"] },
+    ];
+    const history = azureHistory(reviews, 0, 1);
+    expect(history.read).toEqual({ listed: 2, skipped: 1, incidents: [{ id: "a", impact: "major", start: 1, end: 2, updated: 2, scheduled: false, components: ["eastus2", "northcentralus"] }] });
+    expect(history.components).toEqual(["eastus2", "northcentralus"]);
+  });
+});
+
+describe("the history of AWS (AL-271)", () => {
+  const clock = { now: () => NOW, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const AWS = HISTORY_SOURCES.find((each) => each.provider === "aws")!;
+  const seconds = (text: string): number => at(text) / 1000;
+  // A made-up event file: the structure of the event file of the dashboard, not the text of a real event.
+  const event = (arn: string, log: readonly (readonly [string, number])[]): unknown => ({
+    summary: "Made-up event",
+    arn,
+    status: "1",
+    date: String(seconds(log[0]![0])),
+    event_log: log.map(([time, status]) => ({ message: "Made up.", summary: "Made-up event", status: String(status), timestamp: seconds(time) })),
+  });
+  const FILE = JSON.stringify({
+    "multipleservices-zz-north-1": [event("arn:made-up:1", [["2026-01-01T00:00:00Z", 1], ["2026-01-01T03:00:00Z", 0]])],
+    "ec2-zz-north-1": [event("arn:made-up:2", [["2026-01-10T00:00:00Z", 1], ["2026-01-10T01:00:00Z", 2], ["2026-01-10T03:00:00Z", 1], ["2026-01-10T05:00:00Z", 0]])],
+    "s3-zz-north-1": [event("arn:made-up:3", [["2026-01-20T00:00:00Z", 3], ["2026-01-20T05:00:00Z", 0]])],
+    internetconnectivity: [event("arn:made-up:4", [["2026-02-01T00:00:00Z", 1], ["2026-02-01T01:00:00Z", 0]])],
+    "multipleservices-zz-south-1": [event("arn:made-up:5", [["2026-02-28T22:00:00Z", 3]])],
+  });
+
+  it("reads the event file, and only a span of an event of the host counts", async () => {
+    const asked: string[] = [];
+    const outcome = await readPageHistory(AWS, pace(), async (exchange) => {
+      asked.push(exchange.url);
+      return { status: 200, statusText: "OK", headers: {}, body: FILE };
+    });
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(asked).toEqual(["https://history-events-us-east-1-prod.s3.amazonaws.com/historyevents.json"]);
+    expect(feedOf(AWS)).toBe("history-events-us-east-1-prod.s3.amazonaws.com/historyevents.json");
+    expect(outcome.history.since).toBe(at("2026-01-01T00:00:00Z"));
+    expect(outcome.history.components).toEqual(["zz-north-1", "zz-south-1"]);
+    const measured = measureProvider(AWS, outcome.history, NOW, 365, ["zz-east-1", "zz-north-1"]);
+    if (!measured.ok) throw new Error(measured.reason);
+    // The event of a global service is the provider. An event with no resolve lasts to the read.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:aws", 1],
+      ["region:aws/zz-east-1", 0],
+      ["region:aws/zz-north-1", 5],
+      ["region:aws/zz-south-1", 2],
+    ]);
+    expect(measured.measures[0]?.window.from).toBe(at("2026-01-01T00:00:00Z"));
+  });
+
+  it("gives the problem of a file of another kind, and an empty history for a file with no event", async () => {
+    const wrong = await readPageHistory(AWS, pace(), async () => ({ status: 200, statusText: "OK", headers: {}, body: "<html>An error</html>" }));
+    expect(wrong).toEqual({ ok: false, problem: "The event file is not a history of the AWS Health Dashboard." });
+    const refused = await readPageHistory(AWS, pace(), async () => ({ status: 403, statusText: "Forbidden", headers: {}, body: "" }));
+    expect(refused.ok).toBe(false);
+    expect(awsHistory([], 0)).toEqual({ read: { listed: 0, incidents: [], skipped: 0 }, components: [], since: undefined });
+  });
+});
+
+describe("the history of Oracle (AL-271)", () => {
+  const clock = { now: () => NOW, sleep: async () => {} };
+  const pace = () => ({ scheduler: new HostScheduler(clock, 1), now: clock.now });
+  const ORACLE = HISTORY_SOURCES.find((each) => each.provider === "oracle")!;
+  // A made-up feed: the markup of the incident feed of the page, not the text of a real incident.
+  const escaped = (html: string): string => html.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const stamp = (time: string, status: string): string => {
+    const date = new Date(time);
+    const month = date.toUTCString().slice(8, 11);
+    return `<p><small>${month}<var data-var='date'>${String(date.getUTCDate())}</var><var data-var='time'>${time.slice(11, 16)}</var> UTC</small><br><strong>${status}</strong> - Made up.</p>`;
+  };
+  const item = (id: string, title: string, start: string, end: string | undefined): string =>
+    `<item><title>${title}</title><description>${escaped((end === undefined ? "" : stamp(end, "Resolved")) + stamp(start, "Investigating"))}</description><pubDate>${new Date(end ?? start).toUTCString()}</pubDate><guid>${id}</guid></item>`;
+  const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Made up</title>${[
+    item("made-up-1", "Networking | Zz East (Alpha Town) | 1", "2026-01-10T00:00:00Z", "2026-01-10T03:00:00Z"),
+    item("made-up-2", "Made-up Compute | Multiple Regions | 2", "2026-01-20T00:00:00Z", "2026-01-20T02:00:00Z"),
+    item("made-up-3", "Made-up Identity | Zz East (Alpha Town) | 3", "2026-01-25T00:00:00Z", "2026-01-25T05:00:00Z"),
+    item("made-up-4", "Multiple Services | Zz West (Beta) | 4", "2026-02-28T22:00:00Z", undefined),
+    item("made-up-5", "Made-up VMware Solution | Multiple Regions | 5", "2026-01-01T00:00:00Z", "2026-01-01T09:00:00Z"),
+  ].join("")}</channel></rss>`;
+
+  it("reads the incident feed, and only an incident of the network, the compute or many services counts", async () => {
+    const asked: string[] = [];
+    const outcome = await readPageHistory(ORACLE, pace(), async (exchange) => {
+      asked.push(exchange.url);
+      return { status: 200, statusText: "OK", headers: {}, body: FEED };
+    });
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(asked).toEqual(["https://ocistatus.oraclecloud.com/api/v2/incident-summary.rss"]);
+    expect(feedOf(ORACLE)).toBe("ocistatus.oraclecloud.com/api/v2/incident-summary.rss");
+    // The window starts at the oldest incident of the feed, also an incident that does not count.
+    expect(outcome.history.since).toBe(at("2026-01-01T00:00:00Z"));
+    expect(outcome.history.components).toEqual(["alphatown", "beta"]);
+    const measured = measureProvider(ORACLE, outcome.history, NOW, 365, ["gamma"]);
+    if (!measured.ok) throw new Error(measured.reason);
+    // An incident of many regions is the provider. An incident with no resolve lasts to the read.
+    expect(measured.measures.map((measure) => [measure.input.id, measure.down.downHours])).toEqual([
+      ["provider:oracle", 2],
+      ["region:oracle/alphatown", 3],
+      ["region:oracle/beta", 2],
+      ["region:oracle/gamma", 0],
+    ]);
+  });
+
+  it("reads the region and the service of a title", () => {
+    expect(oraclePlace("Networking | Zz North (Alpha Town) | 1")).toBe("alphatown");
+    expect(oraclePlace("Networking | Multiple Regions | 1")).toBeUndefined();
+    expect(oraclePlace("Networking | Zz North | 1")).toBeUndefined();
+    expect(oraclePlace("No parts")).toBeUndefined();
+    expect(["Networking", "Made-up Cloud Network Infrastructure", "Made-up Virtual Cloud Network (VCN)", "Made-up Compute", "Multiple Services"].map((service) => oracleStopsHost(`${service} | Zz | 1`))).toEqual([true, true, true, true, true]);
+    expect(["Made-up VMware Solution", "Made-up Identity Cloud", "Made-up Object Storage"].map((service) => oracleStopsHost(`${service} | Zz | 1`))).toEqual([false, false, false]);
+  });
+
+  it("gives the problem of a body that is not a feed, and an empty history for a feed with no item", async () => {
+    const wrong = await readPageHistory(ORACLE, pace(), async () => ({ status: 200, statusText: "OK", headers: {}, body: "<html><body>An error</body></html>" }));
+    expect(wrong).toEqual({ ok: false, problem: "The incident feed is not an RSS feed." });
+    expect(oracleHistory([], 0)).toEqual({ read: { listed: 0, incidents: [], skipped: 0 }, components: [], since: undefined });
   });
 });
 

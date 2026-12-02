@@ -8,8 +8,10 @@
  * - A cause with no cited read is absent. It does not take 0.
  */
 
-import type { CauseRead, CauseShare } from "@mark1russell7/alerts";
-import { wilson } from "@mark1russell7/rigor-statistics";
+import type { CauseRate, CauseRead, CauseShare, RateRead } from "@mark1russell7/alerts";
+import { poissonInterval, wilson } from "@mark1russell7/rigor-statistics";
+
+import { LEVEL } from "./rates.ts";
 
 /** The cited counts of each cause, by the prefix of the kind and then by the id of the cause. */
 export const CAUSE_READS: Readonly<Record<string, Readonly<Record<string, readonly CauseRead[]>>>> = {
@@ -63,6 +65,51 @@ export const CAUSE_READS: Readonly<Record<string, Readonly<Record<string, readon
     ],
   },
 };
+
+/**
+ * The cited national counts of each cause, by the id of the cause. A planner uses the rate as a bound. No step of one
+ * person averts more deaths of a cause than this rate.
+ */
+export const RATE_READS: Readonly<Record<string, RateRead>> = {
+  // Unintentional, non-fire-related CO poisoning: ICD-10 X47 with T58, US residents, 1999 to 2004 (400 in 1999 to 473 in 2003).
+  "co-poisoning": {
+    deaths: 2631,
+    years: 6,
+    fewest: 400,
+    most: 473,
+    perMillion: 1.5,
+    source: "King M, Bailey C. Carbon Monoxide-Related Deaths -- United States, 1999-2004. MMWR 56(50), 2007",
+    url: "https://www.cdc.gov/mmwr/preview/mmwrhtml/mm5650a1.htm",
+  },
+};
+
+/**
+ * This function gives the national deaths of one person in one year from a read. The value is the rate of the source.
+ * The interval scales the value by the hull of the exact Poisson interval of the count and the range of the years.
+ *
+ * @throws RangeError when the read has a count that is not valid
+ */
+export function causeRateOf(read: RateRead): CauseRate {
+  const valid = [read.deaths, read.years, read.fewest, read.most].every((count) => Number.isInteger(count) && count >= 0);
+  if (!valid || read.years < 1 || read.deaths < 1 || read.perMillion <= 0 || read.fewest > read.most || read.fewest * read.years > read.deaths || read.deaths > read.most * read.years) {
+    throw new RangeError(`The rate read of ${read.source} has a count that is not valid.`);
+  }
+  const value = read.perMillion / 1_000_000;
+  const exact = poissonInterval(read.deaths, read.deaths, LEVEL);
+  const mean = read.deaths / read.years;
+  const low = Math.min(exact.low, read.fewest / mean, 1);
+  const high = Math.max(exact.high, read.most / mean, 1);
+  return { rate: { value, low: value * low, high: value * high }, read };
+}
+
+/** This function gives the national rate of each cause in the table, in the order of the ids. */
+export function causeRatesOf(table: Readonly<Record<string, RateRead>>): Record<string, CauseRate> {
+  return Object.fromEntries(
+    Object.keys(table)
+      .sort()
+      .map((cause) => [cause, causeRateOf(table[cause] as RateRead)] as const),
+  );
+}
 
 /**
  * This function gives the share of a cause from its reads.

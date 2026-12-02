@@ -48,6 +48,7 @@ CHECK_IN_LEAST: build/index.d.ts#CHECK_IN_LEAST
 CHECK_IN_LINK_TITLE: build/index.d.ts#CHECK_IN_LINK_TITLE
 CHECK_IN_MACHINE: build/index.d.ts#CHECK_IN_MACHINE
 CHECK_IN_MOST: build/index.d.ts#CHECK_IN_MOST
+CHECK_IN_PRESS_TEXT: build/index.d.ts#CHECK_IN_PRESS_TEXT
 CHECK_IN_SYSTEM: build/index.d.ts#CHECK_IN_SYSTEM
 CHECK_IN_WORDS: build/index.d.ts#CHECK_IN_WORDS
 CLOCK_KIND: build/index.d.ts#CLOCK_KIND
@@ -74,6 +75,7 @@ CancelTarget: build/index.d.ts#CancelTarget
 CapMessageKeyInput: build/index.d.ts#CapMessageKeyInput
 Carriage: build/index.d.ts#Carriage
 Category: build/index.d.ts#Category
+CauseRate: build/index.d.ts#CauseRate
 CauseRead: build/index.d.ts#CauseRead
 CauseShare: build/index.d.ts#CauseShare
 CellResource: build/index.d.ts#CellResource
@@ -255,6 +257,7 @@ HEALTH_MACHINE: build/index.d.ts#HEALTH_MACHINE
 HELD_SHOWN: build/index.d.ts#HELD_SHOWN
 HISTORY_BUCKET: build/index.d.ts#HISTORY_BUCKET
 HISTORY_FORMAT: build/index.d.ts#HISTORY_FORMAT
+HISTORY_STEP_ITEMS: build/index.d.ts#HISTORY_STEP_ITEMS
 HealthOptions: build/index.d.ts#HealthOptions
 HealthPayload: build/index.d.ts#HealthPayload
 HealthPayloadInput: build/index.d.ts#HealthPayloadInput
@@ -381,6 +384,7 @@ MergeParts: build/index.d.ts#MergeParts
 MergeState: build/index.d.ts#MergeState
 Message: build/index.d.ts#Message
 MessageKeyInput: build/index.d.ts#MessageKeyInput
+MessagePress: build/index.d.ts#MessagePress
 MissRecord: build/index.d.ts#MissRecord
 ModelNumber: build/index.d.ts#ModelNumber
 ModelPattern: build/index.d.ts#ModelPattern
@@ -417,9 +421,11 @@ OWN_ENTRY_TIMES: build/index.d.ts#OWN_ENTRY_TIMES
 Observation: build/index.d.ts#Observation
 ObservationId: build/index.d.ts#ObservationId
 ObservationIdInput: build/index.d.ts#ObservationIdInput
+ObserveBound: build/index.d.ts#ObserveBound
 ObserveCondition: build/index.d.ts#ObserveCondition
 ObserveCut: build/index.d.ts#ObserveCut
 ObserveCutInput: build/index.d.ts#ObserveCutInput
+ObserveSkip: build/index.d.ts#ObserveSkip
 ObserveVerdict: build/index.d.ts#ObserveVerdict
 ObserveVerdictInput: build/index.d.ts#ObserveVerdictInput
 ObservedPerson: build/index.d.ts#ObservedPerson
@@ -481,6 +487,7 @@ RULED_STATUSES: build/index.d.ts#RULED_STATUSES
 RangeCheck: build/index.d.ts#RangeCheck
 RangeResult: build/index.d.ts#RangeResult
 RankDelays: build/index.d.ts#RankDelays
+RateRead: build/index.d.ts#RateRead
 ReachArithmetic: build/index.d.ts#ReachArithmetic
 ReachEnd: build/index.d.ts#ReachEnd
 ReadHealth: build/index.d.ts#ReadHealth
@@ -687,6 +694,7 @@ carriages: build/index.d.ts#carriages
 categoryOf: build/index.d.ts#categoryOf
 categorySchema: build/index.d.ts#categorySchema
 causeIdSchema: build/index.d.ts#causeIdSchema
+causeRateSchema: build/index.d.ts#causeRateSchema
 causeReadSchema: build/index.d.ts#causeReadSchema
 causeShareSchema: build/index.d.ts#causeShareSchema
 cellResourceSchema: build/index.d.ts#cellResourceSchema
@@ -948,6 +956,7 @@ observationSchema: build/index.d.ts#observationSchema
 observeConditions: build/index.d.ts#observeConditions
 observeCut: build/index.d.ts#observeCut
 observeFetch: build/index.d.ts#observeFetch
+observeSkipOf: build/index.d.ts#observeSkipOf
 observeVerdict: build/index.d.ts#observeVerdict
 operationSchema: build/index.d.ts#operationSchema
 optInConfigSchema: build/index.d.ts#optInConfigSchema
@@ -958,6 +967,7 @@ optedIn: build/index.d.ts#optedIn
 outageAudit: build/index.d.ts#outageAudit
 outageConfigSchema: build/index.d.ts#outageConfigSchema
 outagePersonConfigSchema: build/index.d.ts#outagePersonConfigSchema
+overBound: build/index.d.ts#overBound
 ownBaselineSchema: build/index.d.ts#ownBaselineSchema
 packMap: build/index.d.ts#packMap
 pairHistories: build/index.d.ts#pairHistories
@@ -1004,6 +1014,7 @@ rankDelayProblems: build/index.d.ts#rankDelayProblems
 rankDelaysSchema: build/index.d.ts#rankDelaysSchema
 rankFloorProblems: build/index.d.ts#rankFloorProblems
 rankFloors: build/index.d.ts#rankFloors
+rateReadSchema: build/index.d.ts#rateReadSchema
 reachOf: build/index.d.ts#reachOf
 reachedAssessment: build/index.d.ts#reachedAssessment
 readHealthSchema: build/index.d.ts#readHealthSchema
@@ -1031,6 +1042,7 @@ reminderMessage: build/index.d.ts#reminderMessage
 reminderPolicy: build/index.d.ts#reminderPolicy
 reportId: build/index.d.ts#reportId
 reportIdSchema: build/index.d.ts#reportIdSchema
+reportLookup: build/index.d.ts#reportLookup
 reportPasses: build/index.d.ts#reportPasses
 reportSchema: build/index.d.ts#reportSchema
 reportsShared: build/index.d.ts#reportsShared
@@ -1444,6 +1456,9 @@ export declare const CHECK_IN_MACHINE: Machine;
 ### build/index.d.ts#CHECK_IN_MOST
 export declare const CHECK_IN_MOST: Duration;
 
+### build/index.d.ts#CHECK_IN_PRESS_TEXT
+export declare const CHECK_IN_PRESS_TEXT = "Press 1 to check in.";
+
 ### build/index.d.ts#CHECK_IN_SYSTEM
 export declare const CHECK_IN_SYSTEM = "alerts.checkin";
 
@@ -1545,6 +1560,12 @@ export interface Carriage {
 
 ### build/index.d.ts#Category
 export type Category = "geo" | "met" | "safety" | "security" | "rescue" | "fire" | "health" | "env" | "transport" | "infra" | "cbrne" | "other" | "cyber" | "market" | "civic" | "personal" | "system";
+
+### build/index.d.ts#CauseRate
+export interface CauseRate {
+  readonly rate: Estimate;
+  readonly read: RateRead;
+}
 
 ### build/index.d.ts#CauseRead
 export interface CauseRead {
@@ -2849,6 +2870,9 @@ export declare const HISTORY_BUCKET: Duration;
 ### build/index.d.ts#HISTORY_FORMAT
 export declare const HISTORY_FORMAT = "alerts-history/1";
 
+### build/index.d.ts#HISTORY_STEP_ITEMS
+export declare const HISTORY_STEP_ITEMS = 2048;
+
 ### build/index.d.ts#HealthOptions
 export interface HealthOptions {
   readonly failAfter?: number;
@@ -3696,6 +3720,7 @@ export interface Message {
   readonly body: string;
   readonly url?: string;
   readonly urlTitle?: string;
+  readonly press?: MessagePress;
   readonly incident: ReportId;
   readonly expires?: Instant;
   readonly quiet: boolean;
@@ -3710,6 +3735,15 @@ export interface MessageKeyInput {
   readonly person: PersonId;
   readonly step: number;
   readonly episode?: number | undefined;
+}
+
+### build/index.d.ts#MessagePress
+export interface MessagePress {
+  readonly text: string;
+  readonly about: {
+    readonly system: string;
+    readonly id: string;
+  };
 }
 
 ### build/index.d.ts#MissRecord
@@ -3873,10 +3907,16 @@ export interface ObservationIdInput {
   readonly url?: string;
 }
 
+### build/index.d.ts#ObserveBound
+export interface ObserveBound {
+  readonly reports: number;
+  readonly per: Duration;
+}
+
 ### build/index.d.ts#ObserveCondition
 export interface ObserveCondition {
   readonly source: SourceId;
-  readonly state: "held" | "life-safety";
+  readonly state: "cut" | "held" | "life-safety";
   readonly since: Instant;
   readonly reason: string;
   readonly incidents: readonly ReportId[];
@@ -3886,6 +3926,7 @@ export interface ObserveCondition {
 export interface ObserveCut {
   readonly sent: readonly Incident[];
   readonly held: readonly Incident[];
+  readonly missed: readonly Incident[];
   readonly lifeSafety: readonly Incident[];
 }
 
@@ -3899,6 +3940,12 @@ export interface ObserveCutInput {
   readonly places: readonly WatchedPlace[];
   readonly assess?: AssessPolicy;
   readonly at: Instant;
+}
+
+### build/index.d.ts#ObserveSkip
+export interface ObserveSkip {
+  readonly reason: string;
+  readonly bound: ObserveBound;
 }
 
 ### build/index.d.ts#ObserveVerdict
@@ -4091,6 +4138,7 @@ export interface PersonPrior {
   readonly injuries: Estimate;
   readonly year: number;
   readonly sources: readonly string[];
+  readonly people?: number;
 }
 
 ### build/index.d.ts#PersonWatch
@@ -4263,6 +4311,17 @@ export interface RangeResult {
 
 ### build/index.d.ts#RankDelays
 export type RankDelays = Readonly<Partial<Record<Level, Duration>>>;
+
+### build/index.d.ts#RateRead
+export interface RateRead {
+  readonly deaths: number;
+  readonly years: number;
+  readonly fewest: number;
+  readonly most: number;
+  readonly perMillion: number;
+  readonly source: string;
+  readonly url: string;
+}
 
 ### build/index.d.ts#ReachArithmetic
 export interface ReachArithmetic<N> {
@@ -4564,6 +4623,7 @@ export interface ScorePriors {
   readonly format: "alerts-priors/2";
   readonly kinds: Readonly<Record<string, KindPrior>>;
   readonly certainty: Readonly<Partial<Record<Certainty, Estimate>>>;
+  readonly causeRates?: Readonly<Record<string, CauseRate>>;
 }
 
 ### build/index.d.ts#ScoreRule
@@ -4828,6 +4888,7 @@ export interface SourceDescriptor {
   readonly canary?: string;
   readonly measures?: readonly MeasureDeclaration[];
   readonly matchesOnMachine?: true;
+  readonly observeSkip?: ObserveSkip;
 }
 
 ### build/index.d.ts#SourceHealth
@@ -5435,6 +5496,9 @@ export declare const categorySchema: z.ZodType<Category, Category>;
 ### build/index.d.ts#causeIdSchema
 export declare const causeIdSchema: z.ZodType<string, string>;
 
+### build/index.d.ts#causeRateSchema
+export declare const causeRateSchema: z.ZodType<CauseRate, CauseRate>;
+
 ### build/index.d.ts#causeReadSchema
 export declare const causeReadSchema: z.ZodType<CauseRead, CauseRead>;
 
@@ -5820,7 +5884,9 @@ export declare function fixProblems(fix: PositionFix): string[];
 export declare function foreignIncidents(reports: readonly {
   readonly id: string;
   readonly source: string;
-}[], sources: ReadonlySet<string> | undefined): (incident: Pick<Incident, "anchor" | "reports">) => boolean;
+}[] | ((id: ReportId) => {
+  readonly source: string;
+} | undefined), sources: ReadonlySet<string> | undefined): (incident: Pick<Incident, "anchor" | "reports">) => boolean;
 
 ### build/index.d.ts#gapGrade
 export declare function gapGrade(entry: Coverage, threatened: boolean): {
@@ -6224,13 +6290,16 @@ export declare const observationIdSchema: z.ZodType<ObservationId, ObservationId
 export declare const observationSchema: z.ZodType<Observation, Observation>;
 
 ### build/index.d.ts#observeConditions
-export declare function observeConditions(verdicts: readonly ObserveVerdict[], lifeSafety: readonly Incident[], state: MergeState, since: ReadonlyMap<SourceId, Instant>): ObserveCondition[];
+export declare function observeConditions(verdicts: readonly ObserveVerdict[], lifeSafety: readonly Incident[], state: MergeState, since: ReadonlyMap<SourceId, Instant>, missed?: readonly Incident[], over?: ReadonlyMap<SourceId, string>): ObserveCondition[];
 
 ### build/index.d.ts#observeCut
 export declare function observeCut(input: ObserveCutInput): ObserveCut;
 
 ### build/index.d.ts#observeFetch
 export declare function observeFetch(track: HealthTrack, record: FetchRecord, descriptor: HealthSource, options?: HealthOptions): HealthStep;
+
+### build/index.d.ts#observeSkipOf
+export declare function observeSkipOf(source: Pick<SourceDescriptor, "id" | "observeSkip">): ObserveSkip | undefined;
 
 ### build/index.d.ts#observeVerdict
 export declare function observeVerdict(input: ObserveVerdictInput): ObserveVerdict;
@@ -6261,6 +6330,9 @@ export declare const outageConfigSchema: z.ZodType<OutageConfig, OutageConfig>;
 
 ### build/index.d.ts#outagePersonConfigSchema
 export declare const outagePersonConfigSchema: z.ZodType<OutagePersonConfig, OutagePersonConfig>;
+
+### build/index.d.ts#overBound
+export declare function overBound(state: MergeState, skips: ReadonlyMap<SourceId, ObserveSkip>, at: Instant): Map<SourceId, string>;
 
 ### build/index.d.ts#ownBaselineSchema
 export declare const ownBaselineSchema: z.ZodType<OwnBaseline, OwnBaseline>;
@@ -6400,6 +6472,9 @@ export declare function rankFloorProblems(floor: Duration | undefined): string[]
 ### build/index.d.ts#rankFloors
 export declare function rankFloors(channels: readonly ChannelDescriptor[], floor: Duration | undefined): ReadonlyMap<ChannelId, Duration>;
 
+### build/index.d.ts#rateReadSchema
+export declare const rateReadSchema: z.ZodType<RateRead, RateRead>;
+
 ### build/index.d.ts#reachOf
 export declare function reachOf<N>(input: RelevanceInput, graph: InterestGraph, policy: RelevancePolicy, arithmetic: ReachArithmetic<N>, end?: ReachEnd, options?: RelevanceOptions): TwoTerminalReliability<N>;
 
@@ -6480,6 +6555,9 @@ export declare function reportId(input: ReportIdInput): ReportId;
 
 ### build/index.d.ts#reportIdSchema
 export declare const reportIdSchema: z.ZodType<ReportId, ReportId>;
+
+### build/index.d.ts#reportLookup
+export declare function reportLookup(state: MergeState): (id: ReportId) => Report | undefined;
 
 ### build/index.d.ts#reportPasses
 export declare function reportPasses(filter: ReportFilter, report: Report): boolean;
