@@ -9,7 +9,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { sourceIdOf, type FeedPlaces, type GtfsFeed } from "./feed.ts";
@@ -114,7 +114,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
     transport: options.transport,
     baseUrl: target.origin,
     // A server that gives its own type, for example `application/protocol-buffer`, refuses an Accept with no `*/*` by a 406 (AL-284).
-    headers: { accept: "application/x-protobuf, application/octet-stream;q=0.9, */*;q=0.1", "user-agent": options.userAgent },
+    headers: { accept: acceptAny("application/x-protobuf, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });

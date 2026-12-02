@@ -5,6 +5,7 @@
  * the last full answer of each URL, for the replay of a 304 answer, is `keptReplies` of `polite-crawler/api`.
  */
 
+export { acceptAny, admits, ANY_TYPE, takesAnyType } from "./accept.ts";
 export { failureOf, MAX_DETAIL, problemDetail, type Detail } from "./failure.ts";
 export {
   createRequester,

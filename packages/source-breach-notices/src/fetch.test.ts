@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { HostScheduler } from "polite-crawler/politeness";
+import { admits, takesAnyType } from "@mark1russell7/alerts-fetch";
 import { describe, expect, it } from "vitest";
 
 import { createNoticeFetch, recentNotices } from "./fetch.ts";
@@ -39,6 +40,8 @@ describe("the fetch", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.url).toBe("https://oag.ca.gov/privacy/databreach/list-export");
     expect(sent[0]!.headers["user-agent"]).toBe("alerts-tests");
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.complete).toBe(true);
@@ -56,7 +59,9 @@ describe("the fetch", () => {
     const { fetch, sent } = fetchWith(WASHINGTON, [{ status: 200, headers: JSON_TYPE, body: WA }]);
     const outcome = await fetch();
     expect(sent[0]!.url).toBe("https://data.wa.gov/resource/sb4j-ca4h.json?$order=datesubmitted%20DESC,id%20DESC&$limit=200");
-    expect(sent[0]!.headers["accept"]).toBe("application/json");
+    expect(admits(sent[0]!.headers["accept"] ?? "", "application/json")).toBe(true);
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.observations.map((observation) => (JSON.parse(observation.body) as NoticeBody).key)).toEqual(["26301", "26300", "26299"]);

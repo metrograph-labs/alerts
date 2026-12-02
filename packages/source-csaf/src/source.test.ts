@@ -1,6 +1,7 @@
 import type { FetchOutcome, Observation, ObservationId, Report, SourceId, Watch } from "@mark1russell7/alerts";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
+import { takesAnyType } from "@mark1russell7/alerts-fetch";
 import { describe, expect, it } from "vitest";
 
 import { checkCanary, newestOf } from "./check.ts";
@@ -216,6 +217,8 @@ describe("the fetch", () => {
     const { fetch, sent } = fetchWith(new Map([[PROVIDER.feed, json(feed([old]))]]));
     const outcome = await fetch({ watch: WATCH });
     expect(sent).toHaveLength(1);
+    // A strict server of the many servers answers 406 to an Accept that does not name its type (AL-288).
+    expect(takesAnyType(sent[0]!.headers["accept"] ?? "")).toBe(true);
     expect(outcome).toMatchObject({ ok: true, complete: true, cursor: cursorOf({ url: docUrl("icsa-25-old"), updated: Date.parse(old.updated) }) });
   });
 
