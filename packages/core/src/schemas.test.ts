@@ -72,6 +72,7 @@ import type {
 } from "./contracts.ts";
 import { coverage } from "./coverage.ts";
 import { escalate } from "./escalation.ts";
+import type { LongDown } from "./health-payload.ts";
 import { observeFetch, startHealth } from "./health.ts";
 import { messageKey, observationId, reportId } from "./ids.ts";
 import { lateness, limitRule, type Lateness, type LatenessLimit, type LatenessState } from "./lateness.ts";
@@ -141,6 +142,7 @@ import {
   linkFamilySchema,
   linkPolicySchema,
   locateOutcomeSchema,
+  longDownSchema,
   mapProblemSchema,
   mapResultSchema,
   messageSchema,
@@ -370,6 +372,7 @@ describe("the type of each schema", () => {
     expectTypeOf<z.output<typeof latenessSchema>>().toEqualTypeOf<Lateness>();
     expectTypeOf<z.output<typeof linkFamilySchema>>().toEqualTypeOf<LinkFamily>();
     expectTypeOf<z.output<typeof linkPolicySchema>>().toEqualTypeOf<LinkPolicy>();
+    expectTypeOf<z.output<typeof longDownSchema>>().toEqualTypeOf<LongDown>();
   });
 
   it("is the input type too", () => {
@@ -516,10 +519,12 @@ const SCHEMA_NAMES = [
   "linkFamilySchema",
   "linkPolicySchema",
   "locateOutcomeSchema",
+  "longDownSchema",
   "mapProblemSchema",
   "mapResultSchema",
   "mapShapeSchema",
   "measureDeclarationSchema",
+  "memoryConfigSchema",
   "messageSchema",
   "moveSchema",
   "muteEffectSchema",
@@ -1007,6 +1012,15 @@ describe("the private configuration", () => {
     for (const phoneIntake of ["http://intake.example.net", "https://intake.example.net/", "https://intake.example.net/tell", "https://localhost", "https://10.0.0.2", "https://intake.example.net#x", ""]) fails(copySettingsSchema, { ...copy, phoneIntake });
     // The origin is a setting of each copy. The shared configuration refuses it.
     fails(alertConfigSchema, { ...CONFIG, phoneIntake: "https://intake.example.net" });
+  });
+
+  it("accepts the memory watch of a copy: a floor of 1 MiB or more and a time (AL-285)", () => {
+    const copy: CopySettings = { format: COPY_FORMAT, id: "home", rank: 0 };
+    holds(copySettingsSchema, { ...copy, memory: { floor: 100 } });
+    holds(copySettingsSchema, { ...copy, memory: { floor: 1, hold: 60_000 } });
+    for (const memory of [{}, { floor: 0 }, { floor: 1.5 }, { floor: 100, hold: -1 }, { floor: 100, extra: 1 }]) fails(copySettingsSchema, { ...copy, memory });
+    // The watch is a setting of each copy. The shared configuration refuses it.
+    fails(alertConfigSchema, { ...CONFIG, memory: { floor: 100 } });
   });
 
   it("checks the failure of a drill with the policy of a subject, and a real notice keeps its policy", () => {

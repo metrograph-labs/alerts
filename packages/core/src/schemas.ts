@@ -167,6 +167,7 @@ import {
   type CopySettings,
   type DriftCommandConfig,
   type DriftConfig,
+  type MemoryConfig,
   type ExpectationConfig,
   type OutageConfig,
   type OutagePersonConfig,
@@ -193,7 +194,7 @@ import type { DrillConfig, DrillPath } from "./drill.ts";
 import type { CheckInConfig, CheckInConsent, CheckInContactConfig, CheckInDuress, CheckInLadder, CheckInSchedule } from "./checkin.ts";
 import { OPT_IN_WAYS, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { RankDelays } from "./escalation.ts";
-import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
+import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
 import { HISTORY_FORMAT, type HistoryChange, type HistoryIncident, type HistoryPayload, type HistoryPlace, type HistoryRegion } from "./history.ts";
@@ -1921,6 +1922,16 @@ export const driftConfigSchema: z.ZodType<DriftConfig, DriftConfig> = schemaOf<D
     .readonly(),
 );
 
+/** This schema checks the memory watch of the host of one copy (AL-285): a floor of 1 MiB or more, and a time below it. */
+export const memoryConfigSchema: z.ZodType<MemoryConfig, MemoryConfig> = schemaOf<MemoryConfig>()(
+  z
+    .strictObject({
+      floor: z.int().min(1, "The floor of the free memory is an integer in MiB, 1 or more."),
+      hold: durationSchema.exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks the policy of a down channel (AL-65). A run opens a line at 1 failed call or more. */
 export const channelDownConfigSchema: z.ZodType<ChannelDownConfig, ChannelDownConfig> = schemaOf<ChannelDownConfig>()(
   z.strictObject({ failures: z.number().int().min(1).exactOptional(), span: durationSchema.exactOptional() }).readonly(),
@@ -2083,6 +2094,7 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       sounder: copySounderSchema.exactOptional(),
       mesh: copyMeshSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
+      memory: memoryConfigSchema.exactOptional(),
       phoneIntake: z
         .string()
         .regex(PHONE_ORIGIN, "The phone origin of the intake is https and a host of two labels or more, with no path.")
@@ -2096,6 +2108,9 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
 // The health payload
 // =============================================================================
 
+/** The kinds of a failure of a fetch. */
+const FETCH_FAILURE_KINDS = ["network", "timeout", "server", "rate-limited", "auth", "refused"] as const;
+
 /** This schema checks the health of one source in the health payload: the time, the kind and the redacted message of its last failure. */
 export const sourceHealthViewSchema: z.ZodType<SourceHealthView, SourceHealthView> = schemaOf<SourceHealthView>()(
   z
@@ -2107,7 +2122,7 @@ export const sourceHealthViewSchema: z.ZodType<SourceHealthView, SourceHealthVie
       lastFailure: z
         .strictObject({
           at: instantSchema,
-          kind: z.enum(["network", "timeout", "server", "rate-limited", "auth", "refused"]),
+          kind: z.enum(FETCH_FAILURE_KINDS),
           message: z.string().min(1).max(FAILURE_MESSAGE_LIMIT).exactOptional(),
         })
         .readonly()
@@ -2235,6 +2250,19 @@ export const channelHealthSchema: z.ZodType<ChannelHealth, ChannelHealth> = sche
     .readonly(),
 );
 
+/** This schema checks one source that is down with no good fetch for a long time (AL-287). */
+export const longDownSchema: z.ZodType<LongDown, LongDown> = schemaOf<LongDown>()(
+  z
+    .strictObject({
+      source: sourceIdSchema,
+      state: healthStateSchema,
+      since: instantSchema,
+      age: durationSchema,
+      failure: z.enum(FETCH_FAILURE_KINDS).exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks the answer of the health route of the runtime. */
 export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = schemaOf<HealthPayload>()(
   z
@@ -2243,6 +2271,7 @@ export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = sche
       at: instantSchema.nullable(),
       now: instantSchema,
       sources: z.array(sourceHealthViewSchema).readonly(),
+      longDown: z.array(longDownSchema).readonly(),
       lateness: z.array(latenessSchema).readonly(),
       coverage: z.array(coverageSchema).readonly(),
       copies: z.array(copyHealthSchema).readonly(),

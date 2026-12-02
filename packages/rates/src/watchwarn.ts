@@ -243,6 +243,11 @@ export interface PeopleLookup {
   readonly sources: readonly string[];
   /** The people of each county or zone, by UGC code, for example `TXC001` or `TXZ001`. A code with no read is absent. */
   readonly people: Readonly<Record<string, number>>;
+  /**
+   * The people of each code in each year of the tally, by year and then by UGC code. A year that is absent takes
+   * `people`. The people of a county change from year to year, so each year divides by its own people.
+   */
+  readonly years?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
 /** The areas of one kind with a read of their people in one year, and the sum of their people. */
@@ -261,6 +266,24 @@ export interface PeopleCounts {
 export interface PeopleSource {
   readonly year: number;
   readonly sources: readonly string[];
+  /** The years with their own estimates, in order. Each other year takes the estimates of `year`. */
+  readonly years?: readonly number[];
+}
+
+/** This function gives the year and the sources of a lookup of the people, without the values. */
+export function peopleSourceOf(lookup: PeopleLookup): PeopleSource {
+  const years = Object.keys(lookup.years ?? {}).map(Number).sort((a, b) => a - b);
+  return years.length === 0 ? { year: lookup.year, sources: [...lookup.sources] } : { year: lookup.year, sources: [...lookup.sources], years };
+}
+
+/**
+ * This function gives the people of each UGC code in a year. A year with its own estimates in the lookup uses them.
+ * Each other year uses the estimates of the year of the lookup. It checks each value of the lookup one time (`peopleMap`).
+ */
+export function peopleOfYear(lookup: PeopleLookup): (year: number) => ReadonlyMap<string, number> {
+  const base = peopleMap(lookup);
+  const byYear = new Map(Object.entries(lookup.years ?? {}).map(([year, people]) => [Number(year), peopleMap({ year: Number(year), sources: lookup.sources, people })] as const));
+  return (year) => byYear.get(year) ?? base;
 }
 
 /**
@@ -316,13 +339,13 @@ export class AlertTally {
   readonly #faults = new Map<string, number>();
   #rows = 0;
   readonly #lookup: PeopleLookup | undefined;
-  readonly #people: ReadonlyMap<string, number> | undefined;
+  readonly #peopleOf: ((year: number) => ReadonlyMap<string, number>) | undefined;
 
   /** The lookup of the people is optional. Without it, the counts have no people, and their JSON text does not change. */
   constructor(years: Years, people?: PeopleLookup) {
     this.#years = years;
     this.#lookup = people;
-    this.#people = people === undefined ? undefined : peopleMap(people);
+    this.#peopleOf = people === undefined ? undefined : peopleOfYear(people);
   }
 
   /** This function adds the rows and the faults of one window. */
@@ -375,11 +398,12 @@ export class AlertTally {
         for (const year of years) {
           let county = 0;
           const read = { counties: { areas: 0, people: 0 }, zones: { areas: 0, people: 0 } };
+          const yearPeople = this.#peopleOf?.(year);
           for (const area of byYear.get(year) ?? []) {
             const at = area.lastIndexOf("|");
             const type = area[at + 3] === "C" ? "counties" : "zones";
             if (type === "counties") county += 1;
-            const count = this.#people?.get(area.slice(at + 1));
+            const count = yearPeople?.get(area.slice(at + 1));
             if (count === undefined) continue;
             read[type].areas += 1;
             read[type].people += count;
@@ -389,7 +413,7 @@ export class AlertTally {
           people.counties[String(year)] = read.counties;
           people.zones[String(year)] = read.zones;
         }
-        return [pair, this.#people === undefined ? { counties, zones } : { counties, zones, people }];
+        return [pair, this.#peopleOf === undefined ? { counties, zones } : { counties, zones, people }];
       }),
     );
     const numbering = Object.fromEntries(
@@ -417,7 +441,7 @@ export class AlertTally {
     );
     const faults = Object.fromEntries([...this.#faults.keys()].sort().map((name) => [name, this.#faults.get(name) as number]));
     const counts = { rows: this.#rows, alerts, areas, codes, numbering, faults };
-    return this.#lookup === undefined ? counts : { ...counts, people: { year: this.#lookup.year, sources: [...this.#lookup.sources] } };
+    return this.#lookup === undefined ? counts : { ...counts, people: peopleSourceOf(this.#lookup) };
   }
 }
 

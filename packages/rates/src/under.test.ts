@@ -245,6 +245,19 @@ describe("the people of the areas under an alert", () => {
     expect(section.people).toEqual({ year: 2025, sources: ["census.pep-county"] });
   });
 
+  it("counts the harm of an area with a read in the estimates of the year of the event", () => {
+    const yearly = { ...lookup, years: { "2024": { KSC177: 1500 }, "2025": { KSC173: 2000 } } };
+    const counted = new AlertTally(years, yearly);
+    counted.add({ rows: [alert(), alert({ wfo: "TOP", eventId: 30, ugc: "KSC177" })], faults: {} });
+    const section = underSection({ ...input, counts: counted.counts(), people: yearly });
+    const counties = section.kinds["met.tornado"]?.significances.W?.byArea.counties;
+    expect(counties?.people).toEqual({
+      people: { "2024": { areas: 1, people: 1500 }, "2025": { areas: 0, people: 0 } },
+      harm: { "2024": { events: 1, deaths: 1, injuries: 1 }, "2025": zero },
+    });
+    expect(section.people).toEqual({ year: 2025, sources: ["census.pep-county"], years: [2024, 2025] });
+  });
+
   it("has no people without a lookup", () => {
     const plain = new AlertTally(years);
     plain.add({ rows: [alert()], faults: {} });
