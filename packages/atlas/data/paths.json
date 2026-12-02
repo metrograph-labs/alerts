@@ -2319,7 +2319,7 @@
     "id": "www.gov.uk",
     "name": "www.gov.uk",
     "kind": "host",
-    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance. Round 76: the feed of govuk-hmrc-atom."
+    "note": "The host of GOV.UK: the feed of fcdo-travel-advice-api, the search API of the AAIB and RAIB sources and the pages of govuk-plant-health-guidance. Round 76: the feed of govuk-hmrc-atom. Round 82: the withdrawn page of coal-authority-surface-hazards."
   },
   {
     "id": "www.hkcert.org",
@@ -2901,7 +2901,7 @@
     "id": "data.cityofchicago.org",
     "name": "data.cityofchicago.org",
     "kind": "host",
-    "note": "The host of the feed of chicago-crimes."
+    "note": "The host of the feed of chicago-crimes. Round 82: the 311 data of chicago-311-cave-in."
   },
   {
     "id": "data.iana.org",
@@ -3423,7 +3423,7 @@
     "id": "www.safetydata.go.kr",
     "name": "www.safetydata.go.kr",
     "kind": "host",
-    "note": "The host of the disaster data platform of Korea, the API of kr-disaster-text-api."
+    "note": "The host of the disaster data platform of Korea, the API of kr-disaster-text-api. Round 82: the platform of kr-ground-subsidence-standard."
   },
   {
     "id": "polisen.se",
@@ -4012,5 +4012,71 @@
     "name": "www.consumerfinance.gov",
     "kind": "host",
     "note": "The host of the website of the CFPB, the page of cfpb-explore-rates."
+  },
+  {
+    "id": "insar.ngu.no",
+    "name": "insar.ngu.no",
+    "kind": "host",
+    "note": "The host of InSAR Norway and its API, the API of insar-norway-api."
+  },
+  {
+    "id": "egms.land.copernicus.eu",
+    "name": "egms.land.copernicus.eu",
+    "kind": "host",
+    "note": "The host of the EGMS Explorer, the page of egms-ground-motion."
+  },
+  {
+    "id": "data.cnra.ca.gov",
+    "name": "data.cnra.ca.gov",
+    "kind": "host",
+    "note": "The host of the open data portal of the California Natural Resources Agency, the page of cnra-tre-altamira-insar."
+  },
+  {
+    "id": "seeclickfix.com",
+    "name": "seeclickfix.com",
+    "kind": "host",
+    "note": "The host of the SeeClickFix platform and its API, the API of seeclickfix-issues."
+  },
+  {
+    "id": "data.norfolk.gov",
+    "name": "data.norfolk.gov",
+    "kind": "host",
+    "note": "The host of the open data portal of the City of Norfolk, the API of norfolk-work-orders."
+  },
+  {
+    "id": "311.memphistn.gov",
+    "name": "311.memphistn.gov",
+    "kind": "host",
+    "note": "The host of the 311 map service of the City of Memphis, the service of memphis-311-requests."
+  },
+  {
+    "id": "gis.dcnr.pa.gov",
+    "name": "gis.dcnr.pa.gov",
+    "kind": "host",
+    "note": "The host of the map services of the Pennsylvania DCNR, the layer of pa-dcnr-karst-features."
+  },
+  {
+    "id": "www.data.go.kr",
+    "name": "www.data.go.kr",
+    "kind": "host",
+    "note": "The host of the public data portal of Korea, the page of kr-ground-subsidence-standard."
+  },
+  {
+    "id": "www.isprambiente.gov.it",
+    "name": "www.isprambiente.gov.it",
+    "kind": "host",
+    "note": "The host of the website of ISPRA, the page of ispra-sinkhole-database."
+  },
+  {
+    "id": "detroitdata.org",
+    "name": "detroitdata.org",
+    "kind": "host",
+    "note": "The host of the open data portal of the City of Detroit, the page of detroit-improve-detroit-issues."
+  },
+  {
+    "id": "www.bgr.bund.de",
+    "name": "www.bgr.bund.de",
+    "kind": "host",
+    "note": "The host of the website of the BGR, the page of bgr-bbd-ground-motion."
   }
 ]

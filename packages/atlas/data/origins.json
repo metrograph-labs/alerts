@@ -3053,7 +3053,7 @@
     "id": "kr-mois",
     "name": "The Ministry of the Interior and Safety of Korea, with the local governments that send emergency disaster texts",
     "issues": null,
-    "note": "The record of kr-disaster-text-api names this issuer."
+    "note": "The record of kr-disaster-text-api names this issuer. Round 82: the record of kr-ground-subsidence-standard also names this issuer."
   },
   {
     "id": "se-police",
@@ -3576,5 +3576,83 @@
     "name": "The Reserve Bank of New Zealand (RBNZ)",
     "issues": null,
     "note": "The record of rbnz-mortgage-rates names this issuer."
+  },
+  {
+    "id": "ngu",
+    "name": "The Geological Survey of Norway (NGU)",
+    "issues": null,
+    "note": "The record of insar-norway-api names this issuer."
+  },
+  {
+    "id": "clms",
+    "name": "The Copernicus Land Monitoring Service (CLMS) of the European Union",
+    "issues": null,
+    "note": "The record of egms-ground-motion names this issuer."
+  },
+  {
+    "id": "ca-dwr",
+    "name": "The California Department of Water Resources (DWR)",
+    "issues": null,
+    "note": "The record of cnra-tre-altamira-insar names this issuer."
+  },
+  {
+    "id": "seeclickfix",
+    "name": "SeeClickFix, a private company that operates a platform of issue reports for cities",
+    "issues": null,
+    "note": "The records of seeclickfix-issues and detroit-improve-detroit-issues name this platform."
+  },
+  {
+    "id": "city-of-norfolk",
+    "name": "The City of Norfolk, Virginia",
+    "issues": null,
+    "note": "The record of norfolk-work-orders names this issuer."
+  },
+  {
+    "id": "city-of-chicago",
+    "name": "The City of Chicago",
+    "issues": null,
+    "note": "The record of chicago-311-cave-in names this issuer."
+  },
+  {
+    "id": "city-of-memphis",
+    "name": "The City of Memphis",
+    "issues": null,
+    "note": "The record of memphis-311-requests names this issuer."
+  },
+  {
+    "id": "pa-dcnr",
+    "name": "The Pennsylvania Department of Conservation and Natural Resources (DCNR)",
+    "issues": null,
+    "note": "The record of pa-dcnr-karst-features names this issuer."
+  },
+  {
+    "id": "gyeonggi-province",
+    "name": "Gyeonggi Province, Korea",
+    "issues": null,
+    "note": "The record of kr-ground-subsidence-standard names this province as the source of the data."
+  },
+  {
+    "id": "ispra",
+    "name": "The Italian Institute for Environmental Protection and Research (ISPRA)",
+    "issues": null,
+    "note": "The record of ispra-sinkhole-database names this issuer."
+  },
+  {
+    "id": "coal-authority",
+    "name": "The Coal Authority of the United Kingdom",
+    "issues": null,
+    "note": "The record of coal-authority-surface-hazards names this issuer."
+  },
+  {
+    "id": "city-of-detroit",
+    "name": "The City of Detroit",
+    "issues": null,
+    "note": "The record of detroit-improve-detroit-issues names this issuer."
+  },
+  {
+    "id": "bgr",
+    "name": "The Federal Institute for Geosciences and Natural Resources of Germany (BGR)",
+    "issues": null,
+    "note": "The record of bgr-bbd-ground-motion names this issuer."
   }
 ]
