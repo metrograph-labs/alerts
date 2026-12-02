@@ -1030,6 +1030,7 @@ rankFloorProblems: build/index.d.ts#rankFloorProblems
 rankFloors: build/index.d.ts#rankFloors
 rateReadSchema: build/index.d.ts#rateReadSchema
 reachOf: build/index.d.ts#reachOf
+reachablePolicies: build/index.d.ts#reachablePolicies
 reachedAssessment: build/index.d.ts#reachedAssessment
 readHealthSchema: build/index.d.ts#readHealthSchema
 readSeries: build/index.d.ts#readSeries
@@ -6561,6 +6562,9 @@ export declare const rateReadSchema: z.ZodType<RateRead, RateRead>;
 
 ### build/index.d.ts#reachOf
 export declare function reachOf<N>(input: RelevanceInput, graph: InterestGraph, policy: RelevancePolicy, arithmetic: ReachArithmetic<N>, end?: ReachEnd, options?: RelevanceOptions): TwoTerminalReliability<N>;
+
+### build/index.d.ts#reachablePolicies
+export declare function reachablePolicies(policies: readonly EscalationPolicy[], addresses: ReadonlyMap<string, Address> | undefined, channels: readonly ChannelDescriptor[]): readonly EscalationPolicy[];
 
 ### build/index.d.ts#reachedAssessment
 export declare function reachedAssessment(assessment: Assessment): Assessment;
