@@ -317,6 +317,7 @@ LIMITED_LEVELS: build/index.d.ts#LIMITED_LEVELS
 LIMIT_ACCOUNT_KINDS: build/index.d.ts#LIMIT_ACCOUNT_KINDS
 LIMIT_KIND: build/index.d.ts#LIMIT_KIND
 LIMIT_SUBJECT: build/index.d.ts#LIMIT_SUBJECT
+LIVE_CHANCES_SCHEMA: build/index.d.ts#LIVE_CHANCES_SCHEMA
 LOG_KIND: build/index.d.ts#LOG_KIND
 LOG_RECOVERY_WINDOW: build/index.d.ts#LOG_RECOVERY_WINDOW
 LOG_SUBJECT: build/index.d.ts#LOG_SUBJECT
@@ -352,6 +353,7 @@ LinkPolicy: build/index.d.ts#LinkPolicy
 LinkRule: build/index.d.ts#LinkRule
 LiveChanceOptions: build/index.d.ts#LiveChanceOptions
 LiveChances: build/index.d.ts#LiveChances
+LiveChancesFile: build/index.d.ts#LiveChancesFile
 LoadedConfig: build/index.d.ts#LoadedConfig
 LocateOutcome: build/index.d.ts#LocateOutcome
 LogIntegrity: build/index.d.ts#LogIntegrity
@@ -928,6 +930,7 @@ linkPolicySchema: build/index.d.ts#linkPolicySchema
 linkRule: build/index.d.ts#linkRule
 liveCanaryLimit: build/index.d.ts#liveCanaryLimit
 liveChances: build/index.d.ts#liveChances
+liveChancesFile: build/index.d.ts#liveChancesFile
 loadConfig: build/index.d.ts#loadConfig
 localPlaces: build/index.d.ts#localPlaces
 locateOutcomeSchema: build/index.d.ts#locateOutcomeSchema
@@ -993,6 +996,7 @@ pairSurprises: build/index.d.ts#pairSurprises
 parentKind: build/index.d.ts#parentKind
 parseConfig: build/index.d.ts#parseConfig
 parseCopySettings: build/index.d.ts#parseCopySettings
+parseLiveChances: build/index.d.ts#parseLiveChances
 partLabel: build/index.d.ts#partLabel
 passPlaces: build/index.d.ts#passPlaces
 personConfigSchema: build/index.d.ts#personConfigSchema
@@ -3303,6 +3307,9 @@ export declare const LIMIT_KIND = "system.limit";
 ### build/index.d.ts#LIMIT_SUBJECT
 export declare const LIMIT_SUBJECT = "alerts.limit";
 
+### build/index.d.ts#LIVE_CHANCES_SCHEMA
+export declare const LIVE_CHANCES_SCHEMA = "live-chances/1";
+
 ### build/index.d.ts#LOG_KIND
 export declare const LOG_KIND = "system.log";
 
@@ -3507,6 +3514,13 @@ export interface LiveChanceOptions {
 export interface LiveChances {
   readonly chances: readonly IncidentChance[];
   readonly unread: readonly UnreadChance[];
+}
+
+### build/index.d.ts#LiveChancesFile
+export interface LiveChancesFile extends LiveChances {
+  readonly schema: typeof LIVE_CHANCES_SCHEMA;
+  readonly at: string;
+  readonly days: number;
 }
 
 ### build/index.d.ts#LoadedConfig
@@ -6269,6 +6283,9 @@ export declare function liveCanaryLimit(ages: readonly Duration[], hand: Duratio
 ### build/index.d.ts#liveChances
 export declare function liveChances(incidents: readonly Incident[], places: readonly WatchedPlace[], options: LiveChanceOptions): LiveChances;
 
+### build/index.d.ts#liveChancesFile
+export declare function liveChancesFile(incidents: readonly Incident[], places: readonly WatchedPlace[], options: LiveChanceOptions): LiveChancesFile;
+
 ### build/index.d.ts#loadConfig
 export declare function loadConfig(config: AlertConfig, channels: readonly ChannelDescriptor[], secret: SecretLookup, services?: ContactServices): LoadedConfig;
 
@@ -6469,6 +6486,9 @@ export declare function parseConfig(text: string, channels: readonly ChannelDesc
 
 ### build/index.d.ts#parseCopySettings
 export declare function parseCopySettings(text: string): Result<CopySettings, readonly string[]>;
+
+### build/index.d.ts#parseLiveChances
+export declare function parseLiveChances(value: unknown): Result<LiveChancesFile, readonly string[]>;
 
 ### build/index.d.ts#partLabel
 export declare function partLabel(name: string, index: number): string;

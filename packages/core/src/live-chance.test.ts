@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Incident, IncidentLine, PlaceId, ReportId, WatchedPlace } from "./contracts.ts";
-import { CERTAINTY_CHANCE, liveChances } from "./live-chance.ts";
+import { CERTAINTY_CHANCE, LIVE_CHANCES_SCHEMA, liveChances, liveChancesFile, parseLiveChances } from "./live-chance.ts";
 
 // Public places in Kansas and Texas: Sedgwick County KS and Bexar County TX.
 const home = "place-1" as PlaceId;
@@ -91,5 +91,33 @@ describe("liveChances", () => {
   it("refuses a window that is not a finite number of days more than 0", () => {
     expect(() => liveChances([], places, { at: AT, days: 0 })).toThrow(RangeError);
     expect(() => liveChances([], places, { at: AT, days: Number.NaN })).toThrow(RangeError);
+  });
+});
+
+describe("liveChancesFile and parseLiveChances", () => {
+  it("writes the window with the chances, and reads the same file back", () => {
+    const file = liveChancesFile([incident(), incident({ anchor: "b".repeat(64) as ReportId, certainty: "unknown" })], places, { at: AT, days: 7 });
+    expect(file).toMatchObject({ schema: LIVE_CHANCES_SCHEMA, at: "2026-12-02T12:00:00.000Z", days: 7 });
+    expect(file.chances).toHaveLength(1);
+    expect(file.unread).toHaveLength(1);
+    expect(parseLiveChances(JSON.parse(JSON.stringify(file)))).toEqual({ tag: "ok", value: file });
+  });
+
+  it("refuses a file with a bad schema, window or chance, and names each field", () => {
+    const file = liveChancesFile([incident()], places, { at: AT, days: 7 });
+    const problems = (value: unknown): readonly string[] => {
+      const result = parseLiveChances(value);
+      return result.tag === "err" ? result.error : [];
+    };
+    expect(problems(null)).toEqual(["The file of the live chances is not an object."]);
+    expect(problems({ ...file, schema: "live-chances/2", at: "no time", days: 0 })).toEqual([
+      `The field schema is not ${LIVE_CHANCES_SCHEMA}.`,
+      "The field at is not an ISO time.",
+      "The field days is not a finite number of days more than 0.",
+    ]);
+    // A band that is not the band of its certainty, and an item with no place.
+    expect(problems({ ...file, chances: [{ ...file.chances[0], high: 0.7 }] })).toEqual(["The item 0 of chances is not valid."]);
+    expect(problems({ ...file, unread: [{ case: "met.winter.storm", source: anchor }] })).toEqual(["The item 0 of unread is not valid."]);
+    expect(problems({ ...file, chances: "none" })).toEqual(["The field chances is not a list."]);
   });
 });
