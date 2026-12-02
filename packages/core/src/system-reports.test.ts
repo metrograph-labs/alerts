@@ -1930,6 +1930,21 @@ describe("the observe reports (AL-73)", () => {
     expect(Object.keys(cleared.lines.open)).toEqual(["observe/gtfs-new/held"]);
   });
 
+  it("gives a cut line the count and the short ids of the held alerts, at the level digest, with an update for each new held alert (AL-275)", () => {
+    const ids = ["a", "b", "c", "d", "e", "f"].map((letter) => letter.repeat(64) as ReportId);
+    const cut: ObserveCondition = { source: NEW.id, state: "cut", since: START, reason: "", incidents: ids.slice(0, 1) };
+    const open = systemReports(NO_SYSTEM_LINES, observed([cut]), START);
+    expect(open.reports).toMatchObject([{ op: "alert", kind: { code: "system.health.observe-cut" }, severity: "minor", urgency: "future", parameters: { incident: [ids[0]] } }]);
+    expect(open.reports[0]!.headline).toBe("The new feed: the observe mode held 1 alert: aaaaaaaa.");
+    expect(levels(open.reports, OPERATOR, START)).toEqual(["digest"]);
+    expect(levels(open.reports, NEIGHBOR, START)).toEqual(["none"]);
+    const more = systemReports(open.lines, observed([{ ...cut, incidents: ids, reason: "31 reports in 1 hour, bound 30" }]), START + 1);
+    expect(codes(more.reports)).toEqual([["update", "system.health.observe-cut"]]);
+    expect(more.reports[0]!.headline).toBe("The new feed: the observe mode held 6 alerts: aaaaaaaa, bbbbbbbb, cccccccc, dddddddd, eeeeeeee and 1 more.");
+    expect(more.reports[0]!.description).toBe("The source is over its volume bound: 31 reports in 1 hour, bound 30.");
+    expect(codes(systemReports(more.lines, observed([]), START + 2).reports)).toEqual([["cancel", "system.health.observe-cut"]]);
+  });
+
   it("gives a source of context only the level digest", () => {
     const open = systemReports(NO_SYSTEM_LINES, observed([{ ...held, source: CONTEXT.id }]), START);
     expect(open.reports).toMatchObject([{ severity: "minor", urgency: "future" }]);

@@ -13,6 +13,7 @@ import {
   checkWith,
   EMPTY_STATE,
   incidents,
+  observeSkipOf,
   reportId,
   reportSchema,
   type Instant,
@@ -165,6 +166,8 @@ describe("the source report (AL-242)", () => {
     const intake = intakeAt({ at: T0 });
     const source = reportSource(intake, () => T0 + 1_000);
     expect(source.describe()).toBe(REPORT_DESCRIPTOR);
+    // The source skips the observe mode with a reason and a bound (AL-275).
+    expect(observeSkipOf(REPORT_DESCRIPTOR)).toEqual({ reason: expect.stringContaining("local producers"), bound: { reports: 30, per: 3_600_000 } });
     expect(await fetchReports(intake, T0 + 1_000)).toEqual([]);
     await intake.take(reportOf());
     const [report] = await fetchReports(intake, T0 + 1_000);

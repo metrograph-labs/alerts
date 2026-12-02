@@ -22,7 +22,7 @@ export const FINTRAFFIC_ORIGIN = "fintraffic";
 export const RAIL_LICENSE = "CC BY 4.0";
 
 /** The area of each reading: Finland, by its ISO 3166-1 code. */
-export const RAIL_AREA: IndicatorArea = { type: "code", system: "iso3166-1", code: "FI" };
+export const RAIL_AREA: IndicatorArea = { type: "code", system: "iso3166", code: "FI" };
 
 /** The unit of each value: a count of trains. */
 export const TRAIN_UNIT = "{train}";

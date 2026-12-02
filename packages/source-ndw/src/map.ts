@@ -25,7 +25,7 @@ export { NDW_COUNTRY, NDW_LICENSE, NDW_ORIGIN, SOURCE_ID } from "./ids.ts";
 export const SERIES = "nl";
 
 /** The area of each reading: the Netherlands, by its ISO 3166-1 code. */
-export const NDW_AREA: IndicatorArea = { type: "code", system: "iso3166-1", code: "NL" };
+export const NDW_AREA: IndicatorArea = { type: "code", system: "iso3166", code: "NL" };
 
 /** The unit of each value: a count of situation records. */
 export const RECORD_UNIT = "{record}";

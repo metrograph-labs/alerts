@@ -11,6 +11,7 @@
  *   years. A kind with no event gives no prior.
  * - The probability of each CAP certainty word is the middle of its band, and the interval is the band.
  * - The share of the deaths of a kind from one cause comes from the cited counts of `causes.ts` (`causeShareOf`).
+ * - The national deaths of one person in one year from each cause come from the cited counts of `causes.ts` (`causeRatesOf`).
  * - The harm under one active alert of a kind and a significance comes from the section `under`. It is the harm in one
  *   kind of area over the areas of that kind (`underOf`). The interval is that of the deaths of one event.
  *
@@ -21,7 +22,7 @@ import { PRIORS_FORMAT, type AlertArea, type Certainty, type Estimate, type Kind
 import { SIGNIFICANCE } from "@mark1russell7/alerts-format-nws";
 import { bootstrap, poissonInterval } from "@mark1russell7/rigor-statistics";
 
-import { CAUSE_READS, causeSharesOf } from "./causes.ts";
+import { CAUSE_READS, causeRatesOf, causeSharesOf, RATE_READS } from "./causes.ts";
 import { BOOTSTRAP_RUNS, LEVEL, type RatesFile, type Share } from "./rates.ts";
 import type { AreaRate, AreaType, UnderKind, UnderRate } from "./under.ts";
 import { ALERT_SIGNIFICANCES, type PeopleSource } from "./watchwarn.ts";
@@ -113,7 +114,8 @@ export function areaTypeOf(kind: UnderKind, rate: UnderRate): AreaType {
 
 /**
  * This function gives the harm to one person in one area under one alert. The value is the harm in the areas with a
- * read of their people, over the sum of their people. It gives undefined when the area has no read of the people.
+ * read of their people, over the sum of their people. The field `people` is the sum of the people over the sum of the
+ * areas with a read. It gives undefined when the area has no read of the people.
  */
 function personOf(area: AreaRate, source: PeopleSource | undefined, years: readonly string[], seed: string): PersonPrior | undefined {
   if (area.people === undefined || source === undefined) return undefined;
@@ -122,7 +124,9 @@ function personOf(area: AreaRate, source: PeopleSource | undefined, years: reado
   const deaths = perUnitOf(counts, "deaths", `${seed}/deaths`);
   const injuries = perUnitOf(counts, "injuries", `${seed}/injuries`);
   if (deaths === undefined || injuries === undefined) return undefined;
-  return { deaths, injuries, year: source.year, sources: [...source.sources] };
+  const areas = years.reduce((sum, year) => sum + (people[year]?.areas ?? 0), 0);
+  const total = counts.reduce((sum, year) => sum + year.units, 0);
+  return { deaths, injuries, year: source.year, sources: [...source.sources], people: total / areas };
 }
 
 /**
@@ -197,5 +201,8 @@ export function priorsOf(rates: RatesFile): ScorePriors {
   }
 
   const sorted = [...kinds].filter(([, prior]) => Object.keys(prior).length > 0).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return { format: PRIORS_FORMAT, kinds: Object.fromEntries(sorted), certainty };
+  const causeRates = causeRatesOf(RATE_READS);
+  return Object.keys(causeRates).length === 0
+    ? { format: PRIORS_FORMAT, kinds: Object.fromEntries(sorted), certainty }
+    : { format: PRIORS_FORMAT, kinds: Object.fromEntries(sorted), certainty, causeRates };
 }

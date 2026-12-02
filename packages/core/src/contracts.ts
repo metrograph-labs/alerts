@@ -302,8 +302,8 @@ export type DimensionId = (typeof DIMENSIONS)[number]["id"];
 export const DIMENSION_IDS: readonly DimensionId[] = DIMENSIONS.map((dimension) => dimension.id);
 
 /**
- * The kind of the area of the readings of a measure. A country and a subdivision are region codes, for example
- * `iso3166-1` and `iso3166-2`. A grid cell and a box that the caller chose are polygons.
+ * The kind of the area of the readings of a measure. A country and a subdivision are region codes in the system of the
+ * places, `iso3166`: for example `NL` and `NL-ZH`. A grid cell and a box that the caller chose are polygons.
  */
 export type IndicatorAreaKind = "code" | "point" | "line" | "polygon" | "zone" | "world";
 
@@ -464,6 +464,28 @@ export interface SourceDescriptor {
    * the match with the places on the machine of the instance. The source gets no position of a place for it.
    */
   readonly matchesOnMachine?: true;
+  /**
+   * The skip of the observe mode (AL-275). Absent: a new source starts in the observe mode (AL-73). A source with a skip goes
+   * live at its first pass. Its volume bound is a live gate. While the source has more reports than the bound in the last
+   * window, the cut holds its incidents as in the observe mode.
+   */
+  readonly observeSkip?: ObserveSkip;
+}
+
+/** The skip of the observe mode of a source (AL-275): a stated reason and a volume bound. */
+export interface ObserveSkip {
+  /** Why the source needs no observe mode, in plain words. It is not empty. */
+  readonly reason: string;
+  /** The most reports of the source in one window. Over it, the source observes again until its count falls. */
+  readonly bound: ObserveBound;
+}
+
+/** A volume bound: the most reports of a source in one window. */
+export interface ObserveBound {
+  /** The most reports in one window: an integer above 0. */
+  readonly reports: number;
+  /** The length of the window: above 0. */
+  readonly per: Duration;
 }
 
 /**
@@ -1673,6 +1695,35 @@ export interface CauseShare {
   readonly reads: readonly CauseRead[];
 }
 
+/** One cited count of the national deaths of one cause over some years, with the rate of the source. */
+export interface RateRead {
+  /** The deaths of the cause over the years. */
+  readonly deaths: number;
+  /** The count of the years, 1 or more. */
+  readonly years: number;
+  /** The deaths in the year with the fewest deaths. */
+  readonly fewest: number;
+  /** The deaths in the year with the most deaths. */
+  readonly most: number;
+  /** The deaths of one million persons in one year, as the source gives it. */
+  readonly perMillion: number;
+  /** The citation of the source: the authors or the publisher, the title, the volume and the year. */
+  readonly source: string;
+  /** The URL of the source. */
+  readonly url: string;
+}
+
+/**
+ * The national deaths of one person in one year from one cause. No step of one person can avert more deaths of a cause
+ * than this rate, so a planner can use it as a bound.
+ */
+export interface CauseRate {
+  /** The deaths of one person in one year. The interval holds the exact Poisson interval of the count and the range of the years. */
+  readonly rate: Estimate;
+  /** The cited count that gives the rate. */
+  readonly read: RateRead;
+}
+
 /** The kinds of area of an alert: a county, or a forecast zone. */
 export type AlertArea = "county" | "zone";
 
@@ -1704,6 +1755,11 @@ export interface PersonPrior {
   readonly year: number;
   /** The ids of the sources of the people, for example `census.pep-county`. */
   readonly sources: readonly string[];
+  /**
+   * The mean people of one area with a read: the sum of the people over the sum of the areas, over the years. The deaths of
+   * one person times this count give the deaths of one area with a read.
+   */
+  readonly people?: number;
 }
 
 /**
@@ -1716,6 +1772,8 @@ export interface ScorePriors {
   readonly kinds: Readonly<Record<string, KindPrior>>;
   /** The probability of each CAP certainty value, from 0 to 1. */
   readonly certainty: Readonly<Partial<Record<Certainty, Estimate>>>;
+  /** The national deaths of one person in one year from each cause, by the id of the cause. A cause with no cited rate is absent. */
+  readonly causeRates?: Readonly<Record<string, CauseRate>>;
 }
 
 /**

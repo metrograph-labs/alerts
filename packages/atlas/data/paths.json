@@ -3820,5 +3820,47 @@
     "name": "www.post.gov.tw",
     "kind": "host",
     "note": "The host of the website of Chunghwa Post, the feed of chunghwa-post-rss."
+  },
+  {
+    "id": "www.boe.es",
+    "name": "www.boe.es",
+    "kind": "host",
+    "note": "The host of the official journal of Spain and its open data API, the API of boe-sumario-huelgas."
+  },
+  {
+    "id": "scioperi.mit.gov.it",
+    "name": "scioperi.mit.gov.it",
+    "kind": "host",
+    "note": "The host of the strike calendar of the Italian transport ministry, the feed of mit-scioperi-rss."
+  },
+  {
+    "id": "www.cgsse.it",
+    "name": "www.cgsse.it",
+    "kind": "host",
+    "note": "The host of the website of the CGSSE, the page of cgsse-calendario."
+  },
+  {
+    "id": "crusc-gepas.perlapa.gov.it",
+    "name": "crusc-gepas.perlapa.gov.it",
+    "kind": "host",
+    "note": "The host of the strike dashboard of the Italian public sector, the page of funzione-pubblica-cruscotto-scioperi."
+  },
+  {
+    "id": "www.dgert.gov.pt",
+    "name": "www.dgert.gov.pt",
+    "kind": "host",
+    "note": "The host of the website of DGERT, the page of dgert-avisos-previos-greve."
+  },
+  {
+    "id": "www.fmcs.gov",
+    "name": "www.fmcs.gov",
+    "kind": "host",
+    "note": "The host of the website of FMCS, the files of fmcs-f7-notices."
+  },
+  {
+    "id": "api.irail.be",
+    "name": "api.irail.be",
+    "kind": "host",
+    "note": "The host of the iRail API, the API of irail-disturbances."
   }
 ]
