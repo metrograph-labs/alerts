@@ -531,7 +531,7 @@
     "id": "cdn:imperva",
     "name": "Imperva, a content network and firewall",
     "kind": "cdn",
-    "note": "On 2026-11-18 DNS lookups gave canonical names of Imperva (incapdns.net, impervadns.net) for www.imperva.com, www.ncsc.govt.nz and www.thaicert.or.th."
+    "note": "On 2026-11-18 DNS lookups gave canonical names of Imperva (incapdns.net, impervadns.net) for www.imperva.com, www.ncsc.govt.nz and www.thaicert.or.th. On 2026-11-29 the answers of www.nasdaqtrader.com had the header x-cdn: Imperva and Incapsula cookies."
   },
   {
     "id": "cert-portal.siemens.com",

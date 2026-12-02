@@ -6,6 +6,7 @@
  * `splitFeed` also finds a cut feed.
  *
  * `readFeed` reads a feed in RSS 2.0 or Atom 1.0: the id, the title, the link, the time and the text of each entry.
+ * `openFeed` gives the channel and the items of a feed, with the elements of other namespaces, for a source that reads them.
  * `readCapIndex` reads the index of a CAP feed with it: the link of each CAP message.
  * `chooseInfo` chooses one info block. `capPolygon` and `capCircle` give the areas in the order of the
  * core. The package also has the readers of the CAP values. The check of XML signatures comes later.
@@ -15,7 +16,7 @@
  */
 
 export { capCircle, capPolygon, capPosition } from "./geometry.ts";
-export { ATOM_NAMESPACE, readFeed, type FeedEntry, type FeedRead } from "./feed.ts";
+export { ATOM_NAMESPACE, listOf, openFeed, readFeed, textOf, type FeedEntry, type FeedRead, type OpenFeed, type XmlObject } from "./feed.ts";
 export { parseXml, xmlFault, type XmlParse } from "./well-formed.ts";
 export { CAP_MEDIA_TYPE, readCapIndex, type CapIndexEntry, type CapIndexRead } from "./feed-index.ts";
 export { chooseInfo, DEFAULT_LANGUAGES, type ChosenInfo } from "./info.ts";
