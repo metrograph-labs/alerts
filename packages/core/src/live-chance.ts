@@ -1,3 +1,5 @@
+import { err, ok, type Result } from "@mark1russell7/optional";
+import { isRecord } from "@mark1russell7/optional/read";
 import { linesAt, matchPlaces } from "./assess.ts";
 import type { Certainty, Incident, Instant, PlaceId, ReportId, WatchedPlace } from "./contracts.ts";
 
@@ -110,4 +112,70 @@ export function liveChances(incidents: readonly Incident[], places: readonly Wat
   // A case with a band at one place is read, so an unknown line of the same incident there is not a separate no read.
   const read = (item: UnreadChance): boolean => chances.some((chance) => chance.case === item.case && chance.place === item.place && chance.source === item.source);
   return { chances, unread: unread.filter((item) => !read(item)) };
+}
+
+/** The schema of the file of the live chances (`live-chances/1`). */
+export const LIVE_CHANCES_SCHEMA = "live-chances/1";
+
+/**
+ * The file of the live chances: the result of `liveChances` with the window. The runtime writes it from a copy of its log,
+ * and a query of the risk in a window reads it. It holds the ids of the places and the anchors of the incidents, no area
+ * and no text of a report.
+ */
+export interface LiveChancesFile extends LiveChances {
+  readonly schema: typeof LIVE_CHANCES_SCHEMA;
+  /** The start of the window, as an ISO time. */
+  readonly at: string;
+  /** The length of the window in days. */
+  readonly days: number;
+}
+
+/**
+ * This function gives the file of the live chances of the open incidents at the places (`liveChances`).
+ *
+ * @param incidents - The incidents
+ * @param places - The watched places
+ * @param options - The start and the length of the window
+ * @throws RangeError when the window is not a finite number of days more than 0
+ */
+export function liveChancesFile(incidents: readonly Incident[], places: readonly WatchedPlace[], options: LiveChanceOptions): LiveChancesFile {
+  return { schema: LIVE_CHANCES_SCHEMA, at: new Date(options.at).toISOString(), days: options.days, ...liveChances(incidents, places, options) };
+}
+
+/** The certainties of a band, in the order of `CERTAINTY_CHANCE`. */
+const BANDED = new Set<string>(Object.entries(CERTAINTY_CHANCE).flatMap(([certainty, band]) => (band === undefined ? [] : [certainty])));
+
+/**
+ * This function reads the file of the live chances. It checks the schema, the window, and the band and the certainty of
+ * each chance. A problem names the field. It quotes no value of the file.
+ *
+ * @param value - The parsed JSON of the file
+ */
+export function parseLiveChances(value: unknown): Result<LiveChancesFile, readonly string[]> {
+  if (!isRecord(value)) return err(["The file of the live chances is not an object."]);
+  const problems: string[] = [];
+  if (value["schema"] !== LIVE_CHANCES_SCHEMA) problems.push(`The field schema is not ${LIVE_CHANCES_SCHEMA}.`);
+  const at = value["at"];
+  if (typeof at !== "string" || Number.isNaN(Date.parse(at))) problems.push("The field at is not an ISO time.");
+  const days = value["days"];
+  if (typeof days !== "number" || !(Number.isFinite(days) && days > 0)) problems.push("The field days is not a finite number of days more than 0.");
+  const text = (record: Readonly<Record<string, unknown>>, key: string): boolean => typeof record[key] === "string" && record[key] !== "";
+  const list = (key: string, check: (record: Readonly<Record<string, unknown>>) => boolean): unknown[] => {
+    const items = value[key];
+    if (!Array.isArray(items)) {
+      problems.push(`The field ${key} is not a list.`);
+      return [];
+    }
+    items.forEach((item: unknown, index) => {
+      if (!isRecord(item) || !text(item, "case") || !text(item, "place") || !text(item, "source") || !check(item)) problems.push(`The item ${String(index)} of ${key} is not valid.`);
+    });
+    return items;
+  };
+  const chances = list("chances", (item) => {
+    const band = typeof item["certainty"] === "string" && BANDED.has(item["certainty"]) ? CERTAINTY_CHANCE[item["certainty"] as Certainty] : undefined;
+    return band !== undefined && item["low"] === band[0] && item["high"] === band[1];
+  });
+  const unread = list("unread", () => true);
+  if (problems.length > 0) return err(problems);
+  return ok({ schema: LIVE_CHANCES_SCHEMA, at: at as string, days: days as number, chances: chances as IncidentChance[], unread: unread as UnreadChance[] });
 }
