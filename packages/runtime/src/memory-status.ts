@@ -59,13 +59,20 @@ export function procFields<N extends string>(text: string, names: readonly N[]):
 /** The fields of `/proc/meminfo` that the file holds, in bytes. */
 export const MEMINFO_FIELDS = ["MemAvailable", "MemTotal", "SwapTotal", "SwapFree", "Cached"] as const;
 
-/** The fields of `/proc/vmstat` that the file holds: the pages of swap in and of swap out since the start of the host. */
-export const VMSTAT_FIELDS = ["pswpin", "pswpout"] as const;
+/**
+ * The fields of `/proc/vmstat` that the file holds, since the start of the host. They are the pages of swap in and of swap
+ * out, and the count of the out-of-memory stops.
+ */
+export const VMSTAT_FIELDS = ["pswpin", "pswpout", "oom_kill"] as const;
 
-/** The memory of the host in bytes, and the pages of swap in and out since the last write. Each field can be absent. */
+/**
+ * The memory of the host in bytes, and the pages of swap in and out since the last write. The field `oomKills` is the count
+ * of the out-of-memory stops since the start of the host (AL-285). The next start reads it. Each field can be absent.
+ */
 export type HostMemory = Partial<Record<(typeof MEMINFO_FIELDS)[number], number>> & {
   readonly swapInPages?: number;
   readonly swapOutPages?: number;
+  readonly oomKills?: number;
 };
 
 /** The memory of the child in bytes: the fields of `process.memoryUsage()` and the heap limit of V8. */
@@ -178,7 +185,7 @@ export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
   const text = (): string => {
     const meminfo = ports.read(MEMINFO_PATH);
     const swap = swapOf();
-    const since = (field: (typeof VMSTAT_FIELDS)[number]): number | undefined => {
+    const since = (field: "pswpin" | "pswpout"): number | undefined => {
       const now = swap[field];
       const before = last[field];
       return now === undefined || before === undefined ? undefined : Math.max(0, now - before);
@@ -189,7 +196,12 @@ export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
     const host: HostMemory | undefined =
       meminfo === undefined
         ? undefined
-        : { ...procFields(meminfo, MEMINFO_FIELDS), ...(swapIn === undefined ? {} : { swapInPages: swapIn }), ...(swapOut === undefined ? {} : { swapOutPages: swapOut }) };
+        : {
+            ...procFields(meminfo, MEMINFO_FIELDS),
+            ...(swapIn === undefined ? {} : { swapInPages: swapIn }),
+            ...(swapOut === undefined ? {} : { swapOutPages: swapOut }),
+            ...(swap.oom_kill === undefined ? {} : { oomKills: swap.oom_kill }),
+          };
     const usage = ports.usage();
     const readyAt = ports.readyAt();
     return memoryStatusText({

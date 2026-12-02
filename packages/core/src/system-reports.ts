@@ -237,6 +237,45 @@ export interface LogIntegrity {
   readonly problems: readonly string[];
 }
 
+/** One time when the count of the out-of-memory stops of the host of this copy grew (AL-285). */
+export interface MemoryKill {
+  /** The time of the read that saw the growth. The stop was at this time or before it. */
+  readonly at: Instant;
+  /** The count of the stops of the host since its start, after the growth. */
+  readonly count: number;
+}
+
+/**
+ * The memory watch of the host of this copy (AL-285). The runtime reads the free memory of the host at each pass. A host
+ * with too little free memory slows the runtime, and the kernel can stop the runtime. Each condition is a fact of this copy.
+ */
+export interface MemoryWatch {
+  /** The floor of the free memory of the host in bytes. A free memory below the floor for the time `hold` is a condition. */
+  readonly floor: number;
+  /** The time that the free memory stays below the floor before it is a condition. */
+  readonly hold: Duration;
+  /** The last read of the free memory of the host in bytes. A watch with no read keeps the open line of the low memory. */
+  readonly read?: { readonly at: Instant; readonly available: number };
+  /** The time of the first read below the floor, with no read at or above the floor after it. */
+  readonly lowSince?: Instant;
+  /** The times when the count of the out-of-memory stops of the host grew, the oldest first. */
+  readonly kills: readonly MemoryKill[];
+}
+
+/** The time after a stop for lack of memory during which its system report stays open. Thus the digest of the day shows it. */
+export const MEMORY_KILL_WINDOW: Duration = 24 * 60 * 60 * 1000;
+
+/** This function gives the time when the low memory of a watch is a condition, or `undefined` when the memory is not low (AL-285). */
+export function memoryLowAt(watch: MemoryWatch): Instant | undefined {
+  return watch.lowSince === undefined ? undefined : watch.lowSince + watch.hold;
+}
+
+/** This function gives the latest stop of a watch in `MEMORY_KILL_WINDOW` before `at`, or `undefined` (AL-285). */
+export function recentKill(watch: MemoryWatch, at: Instant): MemoryKill | undefined {
+  const kill = watch.kills[watch.kills.length - 1];
+  return kill !== undefined && at - kill.at < MEMORY_KILL_WINDOW ? kill : undefined;
+}
+
 /** The time after a recovery of the log during which its system report stays open. Thus the digest of the day shows it. */
 export const LOG_RECOVERY_WINDOW: Duration = 24 * 60 * 60 * 1000;
 
@@ -504,6 +543,12 @@ export interface SystemSnapshot {
    * `null` tells that the last check did not fail: the open line ends. With no field, the open line stays open.
    */
   readonly integrity?: LogIntegrity | null;
+  /**
+   * The memory watch of the host of this copy (AL-285). The low memory and a recent stop for lack of memory are conditions.
+   * The value `null` tells that this copy has no watch: each open line of the memory ends. With no field, each open line
+   * stays open. Each condition is a fact of this copy.
+   */
+  readonly memory?: MemoryWatch | null;
   /** The blocks of the event loop of this copy (AL-88). The blocks in `LOOP_BLOCK_WINDOW` before the time of the snapshot are one condition. */
   readonly blocks?: readonly LoopBlock[];
   /**
@@ -919,6 +964,19 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   const recovery = recentRecovery(snapshot.recoveries ?? [], at);
   if (recovery !== undefined) conditions.set(LOG_LINE, logCondition(recovery));
   if (snapshot.integrity !== undefined && snapshot.integrity !== null) conditions.set(INTEGRITY_LINE, integrityCondition(snapshot.integrity));
+  // The memory of the host is a fact of this copy (AL-285). A watch with no read keeps its open lines: after a restart, the
+  // first read comes later, and the list of stops starts empty. Thus a restart sends no cancel and no new alert.
+  const memory = snapshot.memory ?? undefined;
+  if (memory !== undefined) {
+    // An open line keeps its start while the memory stays low, also across a restart with a new span.
+    const lowOpen = lines.open[MEMORY_LOW_LINE];
+    const kept = lowOpen === undefined ? undefined : (openSince(lowOpen) ?? at);
+    const low = memoryLowAt(memory);
+    if (memory.lowSince !== undefined && low !== undefined && (kept !== undefined || at >= low)) conditions.set(MEMORY_LOW_LINE, memoryLowCondition(memory, snapshot.copy, kept ?? memory.lowSince));
+    else if (memory.read === undefined && kept !== undefined) conditions.set(MEMORY_LOW_LINE, memoryLowCondition(memory, snapshot.copy, kept));
+    const kill = recentKill(memory, at) ?? openKill(lines.open[MEMORY_KILL_LINE], at);
+    if (kill !== undefined) conditions.set(MEMORY_KILL_LINE, memoryKillCondition(kill, snapshot.copy));
+  }
   const blocks = recentBlocks(snapshot.blocks ?? [], at);
   if (blocks.length > 0) conditions.set(LOOP_LINE, loopCondition(blocks, snapshot.copy, lineClass(lines.open[LOOP_LINE])));
   // The dark spans come from the own records of this copy, not from the merged receipts (AL-236). Imports can fill the receipts.
@@ -982,6 +1040,7 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     if (condition === undefined && snapshot.uses === undefined && name.startsWith(USE_LINE)) continue;
     if (condition === undefined && snapshot.joint === undefined && name.startsWith(JOINT_LINE)) continue;
     if (condition === undefined && snapshot.integrity === undefined && name === INTEGRITY_LINE) continue;
+    if (condition === undefined && snapshot.memory === undefined && name.startsWith(MEMORY_LINE)) continue;
     if (condition === undefined && snapshot.period === undefined && name === DARK_LINE) continue;
     if (condition === undefined && snapshot.drift === undefined && name.startsWith(DRIFT_LINE)) continue;
     if (condition === undefined && unreadUses.some((prefix) => name.startsWith(prefix))) continue;
@@ -1174,6 +1233,15 @@ const LOG_LINE = "log";
 
 // The name of the line of the failed integrity check of the log. A later failed check in an open line gives an update.
 const INTEGRITY_LINE = "log-check";
+
+// The start of the name of each line of the memory of the host of this copy (AL-285).
+const MEMORY_LINE = "memory/";
+
+// The name of the line of the low memory of the host. Its start is its only fact, thus a change of the free memory gives no update.
+const MEMORY_LOW_LINE = `${MEMORY_LINE}low`;
+
+// The name of the line of the stops for lack of memory. A later stop in the window of an open line gives an update.
+const MEMORY_KILL_LINE = `${MEMORY_LINE}kill`;
 
 // The name of the line of the blocks of the event loop. A block of a higher class in the window of an open line gives an update.
 const LOOP_LINE = "loop";
@@ -2135,6 +2203,70 @@ function loopCondition(blocks: readonly LoopBlock[], copy: string | undefined, h
     parameters: { longest: [String(longest.size)], at: [String(longest.at)], count: [String(blocks.length)], ...measures },
   };
 }
+
+// The subject of a fact of this copy: the copy by its id, or this copy when the copy has no id.
+function copySubject(copy: string | undefined): Subject {
+  return { system: COPY_SUBJECT, id: copy ?? "this", label: copy === undefined ? "This copy" : `Copy ${copy}` };
+}
+
+// The start of the span of an open line of the low memory, from its facts, or `undefined`.
+function openSince(line: SystemLine): Instant | undefined {
+  const { since } = JSON.parse(line.facts) as { readonly since?: unknown };
+  return typeof since === "number" ? since : undefined;
+}
+
+// The stop of an open line of the stops for lack of memory while it is in `MEMORY_KILL_WINDOW` before `at`, or `undefined`.
+function openKill(line: SystemLine | undefined, at: Instant): MemoryKill | undefined {
+  if (line === undefined) return undefined;
+  const facts = JSON.parse(line.facts) as { readonly at?: unknown; readonly count?: unknown };
+  if (typeof facts.at !== "number" || typeof facts.count !== "number") return undefined;
+  return at - facts.at < MEMORY_KILL_WINDOW ? { at: facts.at, count: facts.count } : undefined;
+}
+
+// Low memory slows the runtime, and the kernel can stop it. Thus it gets `notice` (AL-285). Only the start of the span is a
+// fact. Thus a change of the free memory in the span gives no update.
+function memoryLowCondition(watch: MemoryWatch, copy: string | undefined, since: Instant): Condition {
+  const code = `${COPY_KIND}.memory`;
+  const mib = (bytes: number): string => `${String(Math.round(bytes / MIB))} MiB`;
+  const free = watch.read === undefined ? "" : ` The last read was ${mib(watch.read.available)}.`;
+  return {
+    facts: { since },
+    kind: { code, label: kindLabel(code) },
+    severity: "moderate",
+    urgency: "expected",
+    response: ["assess"],
+    onset: since,
+    areas: [],
+    about: [copySubject(copy)],
+    headline: `The free memory of the host of ${copy === undefined ? "this copy" : `the copy ${copy}`} is below ${mib(watch.floor)} since ${new Date(since).toISOString()}.`,
+    description: `The free memory stayed below its floor for ${stepSizeText(watch.hold)} or more.${free} With too little memory, the runtime slows, and the kernel can stop it.`,
+    instruction: "Examine the processes and the swap of the computer. Stop a large process, or give the computer more memory.",
+    parameters: { floor: [String(watch.floor)], ...(watch.read === undefined ? {} : { available: [String(watch.read.available)] }) },
+  };
+}
+
+// A stop for lack of memory can stop the runtime or a process that it needs. Thus it gets `notice` (AL-285). Each growth of the
+// count is a new fact. Thus a second stop in the window gives an update.
+function memoryKillCondition(kill: MemoryKill, copy: string | undefined): Condition {
+  const code = `${COPY_KIND}.oom`;
+  return {
+    facts: { at: kill.at, count: kill.count },
+    kind: { code, label: kindLabel(code) },
+    severity: "moderate",
+    urgency: "expected",
+    response: ["assess"],
+    onset: kill.at,
+    areas: [],
+    about: [copySubject(copy)],
+    headline: `The kernel of the host of ${copy === undefined ? "this copy" : `the copy ${copy}`} stopped a process for lack of memory.`,
+    description: `The count of the out-of-memory stops of the host became ${String(kill.count)} at ${new Date(kill.at).toISOString()} or before. The stopped process can be the runtime.`,
+    instruction: "Examine the kernel log of the computer for the stopped process. Then examine the memory of the computer.",
+    parameters: { count: [String(kill.count)], at: [String(kill.at)] },
+  };
+}
+
+// The count of the bytes in one mebibyte.
+const MIB = 1024 * 1024;
 
 // The text of each cause of a dark span (AL-236).
 const DARK_CAUSE_TEXT: Readonly<Record<DarkCause, string>> = {

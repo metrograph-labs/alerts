@@ -165,6 +165,7 @@ import {
   type CopySettings,
   type DriftCommandConfig,
   type DriftConfig,
+  type MemoryConfig,
   type ExpectationConfig,
   type OutageConfig,
   type OutagePersonConfig,
@@ -1885,6 +1886,16 @@ export const driftConfigSchema: z.ZodType<DriftConfig, DriftConfig> = schemaOf<D
     .readonly(),
 );
 
+/** This schema checks the memory watch of the host of one copy (AL-285): a floor of 1 MiB or more, and a time below it. */
+export const memoryConfigSchema: z.ZodType<MemoryConfig, MemoryConfig> = schemaOf<MemoryConfig>()(
+  z
+    .strictObject({
+      floor: z.int().min(1, "The floor of the free memory is an integer in MiB, 1 or more."),
+      hold: durationSchema.exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks the policy of a down channel (AL-65). A run opens a line at 1 failed call or more. */
 export const channelDownConfigSchema: z.ZodType<ChannelDownConfig, ChannelDownConfig> = schemaOf<ChannelDownConfig>()(
   z.strictObject({ failures: z.number().int().min(1).exactOptional(), span: durationSchema.exactOptional() }).readonly(),
@@ -2047,6 +2058,7 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       sounder: copySounderSchema.exactOptional(),
       mesh: copyMeshSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
+      memory: memoryConfigSchema.exactOptional(),
       phoneIntake: z
         .string()
         .regex(PHONE_ORIGIN, "The phone origin of the intake is https and a host of two labels or more, with no path.")

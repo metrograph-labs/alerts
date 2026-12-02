@@ -74,6 +74,10 @@ import {
   useUnreadAt,
   type LogRecovery,
   type LogIntegrity,
+  MEMORY_KILL_WINDOW,
+  memoryLowAt,
+  type MemoryWatch,
+  recentKill,
   type StalePlace,
   type RouteLoad,
   type StoreBound,
@@ -1458,6 +1462,77 @@ describe("the report of a failed integrity check of the log (AL-223)", () => {
     expect(codes(later.reports)).toEqual([["update", "system.log.check"]]);
     expect(codes(systemReports(later.lines, snapshot({ integrity: null }), START + 2_000).reports)).toEqual([["cancel", "system.log.check"]]);
     expect(levels(first.reports, WATCHER, START)).toEqual(["notice"]);
+  });
+});
+
+describe("the memory reports of the host of a copy (AL-285)", () => {
+  const START = Date.UTC(2026, 11, 2, 12);
+  const MIB = 1024 * 1024;
+  const HOLD = 5 * 60_000;
+  const WATCHER: PersonWatch = { ...NEIGHBOR, subjects: [{ system: COPY_SUBJECT }] };
+  // Made-up round numbers. They are not the memory of a real host.
+  const watch = (fields: Partial<MemoryWatch> = {}): MemoryWatch => ({ floor: 100 * MIB, hold: HOLD, read: { at: START, available: 400 * MIB }, kills: [], ...fields });
+  const codes = (reports: readonly Report[]) => reports.map((report) => [report.op, report.kind.code]);
+
+  it("gives an alert after the hold below the floor, no update while the memory changes, and a cancel above the floor", () => {
+    expect(unknownKinds(["system.copy.memory", "system.copy.oom"])).toEqual([]);
+    const low = watch({ read: { at: START, available: 60 * MIB }, lowSince: START });
+    expect(memoryLowAt(low)).toBe(START + HOLD);
+    expect(systemReports(NO_SYSTEM_LINES, snapshot({ memory: low, copy: "copy-a" }), START + HOLD - 1).reports).toEqual([]);
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ memory: low, copy: "copy-a" }), START + HOLD);
+    expect(first.reports).toMatchObject([
+      {
+        op: "alert",
+        kind: { code: "system.copy.memory", label: "Low memory of a copy host" },
+        severity: "moderate",
+        urgency: "expected",
+        onset: START,
+        about: [{ system: COPY_SUBJECT, id: "copy-a" }],
+        headline: "The free memory of the host of the copy copy-a is below 100 MiB since 2026-12-02T12:00:00.000Z.",
+        parameters: { floor: [String(100 * MIB)], available: [String(60 * MIB)] },
+      },
+    ]);
+    expect(first.reports[0]!.description).toContain("The last read was 60 MiB.");
+    expect(Object.keys(first.lines.open)).toEqual(["memory/low"]);
+    expect(levels(first.reports, WATCHER, START + HOLD)).toEqual(["notice"]);
+    // Only the start of the span is a fact. A new read in the span gives no update.
+    const lower = watch({ read: { at: START + HOLD + 60_000, available: 20 * MIB }, lowSince: START });
+    expect(systemReports(first.lines, snapshot({ memory: lower, copy: "copy-a" }), START + HOLD + 60_000).reports).toEqual([]);
+    const up = watch({ read: { at: START + HOLD + 120_000, available: 300 * MIB } });
+    expect(codes(systemReports(first.lines, snapshot({ memory: up, copy: "copy-a" }), START + HOLD + 120_000).reports)).toEqual([["cancel", "system.copy.memory"]]);
+  });
+
+  it("keeps the open lines with no read or no field, and ends them with null", () => {
+    const low = watch({ read: { at: START, available: 60 * MIB }, lowSince: START, kills: [{ at: START, count: 1 }] });
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ memory: low }), START + HOLD);
+    expect(codes(first.reports).sort()).toEqual([["alert", "system.copy.memory"], ["alert", "system.copy.oom"]]);
+    expect(first.reports.find((report) => report.kind.code === "system.copy.memory")!.headline).toContain("of this copy is below");
+    // A new start has no read and no kill in its list yet: the open lines stay, with the same facts, thus no report.
+    const unread: MemoryWatch = { floor: 100 * MIB, hold: HOLD, kills: [] };
+    expect(systemReports(first.lines, snapshot({ memory: unread }), START + HOLD + 60_000).reports).toEqual([]);
+    // The first read after the start is low again: the line keeps its start, thus no report.
+    const again = watch({ read: { at: START + HOLD + 120_000, available: 50 * MIB }, lowSince: START + HOLD + 120_000, kills: [] });
+    expect(systemReports(first.lines, snapshot({ memory: again }), START + HOLD + 120_000).reports).toEqual([]);
+    expect(systemReports(first.lines, snapshot({}), START + HOLD + 60_000).reports).toEqual([]);
+    expect(codes(systemReports(first.lines, snapshot({ memory: null }), START + HOLD + 60_000).reports).sort()).toEqual([["cancel", "system.copy.memory"], ["cancel", "system.copy.oom"]]);
+  });
+
+  it("gives an alert for a kill, an update for a later kill, and a cancel at the end of the window", () => {
+    const one = watch({ kills: [{ at: START, count: 3 }] });
+    expect(recentKill(one, START + MEMORY_KILL_WINDOW - 1)).toEqual({ at: START, count: 3 });
+    expect(recentKill(one, START + MEMORY_KILL_WINDOW)).toBeUndefined();
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ memory: one, copy: "copy-b" }), START);
+    expect(first.reports).toMatchObject([{ op: "alert", kind: { code: "system.copy.oom" }, onset: START, about: [{ system: COPY_SUBJECT, id: "copy-b" }], parameters: { count: ["3"] } }]);
+    expect(first.reports[0]!.description).toContain("became 3 at 2026-12-02T12:00:00.000Z or before");
+    expect(levels(first.reports, WATCHER, START)).toEqual(["notice"]);
+    expect(systemReports(first.lines, snapshot({ memory: one, copy: "copy-b" }), START + 60_000).reports).toEqual([]);
+    const two = watch({ kills: [{ at: START, count: 3 }, { at: START + 60_000, count: 4 }] });
+    const later = systemReports(first.lines, snapshot({ memory: two, copy: "copy-b" }), START + 60_000);
+    expect(codes(later.reports)).toEqual([["update", "system.copy.oom"]]);
+    // After a restart the list is empty: the open line stays in its window, and it ends at the end of the window.
+    const fresh = watch();
+    expect(systemReports(later.lines, snapshot({ memory: fresh, copy: "copy-b" }), START + 120_000).reports).toEqual([]);
+    expect(codes(systemReports(later.lines, snapshot({ memory: fresh, copy: "copy-b" }), START + 60_000 + MEMORY_KILL_WINDOW).reports)).toEqual([["cancel", "system.copy.oom"]]);
   });
 });
 

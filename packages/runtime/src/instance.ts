@@ -141,6 +141,7 @@ import type { UseRead } from "@mark1russell7/stack-spend";
 import { limitProblems, limitWatches, type LimitWatch } from "./use.ts";
 import { jointReader, jointWatch, type JointWatch } from "./joint.ts";
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
+import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
 import { chainProblems, chainWatch, readChain } from "./chain.ts";
 import { balanceWatch, SPEND_UNIT, spendEntryOf, spendGates, spendQuota, spendUnits, spendWatch, type BalanceWatch, type SpendGates, type SpendWatch } from "./balance.ts";
@@ -1087,6 +1088,18 @@ export interface InstanceOptions {
   /** This function gives the last integrity check of the log when it failed, or `null` (AL-223). Its report is a system report. */
   readonly logIntegrity?: () => LogIntegrity | null;
   /**
+   * The reads of the memory of the host (AL-285). The watch operates when the settings of the copy have the field `memory`, or
+   * on a Linux host. With no reads, the copy has no memory watch.
+   */
+  readonly hostMemory?: {
+    /** This function reads a small file synchronously: the files of `/proc`. A file that is not there gives `undefined`. */
+    readonly read: (path: string) => string | undefined;
+    /** It is `true` on a Linux host. Then the watch operates also with no field `memory` in the settings of the copy. */
+    readonly linux: boolean;
+    /** The count of the stops of the host in the memory status file of the last run (`statusKills()`). */
+    readonly lastKills?: number;
+  };
+  /**
    * The heap limit of the process in bytes (AL-249). The route line of the copy comes from it. The default is `heap_size_limit`
    * of V8 at the start. A test gives a value.
    */
@@ -1550,6 +1563,12 @@ export function openInstance(options: InstanceOptions): Instance {
   const joint = jointOf(options, clock, wall);
   // The drift checks are a setting of the copy (copy.json), not of the configuration: a mirror takes the configuration of another host.
   const drift = copy.drift === undefined ? undefined : driftWatch({ commands: copy.drift.commands, ...(options.driftRunner === undefined ? {} : { run: options.driftRunner }) });
+  // The memory watch is a setting of the copy too: each host has its own memory (AL-285).
+  const memorySettings = options.hostMemory === undefined ? undefined : memoryWatchSettings(copy.memory, options.hostMemory.linux);
+  const memory =
+    options.hostMemory === undefined || memorySettings === undefined
+      ? undefined
+      : hostMemoryWatch({ ...memorySettings, read: options.hostMemory.read, ...(options.hostMemory.lastKills === undefined ? {} : { lastKills: options.hostMemory.lastKills }) });
   // The billing watch reads the host of a down copy (AL-70). The loop exists before the first read, and only a pass starts a read.
   const billing =
     worker === undefined || !peers.some((peer) => peer.billing !== undefined)
@@ -1702,6 +1721,8 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(options.phase === undefined ? {} : { phase: options.phase }),
     // A failed integrity check of the log is a line of system reports (AL-223).
     ...(options.logIntegrity === undefined ? {} : { integrity: options.logIntegrity }),
+    // The low memory and each stop for lack of memory of the host are lines of system reports (AL-285).
+    ...(memory === undefined ? {} : { memory: memory.memory }),
     // Each pass reads the replies of the texts, the spend of Twilio and the presses of the reminder calls when each read is due.
     // The billing watch reads the billing of a down copy (AL-70).
     ...(reads.length === 0 && billing === undefined ? {} : { reads: [...reads, ...(billing === undefined ? [] : [billing])] }),
