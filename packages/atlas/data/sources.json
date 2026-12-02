@@ -31926,5 +31926,405 @@
       "https://www.post.gov.tw/robots.txt"
     ],
     "round": 77
+  },
+  {
+    "id": "gdelt-events-strike",
+    "name": "GDELT 2.0 Event Database: the events with the CAMEO code 143, conduct strike or boycott",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.gdeltproject.org/data.html",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gdeltproject.org/about.html#termsofuse",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms permit unlimited and unrestricted use of each dataset with no fee, and redistribution in any form. Each use or redistribution cites the GDELT Project with a link to its site. The robots.txt of gdeltproject.org disallows only /data/, and data.gdeltproject.org has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "every 15 minutes",
+    "history": "The files of 15 minutes. The round read the 96 files of 2026-12-01, from 00:00 UTC to 23:45 UTC.",
+    "rateLimit": "No published limit. The adapter of gdelt-events asks once each 15 minutes.",
+    "calibration": null,
+    "coverage": "World: the news events that GDELT codes as 143, conduct strike or boycott. The 96 files had 49 such events in 117151 events, from 35 articles.",
+    "origins": [
+      "news-media"
+    ],
+    "path": [
+      "data.gdeltproject.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Most events of the code are not labor actions. In the read, 7 of 35 articles told of a strike, a strike vote or a union protest. Many others told of military strikes. An adapter must confirm each event."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The code 143 includes the strikes, and the event files give it with a place and no key. The adapter of gdelt-events reads its root code 14 already. But the code is noisy, so an adapter must confirm each event.",
+    "evidence": [
+      "https://www.gdeltproject.org/data.html",
+      "https://www.gdeltproject.org/about.html#termsofuse",
+      "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "https://data.gdeltproject.org/gdeltv2/20261201120000.export.CSV.zip",
+      "https://gdeltproject.org/robots.txt",
+      "https://data.gdeltproject.org/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "boe-sumario-huelgas",
+    "name": "Agencia Estatal BOE (Spain): the open data API of the daily summary of the official journal, for the orders of minimum services in a strike",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.boe.es/datosabiertos/api/api.php",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The reuse conditions follow the standard licence of a resolution of the agency of 2024-06-27. They permit commercial and non-commercial reuse, copy, distribution and change. Each reuse cites the BOE with a link and keeps the meaning of the content. The terms tell nothing of automated reading. The robots.txt of www.boe.es does not disallow /datosabiertos/."
+    },
+    "cost": "free",
+    "delay": "The same day: each order comes in the summary of its day, 5 or 6 days before the strike in the read. The summary has no issue on Sundays.",
+    "history": "The round read the 26 summaries from 2026-11-01 to 2026-12-01 (https://www.boe.es/datosabiertos/api/boe/sumario/{aaaammdd}). The 5 Sundays gave 404.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Spain: the orders of the government that set the minimum services of a strike in an essential service of the state. The 26 summaries had 6402 titles and 7 such orders.",
+    "origins": [
+      "aeboe"
+    ],
+    "path": [
+      "www.boe.es"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The API gives each daily summary with no key, and the terms permit commercial reuse. In November 2026 it gave the minimum services of a general strike and of two Correos strikes.",
+    "evidence": [
+      "https://www.boe.es/datosabiertos/api/api.php",
+      "https://www.boe.es/datosabiertos/api/boe/sumario/20261106",
+      "https://www.boe.es/datosabiertos/api/boe/sumario/20261107",
+      "https://www.boe.es/datosabiertos/api/boe/sumario/20261119",
+      "https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion",
+      "https://www.boe.es/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "mit-scioperi-rss",
+    "name": "Ministero delle Infrastrutture e dei Trasporti (Italy): the RSS feed of the strike calendar",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://scioperi.mit.gov.it/mit2/public/scioperi/rss",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.mit.gov.it/note-legali",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The legal notes of www.mit.gov.it give the content under CC-BY 3.0 IT, with a citation of the source. They tell nothing of automated reading. The robots.txt of scioperi.mit.gov.it gave no connection."
+    },
+    "cost": "free",
+    "delay": "unknown (the host did not answer)",
+    "history": "unknown (the host did not answer)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the strikes in transport that the ministry lists. A project on GitHub names this feed as its data source.",
+    "origins": [
+      "mit-italy"
+    ],
+    "path": [
+      "scioperi.mit.gov.it"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The host gave no connection again, as in round 56. Thus the round read no item and no robots.txt.",
+    "evidence": [
+      "https://www.mit.gov.it/calendario-scioperi",
+      "https://www.mit.gov.it/note-legali",
+      "https://www.mit.gov.it/robots.txt",
+      "https://scioperi.mit.gov.it/robots.txt",
+      "https://github.com/MRJonam91/sciopero-oggi"
+    ],
+    "round": 78
+  },
+  {
+    "id": "cgsse-calendario",
+    "name": "Commissione di Garanzia Sciopero (Italy): the public calendar of strikes",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.cgsse.it/calendario-scioperi",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.cgsse.it/calendario-scioperi",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host gave no connection, so the round read no terms and no robots.txt."
+    },
+    "cost": "free",
+    "delay": "unknown (the host did not answer)",
+    "history": "unknown (the host did not answer)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the strikes in the essential public services of all sectors. An unofficial copy tells that each strike has its sector, company, scope, area, unions and status.",
+    "origins": [
+      "cgsse"
+    ],
+    "path": [
+      "www.cgsse.it"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The host gave no connection again, as in round 56.",
+    "evidence": [
+      "https://www.cgsse.it/robots.txt",
+      "https://github.com/Matti111/infotreno-data"
+    ],
+    "round": 78
+  },
+  {
+    "id": "infotreno-scioperi-copy",
+    "name": "infotreno-data: an unofficial copy of the rail strikes of the CGSSE calendar on GitHub (scioperi.json)",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://github.com/Matti111/infotreno-data",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://github.com/Matti111/infotreno-data",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The root of the repository has no licence file. Its README tells that the file is not an official service."
+    },
+    "cost": "free",
+    "delay": "Twice each day, from a scheduled workflow.",
+    "history": "The rail strikes of the next 90 days only.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the national, rail and transport strikes of the CGSSE calendar, with the dates, company, scope, area, hours and status.",
+    "origins": [
+      "cgsse"
+    ],
+    "path": [
+      "github.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The file is an unofficial copy with no licence. The atlas needs the official calendar of the CGSSE.",
+    "evidence": [
+      "https://github.com/Matti111/infotreno-data",
+      "https://api.github.com/repos/Matti111/infotreno-data/readme",
+      "https://api.github.com/repos/Matti111/infotreno-data/contents/"
+    ],
+    "round": 78
+  },
+  {
+    "id": "funzione-pubblica-cruscotto-scioperi",
+    "name": "Dipartimento della Funzione Pubblica (Italy): the dashboard of the strikes in the public sector (GEPAS)",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://crusc-gepas.perlapa.gov.it/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.perlapa.gov.it/note-legali-di-gepas-cruscotto-degli-scioperi.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The legal notes give the content under CC-BY-SA 4.0. Reuse is free, also for commercial use, with the source and the same licence for each derived work. They tell nothing of automated reading. The robots.txt of each host gave 404."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Italy: the strikes that the unions announce in the public administrations.",
+    "origins": [
+      "funzione-pubblica"
+    ],
+    "path": [
+      "crusc-gepas.perlapa.gov.it"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page is a script application with no item in its HTML. Its script calls an API with no documentation, and the round did not call it.",
+    "evidence": [
+      "https://crusc-gepas.perlapa.gov.it/",
+      "https://crusc-gepas.perlapa.gov.it/main-B5LEWSXC.js",
+      "https://crusc-gepas.perlapa.gov.it/robots.txt",
+      "https://www.perlapa.gov.it/note-legali-di-gepas-cruscotto-degli-scioperi.html",
+      "https://www.perlapa.gov.it/robots.txt",
+      "https://www.funzionepubblica.gov.it/it/note-legali/"
+    ],
+    "round": 78
+  },
+  {
+    "id": "dgert-avisos-previos-greve",
+    "name": "DGERT (Portugal): the page of the advance notices of strikes",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.dgert.gov.pt/etiquetas/avisos-previos-de-greve",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.dgert.gov.pt/etiquetas/avisos-previos-de-greve",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The host failed its TLS check, so the round read no terms and no robots.txt."
+    },
+    "cost": "free",
+    "delay": "unknown (the host failed its TLS check)",
+    "history": "unknown (the host failed its TLS check)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Portugal: the advance notices of strikes, from the name of the page.",
+    "origins": [
+      "dgert"
+    ],
+    "path": [
+      "www.dgert.gov.pt"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The host failed its TLS check two times, and the round did not go around the error.",
+    "evidence": [
+      "https://www.dgert.gov.pt/robots.txt",
+      "https://www.dgert.gov.pt/etiquetas/avisos-previos-de-greve"
+    ],
+    "round": 78
+  },
+  {
+    "id": "fmcs-f7-notices",
+    "name": "FMCS (United States): the monthly Excel files of the F-7 notices of collective bargaining",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.fmcs.gov/resources/documents-and-data/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.fmcs.gov/resources/documents-and-data/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms page. The robots.txt of www.fmcs.gov permits all paths."
+    },
+    "cost": "free",
+    "delay": "Monthly: on 2026-12-01 the page had the file of November 2026.",
+    "history": "The page lists one file for each month of 2025 and 2026.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "United States: each notice that a party sends to FMCS before a contract ends or opens. A notice is not a strike, but it tells of a coming negotiation.",
+    "origins": [
+      "fmcs"
+    ],
+    "path": [
+      "www.fmcs.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A notice of bargaining is a lead indicator, not a labor action. The files come once each month.",
+    "evidence": [
+      "https://www.fmcs.gov/resources/documents-and-data/",
+      "https://www.fmcs.gov/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "esdc-work-stoppages",
+    "name": "ESDC Labour Program (Canada): the page of the work stoppage data",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://www.canada.ca/en/employment-social-development/services/collective-bargaining-data/work-stoppages.html",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.canada.ca/en/transparency/terms.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The terms of Canada.ca permit non-commercial reproduction with no further permission. The round found no grant for commercial use. The terms tell nothing of automated reading."
+    },
+    "cost": "free",
+    "delay": "Months: the page of 2026-09-30 had the data to September 2026.",
+    "history": "The figures of earlier years, and the months of 2026 to September.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Canada: the strikes and lockouts of 10 or more person-days not worked, as totals by sector and jurisdiction.",
+    "origins": [
+      "esdc-labour-program"
+    ],
+    "path": [
+      "www.canada.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page gives totals with a delay of months, not each event. The terms limit commercial copies.",
+    "evidence": [
+      "https://www.canada.ca/en/employment-social-development/services/collective-bargaining-data/work-stoppages.html",
+      "https://www.canada.ca/en/transparency/terms.html",
+      "https://www.canada.ca/robots.txt"
+    ],
+    "round": 78
+  },
+  {
+    "id": "irail-disturbances",
+    "name": "iRail (Belgium): the API of the disturbances of the national rail",
+    "classes": [
+      "civic.labor-action"
+    ],
+    "url": "https://api.irail.be/v1/disturbances/?format=json&lang=en",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://docs.irail.be/",
+      "automated": "limited",
+      "redistribution": "unclear",
+      "note": "The documentation permits 3 requests each second, with 5 burst requests, and gives no licence. The host api.irail.be has no robots.txt. iRail is a third-party service on the data of SNCB."
+    },
+    "cost": "free",
+    "delay": "The current disturbances and planned works.",
+    "history": "On 2026-12-01 the API gave 32 items, and all of them were planned works.",
+    "rateLimit": "3 requests each second for each IP address, with 5 burst requests.",
+    "calibration": null,
+    "coverage": "Belgium: the disturbances and planned works of the national rail. A rail strike is a possible item, but the read had none.",
+    "origins": [
+      "sncb"
+    ],
+    "path": [
+      "api.irail.be"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The read had no strike item, and the documentation gives no licence. The service is a third-party copy of the data of SNCB.",
+    "evidence": [
+      "https://api.irail.be/v1/disturbances/?format=json&lang=en",
+      "https://docs.irail.be/",
+      "https://api.irail.be/robots.txt"
+    ],
+    "round": 78
   }
 ]
