@@ -2893,7 +2893,7 @@
     "references": [
       "No hazard list names this class. Found by the search for missing classes."
     ],
-    "gap": null,
+    "gap": "AL-195: the gate reads the terms. nps-alerts-api needs a key, and its terms are unclear about automated reading, so it is at risk. bc-parks-advisories is the one source with no risk. usfs-recreation-status is later.",
     "round": 1
   },
   {
@@ -3031,7 +3031,7 @@
     "references": [
       "UNDRR-ISC HIPs 2025: BI0604 Human-Wildlife Conflict"
     ],
-    "gap": null,
+    "gap": "AL-195: the gate reads the terms. nps-alerts-api needs a key, and its terms are unclear about automated reading, so it is at risk. bc-parks-advisories is the one source with no risk.",
     "round": 1
   },
   {

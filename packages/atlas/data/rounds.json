@@ -5942,5 +5942,44 @@
       "members": 1757,
       "cause": "Round 88 adds 8 sources for the shutoffs for wildfire safety. The new plan has risks, so the class keeps no source with no risk. Thus the gaps stay at 39."
     }
+  },
+  {
+    "round": 89,
+    "date": "2026-12-02",
+    "by": "One session, for the change of the gate of AL-195.",
+    "method": "No web search. The gate of the coverage now reads the terms of each source. The round records the measures after the change.",
+    "lists": [
+      "The terms of each source in sources.json: https://github.com/metrograph-labs/alerts/blob/main/packages/atlas/data/sources.json"
+    ],
+    "queries": [],
+    "notes": [
+      "A source is at risk when its terms forbid automated reading.",
+      "A source is also at risk when its terms are unclear about automated reading and it needs a key or an account. The sign-up binds the reader to terms that the research did not read.",
+      "A public source with no sign-up and unclear terms is no risk. Its publisher lets each reader take it.",
+      "The redistribution of a source is no risk of the coverage, because the alert system keeps its data private. A feed for other products reads it apart (AL-293).",
+      "Four planned sources go to risk: ercot-txans, nps-alerts-api, usgs-vns and usgs-wateralert. No adopted source changes.",
+      "The classes safety.public-lands-closure and safety.wildlife become gaps. The dimension river-levels keeps one live source."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 41,
+      "cover": {
+        "adopted": 61,
+        "paths": 61,
+        "origins": 11
+      },
+      "total": {
+        "adopted": 177,
+        "paths": 175,
+        "origins": 96
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 34,
+      "dimensions": 10,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 89 records the gate of AL-195, which reads the terms of each source. Four planned sources go to risk. The gaps go from 39 to 41, and the dimensions from 11 to 10."
+    }
   }
 ]
