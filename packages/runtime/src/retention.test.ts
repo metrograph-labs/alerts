@@ -795,6 +795,25 @@ describe("the dormant incidents (AL-304)", () => {
     }
   });
 
+  it("bounds the live incidents of a catalog: the rate of the records times the dormant horizon, not times their set life", () => {
+    // A catalog gives 3 new records each day, each with a set life of 30 days. Without the dormant rule, 90 incidents stay live.
+    const perDay = 3;
+    const days = 30;
+    const events: RuntimeEvent[] = [started("run-a", T0)];
+    for (let hour = 0; hour < days * 24; hour += 1) {
+      const at = T0 + hour * HOUR + SECOND;
+      const fresh = hour % 24 === 0 ? Array.from({ length: perDay }, (_, n) => report(`c${hour / 24}-${n}`, at, at, { kind: { code: "cyber.supply-chain.malicious-package", label: "Malicious software package" }, areas: [], expires: at + 30 * DAY })) : [];
+      events.push(fetched(`fetch:${hour}`, at, fresh));
+    }
+    const end = T0 + days * DAY;
+    const state = foldRetain(events);
+    const open = live(state, end).filter((incident) => incident.live);
+    // The records of the last dormant horizon stay, and the records of one more day at most, for the cadence of the retirement.
+    expect(open.length).toBeGreaterThan(0);
+    expect(open.length).toBeLessThanOrEqual(perDay * (DORMANT_HORIZON / DAY + 1));
+    expect(state.own.merge.retired.length).toBeGreaterThanOrEqual(perDay * (days - DORMANT_HORIZON / DAY - 1));
+  });
+
   it("keeps a live report with an area, and a live report with no set life", () => {
     const placed = report("p1", T0 + SECOND, T0, { expires: T0 + 30 * DAY });
     const { expires: _expires, ...open } = report("o1", T0 + SECOND, T0, { areas: [] });
