@@ -276,7 +276,7 @@ describe("the named parts of the delivery step (AL-300)", () => {
       },
     );
     await dispatcher.step(clock.now());
-    expect(order).toEqual(["delivery: incidents of the merge", "turn", "delivery: cut of the incidents", "delivery: holds of the places", "turn", "delivery: routes"]);
+    expect(order).toEqual(["delivery: incidents of the merge", "turn", "delivery: cut of the incidents", "delivery: holds of the places", "turn", "delivery: routes", "delivery: route of the incidents", "delivery: send limits"]);
   });
 
   it("does no turn and names nothing without the two functions", async () => {

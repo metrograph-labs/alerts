@@ -667,6 +667,8 @@ describe("one pass of the runtime", () => {
       "delivery: incidents of the merge",
       "delivery: cut of the incidents",
       "delivery: routes",
+      "delivery: route of the incidents",
+      "delivery: send limits",
       "pass: steps after the delivery",
       "pass: work after the pass",
     ]);
@@ -699,12 +701,15 @@ describe("one pass of the runtime", () => {
       "delivery: incidents of the merge",
       "delivery: cut of the incidents",
       "delivery: routes",
+      "delivery: route of the incidents",
+      "delivery: send limits",
       "pass: steps after the delivery",
       "pass: work after the pass",
     ]);
     // Each section after the first comes after the turn that the section before it asked for. The first part of the
-    // delivery step is inside the section of the step, thus no turn comes before it (AL-300).
-    const inside = new Set(["delivery: incidents of the merge"]);
+    // delivery step is inside the section of the step, thus no turn comes before it (AL-300). The parts of the routes are
+    // inside the routes part.
+    const inside = new Set(["delivery: incidents of the merge", "delivery: route of the incidents", "delivery: send limits"]);
     for (const name of named.slice(1)) if (!inside.has(name)) expect(sections[sections.indexOf(name) - 1], name).toBe("turn");
     log.close();
   });
