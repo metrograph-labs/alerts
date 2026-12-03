@@ -1149,6 +1149,8 @@ export interface InstanceCopies {
 export interface Instance {
   readonly runtime: Runtime;
   readonly loop: RuntimeLoop;
+  /** The instant of the wall clock at the open of the instance (AL-307). The first period of the snapshot of the start counts from it. */
+  readonly startedAt: Instant;
   /** The outlines of the regions. The match by shape and the map route read them here. */
   readonly shapes: InstanceShapes;
   /** The transit feeds and the keeper of the transit catalog, when the options give the cache. The service closes the keeper. */
@@ -1408,6 +1410,10 @@ export function openInstance(options: InstanceOptions): Instance {
   const { clock } = options;
   // A change of the wall clock of CLOCK_STEP_ABOVE or less is a drift. A larger change is a step of the clock.
   const wall = frameClock(options.wall, clock, { driftLimit: CLOCK_STEP_ABOVE });
+  // The start of this instance. Each family of a store gets its first entry in its window after this time (AL-86). The first
+  // period of the snapshot counts from it. It is the instant of the wall clock at the open, as the first frame (AL-307). A read
+  // after the build of the sources adds the time of the build. Then a pass at the end of the first period can find no write due.
+  const startedAt = options.wall.now();
   const { transitCopy, chosen, placeEntries, placesKey: placesKeyOf, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
   const kinds = [...new Set(descriptors.flatMap((descriptor) => descriptor.kinds))];
 
@@ -1687,8 +1693,6 @@ export function openInstance(options: InstanceOptions): Instance {
           persons: options.config.recipients.length,
           incidents: latest?.open ?? 0,
         }));
-  // The start of this instance. Each family of a store gets its first entry in its window after this time (AL-86).
-  const startedAt = wall.now();
   // The wall time of the last write of the snapshot of the start. A start that read a fresh snapshot counts from its start, thus
   // it writes no copy of the snapshot that it read at its first passes, when the other work of the start is due (AL-115). Before
   // the first write of a start with no snapshot or with an old snapshot, it is undefined.
@@ -1919,6 +1923,7 @@ export function openInstance(options: InstanceOptions): Instance {
   outage = outageWorker(options, loop.times.passLimit, within);
   return {
     runtime,
+    startedAt,
     loop,
     shapes,
     ...(transit === undefined ? {} : { transit }),
