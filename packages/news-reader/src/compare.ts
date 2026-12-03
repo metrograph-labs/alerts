@@ -9,7 +9,7 @@ import { wilson } from "@mark1russell7/rigor-statistics";
 import type { NewsItem } from "./item.ts";
 import { readWithModel, type Ladder, type ModelRung } from "./ladder.ts";
 import type { Ask } from "./port.ts";
-import type { Prices, SpendLedger } from "./spend.ts";
+import type { Prices, SpendStore } from "./spend.ts";
 
 /** A news item with its true label: the kind code of the event, or `null` for an item with no event. */
 export interface LabelledItem {
@@ -62,20 +62,18 @@ export async function compareReaders(items: readonly LabelledItem[], readers: Re
   return scores;
 }
 
-/** The state of an adapter: the start ledger and the clock. */
+/** The state of an adapter: the spend store and the clock. Give each reader its own store, so that each reader has its own cap. */
 export interface AdapterOptions {
-  readonly ledger: SpendLedger;
+  readonly spend: SpendStore;
   readonly now: () => Instant;
 }
 
-/** This function makes a compared reader from a ladder. The reader keeps its own ledger from read to read. */
+/** This function makes a compared reader from a ladder. The reader charges its spend store. */
 export function ladderReader(ladder: Ladder, options: AdapterOptions): ComparedReader {
-  let ledger = options.ledger;
   return async (item) => {
-    const done = await ladder.read(item, { ledger, now: options.now() });
-    ledger = done.ledger;
-    const kind = done.result.outcome === "keep" && done.result.reading !== undefined ? done.result.reading.kind : null;
-    return { kind, cost: done.result.cost };
+    const result = await ladder.read(item, { now: options.now(), spend: options.spend });
+    const kind = result.outcome === "keep" && result.reading !== undefined ? result.reading.kind : null;
+    return { kind, cost: result.cost };
   };
 }
 
@@ -95,9 +93,8 @@ export interface SingleModelOptions extends AdapterOptions {
  */
 export function singleModelReader(options: SingleModelOptions): ComparedReader {
   const kindSet = new Set(options.kinds);
-  let ledger = options.ledger;
   return async (item) => {
-    const done = await readWithModel({
+    const step = await readWithModel({
       ask: options.ask,
       rung: options.rung,
       item,
@@ -105,10 +102,9 @@ export function singleModelReader(options: SingleModelOptions): ComparedReader {
       kindSet,
       cap: options.cap,
       prices: options.prices,
-      state: { ledger, now: options.now() },
+      state: { now: options.now(), spend: options.spend },
     });
-    ledger = done.ledger;
-    const kind = done.step.status === "read" && done.step.reading.probability >= options.keepAt ? done.step.reading.kind : null;
-    return { kind, cost: done.step.cost };
+    const kind = step.status === "read" && step.reading.probability >= options.keepAt ? step.reading.kind : null;
+    return { kind, cost: step.cost };
   };
 }

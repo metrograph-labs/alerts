@@ -5,7 +5,7 @@ import { fakeAsk, item, KINDS, NOW, PRICES } from "./fixtures.ts";
 import { checkLadder, createLadder, type LadderConfig, type Rung } from "./ladder.ts";
 import type { AskRequest } from "./port.ts";
 import { DEFAULT_RUNGS } from "./rungs.ts";
-import { emptyLedger, memorySpendStore, type SpendStore } from "./spend.ts";
+import { memorySpendStore, type SpendStore } from "./spend.ts";
 import { DEFAULT_RULES } from "./terms.ts";
 
 const UNSURE = { low: 0.3, high: 0.8 };
@@ -22,7 +22,8 @@ const byModel = (table: Table) => (request: AskRequest) => {
   const entry = table[request.model];
   return entry === undefined ? null : answer(entry.kind, entry.probability);
 };
-const state = { ledger: emptyLedger(NOW), now: NOW };
+/** This function gives the state of a read with a new empty spend store. */
+const fresh = () => ({ now: NOW, spend: memorySpendStore() });
 const models = (calls: readonly AskRequest[]) => calls.map((call) => call.model);
 
 describe("the ladder", () => {
@@ -41,11 +42,12 @@ describe("the ladder", () => {
 
   it("stops at the first rung when it is sure", async () => {
     const ask = fakeAsk(byModel({ "model-small": { kind: "met.flood.flash", probability: 0.95 } }));
-    const { result, ledger } = await createLadder(config(), ask).read(FLOOD, state);
+    const state = fresh();
+    const result = await createLadder(config(), ask).read(FLOOD, state);
     expect(models(ask.calls)).toEqual(["model-small"]);
     expect(ask.calls[0]?.effort).toBe("low");
     expect(result).toMatchObject({ outcome: "keep", capped: false, reading: { kind: "met.flood.flash", decider: "small", place: "a city on a river" } });
-    expect(ledger.spent).toBeCloseTo(result.cost);
+    expect(state.spend.total(NOW)).toBeCloseTo(result.cost);
   });
 
   it("climbs on an unsure reading, and the top rung needs a level change", async () => {
@@ -55,10 +57,10 @@ describe("the ladder", () => {
       "model-big": { kind: "met.flood.flash", probability: 0.97 },
     };
     const noLevel = fakeAsk(byModel(table));
-    await createLadder(config(), noLevel).read(FLOOD, state);
+    await createLadder(config(), noLevel).read(FLOOD, fresh());
     expect(models(noLevel.calls)).toEqual(["model-small", "model-mid"]);
     const level = fakeAsk(byModel(table));
-    const { result } = await createLadder(config(), level, () => true).read(FLOOD, state);
+    const result = await createLadder(config(), level, () => true).read(FLOOD, fresh());
     expect(models(level.calls)).toEqual(["model-small", "model-mid", "model-big"]);
     expect(result.reading?.decider).toBe("big");
     expect(level.calls[1]?.user).toContain("(small) gave the kind met.flood.flash");
@@ -66,26 +68,27 @@ describe("the ladder", () => {
 
   it("climbs when a model disagrees with the reading before it", async () => {
     const ask = fakeAsk(byModel({ "model-small": { kind: "met.flood", probability: 0.9 }, "model-mid": { kind: "met.flood", probability: 0.9 } }));
-    await createLadder(config(), ask).read(FLOOD, state);
+    await createLadder(config(), ask).read(FLOOD, fresh());
     expect(models(ask.calls)).toEqual(["model-small", "model-mid"]);
   });
 
   it("gives the best reading so far and marks it capped when the cap stops a rung", async () => {
     const ask = fakeAsk(byModel({ "model-small": { kind: "met.flood.flash", probability: 0.5 } }));
     // The worst cost of a small call is below 0.01, and the worst cost of a mid call is above 0.01.
-    const { result } = await createLadder(config(0.01), ask).read(FLOOD, state);
+    const result = await createLadder(config(0.01), ask).read(FLOOD, fresh());
     expect(models(ask.calls)).toEqual(["model-small"]);
     expect(result).toMatchObject({ capped: true, reading: { decider: "small" } });
     expect(result.steps.map((step) => step.status)).toEqual(["read", "capped"]);
   });
 
   it("records a bad answer and a failed call without a throw", async () => {
-    const first = await createLadder(config(), fakeAsk(() => ({ kind: 3 }))).read(FLOOD, state);
-    expect(first.result).toMatchObject({ steps: [{ status: "bad-answer" }], reading: { decider: "rules" } });
+    const first = await createLadder(config(), fakeAsk(() => ({ kind: 3 }))).read(FLOOD, fresh());
+    expect(first).toMatchObject({ steps: [{ status: "bad-answer" }], reading: { decider: "rules" } });
     const failing = async () => Promise.reject(new Error("down"));
+    const state = fresh();
     const second = await createLadder(config(), failing).read(FLOOD, state);
-    expect(second.result.steps[0]).toMatchObject({ status: "failed", error: "down" });
-    expect(second.ledger.spent).toBeGreaterThan(0);
+    expect(second.steps[0]).toMatchObject({ status: "failed", error: "down" });
+    expect(state.spend.total(NOW)).toBeGreaterThan(0);
   });
 
   it("makes no model call for a dropped item", async () => {
@@ -94,10 +97,11 @@ describe("the ladder", () => {
     await fc.assert(
       fc.asyncProperty(titles, noise, async (title, text) => {
         const ask = fakeAsk(() => answer("met.flood", 0.9));
-        const { result, ledger } = await createLadder(config(), ask).read(item("x", title, text), state);
+        const state = fresh();
+        const result = await createLadder(config(), ask).read(item("x", title, text), state);
         expect(result).toMatchObject({ outcome: "drop", steps: [] });
         expect(ask.calls).toEqual([]);
-        expect(ledger).toEqual(state.ledger);
+        expect(state.spend.total(NOW)).toBe(0);
       }),
     );
   });
@@ -114,8 +118,9 @@ describe("the ladder", () => {
           const next = answers[index++]!;
           return answer(next.kind, next.probability);
         });
-        const { result, ledger } = await createLadder(config(cap), ask, () => level).read(FLOOD, state);
-        expect(ledger.spent).toBeLessThanOrEqual(cap);
+        const state = fresh();
+        const result = await createLadder(config(cap), ask, () => level).read(FLOOD, state);
+        expect(state.spend.total(NOW)).toBeLessThanOrEqual(cap);
         const reads = result.steps.flatMap((step) => (step.status === "read" ? [step.reading] : []));
         const kinds = [result.rules.kind, ...reads.map((read) => read.kind)];
         reads.forEach((read, at) => {
@@ -137,21 +142,20 @@ describe("the ladder with a spend store (AL-296)", () => {
       during = store.total(NOW);
       return sure(request);
     });
-    const { result, ledger } = await createLadder(config(), ask).read(FLOOD, { ...state, spend: store });
+    const result = await createLadder(config(), ask).read(FLOOD, { now: NOW, spend: store });
     const step = result.steps[0];
     if (step?.status !== "read") throw new Error("the rung did not read");
     // During the call, the store has the worst cost. After the call, it has the real cost.
     expect(during).toBeGreaterThan(step.cost);
     expect(store.total(NOW)).toBeCloseTo(step.cost, 12);
-    expect(ledger).toEqual({ month: "2026-12", spent: store.total(NOW) });
   });
 
-  it("reads the cap from the store, not from the ledger of the state", async () => {
-    // The ledger of the state is empty, as after a lost cursor. The store has the spend of the month.
+  it("reads the cap from the store", async () => {
+    // The store has the spend of the month, also after a lost cursor.
     const store = memorySpendStore();
     store.hold(0.9999, NOW);
     const ask = fakeAsk(sure);
-    const { result } = await createLadder(config(1), ask).read(FLOOD, { ledger: emptyLedger(NOW), now: NOW, spend: store });
+    const result = await createLadder(config(1), ask).read(FLOOD, { now: NOW, spend: store });
     expect(ask.calls).toEqual([]);
     expect(result).toMatchObject({ capped: true, steps: [{ status: "capped" }] });
   });
@@ -159,10 +163,17 @@ describe("the ladder with a spend store (AL-296)", () => {
   it("keeps the worst cost of a failed call in the store", async () => {
     const store = memorySpendStore();
     const failing = async () => Promise.reject(new Error("down"));
-    const { result } = await createLadder(config(), failing).read(FLOOD, { ...state, spend: store });
+    const result = await createLadder(config(), failing).read(FLOOD, { now: NOW, spend: store });
     expect(result.steps[0]).toMatchObject({ status: "failed" });
     expect(store.total(NOW)).toBe(result.steps[0]!.cost);
     expect(store.total(NOW)).toBeGreaterThan(0);
+  });
+
+  it("makes no model call with no store (AL-301)", async () => {
+    const ask = fakeAsk(sure);
+    const result = await createLadder(config(), ask).read(FLOOD, { now: NOW });
+    expect(ask.calls).toEqual([]);
+    expect(result).toMatchObject({ capped: true, steps: [{ status: "capped" }], reading: { decider: "rules" } });
   });
 
   it("makes no call when the store refuses the hold or fails", async () => {
@@ -178,7 +189,7 @@ describe("the ladder with a spend store (AL-296)", () => {
     };
     for (const spend of [refusing, broken]) {
       const ask = fakeAsk(sure);
-      const { result } = await createLadder(config(), ask).read(FLOOD, { ...state, spend });
+      const result = await createLadder(config(), ask).read(FLOOD, { now: NOW, spend });
       expect(ask.calls).toEqual([]);
       expect(result).toMatchObject({ capped: true, reading: { decider: "rules" } });
     }
@@ -193,7 +204,7 @@ describe("the ladder with a spend store (AL-296)", () => {
       },
       total: (at) => inner.total(at),
     };
-    const { result } = await createLadder(config(), fakeAsk(sure)).read(FLOOD, { ...state, spend: store });
+    const result = await createLadder(config(), fakeAsk(sure)).read(FLOOD, { now: NOW, spend: store });
     const step = result.steps[0];
     if (step?.status !== "read") throw new Error("the rung did not read");
     expect(store.total(NOW)).toBeGreaterThan(step.cost);

@@ -20,8 +20,7 @@
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
 import { createRequester } from "@mark1russell7/alerts-fetch";
-import { createLadder, DEFAULT_RULES, DEFAULT_UNSURE, emptyLedger, type Ladder, type RulesConfig, type SpendLedger, type SpendStore } from "@mark1russell7/alerts-news-reader";
-import { isRecord } from "@mark1russell7/optional/read";
+import { createLadder, DEFAULT_RULES, DEFAULT_UNSURE, type Ladder, type RulesConfig, type SpendStore } from "@mark1russell7/alerts-news-reader";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -128,44 +127,27 @@ export interface NewsFetchInput {
  */
 export interface NewsState {
   readonly seen: readonly string[];
-  /**
-   * The spend ledger of a cursor from before AL-296. The fetch reads it with no fault, but it does not use it and does not
-   * write it. The spend store holds the spend.
-   */
-  readonly ledger?: SpendLedger;
   readonly geocodes?: GeocodeState;
 }
 
 /** The form of the id of an item in the cursor. */
 const ITEM_ID = /^[0-9a-f]{16}$/;
 
-/** The form of a month of the ledger. */
-const MONTH = /^\d{4}-\d{2}$/;
-
 /**
  * This function reads the state of a cursor. A value that is not valid is left out, so a bad cursor gives the state of
- * a first fetch.
+ * a first fetch. The cursor of a fetch from before AL-296 has the field `ledger`. The function ignores it, because the
+ * spend store holds the spend.
  */
 export function readCursor(cursor: Cursor | undefined): NewsState {
   const seen = (cursor?.["seen"] ?? "").split(" ").filter((id) => ITEM_ID.test(id));
-  let ledger: SpendLedger | undefined;
-  try {
-    const value: unknown = JSON.parse(cursor?.["ledger"] ?? "null");
-    if (isRecord(value) && typeof value["month"] === "string" && MONTH.test(value["month"]) && typeof value["spent"] === "number" && Number.isFinite(value["spent"]) && value["spent"] >= 0) {
-      ledger = { month: value["month"], spent: value["spent"] };
-    }
-  } catch {
-    ledger = undefined;
-  }
   const geocodes = readGeocodeState(cursor?.["geocodes"], cursor?.["places"]);
-  return { seen, ...(ledger === undefined ? {} : { ledger }), ...(geocodes === undefined ? {} : { geocodes }) };
+  return { seen, ...(geocodes === undefined ? {} : { geocodes }) };
 }
 
 /** This function gives the cursor of a state. It keeps the newest `MAX_SEEN` ids. */
 export function cursorOf(state: NewsState): Cursor {
   return {
     seen: state.seen.slice(-MAX_SEEN).join(" "),
-    ...(state.ledger === undefined ? {} : { ledger: JSON.stringify(state.ledger) }),
     ...(state.geocodes === undefined ? {} : geocodeCursor(state.geocodes)),
   };
 }
@@ -240,8 +222,6 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
     });
     const seen = new Set(state.seen);
     const order = [...state.seen];
-    // With a spend store, the ladder reads the total of the store and gives a copy of it as the ledger.
-    let ledger = emptyLedger(now());
     const observations: Observation[] = [];
     let read = 0;
     let complete = true;
@@ -255,12 +235,10 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
       }
       if (signal?.aborted === true) throw signal.reason;
       const abort = abortOf(signal);
-      const done = await ladder.read(item, { ledger, now: now(), ...(abort === undefined ? {} : { signal: abort }), ...(spend === undefined ? {} : { spend }) });
-      ledger = done.ledger;
+      const result = await ladder.read(item, { now: now(), ...(abort === undefined ? {} : { signal: abort }), ...(spend === undefined ? {} : { spend }) });
       seen.add(item.id);
       order.push(item.id);
       read += 1;
-      const result = done.result;
       if (result.outcome !== "keep" || result.reading === undefined) continue;
       let reading = mode === "rules" ? { ...result.reading, probability: Math.min(result.reading.probability, RULES_ONLY_LIMIT) } : result.reading;
       let located: Located | undefined = reading.point === undefined ? undefined : { by: "model" };

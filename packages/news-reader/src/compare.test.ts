@@ -4,7 +4,7 @@ import { compareReaders, ladderReader, singleModelReader } from "./compare.ts";
 import { fakeAsk, item, KINDS, NOW, PRICES } from "./fixtures.ts";
 import { createLadder } from "./ladder.ts";
 import type { AskRequest } from "./port.ts";
-import { emptyLedger } from "./spend.ts";
+import { memorySpendStore } from "./spend.ts";
 import { DEFAULT_RULES } from "./terms.ts";
 
 const LABELLED = [
@@ -25,7 +25,7 @@ const byTitle = (request: AskRequest) => {
   return { kind, place: "", probability, reason: "test" };
 };
 const RUNG = { name: "small", model: "model-small", maxTokens: 200 };
-const options = { ledger: emptyLedger(NOW), now: () => NOW };
+const options = () => ({ spend: memorySpendStore(), now: () => NOW });
 
 describe("the comparison", () => {
   it("gives the hit rate, the Wilson interval and the cost of each reader", async () => {
@@ -33,8 +33,8 @@ describe("the comparison", () => {
     const singleAsk = fakeAsk(byTitle);
     const ladder = createLadder({ rules: DEFAULT_RULES, rungs: [{ ...RUNG, enter: {} }], kinds: KINDS, keepAt: 0.5, cap: 10, prices: PRICES }, ladderAsk);
     const scores = await compareReaders(LABELLED, {
-      ladder: ladderReader(ladder, options),
-      single: singleModelReader({ ...options, ask: singleAsk, rung: { ...RUNG, effort: "low" }, kinds: KINDS, keepAt: 0.5, cap: 10, prices: PRICES }),
+      ladder: ladderReader(ladder, options()),
+      single: singleModelReader({ ...options(), ask: singleAsk, rung: { ...RUNG, effort: "low" }, kinds: KINDS, keepAt: 0.5, cap: 10, prices: PRICES }),
     });
     expect(scores.map((score) => score.name)).toEqual(["ladder", "single"]);
     const [byLadder, single] = scores;

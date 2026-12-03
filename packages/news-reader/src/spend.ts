@@ -1,9 +1,8 @@
 /**
- * The monthly spending cap of the news reader. The prices of the models are input data, so this module holds no
- * price. The ledger is a plain value: each function takes a ledger and gives a new ledger, with no file and no clock.
+ * The monthly spending cap of the news reader. The prices of the models are input data, so this module holds no price.
  *
- * The durable spend is a `SpendStore` (AL-296). The store holds the worst cost of a call before the call, and it settles
- * the real cost after the call. The cap of the ladder reads the total of the store. The ledger is then only a copy of that total.
+ * The spend is a `SpendStore` (AL-296). The store holds the worst cost of a call before the call, and it settles the
+ * real cost after the call. The cap of the ladder reads the total of the store, and nothing else (AL-301).
  */
 import type { Instant } from "@mark1russell7/alerts";
 
@@ -18,28 +17,9 @@ export interface ModelPrice {
 /** The price of each model, by its model identifier. */
 export type Prices = Readonly<Record<string, ModelPrice>>;
 
-/** The spend ledger of one calendar month (UTC). */
-export interface SpendLedger {
-  /** The calendar month in UTC, as `YYYY-MM`. */
-  readonly month: string;
-  /** The spend of the month, in the currency of the cap. */
-  readonly spent: number;
-}
-
 /** This function gives the calendar month in UTC of a time, as `YYYY-MM`. */
 export function monthOf(at: Instant): string {
   return new Date(at).toISOString().slice(0, 7);
-}
-
-/** This function gives an empty ledger for the month of a time. */
-export function emptyLedger(at: Instant): SpendLedger {
-  return { month: monthOf(at), spent: 0 };
-}
-
-/** This function gives the ledger of the month of a time. A ledger of an earlier month starts again at 0. */
-export function ledgerAt(ledger: SpendLedger, at: Instant): SpendLedger {
-  const month = monthOf(at);
-  return ledger.month === month ? ledger : { month, spent: 0 };
 }
 
 /** This function gives the cost of the token counts of a call. A model with no price gives `undefined`. */
@@ -68,19 +48,13 @@ export function worstInputTokens(request: { readonly system: string; readonly us
 export type CapCheck = { readonly allowed: true; readonly worst: number } | { readonly allowed: false; readonly worst: number | undefined };
 
 /**
- * This function tells if a call can start. The worst cost of the call must keep the spend of the month at the cap or
- * below. A model with no price does not start, because its cost is not known.
+ * This function tells if a call can start. The argument `spent` is the spend of the month. The worst cost of the call
+ * must keep the spend of the month at the cap or below. A model with no price does not start, because its cost is not known.
  */
-export function checkCap(ledger: SpendLedger, cap: number, prices: Prices, model: string, worst: Usage): CapCheck {
+export function checkCap(spent: number, cap: number, prices: Prices, model: string, worst: Usage): CapCheck {
   const cost = costOf(prices, model, worst);
   if (cost === undefined) return { allowed: false, worst: undefined };
-  return ledger.spent + cost <= cap ? { allowed: true, worst: cost } : { allowed: false, worst: cost };
-}
-
-/** This function adds a cost to the ledger of the month of a time. */
-export function charge(ledger: SpendLedger, cost: number, at: Instant): SpendLedger {
-  const current = ledgerAt(ledger, at);
-  return { month: current.month, spent: current.spent + cost };
+  return spent + cost <= cap ? { allowed: true, worst: cost } : { allowed: false, worst: cost };
 }
 
 /**
