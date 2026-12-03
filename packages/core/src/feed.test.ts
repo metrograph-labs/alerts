@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SYSTEM_SOURCE, type MergeState, type ObservationId, type PersonId, type RegionCode, type Report, type SourceId } from "./contracts.ts";
-import { FEED_FORMAT, feedPayload, feedSteps, type FeedInput } from "./feed.ts";
+import { addFeed, FEED_FORMAT, feedPayload, feedSteps, NO_FEEDS, type FeedInput } from "./feed.ts";
 import { historyPayload } from "./history.ts";
 import { reportId } from "./ids.ts";
 import type { MapShape, ShapeLookup } from "./map.ts";
@@ -124,5 +124,39 @@ describe("feedPayload", () => {
     let step = steps.next();
     while (step.done !== true) step = steps.next();
     expect(step.value).toEqual(feedPayload(input(state)));
+  });
+});
+
+describe("addFeed", () => {
+  it("keeps the incidents of the reads by anchor, with the facts of their reports and the since of the next read", () => {
+    const flood = report({ key: "f1", sent: T0 + 5 * MINUTE, areas: [{ type: "code", ...other }], kind: { code: "met.flood", label: "Flood Warning" } });
+    const wind = report({ key: "h1", sent: T0 + 60 * MINUTE, areas: [{ type: "code", ...county }], kind: { code: "met.wind", label: "High Wind Warning" } });
+    const all = feedPayload(input(merge([first, flood, wind])));
+    const kept = addFeed(NO_FEEDS, all);
+    expect(kept.incidents).toEqual(all.incidents);
+    expect(kept.reports).toEqual(all.reports);
+    expect(kept.since).toBe(all.next);
+    // A read with since gives the late update and the wind at the time of since. The flood stays from the kept feed.
+    const late = report({ key: "w3", sent: T0 + 70 * MINUTE, op: "update", references: ["w1"], severity: "extreme" });
+    const state = merge([first, flood, wind, late]);
+    const later = feedPayload(input(state, { since: kept.since }));
+    expect(later.incidents.map((incident) => incident.anchor).sort()).toEqual([first.id, wind.id].sort());
+    const after = addFeed(kept, later);
+    const whole = feedPayload(input(state));
+    expect(after).toEqual({ at: whole.at, since: later.next, incidents: whole.incidents, reports: whole.reports, regions: whole.regions });
+    expect(after.reports.map((one) => one.id)).toEqual([first.id, late.id, flood.id, wind.id].sort());
+  });
+
+  it("drops a kept incident that merged into an incident of the read, with its reports", () => {
+    const kept = addFeed(NO_FEEDS, feedPayload(input(merge([first]))));
+    const merged = { ...feedPayload(input(merge([first, update]))), since: T0 + 5 * MINUTE };
+    const after = addFeed(kept, merged);
+    expect(after.incidents).toHaveLength(1);
+    expect([...(after.incidents[0]?.reports ?? [])].sort()).toEqual([first.id, update.id].sort());
+  });
+
+  it("asks for each incident again after a step of the clock moved the times back", () => {
+    const read = { ...feedPayload(input(merge([first]))), since: T0 + 900 * MINUTE };
+    expect(addFeed(NO_FEEDS, read).since).toBeNull();
   });
 });
