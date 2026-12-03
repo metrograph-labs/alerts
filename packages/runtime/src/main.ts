@@ -56,7 +56,7 @@ import { realClock, wallClock } from "@mark1russell7/algebra/clock";
 import { loadOtelEnv } from "@mark1russell7/otel-ts/node/env";
 import type { ServiceBuilder } from "@mark1russell7/service";
 import { nodeHostPorts } from "@mark1russell7/service/host";
-import { checkIntegrityInBackground, type FoldSnapshot } from "@mark1russell7/sqlite";
+import { checkIntegrityInBackground, type CheckpointWorker, type FoldSnapshot } from "@mark1russell7/sqlite";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { SqliteHostStateStore } from "polite-crawler";
@@ -94,7 +94,7 @@ import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, t
 import { memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
 import { statusKills } from "./host-memory.ts";
 import { GC_SETTLE, gcTally, watchGc } from "./gc-tally.ts";
-import { checkpointNoteLine, startCheckpointWorker, WAL_AUTO_CHECKPOINT, type CheckpointWorker } from "./checkpoint-worker.ts";
+import { checkpointNoteLine, startRuntimeCheckpoints, WAL_AUTO_CHECKPOINT } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
 import { takeNoteText, type ExchangeRound } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
@@ -387,7 +387,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   };
   const startCheckpoints = (): void => {
     try {
-      checkpoints = startCheckpointWorker({
+      checkpoints = startRuntimeCheckpoints({
         files: [logPath, join(home, READINGS_FILE), join(home, START_SNAPSHOT_FILE)],
         folders: [join(home, START_SNAPSHOTS_FOLDER)],
         onNote: (note) => within("checkpoint: note of the worker", () => out.error(checkpointNoteLine(note))),
