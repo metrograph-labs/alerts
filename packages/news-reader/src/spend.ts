@@ -2,7 +2,8 @@
  * The monthly spending cap of the news reader. The prices of the models are input data, so this module holds no
  * price. The ledger is a plain value: each function takes a ledger and gives a new ledger, with no file and no clock.
  *
- * The home of a spend ledger is `@mark1russell7/stack-spend`. This local copy stays only until AL-296 adds the ledger there.
+ * The durable spend is a `SpendStore` (AL-296). The store holds the worst cost of a call before the call, and it settles
+ * the real cost after the call. The cap of the ladder reads the total of the store. The ledger is then only a copy of that total.
  */
 import type { Instant } from "@mark1russell7/alerts";
 
@@ -80,4 +81,63 @@ export function checkCap(ledger: SpendLedger, cap: number, prices: Prices, model
 export function charge(ledger: SpendLedger, cost: number, at: Instant): SpendLedger {
   const current = ledgerAt(ledger, at);
   return { month: current.month, spent: current.spent + cost };
+}
+
+/**
+ * A hold of a worst cost in a spend store. The ladder gets it from `SpendStore.hold` before a model call, and gives it
+ * to `SpendStore.settle` after the call.
+ */
+export interface SpendHold {
+  /** The worst cost that the store holds, in the currency of the cap. */
+  readonly cost: number;
+  /** The key of the hold in the store. Only the store that gave the hold reads it. */
+  readonly key: number;
+}
+
+/**
+ * The durable spend of the news reader (AL-296). The store keeps the spend of each calendar month (UTC). Thus a lost
+ * cursor, a failed fetch, a crash or a restart does not lose it. The cap of the ladder reads its total.
+ *
+ * - `hold` writes the worst cost of a call before the call starts. It gives `undefined` when the store refuses the cost or
+ *   cannot write it. Then the call does not start.
+ * - `settle` changes a hold to the real cost after the call. A crash before `settle` keeps the worst cost: the safe side.
+ * - `total` gives the spend of the month of a time: each settled cost and each worst cost that is not settled.
+ *
+ * Each method is synchronous, because the write must end before the call starts. The runtime gives a store on its
+ * file of quotas. A test gives `memorySpendStore`.
+ */
+export interface SpendStore {
+  hold(cost: number, at: Instant): SpendHold | undefined;
+  settle(hold: SpendHold, actual: number): void;
+  total(at: Instant): number;
+}
+
+/**
+ * This function makes a spend store in memory. The store keeps the spend of each month while the process runs, so it
+ * is not durable. A test uses it, and it shows the contract of `SpendStore`.
+ */
+export function memorySpendStore(): SpendStore {
+  const months = new Map<string, number>();
+  const holds = new Map<number, string>();
+  let next = 0;
+  const add = (month: string, cost: number): void => {
+    months.set(month, (months.get(month) ?? 0) + cost);
+  };
+  return {
+    hold(cost, at) {
+      if (!(Number.isFinite(cost) && cost >= 0)) return undefined;
+      const month = monthOf(at);
+      add(month, cost);
+      next += 1;
+      holds.set(next, month);
+      return { cost, key: next };
+    },
+    settle(hold, actual) {
+      const month = holds.get(hold.key);
+      if (month === undefined || !(Number.isFinite(actual) && actual >= 0)) return;
+      holds.delete(hold.key);
+      add(month, actual - hold.cost);
+    },
+    total: (at) => months.get(monthOf(at)) ?? 0,
+  };
 }

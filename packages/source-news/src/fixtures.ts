@@ -5,8 +5,8 @@
 
 import { readFileSync } from "node:fs";
 
-import type { Cursor, FetchOutcome, Watch } from "@mark1russell7/alerts";
-import { createLadder, DEFAULT_RULES, type Ask, type AskRequest, type Ladder } from "@mark1russell7/alerts-news-reader";
+import type { Cursor, FetchOutcome, FetchSignal, Watch } from "@mark1russell7/alerts";
+import { createLadder, DEFAULT_RULES, memorySpendStore, type Ask, type AskRequest, type Ladder, type SpendStore } from "@mark1russell7/alerts-news-reader";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 
@@ -36,10 +36,13 @@ export function fakeAsk(answer: (request: AskRequest) => unknown): Ask & { reado
   return Object.assign(ask, { calls });
 }
 
-/** This function gives a ladder with one fake model rung, a keep limit of 0.5 and a cap of 10. */
-export function fakeLadder(ask: Ask): Ladder {
+/** The prices of the fake model rung. */
+export const PRICES = { "model-small": { inputPerMillion: 1, outputPerMillion: 5 } };
+
+/** This function gives a ladder with one fake model rung, a keep limit of 0.5 and a cap of 10 by default. */
+export function fakeLadder(ask: Ask, cap = 10): Ladder {
   const rungs = [{ name: "small", model: "model-small", maxTokens: 200, enter: {} }];
-  return createLadder({ rules: DEFAULT_RULES, rungs, kinds: NEWS_KINDS, keepAt: 0.5, cap: 10, prices: { "model-small": { inputPerMillion: 1, outputPerMillion: 5 } } }, ask);
+  return createLadder({ rules: DEFAULT_RULES, rungs, kinds: NEWS_KINDS, keepAt: 0.5, cap, prices: PRICES }, ask);
 }
 
 /** The answers of the fake model by the title. A flood has a point, a fire has no point, and a quake is unsure. */
@@ -54,9 +57,11 @@ export const json = (body: string, status = 200): Reply => ({ status, statusText
 
 /** The fetch of the tests, the exchanges that it sent and the kept cursor. */
 export interface Harness {
-  readonly fetch: () => Promise<FetchOutcome>;
+  readonly fetch: (signal?: FetchSignal) => Promise<FetchOutcome>;
   readonly sent: readonly Exchange[];
   readonly cursor: () => Cursor | undefined;
+  /** The spend store of the fetch. A harness with a ladder and no store of the test gets a store in memory. */
+  readonly spend: SpendStore | undefined;
   /** This function moves the clock of the harness forward. */
   readonly advance: (ms: number) => void;
 }
@@ -75,7 +80,8 @@ export function fakeGeocoder(answer: (place: string) => Geocoded | undefined): P
  * This function makes a fetch whose transport gives the reply of the test. As the runtime, the harness keeps the cursor
  * of each fetch that succeeds and gives it to the next fetch.
  */
-export function fetchWith(reply: () => Reply, ladder?: Ladder, geocoder?: PlaceGeocoder): Harness {
+export function fetchWith(reply: () => Reply, ladder?: Ladder, geocoder?: PlaceGeocoder, store?: SpendStore): Harness {
+  const spend = store ?? (ladder === undefined ? undefined : memorySpendStore());
   const sent: Exchange[] = [];
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
@@ -91,12 +97,13 @@ export function fetchWith(reply: () => Reply, ladder?: Ladder, geocoder?: PlaceG
     timeoutMs: 1000,
     ...(ladder === undefined ? {} : { ladder }),
     ...(geocoder === undefined ? {} : { geocoder }),
+    ...(spend === undefined ? {} : { spend }),
   });
   let cursor: Cursor | undefined;
-  const fetchOnce = async (): Promise<FetchOutcome> => {
-    const outcome = await fetch({ watch: WATCH, ...(cursor === undefined ? {} : { cursor }) });
+  const fetchOnce = async (signal?: FetchSignal): Promise<FetchOutcome> => {
+    const outcome = await fetch({ watch: WATCH, ...(cursor === undefined ? {} : { cursor }) }, signal);
     if (outcome.ok && outcome.cursor !== undefined) cursor = outcome.cursor;
     return outcome;
   };
-  return { fetch: fetchOnce, sent, cursor: () => cursor, advance: (ms) => void (time += ms) };
+  return { fetch: fetchOnce, sent, cursor: () => cursor, spend, advance: (ms) => void (time += ms) };
 }

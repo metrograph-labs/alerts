@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { NOW, PRICES } from "./fixtures.ts";
-import { charge, checkCap, costOf, emptyLedger, ledgerAt, monthOf, worstInputTokens } from "./spend.ts";
+import { charge, checkCap, costOf, emptyLedger, ledgerAt, memorySpendStore, monthOf, worstInputTokens } from "./spend.ts";
 
 describe("the spend ledger", () => {
   it("gives the calendar month in UTC", () => {
@@ -44,5 +44,46 @@ describe("the spend ledger", () => {
         },
       ),
     );
+  });
+});
+
+describe("the spend store in memory", () => {
+  it("counts a hold at once, and a settle changes it to the real cost", () => {
+    const store = memorySpendStore();
+    const hold = store.hold(0.5, NOW);
+    expect(hold).toBeDefined();
+    expect(store.total(NOW)).toBe(0.5);
+    store.settle(hold!, 0.125);
+    expect(store.total(NOW)).toBe(0.125);
+    // A second settle of the same hold changes nothing.
+    store.settle(hold!, 0);
+    expect(store.total(NOW)).toBe(0.125);
+  });
+
+  it("keeps the worst cost of a hold with no settle", () => {
+    const store = memorySpendStore();
+    store.hold(0.25, NOW);
+    expect(store.total(NOW)).toBe(0.25);
+  });
+
+  it("refuses a cost that is not a number of 0 or more", () => {
+    const store = memorySpendStore();
+    expect(store.hold(-1, NOW)).toBeUndefined();
+    expect(store.hold(Number.NaN, NOW)).toBeUndefined();
+    expect(store.total(NOW)).toBe(0);
+  });
+
+  it("keeps the months apart in UTC, also for a settle in the next month", () => {
+    const store = memorySpendStore();
+    // 02:00 UTC on 1 December is still 30 November in the Eastern time zone. The month of the store is the UTC month.
+    const early = Date.UTC(2026, 11, 1, 2, 0, 0);
+    const late = Date.UTC(2026, 10, 30, 23, 30, 0);
+    const november = store.hold(0.5, late);
+    store.hold(0.25, early);
+    expect(store.total(late)).toBe(0.5);
+    expect(store.total(early)).toBe(0.25);
+    store.settle(november!, 0.375);
+    expect(store.total(late)).toBe(0.375);
+    expect(store.total(early)).toBe(0.25);
   });
 });

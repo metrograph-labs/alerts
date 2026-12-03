@@ -59,6 +59,7 @@ export {
   queryOf,
   readGeocodeState,
 } from "./geocode.ts";
+export { NEWS_SPEND_QUOTA, newsSpendQuota, newsSpendUnits, quotaSpendStore, SPEND_UNITS } from "./spend.ts";
 export type { GeocodeState, Geocoded, NominatimOptions, PlaceEntry, PlaceFinder, PlaceGeocoder } from "./geocode.ts";
 export {
   certaintyOf,

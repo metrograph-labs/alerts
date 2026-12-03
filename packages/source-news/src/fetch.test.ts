@@ -4,7 +4,10 @@ import type { Observation } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
 import { checkCanary } from "./check.ts";
-import { cursorOf, MAX_LADDER_READS, MAX_SEEN, NEWS_QUERY, NEWS_THEMES, readCursor, RULES_ONLY_LIMIT } from "./fetch.ts";
+import { memorySpendStore, type Ask } from "@mark1russell7/alerts-news-reader";
+import { HostScheduler } from "polite-crawler/politeness";
+
+import { createNewsFetch, cursorOf, MAX_LADDER_READS, MAX_SEEN, NEWS_QUERY, NEWS_THEMES, readCursor, RULES_ONLY_LIMIT } from "./fetch.ts";
 import { ANSWERS, ARTLIST, fakeAsk, fakeLadder, fetchWith, json, NOW } from "./fixtures.ts";
 import { mapObservation } from "./map.ts";
 
@@ -42,17 +45,18 @@ describe("the fetch with a ladder", () => {
     expect(checkCanary(outcome.observations)).toMatchObject({ pass: true });
   });
 
-  it("makes no second model call for a seen article, and keeps the spend in the cursor", async () => {
+  it("makes no second model call for a seen article, and keeps the spend in the store, not in the cursor", async () => {
     const ask = fakeAsk(ANSWERS);
     const harness = fetchWith(() => json(ARTLIST), fakeLadder(ask));
     await harness.fetch();
-    const spent = readCursor(harness.cursor()).ledger?.spent ?? 0;
+    const spent = harness.spend!.total(NOW);
     expect(spent).toBeGreaterThan(0);
     const again = await harness.fetch();
     if (!again.ok) throw new Error(again.failure.message);
     expect(ask.calls).toHaveLength(3);
     expect(again.observations).toHaveLength(1);
-    expect(readCursor(harness.cursor())).toMatchObject({ ledger: { month: "2026-12", spent } });
+    expect(harness.spend!.total(NOW)).toBe(spent);
+    expect(readCursor(harness.cursor()).ledger).toBeUndefined();
     expect(readCursor(harness.cursor()).seen).toHaveLength(4);
   });
 });
@@ -108,5 +112,74 @@ describe("the cursor", () => {
     expect(state.seen[0]).toBe(ids[5]);
     expect(state.ledger).toEqual({ month: "2026-12", spent: 0.5 });
     expect(readCursor({ seen: "bad 0123456789abcdef", ledger: "{not json" })).toEqual({ seen: ["0123456789abcdef"] });
+  });
+});
+
+describe("the durable spend (AL-296)", () => {
+  it("needs a spend store for a ladder with a model rung", () => {
+    const clock = { now: () => NOW, sleep: async () => undefined };
+    const base = { pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport: async () => json(ARTLIST), userAgent: "alerts-tests" };
+    expect(() => createNewsFetch({ ...base, ladder: fakeLadder(fakeAsk(ANSWERS)) })).toThrow(/spend store/);
+    expect(() => createNewsFetch({ ...base, ladder: fakeLadder(fakeAsk(ANSWERS)), spend: memorySpendStore() })).not.toThrow();
+    expect(() => createNewsFetch(base)).not.toThrow();
+  });
+
+  it("keeps the spend after a lost cursor, and the cap reads it", async () => {
+    const store = memorySpendStore();
+    const first = fetchWith(() => json(ARTLIST), fakeLadder(fakeAsk(ANSWERS)), undefined, store);
+    await first.fetch();
+    const spent = store.total(NOW);
+    expect(spent).toBeGreaterThan(0);
+    // A new fetch with no cursor reads the same articles again. The cap is just above the spend, so no call can start.
+    const ask = fakeAsk(ANSWERS);
+    const lost = fetchWith(() => json(ARTLIST), fakeLadder(ask, spent + 0.001), undefined, store);
+    const outcome = await lost.fetch();
+    expect(outcome.ok).toBe(true);
+    expect(ask.calls).toEqual([]);
+    expect(store.total(NOW)).toBe(spent);
+  });
+
+  it("keeps the spend of a fetch that fails after a model call", async () => {
+    const store = memorySpendStore();
+    const control = new AbortController();
+    const inner = fakeAsk(ANSWERS);
+    const ask: Ask = async (request, signal) => {
+      const response = await inner(request, signal);
+      control.abort(new Error("the limit of the fetch"));
+      return response;
+    };
+    const harness = fetchWith(() => json(ARTLIST), fakeLadder(ask), undefined, store);
+    await expect(harness.fetch(control.signal)).rejects.toThrow("the limit of the fetch");
+    // The runtime keeps no cursor of the failed fetch, but the store has the spend of its call.
+    expect(harness.cursor()).toBeUndefined();
+    expect(inner.calls).toHaveLength(1);
+    expect(store.total(NOW)).toBeGreaterThan(0);
+    const before = store.total(NOW);
+    await harness.fetch();
+    expect(store.total(NOW)).toBeGreaterThan(before);
+  });
+
+  it("keeps the worst cost of a call when the process stops before the settle", async () => {
+    const store = memorySpendStore();
+    let reached: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let during = 0;
+    // The call never ends, as in a crash during the call.
+    const hung: Ask = async () => {
+      during = store.total(NOW);
+      reached();
+      return new Promise<never>(() => undefined);
+    };
+    void fetchWith(() => json(ARTLIST), fakeLadder(hung), undefined, store).fetch();
+    await started;
+    expect(during).toBeGreaterThan(0);
+    expect(store.total(NOW)).toBe(during);
+    // The next process starts with no cursor and the same store. The worst cost of the lost call stays.
+    const ask = fakeAsk(ANSWERS);
+    await fetchWith(() => json(ARTLIST), fakeLadder(ask), undefined, store).fetch();
+    expect(ask.calls).toHaveLength(3);
+    expect(store.total(NOW)).toBeGreaterThan(during);
   });
 });
