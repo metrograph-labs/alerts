@@ -558,36 +558,52 @@ export interface PlaceMatch {
  *   and that state. Thus a place with no zone code keeps the match of its county.
  *
  * The match of each place is a function of the areas and the place only. Thus the function keeps the match of each area
- * list and place object, and it gives the kept match again (AL-300). An incident that does not change keeps its area list.
+ * list with a shape and each place object, and it gives the kept match again (AL-300). An incident that does not change
+ * keeps its area list.
  */
 export function matchPlaces(incident: Pick<Incident, "areas">, places: readonly WatchedPlace[]): PlaceMatch[] {
-  const areas = areasOf(incident.areas);
+  const list = incident.areas;
   const found: PlaceMatch[] = [];
-  for (const place of places) {
-    let match = areas.matches.get(place);
-    if (match === undefined) {
-      match = matchPlace(areas, place) ?? null;
-      areas.matches.set(place, match);
+  // A list with no shape gives each match from its codes and ids, with no distance. Thus it keeps nothing.
+  if (!list.some(isShape)) {
+    const parts = partsOf(list);
+    for (const place of places) {
+      const match = matchPlace(parts, place);
+      if (match !== undefined) found.push(match);
     }
+    return found;
+  }
+  let kept = keptMatches.get(list);
+  if (kept === undefined) {
+    kept = [];
+    keptMatches.set(list, kept);
+  }
+  let parts: AreaParts | undefined;
+  for (const place of places) {
+    let at = kept.indexOf(place);
+    if (at < 0) {
+      parts ??= partsOf(list);
+      at = kept.push(place, matchPlace(parts, place) ?? null) - 2;
+    }
+    const match = kept[at + 1] as PlaceMatch | null;
     if (match !== null) found.push(match);
   }
   return found;
 }
 
-// The parts of an area list that each place reads, and the kept match of each place object (`null` for no match).
+// The parts of an area list that each place reads.
 interface AreaParts {
   readonly ids: ReadonlySet<PlaceId>;
   readonly groups: ReadonlyMap<string | undefined, readonly (MapShape | (RegionCode & { readonly type: "code" }))[]>;
-  readonly matches: WeakMap<WatchedPlace, PlaceMatch | null>;
 }
 
-// The parts of each area list. On 2026-12-03 the routes of about 1,760 live incidents and 2 persons blocked a small host for
-// 2 to 6 s at each delivery step (AL-300). Each step measured the distance from each place to each shape again.
-const areaParts = new WeakMap<readonly Area[], AreaParts>();
+// The kept matches of each area list with a shape, as pairs of a place object and its match (`null` for no match). A flat
+// list keeps the heap of a live alert small (AL-145). On 2026-12-03 the routes of about 1,760 live incidents and 2 persons
+// blocked a small host for 2 to 6 s at each delivery step (AL-300). Each step measured the distance from each place to each
+// shape again.
+const keptMatches = new WeakMap<readonly Area[], (WatchedPlace | PlaceMatch | null)[]>();
 
-function areasOf(list: readonly Area[]): AreaParts {
-  const held = areaParts.get(list);
-  if (held !== undefined) return held;
+function partsOf(list: readonly Area[]): AreaParts {
   const ids = new Set(list.flatMap((area) => (area.type === "place" ? [area.place] : [])));
   const groups = new Map<string | undefined, (MapShape | (RegionCode & { readonly type: "code" }))[]>();
   for (const area of list) {
@@ -596,9 +612,7 @@ function areasOf(list: readonly Area[]): AreaParts {
     group.push(area);
     groups.set(area.block, group);
   }
-  const parts: AreaParts = { ids, groups, matches: new WeakMap() };
-  areaParts.set(list, parts);
-  return parts;
+  return { ids, groups };
 }
 
 // The match of one place by the rules of `matchPlaces`, or `undefined`.
