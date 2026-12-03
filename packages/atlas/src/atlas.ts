@@ -199,7 +199,7 @@ export interface Source {
   readonly regionalOrigins?: readonly RegionalOrigins[];
   /** The path from the origin to the adapter: the ids of `paths.json`, the host first, or `unknown`. */
   readonly path: readonly string[];
-  /** Each known event that can stop the source. The coverage does not count a source with a risk. */
+  /** Each known event that can stop the source. The coverage does not count a source with a risk here or a risk of its terms. */
   readonly risks: readonly string[];
   readonly decision: Decision;
   /** The package of the adapter for an `adopt` decision, else `null`. */
@@ -353,7 +353,7 @@ export interface Coverage {
   readonly id: string;
   /** The sources of the class and of its descendants, with a decision of `LIVE_DECISIONS`. */
   readonly sources: readonly string[];
-  /** The sources of `sources` with one or more risks. The gate does not count them. */
+  /** The sources of `sources` with a risk in their list or a risk of their terms (`termsRisk`). The gate does not count them. */
   readonly atRisk: readonly string[];
   /** The sources of `sources` with the decision `adopt`: an adapter of the repository reads them at this time. */
   readonly adopted: readonly string[];
@@ -512,6 +512,23 @@ export function planBlock(source: Pick<Source, "access" | "auth" | "cost" | "ter
   return null;
 }
 
+/**
+ * This function gives the risk of the terms of a source, or `null`. Terms that forbid automated reading are a risk.
+ * Unclear terms are a risk when a key or an account binds the reader to terms that the research did not read.
+ * A public source with no sign-up and unclear terms is no risk: its publisher lets each reader take it.
+ * The alert system keeps its data private, so the redistribution of a source is no risk of the coverage.
+ */
+export function termsRisk(source: Pick<Source, "auth" | "terms">): string | null {
+  if (source.terms.automated === "forbidden") return "the terms forbid automated reading";
+  if (source.terms.automated === "unclear" && source.auth !== "none") return `the terms are unclear about automated reading, and the auth is ${source.auth}`;
+  return null;
+}
+
+/** This function tells if a source has no risk: no risk in its list and no risk of its terms. The coverage counts only such sources. */
+export function riskFree(source: Pick<Source, "auth" | "terms" | "risks">): boolean {
+  return source.risks.length === 0 && termsRisk(source) === null;
+}
+
 // The leaf codes of each class of the atlas. The codes are the taxonomy and the class ids.
 const leavesOfClasses = (atlas: Atlas): Map<string, string[]> => {
   const codes = [...Object.keys(TAXONOMY), ...atlas.classes.map((item) => item.id)];
@@ -534,7 +551,7 @@ export function coverage(atlas: Atlas): Coverage[] {
     const ids = (list: readonly Source[]): string[] => list.map((source) => source.id);
     const at = (leaf: string): { shared: number; layers: Layers } => {
       const here = live.filter((source) => reachesLeaf(source, id, leaf));
-      const counted = here.filter((source) => source.decision === "adopt" && source.risks.length === 0);
+      const counted = here.filter((source) => source.decision === "adopt" && riskFree(source));
       const issues = (origin: string): boolean => {
         const issued = origins.get(origin)?.issues;
         return issued === null || (issued !== undefined && issued.some((code) => isUnder(leaf, code) || isUnder(code, leaf)));
@@ -543,7 +560,7 @@ export function coverage(atlas: Atlas): Coverage[] {
       const knownPaths = counted.map((source) => listOf(source.path)).filter((path) => !path.includes(UNKNOWN));
       const originsIn = (part: string | null): number => new Set(counted.flatMap((source) => originsWithin(source, part, parents).filter(issues))).size;
       return {
-        shared: here.filter((source) => source.risks.length === 0).length,
+        shared: here.filter(riskFree).length,
         layers: { adopted: counted.length, paths: mostDisjoint(knownPaths), origins: Math.min(...earthParts.map(originsIn)) },
       };
     };
@@ -552,7 +569,7 @@ export function coverage(atlas: Atlas): Coverage[] {
     return {
       id,
       sources: ids(live),
-      atRisk: ids(live.filter((source) => source.risks.length > 0)),
+      atRisk: ids(live.filter((source) => !riskFree(source))),
       adopted: ids(live.filter((source) => source.decision === "adopt")),
       shared: most((count) => count.shared),
       layers: {
@@ -621,7 +638,7 @@ export interface FamilyCoverage {
 export function familyCoverage(atlas: Atlas): FamilyCoverage[] {
   return atlas.families.map((family) => {
     const sources = atlas.sources.filter((source) => source.families?.includes(family.id) === true);
-    const live = sources.filter((source) => LIVE_DECISIONS.includes(source.decision) && source.risks.length === 0);
+    const live = sources.filter((source) => LIVE_DECISIONS.includes(source.decision) && riskFree(source));
     return { id: family.id, count: family.count, sources: sources.map((source) => source.id), live: live.map((source) => source.id) };
   });
 }
@@ -635,7 +652,7 @@ export interface DimensionCoverage {
 
 /** This function gives the adopted and planned sources with no risk of each dimension of the core, in the order of `DIMENSIONS`. */
 export function dimensionCoverage(atlas: Atlas): DimensionCoverage[] {
-  const live = atlas.sources.filter((source) => LIVE_DECISIONS.includes(source.decision) && source.risks.length === 0);
+  const live = atlas.sources.filter((source) => LIVE_DECISIONS.includes(source.decision) && riskFree(source));
   return DIMENSION_IDS.map((id) => ({ id, sources: live.filter((source) => source.dimensions?.includes(id) === true).map((source) => source.id) }));
 }
 

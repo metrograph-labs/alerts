@@ -15,6 +15,8 @@ import {
   pairClaims,
   parentOf,
   planBlock,
+  riskFree,
+  termsRisk,
   UNKNOWN,
   unreachedCodes,
   type Atlas,
@@ -147,6 +149,21 @@ describe("the gate of coverage", () => {
     expect(coverage(atlas(classes, sources))[0]?.atRisk).toEqual(["b"]);
     expect(checkAtlas(atlas(classes, sources))).toEqual([{ at: "class safety.evacuation", problem: "the class has 1 sources with no risk at one leaf code and no reason of a gap" }]);
     expect(checkAtlas(atlas([klass("safety.evacuation", "b has a risk.")], sources))).toEqual([]);
+  });
+
+  it("reads the terms: no automated reading, or unclear terms behind a key or an account, is a risk (AL-195)", () => {
+    const open = source("a", ["safety.evacuation"]);
+    expect(termsRisk(open)).toBeNull();
+    expect(termsRisk({ ...open, terms: { ...open.terms, redistribution: "forbidden" } })).toBeNull();
+    expect(termsRisk({ ...open, auth: "account", terms: { ...open.terms, automated: "limited" } })).toBeNull();
+    expect(termsRisk({ ...open, terms: { ...open.terms, automated: "forbidden" } })).toBe("the terms forbid automated reading");
+    const keyed: Source = { ...source("b", ["safety.evacuation"]), auth: "key" };
+    expect(termsRisk(keyed)).toBe("the terms are unclear about automated reading, and the auth is key");
+    expect([riskFree(open), riskFree(keyed)]).toEqual([true, false]);
+    const classes = [klass("safety.evacuation")];
+    const [row] = coverage(atlas(classes, [open, keyed]));
+    expect([row?.atRisk, row?.shared]).toEqual([["b"], 1]);
+    expect(checkAtlas(atlas(classes, [open, keyed]))).toEqual([{ at: "class safety.evacuation", problem: "the class has 1 sources with no risk at one leaf code and no reason of a gap" }]);
   });
 
   it("stops a bad record", () => {
