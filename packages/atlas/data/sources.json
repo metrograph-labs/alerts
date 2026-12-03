@@ -20889,7 +20889,7 @@
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The terms of each status page were not opened. Endpoints that returned JSON with no auth on 2026-11-15: Square (www.issquareup.com), Plaid, Chime, Robinhood, Visa Acceptance Solutions (status.visaacceptance.com). status.stripe.com/api/v2/status.json returned 404 and www.paypal-status.com redirected. No official Visa or Mastercard network status page was found."
+      "note": "The terms of each status page were not opened. Endpoints that returned JSON with no auth on 2026-11-15: Square (www.issquareup.com), Plaid, Chime, Robinhood, Visa Acceptance Solutions (status.visaacceptance.com). status.stripe.com/api/v2/status.json returned 404 and www.paypal-status.com redirected. No official Visa or Mastercard network status page was found. Round 86: the robots.txt of status.chime.com disallows /api/, the path of the JSON. An adapter reads only the hosts whose robots.txt permits /api/."
     },
     "cost": "free",
     "delay": "as each company posts an incident",
@@ -35365,5 +35365,308 @@
       "https://hudoc.echr.coe.int/robots.txt"
     ],
     "round": 85
+  },
+  {
+    "id": "cdr-discovery-status",
+    "name": "Consumer Data Right: the Get Status and Get Outages endpoints of each banking data holder of Australia",
+    "classes": [
+      "market.bank.outage"
+    ],
+    "url": "https://api.cdr.gov.au/cdr-register/v1/banking/data-holders/brands/summary",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.cdr.gov.au/disclaimer-copyright",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The ACCC material of the CDR site is under CC BY 3.0 AU, but the logos of the participants are not. The page does not name automated reading. The standards define Get Status and Get Outages as public endpoints with no authentication. The robots.txt of each of six bank hosts gave 403 or 404, so no host gave a rule."
+    },
+    "cost": "free",
+    "delay": "Each bank sets its own status. The CBA status on 2026-12-03 had a detection time of 2026-10-27 and an update time of 2026-10-29.",
+    "history": "Get Status gives only the current status. Get Outages gives the scheduled outages to come, with the time, the duration and a flag for a partial outage.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Australia: the 115 banking brands of the CDR Register. The status of the CDR APIs of each bank is OK, PARTIAL_FAILURE, UNAVAILABLE or SCHEDULED_OUTAGE.",
+    "origins": [
+      "au-cdr-data-holders"
+    ],
+    "path": [
+      "cdr-data-holder-hosts"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The status covers only the CDR data sharing APIs of the bank, not its cards, app, transfers or branches.",
+      "Each bank writes its own status. The PARTIAL_FAILURE of CBA on 2026-12-03 told of a delay of its metrics, not of an outage for customers.",
+      "The standards define Get Outages for scheduled outages only.",
+      "The terms do not name automated reading."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One public register gives the base URI of 115 banking brands, and each brand serves the same two typed endpoints. The status covers only the CDR APIs.",
+    "evidence": [
+      "https://api.cdr.gov.au/cdr-register/v1/banking/data-holders/brands/summary",
+      "https://consumerdatastandardsaustralia.github.io/standards/",
+      "https://api.commbank.com.au/public/cds-au/v1/discovery/status",
+      "https://api.commbank.com.au/public/cds-au/v1/discovery/outages",
+      "https://openbank.api.nab.com.au/cds-au/v1/discovery/outages",
+      "https://api.anz/cds-au/v1/discovery/outages",
+      "https://digital-api.westpac.com.au/cds-au/v1/discovery/status",
+      "https://www.cdr.gov.au/disclaimer-copyright"
+    ],
+    "round": 86
+  },
+  {
+    "id": "ofb-discovery-status",
+    "name": "Open Finance Brasil: the discovery status and outages endpoints of each participant",
+    "classes": [
+      "market.bank.outage"
+    ],
+    "url": "https://data.directory.openbankingbrasil.org.br/participants",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms for the directory or the endpoints. The robots.txt of openfinancebrasil.org.br gave a CloudFront 403. The GitHub repository of the specification has no licence file."
+    },
+    "cost": "free",
+    "delay": "Each participant sets its own status. The status of Itaú on 2026-12-02 had a detection time of 19:13 UTC.",
+    "history": "The status endpoint gives only the current status. The outages endpoint gives the outages that the participant declares, with the time, the duration and a flag for a partial outage.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Brazil: the 105 active organizations of the directory, with 112 status resources and 111 outages resources. Each status is OK, PARTIAL_FAILURE, UNAVAILABLE or SCHEDULED_OUTAGE.",
+    "origins": [
+      "br-open-finance-participants"
+    ],
+    "path": [
+      "ofb-participant-hosts"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The status covers only the open data APIs of the participant, not its cards, app, Pix transfers or branches.",
+      "Each participant writes its own status. Banco do Brasil gave an empty list of outages with a total of 1 record.",
+      "The hosts of Nubank and Caixa failed the TLS check of the round, so the round did not read them.",
+      "The round found no terms, and the directory, the endpoints and the specification name no licence."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One public directory gives the status endpoint of each participant, and the endpoints share one typed schema. The terms are not known.",
+    "evidence": [
+      "https://data.directory.openbankingbrasil.org.br/participants",
+      "https://opendata.api.bb.com.br/open-banking/discovery/v2/status",
+      "https://opendata.api.bb.com.br/open-banking/discovery/v2/outages",
+      "https://api.itau/open-banking/discovery/v2/status",
+      "https://api.itau/open-banking/discovery/v2/outages",
+      "https://raw.githubusercontent.com/OpenBanking-Brasil/openapi/main/swagger-apis/common/2.0.1.yml",
+      "https://api.github.com/repos/OpenBanking-Brasil/openapi/license"
+    ],
+    "round": 86
+  },
+  {
+    "id": "ecb-target-status",
+    "name": "ECB: the operational status messages of the TARGET Services on the MID channel",
+    "classes": [
+      "infra.payments.outage"
+    ],
+    "url": "https://mid.ecb.europa.eu/rss/mid.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The disclaimer permits free use of the information with the ECB cited as the source. It does not name automated reading. The robots.txt of www.ecb.europa.eu sets a crawl delay of 5 seconds. mid.ecb.europa.eu has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "The TIPS history of 2026 has 267 messages from 2 January to 2 December. The round did not measure the time from an incident to its message.",
+    "history": "The history pages give the messages of each service by year. Each message is an XML file in the MID format of the ESCB.",
+    "rateLimit": "A crawl delay of 5 seconds on www.ecb.europa.eu.",
+    "calibration": null,
+    "coverage": "The euro area: the status of T2, T2S, TIPS, ECMS and Pontes, the payment, settlement and collateral services of the Eurosystem for the banks.",
+    "origins": [
+      "ecb"
+    ],
+    "path": [
+      "mid.ecb.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The terms do not name automated reading."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The Eurosystem posts the status of its payment services in one feed and one XML format. An adapter keeps only the operational status messages.",
+    "evidence": [
+      "https://mid.ecb.europa.eu/rss/mid.xml",
+      "https://www.ecb.europa.eu/paym/target/html/index.en.html",
+      "https://www.ecb.europa.eu/paym/target/html/tips_history_2026_include.en.html",
+      "https://www.ecb.europa.eu/data/exdi/ecb.tipsoperationalstatusmessage260624080000.en.xml",
+      "https://www.ecb.europa.eu/paym/target/shared/pdf/guide_subscribe_TARGET_services_RSS_feeds.pdf",
+      "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html",
+      "https://www.ecb.europa.eu/robots.txt"
+    ],
+    "round": 86
+  },
+  {
+    "id": "boe-news-rss",
+    "name": "Bank of England: the news RSS feed, with the statements on RTGS and CHAPS",
+    "classes": [
+      "infra.payments.outage"
+    ],
+    "url": "https://www.bankofengland.co.uk/rss/news",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.bankofengland.co.uk/legal",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The legal page permits a download, display or print only for personal use or internal non-commercial use. Other re-use needs the permission of the Bank. The page does not name automated reading."
+    },
+    "cost": "free",
+    "delay": "The feed has a ttl of 60 minutes.",
+    "history": "The feed gave its 50 latest items.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The UK: all news of the Bank of England. The RTGS and CHAPS items in the feed told of releases and forums, not of outages.",
+    "origins": [
+      "boe"
+    ],
+    "path": [
+      "www.bankofengland.co.uk"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The feed mixes the RTGS statements with all other news of the Bank.",
+      "The terms limit re-use to personal use or internal non-commercial use."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The round found no RTGS status feed. The news feed mixes other items, and its terms limit re-use.",
+    "evidence": [
+      "https://www.bankofengland.co.uk/rss/news",
+      "https://www.bankofengland.co.uk/legal",
+      "https://www.bankofengland.co.uk/robots.txt"
+    ],
+    "round": 86
+  },
+  {
+    "id": "obl-api-performance",
+    "name": "Open Banking Limited: the monthly API performance statistics of the UK banks",
+    "classes": [
+      "market.bank.outage"
+    ],
+    "url": "https://www.openbanking.org.uk/api-performance/",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round did not open the terms of the site. The robots.txt permits all paths."
+    },
+    "cost": "free",
+    "delay": "Monthly: on 2026-12-02 the last file was for October 2026.",
+    "history": "The page gives one CSV file for each month. Since August 2026 the files cover 9 providers and 19 brands.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The UK: the weighted and unweighted availability of the Open Banking APIs of 9 providers and 19 brands, for each month.",
+    "origins": [
+      "uk-open-banking"
+    ],
+    "path": [
+      "www.openbanking.org.uk"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The files give a monthly availability, not an outage at the time it occurs.",
+      "The figures cover only the Open Banking APIs, not cards or apps."
+    ],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "A monthly average does not tell of an outage in time.",
+    "evidence": [
+      "https://www.openbanking.org.uk/api-performance/",
+      "https://www.openbanking.org.uk/robots.txt"
+    ],
+    "round": 86
+  },
+  {
+    "id": "anz-digital-status",
+    "name": "ANZ: the status page of its digital services",
+    "classes": [
+      "market.bank.outage"
+    ],
+    "url": "https://status.online.anz.com/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows /api/ and has the default rules of Atlassian Statuspage. Thus a read of the JSON status is against the robots rule. The round did not open the terms."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The digital services of ANZ, as the bank posts them. The round read only the robots.txt.",
+    "origins": [
+      "service-vendors"
+    ],
+    "path": [
+      "status.online.anz.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The robots.txt disallows /api/, the path of the JSON status."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows the JSON path. The round did not read the page.",
+    "evidence": [
+      "https://status.online.anz.com/robots.txt"
+    ],
+    "round": 86
+  },
+  {
+    "id": "central1-status",
+    "name": "Central 1: the status page of its services for the credit unions of Canada",
+    "classes": [
+      "market.bank.outage"
+    ],
+    "url": "https://status.central1.com/",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows /api/ and /embed/. Thus a read of the JSON status is against the robots rule. The round did not open the terms."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Canada: the services of Central 1 for credit unions, with the incidents of Interac services. The round read only the robots.txt.",
+    "origins": [
+      "service-vendors"
+    ],
+    "path": [
+      "status.central1.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The robots.txt disallows /api/, the path of the JSON status."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows the JSON path. The round did not read the page.",
+    "evidence": [
+      "https://status.central1.com/robots.txt"
+    ],
+    "round": 86
   }
 ]

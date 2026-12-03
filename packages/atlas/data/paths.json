@@ -4246,5 +4246,41 @@
     "name": "hudoc.echr.coe.int",
     "kind": "host",
     "note": "The host of the HUDOC database of the ECHR, the search feeds of hudoc-rss."
+  },
+  {
+    "id": "cdr-data-holder-hosts",
+    "name": "The API hosts of the CDR data holders",
+    "kind": "host",
+    "note": "Each data holder serves its public endpoints on its own host. The CDR Register on api.cdr.gov.au gives the base URI of each."
+  },
+  {
+    "id": "ofb-participant-hosts",
+    "name": "The API hosts of the Open Finance Brasil participants",
+    "kind": "host",
+    "note": "Each participant serves its open data endpoints on its own host. The directory on data.directory.openbankingbrasil.org.br gives the URI of each."
+  },
+  {
+    "id": "mid.ecb.europa.eu",
+    "name": "mid.ecb.europa.eu",
+    "kind": "host",
+    "note": "The host of the Market Information Dissemination channel of the ECB, the feed of ecb-target-status."
+  },
+  {
+    "id": "www.openbanking.org.uk",
+    "name": "www.openbanking.org.uk",
+    "kind": "host",
+    "note": "The host of the website of Open Banking Limited, the files of obl-api-performance."
+  },
+  {
+    "id": "status.online.anz.com",
+    "name": "status.online.anz.com",
+    "kind": "host",
+    "note": "The host of the status page of ANZ, the page of anz-digital-status."
+  },
+  {
+    "id": "status.central1.com",
+    "name": "status.central1.com",
+    "kind": "host",
+    "note": "The host of the status page of Central 1, the page of central1-status."
   }
 ]
