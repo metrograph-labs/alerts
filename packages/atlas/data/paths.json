@@ -4083,7 +4083,7 @@
     "id": "www.govinfo.gov",
     "name": "www.govinfo.gov",
     "kind": "host",
-    "note": "The host of GovInfo of the GPO: the bulk data of govinfo-billstatus-bulk and the feed of govinfo-plaw-rss."
+    "note": "The host of GovInfo of the GPO: the bulk data of govinfo-billstatus-bulk and the feed of govinfo-plaw-rss. Round 85: the court feeds of govinfo-uscourts-rss."
   },
   {
     "id": "clerk.house.gov",
@@ -4107,7 +4107,7 @@
     "id": "publications.europa.eu",
     "name": "publications.europa.eu",
     "kind": "host",
-    "note": "The host of the Publications Office of the EU: the Cellar SPARQL endpoint of eu-cellar-solvency2-notices."
+    "note": "The host of the Publications Office of the EU: the Cellar SPARQL endpoint of eu-cellar-solvency2-notices. Round 85: the judgments of eu-cellar-cjeu-judgments."
   },
   {
     "id": "figafacts.com",
@@ -4204,5 +4204,47 @@
     "name": "www.insurance.gov.ph",
     "kind": "host",
     "note": "The host of the Insurance Commission of the Philippines. Its feed answered 403 in round 84."
+  },
+  {
+    "id": "data.rechtspraak.nl",
+    "name": "data.rechtspraak.nl",
+    "kind": "host",
+    "note": "The host of the open data web service of the Dutch judiciary, the API of rechtspraak-open-data. Its robots.txt answered 404 in round 85."
+  },
+  {
+    "id": "ecf.cand.uscourts.gov",
+    "name": "ecf.cand.uscourts.gov",
+    "kind": "host",
+    "note": "The host of the CM/ECF system of the Northern District of California, the feed of pacer-cmecf-rss that round 85 read."
+  },
+  {
+    "id": "data.bka.gv.at",
+    "name": "data.bka.gv.at",
+    "kind": "host",
+    "note": "The host of the OGD interfaces of the RIS of Austria: the API of ris-ogd-judikatur and the sitemaps of bka-ecli-sitemaps."
+  },
+  {
+    "id": "www.rechtsprechung-im-internet.de",
+    "name": "www.rechtsprechung-im-internet.de",
+    "kind": "host",
+    "note": "The host of the decisions of the federal courts of Germany, the feeds of rechtsprechung-im-internet-feeds. Its robots.txt disallows all paths for other agents."
+  },
+  {
+    "id": "decisions.scc-csc.ca",
+    "name": "decisions.scc-csc.ca",
+    "kind": "host",
+    "note": "The host of the decisions of the Supreme Court of Canada, the feeds of scc-decisions-feeds."
+  },
+  {
+    "id": "www.supremecourt.gov",
+    "name": "www.supremecourt.gov",
+    "kind": "host",
+    "note": "The host of the website of the Supreme Court of the US, the docket pages of supremecourt-docket."
+  },
+  {
+    "id": "hudoc.echr.coe.int",
+    "name": "hudoc.echr.coe.int",
+    "kind": "host",
+    "note": "The host of the HUDOC database of the ECHR, the search feeds of hudoc-rss."
   }
 ]
