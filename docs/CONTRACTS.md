@@ -102,7 +102,7 @@ Each reader of the incidents shows a private incident as this table tells.
 | Reader | A private incident in it |
 | --- | --- |
 | The delivery (`route`) and the digest (`planDigests`) | Only for the persons of its addresses, through `assess`. |
-| The map (`/map`) and the history (`/history`) | Not shown. Each viewer of the page sees them. |
+| The map (`/map`), the history (`/history`) and the feed (`/feed`) | Not shown. Each viewer of the page sees them. |
 | The threats of the coverage reports (`threats`) | Not counted. A coverage report goes to each person of the place. |
 | The report of an exhausted escalation | The label of its kind, not its title. The watchers of the person are not in its addresses. |
 | `/interests`, `/health` and `/status` | Not shown. These routes hold no incident. |
@@ -2795,6 +2795,19 @@ The panel "Indicators" of the local page shows the field `breadth` of the live m
 - A quota, a balance or a copy gets a row only when it has a stage. A read gets a row only when its last read failed. A channel gets a row only when it has a run of failed calls. A down channel stops each message on it.
 - The health is of the present. For a past time of the scrubber, the panel tells that it stays at the present.
 - After a failed read, the panel keeps the last rows. One sentence tells the time of that read in place of the two sentences.
+
+### The read feed
+
+The function `feedPayload` gives the `FeedPayload` of the route `GET /feed` (AL-293). Other products read the alert data from it. `feedPayloadSchema` checks a read.
+
+The feed is the history with no person and no place. The route reads the query `since` as the history route does.
+
+- `format`: `alerts-feed/1` (`FEED_FORMAT`). A change that breaks a reader gets a new name.
+- `incidents`: the incidents of the public reports, each with its changes. A change has no level and no place.
+- `reports`: the facts of each report that its source published. A report has no address, no parameter and no key of the merge.
+- `at`, `since`, `next` and `regions`: the fields of the history.
+
+The feed drops each incident with a report of the system (`SYSTEM_SOURCE`). These reports tell the state of the copies, the channels and the accounts.
 
 ### The history
 

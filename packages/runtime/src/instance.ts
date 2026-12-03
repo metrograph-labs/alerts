@@ -13,6 +13,7 @@ import {
   expectationProblems,
   foreignIncidents,
   healthPayload,
+  feedSteps,
   historySteps,
   interestsPayload,
   linkRule,
@@ -51,6 +52,7 @@ import {
   type Expectation,
   type ExpectationConfig,
   type HealthPayload,
+  type FeedPayload,
   type HistoryPayload,
   type InterestsPayload,
   type Instant,
@@ -1198,6 +1200,11 @@ export interface Instance {
    * copy. The value `since` keeps only the incidents with a change at that time or later.
    */
   readonly history: (since: Instant | null) => Promise<HistoryPayload>;
+  /**
+   * This function gives the read feed of the alert data for other products (AL-293). The feed has the public incidents and
+   * reports of the merge state, with no person and no place. The value `since` keeps only the incidents with a change at that time or later.
+   */
+  readonly feed: (since: Instant | null) => Promise<FeedPayload>;
   /** This function gives the rows of the interest graph of each person, from the configuration at the start. */
   readonly interests: () => InterestsPayload;
   /** The worker of the deploy of the outage call, when the configuration has an outage call. The service declares it. */
@@ -1874,6 +1881,19 @@ export function openInstance(options: InstanceOptions): Instance {
     });
     return (await runSlices(phasedSteps(within, "api: history", steps))).value;
   };
+  // The feed runs in slices as the history does. It reads no person and no place (AL-293).
+  const feed = async (since: Instant | null): Promise<FeedPayload> => {
+    const steps = feedSteps({
+      at: latest?.at ?? null,
+      since,
+      merge: runtime.state().merge,
+      entered: runtime.entered(),
+      ...(delivery.assess === undefined ? {} : { policy: delivery.assess }),
+      shape: shapes.display,
+      link,
+    });
+    return (await runSlices(phasedSteps(within, "api: feed", steps))).value;
+  };
   // A round that imports an event or changes the stage of a copy starts a pass soon.
   const rounds =
     worker === undefined
@@ -1913,6 +1933,7 @@ export function openInstance(options: InstanceOptions): Instance {
     map,
     health,
     history,
+    feed,
     interests: () => interests,
     ...(outage === undefined ? {} : { outage }),
     ...(mesh === undefined ? {} : { mesh: mesh.worker }),
