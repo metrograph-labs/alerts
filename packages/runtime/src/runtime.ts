@@ -32,7 +32,7 @@ import type { RuntimeLog } from "./log.ts";
 import { cutIncidents, modeEvents, modeStatus, observeStep, skipsOf, type ModeStatus, type ObserveParts } from "./observe.ts";
 import { READING_RETENTION, type ReadingStore } from "./readings.ts";
 import { SNAPSHOT_MISSES, snapshotStep } from "./snapshot.ts";
-import { contextKey, FOLD_VERSION, readSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows as rowsOfSnapshot, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
+import { contextKey, contextKeyParts, FOLD_VERSION, readSnapshot, reuseSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows as rowsOfSnapshot, snapshotSources, upgradeKey, type ContextKeyParts, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
 import { retention, type RetentionOptions } from "./retention.ts";
 import type { ReadWatch } from "./schedule.ts";
 import { indicatorMemo, SERIES_READ_BUDGET, seriesReads } from "./series-reads.ts";
@@ -366,6 +366,8 @@ export interface Runtime {
   writeStartSnapshot(chunks?: ChunkOptions): Promise<number>;
   /** This function gives the context key of the fold of this runtime (AL-169). The key mode of the start gives the same key. */
   contextKey(): string;
+  /** This function gives the hash of each part of the context key of this runtime, with each source (AL-306). */
+  contextKeyParts(): ContextKeyParts;
   /**
    * This function gives the count of the events of the log after the mark of the last snapshot that this runtime read or
    * wrote (AL-115). With no such snapshot, it gives the position of the last event of the log.
@@ -452,7 +454,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     resumed.snapshot?.state,
   );
   const skipped = unknownEvents(counts);
-  const start: StartRead = { events: folded, ...(resumed.mark === undefined ? {} : { snapshot: resumed.mark }), ...(resumed.fault === undefined ? {} : { fault: resumed.fault }), ...(resumed.upgraded === undefined ? {} : { upgraded: resumed.upgraded }) };
+  const start: StartRead = { events: folded, ...(resumed.mark === undefined ? {} : { snapshot: resumed.mark }), ...(resumed.fault === undefined ? {} : { fault: resumed.fault }), ...(resumed.upgraded === undefined ? {} : { upgraded: resumed.upgraded }), ...(resumed.changed === undefined ? {} : { changed: resumed.changed }) };
 
   // The fold runs on a draft before each write. The state changes only when the transaction commits.
   // The new reports of the fetch events that the log accepted go to the hook of the metrics. A report is new when the own
@@ -789,6 +791,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     skipped,
     start,
     contextKey: () => contextKey(config),
+    contextKeyParts: () => contextKeyParts(config),
     async writeStartSnapshot(chunks) {
       const store = options.startSnapshot;
       if (store === undefined) throw new Error("The runtime has no store of the snapshot.");
@@ -809,7 +812,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         if (last === undefined || last.seq !== head || first === undefined) throw new Error("The last event of the log has a type that this build does not know.");
         if (passRecords !== undefined) passRecords = recordScratch();
         const mark: FoldMark = { seq: head, id: last.event.id };
-        return { key: snapshotKey(config, { first, recoveries }), mark, cut: { state, entries: entries.snapshot() } };
+        return { key: snapshotKey(config, { first, recoveries }), mark, cut: { state, entries: entries.snapshot(), sources: snapshotSources(state, config) } };
       });
       // The name covers the part of the write before its first pause: the first transaction (AL-222).
       const write = within("snapshot: start of the write", () => store.writeInChunks(key, mark, snapshotRows(cut), chunks));
@@ -1020,6 +1023,7 @@ interface StartResume {
   readonly mark?: FoldMark;
   readonly fault?: string;
   readonly upgraded?: number;
+  readonly changed?: string;
 }
 
 // The snapshot of a store for the open of a log (AL-105). A snapshot of another key, of another log or of a broken file is not used.
@@ -1031,13 +1035,20 @@ function readStart(store: FoldSnapshot | undefined, log: RuntimeLog, config: Vie
   try {
     const snapshotLog = { first, recoveries: counts.get("recovered") ?? 0 };
     const key = snapshotKey(config, snapshotLog);
+    // The snapshot holds for this configuration only when each source with a fetch before its mark is the same (AL-306).
+    const reused = (mark: FoldMark, snapshot: StartSnapshot, upgraded?: number): StartResume => {
+      const reuse = reuseSnapshot(snapshot, config);
+      if ("changed" in reuse) return { changed: reuse.changed };
+      if ("unrecorded" in reuse) return {};
+      return upgraded === undefined ? { mark, snapshot: reuse.snapshot } : { mark, snapshot: reuse.snapshot, upgraded };
+    };
     const current = store.read(key, log, (mark, rows) => ({ mark, snapshot: readSnapshot(rows) }));
-    if (current !== undefined) return current;
+    if (current !== undefined) return reused(current.mark, current.snapshot);
     for (const [version, upgrade] of Object.entries(SNAPSHOT_UPGRADES)) {
       const from = Number(version);
       if (from === FOLD_VERSION) continue;
-      const old = store.read({ ...key, version: from }, log, (mark, rows) => ({ mark, snapshot: readSnapshot(rows) }));
-      if (old !== undefined && !newEventsUpTo(log, counts, upgrade.since, old.mark.seq)) return { mark: old.mark, snapshot: upgrade.upgrade(old.snapshot), upgraded: from };
+      const old = store.read(upgradeKey(from, config, snapshotLog), log, (mark, rows) => ({ mark, snapshot: readSnapshot(rows) }));
+      if (old !== undefined && !newEventsUpTo(log, counts, upgrade.since, old.mark.seq)) return reused(old.mark, upgrade.upgrade(old.snapshot, config), from);
     }
     return {};
   } catch (error) {

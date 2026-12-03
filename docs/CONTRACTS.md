@@ -1159,7 +1159,7 @@ The mirror does these steps before each read of the reload hook (`config-sync.ts
 3. It writes each changed part, removes each part that the source does not have, and writes `config.json` last. Each write goes to a temporary file first.
 4. Then the reload hook reads the whole set. A set that passes the check starts the runtime again.
 
-A set that changes the snapshot key of the live start does not go to the private files (AL-179):
+A set that changes the snapshot key of the live start, or adds or changes a source, does not go to the private files (AL-179, AL-306):
 
 - A start of that set folds the whole log. On a small host, that fold takes longer than the ready window.
 - The mirror writes the set into the folder `host/sync-held`, in place of the files. It tells the hold one time.
@@ -1857,9 +1857,20 @@ The start reads the snapshot only when its key and its mark agree with the log. 
 
 1. `FOLD_VERSION`. A change of the fold raises it. A test pins the hash of the snapshot of seeded logs for each version. Thus the test fails until the change raises the version.
 2. The id of the first event of the log, and the count of its `recovered` events. A new log and a salvage give a new key.
-3. The hash of the context of the fold: the sources, the health options, the retention with its defaults, the link policy and the expectations.
+3. The hash of the context of the fold: the health options, the retention with its defaults, the link policy and the expectations.
 
-The key holds only the fields of a source that the fold reads (`HealthSource`: `id`, `interval`, `slowAfter` and `maxQuiet`). Thus a change of the title, the kinds or the origins of a source keeps the snapshot (AL-156). The types hold this rule: `FoldContext` and the health functions take only `HealthSource`.
+The sources are not in the key (AL-306). The snapshot keeps the fields of each source with a fetch before the mark, or `null` for a source that was not in the configuration:
+
+- A source with the same fields keeps the snapshot.
+- A source with a fetch that is not in the configuration now loses its health. The rest of the snapshot stays.
+- A source with a fetch that is new in the configuration or has other fields gives a fold of the whole log. The line of the read names it.
+- A source with no fetch before the mark gives no change. Thus a new source keeps the snapshot.
+- A snapshot with no record of the sources gives a fold of the whole log.
+- A property test holds each case against a fold of the whole log.
+
+The snapshot holds only the fields of a source that the fold reads (`HealthSource`: `id`, `interval`, `slowAfter` and `maxQuiet`). Thus a change of the title, the kinds or the origins of a source keeps the snapshot (AL-156). The types hold this rule: `FoldContext` and the health functions take only `HealthSource`.
+
+The upgrade from version 10 finds the old snapshot with the old key, which has the sources. It removes the health of each source with no fetch, and it writes the record of the sources.
 
 The store also checks that the log has the event of the mark at the position of the mark. In each other case, the start folds the whole log:
 
@@ -1943,8 +1954,9 @@ A new fold version gets its snapshot before the next start (AL-153):
 - The mode has no service, no listener and no window. It does not change the start marker or the last good set.
 - The lock of the home folder refuses the fold while a runtime runs. Thus stop the runtime, swap, fold, and then start the runtime.
 - A fold version change with an upgrade of the old snapshot needs no fold step. A fold step then only writes a new snapshot.
-- A change of a private file can change the snapshot key too: a source that the copy leaves, for example (AL-220).
-- `deploy.ts files <name> <source>` writes the file. It reads the key before and after the write, and folds before the start when the key changes.
+- A change of a private file can change the snapshot key too (AL-220). A new or changed source is not in the key, but it can give a fold of the whole log (AL-306).
+- `deploy.ts files <name> <source>` writes the file. It reads the key before and after the write. It folds before the start when the key changes, or when a source is new or changed.
+- A stage tells a new or changed source with the steps of a fold. When no source with a fetch changes, the fold step reads the snapshot, thus it is short.
 - New files that give no key get the old text back. Thus do not write `config.json`, `secrets.env`, `copy.json` or a part by hand.
 
 The two slots keep each start on the code of one commit:

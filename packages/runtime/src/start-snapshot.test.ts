@@ -1,14 +1,14 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { reportId, type Expectation, type ObservationId, type Report, type ReportId, type SourceDescriptor, type SourceId } from "@mark1russell7/alerts";
+import { reportId, startHealth, type Expectation, type ObservationId, type Report, type ReportId, type SourceDescriptor, type SourceId } from "@mark1russell7/alerts";
 import { canonicalHash, random } from "@mark1russell7/rigor-generators";
 import { afterEach, describe, expect, it } from "vitest";
 import { entryIndex } from "./entries.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { importOf, sharedItem } from "./exchange.ts";
 import type { FoldSnapshot } from "@mark1russell7/sqlite";
-import { contextKey, contextKeyParts, FOLD_VERSION, openStartSnapshot, openStartSnapshots, readSnapshot, snapshotFileName, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, startReadText, type StartSnapshot } from "./start-snapshot.ts";
+import { contextKey, contextKeyParts, FOLD_VERSION, openStartSnapshot, openStartSnapshots, readSnapshot, reuseSnapshot, snapshotFileName, snapshotSources, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows, sourcePartChanges, startReadText, upgradeContextKeys, upgradeKey, type StartSnapshot } from "./start-snapshot.ts";
 import { EMPTY_RUNTIME, fold, rebuild, type FoldContext, type RuntimeState } from "./state.ts";
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
@@ -159,16 +159,15 @@ describe("the key of the snapshot of a start (AL-105)", () => {
     expect(new Set(others).size).toBe(others.length);
   });
 
-  it("reads only the fields of a source that the fold reads (AL-156)", () => {
+  it("has no part of the sources (AL-306), and the snapshot keeps only the fields of a source that the fold reads (AL-156)", () => {
     const source: SourceDescriptor = { id: API, title: "A feed", origins: ["https://feed.example"], dependsOn: [], uses: ["internet"], kinds: ["met"], coverage: "global", transport: "poll", interval: MINUTE, slowAfter: 10_000, auth: "none" };
     const key = snapshotKey({ sources: [source] }, LOG);
-    // A change of a field that the fold does not read keeps the key.
+    for (const other of [[], [{ ...source, interval: 2 * MINUTE }], [source, { ...source, id: OTHER }]]) expect(snapshotKey({ sources: other }, LOG)).toEqual(key);
+    const state = rebuild([fetched("fetch:1", T0, ["w1"])], { sources: [source] });
+    const fields = snapshotSources(state, { sources: [source] })[API];
+    expect(fields).toEqual({ id: API, interval: MINUTE, slowAfter: 10_000 });
     for (const other of [{ ...source, title: "Another title" }, { ...source, kinds: ["met", "geo"] }, { ...source, origins: [] }, { ...source, canary: "x" }]) {
-      expect(snapshotKey({ sources: [other] }, LOG)).toEqual(key);
-    }
-    // A change of a field that the fold reads changes it.
-    for (const other of [{ ...source, interval: 2 * MINUTE }, { ...source, slowAfter: 20_000 }, { ...source, maxQuiet: HOUR }]) {
-      expect(snapshotKey({ sources: [other] }, LOG)).not.toEqual(key);
+      expect(snapshotSources(state, { sources: [other] })[API]).toEqual(fields);
     }
   });
 });
@@ -436,6 +435,21 @@ const DIGESTS: Readonly<Record<number, readonly string[]>> = {
     "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
     "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
   ],
+  // AL-306: the logs with no start and no source keep the hashes of version 10. The three logs with starts and sources are new.
+  11: [
+    "d1a591b9261f7cd3bd1d6af2b4e2ab3c815812a9e73b442473570b443d12de1d",
+    "ce9e3aa1a06a6c7b9157c1c132216efc1a3557de1e39496555f589207f1e4d4e",
+    "75890383cfb4f381773541b34afca7c5eed12b6fb1e976551b594d29847116bb",
+    "e664fc900fb57cbae22b938a87916db07f01573fd1ca5caf1ec91bce3830e1cf",
+    "bfade8145362d938d08b31c4e7cbffda0c6c4232a4079e3b067d98dccf6181a7",
+    "0a99d0eb9cf69a82ab8a21b4f06ea132e3611ff6560fb673d030b149cd754c50",
+    "ccbee4225413f0ceefdf24aff8b27f2b8a9632b74179f1d6cc60f2912d212779",
+    "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
+    "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
+    "bfdfbba047156d0161ce59e4ea3c58ca1023e8a92f8d3f84356de99d826e75d3",
+    "2bfd47f94f1abe06e43ce038b6ccfd38597fafdf2c51e98da6100155a4b77634",
+    "a2652032e563200ad20a3bccdf90d81b9cc45bc04efe7c3e557264aabd900efe",
+  ],
 };
 const POOL = ["w0", "w1", "w2", "w3"];
 const AFTER = [0, MINUTE, 10 * MINUTE, HOUR, 3 * HOUR, 7 * HOUR, 24 * HOUR];
@@ -471,8 +485,41 @@ function seededLog(seed: string, length: number): RuntimeEvent[] {
   return events;
 }
 
+// A source of the gate with the fields that the fold reads.
+const gateSource = (id: string, interval = MINUTE): SourceDescriptor => ({ id: id as SourceId, title: id, origins: [], dependsOn: [], uses: [], kinds: [], coverage: "global", transport: "poll", interval, slowAfter: 10_000, auth: "none" });
+
+// A fetch of a source, with a failure for some fetches.
+const sourceFetch = (id: string, source: string, at: number, failed: boolean): RuntimeEvent => ({
+  ...envelope("fetch", id, at),
+  record: { source: source as SourceId, at, took: 100, fresh: 0, fatal: 0, ...(failed ? { failure: { kind: "network", message: "down" } } : {}) },
+  reports: [],
+  problems: [],
+});
+
+// A seeded log of starts, fetches of three sources and clock steps (AL-306).
+function sourcesLog(seed: string, length: number): RuntimeEvent[] {
+  const r = random(seed);
+  const events: RuntimeEvent[] = [];
+  let at = T0;
+  for (let index = 1; index <= length; index += 1) {
+    at += r.pick(AFTER);
+    const roll = r.below(10);
+    if (roll === 0) events.push({ ...envelope("started", `started:${index}`, at), run: `run-${index}` });
+    else if (roll === 1) events.push({ ...envelope("clock", `clock:${index}`, at), size: r.pick([-5 * MINUTE, 5 * MINUTE, HOUR]) });
+    else events.push(sourceFetch(`fetch:${index}`, r.pick(["s1", "s2", "s3"]), at, r.chance(0.3)));
+  }
+  return events;
+}
+
 // The snapshot of the fold of each seeded log in each context of the gate.
 function seededSnapshots(): StartSnapshot[] {
+  // Version 11 (AL-306): the fourth context has sources, and its log has starts. Its snapshot keeps the sources.
+  const withSources: FoldContext = { sources: [gateSource("s1"), gateSource("s2", 5 * MINUTE), gateSource("s4")] };
+  const started = ["a", "b", "c"].map((seed) => {
+    const events = [{ ...envelope("started", "started:0", T0), run: "run-0" } as RuntimeEvent, ...sourcesLog(seed, 200)];
+    const state = rebuild(events, withSources);
+    return { state, entries: entryIndex().snapshot(), sources: snapshotSources(state, withSources) };
+  });
   const contexts: readonly FoldContext[] = [{ sources: [], retention: {} }, { sources: [], retention: { horizon: 24 * HOUR, quiet: 3 * HOUR, life: 48 * HOUR, every: HOUR } }, { sources: [] }];
   return ["a", "b", "c"].flatMap((seed) =>
     contexts.map((context) => {
@@ -490,7 +537,7 @@ function seededSnapshots(): StartSnapshot[] {
         );
         return { state, entries: entries.snapshot() };
       }),
-  );
+  ).concat(started);
 }
 
 // True for a row of the blocks of the event loop, the part of the state that version 2 adds (AL-88).
@@ -501,10 +548,116 @@ describe("the version of the fold (AL-105)", () => {
     expect(digests, `The digests of FOLD_VERSION ${String(FOLD_VERSION)}: ${JSON.stringify(digests)}`).toEqual(DIGESTS[FOLD_VERSION]);
   });
 
-  it("has no upgrade to version 10 of the fold (AL-304)", () => {
-    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(10);
-    // An upgrade gives a snapshot of FOLD_VERSION. A snapshot of version 9 holds dormant incidents past their time, thus no upgrade gives its state.
-    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual([]);
+  it("has one upgrade to version 11 of the fold, from version 10 (AL-306)", () => {
+    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(11);
+    // A snapshot of version 9 holds dormant incidents past their time, thus no upgrade gives its state (AL-304).
+    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["10"]);
+    expect(SNAPSHOT_UPGRADES[10]?.since).toEqual([]);
+  });
+});
+
+// The fold of version 10: a start gives the start health to each source of the configuration (AL-306).
+function foldTen(events: readonly RuntimeEvent[], context: FoldContext): RuntimeState {
+  let state = EMPTY_RUNTIME;
+  for (const event of events) {
+    state = fold(state, event, context);
+    if (event.type !== "started" || state.start === undefined) continue;
+    const health = { ...state.health };
+    for (const source of context.sources) health[source.id] ??= startHealth(source.id, state.start);
+    state = { ...state, health };
+  }
+  return state;
+}
+
+describe("the sources of a snapshot (AL-306)", () => {
+  it("names each new or changed source part, and not a removed source or another part", () => {
+    const before = { version: "11", health: "h", "source API": "a", "source OLD": "o" };
+    const after = { version: "11", health: "x", "source API": "b", "source NEW": "n" };
+    expect(sourcePartChanges(before, after)).toEqual(["source API", "source NEW"]);
+    expect(sourcePartChanges(before, before)).toEqual([]);
+  });
+
+  const none = entryIndex().snapshot();
+  const pool = [gateSource("s1"), gateSource("s1", 2 * MINUTE), gateSource("s2"), gateSource("s2", 5 * MINUTE), gateSource("s3"), gateSource("s5")];
+  // A seeded configuration: at most one form of each source id.
+  const configOf = (r: ReturnType<typeof random>): FoldContext => {
+    const chosen = new Map<string, SourceDescriptor>();
+    for (const source of pool) if (r.chance(0.5)) chosen.set(source.id, source);
+    return { sources: [...chosen.values()] };
+  };
+
+  it("upgrades a snapshot of version 10 to the state of the fold of version 11 on each seeded log", () => {
+    const upgrade = SNAPSHOT_UPGRADES[10];
+    if (upgrade === undefined) throw new Error("No upgrade of version 10.");
+    let dropped = 0;
+    for (const seed of ["a", "b", "c", "d", "e", "f"]) {
+      const r = random(`upgrade-${seed}`);
+      const events = sourcesLog(seed, 200);
+      const context = configOf(r);
+      for (const mark of [0, 1, 20, 80, 200]) {
+        const old = foldTen(events.slice(0, mark), context);
+        const upgraded = upgrade.upgrade({ state: old, entries: none }, context);
+        const full = rebuild(events.slice(0, mark), context);
+        dropped += Object.keys(old.health).length - Object.keys(upgraded.state.health).length;
+        expect(upgraded.state, `seed ${seed}, mark ${String(mark)}`).toEqual(full);
+        expect(upgraded.sources).toEqual(snapshotSources(full, context));
+        // The fold after the mark gives the same state too.
+        expect(rebuild(events.slice(mark), context, undefined, upgraded.state)).toEqual(rebuild(events, context));
+      }
+    }
+    // The logs have starts with sources that have no fetch, thus the upgrade drops health.
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it("finds the snapshot of version 10 with the sources in its key", () => {
+    const context: FoldContext = { sources: [gateSource("s1")], retention: {} };
+    const old = upgradeKey(10, context, LOG);
+    expect(old.version).toBe(10);
+    expect(old.key).not.toBe(snapshotKey(context, LOG).key);
+    expect(upgradeKey(10, { ...context, sources: [gateSource("s1", 2 * MINUTE)] }, LOG).key).not.toBe(old.key);
+    // The key of version 10 before AL-306, pinned: the hash of the log, the sources and the other parts of the context.
+    expect(upgradeKey(10, { sources: [], retention: {} }, { first: "event-1", recoveries: 2 }).key).toBe("239c0579d89422db511fc633edce09eab07831038375bfa663f9ea60a3b014cb");
+    expect(upgradeContextKeys({ sources: [], retention: {} })).toEqual({ "10": "10:c7b97fe9a342d2b7a1bc6a789fa0aa812fd5de2f3bd6971e95c7b1f8810c635d" });
+  });
+
+  it("reuses a snapshot in another configuration only when the full fold gives the same state", () => {
+    let reused = 0;
+    let refused = 0;
+    let removed = 0;
+    for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) {
+      const r = random(`reuse-${seed}`);
+      const events = sourcesLog(seed, 200);
+      for (let round = 0; round < 6; round += 1) {
+        const before = configOf(r);
+        const after = configOf(r);
+        const mark = r.below(events.length + 1);
+        const state = rebuild(events.slice(0, mark), before);
+        const snapshot: StartSnapshot = { state, entries: none, sources: snapshotSources(state, before) };
+        const reuse = reuseSnapshot(readSnapshot(snapshotRows(snapshot)), after);
+        if ("snapshot" in reuse) {
+          reused += 1;
+          if (Object.keys(reuse.snapshot.state.health).length < Object.keys(state.health).length) removed += 1;
+          expect(rebuild(events.slice(mark), after, undefined, reuse.snapshot.state), `seed ${seed}, round ${String(round)}`).toEqual(rebuild(events, after));
+          expect(reuse.snapshot.sources).toEqual(snapshotSources(rebuild(events.slice(0, mark), after), after));
+        } else {
+          refused += 1;
+          expect("changed" in reuse && reuse.changed in state.fetched).toBe(true);
+        }
+      }
+    }
+    // Each branch of the rule occurs.
+    expect(reused).toBeGreaterThan(0);
+    expect(refused).toBeGreaterThan(0);
+    expect(removed).toBeGreaterThan(0);
+  });
+
+  it("keeps the snapshot for a new source with no fetch, and refuses a snapshot with no sources", () => {
+    const one: FoldContext = { sources: [gateSource("s1")] };
+    const state = rebuild([sourceFetch("fetch:1", "s1", T0, false)], one);
+    const snapshot: StartSnapshot = { state, entries: none, sources: snapshotSources(state, one) };
+    expect(reuseSnapshot(snapshot, { sources: [gateSource("s1"), gateSource("s9")] })).toEqual({ snapshot });
+    expect(reuseSnapshot(snapshot, { sources: [gateSource("s1", 2 * MINUTE)] })).toEqual({ changed: "s1" });
+    expect(reuseSnapshot({ state, entries: none }, one)).toEqual({ unrecorded: true });
   });
 });
 
@@ -530,14 +683,14 @@ describe("the fold under a write of the snapshot (AL-115)", () => {
 });
 
 describe("the context key of a fold (AL-169)", () => {
-  it("pins the value of the snapshot key: the dormant horizon of AL-304 changes the key of AL-156", () => {
-    expect(snapshotKey({ sources: [], retention: {} }, { first: "event-1", recoveries: 2 }).key).toBe("239c0579d89422db511fc633edce09eab07831038375bfa663f9ea60a3b014cb");
+  it("pins the value of the snapshot key: the key of AL-306 has no sources", () => {
+    expect(snapshotKey({ sources: [], retention: {} }, { first: "event-1", recoveries: 2 }).key).toBe("35ed86f05abc2a78b674ca3c69b2b056a1c162fde85b0cf80900f4d9cfea3c44");
   });
 
   it("reads no part of the log, and starts with the fold version", () => {
     const context = { sources: [], retention: {} };
     // The hash is pinned. The version comes from FOLD_VERSION, thus a new version of the fold does not change this test.
-    expect(contextKey(context)).toBe(`${String(FOLD_VERSION)}:c7b97fe9a342d2b7a1bc6a789fa0aa812fd5de2f3bd6971e95c7b1f8810c635d`);
+    expect(contextKey(context)).toBe(`${String(FOLD_VERSION)}:aa7534b5ad0caee4209c2680b8abb23d46aa2330c6c0fcae4edee405bc0d5fb8`);
   });
 
   it("changes when the snapshot key changes on the same log", () => {
@@ -550,17 +703,15 @@ describe("the context key of a fold (AL-169)", () => {
     expect(snapshotKey(linked, log).key).not.toBe(snapshotKey(base, log).key);
   });
 
-  it("gives a part for each source and each expectation, and a changed part for each change of the key (AL-244)", () => {
+  it("gives a part for each source and each expectation, and a changed part for each change of the key (AL-244, AL-306)", () => {
     const source = (id: string, interval = 60_000) => ({ id, interval, slowAfter: 10_000 }) as never;
     const expectation = { id: "copy-of-a", from: "a", to: "b" } as never;
     const base = { sources: [source("a"), source("b")], retention: {}, expectations: [expectation] };
     const parts = contextKeyParts(base);
-    expect(Object.keys(parts).sort()).toEqual(["expectation copy-of-a", "expectation order", "health", "link", "retention", "source a", "source b", "source order", "version"]);
+    expect(Object.keys(parts).sort()).toEqual(["expectation copy-of-a", "expectation order", "health", "link", "retention", "source a", "source b", "version"]);
     expect(parts["version"]).toBe(String(FOLD_VERSION));
     // Each change of the context key changes one part or more.
     const changes = [
-      { ...base, sources: [source("a"), source("b", 30_000)] },
-      { ...base, sources: [source("b"), source("a")] },
       { ...base, retention: { quiet: 2 * HOUR } },
       { ...base, link: { window: HOUR } as never },
       { ...base, expectations: [] },
@@ -569,6 +720,11 @@ describe("the context key of a fold (AL-169)", () => {
       expect(contextKey(changed)).not.toBe(contextKey(base));
       expect(contextKeyParts(changed)).not.toEqual(parts);
     }
+    // A changed source changes its part and keeps the key. The order of the sources changes neither.
+    const changedSource = { ...base, sources: [source("a"), source("b", 30_000)] };
+    expect(contextKey(changedSource)).toBe(contextKey(base));
+    expect(contextKeyParts(changedSource)["source b"]).not.toBe(parts["source b"]);
+    expect(contextKeyParts({ ...base, sources: [source("b"), source("a")] })).toEqual(parts);
     // A change of a field that the fold does not read keeps the key and the parts.
     const kinds = { ...base, sources: [{ ...(source("a") as object), kinds: ["x"] } as never, source("b")] };
     expect(contextKey(kinds)).toBe(contextKey(base));

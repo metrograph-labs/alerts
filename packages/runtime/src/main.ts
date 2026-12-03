@@ -84,7 +84,7 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, runChancesChild } from "./chances-job.ts";
@@ -110,7 +110,7 @@ import { PLANNED_STOP_FILE, plannedStopText } from "./loop-notice.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
-import { openStartSnapshots, SNAPSHOT_UPGRADES, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText } from "./start-snapshot.ts";
+import { openStartSnapshots, SNAPSHOT_UPGRADES, sourcePartChanges, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText, type ContextKeyParts } from "./start-snapshot.ts";
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { outputOf, timedLogger } from "./output.ts";
@@ -329,7 +329,11 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
               await writeFileAtomic(join(held, CONFIG_FILE), served.config, { mode: 0o600 });
             },
           },
-          keyChanged: (checked) => contextKeyOf(home, checked) !== instance.runtime.contextKey(),
+          // A new or changed source is not in the key, but a start can fold the whole log for it (AL-306).
+          keyChanged: (checked) => {
+            const next = contextKeysOf(home, checked);
+            return next.key !== instance.runtime.contextKey() || sourcePartChanges(instance.runtime.contextKeyParts(), next.parts).length > 0;
+          },
           report: (message) => out.error(`The sync of the configuration: ${message}`),
         });
   // A change of the private files, or a restart request, restarts the runtime. Only the profile daemon has a supervisor that starts it again.
@@ -767,11 +771,12 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
 }
 
 /**
- * This function gives the context key of the fold of a checked set of the private files (AL-169). It builds the sources as a
- * start does, with no log and no store. The mode key and the hold of a sync (AL-179) use it.
+ * This function gives the context key of the fold of a checked set of the private files and its parts (AL-169, AL-306). It
+ * builds the sources as a start does, with no log and no store. The hold of a sync (AL-179) uses it.
  */
-function contextKeyOf(home: string, checked: CheckedStart): string {
-  return instanceContextKey(keyOptions(home, checked), realClock, wallClock());
+function contextKeysOf(home: string, checked: CheckedStart): { readonly key: string; readonly parts: ContextKeyParts } {
+  const options = keyOptions(home, checked);
+  return { key: instanceContextKey(options, realClock, wallClock()), parts: instanceContextKeyParts(options, realClock, wallClock()) };
 }
 
 // The options of the sources of a start, with no log and no store, for the key of its fold.
@@ -806,14 +811,15 @@ async function keyMode(): Promise<void> {
   const none = { write: () => Promise.resolve(), remove: () => Promise.resolve() };
   const keyOf = async (pick: StartUse) => {
     const options = keyOptions(home, await startConfig(files, checkOf, none, pick));
-    return { key: instanceContextKey(options, realClock, wallClock()), parts: instanceContextKeyParts(options, realClock, wallClock()) };
+    return { key: instanceContextKey(options, realClock, wallClock()), parts: instanceContextKeyParts(options, realClock, wallClock()), old: instanceUpgradeContextKeys(options, realClock, wallClock()) };
   };
   const good = existsSync(join(home, GOOD_FILE)) ? await keyOf("good") : null;
   const own = await keyOf("files");
   // One line of JSON on the standard output. The stage reads the last line. The parts name each change of a key (AL-244).
-  // The upgrades tell the stage which old snapshot the next start reads with no fold (AL-239).
+  // The upgrades tell the stage which old snapshot the next start reads with no fold (AL-239). The old keys are the context
+  // keys of the old snapshots of an upgrade with its own key parts (AL-306).
   const upgrades = Object.fromEntries(Object.entries(SNAPSHOT_UPGRADES).map(([version, upgrade]) => [version, upgrade.since]));
-  process.stdout.write(`${JSON.stringify({ files: own.key, good: good?.key ?? null, parts: { files: own.parts, good: good?.parts ?? null }, upgrades })}\n`);
+  process.stdout.write(`${JSON.stringify({ files: own.key, good: good?.key ?? null, parts: { files: own.parts, good: good?.parts ?? null }, upgrades, old: { files: own.old, good: good?.old ?? null } })}\n`);
 }
 
 const MODES = ["supervise", "load", "fold", "key"];

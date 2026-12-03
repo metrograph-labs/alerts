@@ -27,6 +27,7 @@ import {
   exactUpgrade,
   keyChange,
   keyFolds,
+  sourceChanges,
   KEY_PARTS_NAMED,
   partChanges,
   keyStep,
@@ -603,6 +604,16 @@ describe("the write of a private file (AL-220)", () => {
     expect(filesOutcome(keys, undefined)).toBe("bad");
     expect(filesOutcome(undefined, undefined)).toBe("bad");
   });
+
+  it("folds before the start for a new or changed source, which is not in the key, and not for a removed source (AL-306)", () => {
+    const parts = { version: "11", "source API": "a", "source FEED": "b" };
+    const keys = { files: "11:a", good: null, parts: { files: parts, good: null } };
+    const next = (files: Record<string, string>) => ({ ...keys, parts: { files, good: null } });
+    expect(filesOutcome(keys, keys)).toBe("same");
+    expect(filesOutcome(keys, next({ ...parts, "source NEW": "c" }))).toBe("fold");
+    expect(filesOutcome(keys, next({ ...parts, "source API": "z" }))).toBe("fold");
+    expect(filesOutcome(keys, next({ version: "11", "source API": "a" }))).toBe("same");
+  });
 });
 
 describe("the key step of a stage (AL-169)", () => {
@@ -707,6 +718,46 @@ describe("a fold version change with an exact upgrade (AL-239)", () => {
     expect(keyFolds({ files: "8:a", good: null }, { files: "9:a", good: "9:b", upgrades })).toBe(true);
     // The same version, a changed source: no upgrade.
     expect(exactUpgrade(live, { files: "8:c", good: "8:b", upgrades })).toBeUndefined();
+  });
+});
+
+describe("the sources of the next slot, which are not in the key (AL-306)", () => {
+  const parts = { version: "11", "source a": "1", "source b": "2" };
+  const at = (files: Record<string, string>) => ({ files: "11:x", good: null, parts: { files, good: null } });
+
+  it("gives the fold step for a new or a changed source, and no fold step for a removed source", () => {
+    expect(sourceChanges(at(parts), at(parts))).toEqual([]);
+    expect(keyFolds(at(parts), at(parts))).toBe(false);
+    expect(sourceChanges(at(parts), at({ ...parts, "source c": "3" }))).toEqual(["the new source c"]);
+    expect(sourceChanges(at(parts), at({ ...parts, "source b": "4" }))).toEqual(["the source b"]);
+    expect(keyFolds(at(parts), at({ ...parts, "source b": "4" }))).toBe(true);
+    const removed = at({ version: "11", "source a": "1" });
+    expect(sourceChanges(at(parts), removed)).toEqual([]);
+    expect(keyFolds(at(parts), removed)).toBe(false);
+    expect(keyChange(at(parts), removed)).toEqual([]);
+  });
+
+  it("gives a line of the sources and the line of a fold, with the same key", () => {
+    const lines = keyChange(at(parts), at({ ...parts, "source c": "3" }));
+    expect(lines[0]).toBe("The snapshot key stays, and the sources change: the new source c. A snapshot with a fetch of a new or changed source does not hold.");
+    expect(lines[1]).toContain("deploy.ts fold");
+    expect(lines.join(" ")).not.toContain("snapshot key changes");
+  });
+
+  it("upgrades exactly when the old key of the new code is the live key, and folds when the sources change in the same deploy", () => {
+    const live = { files: "10:old", good: "10:oldgood" };
+    const next = { files: "11:new", good: "11:newgood", upgrades: { "10": [] }, old: { files: { "10": "10:old" }, good: { "10": "10:oldgood" } } };
+    expect(exactUpgrade(live, next)).toBe("10");
+    expect(keyFolds(live, next)).toBe(false);
+    // A new source changes the old key of the new code: the next start has no old snapshot of that key.
+    expect(keyFolds(live, { ...next, old: { files: { "10": "10:other" }, good: { "10": "10:oldgood" } } })).toBe(true);
+    // The new code before AL-306 gives no old keys: the rest of the two keys must be the same.
+    expect(exactUpgrade(live, { files: "11:new", good: "11:newgood", upgrades: { "10": [] } })).toBeUndefined();
+  });
+
+  it("reads the old keys of each set, and keeps the keys of the code before AL-306 with no old keys", () => {
+    expect(startKeysOf('{"files":"11:a","good":null,"old":{"files":{"10":"10:b"},"good":null}}')).toEqual({ files: "11:a", good: null, old: { files: { "10": "10:b" }, good: null } });
+    expect(startKeysOf('{"files":"11:a","good":null,"old":{"files":{"10":1},"good":null}}')).toEqual({ files: "11:a", good: null });
   });
 });
 

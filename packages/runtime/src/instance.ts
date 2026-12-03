@@ -168,7 +168,7 @@ import { channelQuota } from "./quota.ts";
 import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
 import { processHeapLimit, routeLine, type RouteLine } from "./route-line.ts";
 import type { FoldContext } from "./state.ts";
-import { contextKey, contextKeyParts, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
+import { contextKey, contextKeyParts, upgradeContextKeys, START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR, type ContextKeyParts } from "./start-snapshot.ts";
 import { addZoneCodes, codesAtFix, keepShapes, phasedCache, placeCodesKey, refreshUntil, shapeSources, statesOf, type InstanceShapes, type ShapeOutcome, type ZoneCodeCounts } from "./shapes.ts";
 import { chooseFeeds, feedsKey, keepTransit, type ChosenFeeds, type InstanceTransit, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { entryPlaces, keepTransitPlaces, PLACES_START_DELAY, placesKey, type PlacesEntry, type PlacesOutcome, type TransitPlacesCache } from "./transit-places.ts";
@@ -1368,6 +1368,11 @@ export function instanceContextKey(options: SourceBuildOptions, clock: Clock, wa
 /** This function gives the hash of each part of the context key of an instance with these options (AL-244). */
 export function instanceContextKeyParts(options: SourceBuildOptions, clock: Clock, wall: WallClock): ContextKeyParts {
   return contextKeyParts(instanceFoldContext(options, clock, wall));
+}
+
+/** This function gives the context key of each old fold that an upgrade with its own key parts reads (AL-306). The instance has these options. */
+export function instanceUpgradeContextKeys(options: SourceBuildOptions, clock: Clock, wall: WallClock): Record<string, string> {
+  return upgradeContextKeys(instanceFoldContext(options, clock, wall));
 }
 
 // The fold context of an instance with these options, as `openInstance` gives it to the view.
