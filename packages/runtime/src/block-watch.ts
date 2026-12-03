@@ -328,9 +328,15 @@ export function phaseRecord(now: () => number): PhaseRecord {
       for (let index = 0; index + 1 < cuts.length; index += 1) {
         const start = cuts[index]!;
         const end = cuts[index + 1]!;
-        // The innermost step that holds this part is the step with the latest start. The steps are in the order of their ends.
+        // The innermost step that holds this part is the step with the latest start. An inner step can start in the same
+        // millisecond as its outer step (AL-300). Then the inner step is the step with the earlier end. The steps are in
+        // the order of their ends, and an inner step comes before its outer step. Thus with the same start and end, the
+        // first step is the inner step.
         let holder: StepEntry | undefined;
-        for (const step of inside) if (step.from <= start && step.to >= end && (holder === undefined || step.from >= holder.from)) holder = step;
+        for (const step of inside) {
+          if (step.from > start || step.to < end) continue;
+          if (holder === undefined || step.from > holder.from || (step.from === holder.from && step.to < holder.to)) holder = step;
+        }
         const phase = holder?.phase ?? baseAt(start);
         shares.set(phase, (shares.get(phase) ?? 0) + end - start);
       }
