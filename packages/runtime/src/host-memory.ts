@@ -42,6 +42,11 @@ export function procFields<N extends string>(text: string, names: readonly N[]):
 export interface HostMemoryOptions {
   /** The floor of the free memory in bytes. */
   readonly floor: number;
+  /**
+   * This function gives the floor that the history of the free memory of the host measures, in bytes (AL-312), or `undefined`.
+   * When it gives a value, the watch uses it in place of `floor`.
+   */
+  readonly measured?: () => number | undefined;
   /** The time below the floor before a report. */
   readonly hold: Duration;
   /** This function reads a small file synchronously. A file that is not there gives `undefined`. */
@@ -64,12 +69,13 @@ export interface HostMemoryWatch {
  * the watch has no read, and the core keeps the open line. A smaller count of the stops is a new start of the host: it is the new base.
  */
 export function hostMemoryWatch(options: HostMemoryOptions): HostMemoryWatch {
-  const { floor, hold, read } = options;
+  const { hold, read } = options;
   let base = options.lastKills;
   let lowSince: Instant | undefined;
   let kills: readonly MemoryKill[] = [];
   return {
     memory: (at) => {
+      const floor = options.measured?.() ?? options.floor;
       const available = procFields(read(MEMINFO_PATH) ?? "", ["MemAvailable"]).MemAvailable;
       const count = procFields(read(VMSTAT_PATH) ?? "", ["oom_kill"]).oom_kill;
       if (available !== undefined) lowSince = available < floor ? (lowSince ?? at) : undefined;

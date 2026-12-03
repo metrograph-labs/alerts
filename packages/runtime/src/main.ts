@@ -651,7 +651,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     phase: within,
     logIntegrity: () => logCheck.failed(),
     // The memory watch of the host (AL-285). The status file of the last run gives the old count of the out-of-memory stops.
-    hostMemory: { read: smallText, linux: process.platform === "linux", ...killsPart(statusKills(smallText(memoryStatusPath(home)))) },
+    hostMemory: { read: smallText, linux: process.platform === "linux", measured: hostFloor, ...killsPart(statusKills(smallText(memoryStatusPath(home)))) },
     onOutageError: (error, failures) => out.error(`A deploy of the outage call failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
   });
   blockWatch?.phase("start: service and first pass");

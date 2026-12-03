@@ -1113,6 +1113,11 @@ export interface InstanceOptions {
     readonly linux: boolean;
     /** The count of the stops of the host in the memory status file of the last run (`statusKills()`). */
     readonly lastKills?: number;
+    /**
+     * This function gives the floor that the history of the free memory of the host measures (AL-312), or `undefined`. A floor in
+     * the settings of the copy comes first. The measured floor comes before the default floor.
+     */
+    readonly measured?: () => number | undefined;
   };
   /**
    * The heap limit of the process in bytes (AL-249). The route line of the copy comes from it. The default is `heap_size_limit`
@@ -1605,7 +1610,12 @@ export function openInstance(options: InstanceOptions): Instance {
   const memory =
     options.hostMemory === undefined || memorySettings === undefined
       ? undefined
-      : hostMemoryWatch({ ...memorySettings, read: options.hostMemory.read, ...(options.hostMemory.lastKills === undefined ? {} : { lastKills: options.hostMemory.lastKills }) });
+      : hostMemoryWatch({
+          ...memorySettings,
+          read: options.hostMemory.read,
+          ...(options.hostMemory.lastKills === undefined ? {} : { lastKills: options.hostMemory.lastKills }),
+          ...(copy.memory !== undefined || options.hostMemory.measured === undefined ? {} : { measured: options.hostMemory.measured }),
+        });
   // The billing watch reads the host of a down copy (AL-70). The loop exists before the first read, and only a pass starts a read.
   const billing =
     worker === undefined || !peers.some((peer) => peer.billing !== undefined)
