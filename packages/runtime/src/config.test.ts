@@ -20,6 +20,7 @@ import {
   readText,
   requireKey,
   SECRETS_FILE,
+  secretsProblems,
   type ConfigSource,
   type InstanceCheck,
   type PartsTexts,
@@ -138,6 +139,31 @@ describe("parseSecrets", () => {
     expect(problems).toEqual([expect.stringMatching(/^The file secrets\.env: .*2/)]);
     expect(problems.join("\n")).not.toContain(PRIVATE);
   });
+
+  it("gives the problem of a joined line with its key and no value (RCA-1)", () => {
+    // The file had no line end after the password, and a new key went on the end of its line.
+    const joined = parseSecrets({ text: `EMAIL_PASSWORD=${PRIVATE}-passwordPUSHOVER_USER=${PRIVATE}-user` });
+    expect(joined).toEqual({ tag: "err", error: [expect.stringMatching(/^The value of EMAIL_PASSWORD in the file secrets\.env holds a key name/)] });
+    expect(JSON.stringify(joined)).not.toContain(PRIVATE);
+  });
+
+  it("accepts the padding of base64, a value with no key name and a password with an upper-case letter and an equals sign", () => {
+    const text = `A=${PRIVATE}-aQ==\nB=${PRIVATE}-bQ=\nC=lower=case\nD=${PRIVATE}-d\nE=${PRIVATE}-pA=ss9\nF=${PRIVATE}-xQ9=7\n`;
+    expect(parseSecrets({ text }).tag).toBe("ok");
+  });
+});
+
+describe("secretsProblems", () => {
+  it("names a known key that is absent and in a value with an equals sign, and ignores a known key that is only absent", () => {
+    const keys = { EMAIL_PASSWORD: `${PRIVATE}-passwordPUSHOVER_USER=${PRIVATE}-user`, OTHER: `${PRIVATE}-other` };
+    const problems = secretsProblems(keys, ["PUSHOVER_USER", "ABSENT", "OTHER", "PUSHOVER_USER"]);
+    expect(problems).toEqual([
+      expect.stringMatching(/^The value of EMAIL_PASSWORD in the file secrets\.env holds a key name/),
+      "The file secrets.env has no PUSHOVER_USER, but the value of EMAIL_PASSWORD holds PUSHOVER_USER and an equals sign. Thus the line of PUSHOVER_USER is joined to the line of EMAIL_PASSWORD.",
+    ]);
+    expect(problems.join("\n")).not.toContain(PRIVATE);
+    expect(secretsProblems({ OTHER: `${PRIVATE}-other` }, ["ABSENT"])).toEqual([]);
+  });
 });
 
 describe("readParts and withPart", () => {
@@ -202,6 +228,24 @@ describe("checkTexts", () => {
     expect(problemsOf(JSON.stringify(CONFIG), "OTHER=value\n")).toEqual([expect.stringContaining("names the secret PUSHOVER_USER")]);
   });
 
+  it("gives both problems of a joined line before the problems of the configuration, with no value (RCA-1)", () => {
+    const checked = checkTexts(texts(JSON.stringify(CONFIG), `EMAIL_PASSWORD=${PRIVATE}-passwordPUSHOVER_USER=${PRIVATE}-user\n`), CHECK);
+    expect(checked).toEqual({
+      tag: "err",
+      error: [
+        expect.stringMatching(/^The value of EMAIL_PASSWORD in the file secrets\.env holds a key name/),
+        expect.stringMatching(/^The file secrets\.env has no PUSHOVER_USER, but the value of EMAIL_PASSWORD holds PUSHOVER_USER/),
+        expect.stringContaining("names the secret PUSHOVER_USER"),
+      ],
+    });
+    expect(JSON.stringify(checked)).not.toContain(PRIVATE);
+  });
+
+  it("gives the problem of a joined line when the configuration has no problem", () => {
+    const checked = checkTexts(texts(JSON.stringify(CONFIG), `PUSHOVER_USER=${PRIVATE}-user\nEMAIL_PASSWORD=${PRIVATE}-passwordNEW_KEY=${PRIVATE}-new\n`), CHECK);
+    expect(checked).toEqual({ tag: "err", error: [expect.stringMatching(/^The value of EMAIL_PASSWORD in the file secrets\.env/)] });
+  });
+
   it("merges the parts into the configuration, and gives the read errors of the parts with their names", () => {
     const parted = (parts: PartsTexts): PrivateTexts => ({ ...texts(JSON.stringify(CONFIG)), parts });
     const checked = checkTexts(parted(partsOf(["extra", PART])), CHECK);
@@ -263,6 +307,15 @@ describe("checkConfig", () => {
   it("refuses a configuration that names a key that secrets.env does not have", async () => {
     await writeSecrets("OTHER=value\n");
     expect(await checkConfig(textSource(JSON.stringify(CONFIG)), home, CHECK)).toEqual({ tag: "err", error: [expect.stringContaining("names the secret PUSHOVER_USER")] });
+  });
+
+  it("gives both problems of a joined line in the private folder", async () => {
+    await writeSecrets(`EMAIL_PASSWORD=${PRIVATE}-passwordPUSHOVER_USER=${PRIVATE}-user`);
+    const checked = await checkConfig(textSource(JSON.stringify(CONFIG)), home, CHECK);
+    expect(checked.tag === "err" ? checked.error.slice(0, 2) : checked).toEqual([
+      expect.stringContaining("EMAIL_PASSWORD in the file secrets.env holds a key name"),
+      expect.stringContaining("has no PUSHOVER_USER, but the value of EMAIL_PASSWORD"),
+    ]);
   });
 
   it("gives the name of the source and the code of its read error", async () => {

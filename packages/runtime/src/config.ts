@@ -143,12 +143,46 @@ export async function readText(read: () => Promise<string>): Promise<FileText> {
 
 /**
  * This function parses the text of the file of keys `secrets.env`. A problem gives the line and the key
- * of a bad line, or the code of a read error. It holds no value and no path.
+ * of a bad line, a joined line (`secretsProblems`), or the code of a read error. It holds no value and no path.
  */
 export function parseSecrets(file: FileText): Result<Readonly<Record<string, string>>, readonly string[]> {
+  const keys = readSecrets(file);
+  if (keys.tag === "err") return keys;
+  const joined = secretsProblems(keys.value, []);
+  return joined.length > 0 ? err(joined) : keys;
+}
+
+// The keys of the text of `secrets.env`, or the problems of its read and of its format. It does not look for joined lines.
+function readSecrets(file: FileText): Result<Readonly<Record<string, string>>, readonly string[]> {
   if ("code" in file) return err([`The file ${SECRETS_FILE} cannot be read (${file.code}).`]);
   const parsed = parseEnvFile(file.text);
   return parsed.problems.length > 0 ? err(parsed.problems.map((problem) => `The file ${SECRETS_FILE}: ${problem}`)) : ok(parsed.env);
+}
+
+// A key name and an equals sign in a value, with a character after it that is not an equals sign. The padding of base64 does
+// not match. A key name has an underscore, as each key of the instance has. Thus a password with `pA=ss` stops no start.
+const NAME_IN_VALUE = /[A-Z][A-Z0-9]*_[A-Z0-9_]*=[^=]/;
+
+/**
+ * This function gives the problems of a joined line in the keys of `secrets.env` (RCA-1). A line with no line end
+ * before the next key makes one value from two lines. Thus the first key gets a wrong value, and the second key is absent.
+ *
+ * - A value that holds a key name and an equals sign gives a problem with its key.
+ * - A name of `known` that the keys do not have, but a value holds with an equals sign, gives a problem with the two keys.
+ *
+ * The names of `known` are the names that the instance asks. A problem names keys. It does not hold a value.
+ */
+export function secretsProblems(keys: Readonly<Record<string, string>>, known: Iterable<string>): readonly string[] {
+  const entries = Object.entries(keys);
+  const values = entries.filter(([, value]) => NAME_IN_VALUE.test(value)).map(([key]) => `The value of ${key} in the file ${SECRETS_FILE} holds a key name and an equals sign. Thus two lines can be joined. Put each key on its own line.`);
+  const absent = [...new Set(known)]
+    .filter((name) => !Object.hasOwn(keys, name))
+    .sort(compareCodeUnits)
+    .flatMap((name) => {
+      const into = entries.find(([, value]) => value.includes(`${name}=`));
+      return into === undefined ? [] : [`The file ${SECRETS_FILE} has no ${name}, but the value of ${into[0]} holds ${name} and an equals sign. Thus the line of ${name} is joined to the line of ${into[0]}.`];
+    });
+  return [...values, ...absent];
 }
 
 /** The configuration that passed the check, with the keys of `secrets.env` that it was checked with. */
@@ -161,18 +195,23 @@ export interface CheckedConfig {
  * This function checks the texts of the private files, as the start of the runtime does. It reads no file.
  * The problems of `secrets.env` come first, then the read errors of the parts. The check of the instance comes
  * after the check of the format. The text `name` names the configuration at the start of a problem.
+ *
+ * The check records each key that the configuration and the instance ask. The problems of a joined line of `secrets.env`
+ * (`secretsProblems`) come before the problems of the configuration, because a joined line can cause them.
  */
 export function checkTexts(texts: PrivateTexts, check: InstanceCheck, name = "The configuration file"): Result<CheckedConfig, readonly string[]> {
-  const keys = parseSecrets(texts.secrets);
+  const keys = readSecrets(texts.secrets);
   if (keys.tag === "err") return keys;
   if ("code" in texts.config) return err([`${name} cannot be read (${texts.config.code}).`]);
   const parts = partTexts(texts.parts ?? NO_PARTS);
   if (parts.tag === "err") return parts;
-  const secret = envSecrets(keys.value);
+  const asked = new Set<string>();
+  const lookup = envSecrets(keys.value);
+  const secret: SecretLookup = (key) => (asked.add(key), lookup(key));
   const parsed = parseConfig(texts.config.text, check.channels, secret, parts.value, check.services?.(secret));
-  if (parsed.tag === "err") return parsed;
-  const problems = check.problems(parsed.value, secret);
-  return problems.length > 0 ? err(problems) : ok({ parsed: parsed.value, keys: keys.value });
+  const problems = parsed.tag === "err" ? parsed.error : check.problems(parsed.value, secret);
+  const all = [...secretsProblems(keys.value, asked), ...problems];
+  return all.length > 0 || parsed.tag === "err" ? err(all) : ok({ parsed: parsed.value, keys: keys.value });
 }
 
 /** A new text of one part for `checkConfig`. The check uses it in place of the file of the part, or as a new part. */
@@ -197,7 +236,8 @@ export function withPart(parts: PartsTexts, part: PartFileText): PartsTexts {
  */
 export async function checkConfig(source: ConfigSource, home: string, check: InstanceCheck, part?: PartSource): Promise<Result<ParsedConfig, readonly string[]>> {
   const secrets = await readText(() => readFile(join(home, SECRETS_FILE), "utf8"));
-  const keys = parseSecrets(secrets);
+  // The check of the texts gives the problems of a joined line, with the keys that the configuration asks.
+  const keys = readSecrets(secrets);
   if (keys.tag === "err") return keys;
   const folder = await readParts(join(home, PARTS_FOLDER));
   const parts = part === undefined ? folder : withPart(folder, { name: part.name, file: await readText(() => part.source.read()) });
