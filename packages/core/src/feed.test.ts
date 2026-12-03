@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { SYSTEM_SOURCE, type MergeState, type ObservationId, type PersonId, type RegionCode, type Report, type SourceId } from "./contracts.ts";
+import { FEED_FORMAT, feedPayload, feedSteps, type FeedInput } from "./feed.ts";
+import { historyPayload } from "./history.ts";
+import { reportId } from "./ids.ts";
+import type { MapShape, ShapeLookup } from "./map.ts";
+import { EMPTY_STATE } from "./merge.ts";
+import { feedPayloadSchema } from "./schemas.ts";
+
+const MINUTE = 60_000;
+const T0 = 1_763_157_600_000;
+const zone: RegionCode = { system: "ugc", code: "KSZ083" };
+const county: RegionCode = { system: "ugc", code: "KSC173" };
+const other: RegionCode = { system: "ugc", code: "KSZ084" };
+const square = (lon: number, lat: number): MapShape => ({
+  type: "polygon",
+  rings: [
+    [
+      [lon, lat],
+      [lon + 0.1, lat],
+      [lon + 0.1, lat + 0.1],
+      [lon, lat + 0.1],
+      [lon, lat],
+    ],
+  ],
+});
+const SHAPES = new Map<string, readonly MapShape[]>([
+  ["ugc KSZ083", [square(-97.5, 37.6)]],
+  ["ugc KSC173", [square(-97.4, 37.6)]],
+  ["ugc KSZ084", [square(-97.3, 37.6)]],
+]);
+const shape: ShapeLookup = (code) => SHAPES.get(`${code.system} ${code.code}`);
+
+interface Draft extends Partial<Omit<Report, "id" | "source">> {
+  readonly key: string;
+  readonly source?: SourceId;
+}
+
+function report({ source = "nws-api" as SourceId, ...draft }: Draft): Report {
+  const sent = draft.sent ?? T0;
+  return {
+    origin: "nws",
+    references: [],
+    correlation: [],
+    status: "actual",
+    op: "alert",
+    kind: { code: "met.tornado", significance: "warning", label: "Tornado Warning" },
+    categories: ["met"],
+    severity: "severe",
+    urgency: "immediate",
+    certainty: "observed",
+    response: ["shelter"],
+    received: sent,
+    expires: sent + 600 * MINUTE,
+    areas: [{ type: "code", ...zone }],
+    about: [],
+    sender: "NWS Topeka KS",
+    headline: "Tornado Warning",
+    observation: "0".repeat(64) as ObservationId,
+    parameters: { VTEC: ["/O.NEW.KTOP.TO.W.0001/"] },
+    ...draft,
+    id: reportId({ source, key: draft.key, sent }),
+    source,
+    sent,
+  };
+}
+
+const merge = (reports: readonly Report[]): MergeState => ({ ...EMPTY_STATE, reports });
+const input = (state: MergeState, fields: Partial<FeedInput> = {}): FeedInput => ({ at: T0 + 120 * MINUTE, merge: state, shape, ...fields });
+
+const first = report({ key: "w1" });
+const update = report({ key: "w2", sent: T0 + 10 * MINUTE, op: "update", references: ["w1"], severity: "extreme", areas: [{ type: "code", ...zone }, { type: "code", ...county }] });
+
+describe("feedPayload", () => {
+  it("gives each public incident with its changes and the public facts of its reports, in a valid payload", () => {
+    const feed = feedPayload(input(merge([update, first])));
+    expect(feedPayloadSchema.parse(feed)).toEqual(feed);
+    expect(feed.format).toBe(FEED_FORMAT);
+    expect(feed.incidents).toHaveLength(1);
+    const [incident] = feed.incidents;
+    expect([...(incident?.reports ?? [])].sort()).toEqual([first.id, update.id].sort());
+    expect(incident?.changes.map((change) => [change.at, change.severity])).toEqual([
+      [T0, "severe"],
+      [T0 + 10 * MINUTE, "extreme"],
+    ]);
+    expect(feed.reports.map((one) => one.id)).toEqual([first.id, update.id].sort());
+    expect(feed.regions.map((region) => region.code.code)).toEqual(["KSC173", "KSZ083"]);
+  });
+
+  it("has no level, no place, no address, no parameter and no key of the merge", () => {
+    const feed = feedPayload(input(merge([first])));
+    for (const change of feed.incidents.flatMap((incident) => incident.changes)) {
+      expect(Object.keys(change)).not.toContain("level");
+      expect(Object.keys(change)).not.toContain("places");
+    }
+    const [facts] = feed.reports;
+    for (const field of ["addresses", "parameters", "key", "references", "correlation", "observation", "origin", "received"]) expect(Object.keys(facts ?? {})).not.toContain(field);
+    expect(facts?.headline).toBe("Tornado Warning");
+  });
+
+  it("drops the private reports and the reports of the system, with their regions", () => {
+    const secret = report({ key: "p1", sent: T0 + 30 * MINUTE, addresses: ["person:a" as PersonId], areas: [{ type: "code", ...other }], headline: "A private message" });
+    const system = report({ key: "s1", source: SYSTEM_SOURCE, sent: T0 + 40 * MINUTE, kind: { code: "system.source.down", label: "A source is down" }, areas: [{ type: "code", ...other }], headline: "A source is down" });
+    const feed = feedPayload(input(merge([first, secret, system])));
+    // The time of the next read is the time of the newest change of the state, also of a dropped report.
+    expect({ ...feed, next: null }).toEqual({ ...feedPayload(input(merge([first]))), next: null });
+    expect(feed.next).toBe(T0 + 40 * MINUTE);
+    expect(feed.regions.map((region) => region.code.code)).not.toContain("KSZ084");
+  });
+
+  it("reads like the history: the same incidents, since and next", () => {
+    const state = merge([first, update, report({ key: "w9", sent: T0 + 60 * MINUTE, areas: [{ type: "code", ...other }], kind: { code: "met.flood", label: "Flood Warning" } })]);
+    for (const since of [null, T0 + 5 * MINUTE, T0 + 60 * MINUTE, T0 + 900 * MINUTE]) {
+      const history = historyPayload({ ...input(state, { since }), people: [], places: [] });
+      const feed = feedPayload(input(state, { since }));
+      expect(feed.incidents.map((incident) => incident.anchor)).toEqual(history.incidents.map((incident) => incident.anchor));
+      expect([feed.since, feed.next]).toEqual([history.since, history.next]);
+    }
+  });
+
+  it("gives the same payload in steps", () => {
+    const state = merge([first, update]);
+    const steps = feedSteps(input(state));
+    let step = steps.next();
+    while (step.done !== true) step = steps.next();
+    expect(step.value).toEqual(feedPayload(input(state)));
+  });
+});
