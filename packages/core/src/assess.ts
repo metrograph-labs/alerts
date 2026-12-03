@@ -623,8 +623,7 @@ function matchPlace({ ids, groups }: AreaParts, place: WatchedPlace): PlaceMatch
   // The codes that an area code covers, and the codes that only the fallback of the fire zones covers.
   const direct = new Set<RegionCode>();
   const fallback = new Set<RegionCode>();
-  const fireStates = new Set(place.codes.flatMap((code) => (code.system === "ugc-fire" ? [code.code.slice(0, 2)] : [])));
-  const placeZones = zoneKeys(place.codes);
+  const { fireStates, placeZones } = placeFactsOf(place);
   for (const [block, areas] of groups) {
     const shapes = areas.filter(isShape);
     const distance = place.at === undefined || shapes.length === 0 ? undefined : nearestShape(shapes, place.at);
@@ -658,6 +657,26 @@ function matchPlace({ ids, groups }: AreaParts, place: WatchedPlace): PlaceMatch
     ...(shapeRefused ? { shapeRefused: true as const } : {}),
     ...(zoneFallback ? { zoneFallback: true as const } : {}),
   };
+}
+
+// The states of the fire zone codes of a place, and its zone keys (`zoneKeys`).
+interface PlaceFacts {
+  readonly fireStates: ReadonlySet<string>;
+  readonly placeZones: ReadonlySet<string>;
+}
+
+// The facts of each place object. A route reads them for each incident with codes, and a config has few places (AL-300).
+const placeFacts = new WeakMap<WatchedPlace, PlaceFacts>();
+
+function placeFactsOf(place: WatchedPlace): PlaceFacts {
+  const known = placeFacts.get(place);
+  if (known !== undefined) return known;
+  const facts: PlaceFacts = {
+    fireStates: new Set(place.codes.flatMap((code) => (code.system === "ugc-fire" ? [code.code.slice(0, 2)] : []))),
+    placeZones: zoneKeys(place.codes),
+  };
+  placeFacts.set(place, facts);
+  return facts;
 }
 
 // The fallback of the fire zones: a fire zone code of an area covers the forecast zone code of a place with the same code.
@@ -986,7 +1005,7 @@ function planOf(
   const found = relevance({ kind, entries, at: time, mandatory: mandatory.length > 0 }, graph, policy);
   const kept = new Set(mandatory.map(placeNode));
   // Only a node that starts an edge can reach the person. Each entry counts alone, with the cut of the mutes.
-  const starts = new Set(graph.edges.map((edge) => edge.from));
+  const { starts } = graphNodesOf(graph);
   const reached = entries
     .filter((entry) => kept.has(entry.node) || (starts.has(entry.node) && canReach({ kind, entries: [entry], at: time, mandatory: false }, graph, policy)))
     .map((entry) => entry.node);
@@ -995,6 +1014,23 @@ function planOf(
   const matched = new Set(matches.map((match) => placeNode(match.place)));
   const otherKinds = new Set(entries.filter((entry) => counted.has(entry.node) && !matched.has(entry.node)).map((entry) => entry.kind));
   return { places, others: SUBJECT_KINDS.filter((kind) => otherKinds.has(kind)), reached, mandatory, relevance: found };
+}
+
+// The nodes of a graph, and the nodes that start an edge.
+interface GraphNodes {
+  readonly nodes: ReadonlySet<NodeKey>;
+  readonly starts: ReadonlySet<NodeKey>;
+}
+
+// The nodes of each graph object. A route reads them for each incident and each person (AL-300).
+const graphNodes = new WeakMap<InterestGraph, GraphNodes>();
+
+function graphNodesOf(graph: InterestGraph): GraphNodes {
+  const known = graphNodes.get(graph);
+  if (known !== undefined) return known;
+  const found: GraphNodes = { nodes: new Set(graph.edges.flatMap((edge) => [edge.from, edge.to])), starts: new Set(graph.edges.map((edge) => edge.from)) };
+  graphNodes.set(graph, found);
+  return found;
 }
 
 // The entries of an incident for a graph, one for each node: the matched places, the areas, the subjects and the topic,
@@ -1014,7 +1050,7 @@ function entriesOf(incident: Incident, matches: readonly PlaceMatch[], graph: In
   for (const subject of incident.about) add(subject.system, subject.id);
   // A node of the graph that overlaps a subject in a system of paths is also an entry (`nodesOverlap`).
   const subjects = [...found.keys()];
-  for (const node of new Set(graph.edges.flatMap((edge) => [edge.from, edge.to]))) {
+  for (const node of graphNodesOf(graph).nodes) {
     const kind = kindOfNode(node);
     if (kind !== undefined && !found.has(node) && subjects.some((subject) => nodesOverlap(subject, node))) found.set(node, { node, kind, hit: FULL_HIT });
   }
