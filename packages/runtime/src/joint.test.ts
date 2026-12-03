@@ -268,6 +268,18 @@ describe("the up time of the shared check (AL-261)", () => {
     const marked = uptimeEvents({ flips: [], windows, at: T0, limit: JOINT_LIMIT, windowStart: { at: FROM, up: false } }, T0 + 5, "");
     expect(marked).toEqual([expect.objectContaining({ type: "uptime", windowStart: { at: FROM, up: false } })]);
   });
+
+  it("names the check of the events with the id of a copy for the first check of that copy (AL-303)", () => {
+    const windows = uptimeWindows({ flips: [], status: "up", lag: 0, at: T0 });
+    const events = uptimeEvents({ flips: [flip(T0 - HOUR, false)], windows, at: T0, limit: JOINT_LIMIT, windowStart: { at: FROM, up: true } }, T0 + 5, "", "home");
+    expect(events.map((event) => [event.type, event.id])).toEqual([
+      ["flip", `flip:home:${String(T0 - HOUR)}:down`],
+      ["uptime", `uptime:home:${String(T0)}`],
+    ]);
+    expect(events.every((event) => event.check === "home")).toBe(true);
+    // The windows and the window start are those of the read: the same rules as for the shared check (AL-297).
+    expect(events[1]).toMatchObject({ windows, windowStart: { at: FROM, up: true } });
+  });
 });
 
 describe("the watch of the joint down time", () => {

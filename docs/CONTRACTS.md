@@ -506,6 +506,8 @@ The history of the up time stays in the log of each copy (AL-261). Healthchecks.
 - The pass writes one event `flip` for each flip of the 7 days. Its id is `flip:joint:<time of the flip>:<up|down>`. Thus each copy keeps one event for each flip.
 - The pass writes one event `uptime` for each read, with the share, the down time and the count of the spans of each window.
 - The fold changes only the time of the state for these events. Thus they need no new version of the fold.
+- The first check of each copy gets the same events (AL-303). The name of the check is the id of the copy, for example `flip:home:<time of the flip>:<up|down>`. The read uses the key of the management API and the ping URL of that check. A copy with the id `joint` gets no such read.
+- Each event of the up time also goes to the log export as `alerts.uptime.flip` or `alerts.uptime.window`, with the attribute `alerts.check` (AL-262). Thus the sink has the up time of the shared check and of each copy.
 - A build before AL-261 does not know these types. Thus after the first deploy with them, the watch of the swap does not swap back.
 - The script `scripts/measure-uptime.ts` gives the shares of each check of `secrets.env`. It gives the exit code 1 when the joint down time of 7 days is longer than the limit.
 

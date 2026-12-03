@@ -14,7 +14,8 @@
  *   loop (`nodejs.eventloop.delay.p99`). They feed the capacity model of the runtime.
  * - The file `otel.env` of the folder of the private files holds the settings of the export of this copy (`loadOtelEnv` of
  *   `@mark1russell7/otel-ts/node/env`). The runtime reads only its `OTEL_*` variables, and a variable of the environment stays.
- * - Each flip of the shared check and each up share goes to the log export as an event (AL-262, `emitUptime`).
+ * - Each flip of the shared check and each up share goes to the log export as an event (AL-262, `emitUptime`). The first check of
+ *   this copy gives the same events, with the id of the copy as the check (AL-303).
  */
 import { readFile } from "node:fs/promises";
 import { startNodeContext, type NodeContext, type NodeContextOptions } from "@mark1russell7/otel-ts/node/context";

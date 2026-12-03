@@ -64,7 +64,7 @@ import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd,
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
+import { checkWatches, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -2204,6 +2204,23 @@ describe("the keys of the status check", () => {
       value: { key: KEY, url: URL_OF_CHECK, loudUrl: loud },
     });
     expect(checksKeys({ text: `${CHECKS_KEY}=${KEY}\n${PING_URL_KEY}=${URL_OF_CHECK}\n${LOUD_PING_URL_KEY}=\n` })).toEqual({ tag: "ok", value: { key: KEY, url: URL_OF_CHECK } });
+  });
+
+  it("gives the watches of the loud check and of the first check of the copy, with one key of the management API (AL-303)", () => {
+    const loud = `${URL_OF_CHECK}-loud`;
+    const clock = fakeClock(T0);
+    const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
+    const lookup = (values: Record<string, string>): Pick<InstanceOptions, "secret" | "checks" | "transport"> => ({ secret: (key) => values[key], transport: (() => Promise.reject(new Error("no fetch"))) as unknown as InstanceOptions["transport"] });
+    const cloud = { ...ONLY_COPY, id: "cloud", pingKey: "CLOUD_PING_URL" };
+    const all = checkWatches(lookup({ [CHECKS_KEY]: KEY, [LOUD_PING_URL_KEY]: loud, CLOUD_PING_URL: URL_OF_CHECK }), cloud, clock, wall);
+    expect(all.joint?.health().what).toBe("joint down time");
+    expect(all.copyCheck?.check).toBe("cloud");
+    expect(all.copyCheck?.watch.health().what).toBe("up time of the copy cloud");
+    // No key of the management API: no watch. No loud check: only the watch of the copy.
+    expect(checkWatches(lookup({ [LOUD_PING_URL_KEY]: loud, CLOUD_PING_URL: URL_OF_CHECK }), cloud, clock, wall)).toEqual({});
+    expect(Object.keys(checkWatches(lookup({ [CHECKS_KEY]: KEY, CLOUD_PING_URL: URL_OF_CHECK }), cloud, clock, wall))).toEqual(["copyCheck"]);
+    // A copy with the id of the shared check gets no watch of its own: its events then mix with the events of the shared check.
+    expect(Object.keys(checkWatches(lookup({ [CHECKS_KEY]: KEY, [LOUD_PING_URL_KEY]: loud, CLOUD_PING_URL: URL_OF_CHECK }), { ...cloud, id: "joint" }, clock, wall))).toEqual(["joint"]);
   });
 
   it("gives the checks of the heartbeat: the check with each ping, then the loud check with only the success pings, and none for a missing or empty key", () => {
