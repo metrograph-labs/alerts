@@ -147,8 +147,8 @@ describe("parseSecrets", () => {
     expect(JSON.stringify(joined)).not.toContain(PRIVATE);
   });
 
-  it("accepts the padding of base64 and a value with no key name", () => {
-    const text = `A=${PRIVATE}-aQ==\nB=${PRIVATE}-bQ=\nC=lower=case\nD=${PRIVATE}-d\n`;
+  it("accepts the padding of base64, a value with no key name and a password with an upper-case letter and an equals sign", () => {
+    const text = `A=${PRIVATE}-aQ==\nB=${PRIVATE}-bQ=\nC=lower=case\nD=${PRIVATE}-d\nE=${PRIVATE}-pA=ss9\nF=${PRIVATE}-xQ9=7\n`;
     expect(parseSecrets({ text }).tag).toBe("ok");
   });
 });

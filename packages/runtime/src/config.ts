@@ -159,8 +159,9 @@ function readSecrets(file: FileText): Result<Readonly<Record<string, string>>, r
   return parsed.problems.length > 0 ? err(parsed.problems.map((problem) => `The file ${SECRETS_FILE}: ${problem}`)) : ok(parsed.env);
 }
 
-// A key name and an equals sign in a value, with a character after it that is not an equals sign. The padding of base64 does not match.
-const NAME_IN_VALUE = /[A-Z][A-Z0-9_]*=[^=]/;
+// A key name and an equals sign in a value, with a character after it that is not an equals sign. The padding of base64 does
+// not match. A key name has an underscore, as each key of the instance has. Thus a password with `pA=ss` stops no start.
+const NAME_IN_VALUE = /[A-Z][A-Z0-9]*_[A-Z0-9_]*=[^=]/;
 
 /**
  * This function gives the problems of a joined line in the keys of `secrets.env` (RCA-1). A line with no line end
