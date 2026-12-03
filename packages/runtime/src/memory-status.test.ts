@@ -147,6 +147,28 @@ describe("the memory status file of the child (AL-256)", () => {
     expect(status.child.rss).toBe(CHILD.rss);
   });
 
+  it("gives the memory of the host and the time of each write to the hook (AL-312)", () => {
+    const calls: [HostMemory, number][] = [];
+    let swap = vmstat(1_000, 2_000);
+    const read = memoryStatusReader({
+      read: (path) => (path === MEMINFO_PATH ? MEMINFO : path === VMSTAT_PATH ? swap : undefined),
+      usage: () => CHILD,
+      heapLimit: () => 1,
+      wall: () => AT,
+      startedAt: STARTED,
+      readyAt: () => undefined,
+      blocks: blockTally(),
+      onHost: (host, at) => calls.push([host, at]),
+    });
+    swap = vmstat(1_005, 2_001);
+    const status = JSON.parse(read()) as MemoryStatus;
+    expect(calls).toEqual([[status.host, AT]]);
+    expect(calls[0]?.[0]).toMatchObject({ MemAvailable: 200_000 * KIB, swapInPages: 5, swapOutPages: 1 });
+    let none = 0;
+    memoryStatusReader({ read: () => undefined, usage: () => CHILD, heapLimit: () => 1, wall: () => AT, startedAt: STARTED, readyAt: () => undefined, blocks: blockTally(), onHost: () => (none += 1) })();
+    expect(none).toBe(0);
+  });
+
   it("names the reads with the phase of the file", () => {
     const phases: string[] = [];
     const read = memoryStatusReader({
