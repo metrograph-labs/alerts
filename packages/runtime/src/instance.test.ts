@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fakeClock, type FakeClock, type WallClock } from "@mark1russell7/algebra/clock";
+import { fakeClock, type Clock, type FakeClock, type WallClock } from "@mark1russell7/algebra/clock";
 import {
   categoryOf,
   CONFIG_FORMAT,
@@ -616,6 +616,18 @@ function open(secret: SecretLookup = store(SECRETS), config: AlertConfig = CONFI
 }
 
 describe("openInstance", () => {
+  it("starts at the instant of the wall clock at the open, also after a slow build: the probe of the class (AL-307)", () => {
+    // On 2026-12-03 a CI run wrote no snapshot at the end of the first period. The start was read after the build of the
+    // sources, thus it had the time of the build in it. A pass that was shorter than the build found no write due.
+    let reads = 0;
+    const base = fakeClock(T0);
+    // A slow build: the monotonic clock moves 1 minute at each of its first 20 reads.
+    const slow: Clock = { now: () => base.now() + Math.min((reads += 1), 20) * 60_000, after: (ms, run) => base.after(ms, run) };
+    const { instance } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { clock: slow });
+    expect(reads).toBeGreaterThan(1);
+    expect(instance.startedAt).toBe(T0);
+  });
+
   it("sends a recorded NWS warning for a watched county to the person on Pushover", async () => {
     const { instance, clock, net, server } = await open();
     const pass = await finish(clock, instance.runtime.pass());
