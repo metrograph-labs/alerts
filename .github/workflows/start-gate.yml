@@ -18,12 +18,22 @@ on:
     types: [opened, synchronize, reopened, labeled]
   # A person starts a run of the head of a branch with gh workflow run start-gate.yml --ref <branch>.
   workflow_dispatch:
-  # The nightly run measures main with the tail gate only (CAP-111). The start gate runs on each pull request.
+  # The nightly run measures main with both gates (ci-trigger-cut-1203). The start gate compares main with NIGHT_BASE,
+  # and the tail gate with the head of the last green nightly run. Thus a change that the filter of a pull request
+  # does not select gets a measure within a day.
   schedule:
     - cron: "35 7 * * *"
 
 permissions:
   contents: read
+
+env:
+  # The fixed base of the nightly start gate: a commit of main, and its day. The rule of a move: only a pull request
+  # moves them, and its text gives the reason and the start.live values of the new base from a green run. The night-base
+  # job gives a warning when the base is older than NIGHT_BASE_DAYS days.
+  NIGHT_BASE: 9ca6608f43cb3006fa1c654f7e2ec06b4f8608c1
+  NIGHT_BASE_DAY: "2026-12-03"
+  NIGHT_BASE_DAYS: 14
 
 concurrency:
   group: start-gate-${{ github.event.pull_request.number || github.ref }}
@@ -40,11 +50,77 @@ jobs:
     steps:
       # A document, a test or a change of only the version of a package.json does not change the start (AL-290). Thus
       # the release pull request, which changes versions and change logs, and a pull request of tests run no gate jobs.
+      #
+      # The filter takes the start path only (ci-trigger-cut-1203): the files that the start case of capacity-app.json
+      # runs. The runtime files after the ! lines are not in it: the deploy, the supervisor, the placement and the jobs
+      # after the start. Each other file of the runtime is in it, thus a new file gets the gate. Of the sources and the
+      # channels, only the ones that the fakes of the case serve are in it. The nightly run measures the others.
+      # The test start-gate-workflow.test.ts of the testkit holds the filter: no file of the filter imports a file that
+      # it leaves out. On the 150 merges before 12-03, the filter selects 85, and the filter before it 139.
       - id: changes
         uses: mark1russell7/template/.github/actions/changes@70eeda93984c781d36e52e10d9a26dd1213babf0 # main
         with:
           paths: |
-            packages/**
+            packages/core/src/**
+            packages/core/package.json
+            packages/runtime/src/**
+            !packages/runtime/src/chances-job.ts
+            !packages/runtime/src/chances-read.ts
+            !packages/runtime/src/check.ts
+            !packages/runtime/src/config-sync.ts
+            !packages/runtime/src/coverage-file.ts
+            !packages/runtime/src/deploy.ts
+            !packages/runtime/src/gc-tally.ts
+            !packages/runtime/src/hold.ts
+            !packages/runtime/src/host.ts
+            !packages/runtime/src/install.ts
+            !packages/runtime/src/joint-window.ts
+            !packages/runtime/src/lag-file.ts
+            !packages/runtime/src/last-end.ts
+            !packages/runtime/src/live-read.ts
+            !packages/runtime/src/loop-deploy.ts
+            !packages/runtime/src/loop-notice.ts
+            !packages/runtime/src/main.ts
+            !packages/runtime/src/memory-status.ts
+            !packages/runtime/src/outage-bundles.ts
+            !packages/runtime/src/output.ts
+            !packages/runtime/src/placement.ts
+            !packages/runtime/src/placement-chances.ts
+            !packages/runtime/src/placement-plan.ts
+            !packages/runtime/src/running.ts
+            !packages/runtime/src/slots.ts
+            !packages/runtime/src/supervise.ts
+            !packages/runtime/src/swap-back.ts
+            !packages/runtime/src/tell.ts
+            packages/runtime/package.json
+            packages/feed-store/src/**
+            packages/fetch/src/**
+            packages/rates/src/**
+            packages/format-cap/src/**
+            packages/format-nws/src/**
+            packages/shapes-nws/src/**
+            packages/source-nws-api/src/**
+            packages/source-nws-api/fixtures/nws-flw.json
+            packages/source-gtfs-alerts/src/**
+            packages/source-gdelt/src/**
+            packages/channel-pushover/src/**
+            packages/channel-twilio/src/**
+            packages/testkit/scripts/lab-runtime.ts
+            packages/testkit/scripts/seed-home.ts
+            packages/testkit/scripts/fake-feeds.ts
+            packages/testkit/scripts/fake-channels.ts
+            packages/testkit/src/fake-channels.ts
+            packages/testkit/src/fake-feeds.ts
+            packages/testkit/src/fake-gdelt.ts
+            packages/testkit/src/fake-server.ts
+            packages/testkit/src/nws.ts
+            packages/testkit/src/seed-delivery.ts
+            packages/testkit/src/seed-files.ts
+            packages/testkit/src/seed-home.ts
+            packages/testkit/src/seed-parts.ts
+            packages/testkit/src/seed-store.ts
+            packages/testkit/src/seed-system.ts
+            packages/testkit/src/source-down.ts
             !packages/**/*.md
             !packages/**/*.test.ts
             !packages/**/test/**
@@ -88,19 +164,21 @@ jobs:
             .github/workflows/start-gate.yml
 
   start-gate:
-    needs: changes
-    # The nightly run is for the tail gate only.
-    if: needs.changes.outputs.match == 'true' && github.event_name != 'schedule'
+    needs: [changes, night-base]
+    # On a schedule run the match of the changes action is true, thus the start gate runs each night.
+    if: needs.changes.outputs.match == 'true'
     uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@76e5be5fa60b48c9857bfb77510d316caa6f2dd6
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
-      # A dispatch has no base: the empty value keeps the commit of the plan.
-      base: ${{ github.event.pull_request.base.sha || '' }}
+      # A dispatch has no base: the empty value keeps the commit of the plan. The nightly run takes the fixed NIGHT_BASE.
+      base: ${{ github.event.pull_request.base.sha || needs.night-base.outputs.fixed || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
       capacity: 76e5be5fa60b48c9857bfb77510d316caa6f2dd6
 
-  # The nightly run compares main with the head of the last green nightly run of 7 days (AL-289). Thus a slow drift gives
-  # a Drift line, not a red night. With no such run, or when the read fails, the base is empty: the commit of the plan.
+  # The nightly tail gate compares main with the head of the last green nightly run of 7 days (AL-289). Thus a slow drift
+  # gives a Drift line, not a red night. With no such run, or when the read fails, the base is empty: the commit of the plan.
+  # The nightly start gate compares main with the fixed NIGHT_BASE (ci-trigger-cut-1203). Thus a slow drift adds up
+  # against one commit, and a move of the base is a reviewed change.
   night-base:
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -108,7 +186,21 @@ jobs:
       actions: read
     outputs:
       sha: ${{ steps.base.outputs.sha }}
+      fixed: ${{ steps.fixed.outputs.sha }}
     steps:
+      - id: fixed
+        if: github.event_name == 'schedule'
+        run: |
+          if ! [[ "$NIGHT_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::NIGHT_BASE is not a full commit sha."
+            exit 1
+          fi
+          age=$(( ( $(date -u +%s) - $(date -u -d "$NIGHT_BASE_DAY" +%s) ) / 86400 ))
+          if [ "$age" -gt "$NIGHT_BASE_DAYS" ]; then
+            echo "::warning::The fixed base of the nightly start gate is $age days old (limit $NIGHT_BASE_DAYS). Move NIGHT_BASE by a pull request with the reason and the new values."
+          fi
+          echo "sha=$NIGHT_BASE" >> "$GITHUB_OUTPUT"
+          echo "The fixed base of the nightly start gate: $NIGHT_BASE ($age days old)."
       - id: base
         if: github.event_name == 'schedule'
         env:

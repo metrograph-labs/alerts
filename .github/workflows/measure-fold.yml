@@ -7,23 +7,44 @@
 # runners differ by up to 40 %, thus only a pair in one job gives a ratio. A dispatch with a base starts 5 pair jobs and
 # their verdict: gh workflow run measure-fold.yml --ref <branch> -f base=<commit> -f limits=168=0.75
 #
-# A pull request that changes the core or the runtime gets the pair jobs as a gate (AL-138). The base is the base commit of
-# the pull request, and the limit of each variant is PR_LIMITS. Thus a change that makes the rebuild slow again fails.
+# A pull request that changes the fold path gets the pair jobs as a gate (AL-138). The base is the base commit of the pull
+# request, and the limit of each variant is PR_LIMITS. Thus a change that makes the rebuild slow again fails.
+#
+# The nightly run (ci-trigger-cut-1203) pairs main with the fixed NIGHT_BASE on the same limits. Thus a change that the
+# filter of a pull request does not select gets a measure within a day.
 name: Measure fold
 
 on:
-  # A pull request that changes the measure, the core or the runtime gets a run of the default size and the pair gate.
+  # A pull request that changes the fold path gets a run of the default size and the pair gate. The fold path is the
+  # files that rebuild and openRuntimeLog import, and the files of the measure (ci-trigger-cut-1203). The test
+  # start-gate-workflow.test.ts of the testkit holds the list: no file of it imports a runtime or testkit file that it
+  # leaves out. On the 150 merges before 12-03, the list selects 59, and the list before it 89.
   pull_request:
     paths:
       - packages/testkit/scripts/fold-profile.ts
       - packages/testkit/scripts/fold-pair.ts
+      - packages/testkit/src/cpu-profile.ts
+      - packages/testkit/src/seed-delivery.ts
+      - packages/testkit/src/seed-files.ts
+      - packages/testkit/src/seed-parts.ts
+      - packages/testkit/src/seed-store.ts
+      - packages/testkit/src/seed-system.ts
       - .github/workflows/measure-fold.yml
       - packages/core/src/**
       - packages/core/package.json
-      - packages/runtime/src/**
+      - packages/runtime/src/events.ts
+      - packages/runtime/src/log-check.ts
+      - packages/runtime/src/log.ts
+      - packages/runtime/src/observe.ts
+      - packages/runtime/src/retention.ts
+      - packages/runtime/src/state-shape.ts
+      - packages/runtime/src/state.ts
       - packages/runtime/package.json
       - pnpm-lock.yaml
       - "!packages/*/src/**/*.test.ts"
+  # The nightly run pairs main with NIGHT_BASE.
+  schedule:
+    - cron: "35 8 * * *"
   # A person starts a run of another size: gh workflow run measure-fold.yml -f size=96 -f variants=off,168,6
   workflow_dispatch:
     inputs:
@@ -48,6 +69,12 @@ env:
   # (45386091865, 45386164301, 45386184475, 45388527206 and 45388578253, 5 jobs each) gave the bounds of each variant.
   # The limit is the worst bound plus the spread of the bounds, rounded up: off 1.0378, 168 1.0600, 6 1.0614.
   PR_LIMITS: off=1.04,168=1.07,6=1.07
+  # The fixed base of the nightly pair jobs: a commit of main, and its day. The rule of a move: only a pull request moves
+  # them, and its text gives the reason and the ratios of a green dispatch against the new base. The verdict job gives a
+  # warning when the base is older than NIGHT_BASE_DAYS days.
+  NIGHT_BASE: 9ca6608f43cb3006fa1c654f7e2ec06b4f8608c1
+  NIGHT_BASE_DAY: "2026-12-03"
+  NIGHT_BASE_DAYS: 14
 
 # A new push to a pull request stops its old run. Each dispatch is a measure of its own, thus no dispatch stops another.
 concurrency:
@@ -60,7 +87,8 @@ defaults:
 
 jobs:
   measure:
-    if: github.event_name == 'pull_request' || inputs.base == ''
+    # The nightly run is for the pair jobs only.
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.base == '')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -90,7 +118,7 @@ jobs:
           retention-days: 90
 
   pair:
-    if: github.event_name == 'pull_request' || inputs.base != ''
+    if: github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.base != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -114,7 +142,7 @@ jobs:
         working-directory: packages/testkit
         env:
           RUN: ${{ matrix.run }}
-          BASE: ${{ inputs.base }}
+          BASE: ${{ github.event_name == 'schedule' && env.NIGHT_BASE || inputs.base }}
           SIZE: ${{ inputs.size || '192' }}
           VARIANTS: ${{ inputs.variants || 'off,168,6' }}
         run: |
@@ -132,10 +160,18 @@ jobs:
 
   pair-verdict:
     needs: pair
-    if: always() && (github.event_name == 'pull_request' || inputs.base != '')
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.base != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Check the age of the fixed base
+        if: github.event_name == 'schedule'
+        run: |
+          age=$(( ( $(date -u +%s) - $(date -u -d "$NIGHT_BASE_DAY" +%s) ) / 86400 ))
+          if [ "$age" -gt "$NIGHT_BASE_DAYS" ]; then
+            echo "::warning::The fixed base of the nightly pair jobs is $age days old (limit $NIGHT_BASE_DAYS). Move NIGHT_BASE by a pull request with the reason and the new ratios."
+          fi
+          echo "The fixed base of the nightly pair jobs: $NIGHT_BASE ($age days old)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -153,5 +189,5 @@ jobs:
       - name: Read the ratio of each variant over the five jobs
         working-directory: packages/testkit
         env:
-          FOLD_RATIO_LIMITS: ${{ github.event_name == 'pull_request' && env.PR_LIMITS || inputs.limits }}
+          FOLD_RATIO_LIMITS: ${{ github.event_name != 'workflow_dispatch' && env.PR_LIMITS || inputs.limits }}
         run: node scripts/fold-pair.ts verdict "$GITHUB_WORKSPACE/pair"
