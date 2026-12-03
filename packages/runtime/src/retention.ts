@@ -10,6 +10,7 @@
  *   and each of its alerts has its cancel. A tombstone keeps a late copy of each report out, thus no alert goes again.
  * - An old report of a live incident leaves it when the incident keeps its values (AL-177, `lateRetirements` of the core).
  *   A report that a reader of the runtime needs stays. Thus a long stream of updates of one event has a bound.
+ * - A dormant incident retires at the dormant horizon, also while it is live (AL-304). Refer to `dormantTest`.
  */
 import {
   allRetirements,
@@ -34,6 +35,12 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import { envelope, frameTag, type RetiredEvent } from "./events.ts";
 import { observingSources } from "./observe.ts";
 import type { RuntimeState } from "./state-shape.ts";
+
+/**
+ * The default time after the last change of a dormant incident before it retires (AL-304): one day. Each route of the
+ * delivery step comes in the first pass after a report. One day also covers a stop of the runtime of some hours.
+ */
+export const DORMANT_HORIZON: Duration = 24 * 3_600_000;
 
 /** The default interval between two searches for retirements: one hour. */
 export const RETIRE_EVERY: Duration = 3_600_000;
@@ -63,6 +70,8 @@ export interface RetentionOptions {
    * quiet horizon. `quietKeeps` keeps such an incident for the horizon while a cancel of one of its alerts is not done.
    */
   readonly told?: Duration;
+  /** The time after the last change of a dormant incident before it retires (AL-304). The default is `DORMANT_HORIZON`, or the horizon when the horizon is shorter. */
+  readonly dormant?: Duration;
 }
 
 /**
@@ -79,7 +88,9 @@ export function retention(options: RetentionOptions = {}): Required<RetentionOpt
   if (quiet > horizon) throw new Error(`The quiet horizon of the retention is ${quiet}, longer than the horizon ${horizon}.`);
   const told = checked("time told", options.told ?? quiet);
   if (told > horizon) throw new Error(`The time told of the retention is ${told}, longer than the horizon ${horizon}.`);
-  return { horizon, life: checked("life", options.life ?? TOMBSTONE_LIFE), every, quiet, told };
+  const dormant = checked("dormant horizon", options.dormant ?? Math.min(DORMANT_HORIZON, horizon));
+  if (dormant > horizon) throw new Error(`The dormant horizon of the retention is ${dormant}, longer than the horizon ${horizon}.`);
+  return { horizon, life: checked("life", options.life ?? TOMBSTONE_LIFE), every, quiet, told, dormant };
 }
 
 /**
@@ -174,13 +185,13 @@ export function retiredEvent(
   state: RuntimeState,
   at: Instant,
   link: LinkRule,
-  { horizon, life, quiet, told }: Required<RetentionOptions>,
+  { horizon, life, quiet, told, dormant }: Required<RetentionOptions>,
   expectations: readonly Expectation[] = [],
 ): RetiredEvent | undefined {
   const pins = drillPins(state);
   const found = incidents(state.merge, at, { link }).filter((incident) => !incident.reports.some((report) => pins.has(report)));
   const needed = neededReports(state, expectations, at);
-  const rule = { horizon: quiet, told, keeps: (incident: Incident) => incident.reports.some(needed.recent) };
+  const rule = { horizon: quiet, told, keeps: (incident: Incident) => incident.reports.some(needed.recent), dormant: { horizon: dormant, is: dormantTest(needed.always) } };
   // The reports of a live incident that leave it (AL-177). No delivery names them, thus they add no key.
   const { whole, late } = allRetirements(state.merge, found, at, horizon, rule, { link, keeps: needed.always });
   const reports = late.length === 0 ? whole : [...whole, ...late].sort(compareCodeUnits);
@@ -191,6 +202,22 @@ export function retiredEvent(
   const cancelled = state.cancelled.filter((key) => keys.has(key) || (!known.has(key) && isOld(state, key, at - horizon)));
   if (reports.length === 0 && cancelled.length === 0) return undefined;
   return { ...envelope("retired", `retired:${at}${frameTag(state.steps.length)}`, at), reports, until: at + life, cancelled };
+}
+
+/**
+ * This function gives the test of a dormant incident (AL-304). The core does the other tests of a dormant incident:
+ *
+ * - Each of its reports has a set life: a time `expires`. A report with no end of its own ends only by an end mark.
+ * - No report has an area. Thus a new place of a person cannot match it.
+ * - No person knows it, and `quietKeeps` does not keep it.
+ *
+ * This test adds the readers: no escalation start, hold or suppression names a report of the incident, at any age
+ * (`needed`). A matched send that waits in a send limit, a throttle or a night hold thus keeps its incident.
+ *
+ * Examples are the records of a catalog: a malicious package, a claim of a ransomware group, a notice of a data breach.
+ */
+export function dormantTest(needed: (id: ReportId) => boolean): (incident: Incident) => boolean {
+  return (incident) => !incident.reports.some(needed);
 }
 
 // The cancelled key has a time of entry at or before old.

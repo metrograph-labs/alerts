@@ -28,7 +28,7 @@ import { withJoins, type FoldContext, type RuntimeState } from "./state.ts";
  * index. Then a start ignores each snapshot of the old fold, and it folds the whole log. The gate test of the digests fails
  * until the change raises the version.
  */
-export const FOLD_VERSION = 9;
+export const FOLD_VERSION = 10;
 
 /**
  * The upgrade of a snapshot of an old fold to the fold of `FOLD_VERSION`, with no fold of the log (AL-153). The field `since`
@@ -59,9 +59,8 @@ export const SNAPSHOT_UPGRADES: Readonly<Record<number, SnapshotUpgrade>> = {
   // a snapshot of version 7 with no check-in event at or before its mark is a snapshot of version 8.
   // Version 9 (AL-68-runtime-2) folds the imports of the check-ins of the other copies (`importedCheckIns`). The import of
   // version 8 refuses a shared check-in, thus its log has no such import. Thus each snapshot of version 8 is a snapshot of version 9.
-  6: { since: ["dark", "checkin"], upgrade: (snapshot) => snapshot },
-  7: { since: ["checkin"], upgrade: (snapshot) => snapshot },
-  8: { since: [], upgrade: (snapshot) => snapshot },
+  // Version 10 (AL-304) retires a dormant live incident. A snapshot of version 9 holds such incidents past their time, and
+  // only a fold of the log gives the times of their retirements. Thus no older version has an upgrade.
 };
 
 /** The content of a snapshot: the state and the entry index at the position of its mark. */
