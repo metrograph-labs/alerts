@@ -1695,7 +1695,7 @@
     "references": [
       "https://status.chime.com/api/v2/status.json"
     ],
-    "gap": "Only self-reported status pages of single banks; no independent outage source with clear terms.",
+    "gap": "Only the self-reported status pages of single banks. No independent outage source has clear terms. Round 86: The CDR of Australia and Open Finance Brasil give a public status endpoint for each bank. These cover only the data sharing APIs, not the cards or apps. The terms of both do not name automated reading. The Statuspage pages of ANZ and Central 1 disallow /api/ in robots.txt.",
     "round": 1
   },
   {

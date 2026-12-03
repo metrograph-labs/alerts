@@ -3822,5 +3822,23 @@
     "name": "The European Court of Human Rights (ECHR) of the Council of Europe",
     "issues": null,
     "note": "The record of hudoc-rss names this issuer."
+  },
+  {
+    "id": "au-cdr-data-holders",
+    "name": "The banking data holders of the Consumer Data Right of Australia",
+    "issues": null,
+    "note": "Each data holder writes its own Get Status and Get Outages. The CDR Register of the ACCC lists them."
+  },
+  {
+    "id": "br-open-finance-participants",
+    "name": "The participants of Open Finance Brasil",
+    "issues": null,
+    "note": "Each participant writes its own status and outages. The directory of Open Finance Brasil lists them."
+  },
+  {
+    "id": "uk-open-banking",
+    "name": "Open Banking Limited, the operator of the Open Banking standard of the UK",
+    "issues": null,
+    "note": "The record of obl-api-performance names this issuer."
   }
 ]
