@@ -68,7 +68,10 @@ export interface QuietRule {
 export interface DormantRule {
   /** The time after the last change of a dormant incident before it retires. A value above the horizon gives the horizon. */
   readonly horizon: Duration;
-  /** This function tells if a live incident is dormant when no person knows it and the rule `keeps` does not keep it. */
+  /**
+   * This function tells if a live incident is dormant. The core calls it only when no person knows the incident. Each
+   * report of the incident then has a time `expires` and no area.
+   */
   readonly is: (incident: Incident) => boolean;
 }
 
@@ -160,14 +163,13 @@ function wholeOf(found: readonly Incident[], limits: Limits): ReportId[] {
 
 // The incident retires as a whole: it is not live and it has no change after its limit, or it is dormant and it has no
 // change after its dormant limit (AL-304).
-function takesWhole(incident: Incident, { changed, seenOf, limitOf, dormantOf }: Limits): boolean {
+function takesWhole(incident: Incident, { changed, seen, limitOf, dormantOf }: Limits): boolean {
   if (!incident.live) {
     const until = limitOf(incident);
     return incident.reports.every((report) => (changed.get(report) ?? Infinity) <= until);
   }
   const until = dormantOf?.(incident);
   if (until === undefined) return false;
-  const seen = seenOf();
   return incident.reports.every((report) => (seen.get(report) ?? Infinity) <= until);
 }
 
@@ -218,8 +220,11 @@ interface Limits {
   readonly told: ReadonlySet<ReportId>;
   readonly limitOf: (incident: Incident) => Instant;
   readonly widest: Instant;
-  /** This function gives the last change of each report with no expiry, for the dormant rule. It reads the state at its first call. */
-  readonly seenOf: () => ReadonlyMap<ReportId, Instant>;
+  /**
+   * The last change of each open report, with no expiry, for the dormant rule. An open report has a time `expires` and no
+   * area. The map is empty with no dormant rule.
+   */
+  readonly seen: ReadonlyMap<ReportId, Instant>;
   /** The dormant limit of a live incident, or `undefined` when the incident is not dormant. It is absent with no dormant rule. */
   readonly dormantOf?: ((incident: Incident) => Instant | undefined) | undefined;
 }
@@ -231,8 +236,19 @@ function limitsOf(state: MergeState, at: Instant, horizon: Duration, quiet: Quie
     const held = changed.get(report);
     if (held === undefined || time > held) changed.set(report, time);
   };
-  for (const report of state.reports) touch(report.id, Math.max(report.sent, report.received, report.expires ?? -Infinity));
-  for (const mark of state.ends) touch(mark.report, mark.at);
+  // The last change with no expiry of each open report: the expiry of a dormant report is a set life, not an end (AL-304).
+  // The same pass gives it, thus the dormant rule reads no report a second time.
+  const dormant = quiet?.dormant;
+  const seen = new Map<ReportId, Instant>();
+  for (const report of state.reports) {
+    touch(report.id, Math.max(report.sent, report.received, report.expires ?? -Infinity));
+    if (dormant !== undefined && report.expires !== undefined && report.areas.length === 0) seen.set(report.id, Math.max(report.sent, report.received));
+  }
+  for (const mark of state.ends) {
+    touch(mark.report, mark.at);
+    const held = seen.get(mark.report);
+    if (held !== undefined && mark.at > held) seen.set(mark.report, mark.at);
+  }
   for (const delivery of state.deliveries) touch(delivery.incident, delivery.at);
   for (const ack of state.acks) touch(ack.incident, ack.at);
   const long = Math.max(0, horizon);
@@ -248,31 +264,15 @@ function limitsOf(state: MergeState, at: Instant, horizon: Duration, quiet: Quie
     if (quiet === undefined || (quiet.keeps?.(incident) ?? false)) return limit;
     return incident.reports.some((report) => told.has(report)) ? toldLimit : quietLimit;
   };
-  // The last change with no expiry: the expiry of a dormant report is a set life, not an end (AL-304). The map comes at the
-  // first dormant incident, thus a pass with no dormant incident reads no report for it.
-  let seen: Map<ReportId, Instant> | undefined;
-  const seenOf = (): ReadonlyMap<ReportId, Instant> => {
-    if (seen !== undefined) return seen;
-    const map = new Map<ReportId, Instant>();
-    const see = (report: ReportId, time: Instant): void => {
-      const held = map.get(report);
-      if (held === undefined || time > held) map.set(report, time);
-    };
-    for (const report of state.reports) see(report.id, Math.max(report.sent, report.received));
-    for (const mark of state.ends) see(mark.report, mark.at);
-    seen = map;
-    return map;
-  };
-  const dormant = quiet?.dormant;
-  if (dormant === undefined) return { changed, told, limitOf, widest: Math.max(limit, quietLimit, toldLimit), seenOf };
+  if (dormant === undefined) return { changed, told, limitOf, widest: Math.max(limit, quietLimit, toldLimit), seen };
   const dormantLimit = shorter(dormant.horizon);
-  // The test of the rule comes first: it is the cheap test, and most live incidents fail it.
+  // The cheap tests come first: an area, a report that is not open, a report that a person knows. Then the rule.
   const dormantOf = (incident: Incident): Instant | undefined => {
-    if (!dormant.is(incident)) return undefined;
-    if (incident.reports.some((report) => told.has(report))) return undefined;
+    if (incident.areas.length > 0 || !incident.reports.every((report) => seen.has(report))) return undefined;
+    if (incident.reports.some((report) => told.has(report)) || !dormant.is(incident)) return undefined;
     return (quiet?.keeps?.(incident) ?? false) ? undefined : dormantLimit;
   };
-  return { changed, told, limitOf, widest: Math.max(limit, quietLimit, toldLimit), seenOf, dormantOf };
+  return { changed, told, limitOf, widest: Math.max(limit, quietLimit, toldLimit), seen, dormantOf };
 }
 
 /** This function gives the state with a tombstone for each report, until the time `until`. It removes the parts of the reports. */
