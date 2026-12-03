@@ -2955,13 +2955,13 @@
     "id": "services.arcgis.com",
     "name": "services.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feeds of redcross-open-shelters and caloes-power-outages."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of redcross-open-shelters and caloes-power-outages. Round 88: the layer of sdge-psps-forecast-areas. Its robots.txt gave 403."
   },
   {
     "id": "services1.arcgis.com",
     "name": "services1.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feeds of njdep-hab-sampling and idaho-power-psps-areas."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of njdep-hab-sampling and idaho-power-psps-areas. Round 88: the layer of pacificorp-psps-event-areas. Its robots.txt gave 403."
   },
   {
     "id": "asrv.avinor.no",
@@ -3303,25 +3303,25 @@
     "id": "services2.arcgis.com",
     "name": "services2.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feeds of cpuc-psps-event-map, cdfa-quarantine-boundaries and cdfw-ospr-incident-tracking."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of cpuc-psps-event-map, cdfa-quarantine-boundaries and cdfw-ospr-incident-tracking. Round 88: the layer of srp-psps-zones."
   },
   {
     "id": "services3.arcgis.com",
     "name": "services3.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feed of liberty-psps-zones."
+    "note": "A host of ArcGIS Online of Esri. The host of the feed of liberty-psps-zones. Round 88: the layers of cpi-psps-areas. Its robots.txt gave 403."
   },
   {
     "id": "services5.arcgis.com",
     "name": "services5.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feeds of nwe-psps-incidents and pa-slf-quarantine-counties."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of nwe-psps-incidents and pa-slf-quarantine-counties. Round 88: the layer of heco-psps-estimated-areas. Its robots.txt gave 403."
   },
   {
     "id": "services6.arcgis.com",
     "name": "services6.arcgis.com",
     "kind": "host",
-    "note": "A host of ArcGIS Online of Esri. The host of the feeds of sce-psps-powi-view and portland-general-psps-areas."
+    "note": "A host of ArcGIS Online of Esri. The host of the feeds of sce-psps-powi-view and portland-general-psps-areas. Round 88: its robots.txt gave 403."
   },
   {
     "id": "pancanal.com",
@@ -4306,5 +4306,23 @@
     "name": "www.hackmageddon.com",
     "kind": "host",
     "note": "The host of the blog Hackmageddon, the site of hackmageddon-timelines."
+  },
+  {
+    "id": "www.flashalertnewswire.net",
+    "name": "www.flashalertnewswire.net",
+    "kind": "host",
+    "note": "The host of the XML files of FlashAlert, the feed of flashalert-news-xml. Its robots.txt is a managed file of Cloudflare."
+  },
+  {
+    "id": "gis.santamonica.gov",
+    "name": "gis.santamonica.gov",
+    "kind": "host",
+    "note": "The host of the GIS server of the City of Santa Monica, the layer of santa-monica-sce-psps-area."
+  },
+  {
+    "id": "www.fortisalberta.com",
+    "name": "www.fortisalberta.com",
+    "kind": "host",
+    "note": "The host of the site of FortisAlberta, the page of fortisalberta-psps-page."
   }
 ]
