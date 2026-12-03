@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { DEFAULT_LINK_POLICY, healthSource, type Duration, type HealthSource } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
-import { foldSnapshot, openDatabase, openOrQuarantine, setAutocheckpoint, type FoldKey, type FoldMark, type FoldRow, type FoldSnapshotFile, type Quarantined } from "@mark1russell7/sqlite";
+import { openFoldSnapshot, openOrQuarantine, type FoldKey, type FoldMark, type FoldRow, type FoldSnapshotFile, type Quarantined } from "@mark1russell7/sqlite";
 import { WAL_AUTO_CHECKPOINT, type AutoCheckpointing } from "./checkpoint-worker.ts";
 import type { EntrySnapshot } from "./entries.ts";
 import type { RuntimeEvent } from "./events.ts";
@@ -430,27 +430,12 @@ const SNAPSHOT_OPTIONS = { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000
 export interface SnapshotFile extends FoldSnapshotFile, AutoCheckpointing {}
 
 /**
- * This function opens one file of snapshots, as `openFoldSnapshot` of `@mark1russell7/sqlite` does, and it keeps the connection.
- * With the automatic checkpoint off, a write in chunks does no checkpoint after each chunk: the worker of checkpoints does them (AL-222).
+ * This function opens one file of snapshots with `openFoldSnapshot` of `@mark1russell7/sqlite`. With the automatic checkpoint
+ * off, a write in chunks does no checkpoint after each chunk: the worker of checkpoints does them (AL-222, AL-254).
  */
 function openSnapshotFile(file: string): SnapshotFile {
-  const db = openDatabase(file, SNAPSHOT_OPTIONS);
-  try {
-    const snapshot = foldSnapshot(db);
-    let pages = WAL_AUTO_CHECKPOINT;
-    return {
-      ...snapshot,
-      writeInChunks: (key, mark, rows, chunks) => snapshot.writeInChunks(key, mark, rows, pages === 0 ? { checkpoint: false, ...chunks } : chunks),
-      autoCheckpoint: (value) => {
-        setAutocheckpoint(db, value);
-        pages = value;
-      },
-      close: () => db.close(),
-    };
-  } catch (error) {
-    db.close();
-    throw error;
-  }
+  const store = openFoldSnapshot(file, SNAPSHOT_OPTIONS);
+  return { ...store, autoCheckpoint: (value) => store.setAutocheckpoint(value) };
 }
 // The files of SQLite next to a database file.
 const SIDE_FILES = ["", "-wal", "-shm", "-journal"];
