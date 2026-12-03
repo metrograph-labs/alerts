@@ -480,7 +480,7 @@
       "url": null,
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "No page opened."
+      "note": "No page opened. Round 87: the feed answered with 8 alerts from 2026-09-08 to 2026-11-17. The copyright page puts the site under CC BY 4.0."
     },
     "cost": "free",
     "delay": "unknown",
@@ -8251,7 +8251,7 @@
       "url": "https://zenodo.org/records/14965395",
       "automated": "unclear",
       "redistribution": "limited",
-      "note": "The Zenodo record has the license CC BY-NC 4.0: no commercial use. It says nothing on automated reading."
+      "note": "The Zenodo record has the license CC BY-NC 4.0: no commercial use. It says nothing on automated reading. Round 87: the database page tells that the licence is CC BY-NC 4.0 since 2 April 2025. The table view is a web application on database.eurepoc-dashboard.eu."
     },
     "cost": "free",
     "delay": "Releases with versions. Version 1.3.2 of 2025-03-04 covers the incidents that started up to 2024-12-31.",
@@ -19935,7 +19935,7 @@
     "history": "unknown",
     "rateLimit": "10 requests per second.",
     "calibration": null,
-    "coverage": "8-K filings of US public companies. Each full-text hit has an items list, and 1.05 marks a material cybersecurity incident.",
+    "coverage": "8-K filings of US public companies. Each full-text hit has an items list, and 1.05 marks a material cybersecurity incident. Round 87: the 99 hits for Item 1.05 from 2023-12-18 to 2026-11-24 had no SIC code of the group 49, the utilities.",
     "origins": [
       "sec"
     ],
@@ -30479,7 +30479,7 @@
       "url": "https://www.oe.netl.doe.gov/oe417.aspx",
       "automated": "unclear",
       "redistribution": "unclear",
-      "note": "The round could not read the host, so it read no terms. Search results tell that the data of Schedule 1 of the form is not confidential. The robots.txt of doe417.pnnl.gov gave the HTML of an application."
+      "note": "The round could not read the host, so it read no terms. Search results tell that the data of Schedule 1 of the form is not confidential. The robots.txt of doe417.pnnl.gov gave the HTML of an application. Round 87: the connection to www.oe.netl.doe.gov timed out again."
     },
     "cost": "free",
     "calibration": null,
@@ -35668,5 +35668,333 @@
       "https://status.central1.com/robots.txt"
     ],
     "round": 86
+  },
+  {
+    "id": "sec-edgar-8k-cyber-utilities",
+    "name": "SEC EDGAR Form 8-K full-text search for a cybersecurity incident, filtered on the SIC codes of the utilities",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://efts.sec.gov/LATEST/search-index?q=%22cybersecurity%20incident%22&forms=8-K",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The page permits automated access at 10 requests a second with a User-Agent that declares a company and a contact. The robots.txt of efts.sec.gov gave 403."
+    },
+    "cost": "free",
+    "delay": "An 8-K under Item 1.05 comes within four business days after the company finds the incident material. American Water Works filed its first 8-K on 2024-10-07.",
+    "history": "The search covers the filings from 2001. From 2023-12-18 to 2026-12-02, the water code 4941 gave 5 hits, all on one incident of 2024.",
+    "rateLimit": "10 requests per second.",
+    "calibration": null,
+    "coverage": "The US: the utilities with listed stock that file with the SEC. The SIC codes of the group 49 mark the electric, gas, water and sanitary services.",
+    "origins": [
+      "sec"
+    ],
+    "path": [
+      "efts.sec.gov",
+      "cdn:akamai"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Only utilities with listed stock file an 8-K. A utility of a city or of a public district files none.",
+      "The text query gives false hits. Five of the six hits for the code 4911 had Item 1.01, an agreement, and the round did not open them.",
+      "The CDN of the search ignores the value of sics in its cache. An adapter reads the sics field of each hit and sends no sics filter."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The SEC gives each 8-K of a listed utility with its SIC code, free and with clear terms. The incident of American Water Works came under Item 8.01, not 1.05.",
+    "evidence": [
+      "https://efts.sec.gov/LATEST/search-index?q=%22cybersecurity%20incident%22&forms=8-K&dateRange=custom&startdt=2023-12-18&enddt=2026-12-02&sics=4941",
+      "https://efts.sec.gov/LATEST/search-index?q=%22cybersecurity%20incident%22&sics=4911&forms=8-K&dateRange=custom&startdt=2023-12-18&enddt=2026-12-02",
+      "https://efts.sec.gov/LATEST/search-index?q=%22Item%201.05%22&forms=8-K&dateRange=custom&startdt=2023-12-18&enddt=2026-12-02",
+      "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data",
+      "https://www.sec.gov/robots.txt"
+    ],
+    "round": 87
+  },
+  {
+    "id": "gdelt-doc-cyber-utility",
+    "name": "GDELT DOC 2.0 API: a query of the theme CYBER_ATTACK with the words of water and power utilities",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=theme:CYBER_ATTACK%20(%22water%20utility%22%20OR%20%22power%20grid%22%20OR%20%22water%20treatment%22)&mode=artlist&format=json&maxrecords=75&timespan=3months&sort=datedesc",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.gdeltproject.org/about.html#termsofuse",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The record of gdelt-doc-api gives the terms: unlimited use with a citation of the GDELT Project. The API asks for one request each 5 seconds. The robots.txt of api.gdeltproject.org gave 404."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The API searches the news of the last 3 months.",
+    "rateLimit": "One request each 5 seconds.",
+    "calibration": null,
+    "coverage": "World: the online news that GDELT monitors. The query names only the theme and the kind of utility, not a place.",
+    "origins": [
+      "news-media"
+    ],
+    "path": [
+      "api.gdeltproject.org"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "News reports are not official, and a match of the theme gives false hits."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The first and only read of the round gave 429 with the text of the limit. Thus the round saw no article.",
+    "evidence": [
+      "https://api.gdeltproject.org/api/v2/doc/doc?query=theme:CYBER_ATTACK%20(%22water%20utility%22%20OR%20%22power%20grid%22%20OR%20%22water%20treatment%22)&mode=artlist&format=json&maxrecords=75&timespan=3months&sort=datedesc",
+      "https://www.gdeltproject.org/about.html#termsofuse"
+    ],
+    "round": 87
+  },
+  {
+    "id": "ransomware-live-sector-victims",
+    "name": "ransomware.live: the victims of a sector, from the sectorvictims endpoint",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://www.ransomware.live/apidocs",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ransomware.live/t&c",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The terms permit free use for non-commercial work only. A commercial use needs the written approval of the owner. The terms forbid a re-serve of the data as an API or a feed. The robots.txt sets a crawl delay of 5 seconds."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "A crawl delay of 5 seconds in robots.txt. The API page names a 429 reply but no figures.",
+    "calibration": null,
+    "coverage": "World: the claims of the ransomware groups, by sector and by country. The legacy API gets no new features, and the new API needs a personal token.",
+    "origins": [
+      "ransomware-groups"
+    ],
+    "path": [
+      "api.ransomware.live"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The groups make the claims. A claim does not tell whether a service of the utility stopped."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The terms limit commercial use and forbid a re-serve as a feed. A claim does not tell of an effect on water or power. The round did not read the endpoint.",
+    "evidence": [
+      "https://www.ransomware.live/apidocs",
+      "https://www.ransomware.live/t&c",
+      "https://www.ransomware.live/robots.txt"
+    ],
+    "round": 87
+  },
+  {
+    "id": "konbriefing-cyber-attacks",
+    "name": "KonBriefing: the list of current cyber attacks (Cyberangriffe aktuell), in German",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://konbriefing.com/de-topics/cyber-angriffe.html",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://konbriefing.com/de-kb/impressum.html",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The imprint names the company and gives no terms of use. The address of the robots.txt gave a 300 reply with no rules. The site data names the company as the copyright holder."
+    },
+    "cost": "free",
+    "delay": "The page that the round read had entries up to 30 November 2026.",
+    "history": "The page of 2,076,652 bytes holds the attacks of 2026 with their dates.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: attacks on companies and public bodies. The page named attacks on energy or water utilities in Germany, Japan, Brazil, Belgium, Norway, South Korea and France.",
+    "origins": [
+      "konbriefing"
+    ],
+    "path": [
+      "konbriefing.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The page has no feed and no stated terms.",
+      "A private company keeps the list from news reports."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The list is current and covers utilities in many countries. But it is a large page with no feed, and a page source needs terms that permit automated reading.",
+    "evidence": [
+      "https://konbriefing.com/de-topics/cyber-angriffe.html",
+      "https://konbriefing.com/de-kb/impressum.html",
+      "https://konbriefing.com/robots.txt"
+    ],
+    "round": 87
+  },
+  {
+    "id": "cyberpeace-cyber-conflicts",
+    "name": "Protect.ngo: the platform Cyber Attacks in Times of Conflict of the CyberPeace Institute",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://cyberconflicts.protect.ngo/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://cyberconflicts.protect.ngo/faq/data-and-methodology",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The FAQ permits a citation and a copy of the contents with the foundation named as author and copyright holder. The robots.txt permits each agent except some AI agents, with the content signal use=reference."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The incidents start in January 2022.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The Russian-Ukrainian war only: the incidents against entities in Russia or Ukraine, and the spill-over to other countries. Energy is one of its sectors.",
+    "origins": [
+      "protect-ngo"
+    ],
+    "path": [
+      "cyberconflicts.protect.ngo"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The platform covers only the incidents of one war."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The platform covers only the Russian-Ukrainian war, and the round found no feed or API.",
+    "evidence": [
+      "https://cyberconflicts.protect.ngo/faq/data-and-methodology",
+      "https://cyberconflicts.protect.ngo/robots.txt"
+    ],
+    "round": 87
+  },
+  {
+    "id": "cissm-cyber-events-database",
+    "name": "CISSM Cyber Events Database of the University of Maryland",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://cissm.umd.edu/cyberdb",
+    "access": "file",
+    "auth": "account",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The round found no terms. The old address goes to gpi.umd.edu, which gave 404."
+    },
+    "cost": "free",
+    "delay": "Search results tell of a monthly update.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: cyber events from public reports, each with the two-digit NAICS code of the target. Search results give this, and the round did not read the codebook.",
+    "origins": [
+      "cissm"
+    ],
+    "path": [
+      "unknown"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "Search results tell that a download needs a registration.",
+      "A monthly update is too late for an alert."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The address of the database gave 404. Search results tell of a registration and of monthly updates.",
+    "evidence": [
+      "https://cissm.umd.edu/cyberdb",
+      "https://gpi.umd.edu/cissm/cyberdb"
+    ],
+    "round": 87
+  },
+  {
+    "id": "icsstrive-incidents",
+    "name": "ICS STRIVE: the repository of incidents in industrial control systems",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://icsstrive.com/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt gave 403, so the round read no rules and no other path."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "Search results tell that the threat report of 2025 counts 390 incidents of 2024 in the repository.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: incidents in industrial control systems. The round did not read the list.",
+    "origins": [
+      "ics-strive"
+    ],
+    "path": [
+      "icsstrive.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The robots.txt gave 403."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt gave 403. The round did not go around the block.",
+    "evidence": [
+      "https://icsstrive.com/robots.txt"
+    ],
+    "round": 87
+  },
+  {
+    "id": "hackmageddon-timelines",
+    "name": "Hackmageddon: the timelines of cyber attacks",
+    "classes": [
+      "cyber.infrastructure-attack"
+    ],
+    "url": "https://www.hackmageddon.com/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt gave 403, so the round read no rules and no other path."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: public reports of cyber attacks. The round did not read a timeline.",
+    "origins": [
+      "hackmageddon"
+    ],
+    "path": [
+      "www.hackmageddon.com"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The robots.txt gave 403."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt gave 403. The round did not go around the block.",
+    "evidence": [
+      "https://www.hackmageddon.com/robots.txt"
+    ],
+    "round": 87
   }
 ]

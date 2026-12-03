@@ -837,7 +837,7 @@
     "id": "efts.sec.gov",
     "name": "efts.sec.gov",
     "kind": "host",
-    "note": "The host of the feed of sec-edgar-8k-item-105. Round 84: the search of sec-edgar-8k-item-103."
+    "note": "The host of the feed of sec-edgar-8k-item-105. Round 84: the search of sec-edgar-8k-item-103. Round 87: the search of sec-edgar-8k-cyber-utilities."
   },
   {
     "id": "endoflife.date",
@@ -4282,5 +4282,29 @@
     "name": "status.central1.com",
     "kind": "host",
     "note": "The host of the status page of Central 1, the page of central1-status."
+  },
+  {
+    "id": "konbriefing.com",
+    "name": "konbriefing.com",
+    "kind": "host",
+    "note": "The host of the site of KonBriefing, the page of konbriefing-cyber-attacks."
+  },
+  {
+    "id": "cyberconflicts.protect.ngo",
+    "name": "cyberconflicts.protect.ngo",
+    "kind": "host",
+    "note": "The host of the conflict platform, the pages of cyberpeace-cyber-conflicts. The old host cyberconflicts.cyberpeaceinstitute.org goes to it."
+  },
+  {
+    "id": "icsstrive.com",
+    "name": "icsstrive.com",
+    "kind": "host",
+    "note": "The host of ICS STRIVE, the site of icsstrive-incidents."
+  },
+  {
+    "id": "www.hackmageddon.com",
+    "name": "www.hackmageddon.com",
+    "kind": "host",
+    "note": "The host of the blog Hackmageddon, the site of hackmageddon-timelines."
   }
 ]
