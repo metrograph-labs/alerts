@@ -44,7 +44,7 @@ on:
       - "!packages/*/src/**/*.test.ts"
   # The nightly run pairs main with NIGHT_BASE.
   schedule:
-    - cron: "50 8 * * *"
+    - cron: "35 8 * * *"
   # A person starts a run of another size: gh workflow run measure-fold.yml -f size=96 -f variants=off,168,6
   workflow_dispatch:
     inputs:
