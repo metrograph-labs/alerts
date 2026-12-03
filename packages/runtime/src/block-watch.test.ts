@@ -244,6 +244,27 @@ describe("the record of the phases of the main thread (AL-222)", () => {
     ]);
   });
 
+  it("gives the time to an inner step that starts or ends in the same millisecond as its outer step (AL-300)", () => {
+    const { record, step, now } = fixture();
+    record.phase("run after the good start");
+    const from = now();
+    // On 2026-12-03 the first part of the routes part started in the same millisecond as the routes part. The end lines
+    // named the outer part for the time of the inner part.
+    record.within("delivery: routes", () => {
+      record.within("delivery: route of the incidents", () => step(3_000));
+      record.within("delivery: send limits", () => step(STEP_KEPT));
+      step(300);
+    });
+    // An inner step with the same start and the same end as its outer step.
+    record.within("pass: delivery step", () => record.within("delivery: throttle", () => step(1_000)));
+    expect(record.phasesOf(from, now())).toEqual([
+      { phase: "delivery: route of the incidents", ms: 3_000 },
+      { phase: "delivery: throttle", ms: 1_000 },
+      { phase: "delivery: routes", ms: 300 },
+      { phase: "delivery: send limits", ms: STEP_KEPT },
+    ]);
+  });
+
   it("names each block of a sequence of blocks with no gap (the fault of the ring of heartbeats)", () => {
     const { record, step, now } = fixture();
     record.phase("run after the good start");
