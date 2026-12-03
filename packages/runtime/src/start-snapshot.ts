@@ -427,7 +427,7 @@ export function snapshotFileName(key: FoldKey): string {
 const SNAPSHOT_OPTIONS = { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true } as const;
 
 /** The store of the snapshots in one file or in a folder of files, with the limit of the automatic checkpoint of each connection (AL-222). */
-export interface SnapshotFile extends FoldSnapshotFile, AutoCheckpointing {}
+export interface SnapshotFile extends Omit<FoldSnapshotFile, "checkpoint" | "setAutocheckpoint">, AutoCheckpointing {}
 
 /**
  * This function opens one file of snapshots with `openFoldSnapshot` of `@mark1russell7/sqlite`. With the automatic checkpoint
