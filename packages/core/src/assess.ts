@@ -8,6 +8,7 @@
  */
 import { inAudience, isPrivate } from "./audience.ts";
 import type {
+  Area,
   AssessedLevel,
   AssessPolicy,
   AssessReason,
@@ -555,61 +556,108 @@ export interface PlaceMatch {
  * - In a block with zone codes of a state, the county codes of that state do not widen the match (AL-69). The
  *   county codes are SAME, FIPS and UGC county codes. They decide only for a place with no zone code of that kind
  *   and that state. Thus a place with no zone code keeps the match of its county.
+ *
+ * The match of each place is a function of the areas and the place only. Thus the function keeps the match of each area
+ * list with a shape and each place object, and it gives the kept match again (AL-300). An incident that does not change
+ * keeps its area list.
  */
 export function matchPlaces(incident: Pick<Incident, "areas">, places: readonly WatchedPlace[]): PlaceMatch[] {
-  const ids = new Set(incident.areas.flatMap((area) => (area.type === "place" ? [area.place] : [])));
+  const list = incident.areas;
+  const found: PlaceMatch[] = [];
+  // A list with no shape gives each match from its codes and ids, with no distance. Thus it keeps nothing.
+  if (!list.some(isShape)) {
+    const parts = partsOf(list);
+    for (const place of places) {
+      const match = matchPlace(parts, place);
+      if (match !== undefined) found.push(match);
+    }
+    return found;
+  }
+  let kept = keptMatches.get(list);
+  if (kept === undefined) {
+    kept = [];
+    keptMatches.set(list, kept);
+  }
+  let parts: AreaParts | undefined;
+  for (const place of places) {
+    let at = kept.indexOf(place);
+    if (at < 0) {
+      parts ??= partsOf(list);
+      at = kept.push(place, matchPlace(parts, place) ?? null) - 2;
+    }
+    const match = kept[at + 1] as PlaceMatch | null;
+    if (match !== null) found.push(match);
+  }
+  return found;
+}
+
+// The parts of an area list that each place reads.
+interface AreaParts {
+  readonly ids: ReadonlySet<PlaceId>;
+  readonly groups: ReadonlyMap<string | undefined, readonly (MapShape | (RegionCode & { readonly type: "code" }))[]>;
+}
+
+// The kept matches of each area list with a shape, as pairs of a place object and its match (`null` for no match). A flat
+// list keeps the heap of a live alert small (AL-145). On 2026-12-03 the routes of about 1,760 live incidents and 2 persons
+// blocked a small host for 2 to 6 s at each delivery step (AL-300). Each step measured the distance from each place to each
+// shape again.
+const keptMatches = new WeakMap<readonly Area[], (WatchedPlace | PlaceMatch | null)[]>();
+
+function partsOf(list: readonly Area[]): AreaParts {
+  const ids = new Set(list.flatMap((area) => (area.type === "place" ? [area.place] : [])));
   const groups = new Map<string | undefined, (MapShape | (RegionCode & { readonly type: "code" }))[]>();
-  for (const area of incident.areas) {
+  for (const area of list) {
     if (area.type === "place") continue;
     const group = groups.get(area.block) ?? [];
     group.push(area);
     groups.set(area.block, group);
   }
-  return places.flatMap((place): PlaceMatch[] => {
-    const covered = new Set<RegionCode>();
-    let nearest = Number.POSITIVE_INFINITY;
-    let shapeRefused = false;
-    // The codes that an area code covers, and the codes that only the fallback of the fire zones covers.
-    const direct = new Set<RegionCode>();
-    const fallback = new Set<RegionCode>();
-    const fireStates = new Set(place.codes.flatMap((code) => (code.system === "ugc-fire" ? [code.code.slice(0, 2)] : [])));
-    const placeZones = zoneKeys(place.codes);
-    for (const [block, areas] of groups) {
-      const shapes = areas.filter(isShape);
-      const distance = place.at === undefined || shapes.length === 0 ? undefined : nearestShape(shapes, place.at);
-      if (distance !== undefined) nearest = Math.min(nearest, distance);
-      // A block decides by its shapes when geo reads one of them. The areas with no block always give their codes.
-      if (block !== undefined && distance !== undefined) continue;
-      const codeAreas = areas.filter((area) => area.type === "code");
-      const zoned = block === undefined ? new Set<string>() : zoneKeys(codeAreas);
-      const byBlock: RegionCode[] = [];
-      for (const code of place.codes) {
-        if (zoned.size > 0 && zonedCounty(code, zoned, placeZones)) continue;
-        if (codeAreas.some((area) => regionCovers(area, code))) {
-          direct.add(code);
-          byBlock.push(code);
-        } else if (!fireStates.has(code.code.slice(0, 2)) && codeAreas.some((area) => zoneFallbackCovers(area, code))) {
-          fallback.add(code);
-          byBlock.push(code);
-        }
+  return { ids, groups };
+}
+
+// The match of one place by the rules of `matchPlaces`, or `undefined`.
+function matchPlace({ ids, groups }: AreaParts, place: WatchedPlace): PlaceMatch | undefined {
+  const covered = new Set<RegionCode>();
+  let nearest = Number.POSITIVE_INFINITY;
+  let shapeRefused = false;
+  // The codes that an area code covers, and the codes that only the fallback of the fire zones covers.
+  const direct = new Set<RegionCode>();
+  const fallback = new Set<RegionCode>();
+  const fireStates = new Set(place.codes.flatMap((code) => (code.system === "ugc-fire" ? [code.code.slice(0, 2)] : [])));
+  const placeZones = zoneKeys(place.codes);
+  for (const [block, areas] of groups) {
+    const shapes = areas.filter(isShape);
+    const distance = place.at === undefined || shapes.length === 0 ? undefined : nearestShape(shapes, place.at);
+    if (distance !== undefined) nearest = Math.min(nearest, distance);
+    // A block decides by its shapes when geo reads one of them. The areas with no block always give their codes.
+    if (block !== undefined && distance !== undefined) continue;
+    const codeAreas = areas.filter((area) => area.type === "code");
+    const zoned = block === undefined ? new Set<string>() : zoneKeys(codeAreas);
+    const byBlock: RegionCode[] = [];
+    for (const code of place.codes) {
+      if (zoned.size > 0 && zonedCounty(code, zoned, placeZones)) continue;
+      if (codeAreas.some((area) => regionCovers(area, code))) {
+        direct.add(code);
+        byBlock.push(code);
+      } else if (!fireStates.has(code.code.slice(0, 2)) && codeAreas.some((area) => zoneFallbackCovers(area, code))) {
+        fallback.add(code);
+        byBlock.push(code);
       }
-      for (const code of byBlock) covered.add(code);
-      if (byBlock.length > 0 && block !== undefined && place.at !== undefined && shapes.length > 0) shapeRefused = true;
     }
-    const codes = place.codes.filter((code) => covered.has(code));
-    const near = nearest <= place.bufferKm;
-    if (codes.length === 0 && !near && !ids.has(place.id)) return [];
-    const zoneFallback = codes.some((code) => fallback.has(code) && !direct.has(code));
-    return [
-      {
-        place: place.id,
-        codes,
-        ...(near ? { distanceKm: nearest } : {}),
-        ...(shapeRefused ? { shapeRefused: true as const } : {}),
-        ...(zoneFallback ? { zoneFallback: true as const } : {}),
-      },
-    ];
-  });
+    for (const code of byBlock) covered.add(code);
+    if (byBlock.length > 0 && block !== undefined && place.at !== undefined && shapes.length > 0) shapeRefused = true;
+  }
+  const codes = place.codes.filter((code) => covered.has(code));
+  const near = nearest <= place.bufferKm;
+  if (codes.length === 0 && !near && !ids.has(place.id)) return undefined;
+  const zoneFallback = codes.some((code) => fallback.has(code) && !direct.has(code));
+  return {
+    place: place.id,
+    codes,
+    ...(near ? { distanceKm: nearest } : {}),
+    ...(shapeRefused ? { shapeRefused: true as const } : {}),
+    ...(zoneFallback ? { zoneFallback: true as const } : {}),
+  };
 }
 
 // The fallback of the fire zones: a fire zone code of an area covers the forecast zone code of a place with the same code.
