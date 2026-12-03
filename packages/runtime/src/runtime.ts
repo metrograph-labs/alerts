@@ -554,6 +554,9 @@ export function openRuntime(options: RuntimeOptions): Runtime {
             cutOver = cut.over;
             return cut.sent;
           },
+          // The names of the parts of the step and a turn between them (AL-300).
+          phase: within,
+          turn: () => nextTurn(),
         });
 
   // The folds of the lateness of the last view, in memory only. A pass folds only the new checks. A restart folds each check again, with the same result.

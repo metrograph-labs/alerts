@@ -94,6 +94,12 @@ export const PASS_PHASES = [
   // The memory status file of the child (AL-256): the reads of `/proc` and the text of the file, one time in each minute.
   "status: memory file",
   "pass: events of the up time",
+  // On 2026-12-02 the delivery step blocked a small host for 2.5 to 4.7 s (AL-300). The parts of the step before its first
+  // call have their own names. A turn of the event loop comes between them.
+  "delivery: incidents of the merge",
+  "delivery: cut of the incidents",
+  "delivery: holds of the places",
+  "delivery: routes",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */
