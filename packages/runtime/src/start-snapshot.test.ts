@@ -424,6 +424,18 @@ const DIGESTS: Readonly<Record<number, readonly string[]>> = {
     "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
     "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
   ],
+  // AL-304: the seeded logs have no dormant incident, thus the hashes of version 9 stay.
+  10: [
+    "d1a591b9261f7cd3bd1d6af2b4e2ab3c815812a9e73b442473570b443d12de1d",
+    "ce9e3aa1a06a6c7b9157c1c132216efc1a3557de1e39496555f589207f1e4d4e",
+    "75890383cfb4f381773541b34afca7c5eed12b6fb1e976551b594d29847116bb",
+    "e664fc900fb57cbae22b938a87916db07f01573fd1ca5caf1ec91bce3830e1cf",
+    "bfade8145362d938d08b31c4e7cbffda0c6c4232a4079e3b067d98dccf6181a7",
+    "0a99d0eb9cf69a82ab8a21b4f06ea132e3611ff6560fb673d030b149cd754c50",
+    "ccbee4225413f0ceefdf24aff8b27f2b8a9632b74179f1d6cc60f2912d212779",
+    "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
+    "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
+  ],
 };
 const POOL = ["w0", "w1", "w2", "w3"];
 const AFTER = [0, MINUTE, 10 * MINUTE, HOUR, 3 * HOUR, 7 * HOUR, 24 * HOUR];
@@ -489,32 +501,10 @@ describe("the version of the fold (AL-105)", () => {
     expect(digests, `The digests of FOLD_VERSION ${String(FOLD_VERSION)}: ${JSON.stringify(digests)}`).toEqual(DIGESTS[FOLD_VERSION]);
   });
 
-  it("has no upgrade to version 3, 4, 5 or 6 of the fold (AL-153, AL-172, AL-187, AL-177, AL-189)", () => {
-    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(9);
-    // An upgrade gives a snapshot of FOLD_VERSION. A told incident of version 3 retires at another time, thus no upgrade gives its state.
-    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["6", "7", "8"]);
-  });
-
-  it("upgrades a snapshot of version 6 with no change, because the seeded logs have no dark event (AL-236)", () => {
-    const upgrade = SNAPSHOT_UPGRADES[6]!;
-    expect(upgrade.since).toEqual(["dark", "checkin"]);
-    // The hashes of the two versions are the same, thus the snapshot of version 6 is the snapshot of version 7.
-    expect(DIGESTS[7]).toEqual(DIGESTS[6]);
-    for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
-  });
-
-  it("upgrades a snapshot of version 7 with no change, because the seeded logs have no check-in event (AL-68)", () => {
-    const upgrade = SNAPSHOT_UPGRADES[7]!;
-    expect(upgrade.since).toEqual(["checkin"]);
-    expect(DIGESTS[8]).toEqual(DIGESTS[7]);
-    for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
-  });
-
-  it("upgrades each snapshot of version 8 with no change, because its import refuses a shared check-in (AL-68-runtime-2)", () => {
-    const upgrade = SNAPSHOT_UPGRADES[8]!;
-    expect(upgrade.since).toEqual([]);
-    expect(DIGESTS[9]).toEqual(DIGESTS[8]);
-    for (const snapshot of seededSnapshots()) expect(upgrade.upgrade(snapshot)).toBe(snapshot);
+  it("has no upgrade to version 10 of the fold (AL-304)", () => {
+    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(10);
+    // An upgrade gives a snapshot of FOLD_VERSION. A snapshot of version 9 holds dormant incidents past their time, thus no upgrade gives its state.
+    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual([]);
   });
 });
 
@@ -540,14 +530,14 @@ describe("the fold under a write of the snapshot (AL-115)", () => {
 });
 
 describe("the context key of a fold (AL-169)", () => {
-  it("keeps the value of the snapshot key of AL-156: the snapshots of a live copy stay valid", () => {
-    expect(snapshotKey({ sources: [], retention: {} }, { first: "event-1", recoveries: 2 }).key).toBe("b3d7dbe860c2cdfffe28ea9feb63778ece82eebae6d10fbef3f399af4e0aeeee");
+  it("pins the value of the snapshot key: the dormant horizon of AL-304 changes the key of AL-156", () => {
+    expect(snapshotKey({ sources: [], retention: {} }, { first: "event-1", recoveries: 2 }).key).toBe("239c0579d89422db511fc633edce09eab07831038375bfa663f9ea60a3b014cb");
   });
 
   it("reads no part of the log, and starts with the fold version", () => {
     const context = { sources: [], retention: {} };
     // The hash is pinned. The version comes from FOLD_VERSION, thus a new version of the fold does not change this test.
-    expect(contextKey(context)).toBe(`${String(FOLD_VERSION)}:7921159f7f68953ad57bbb40c564d533dd3118f51c812cd953fb82b4dd12c27b`);
+    expect(contextKey(context)).toBe(`${String(FOLD_VERSION)}:c7b97fe9a342d2b7a1bc6a789fa0aa812fd5de2f3bd6971e95c7b1f8810c635d`);
   });
 
   it("changes when the snapshot key changes on the same log", () => {

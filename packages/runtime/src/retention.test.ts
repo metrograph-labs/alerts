@@ -44,7 +44,7 @@ import { envelope, type RuntimeEvent } from "./events.ts";
 import { importOf, sharedItem } from "./exchange.ts";
 import { openRuntimeLog } from "./log.ts";
 import { cutIncidents, observeStep, type ObserveParts } from "./observe.ts";
-import { ENTRY_KEEP, quietKeeps, retention, retiredEvent, RETIRE_EVERY } from "./retention.ts";
+import { DORMANT_HORIZON, ENTRY_KEEP, quietKeeps, retention, retiredEvent, RETIRE_EVERY } from "./retention.ts";
 import { openRuntime } from "./runtime.ts";
 import { cancelledKeys, EMPTY_RUNTIME, fold, rebuild, type FoldContext, type RuntimeState } from "./state.ts";
 
@@ -675,7 +675,10 @@ describe("the retirement in the pass", () => {
 
 describe("retention", () => {
   it("gives the defaults of the core and an interval of one hour", () => {
-    expect(retention()).toEqual({ horizon: 7 * DAY, life: TOMBSTONE_LIFE, every: RETIRE_EVERY, quiet: QUIET_HORIZON, told: QUIET_HORIZON });
+    expect(retention()).toEqual({ horizon: 7 * DAY, life: TOMBSTONE_LIFE, every: RETIRE_EVERY, quiet: QUIET_HORIZON, told: QUIET_HORIZON, dormant: DORMANT_HORIZON });
+    expect(DORMANT_HORIZON).toBe(DAY);
+    // A horizon that is shorter than the dormant horizon is also the dormant horizon.
+    expect(retention({ horizon: 2 * HOUR }).dormant).toBe(2 * HOUR);
     expect(retention({ quiet: HOUR }).told).toBe(HOUR);
     expect(RETIRE_EVERY).toBe(HOUR);
     // A horizon that is shorter than the quiet horizon is also the quiet horizon.
@@ -689,6 +692,7 @@ describe("retention", () => {
     expect(() => retention({ quiet: -1 })).toThrow("The quiet horizon of the retention is -1");
     expect(() => retention({ quiet: 8 * DAY })).toThrow(`The quiet horizon of the retention is ${8 * DAY}, longer than the horizon ${7 * DAY}.`);
     expect(() => retention({ told: 8 * DAY })).toThrow(`The time told of the retention is ${8 * DAY}, longer than the horizon ${7 * DAY}.`);
+    expect(() => retention({ dormant: 8 * DAY })).toThrow(`The dormant horizon of the retention is ${8 * DAY}, longer than the horizon ${7 * DAY}.`);
   });
 });
 
@@ -749,6 +753,55 @@ describe("the incidents that are not quiet (AL-109)", () => {
     expect(keeps([], [expectation])).toBe(true);
     expect(keeps([], [{ ...expectation, when: { kinds: ["met.flood"] } }])).toBe(false);
     expect(keeps([], [{ ...expectation, from: "other" as SourceId }])).toBe(false);
+  });
+});
+
+describe("the dormant incidents (AL-304)", () => {
+  // A record of a catalog: no area and a set life of 30 days. Each fetch of the catalog gives it again, with the same id.
+  const record = report("r1", T0 + SECOND, T0, { kind: { code: "cyber.supply-chain.malicious-package", label: "Malicious software package" }, areas: [], expires: T0 + 30 * DAY });
+  const foldRetain = (events: readonly RuntimeEvent[]): RuntimeState => events.reduce((state, event) => fold(state, event, RETAIN), EMPTY_RUNTIME);
+  const live = (state: RuntimeState, at: number) => incidents(state.merge, at, { link: linkRule(DEFAULT_LINK_POLICY) });
+  // The log: the record, then an empty fetch each hour until `until`. The retirement steps come before the empty fetches.
+  const logOf = (first: Report, extra: readonly RuntimeEvent[], until: number): RuntimeEvent[] => {
+    const events: RuntimeEvent[] = [started("run-a", T0), fetched("fetch:0", T0 + SECOND, [first]), ...extra];
+    for (let at = T0 + HOUR, n = 1; at <= until; at += HOUR, n += 1) events.push(fetched(`fetch:${n}`, at, []));
+    return events;
+  };
+
+  it("retires a live record of a catalog one dormant horizon after its receipt, and not before", () => {
+    const before = foldRetain(logOf(record, [], T0 + DORMANT_HORIZON));
+    expect(live(before, T0 + DORMANT_HORIZON).map((incident) => incident.live)).toEqual([true]);
+    const after = foldRetain(logOf(record, [], T0 + DORMANT_HORIZON + HOUR));
+    expect(after.merge.reports).toEqual([]);
+    expect(after.own.merge.retired.map((tombstone) => tombstone.report)).toEqual([record.id]);
+  });
+
+  it("keeps the record out when the next fetch gives it again: no new incident, thus no route and no send", () => {
+    const events = logOf(record, [], T0 + DORMANT_HORIZON + HOUR);
+    const at = T0 + DORMANT_HORIZON + 2 * HOUR;
+    const state = foldRetain([...events, fetched("fetch:again", at, [{ ...record, received: at }])]);
+    expect(state.merge.reports).toEqual([]);
+    expect(live(state, at)).toEqual([]);
+    // The tombstone outlives the set life of the record.
+    expect(state.own.merge.retired[0]!.until).toBeGreaterThan(record.expires!);
+  });
+
+  it("keeps a record with an escalation start, a hold or a suppression at any age: a matched send can wait", () => {
+    const until = T0 + 3 * DAY;
+    const hold: RuntimeEvent = { ...envelope("hold", "hold:1", T0 + 2 * SECOND), hold: { incident: record.id, level: "notice", person: PERSON, episode: 0, at: T0 + 2 * SECOND } };
+    for (const entry of [escalation(record.id, T0 + 2 * SECOND), hold]) {
+      const state = foldRetain(logOf(record, [entry], until));
+      expect(ids(state.merge.reports)).toEqual([record.id]);
+    }
+  });
+
+  it("keeps a live report with an area, and a live report with no set life", () => {
+    const placed = report("p1", T0 + SECOND, T0, { expires: T0 + 30 * DAY });
+    const { expires: _expires, ...open } = report("o1", T0 + SECOND, T0, { areas: [] });
+    for (const first of [placed, open]) {
+      const state = foldRetain(logOf(first, [], T0 + 3 * DAY));
+      expect(ids(state.merge.reports)).toEqual([first.id]);
+    }
   });
 });
 

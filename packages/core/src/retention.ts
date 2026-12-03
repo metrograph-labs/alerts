@@ -9,6 +9,8 @@
  *   An example is a copy from the log of another copy of the system.
  * - `pruneTombstones` drops each tombstone after its time `until`, thus the tombstones also have a bound.
  *
+ * - With the field `dormant` of the quiet rule, a live incident that no person knows can retire too (AL-304). An example
+ *   is a record of a catalog with a set life and no place.
  * - `lateRetirements` gives the old reports of a live incident that can leave it (AL-177). A stream of updates of one
  *   live event thus has a bound in the merge state.
  *
@@ -50,6 +52,24 @@ export interface QuietRule {
    * for example while a cancel of one of its alerts is not done. A tombstone keeps a late copy of each report out.
    */
   readonly told?: Duration | undefined;
+  /**
+   * The early retirement of a live incident that no person knows (AL-304). The default retires no live incident. The rule
+   * `keeps` keeps such an incident, and a report that a person knows keeps it too.
+   */
+  readonly dormant?: DormantRule | undefined;
+}
+
+/**
+ * The retirement of a dormant incident (AL-304). A dormant incident is live, but no person knows it and no reader needs it.
+ * An example is a record of a catalog: a malicious package or a claim of a ransomware group. Such a record has no end of
+ * its own, thus its source gives it a set life of 7 or 30 days. Without this rule, the live incidents grow as the rate of
+ * the records times their life.
+ */
+export interface DormantRule {
+  /** The time after the last change of a dormant incident before it retires. A value above the horizon gives the horizon. */
+  readonly horizon: Duration;
+  /** This function tells if a live incident is dormant when no person knows it and the rule `keeps` does not keep it. */
+  readonly is: (incident: Incident) => boolean;
 }
 
 /**
@@ -68,6 +88,9 @@ export const TOMBSTONE_LIFE: Duration = 30 * DAY;
  * The last change of an incident is the latest time of its parts. These are the sent, received and expiry times of its
  * reports, and the times of their end marks, deliveries and acknowledgments. Thus an expiry in the future keeps a
  * cancelled report. Each error is on the safe side: an incident stays longer, not shorter.
+ *
+ * With the field `dormant` of the rule `quiet`, a dormant live incident retires at `at - quiet.dormant.horizon`. Its last
+ * change reads no expiry, because the expiry of a dormant report is a set life, not an end.
  */
 export function retirements(state: MergeState, found: readonly Incident[], at: Instant, horizon: Duration = RETENTION_HORIZON, quiet?: QuietRule): ReportId[] {
   return wholeOf(found, limitsOf(state, at, horizon, quiet));
@@ -128,21 +151,32 @@ export function allRetirements(
   return { whole: wholeOf(found, limits), late: lateOf(state, found, at, limits, options) };
 }
 
-function wholeOf(found: readonly Incident[], { changed, limitOf }: Limits): ReportId[] {
+function wholeOf(found: readonly Incident[], limits: Limits): ReportId[] {
   return found
-    .filter((incident) => {
-      if (incident.live) return false;
-      const until = limitOf(incident);
-      return incident.reports.every((report) => (changed.get(report) ?? Infinity) <= until);
-    })
+    .filter((incident) => takesWhole(incident, limits))
     .flatMap((incident) => incident.reports)
     .sort(compareCodeUnits);
 }
 
-function lateOf(state: MergeState, found: readonly Incident[], at: Instant, { changed, told, limitOf, widest }: Limits, options: LateOptions): ReportId[] {
+// The incident retires as a whole: it is not live and it has no change after its limit, or it is dormant and it has no
+// change after its dormant limit (AL-304).
+function takesWhole(incident: Incident, { changed, seen, limitOf, dormantOf }: Limits): boolean {
+  if (!incident.live) {
+    const until = limitOf(incident);
+    return incident.reports.every((report) => (changed.get(report) ?? Infinity) <= until);
+  }
+  const until = dormantOf?.(incident);
+  return until !== undefined && incident.reports.every((report) => (seen.get(report) ?? Infinity) <= until);
+}
+
+function lateOf(state: MergeState, found: readonly Incident[], at: Instant, limits: Limits, options: LateOptions): ReportId[] {
+  const { changed, told, limitOf, widest } = limits;
   const old = (report: ReportId): boolean => (changed.get(report) ?? Infinity) <= widest;
   // The latest limit of all incidents comes first. It reads no rule, thus a live incident with no old report costs one pass of its reports.
-  const live = found.filter((incident) => incident.live && incident.reports.length > 1 && incident.reports.some(old));
+  // A dormant incident that retires as a whole gives no late retirement, thus no report is in the two lists (AL-304).
+  const live = found.filter(
+    (incident) => incident.live && incident.reports.length > 1 && incident.reports.some(old) && (limits.dormantOf === undefined || !takesWhole(incident, limits)),
+  );
   if (live.length === 0) return [];
   const ended = endedReports(state, at);
   const out: ReportId[] = [];
@@ -182,6 +216,10 @@ interface Limits {
   readonly told: ReadonlySet<ReportId>;
   readonly limitOf: (incident: Incident) => Instant;
   readonly widest: Instant;
+  /** The last change of each report with no expiry, for the dormant rule. It is empty with no dormant rule. */
+  readonly seen: ReadonlyMap<ReportId, Instant>;
+  /** The dormant limit of a live incident, or `undefined` when the incident is not dormant. It is absent with no dormant rule. */
+  readonly dormantOf?: ((incident: Incident) => Instant | undefined) | undefined;
 }
 
 /** This function gives the limits of `retirements` and `lateRetirements` at a time. */
@@ -208,7 +246,23 @@ function limitsOf(state: MergeState, at: Instant, horizon: Duration, quiet: Quie
     if (quiet === undefined || (quiet.keeps?.(incident) ?? false)) return limit;
     return incident.reports.some((report) => told.has(report)) ? toldLimit : quietLimit;
   };
-  return { changed, told, limitOf, widest: Math.max(limit, quietLimit, toldLimit) };
+  const seen = new Map<ReportId, Instant>();
+  const dormant = quiet?.dormant;
+  if (dormant === undefined) return { changed, told, limitOf, widest: Math.max(limit, quietLimit, toldLimit), seen };
+  // The last change with no expiry: the expiry of a dormant report is a set life, not an end (AL-304).
+  const see = (report: ReportId, time: Instant): void => {
+    const held = seen.get(report);
+    if (held === undefined || time > held) seen.set(report, time);
+  };
+  for (const report of state.reports) see(report.id, Math.max(report.sent, report.received));
+  for (const mark of state.ends) see(mark.report, mark.at);
+  const dormantLimit = shorter(dormant.horizon);
+  const dormantOf = (incident: Incident): Instant | undefined => {
+    if (quiet?.keeps?.(incident) ?? false) return undefined;
+    if (incident.reports.some((report) => told.has(report))) return undefined;
+    return dormant.is(incident) ? dormantLimit : undefined;
+  };
+  return { changed, told, limitOf, widest: Math.max(limit, quietLimit, toldLimit), seen, dormantOf };
 }
 
 /** This function gives the state with a tombstone for each report, until the time `until`. It removes the parts of the reports. */

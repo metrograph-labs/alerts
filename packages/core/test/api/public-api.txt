@@ -195,6 +195,7 @@ DigestPlan: build/index.d.ts#DigestPlan
 DigestSend: build/index.d.ts#DigestSend
 DimensionCount: build/index.d.ts#DimensionCount
 DimensionId: build/index.d.ts#DimensionId
+DormantRule: build/index.d.ts#DormantRule
 DownSpan: build/index.d.ts#DownSpan
 DriftCheck: build/index.d.ts#DriftCheck
 DriftCommandConfig: build/index.d.ts#DriftCommandConfig
@@ -2491,6 +2492,12 @@ export interface DimensionCount {
 ### build/index.d.ts#DimensionId
 export type DimensionId = (typeof DIMENSIONS)[number]["id"];
 
+### build/index.d.ts#DormantRule
+export interface DormantRule {
+  readonly horizon: Duration;
+  readonly is: (incident: Incident) => boolean;
+}
+
 ### build/index.d.ts#DownSpan
 export interface DownSpan {
   readonly from: Instant;
@@ -4369,6 +4376,7 @@ export interface QuietRule {
   readonly horizon: Duration;
   readonly keeps?: ((incident: Incident) => boolean) | undefined;
   readonly told?: Duration | undefined;
+  readonly dormant?: DormantRule | undefined;
 }
 
 ### build/index.d.ts#QuietSound

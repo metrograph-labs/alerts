@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Acknowledgment, ChannelId, Delivery, EndMark, Incident, MergeState, ObservationId, PersonId, Report, ReportId, SourceId } from "./contracts.ts";
 import { reportId } from "./ids.ts";
 import { acknowledgedLevel, add, EMPTY_STATE, incidents, join, normalize, sentLevel, type IncidentOptions } from "./merge.ts";
-import { allRetirements, lateRetirements, pruneTombstones, QUIET_HORIZON, retire, retirements, RETENTION_HORIZON, TOMBSTONE_LIFE, type QuietRule } from "./retention.ts";
+import { allRetirements, lateRetirements, pruneTombstones, QUIET_HORIZON, retire, retirements, RETENTION_HORIZON, TOMBSTONE_LIFE, type DormantRule, type QuietRule } from "./retention.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const HOUR = 3_600_000;
@@ -174,6 +174,71 @@ describe("the quiet rule (AL-109)", () => {
     expect(incidents(state, T0 + DAY)[0]!.live).toBe(false);
     expect(quietAt(state, T0 + DAY)).toEqual([]);
     expect(quietAt(state, T0 + 2 * DAY + QUIET_HORIZON)).toEqual([later.id]);
+  });
+});
+
+describe("the dormant rule (AL-304)", () => {
+  // A record of a catalog: no place, and a set life of 30 days. It stays live for 30 days.
+  const record = report({ key: "r1", kind: { code: "cyber.supply-chain.malicious-package", label: "Malicious software package" }, areas: [], expires: T0 + 30 * DAY });
+  const placed = report({ key: "p1", expires: T0 + 30 * DAY });
+  const placeless = (incident: Incident, state: MergeState): boolean =>
+    incident.reports.every((id) => state.reports.find((each) => each.id === id)?.areas.length === 0);
+  const ruleOf = (state: MergeState, extra: Partial<QuietRule> = {}): QuietRule => {
+    const dormant: DormantRule = { horizon: DAY, is: (incident) => placeless(incident, state) };
+    return { horizon: QUIET_HORIZON, dormant, ...extra };
+  };
+  const dormantAt = (state: MergeState, at: number, rule: QuietRule = ruleOf(state)): ReportId[] => retirements(state, incidents(state, at), at, RETENTION_HORIZON, rule);
+
+  it("retires a live dormant incident at the dormant horizon after its last sent or receipt time, and not before", () => {
+    const state = normalize({ reports: [record] });
+    expect(incidents(state, T0 + DAY)[0]!.live).toBe(true);
+    expect(dormantAt(state, T0 + DAY - 1)).toEqual([]);
+    expect(dormantAt(state, T0 + DAY)).toEqual([record.id]);
+  });
+
+  it("keeps a live incident with no dormant rule, and a live incident that the test does not accept", () => {
+    const state = normalize({ reports: [record, placed] });
+    expect(dormantAt(state, T0 + 2 * DAY, { horizon: QUIET_HORIZON })).toEqual([]);
+    expect(dormantAt(state, T0 + 2 * DAY)).toEqual([record.id]);
+  });
+
+  it("keeps a dormant incident that a person knows or that the rule keeps", () => {
+    for (const parts of [{ reports: [record], deliveries: [delivery(record, T0)] }, { reports: [record], acks: [ack(record, T0)] }]) {
+      const state = normalize(parts);
+      expect(dormantAt(state, T0 + 29 * DAY)).toEqual([]);
+    }
+    const state = normalize({ reports: [record] });
+    expect(dormantAt(state, T0 + 2 * DAY, ruleOf(state, { keeps: () => true }))).toEqual([]);
+  });
+
+  it("keeps a dormant incident with a later report or end mark until the dormant horizon after it", () => {
+    const update = report({ key: "r2", op: "update", references: ["r1"], areas: [], sent: T0 + DAY, expires: T0 + 31 * DAY });
+    const state = normalize({ reports: [record, update] });
+    expect(dormantAt(state, T0 + 2 * DAY - 1)).toEqual([]);
+    expect(dormantAt(state, T0 + 2 * DAY)).toEqual([record.id, update.id].sort());
+    const marked = normalize({ reports: [record], ends: [{ report: record.id, at: T0 + DAY, ended: false }] });
+    expect(dormantAt(marked, T0 + 2 * DAY - 1)).toEqual([]);
+  });
+
+  it("keeps the same report out when it comes again after its retirement: no new incident", () => {
+    const state = normalize({ reports: [record] });
+    const at = T0 + DAY;
+    const gone = retire(state, dormantAt(state, at), at + TOMBSTONE_LIFE);
+    // Each fetch of the catalog gives the same record again, with the same id.
+    const again = add(gone, { reports: [{ ...record, received: at + HOUR }] });
+    expect(again.reports).toEqual([]);
+    expect(incidents(again, at + HOUR)).toEqual([]);
+    // The tombstone outlives the set life of the record.
+    expect(at + TOMBSTONE_LIFE).toBeGreaterThan(record.expires!);
+  });
+
+  it("gives a dormant incident only in the whole list, not in the late list", () => {
+    const update = report({ key: "r2", op: "update", references: ["r1"], areas: [], sent: T0 + HOUR, expires: T0 + 31 * DAY });
+    const state = normalize({ reports: [record, update] });
+    const at = T0 + 2 * DAY;
+    const both = allRetirements(state, incidents(state, at), at, RETENTION_HORIZON, ruleOf(state));
+    expect(both.whole).toEqual([record.id, update.id].sort());
+    expect(both.late).toEqual([]);
   });
 });
 
