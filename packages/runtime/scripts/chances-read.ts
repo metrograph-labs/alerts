@@ -1,114 +1,89 @@
 /**
- * This script writes the file of the measured chances (`chances-read/1`, AL-267) from a copy of the log of one copy of the
- * system. The gate of the joined stack reads the file, and it puts each chance into the risk layer of the stack.
+ * This script writes the file of the measured chances (`chances-read/1`, AL-267) from the log of one copy of the system.
+ * The gate of the joined stack reads the file, and it puts each chance into the risk layer of the stack. The script and the
+ * weekly read of the runtime (`chances-job.ts`) use the same function, `chancesFromLog`.
  *
- * - The copy (`program-<copy>`) gets the measure of the fetch gaps of its log, one trial for each hour.
- * - Pushover (`provider:pushover`) and Twilio (`provider:twilio`) get the measure of the calls of their channels.
- * - Each source (`source:<id>`) gets one trial for each fetch.
+ * - With `--log`, the script reads a copy of the log that you made, and it writes the file `--out`.
+ * - With `--live`, the script makes a copy of the live log in the private folder `--home` (`VACUUM INTO`). It reads the copy,
+ *   writes `<home>/chances-read.json` and deletes the copy. The weekly read of the runtime starts this mode in a child process.
  *
- * The window ends at the last event of the log and starts `--days` days before. It starts at the first event of the log
- * when the log is shorter, because the log has no evidence of the time before its first event. The file holds only the parts of the
- * joined stack. It holds no key, no number, no address and no id of a check. The script writes it with the mode 0o600.
+ * With `--joined`, the file holds only the parts of the joined stack. With no `--joined`, the file holds each measured
+ * part, and the gate of the joined stack ignores the parts that it does not have. The file holds no key, no number, no
+ * address and no id of a check. The script writes it with the mode 0o600.
  *
- * Usage: `node scripts/chances-read.ts --log <copy of runtime.sqlite> --copy <copy id> --joined <joined.json> --out <file> [--days 30]`
+ * Usage: `node scripts/chances-read.ts --log <copy of runtime.sqlite> --copy <copy id> --out <file> [--joined <joined.json>] [--days 30]`
+ * Usage: `node scripts/chances-read.ts --live <runtime.sqlite> --home <private folder> --copy <copy id> [--joined <joined.json>] [--days 30]`
  */
 
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { constants, setPriority } from "node:os";
 import { parseArgs } from "node:util";
-import { CHANNEL_ID as PUSHOVER } from "@mark1russell7/alerts-channel-pushover";
-import { CHANNEL_ID as TWILIO_CALL, TEXT_CHANNEL_ID as TWILIO_TEXT } from "@mark1russell7/alerts-channel-twilio";
-import { openDatabase } from "@mark1russell7/sqlite";
-import { countOf } from "@mark1russell7/text";
+import { writeFileAtomic } from "@procedures/fs/files";
+import { countOf, errorMessage } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
-import {
-  chancesRead,
-  fetchTryOf,
-  hourChance,
-  joinedParts,
-  measuredChance,
-  programPart,
-  providerPart,
-  sourceCounts,
-  sourcePart,
-  type FetchTry,
-  type MeasuredChance,
-} from "../src/chances-read.ts";
-import { DAY_MS, FETCH_GAP_MS, measureChannel, measureSite, readChannelCalls, readFetchTimes, readLogEnd, readLogStart, type TimeWindow } from "../src/placement-chances.ts";
+import { chancesFromLog, chancesReadText, joinedParts, type LogChances } from "../src/chances-read.ts";
+import { writeLiveChancesRead } from "../src/chances-job.ts";
 
 const print = createPrinter({ out: process.stdout, err: process.stderr });
+const USAGE = [
+  "Usage: node scripts/chances-read.ts --log <copy of runtime.sqlite> --copy <copy id> --out <file> [--joined <joined.json>] [--days 30]",
+  "Usage: node scripts/chances-read.ts --live <runtime.sqlite> --home <private folder> --copy <copy id> [--joined <joined.json>] [--days 30]",
+];
 
 const { values } = parseArgs({
-  options: { log: { type: "string" }, copy: { type: "string" }, joined: { type: "string" }, out: { type: "string" }, days: { type: "string", default: "30" } },
+  options: {
+    log: { type: "string" },
+    live: { type: "string" },
+    home: { type: "string" },
+    copy: { type: "string" },
+    joined: { type: "string" },
+    out: { type: "string" },
+    days: { type: "string", default: "30" },
+  },
 });
-const { log, copy, joined, out } = values;
+const { log, live, home, copy, joined, out } = values;
 const days = Number(values.days);
-if (log === undefined || copy === undefined || joined === undefined || out === undefined || !Number.isInteger(days) || days < 2) {
-  print.error("Usage: node scripts/chances-read.ts --log <copy of runtime.sqlite> --copy <copy id> --joined <joined.json> --out <file> [--days 30]");
+const logMode = log !== undefined && out !== undefined && live === undefined && home === undefined;
+const liveMode = live !== undefined && home !== undefined && log === undefined && out === undefined;
+if (copy === undefined || !(logMode || liveMode) || !Number.isInteger(days) || days < 2) {
+  for (const line of USAGE) print.error(line);
   process.exit(2);
 }
 
-const parts = joinedParts(await readFile(joined, "utf8"));
-if (parts === undefined) {
-  print.error(`The file ${joined} is not a joined stack with a list of parts.`);
-  process.exit(2);
-}
-const end = readLogEnd(log);
-if (end === undefined) {
-  print.error(`The log ${log} has no event.`);
-  process.exit(2);
-}
-const start = readLogStart(log) ?? end;
-const window: TimeWindow = { from: Math.max(end - days * DAY_MS, start), to: end };
-const inWindow = (time: number): boolean => time >= window.from && time <= window.to;
-const chances: MeasuredChance[] = [];
-const skipped: string[] = [];
-
-// The copy: the fetch gaps of its log.
-const site = measureSite(copy, readFetchTimes(log), end, FETCH_GAP_MS, window);
-if (site.ok) chances.push(hourChance(programPart(copy), "fetch-gaps", site.measure, `the fetch gaps of the log of the copy ${copy}: a gap of more than 5 minutes is down time`));
-else skipped.push(`${programPart(copy)}: ${site.reason}`);
-
-// The providers: the calls of their channels.
-const PROVIDERS: readonly { readonly provider: string; readonly channels: readonly string[] }[] = [
-  { provider: "pushover", channels: [PUSHOVER] },
-  { provider: "twilio", channels: [TWILIO_CALL, TWILIO_TEXT] },
-];
-for (const { provider, channels } of PROVIDERS) {
-  const part = providerPart(provider);
-  const calls = channels.flatMap((channel) => readChannelCalls(log, channel)).filter((call) => inWindow(call.time));
-  const measured = measureChannel({ part, channel: channels.join("+"), works: 0, kind: "assumed", source: "" }, calls, end);
-  if (measured.ok) chances.push(hourChance(part, "channel-calls", measured.measure, `the calls of the channels ${channels.join(" and ")} in the log of the copy ${copy}: an hour is down when a call failed by network, time-out or server error and no call had an answer`));
-  else skipped.push(`${part}: ${measured.reason}`);
+/** This function prints the summary of a read. */
+function report(path: string, result: LogChances): void {
+  const { read, unknown, skipped, window } = result;
+  print.line(`The file ${path} has ${countOf(read.chances.length, "measured chance")} from ${new Date(window.from).toISOString()} to ${new Date(window.to).toISOString()}.`);
+  for (const chance of read.chances) print.line(`  ${chance.part}: ${String(chance.successes)} of ${String(chance.trials)} ${chance.unit}s, works ${chance.works.toFixed(6)}`);
+  if (unknown.length > 0) print.line(`The joined stack has no part for ${countOf(unknown.length, "record")}: ${unknown.join(", ")}.`);
+  for (const line of skipped) print.line(`No record: ${line}`);
 }
 
-// The sources: one trial for each fetch.
-const db = openDatabase(log, { readOnly: true });
-let fetches: readonly FetchTry[];
 try {
-  fetches = db
-    .prepare("SELECT body FROM events WHERE type = 'fetch' ORDER BY seq")
-    .all()
-    .flatMap((row) => {
-      const fetch = fetchTryOf(String(row["body"]));
-      return fetch === undefined ? [] : [fetch];
-    });
-} finally {
-  db.close();
+  if (liveMode) {
+    // The read is a background job of the runtime. The lowest priority keeps the processors free for the runtime.
+    try {
+      setPriority(constants.priority.PRIORITY_LOW);
+    } catch {
+      // A host that refuses the change keeps the normal priority.
+    }
+    const written = await writeLiveChancesRead({ live, home, copy, days, ...(joined === undefined ? {} : { joined }) });
+    report(written.path, written.result);
+  } else if (logMode) {
+    const parts = joined === undefined ? undefined : joinedParts(await readFile(joined, "utf8"));
+    if (joined !== undefined && parts === undefined) {
+      print.error(`The file ${joined} is not a joined stack with a list of parts.`);
+      process.exit(2);
+    }
+    const result = chancesFromLog({ log, copy, days, parts });
+    if (result === undefined) {
+      print.error(`The log ${log} has no event.`);
+      process.exit(2);
+    }
+    await writeFileAtomic(out, chancesReadText(result.read), { mode: 0o600 });
+    report(out, result);
+  }
+} catch (error) {
+  print.error(errorMessage(error));
+  process.exit(1);
 }
-for (const count of sourceCounts(fetches, window)) {
-  chances.push(
-    measuredChance({ part: sourcePart(count.source), successes: count.successes, trials: count.trials, unit: "fetch", window, method: "fetch-gaps", source: `the fetches of the source ${count.source} in the log of the copy ${copy}: a fetch with no failure is a success` }),
-  );
-}
-
-const date = new Date(end);
-const local = `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-const { read, unknown } = chancesRead({ date: local, reader: "alerts-runtime", chances, parts });
-const temporary = `${out}.tmp`;
-await writeFile(temporary, `${JSON.stringify(read, null, 2)}\n`, { mode: 0o600 });
-await rename(temporary, out);
-
-print.line(`The file ${out} has ${countOf(read.chances.length, "measured chance")} from ${new Date(window.from).toISOString()} to ${new Date(window.to).toISOString()}.`);
-for (const chance of read.chances) print.line(`  ${chance.part}: ${String(chance.successes)} of ${String(chance.trials)} ${chance.unit}s, works ${chance.works.toFixed(6)}`);
-if (unknown.length > 0) print.line(`The joined stack has no part for ${countOf(unknown.length, "record")}: ${unknown.join(", ")}.`);
-for (const line of skipped) print.line(`No record: ${line}`);
