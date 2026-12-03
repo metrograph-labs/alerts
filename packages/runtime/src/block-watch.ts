@@ -100,6 +100,10 @@ export const PASS_PHASES = [
   "delivery: cut of the incidents",
   "delivery: holds of the places",
   "delivery: routes",
+  // The parts of the routes part (AL-300). On 2026-12-03 the routes part blocked a small host 120 times in 17 min.
+  "delivery: route of the incidents",
+  "delivery: send limits",
+  "delivery: throttle",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */

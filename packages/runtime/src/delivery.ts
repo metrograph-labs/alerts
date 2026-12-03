@@ -454,8 +454,10 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
         lastRoutes = { state, writes, flying: flying.size, value };
         return value;
       };
+      // The routes part has three named parts (AL-300): the route of the incidents, the send limits and the throttle. On
+      // 2026-12-03 the routes part gave 120 blocks of 1 to 4.5 s on a small host. The names tell which part to make faster.
       const routesOf = (state: RuntimeState): { readonly routes: readonly Route[]; readonly holds: readonly EscalationHold[]; readonly suppressions: readonly Suppression[] } => {
-        const routes = route({
+        const routes = named("delivery: route of the incidents", () => route({
           state: state.merge,
           incidents: found,
           recipients: options.recipients,
@@ -472,14 +474,14 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
           rankDelays: options.rankDelays,
           rankFloor: options.rankFloor,
           now: at,
-        });
+        }));
         // A send in flight, or an open copy of the log, can already be on the phone. Thus its route keeps its place.
         const started = new Set([...flying.keys(), ...Object.values(state.copies).map((copy) => copy.key)]);
-        const limited = limitRoutes({ routes, deliveries: state.merge.deliveries, holds: state.holds, limits: options.sendLimits, share: context.share?.(at), started, reports: state.merge.reports, now: at });
+        const limited = named("delivery: send limits", () => limitRoutes({ routes, deliveries: state.merge.deliveries, holds: state.holds, limits: options.sendLimits, share: context.share?.(at), started, reports: state.merge.reports, now: at }));
         // The send limit counts new escalations, and the throttle counts messages on each channel. The send limit stays a
         // cap over all the channels.
         if (options.throttle === undefined) return { ...limited, suppressions: [] };
-        const throttled = throttleRoutes({ routes: limited.routes, deliveries: state.merge.deliveries, suppressions: state.suppressions, reports: state.merge.reports, throttle: options.throttle, started, now: at });
+        const throttled = named("delivery: throttle", () => throttleRoutes({ routes: limited.routes, deliveries: state.merge.deliveries, suppressions: state.suppressions, reports: state.merge.reports, throttle: options.throttle, started, now: at }));
         return { routes: throttled.routes, holds: limited.holds, suppressions: throttled.suppressions };
       };
       const failures: DeliveryFailure[] = [];
