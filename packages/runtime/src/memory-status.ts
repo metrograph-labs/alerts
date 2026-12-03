@@ -8,6 +8,8 @@
  * - The blocks come from the tally of the blocks of the main thread (`blockTally()` of `block-watch.ts`).
  * - The garbage collection comes from the tally of its pauses (`gcTally()` of `gc-tally.ts`, AL-274).
  *
+ * - Each write also gives the memory of the host to the hook `onHost` (AL-312). The gauges of `host-metrics.ts` read it.
+ *
  * This file only shows the memory. It changes no setting of the runtime.
  */
 import { join } from "node:path";
@@ -161,6 +163,11 @@ export interface MemoryStatusPorts {
   readonly gc?: Pick<GcTally, "totals" | "longest"> & Partial<Pick<GcTally, "troughs">>;
   /** This function names the reads and the text for the watch of long blocks. The step has the phase `status: memory file`. */
   readonly within?: PhaseScope;
+  /**
+   * This function gets the memory of the host and the time of each write (AL-312). A host with no `/proc` gives no call.
+   * A throw of the function goes to the caller of the reader.
+   */
+  readonly onHost?: (host: HostMemory, at: Instant) => void;
 }
 
 /**
@@ -191,10 +198,12 @@ export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
             ...(swapOut === undefined ? {} : { swapOutPages: swapOut }),
             ...(swap.oom_kill === undefined ? {} : { oomKills: swap.oom_kill }),
           };
+    const at = ports.wall();
+    if (host !== undefined) ports.onHost?.(host, at);
     const usage = ports.usage();
     const readyAt = ports.readyAt();
     return memoryStatusText({
-      at: ports.wall(),
+      at,
       startedAt: ports.startedAt,
       ...(readyAt === undefined ? {} : { readyAt }),
       ...(host === undefined ? {} : { host }),

@@ -93,6 +93,7 @@ import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
 import { memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
 import { statusKills } from "./host-memory.ts";
+import { hostMetrics } from "./host-metrics.ts";
 import { GC_SETTLE, gcTally, watchGc } from "./gc-tally.ts";
 import { checkpointNoteLine, startRuntimeCheckpoints, WAL_AUTO_CHECKPOINT } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
@@ -707,6 +708,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
 
   // The memory status file next to the log of the program (AL-256). Only the profile daemon has a supervisor and that log.
   const statusPath = memoryStatusPath(home);
+  // The gauges of the memory of the host (AL-312), on a meter provider of their own with a pull reader.
+  const hostMemory = hostMetrics(copy.id);
   const memoryStatus =
     name === "daemon"
       ? memoryStatusLoop({
@@ -721,10 +724,18 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
             blocks,
             gc,
             within,
+            onHost: (host, at) => hostMemory.note(host, at),
           }),
           write: async (text) => {
             await mkdir(dirname(statusPath), { recursive: true, mode: 0o700 });
             await writeFileAtomic(statusPath, text, { mode: 0o600 });
+            // The history of the memory of the host goes to the store of the readings (AL-312). A failed add does not fail the write of the file.
+            try {
+              const added = await hostMemory.collect();
+              if (added.length > 0) readings.add(added);
+            } catch (error) {
+              out.error(`An add of the readings of the host memory failed: ${error instanceof Error ? error.name : typeof error}.`);
+            }
           },
           onError: (error) => out.error(`A write of the memory status file failed: ${error instanceof Error ? error.name : typeof error}.`),
         })
