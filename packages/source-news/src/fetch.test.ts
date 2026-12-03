@@ -56,7 +56,7 @@ describe("the fetch with a ladder", () => {
     expect(ask.calls).toHaveLength(3);
     expect(again.observations).toHaveLength(1);
     expect(harness.spend!.total(NOW)).toBe(spent);
-    expect(readCursor(harness.cursor()).ledger).toBeUndefined();
+    expect(harness.cursor()?.["ledger"]).toBeUndefined();
     expect(readCursor(harness.cursor()).seen).toHaveLength(4);
   });
 });
@@ -107,11 +107,16 @@ describe("the failures of the fetch", () => {
 describe("the cursor", () => {
   it("keeps the newest ids up to the limit, and leaves out a bad value", () => {
     const ids = Array.from({ length: MAX_SEEN + 5 }, (_, index) => index.toString(16).padStart(16, "0"));
-    const state = readCursor(cursorOf({ seen: ids, ledger: { month: "2026-12", spent: 0.5 } }));
+    const state = readCursor(cursorOf({ seen: ids }));
     expect(state.seen).toHaveLength(MAX_SEEN);
     expect(state.seen[0]).toBe(ids[5]);
-    expect(state.ledger).toEqual({ month: "2026-12", spent: 0.5 });
-    expect(readCursor({ seen: "bad 0123456789abcdef", ledger: "{not json" })).toEqual({ seen: ["0123456789abcdef"] });
+    expect(readCursor({ seen: "bad 0123456789abcdef" })).toEqual({ seen: ["0123456789abcdef"] });
+  });
+
+  it("reads a cursor from before AL-296 and drops its ledger", () => {
+    const old = readCursor({ seen: "0123456789abcdef", ledger: JSON.stringify({ month: "2026-12", spent: 0.5 }) });
+    expect(old).toEqual({ seen: ["0123456789abcdef"] });
+    expect(cursorOf(old)["ledger"]).toBeUndefined();
   });
 });
 

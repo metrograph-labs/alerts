@@ -2,24 +2,18 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { NOW, PRICES } from "./fixtures.ts";
-import { charge, checkCap, costOf, emptyLedger, ledgerAt, memorySpendStore, monthOf, worstInputTokens } from "./spend.ts";
+import { checkCap, costOf, memorySpendStore, monthOf, worstInputTokens } from "./spend.ts";
 
-describe("the spend ledger", () => {
+describe("the spend cap", () => {
   it("gives the calendar month in UTC", () => {
     expect(monthOf(Date.UTC(2026, 0, 31, 23, 59))).toBe("2026-01");
     expect(monthOf(Date.UTC(2026, 1, 1, 0, 0))).toBe("2026-02");
   });
 
-  it("starts again at 0 in a new month", () => {
-    const ledger = charge(emptyLedger(NOW), 3, NOW);
-    expect(ledgerAt(ledger, NOW)).toEqual({ month: "2026-12", spent: 3 });
-    expect(ledgerAt(ledger, Date.UTC(2027, 0, 1))).toEqual({ month: "2027-01", spent: 0 });
-  });
-
   it("gives the cost from the prices, and no cost for a model with no price", () => {
     expect(costOf(PRICES, "model-small", { inputTokens: 1_000_000, outputTokens: 1_000_000 })).toBe(6);
     expect(costOf(PRICES, "model-none", { inputTokens: 1, outputTokens: 1 })).toBeUndefined();
-    expect(checkCap(emptyLedger(NOW), 100, PRICES, "model-none", { inputTokens: 1, outputTokens: 1 }).allowed).toBe(false);
+    expect(checkCap(0, 100, PRICES, "model-none", { inputTokens: 1, outputTokens: 1 }).allowed).toBe(false);
   });
 
   it("counts each UTF-8 byte of a request as a token in the worst case", () => {
@@ -34,12 +28,14 @@ describe("the spend ledger", () => {
         fc.double({ min: 0, max: 5, noNaN: true }),
         fc.array(fc.record({ input: fc.nat(200_000), output: fc.nat(50_000), share: fc.double({ min: 0, max: 1, noNaN: true }), model: fc.constantFrom("model-small", "model-mid", "model-big") }), { maxLength: 40 }),
         (cap, calls) => {
-          let ledger = emptyLedger(NOW);
+          const store = memorySpendStore();
           for (const call of calls) {
-            const check = checkCap(ledger, cap, PRICES, call.model, { inputTokens: call.input, outputTokens: call.output });
+            const check = checkCap(store.total(NOW), cap, PRICES, call.model, { inputTokens: call.input, outputTokens: call.output });
             if (!check.allowed) continue;
-            ledger = charge(ledger, check.worst * call.share, NOW);
-            expect(ledger.spent).toBeLessThanOrEqual(cap + 1e-12);
+            const hold = store.hold(check.worst, NOW);
+            if (hold === undefined) continue;
+            store.settle(hold, check.worst * call.share);
+            expect(store.total(NOW)).toBeLessThanOrEqual(cap + 1e-12);
           }
         },
       ),
