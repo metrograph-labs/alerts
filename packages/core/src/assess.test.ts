@@ -430,6 +430,20 @@ describe("the shapes", () => {
     expect(matchPlaces({ areas: [polygon] }, [placed(at, 5)])).toEqual([]);
   });
 
+  it("keeps the match of each area list and place object, and gives it again (AL-300)", () => {
+    const areas = [polygon];
+    const near = placed([1.05, 0.5], 6);
+    const far = placed([1.05, 0.5], 5);
+    const first = matchPlaces({ areas }, [near, far]);
+    expect(first.map((match) => match.place)).toEqual([home]);
+    // The second read gives the kept match of each place, in the order of the places of the read.
+    expect(matchPlaces({ areas }, [far, near])).toEqual(first);
+    expect(matchPlaces({ areas }, [far, near])[0]).toBe(first[0]);
+    expect(matchPlaces({ areas }, [far])).toEqual([]);
+    // Another area list reads each place again.
+    expect(matchPlaces({ areas: [...areas, ...atHome] }, [far])).toEqual([byCode]);
+  });
+
   it("keeps a match by codes when the shapes are far from a place with a position", () => {
     const areas = [polygon, ...atHome];
     expect(matchPlaces({ areas }, [placed([1.5, 0.5], 5)])).toEqual([byCode]);
