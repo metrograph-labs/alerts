@@ -1736,7 +1736,7 @@
     "id": "sec",
     "name": "US Securities and Exchange Commission",
     "issues": null,
-    "note": "The records of sec-edgar-8k-item-105, sec-enforcement-rss, sec-trading-suspensions-rss name this issuer. Round 84: the record of sec-edgar-8k-item-103 also names this issuer."
+    "note": "The records of sec-edgar-8k-item-105, sec-enforcement-rss, sec-trading-suspensions-rss name this issuer. Round 84: the record of sec-edgar-8k-item-103 also names this issuer. Round 87: the record of sec-edgar-8k-cyber-utilities also names this issuer."
   },
   {
     "id": "service-vendors",
@@ -3840,5 +3840,35 @@
     "name": "Open Banking Limited, the operator of the Open Banking standard of the UK",
     "issues": null,
     "note": "The record of obl-api-performance names this issuer."
+  },
+  {
+    "id": "konbriefing",
+    "name": "KonBriefing Research, a company in Germany",
+    "issues": null,
+    "note": "The record of konbriefing-cyber-attacks names this issuer. The company keeps the list from news reports."
+  },
+  {
+    "id": "protect-ngo",
+    "name": "The Protect.ngo foundation, the owner of the conflict platform of the CyberPeace Institute",
+    "issues": null,
+    "note": "The record of cyberpeace-cyber-conflicts names this issuer."
+  },
+  {
+    "id": "cissm",
+    "name": "CISSM (the Center for International and Security Studies at Maryland)",
+    "issues": null,
+    "note": "The record of cissm-cyber-events-database names this issuer."
+  },
+  {
+    "id": "ics-strive",
+    "name": "ICS STRIVE, the incident repository of the publishers of ISSSource",
+    "issues": null,
+    "note": "The record of icsstrive-incidents names this issuer."
+  },
+  {
+    "id": "hackmageddon",
+    "name": "Hackmageddon, a blog of the timelines of cyber attacks",
+    "issues": null,
+    "note": "The record of hackmageddon-timelines names this issuer."
   }
 ]
