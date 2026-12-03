@@ -750,6 +750,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     map: instance.map,
     health: instance.health,
     history: instance.history,
+    feed: instance.feed,
     interests: instance.interests,
     page,
     ...(instance.outage === undefined ? {} : { outage: instance.outage }),

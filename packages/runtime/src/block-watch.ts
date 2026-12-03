@@ -104,6 +104,7 @@ export const PASS_PHASES = [
   "delivery: route of the incidents",
   "delivery: send limits",
   "delivery: throttle",
+  "api: feed",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */

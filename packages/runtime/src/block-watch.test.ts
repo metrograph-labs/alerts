@@ -83,6 +83,7 @@ describe("the decision of the watch of long blocks (AL-119)", () => {
       "delivery: route of the incidents",
       "delivery: send limits",
       "delivery: throttle",
+      "api: feed",
     ]);
   });
 

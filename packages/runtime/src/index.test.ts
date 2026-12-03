@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { embeddedProcess, lint, localDev } from "@mark1russell7/service";
 import type { Rule, Scenario } from "@mark1russell7/service";
 import { fakeWallClock, realClock, wallClock } from "@mark1russell7/algebra/clock";
-import { HEALTH_FORMAT, HISTORY_FORMAT, INTERESTS_FORMAT, MAP_FORMAT, packMap, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
+import { FEED_FORMAT, HEALTH_FORMAT, HISTORY_FORMAT, INTERESTS_FORMAT, MAP_FORMAT, packMap, type FeedPayload, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { EXCHANGE_FORMAT } from "./exchange.ts";
 import { EXCHANGE_TOKEN_LENGTH } from "./exchange-http.ts";
@@ -75,6 +75,7 @@ const EMPTY_MAP: MapPayload = { format: MAP_FORMAT, at: null, view: { incidents:
 const EMPTY_INTERESTS: InterestsPayload = { format: INTERESTS_FORMAT, people: [] };
 const EMPTY_HEALTH: HealthPayload = { format: HEALTH_FORMAT, at: null, now: 0, sources: [], longDown: [], lateness: [], coverage: [], copies: [], quotas: [], balances: [], reads: [], channels: [] };
 const historyOf = (since: Instant | null): HistoryPayload => ({ format: HISTORY_FORMAT, at: null, since, next: null, incidents: [], regions: [] });
+const feedOf = (since: Instant | null): FeedPayload => ({ format: FEED_FORMAT, at: null, since, next: null, incidents: [], reports: [], regions: [] });
 
 // The deadline of each wait of the lifecycle test. A busy runner can take some seconds for the start and the first pass.
 const WAIT_LIMIT_MS = 20_000;
@@ -131,20 +132,22 @@ describe("the declaration of the service", () => {
     });
   }
 
-  it("serves the routes GET /map, GET /health, GET /history and GET /interests only with their functions", () => {
-    const routes = (map?: () => MapPayload, health?: () => HealthPayload, history?: (since: Instant | null) => HistoryPayload, interests?: () => InterestsPayload) =>
-      apiProcedures({ port: 0, loop: loopOf(), map, health, history, interests }).map((procedure) => procedure.path.join("."));
+  it("serves the routes GET /map, GET /health, GET /history, GET /interests and GET /feed only with their functions", () => {
+    const routes = (map?: () => MapPayload, health?: () => HealthPayload, history?: (since: Instant | null) => HistoryPayload, interests?: () => InterestsPayload, feed?: (since: Instant | null) => FeedPayload) =>
+      apiProcedures({ port: 0, loop: loopOf(), map, health, history, interests, feed }).map((procedure) => procedure.path.join("."));
     expect(routes()).toEqual(["status"]);
     expect(routes(() => EMPTY_MAP)).toEqual(["status", "map"]);
     expect(routes(undefined, () => EMPTY_HEALTH)).toEqual(["status", "health"]);
     expect(routes(() => EMPTY_MAP, () => EMPTY_HEALTH)).toEqual(["status", "map", "health"]);
     expect(routes(undefined, undefined, historyOf)).toEqual(["status", "history"]);
     expect(routes(undefined, undefined, undefined, () => EMPTY_INTERESTS)).toEqual(["status", "interests"]);
+    expect(routes(undefined, undefined, undefined, undefined, feedOf)).toEqual(["status", "feed"]);
   });
 
   it("gives the face of the API only a GET of the path of a route, with any query", () => {
     expect(isApiRequest({ method: "GET", url: "/status" })).toBe(true);
     expect(isApiRequest({ method: "GET", url: "/history?since=1" })).toBe(true);
+    expect(isApiRequest({ method: "GET", url: "/feed?since=1" })).toBe(true);
     for (const [method, url] of [["POST", "/status"], ["HEAD", "/map"], ["GET", "/"], ["GET", "/status/"], ["GET", "/statuses"], ["GET", "/assets/app.js"], ["GET", undefined]] as const) {
       expect(isApiRequest({ method, url }), `${method} ${String(url)}`).toBe(false);
     }
@@ -248,7 +251,13 @@ describe("the lifecycle of the service", () => {
       asked.push(since);
       return historyOf(since);
     };
-    const life = await declare({ port, probePort, profile: localDev, loop, log, home, sources, telemetry, map: () => EMPTY_MAP, health: () => EMPTY_HEALTH, history, interests: () => EMPTY_INTERESTS, page }).run({ process: embeddedProcess() });
+    // The feed route records each value of the query that it gets (AL-293).
+    const feedAsked: (Instant | null)[] = [];
+    const feed = (since: Instant | null): FeedPayload => {
+      feedAsked.push(since);
+      return feedOf(since);
+    };
+    const life = await declare({ port, probePort, profile: localDev, loop, log, home, sources, telemetry, map: () => EMPTY_MAP, health: () => EMPTY_HEALTH, history, interests: () => EMPTY_INTERESTS, feed, page }).run({ process: embeddedProcess() });
     try {
       // The probe answers after the start of each transport. The worker starts the first pass at the start of the service.
       await waitUntil(() => answers(`http://127.0.0.1:${probePort}/readiness`), "the readiness probe");
@@ -280,6 +289,11 @@ describe("the lifecycle of the service", () => {
         expect(answer.code, query).toBe("VALIDATION_ERROR");
       }
       expect(asked).toEqual([null, 1_800_000_000_000]);
+      // The feed route reads the query since as the history route does.
+      expect(await (await fetch(`http://127.0.0.1:${port}/feed`)).json()).toEqual(feedOf(null));
+      expect(await (await fetch(`http://127.0.0.1:${port}/feed?since=1800000000000`)).json()).toEqual(feedOf(1_800_000_000_000));
+      expect((await fetch(`http://127.0.0.1:${port}/feed?since=-1`)).status).toBe(400);
+      expect(feedAsked).toEqual([null, 1_800_000_000_000]);
       // The path / gives the page with the policy of the folder. The routes come first, and a path of no file gets 404.
       const home = await fetch(`http://127.0.0.1:${port}/`);
       expect(home.status).toBe(200);

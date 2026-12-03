@@ -1,5 +1,5 @@
 /**
- * This module holds the API of the runtime on the loopback address: five read-only routes and the built local page (AL-212).
+ * This module holds the API of the runtime on the loopback address: six read-only routes and the built local page (AL-212).
  *
  * - Each route is a procedure of the one procedures host (`runtimeHost`). The path of the route is the key of its procedure.
  * - The URLs did not change. Thus `deploy.ts`, the page and each reader of an older build need no change.
@@ -7,7 +7,7 @@
  */
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { packMap, type CopyWatch, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
+import { packMap, type CopyWatch, type FeedPayload, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
 import { findFilesAsync } from "@mark1russell7/files";
 import { createProcedure, type AnyProcedure } from "@procedures/client";
 import { ServerError } from "@procedures/client/server";
@@ -41,6 +41,11 @@ export interface ApiOptions {
    * watches of the people, thus only the loopback address serves it. Without the function, the API has no history route.
    */
   readonly history?: ((since: Instant | null) => HistoryPayload | Promise<HistoryPayload>) | undefined;
+  /**
+   * This function gives the payload of the route `GET /feed` for a value of the query `since` (AL-293). The feed has no
+   * person, no place and no level of a person, thus other products can read it. Without the function, the API has no feed route.
+   */
+  readonly feed?: ((since: Instant | null) => FeedPayload | Promise<FeedPayload>) | undefined;
   /**
    * This function gives the payload of the route `GET /interests`: the rows of the interest graph of each person. It
    * holds the labels of the places, thus only the loopback address serves it. Without the function, the API has no such route.
@@ -220,7 +225,7 @@ export function statusOf(loop: RuntimeLoop, outage?: { state(): OutageDeployStat
 }
 
 /** The paths of the routes of the API. Each path is also the key of its procedure. The face of the API takes only these paths. */
-export const API_PATHS = ["/status", "/map", "/health", "/history", "/interests"] as const;
+export const API_PATHS = ["/status", "/map", "/health", "/history", "/interests", "/feed"] as const;
 
 /** The path of a route of the API. */
 export type ApiPath = (typeof API_PATHS)[number];
@@ -249,24 +254,24 @@ const route = (path: ApiPath, description: string, reads: string, work: (query: 
 
 /**
  * This function gives the procedures of the routes of the API. The route `GET /status` is always there. Each other route is
- * there only with its function. A bad query of `GET /history` gives the code `VALIDATION_ERROR`, thus the status 400.
+ * there only with its function. A bad query of `GET /history` or `GET /feed` gives the code `VALIDATION_ERROR`, thus the status 400.
  */
 export function apiProcedures(options: ApiOptions): AnyProcedure[] {
-  const { map, health, history, interests } = options;
+  const { map, health, history, interests, feed } = options;
+  // The routes with the query since: a bad value gives the code VALIDATION_ERROR, and the route reads nothing.
+  const sinceRoute = (path: ApiPath, description: string, reads: string, read: (since: Instant | null) => unknown): AnyProcedure =>
+    route(path, description, reads, (query) => {
+      const since = sinceOf(query);
+      if (since !== null && typeof since === "object") throw new ServerError(since.problem, "VALIDATION_ERROR");
+      return read(since);
+    });
   return [
     route("/status", "The times and the counts of the last pass, with no incident, place or person.", "alerts.status", () => statusOf(options.loop, options.outage, options.start, options.copies)),
     // The answer has one table of the distinct shapes (AL-214). The page unpacks it.
     ...(map === undefined ? [] : [route("/map", "The labels and the positions of the places, and the shapes of the live incidents.", "alerts.map", () => packMap(map()))]),
     ...(health === undefined ? [] : [route("/health", "The health of each part of the system.", "alerts.health", () => health())]),
-    ...(history === undefined
-      ? []
-      : [
-          route("/history", "The incidents of the history, or the changes at the time of the query since or later.", "alerts.history", (query) => {
-            const since = sinceOf(query);
-            if (since !== null && typeof since === "object") throw new ServerError(since.problem, "VALIDATION_ERROR");
-            return history(since);
-          }),
-        ]),
+    ...(history === undefined ? [] : [sinceRoute("/history", "The incidents of the history, or the changes at the time of the query since or later.", "alerts.history", history)]),
     ...(interests === undefined ? [] : [route("/interests", "The rows of the interest graph of each person.", "alerts.interests", () => interests())]),
+    ...(feed === undefined ? [] : [sinceRoute("/feed", "The public incidents and reports, with no person and no place, or the changes at the time of the query since or later.", "alerts.feed", feed)]),
   ];
 }

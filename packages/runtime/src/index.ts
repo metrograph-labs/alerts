@@ -1,4 +1,4 @@
-import type { CopyWatch, Duration, HealthPayload, HistoryPayload, Instant, InterestsPayload, MapPayload } from "@mark1russell7/alerts";
+import type { CopyWatch, Duration, FeedPayload, HealthPayload, HistoryPayload, Instant, InterestsPayload, MapPayload } from "@mark1russell7/alerts";
 import { max, type Quantity } from "@mark1russell7/quantity";
 import { daemon, kubernetes, localDev, service } from "@mark1russell7/service";
 import type { Profile, ServiceBuilder, Timing, WorkerLoop } from "@mark1russell7/service";
@@ -111,6 +111,8 @@ export interface Options {
   readonly health?: (() => HealthPayload) | undefined;
   /** This function gives the payload of the route `GET /history`. Without it, the API has no history route. */
   readonly history?: ((since: Instant | null) => HistoryPayload | Promise<HistoryPayload>) | undefined;
+  /** This function gives the payload of the route `GET /feed` (`ApiOptions.feed`). */
+  readonly feed?: ((since: Instant | null) => FeedPayload | Promise<FeedPayload>) | undefined;
   /** This function gives the payload of the route `GET /interests` (`ApiOptions.interests`). */
   readonly interests?: (() => InterestsPayload) | undefined;
   /** The folder of the built local page. The API serves its files after its routes (`ApiOptions.page`). */
@@ -203,6 +205,7 @@ const apiOf = (options: Options): ApiOptions => ({
   health: options.health,
   history: options.history,
   interests: options.interests,
+  feed: options.feed,
   page: options.page,
   ...(options.outage === undefined ? {} : { outage: options.outage }),
   ...(options.start === undefined ? {} : { start: options.start }),
