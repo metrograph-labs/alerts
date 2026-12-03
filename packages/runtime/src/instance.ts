@@ -140,7 +140,7 @@ import type { RestTransport } from "@procedures/gh";
 import type { Meter } from "@opentelemetry/api";
 import type { UseRead } from "@mark1russell7/stack-spend";
 import { limitProblems, limitWatches, type LimitWatch } from "./use.ts";
-import { jointReader, jointWatch, type JointWatch } from "./joint.ts";
+import { JOINT_CHECK, jointReader, jointWatch, type CopyCheck, type JointWatch } from "./joint.ts";
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
@@ -1577,7 +1577,7 @@ export function openInstance(options: InstanceOptions): Instance {
   ];
   const balances = twilio?.watch === undefined ? [] : [twilio.watch];
   const uses = limitWatches(config.limits ?? [], options.secret, options.github);
-  const joint = jointOf(options, clock, wall);
+  const { joint, copyCheck } = checkWatches(options, copy, clock, wall);
   // The drift checks are a setting of the copy (copy.json), not of the configuration: a mirror takes the configuration of another host.
   const drift = copy.drift === undefined ? undefined : driftWatch({ commands: copy.drift.commands, ...(options.driftRunner === undefined ? {} : { run: options.driftRunner }) });
   // The memory watch is a setting of the copy too: each host has its own memory (AL-285).
@@ -1728,6 +1728,8 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(uses.length === 0 ? {} : { uses }),
     // Each stage of the joint down time of the copies is a line of system reports (AL-148).
     ...(joint === undefined ? {} : { joint }),
+    // Each read of the first check of this copy gives the events of the up time of the copy (AL-303).
+    ...(copyCheck === undefined ? {} : { copyCheck }),
     // Each stage of a drift check of a copy host is a line of system reports (AL-139).
     ...(drift === undefined ? {} : { drift }),
     // Each family of a store with no entry at the end of its window after the start is a line of system reports (AL-86).
@@ -1842,7 +1844,7 @@ export function openInstance(options: InstanceOptions): Instance {
       quotas: quotas(),
       balances: balances.flatMap((watch) => watch.balance() ?? []),
       reads: [
-        ...[...reads, ...uses, ...(joint === undefined ? [] : [joint])].map((watch) => watch.health()),
+        ...[...reads, ...uses, ...(joint === undefined ? [] : [joint]), ...(copyCheck === undefined ? [] : [copyCheck.watch])].map((watch) => watch.health()),
         ...(drift?.health() ?? []),
         ...(billing?.health() ?? []),
         // The age of the last fix of each moving place, with no position (AL-40).
@@ -1918,14 +1920,25 @@ export function openInstance(options: InstanceOptions): Instance {
   };
 }
 
-// The watch of the joint down time of the copies (AL-148). It needs the key of the management API and the loud check.
-// The host of the API has a scheduler of its own, on the clocks of the instance.
-function jointOf(options: InstanceOptions, clock: Clock, wall: WallClock): JointWatch | undefined {
+/**
+ * This function gives the watches of the checks of Healthchecks.io. They need the key of the management API. The host of the API
+ * has one scheduler of its own, on the clocks of the instance, for the reads of both watches.
+ *
+ * - The watch of the joint down time of the copies (AL-148) reads the loud check.
+ * - The watch of this copy (AL-303) reads the first check of the copy. Its events name the check with the id of the copy. A copy
+ *   with the id `JOINT_CHECK` gets no such watch, because its events then mix with the events of the shared check.
+ */
+export function checkWatches(options: Pick<InstanceOptions, "secret" | "checks" | "transport">, copy: CopySettings, clock: Clock, wall: WallClock): { readonly joint?: JointWatch; readonly copyCheck?: CopyCheck } {
   const key = options.secret(CHECKS_KEY) ?? "";
-  const url = options.secret(LOUD_PING_URL_KEY) ?? "";
-  if (key === "" || url === "") return undefined;
-  const read = jointReader({ key, url, pace: sourcePace(clock, wall, 1), transport: options.checks ?? options.transport, userAgent: USER_AGENT_NAME });
-  return jointWatch({ read });
+  if (key === "") return {};
+  const loud = options.secret(LOUD_PING_URL_KEY) ?? "";
+  const own = copy.id === JOINT_CHECK ? "" : (options.secret(pingKeyOf(copy)) ?? "");
+  const pace = sourcePace(clock, wall, 1);
+  const reader = (url: string): ReturnType<typeof jointReader> => jointReader({ key, url, pace, transport: options.checks ?? options.transport, userAgent: USER_AGENT_NAME });
+  return {
+    ...(loud === "" ? {} : { joint: jointWatch({ read: reader(loud) }) }),
+    ...(own === "" ? {} : { copyCheck: { check: copy.id, watch: jointWatch({ read: reader(own), what: `up time of the copy ${copy.id}` }) } }),
+  };
 }
 
 /** This function gives the use reads of the cap at the time of each call. */

@@ -12,6 +12,8 @@
  * - The key of the management API and the ping URL are secrets. No message holds them or the id of the check.
  * - Each read that passes also gives the up share of 24 hours, 3 days and 7 days, and the flips of the 7 days (AL-261). The
  *   runtime writes them into its log. Thus the history of the up time stays after the flips leave the window.
+ * - The same reader and watch also read the first check of a copy (AL-303). Its flips are the up time of that copy. The
+ *   name of the check in the events is then the id of the copy. That watch has no line of the joint down time.
  */
 import type { Duration, Instant, JointDown, JointDownRead, ReadHealth } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
@@ -258,6 +260,8 @@ export interface JointWatchOptions {
   readonly maxAge?: Duration;
   /** The longest time of one read. The default is `JOINT_READ_LIMIT`. */
   readonly limit?: Duration;
+  /** The name of the reads in the health and in the messages. The default is `joint down time`. The watch of a copy gives its own name (AL-303). */
+  readonly what?: string;
 }
 
 /** The up time of the last read that passed (AL-261), with the time of the read and the limit of the watch. */
@@ -270,15 +274,22 @@ export interface JointUptime extends UptimeRead {
 
 /**
  * This function gives the events of one read of the up time (AL-261): one event for each flip, then one event of the shares.
- * The id of a flip holds the time of the flip and its state. Thus each copy keeps one event for each flip. The id of the shares
- * holds the time of the read and the frame tag `tag`. The time `time` of each event is the time of the write.
+ * The id of a flip holds the check, the time of the flip and its state. Thus each copy keeps one event for each flip. The id of
+ * the shares holds the check, the time of the read and the frame tag `tag`. The time `time` of each event is the time of the write.
+ * The check is `JOINT_CHECK` by default, or the id of a copy for the first check of that copy (AL-303).
  */
-export function uptimeEvents(uptime: JointUptime, time: Instant, tag: string): readonly (FlipEvent | UptimeEvent)[] {
+export function uptimeEvents(uptime: JointUptime, time: Instant, tag: string, check: string = JOINT_CHECK): readonly (FlipEvent | UptimeEvent)[] {
   const flips = uptime.flips.map(
-    (flip): FlipEvent => ({ ...envelope("flip", `flip:${JOINT_CHECK}:${String(flip.at)}:${flip.up ? "up" : "down"}`, time), check: JOINT_CHECK, up: flip.up, flipAt: flip.at }),
+    (flip): FlipEvent => ({ ...envelope("flip", `flip:${check}:${String(flip.at)}:${flip.up ? "up" : "down"}`, time), check, up: flip.up, flipAt: flip.at }),
   );
-  const shares: UptimeEvent = { ...envelope("uptime", `uptime:${JOINT_CHECK}:${String(uptime.at)}${tag}`, time), check: JOINT_CHECK, limit: uptime.limit, windows: uptime.windows, ...(uptime.windowStart === undefined ? {} : { windowStart: uptime.windowStart }) };
+  const shares: UptimeEvent = { ...envelope("uptime", `uptime:${check}:${String(uptime.at)}${tag}`, time), check, limit: uptime.limit, windows: uptime.windows, ...(uptime.windowStart === undefined ? {} : { windowStart: uptime.windowStart }) };
   return [...flips, shares];
+}
+
+/** The watch of the first check of a copy (AL-303), with the id of the copy. That id is the name of the check in the events. */
+export interface CopyCheck {
+  readonly check: string;
+  readonly watch: JointWatch;
 }
 
 /** The watch of the joint down time of the copies. */
@@ -305,6 +316,7 @@ export function jointWatch(options: JointWatchOptions): JointWatch {
   const retry = options.retry ?? JOINT_RETRY;
   const maxAge = options.maxAge ?? JOINT_MAX_AGE;
   const limit = options.limit ?? JOINT_READ_LIMIT;
+  const what = options.what ?? "joint down time";
   for (const [name, value] of Object.entries({ window, downLimit, every, retry, maxAge, limit })) {
     if (!(Number.isInteger(value) && value > 0)) throw new Error(`The time ${name} of the watch of the joint down time is not a whole count of milliseconds above 0.`);
   }
@@ -312,14 +324,14 @@ export function jointWatch(options: JointWatchOptions): JointWatch {
   let read: JointDownRead | undefined;
   let uptime: JointUptime | undefined;
   const reads = readSchedule<{ readonly ok: true } & DownSum & Partial<UptimeRead>>({
-    what: "joint down time",
+    what,
     every,
     retry,
     limit,
     read: (signal, at) => options.read(signal, at),
     use(reading, at) {
       if (!reading.ok) return reading.message;
-      if (!(Number.isFinite(reading.down) && reading.down >= 0 && Number.isInteger(reading.spans) && reading.spans >= 0)) return "The read of the joint down time gave no valid sum.";
+      if (!(Number.isFinite(reading.down) && reading.down >= 0 && Number.isInteger(reading.spans) && reading.spans >= 0)) return `The read of the ${what} gave no valid sum.`;
       read = { down: reading.down, spans: reading.spans, at };
       uptime = reading.flips === undefined || reading.windows === undefined ? undefined : { flips: reading.flips, windows: reading.windows, at, limit: downLimit, ...(reading.windowStart === undefined ? {} : { windowStart: reading.windowStart }) };
       return undefined;
@@ -336,7 +348,7 @@ export function jointWatch(options: JointWatchOptions): JointWatch {
       return { window, limit: downLimit, maxAge, since, ...(read === undefined ? {} : { read }) };
     },
     failure: () => reads.failure(),
-    health: () => readHealth("joint down time", reads, read?.at),
+    health: () => readHealth(what, reads, read?.at),
     uptime: () => uptime,
     shift(size) {
       if (since !== undefined) since += size;

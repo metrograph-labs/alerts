@@ -859,6 +859,28 @@ describe("one pass of the runtime", () => {
     log.close();
   });
 
+  it("writes the flips and the shares of the first check of the copy with the id of the copy, next to the shared check (AL-303)", async () => {
+    const down: Flip = { at: T0 - 60 * 60_000, up: false };
+    const up: Flip = { at: T0 - 50 * 60_000, up: true };
+    const reading = (flips: readonly Flip[]): JointReading => ({ ok: true, down: 10 * 60_000, spans: 1, flips, windows: uptimeWindows({ flips, status: "up", lag: 0, at: T0 }) });
+    const joint = jointWatch({ read: async () => reading([down, up]) });
+    const own = jointWatch({ read: async () => reading([up]), what: "up time of the copy cloud" });
+    const { runtime, log } = open([], { joint, copyCheck: { check: "cloud", watch: own } });
+    await runtime.pass();
+    const events = [...log.read(["flip", "uptime"])];
+    expect(events.map((event) => event.id)).toEqual([
+      `flip:joint:${String(down.at)}:down`,
+      `flip:joint:${String(up.at)}:up`,
+      expect.stringMatching(/^uptime:joint:[0-9]+$/),
+      `flip:cloud:${String(up.at)}:up`,
+      expect.stringMatching(/^uptime:cloud:[0-9]+$/),
+    ]);
+    // The watch of the copy has no line of the joint down time: its read gives only the events of the up time.
+    expect(events.filter((event) => "check" in event && event.check === "cloud")).toHaveLength(2);
+    expect(own.health()).toMatchObject({ what: "up time of the copy cloud", failed: false });
+    log.close();
+  });
+
   // The service gives each pass the signal of its round, and the round scope closes at the end of the pass (AL-139).
   it("keeps a drift check in the background after the signal of its pass ends, and ends it at the close", async () => {
     let release: () => void = () => undefined;

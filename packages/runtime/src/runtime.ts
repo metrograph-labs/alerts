@@ -13,7 +13,7 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { BalanceWatch } from "./balance.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
-import { uptimeEvents, type JointWatch } from "./joint.ts";
+import { JOINT_CHECK, uptimeEvents, type CopyCheck, type JointWatch } from "./joint.ts";
 import { emitUptime } from "./telemetry.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
@@ -162,6 +162,11 @@ export interface RuntimeOptions {
    * of the joint down time is a line of system reports. With no watch, each open line of the joint down time ends.
    */
   readonly joint?: JointWatch;
+  /**
+   * The watch of the first check of this copy (AL-303). Each pass starts its `check`. Each read that passed gives the events of the
+   * up time of the copy, as the joint watch gives them for the shared check. It has no line of system reports.
+   */
+  readonly copyCheck?: CopyCheck;
   /**
    * The drift watch of the copy hosts (AL-139). Each pass starts its `check`, and the check does not wait for the commands.
    * Each stage of a drift check is a line of system reports. With no watch, each open line of a drift ends.
@@ -681,7 +686,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   // Each watch that reads on a schedule: the balance watches and the other reads.
   const uses = options.uses ?? [];
   if (new Set(uses.map((watch) => watch.id)).size !== uses.length) throw new Error("Two watches of a limit have the same id. Give one watch to each limit.");
-  const scheduled: readonly ReadWatch[] = [...watches, ...uses, ...(options.joint === undefined ? [] : [options.joint]), ...(options.drift === undefined ? [] : [options.drift]), ...(options.reads ?? [])];
+  const scheduled: readonly ReadWatch[] = [...watches, ...uses, ...(options.joint === undefined ? [] : [options.joint]), ...(options.copyCheck === undefined ? [] : [options.copyCheck.watch]), ...(options.drift === undefined ? [] : [options.drift]), ...(options.reads ?? [])];
 
   // A fault of the store of a gate ends no line of a quota. The notes of the heartbeat tell of the fault.
   const readQuotas = (): readonly ChannelQuota[] | undefined => {
@@ -740,12 +745,17 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   const checkInIds = new Set(options.checkIns?.checkIns.map((entry) => entry.id) ?? []);
   // The up time of the shared check goes into the log at each read that passed (AL-261). A flip that the log has gives no
   // second event. Thus the history of the flips and of the shares stays after the flips leave the window of Healthchecks.io.
-  let uptimeAt: Instant | undefined;
+  // The up time of the first check of this copy goes the same way, with the id of the copy as the check (AL-303).
+  const uptimeChecks: readonly CopyCheck[] = [...(options.joint === undefined ? [] : [{ check: JOINT_CHECK, watch: options.joint }]), ...(options.copyCheck === undefined ? [] : [options.copyCheck])];
+  const uptimeAt = new Map<string, Instant>();
   const followUptime = (): readonly string[] => {
-    const uptime = options.joint?.uptime();
-    if (uptime === undefined || uptime.at === uptimeAt) return [];
-    uptimeAt = uptime.at;
-    const events = uptimeEvents(uptime, clock.now(), frameTag(state.steps.length)).filter((event) => !log.has(event.id));
+    const tag = frameTag(state.steps.length);
+    const events = uptimeChecks.flatMap(({ check, watch }) => {
+      const uptime = watch.uptime();
+      if (uptime === undefined || uptime.at === uptimeAt.get(check)) return [];
+      uptimeAt.set(check, uptime.at);
+      return uptimeEvents(uptime, clock.now(), tag, check);
+    }).filter((event) => !log.has(event.id));
     if (events.length === 0) return [];
     const appended = append(events);
     // Each new event also goes to the log export, after the write to the log (AL-262). A copy with no endpoint records nothing.
@@ -841,7 +851,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         passRecords = undefined;
       }
       await checks;
-      const uptimed = options.joint === undefined ? [] : within("pass: events of the up time", followUptime);
+      const uptimed = uptimeChecks.length === 0 ? [] : within("pass: events of the up time", followUptime);
       await probes;
       await options.copies?.ready();
       const failed = settled.find((result) => result.status === "rejected");
