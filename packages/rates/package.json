@@ -23,7 +23,7 @@
   "devDependencies": {
     "@mark1russell7/alerts-fetch": "workspace:*",
     "@mark1russell7/cue": "^2.0.0",
-    "@procedures/geo": "^0.69.3",
+    "@procedures/geo": "^0.69.7",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
     "polite-crawler": "^0.8.1",
