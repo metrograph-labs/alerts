@@ -91,24 +91,49 @@ jobs:
     needs: changes
     # The nightly run is for the tail gate only.
     if: needs.changes.outputs.match == 'true' && github.event_name != 'schedule'
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@76e5be5fa60b48c9857bfb77510d316caa6f2dd6
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A dispatch has no base: the empty value keeps the commit of the plan.
       base: ${{ github.event.pull_request.base.sha || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+      capacity: 76e5be5fa60b48c9857bfb77510d316caa6f2dd6
+
+  # The nightly run compares main with the head of the last green nightly run of 7 days (AL-289). Thus a slow drift gives
+  # a Drift line, not a red night. With no such run, or when the read fails, the base is empty: the commit of the plan.
+  night-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      sha: ${{ steps.base.outputs.sha }}
+    steps:
+      - id: base
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          since="$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          sha="$(gh api -X GET "repos/$REPO/actions/workflows/start-gate.yml/runs" -f event=schedule -f status=success -f branch=main -f "created=>=$since" -f per_page=1 --jq '.workflow_runs[0].head_sha // ""')" || {
+            echo "::warning::The read of the last green nightly run failed. The base is the commit of the plan."
+            sha=""
+          }
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then sha=""; fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "The base of the nightly run: ${sha:-the commit of the plan}."
 
   start-gate-tail:
-    needs: tail-changes
+    needs: [tail-changes, night-base]
     if: needs.tail-changes.outputs.match == 'true'
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@76e5be5fa60b48c9857bfb77510d316caa6f2dd6
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
-      # A dispatch and the nightly run have no base: the empty value keeps the commit of the plan.
-      base: ${{ github.event.pull_request.base.sha || '' }}
+      # A dispatch has no base: the empty value keeps the commit of the plan. The nightly run takes the base of night-base.
+      base: ${{ github.event.pull_request.base.sha || needs.night-base.outputs.sha || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 5afd72927b5347fcbc38cbf62dd4eb8ef5e0037a
+      capacity: 76e5be5fa60b48c9857bfb77510d316caa6f2dd6
       limits: alerts-tail-gate.limits.json
 
   summary:
