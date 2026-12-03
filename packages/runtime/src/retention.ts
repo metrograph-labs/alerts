@@ -216,9 +216,16 @@ export function retiredEvent(
  * Examples are the records of a catalog: a malicious package, a claim of a ransomware group, a notice of a data breach.
  */
 export function dormantTest(state: Pick<RuntimeState, "merge">, needed: (id: ReportId) => boolean): (incident: Incident) => boolean {
-  const open = new Set<ReportId>();
-  for (const report of state.merge.reports) if (report.expires !== undefined && report.areas.length === 0) open.add(report.id);
-  return (incident) => incident.reports.every((id) => open.has(id) && !needed(id));
+  // The set of the open reports comes at the first incident with no area. An incident with an area has a report with an
+  // area, thus a pass with no such incident reads no report (the fold measure of AL-304).
+  let open: Set<ReportId> | undefined;
+  const openOf = (): ReadonlySet<ReportId> => {
+    if (open !== undefined) return open;
+    open = new Set<ReportId>();
+    for (const report of state.merge.reports) if (report.expires !== undefined && report.areas.length === 0) open.add(report.id);
+    return open;
+  };
+  return (incident) => incident.areas.length === 0 && incident.reports.every((id) => openOf().has(id) && !needed(id));
 }
 
 // The cancelled key has a time of entry at or before old.
