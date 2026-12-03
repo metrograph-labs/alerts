@@ -251,6 +251,7 @@ FeedLag: build/index.d.ts#FeedLag
 FeedLagOptions: build/index.d.ts#FeedLagOptions
 FeedPayload: build/index.d.ts#FeedPayload
 FeedReport: build/index.d.ts#FeedReport
+Feeds: build/index.d.ts#Feeds
 FetchFailure: build/index.d.ts#FetchFailure
 FetchGap: build/index.d.ts#FetchGap
 FetchOutcome: build/index.d.ts#FetchOutcome
@@ -418,6 +419,7 @@ NEEDS: build/index.d.ts#NEEDS
 NEED_ALERT_LEVELS: build/index.d.ts#NEED_ALERT_LEVELS
 NEED_LEVELS: build/index.d.ts#NEED_LEVELS
 NOT_A_MAP: build/index.d.ts#NOT_A_MAP
+NO_FEEDS: build/index.d.ts#NO_FEEDS
 NO_HISTORIES: build/index.d.ts#NO_HISTORIES
 NO_HOLDS: build/index.d.ts#NO_HOLDS
 NO_LABELS: build/index.d.ts#NO_LABELS
@@ -667,6 +669,7 @@ acknowledgedLevel: build/index.d.ts#acknowledgedLevel
 acknowledgmentOf: build/index.d.ts#acknowledgmentOf
 acknowledgmentSchema: build/index.d.ts#acknowledgmentSchema
 add: build/index.d.ts#add
+addFeed: build/index.d.ts#addFeed
 addHistory: build/index.d.ts#addHistory
 addSystemReports: build/index.d.ts#addSystemReports
 addressFieldSchema: build/index.d.ts#addressFieldSchema
@@ -2894,6 +2897,15 @@ export interface FeedReport {
   readonly web?: string;
 }
 
+### build/index.d.ts#Feeds
+export interface Feeds {
+  readonly at: Instant | null;
+  readonly since: Instant | null;
+  readonly incidents: readonly FeedIncident[];
+  readonly reports: readonly FeedReport[];
+  readonly regions: readonly HistoryRegion[];
+}
+
 ### build/index.d.ts#FetchFailure
 export type FetchFailure = {
   readonly kind: "network" | "timeout" | "server";
@@ -4003,6 +4015,9 @@ export declare const NEED_LEVELS: readonly ["life", "health", "comfort"];
 
 ### build/index.d.ts#NOT_A_MAP
 export declare const NOT_A_MAP = "The answer of the runtime is not a map.";
+
+### build/index.d.ts#NO_FEEDS
+export declare const NO_FEEDS: Feeds;
 
 ### build/index.d.ts#NO_HISTORIES
 export declare const NO_HISTORIES: Histories;
@@ -5560,6 +5575,9 @@ export declare const acknowledgmentSchema: z.ZodType<Acknowledgment, Acknowledgm
 
 ### build/index.d.ts#add
 export declare function add(state: MergeState, parts: MergeParts): MergeState;
+
+### build/index.d.ts#addFeed
+export declare function addFeed(kept: Feeds, payload: FeedPayload): Feeds;
 
 ### build/index.d.ts#addHistory
 export declare function addHistory(kept: Histories, payload: HistoryPayload): Histories;

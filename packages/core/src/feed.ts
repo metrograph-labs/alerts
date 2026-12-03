@@ -11,6 +11,7 @@ import { SYSTEM_SOURCE, type AssessPolicy, type Category, type Certainty, type I
 import { historySteps, type EntryTimes, type HistoryChange, type HistoryRegion } from "./history.ts";
 import { regionCodeKey, type MapShape, type ShapeLookup } from "./map.ts";
 import { reportLookup, type LinkRule } from "./merge.ts";
+import { addIncidentRead } from "./incident-reads.ts";
 
 /** The name of the format of the feed. A change that breaks a reader gets a new name. */
 export const FEED_FORMAT = "alerts-feed/1";
@@ -189,4 +190,34 @@ function feedReport(report: Report): FeedReport {
     ...(report.instruction === undefined ? {} : { instruction: report.instruction }),
     ...(report.web === undefined ? {} : { web: report.web }),
   };
+}
+
+/** The feed that a reader keeps: the incidents by anchor, the facts of their reports and the query `since` of its next read. */
+export interface Feeds {
+  /** The time of the newest read: the time of the last pass of the runtime, or `null` before the first pass. */
+  readonly at: Instant | null;
+  /** The query `since` of the next read. The value `null` asks for each incident. */
+  readonly since: Instant | null;
+  /** The feed of each incident, in the order of the anchors. */
+  readonly incidents: readonly FeedIncident[];
+  /** The facts of each report of the incidents, in the order of their ids. */
+  readonly reports: readonly FeedReport[];
+  /** The shapes of each region code of the changes, one time each, in the order of the system and the code. */
+  readonly regions: readonly HistoryRegion[];
+}
+
+/** The feed of a reader before its first read. */
+export const NO_FEEDS: Feeds = { at: null, since: null, incidents: [], reports: [], regions: [] };
+
+/**
+ * This function adds one read of the feed to the feed of a reader, with the rule of the history reader (`addIncidentRead`).
+ * The facts of a report come from the newest read that has the report. The result keeps only the reports of its incidents.
+ * A reader that keeps its feed offline uses this function after each read, and it keeps the result.
+ */
+export function addFeed(kept: Feeds, payload: FeedPayload): Feeds {
+  const { at, since, incidents, regions } = addIncidentRead(kept, payload);
+  const known = new Map<ReportId, FeedReport>();
+  for (const report of [...kept.reports, ...payload.reports]) known.set(report.id, report);
+  const reports = [...new Set(incidents.flatMap((incident) => incident.reports))].sort(compareCodeUnits).flatMap((id) => known.get(id) ?? []);
+  return { at, since, incidents, reports, regions };
 }

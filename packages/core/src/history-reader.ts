@@ -3,12 +3,12 @@
  * adds each answer of the route to them. A time scrubber of a page reads the times of the changes from them. The
  * module is a pure calculation with no clock and no request.
  */
-import { compareCodeUnits } from "@mark1russell7/text/order";
 import { higherLevel } from "./assess.ts";
-import type { AssessedLevel, Instant, PlaceId, RegionCode, ReportId } from "./contracts.ts";
+import type { AssessedLevel, Instant, PlaceId, RegionCode } from "./contracts.ts";
 import type { HistoryChange, HistoryIncident, HistoryPayload, HistoryRegion } from "./history.ts";
 import { compareMapIncidents, compareRegionCodes, regionCodeKey, type MapIncident, type MapPlace, type MapView } from "./map.ts";
 import { distinctShapes } from "./shapes.ts";
+import { addIncidentRead } from "./incident-reads.ts";
 
 /** The histories that a reader of the history route keeps. */
 export interface Histories {
@@ -36,23 +36,7 @@ export const NO_HISTORIES: Histories = { at: null, since: null, incidents: [], r
  * for each incident again.
  */
 export function addHistory(kept: Histories, payload: HistoryPayload): Histories {
-  const replaced = new Set<ReportId>(payload.incidents.flatMap((incident) => [incident.anchor, ...incident.reports]));
-  const older = payload.since === null ? [] : kept.incidents.filter((incident) => !replaced.has(incident.anchor));
-  const incidents = [...older, ...payload.incidents].sort((a, b) => compareCodeUnits(a.anchor, b.anchor));
-
-  // The shapes of a code come from the newest answer that has the code. A code of no change leaves the histories.
-  const known = new Map<string, HistoryRegion>();
-  for (const region of [...kept.regions, ...payload.regions]) known.set(regionCodeKey(region.code), region);
-  const regions = new Map<string, HistoryRegion>();
-  for (const code of incidents.flatMap((incident) => incident.changes.flatMap((change) => change.codes))) {
-    const key = regionCodeKey(code);
-    const region = known.get(key);
-    if (region !== undefined) regions.set(key, region);
-  }
-
-  const next = payload.next;
-  const since = next !== null && (payload.since === null || next >= payload.since) ? next : null;
-  return { at: payload.at, since, incidents, regions: [...regions.values()].sort((a, b) => compareRegionCodes(a.code, b.code)) };
+  return addIncidentRead(kept, payload);
 }
 
 /**
