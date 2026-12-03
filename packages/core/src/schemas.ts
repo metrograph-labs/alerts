@@ -197,6 +197,7 @@ import type { RankDelays } from "./escalation.ts";
 import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
+import { FEED_FORMAT, type FeedChange, type FeedIncident, type FeedPayload, type FeedReport } from "./feed.ts";
 import { HISTORY_FORMAT, type HistoryChange, type HistoryIncident, type HistoryPayload, type HistoryPlace, type HistoryRegion } from "./history.ts";
 import type { MapShape } from "./map.ts";
 import type { Lateness, LatenessLimit, LatenessState } from "./lateness.ts";
@@ -2338,6 +2339,79 @@ export const historyPayloadSchema: z.ZodType<HistoryPayload, HistoryPayload> = s
       since: instantSchema.nullable(),
       next: instantSchema.nullable(),
       incidents: z.array(historyIncidentSchema).readonly(),
+      regions: z.array(historyRegionSchema).readonly(),
+    })
+    .readonly(),
+);
+
+/** This schema checks the public facts of one report of the feed (AL-293). */
+export const feedReportSchema: z.ZodType<FeedReport, FeedReport> = schemaOf<FeedReport>()(
+  z
+    .strictObject({
+      id: reportIdSchema,
+      source: sourceIdSchema,
+      status: statusSchema,
+      op: operationSchema,
+      kind: kindSchema,
+      categories: z.array(categorySchema).readonly(),
+      severity: severitySchema,
+      urgency: urgencySchema,
+      certainty: certaintySchema,
+      sent: instantSchema,
+      onset: instantSchema.exactOptional(),
+      expires: instantSchema.exactOptional(),
+      areaText: z.string().exactOptional(),
+      about: z.array(subjectSchema).readonly(),
+      sender: z.string(),
+      headline: z.string(),
+      description: z.string().exactOptional(),
+      instruction: z.string().exactOptional(),
+      web: z.string().exactOptional(),
+    })
+    .readonly(),
+);
+
+/** This schema checks one change of an incident of the feed: a change of the history with no level and no place. */
+export const feedChangeSchema: z.ZodType<FeedChange, FeedChange> = schemaOf<FeedChange>()(
+  z
+    .strictObject({
+      at: instantSchema,
+      reports: z.array(reportIdSchema).readonly(),
+      severity: severitySchema,
+      certainty: certaintySchema.exactOptional(),
+      live: z.boolean(),
+      onset: instantSchema.exactOptional(),
+      expires: instantSchema.exactOptional(),
+      codes: z.array(regionCodeSchema).readonly(),
+      shapes: z.array(mapShapeSchema).readonly(),
+      unshaped: z.array(regionCodeSchema).readonly(),
+    })
+    .readonly(),
+);
+
+/** This schema checks the feed of one incident. */
+export const feedIncidentSchema: z.ZodType<FeedIncident, FeedIncident> = schemaOf<FeedIncident>()(
+  z
+    .strictObject({
+      anchor: reportIdSchema,
+      reports: z.array(reportIdSchema).min(1, "An incident has one report or more.").readonly(),
+      status: statusSchema,
+      kind: kindSchema,
+      changes: z.array(feedChangeSchema).readonly(),
+    })
+    .readonly(),
+);
+
+/** This schema checks one read of the feed of the alert data (AL-293). */
+export const feedPayloadSchema: z.ZodType<FeedPayload, FeedPayload> = schemaOf<FeedPayload>()(
+  z
+    .strictObject({
+      format: z.literal(FEED_FORMAT),
+      at: instantSchema.nullable(),
+      since: instantSchema.nullable(),
+      next: instantSchema.nullable(),
+      incidents: z.array(feedIncidentSchema).readonly(),
+      reports: z.array(feedReportSchema).readonly(),
       regions: z.array(historyRegionSchema).readonly(),
     })
     .readonly(),

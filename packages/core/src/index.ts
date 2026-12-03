@@ -43,6 +43,7 @@ export * from "./copy-measure.ts";
 export * from "./link.ts";
 export * from "./basemap.ts";
 export * from "./health-payload.ts";
+export * from "./feed.ts";
 export * from "./history.ts";
 export * from "./indicators.ts";
 export * from "./baseline.ts";

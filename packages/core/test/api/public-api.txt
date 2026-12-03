@@ -237,14 +237,20 @@ Expectation: build/index.d.ts#Expectation
 ExpectationConfig: build/index.d.ts#ExpectationConfig
 ExpectedHarm: build/index.d.ts#ExpectedHarm
 FAILURE_MESSAGE_LIMIT: build/index.d.ts#FAILURE_MESSAGE_LIMIT
+FEED_FORMAT: build/index.d.ts#FEED_FORMAT
 FEED_LAG_LEVEL: build/index.d.ts#FEED_LAG_LEVEL
 FEED_LAG_WINDOW: build/index.d.ts#FEED_LAG_WINDOW
 FIX_FUTURE_LIMIT_MS: build/index.d.ts#FIX_FUTURE_LIMIT_MS
 FLOAT_REACH: build/index.d.ts#FLOAT_REACH
 FOREIGN_TABLE: build/index.d.ts#FOREIGN_TABLE
 FUNCTION_SUBJECT: build/index.d.ts#FUNCTION_SUBJECT
+FeedChange: build/index.d.ts#FeedChange
+FeedIncident: build/index.d.ts#FeedIncident
+FeedInput: build/index.d.ts#FeedInput
 FeedLag: build/index.d.ts#FeedLag
 FeedLagOptions: build/index.d.ts#FeedLagOptions
+FeedPayload: build/index.d.ts#FeedPayload
+FeedReport: build/index.d.ts#FeedReport
 FetchFailure: build/index.d.ts#FetchFailure
 FetchGap: build/index.d.ts#FetchGap
 FetchOutcome: build/index.d.ts#FetchOutcome
@@ -831,7 +837,13 @@ expectedHarmSchema: build/index.d.ts#expectedHarmSchema
 expectedOf: build/index.d.ts#expectedOf
 failureDomains: build/index.d.ts#failureDomains
 failureMessage: build/index.d.ts#failureMessage
+feedChangeSchema: build/index.d.ts#feedChangeSchema
+feedIncidentSchema: build/index.d.ts#feedIncidentSchema
 feedLags: build/index.d.ts#feedLags
+feedPayload: build/index.d.ts#feedPayload
+feedPayloadSchema: build/index.d.ts#feedPayloadSchema
+feedReportSchema: build/index.d.ts#feedReportSchema
+feedSteps: build/index.d.ts#feedSteps
 fetchFailureSchema: build/index.d.ts#fetchFailureSchema
 fetchGap: build/index.d.ts#fetchGap
 fetchOutcomeSchema: build/index.d.ts#fetchOutcomeSchema
@@ -2774,6 +2786,9 @@ export interface ExpectedHarm {
 ### build/index.d.ts#FAILURE_MESSAGE_LIMIT
 export declare const FAILURE_MESSAGE_LIMIT = 300;
 
+### build/index.d.ts#FEED_FORMAT
+export declare const FEED_FORMAT = "alerts-feed/1";
+
 ### build/index.d.ts#FEED_LAG_LEVEL
 export declare const FEED_LAG_LEVEL = .95;
 
@@ -2792,6 +2807,40 @@ export declare const FOREIGN_TABLE: LevelTable;
 ### build/index.d.ts#FUNCTION_SUBJECT
 export declare const FUNCTION_SUBJECT = "alerts.function";
 
+### build/index.d.ts#FeedChange
+export interface FeedChange {
+  readonly at: Instant;
+  readonly reports: readonly ReportId[];
+  readonly severity: Severity;
+  readonly certainty?: Certainty;
+  readonly live: boolean;
+  readonly onset?: Instant;
+  readonly expires?: Instant;
+  readonly codes: readonly RegionCode[];
+  readonly shapes: readonly MapShape[];
+  readonly unshaped: readonly RegionCode[];
+}
+
+### build/index.d.ts#FeedIncident
+export interface FeedIncident {
+  readonly anchor: ReportId;
+  readonly reports: readonly ReportId[];
+  readonly status: Status;
+  readonly kind: Kind;
+  readonly changes: readonly FeedChange[];
+}
+
+### build/index.d.ts#FeedInput
+export interface FeedInput {
+  readonly at: Instant | null;
+  readonly since?: Instant | null;
+  readonly merge: MergeState;
+  readonly entered?: EntryTimes;
+  readonly policy?: AssessPolicy;
+  readonly shape: ShapeLookup;
+  readonly link?: LinkRule;
+}
+
 ### build/index.d.ts#FeedLag
 export interface FeedLag {
   readonly source: SourceId;
@@ -2809,6 +2858,40 @@ export interface FeedLagOptions {
   readonly at: Instant;
   readonly window?: Duration;
   readonly level?: number;
+}
+
+### build/index.d.ts#FeedPayload
+export interface FeedPayload {
+  readonly format: typeof FEED_FORMAT;
+  readonly at: Instant | null;
+  readonly since: Instant | null;
+  readonly next: Instant | null;
+  readonly incidents: readonly FeedIncident[];
+  readonly reports: readonly FeedReport[];
+  readonly regions: readonly HistoryRegion[];
+}
+
+### build/index.d.ts#FeedReport
+export interface FeedReport {
+  readonly id: ReportId;
+  readonly source: SourceId;
+  readonly status: Status;
+  readonly op: Operation;
+  readonly kind: Kind;
+  readonly categories: readonly Category[];
+  readonly severity: Severity;
+  readonly urgency: Urgency;
+  readonly certainty: Certainty;
+  readonly sent: Instant;
+  readonly onset?: Instant;
+  readonly expires?: Instant;
+  readonly areaText?: string;
+  readonly about: readonly Subject[];
+  readonly sender: string;
+  readonly headline: string;
+  readonly description?: string;
+  readonly instruction?: string;
+  readonly web?: string;
 }
 
 ### build/index.d.ts#FetchFailure
@@ -5988,8 +6071,26 @@ export declare function failureDomains(source: SourceDescriptor): readonly strin
 ### build/index.d.ts#failureMessage
 export declare function failureMessage(message: string, secrets?: readonly Secret[]): string | undefined;
 
+### build/index.d.ts#feedChangeSchema
+export declare const feedChangeSchema: z.ZodType<FeedChange, FeedChange>;
+
+### build/index.d.ts#feedIncidentSchema
+export declare const feedIncidentSchema: z.ZodType<FeedIncident, FeedIncident>;
+
 ### build/index.d.ts#feedLags
 export declare function feedLags(reports: readonly Report[], options: FeedLagOptions): FeedLag[];
+
+### build/index.d.ts#feedPayload
+export declare function feedPayload(input: FeedInput): FeedPayload;
+
+### build/index.d.ts#feedPayloadSchema
+export declare const feedPayloadSchema: z.ZodType<FeedPayload, FeedPayload>;
+
+### build/index.d.ts#feedReportSchema
+export declare const feedReportSchema: z.ZodType<FeedReport, FeedReport>;
+
+### build/index.d.ts#feedSteps
+export declare function feedSteps(input: FeedInput): Generator<void, FeedPayload, undefined>;
 
 ### build/index.d.ts#fetchFailureSchema
 export declare const fetchFailureSchema: z.ZodType<FetchFailure, FetchFailure>;
