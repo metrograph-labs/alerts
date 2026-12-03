@@ -27805,10 +27805,11 @@
     ],
     "decision": "later",
     "adapter": null,
-    "reason": "The data fits the class, but no SCE page that the round read names the layer. Find the page that names it before a plan.",
+    "reason": "The data fits the class, but no SCE page that the round read names the layer. Find the page that names it before a plan. Round 88: the item of the layer names the owner sce_pspsEsri and the tag POWI, with no description. The robots.txt of services6.arcgis.com gave 403.",
     "evidence": [
       "https://services6.arcgis.com/7ldwmV3MFwjrElY8/arcgis/rest/services/SCE_PSPS_Monitor_and__Planned_Outage_Areas_POWI_View/FeatureServer?f=json",
-      "https://www.sce.com/terms-conditions/website-terms-of-use"
+      "https://www.sce.com/terms-conditions/website-terms-of-use",
+      "https://www.arcgis.com/sharing/rest/content/items/ffb4ca1aca4c413c926a5c44772e9395?f=json"
     ],
     "round": 59
   },
@@ -27860,10 +27861,10 @@
     "access": "api",
     "auth": "none",
     "terms": {
-      "url": null,
+      "url": "https://portlandgeneral.com/legal-notices",
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "The item says that the data is the property of PGE and is for information only. The round did not read the site terms."
+      "redistribution": "forbidden",
+      "note": "The item says that the data is the property of PGE and is for information only. The round did not read the site terms. Round 88: the legal notices permit the content only for personal or noncommercial use. They forbid commercial use and a dissemination without the written approval of PGE. They do not name robots."
     },
     "cost": "free",
     "delay": "unknown",
@@ -27882,9 +27883,11 @@
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "The read of 2026-11-29 had no area, and the round did not read the site terms. Read the terms and see the layer in an event before a plan.",
+    "reason": "The read of 2026-11-29 had no area, and the round did not read the site terms. Read the terms and see the layer in an event before a plan. Round 88: the PSPS page of PGE showed no current shutoff. The PSPS releases of PGE come through flashalert-news-xml.",
     "evidence": [
-      "https://services6.arcgis.com/eqsXlDArbs19VWhn/arcgis/rest/services/PGE_PSPS_Areas_Public/FeatureServer?f=json"
+      "https://services6.arcgis.com/eqsXlDArbs19VWhn/arcgis/rest/services/PGE_PSPS_Areas_Public/FeatureServer?f=json",
+      "https://portlandgeneral.com/legal-notices",
+      "https://portlandgeneral.com/outages-safety/public-safety-power-shutoffs"
     ],
     "round": 59
   },
@@ -35996,5 +35999,328 @@
       "https://www.hackmageddon.com/robots.txt"
     ],
     "round": 87
+  },
+  {
+    "id": "flashalert-news-xml",
+    "name": "FlashAlert Newswire: the complete XML file of the news releases and emergency postings of the Portland area",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://flashalert.net/xml-feeds.html",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://flashalert.net/xml-feeds.html",
+      "automated": "limited",
+      "redistribution": "limited",
+      "note": "The feeds page permits a station to pull the files each 5 to 15 minutes, to cache them and to show them again. It forbids hotlinking. The robots.txt permits each path for each agent, with the signal ai-train=no. The privacy and terms page has no rule on automated reading."
+    },
+    "cost": "free",
+    "delay": "The utility posts the release. The FTP copy of the file changes each five minutes.",
+    "history": "The file of 2026-12-02 held 360 releases from 2026-11-03 to 2026-12-02.",
+    "rateLimit": "One pull each 5 to 15 minutes, from the feeds page.",
+    "calibration": null,
+    "coverage": "The US Pacific Northwest: 784 participants of the Portland area, with 46 utilities. Pacific Power and Portland General Electric are among them, and both have PSPS programs.",
+    "origins": [
+      "pacificorp",
+      "portland-general-electric"
+    ],
+    "path": [
+      "www.flashalertnewswire.net",
+      "cdn:cloudflare"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The releases are free text. An adapter finds a PSPS by its words, and a match of words gives false hits.",
+      "The terms name the pulls of media stations only. They do not name other users.",
+      "The file covers only the participants of one area. The feeds page names no file for the other areas of FlashAlert."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One XML file gives the releases of the utilities of one area with no key. The site keeps a Pacific Power release of a PSPS from September 2022.",
+    "evidence": [
+      "http://www.flashalertnewswire.net/IIN/reportsX/flashnews_xml2.php",
+      "https://flashalert.net/xml-feeds.html",
+      "https://www.flashalertnewswire.net/robots.txt",
+      "https://flashalert.net/id/PacificPower/157404",
+      "https://flashalert.net/privacy-terms"
+    ],
+    "round": 88
+  },
+  {
+    "id": "sdge-psps-forecast-areas",
+    "name": "SDG&E: the forecast PSPS outage areas of an event (ArcGIS feature layer Planned_Outages_Partner_Event_Website)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services.arcgis.com/S0EUI1eVapjRPS5e/arcgis/rest/services/Planned_Outages_Partner_Event_Website/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.sdge.com/sdgecom-terms-and-conditions",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The site terms permit the content only online, for personal, internal and noncommercial use. They forbid a republication without written permission. The item says all rights reserved. The terms do not name robots."
+    },
+    "cost": "free",
+    "delay": "The item says that SDG&E filters the layer 48 to 72 hours before its emergency operations center opens.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service area of SDG&E in the south of California: the forecast areas of each PSPS event.",
+    "origins": [
+      "sdge"
+    ],
+    "path": [
+      "services.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The site terms forbid a republication without the written permission of SDG&E."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The layer fits the class, and its item has 298,694 views. The robots.txt of the host gave 403, so the round did not read the layer.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/b6ed2c5da9fa490fba22dc224e65a35c?f=json",
+      "https://www.sdge.com/sdgecom-terms-and-conditions",
+      "https://services.arcgis.com/robots.txt"
+    ],
+    "round": 88
+  },
+  {
+    "id": "cpi-psps-areas",
+    "name": "Consumers Power Inc.: the active and the possible PSPS areas (ArcGIS feature layers)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services3.arcgis.com/PdirpvejTviXRBSF/arcgis/rest/services/CPI_Active_Outages_view/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The item of the possible events has only a disclaimer of liability. The round found no terms page in the sitemap of cpi.coop. Its robots.txt disallows only /wp-admin/."
+    },
+    "cost": "free",
+    "delay": "The items say that the data changes each 15 minutes.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The service area of Consumers Power Inc., an electric cooperative in the Pacific Northwest of the US.",
+    "origins": [
+      "consumers-power-inc"
+    ],
+    "path": [
+      "services3.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The layers give the active and the possible PSPS areas each 15 minutes. The robots.txt of the host gave 403, so the round did not read them. The round found no terms.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/5db5adcc511740b1b3f77c4bfb067048?f=json",
+      "https://www.arcgis.com/sharing/rest/content/items/b10c66e810b4441597ad3cec00c7b342?f=json",
+      "https://cpi.coop/sitemap.html",
+      "https://services3.arcgis.com/robots.txt"
+    ],
+    "round": 88
+  },
+  {
+    "id": "heco-psps-estimated-areas",
+    "name": "Hawaiian Electric: the PSPS estimated outage areas (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services5.arcgis.com/gfBpz2hbsVDgru6D/arcgis/rest/services/PSPS_Zoom_tst_export_gdb/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.hawaiianelectric.com/terms-of-use",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The site terms permit a copy only for personal, noncommercial and informational use. They forbid distribution and publication. They do not name robots."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The areas of Hawaiian Electric on Oahu, Maui and Hawaii Island where a PSPS can occur.",
+    "origins": [
+      "hawaiian-electric"
+    ],
+    "path": [
+      "services5.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The layer gives fixed areas where a PSPS can occur, not the events. The last change of the item was on 2024-09-24.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/2fe8e5113a4245d789d32579e363249a?f=json",
+      "https://www.hawaiianelectric.com/terms-of-use",
+      "https://www.hawaiianelectric.com/safety-and-outages/wildfire-safety-and-mitigation/public-safety-power-shutoff/psps-maps"
+    ],
+    "round": 88
+  },
+  {
+    "id": "pacificorp-psps-event-areas",
+    "name": "PacifiCorp: the potential PSPS areas of Pacific Power (ArcGIS feature layer PacifiCorp_PSPS_Events)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services1.arcgis.com/ePo6UhbBpZFy1wO2/arcgis/rest/services/PacifiCorp_PSPS_Events/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The item has only a disclaimer of PacifiCorp. The round did not read the site terms of PacifiCorp."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The potential PSPS areas of Pacific Power, a part of PacifiCorp.",
+    "origins": [
+      "pacificorp"
+    ],
+    "path": [
+      "services1.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The layer gives potential areas, not events. The account FrontierRegional made it on 2024-06-28 and did not change it after that date.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/0bc8e7b40a834108a7a6c3f5632fda90?f=json"
+    ],
+    "round": 88
+  },
+  {
+    "id": "srp-psps-zones",
+    "name": "SRP (Salt River Project): the PSPS zones of 2025 (ArcGIS feature layer Carto_PSPS2025)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://services2.arcgis.com/ICaY8VX3lsUsMBRl/arcgis/rest/services/Carto_PSPS2025/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.arcgis.com/sharing/rest/content/items/2108a226bb4f4b8eb644eaa8c4397775?f=json",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The licence of the item forbids a distribution of the data outside SRP without the permission of its data custodian."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS zones of SRP in Arizona for the wildfire season of 2025.",
+    "origins": [
+      "srp"
+    ],
+    "path": [
+      "services2.arcgis.com",
+      "provider:arcgis-online"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The licence forbids a distribution outside SRP without permission. The layer gives the zones of 2025, not the events.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/2108a226bb4f4b8eb644eaa8c4397775?f=json"
+    ],
+    "round": 88
+  },
+  {
+    "id": "santa-monica-sce-psps-area",
+    "name": "City of Santa Monica: the area that a PSPS of SCE can cut (ArcGIS feature layer)",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://gis.santamonica.gov/server/rest/services/SCE_Public_Safety_Power_Shutoff_Area/FeatureServer",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://opendatacommons.org/licenses/by/1-0/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The item puts the data under the Open Data Commons Attribution License. The robots.txt of gis.santamonica.gov gave 404."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "One fixed area of the City of Santa Monica, California, with the circuits of SCE in it.",
+    "origins": [
+      "city-of-santa-monica"
+    ],
+    "path": [
+      "gis.santamonica.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The layer gives one fixed area of one city, not the events. The round did not read the layer.",
+    "evidence": [
+      "https://www.arcgis.com/sharing/rest/content/items/32f31a7be5704671a53e8d83cc76c92a?f=json",
+      "https://gis.santamonica.gov/robots.txt"
+    ],
+    "round": 88
+  },
+  {
+    "id": "fortisalberta-psps-page",
+    "name": "FortisAlberta: the Public Safety Power Shutoff page",
+    "classes": [
+      "infra.power.psps"
+    ],
+    "url": "https://www.fortisalberta.com/about-us/sustainability/our-environment/wildfire-safety/public-safety",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.fortisalberta.com/legal",
+      "automated": "unclear",
+      "redistribution": "forbidden",
+      "note": "The legal page says that the information of the site is the property of FortisAlberta. It forbids a copy without written permission. The robots.txt gave 404."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "no",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The PSPS operational areas of FortisAlberta in Alberta, Canada: Edson, Hinton, Woodlands County, the Crowsnest Pass and the Bow Valley.",
+    "origins": [
+      "fortisalberta"
+    ],
+    "path": [
+      "www.fortisalberta.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The page gives maps of fixed areas and no feed. The terms forbid a copy without written permission.",
+    "evidence": [
+      "https://www.fortisalberta.com/about-us/sustainability/our-environment/wildfire-safety/public-safety",
+      "https://www.fortisalberta.com/legal",
+      "https://www.fortisalberta.com/robots.txt"
+    ],
+    "round": 88
   }
 ]

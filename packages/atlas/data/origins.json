@@ -2963,7 +2963,7 @@
     "issues": [
       "infra.power.psps"
     ],
-    "note": "The records of portland-general-psps-areas name this issuer."
+    "note": "The records of portland-general-psps-areas name this issuer. Round 88: the record of flashalert-news-xml also names this issuer."
   },
   {
     "id": "panama-canal-authority",
@@ -3870,5 +3870,59 @@
     "name": "Hackmageddon, a blog of the timelines of cyber attacks",
     "issues": null,
     "note": "The record of hackmageddon-timelines names this issuer."
+  },
+  {
+    "id": "sdge",
+    "name": "SDG&E (San Diego Gas & Electric), a utility of Sempra",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The record of sdge-psps-forecast-areas names this issuer."
+  },
+  {
+    "id": "consumers-power-inc",
+    "name": "Consumers Power Inc., an electric cooperative",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The record of cpi-psps-areas names this issuer."
+  },
+  {
+    "id": "hawaiian-electric",
+    "name": "Hawaiian Electric",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The record of heco-psps-estimated-areas names this issuer."
+  },
+  {
+    "id": "pacificorp",
+    "name": "PacifiCorp, the owner of Pacific Power",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The records of flashalert-news-xml and pacificorp-psps-event-areas name this issuer."
+  },
+  {
+    "id": "srp",
+    "name": "SRP (Salt River Project), a public power utility in Arizona",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The record of srp-psps-zones names this issuer."
+  },
+  {
+    "id": "city-of-santa-monica",
+    "name": "The City of Santa Monica",
+    "issues": null,
+    "note": "The record of santa-monica-sce-psps-area names this issuer."
+  },
+  {
+    "id": "fortisalberta",
+    "name": "FortisAlberta, an electric distribution utility",
+    "issues": [
+      "infra.power.psps"
+    ],
+    "note": "The record of fortisalberta-psps-page names this issuer."
   }
 ]

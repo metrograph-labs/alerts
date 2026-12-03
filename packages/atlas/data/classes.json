@@ -1516,7 +1516,7 @@
       "FEMA Lifelines: Energy > Power Grid",
       "No hazard list names this class."
     ],
-    "gap": "No source with no risk. Round 54: the PG&E terms forbid bots, and the SCE portal is for partners. Round 59: the NorthWestern Energy terms forbid a copy on a network computer, and the Idaho Power and Liberty terms forbid robots.",
+    "gap": "No source with no risk. Round 54: the PG&E terms forbid bots, and the SCE portal is for partners. Round 59: the NorthWestern Energy terms forbid a copy on a network computer, and the Idaho Power and Liberty terms forbid robots. Round 88: the ArcGIS layers of SDG&E and Consumers Power Inc. give the forecast and the active PSPS areas. The robots.txt of their hosts gave 403, so they are later. FlashAlert is a plan with risks for the releases of the utilities of the Portland area.",
     "round": 1
   },
   {
