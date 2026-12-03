@@ -2,7 +2,7 @@ import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { flipsOf, flipsRequest, JOINT_EVERY, JOINT_LIMIT, JOINT_MAX_AGE, JOINT_RETRY, JOINT_WINDOW, jointDownTime, jointReader, jointWatch, uptimeEvents, uptimeWindows, type Flip, type JointReading } from "./joint.ts";
+import { downSpanList, flipsOf, flipsRequest, JOINT_EVERY, JOINT_LIMIT, JOINT_MAX_AGE, JOINT_RETRY, JOINT_WINDOW, jointDownTime, jointReader, jointWatch, upAtWindowStart, uptimeEvents, uptimeWindows, type Flip, type JointReading } from "./joint.ts";
 
 const T0 = Date.UTC(2026, 10, 22, 12);
 const MINUTE = 60_000;
@@ -167,6 +167,8 @@ describe("the reader of the joint down time", () => {
     expect(reading.ok ? reading.flips : undefined).toEqual([flip(T0 - DAY, false), flip(T0 - DAY + 4 * MINUTE, true)]);
     expect(net.exchanges.map((exchange) => exchange.url)).toEqual(["https://healthchecks.io/api/v3/checks/", `https://healthchecks.io/api/v3/checks/${ID}/flips/`]);
     expect(net.exchanges.every((exchange) => exchange.headers?.["x-api-key"] === KEY)).toBe(true);
+    // The first flip in the window is a down flip, thus the check was up at the start of the window (AL-297).
+    expect(reading.ok ? reading.windowStart : undefined).toEqual({ at: FROM, up: true });
   });
 
   it("takes the id from the field uuid when the answer has it", async () => {
@@ -176,6 +178,7 @@ describe("the reader of the joint down time", () => {
     const reading = await run();
     expect(reading).toMatchObject({ ok: true, down: JOINT_WINDOW, spans: 1, flips: [] });
     expect(reading.ok ? reading.windows?.map(({ share }) => share) : undefined).toEqual([0, 0, 0]);
+    expect(reading.ok ? reading.windowStart : undefined).toEqual({ at: FROM, up: false });
     expect(net.exchanges[1]?.url).toContain(other);
   });
 
@@ -195,6 +198,48 @@ describe("the reader of the joint down time", () => {
       expect.stringMatching(/^The management API gave .*401.* for the flips of the loud check\.$/),
       "The answer of the flips is not valid JSON.",
     ]);
+  });
+});
+
+describe("the state of a check at the start of the window (AL-297)", () => {
+  const upAt = (flips: readonly Flip[], status = "up") => upAtWindowStart({ flips, status, lag: 0, at: T0, window: JOINT_WINDOW });
+
+  it("takes the state of the last flip at or before the start, in any order", () => {
+    expect(upAt([flip(FROM - DAY, true), flip(FROM - HOUR, false)], "up")).toBe(false);
+    expect(upAt([flip(FROM - HOUR, false), flip(FROM - DAY, true)], "up")).toBe(false);
+    expect(upAt([flip(FROM - HOUR, false), flip(FROM, true)], "down")).toBe(true);
+    // A flip in the window does not change the state at the start.
+    expect(upAt([flip(FROM - HOUR, false), flip(FROM + HOUR, true)], "up")).toBe(false);
+  });
+
+  it("counts a check with a flip in the window and none before it as up at the start", () => {
+    expect(upAt([flip(FROM + HOUR, false)], "down")).toBe(true);
+    expect(upAt([flip(FROM + HOUR, true)], "up")).toBe(true);
+  });
+
+  it("gives the current state of a check with no flip in the window or before it", () => {
+    expect(upAt([], "down")).toBe(false);
+    expect(upAt([], "up")).toBe(true);
+    expect(upAt([], "new")).toBe(true);
+    expect(upAt([], "paused")).toBe(true);
+    // A flip after the read is not in the window.
+    expect(upAt([flip(T0 + HOUR, true)], "down")).toBe(false);
+  });
+
+  it("agrees with the sum of the down time: a check down at the start has a span from the start", () => {
+    const cases: readonly [readonly Flip[], string][] = [
+      [[], "down"],
+      [[], "up"],
+      [[flip(FROM - HOUR, false), flip(FROM + HOUR, true)], "up"],
+      [[flip(FROM - HOUR, true), flip(FROM + HOUR, false)], "down"],
+      [[flip(FROM + HOUR, true)], "up"],
+    ];
+    const expected = [false, true, false, true, true];
+    cases.forEach(([flips, status], index) => {
+      const spans = downSpanList({ flips, status, lag: 0, at: T0, window: JOINT_WINDOW });
+      expect(spans[0]?.start === FROM, String(index)).toBe(!expected[index]);
+      expect(upAt(flips, status), String(index)).toBe(expected[index]);
+    });
   });
 });
 
@@ -218,6 +263,10 @@ describe("the up time of the shared check (AL-261)", () => {
     ]);
     expect(events[0]).toMatchObject({ check: "joint", up: false, flipAt: T0 - HOUR });
     expect(events[2]).toMatchObject({ check: "joint", limit: JOINT_LIMIT, windows });
+    expect(events[2]).not.toHaveProperty("windowStart");
+    // The event of the shares carries the state at the window start of the read (AL-297).
+    const marked = uptimeEvents({ flips: [], windows, at: T0, limit: JOINT_LIMIT, windowStart: { at: FROM, up: false } }, T0 + 5, "");
+    expect(marked).toEqual([expect.objectContaining({ type: "uptime", windowStart: { at: FROM, up: false } })]);
   });
 });
 
@@ -282,7 +331,7 @@ describe("the watch of the joint down time", () => {
     await moved.check(clock);
     moved.shift(HOUR);
     expect(moved.joint()).toMatchObject({ since: T0 + HOUR, read: { at: T0 + HOUR } });
-    // A read with no up time gives none (AL-261). A read with it gives the up time at the time of the read, and a step moves only that time.
+    // A read with no up time gives none (AL-261). A read with it gives the up time at the time of the read, and a step moves only the times.
     expect(moved.uptime()).toBeUndefined();
     const flips = [flip(T0 - HOUR, false), flip(T0 - MINUTE, true)];
     const windows = uptimeWindows({ flips, status: "up", lag: 0, at: T0 });
@@ -291,6 +340,12 @@ describe("the watch of the joint down time", () => {
     expect(timed.uptime()).toEqual({ flips, windows, at: T0, limit: 2 * HOUR });
     timed.shift(HOUR);
     expect(timed.uptime()).toEqual({ flips, windows, at: T0 + HOUR, limit: 2 * HOUR });
+    // The state at the window start moves with the time of the read (AL-297).
+    const started = jointWatch({ read: scripted([{ ok: true, down: HOUR, spans: 1, flips, windows, windowStart: { at: FROM, up: true } }]).read });
+    await started.check(clock);
+    expect(started.uptime()?.windowStart).toEqual({ at: FROM, up: true });
+    started.shift(HOUR);
+    expect(started.uptime()).toMatchObject({ at: T0 + HOUR, windowStart: { at: FROM + HOUR, up: true } });
     expect(moved.nextReadAt()).toBe(T0 + HOUR + JOINT_EVERY);
   });
 

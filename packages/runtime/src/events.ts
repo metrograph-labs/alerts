@@ -23,7 +23,7 @@ import type {
   SourceId,
   Suppression,
 } from "@mark1russell7/alerts";
-import type { UptimeWindow } from "./uptime-window.ts";
+import type { UptimeWindow, WindowStart } from "./uptime-window.ts";
 
 // The kind of a failed call of a channel has its home in the core. The runtime gives it again, as before.
 export type { ChannelFailureKind };
@@ -385,6 +385,8 @@ export interface UptimeEvent extends Envelope<"uptime"> {
   readonly limit: Duration;
   /** The up share of each window. */
   readonly windows: readonly UptimeWindow[];
+  /** The state of the check at the start of the window of the watch (AL-297). An old event has no such field. */
+  readonly windowStart?: WindowStart;
 }
 
 /** One event of the log of the runtime. */

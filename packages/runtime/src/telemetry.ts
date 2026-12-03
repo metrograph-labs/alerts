@@ -71,12 +71,19 @@ export async function runtimeExport(env: NodeJS.ProcessEnv = process.env): Promi
 /** The name of the event of a flip of a check in the log export (AL-262). The sink keeps the last flip of each check. */
 export const UPTIME_FLIP_EVENT = "alerts.uptime.flip";
 
+/**
+ * The mark of the flip record that gives the state of a check at the start of the window of the watch (AL-297). The record has
+ * the attribute `alerts.uptime.mark` with this value. With it, the sink knows the state before the first flip of its window.
+ */
+export const UPTIME_WINDOW_START_MARK = "window-start";
+
 /** The name of the event of the up share of a check in one window, in the log export (AL-262). */
 export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
 
 /**
  * This function gives the log records of the up time events of one read (AL-262). A flip gives one record at the time of the
- * flip. A down flip has the severity `WARN`. The up shares give one record for each window, at the time of the write.
+ * flip. A down flip has the severity `WARN`. The up shares give one record for each window, at the time of the write. An up
+ * time event with the state at the window start also gives a flip record at that start, with the mark `window-start` (AL-297).
  */
 export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): readonly LogRecord[] {
   return events.flatMap((event): LogRecord[] => {
@@ -93,7 +100,7 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
         },
       ];
     }
-    return event.windows.map((window) => ({
+    const windows = event.windows.map((window): LogRecord => ({
       eventName: UPTIME_WINDOW_EVENT,
       timestamp: event.time,
       severityNumber: SeverityNumber.INFO,
@@ -108,6 +115,18 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
         "alerts.uptime.limit_ms": event.limit,
       },
     }));
+    const start = event.windowStart;
+    if (start === undefined) return windows;
+    const state = start.up ? "up" : "down";
+    const mark: LogRecord = {
+      eventName: UPTIME_FLIP_EVENT,
+      timestamp: start.at,
+      severityNumber: SeverityNumber.INFO,
+      severityText: "INFO",
+      body: `The check ${event.check} was ${state} at the start of the window.`,
+      attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.mark": UPTIME_WINDOW_START_MARK },
+    };
+    return [mark, ...windows];
   });
 }
 
