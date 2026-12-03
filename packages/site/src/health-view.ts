@@ -219,6 +219,7 @@ function balanceFact({ balance, stages }: BalanceHealth, at: number): DeliveryFa
 function copyFact({ copy, stages, read }: CopyHealth, at: number): DeliveryFact | undefined {
   const parts: { readonly word: string; readonly text: string }[] = [];
   if (stages.includes("unsteady")) parts.push({ word: "Not steady", text: "The copy starts again and again, and it sends no alert. This copy is the only copy that sends." });
+  if (stages.includes("memory")) parts.push({ word: "Low memory", text: "The free memory of the host of the copy is under its floor. The host can stop the copy. Then this copy is the only copy that sends." });
   if (stages.includes("dark")) parts.push({ word: "Dark", text: "The copy started no fetch round for three poll periods, and its imports stopped. This copy is the only copy that fetches." });
   if (stages.includes("unread")) {
     const last = read === undefined ? "No read of the copy passed yet." : `The last read of the copy was ${ageText(at - read.at)} ago.`;

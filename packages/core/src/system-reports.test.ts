@@ -26,9 +26,11 @@ import {
   CLOCK_SUBJECT,
   COPY_STEADY_LIMIT,
   COPY_SUBJECT,
+  MEMORY_LOW_LIMIT,
   DRILL_SUBJECT,
   copyStages,
   copyUnreadAt,
+  copyMemoryAt,
   copyUnsteadyAt,
   drillWatchAt,
   DRIFT_STEPS_SHOWN,
@@ -1091,6 +1093,42 @@ describe("the copy reports", () => {
     expect(copyStages(watch({ at: START + 30 * MINUTE }), START + 30 * MINUTE)).toEqual([]);
     // The limit is longer than the longest ready window and the steady wait together.
     expect(COPY_STEADY_LIMIT).toBeGreaterThan(10 * MINUTE + 5 * MINUTE);
+  });
+
+  it("reaches memory at the limit after the first read under the floor of the free memory of the host (AL-312)", () => {
+    const MIB = 1024 * 1024;
+    // Made-up sizes: 120 MiB free, under a floor of 200 MiB.
+    const low = watch({ at: START + 4 * MINUTE }, { memory: { available: 120 * MIB, floor: 200 * MIB }, memoryLowSince: START });
+    expect(MEMORY_LOW_LIMIT).toBe(5 * MINUTE);
+    expect(copyMemoryAt(low)).toBe(START + MEMORY_LOW_LIMIT);
+    expect(copyStages(low, START + MEMORY_LOW_LIMIT - 1)).toEqual([]);
+    expect(copyStages({ ...low, read: { at: START + MEMORY_LOW_LIMIT, skew: 0, sameConfig: true } }, START + MEMORY_LOW_LIMIT)).toEqual(["memory"]);
+    // A watch with no low span has no time of the stage, also with free memory under the floor.
+    expect(copyMemoryAt(watch({}, { memory: { available: 120 * MIB, floor: 200 * MIB } }))).toBeUndefined();
+    expect(unknownKinds(["system.copy.memory"])).toEqual([]);
+
+    const at = START + MEMORY_LOW_LIMIT;
+    const fresh = (available: number, readAt = at): CopyWatch => watch({ at: readAt }, { memory: { available, floor: 200 * MIB }, memoryLowSince: START });
+    const alert = systemReports(NO_SYSTEM_LINES, snapshot({ copies: [fresh(120 * MIB)] }), at);
+    expect(alert.reports).toMatchObject([
+      {
+        op: "alert",
+        kind: { code: "system.copy.memory", label: "Low memory of a copy host" },
+        severity: "moderate",
+        urgency: "expected",
+        about: [{ system: COPY_SUBJECT, id: "cloud", label: "Copy cloud" }],
+        headline: "The free memory of the host of the copy cloud is 120 MiB, under its floor of 200 MiB.",
+        description: "The host can swap and stop the copy at its liveness check. Then this copy is the only copy that sends.",
+        instruction: "Examine the memory of the other computer and its large processes.",
+        parameters: { stage: ["memory"], available: [String(120 * MIB)], floor: [String(200 * MIB)] },
+      },
+    ]);
+    expect(Object.keys(alert.lines.open)).toEqual(["copy/cloud/memory"]);
+    // A new value of the free memory gives no update.
+    expect(systemReports(alert.lines, snapshot({ copies: [fresh(90 * MIB, at + MINUTE)] }), at + MINUTE).reports).toEqual([]);
+    // A read at or above the floor ends the span, and the line ends with a cancel.
+    const good = systemReports(alert.lines, snapshot({ copies: [watch({ at: at + 2 * MINUTE }, { memory: { available: 250 * MIB, floor: 200 * MIB } })] }), at + 2 * MINUTE);
+    expect(codes(good.reports)).toEqual([["cancel", "system.copy.memory"]]);
   });
 
   it("holds one unread line and one unsteady line for a copy that starts again and again, and ends them at a steady read", () => {

@@ -107,6 +107,7 @@ const COPY_ENTRIES: Readonly<Record<CopyStage, KindEntry>> = {
   unread: entry("Copy not read", "No read of the log of another copy of the alert system passed for the maximum age, so the two copies can both send."),
   unsteady: entry("Copy not steady", "Another copy of the alert system starts again and again and does not get steady, so it sends no alert."),
   dark: entry("Dark copy", "A copy of the alert system started no fetch round for three poll periods or longer, so it sent no alert from its sources."),
+  memory: entry("Low memory of a copy host", "The free memory of the host of a copy of the alert system stayed below its floor. The runtime can slow or stop."),
 };
 
 // The health kinds of the core: one for each health state, and `late` for the lateness against another source.
@@ -445,7 +446,6 @@ export const TAXONOMY: Readonly<Record<string, KindEntry>> = {
   [LOG_KIND]: entry("Log of the runtime", "The log file of the runtime of the alert system. The state of the runtime comes from it."),
   [COPY_KIND]: entry("Copy of the system", "Another copy of the alert system on another computer. The copies share their reports and their sends."),
   ...Object.fromEntries(Object.entries(COPY_ENTRIES).map(([stage, value]) => [`${COPY_KIND}.${stage}`, value])),
-  [`${COPY_KIND}.memory`]: entry("Low memory of a copy host", "The free memory of the host of a copy of the alert system stayed below its floor. The runtime can slow or stop."),
   [`${COPY_KIND}.oom`]: entry("Out-of-memory stop on a copy host", "The kernel of the host of a copy of the alert system stopped a process because the memory was full."),
   [LOOP_KIND]: entry("Event loop of the runtime", "The event loop of the runtime of a copy of the alert system. A blocked loop sends no alert and answers no probe."),
   [`${LOOP_KIND}.block`]: entry("Block of the event loop", "The event loop of the runtime stopped for 1 s or more. A longer block can stop the runtime."),

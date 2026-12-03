@@ -11,6 +11,7 @@ import {
   carriages,
   CLOCK_STEP_WINDOW,
   copyDarkAt,
+  copyMemoryAt,
   copyUnreadAt,
   copyUnsteadyAt,
   darkEndAt,
@@ -253,7 +254,7 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const ends = found.flatMap((incident) => (incident.live && incident.expires !== undefined && incident.expires > at ? [incident.expires] : []));
   // The handover of the facts of a shared account is a timer too, because this copy then reports a low balance.
   const handover = sharedHandoverAt(copy, copies);
-  const unread = [...(balances ?? []).map(balanceUnreadAt), ...(uses ?? []).map(useUnreadAt), ...(joint === undefined || joint === null ? [] : [jointUnreadAt(joint)]), ...(drift ?? []).map(driftUnreadAt), ...(copies ?? []).map(copyUnreadAt), ...(copies ?? []).flatMap((watch) => copyUnsteadyAt(watch) ?? []), ...(copies ?? []).flatMap((watch) => copyDarkAt(watch) ?? []), ...(stores ?? []).filter((fill) => fill.entries === 0).map(storeEmptyAt), ...(held ?? []).map((entry) => entry.until), ...(drillWatches ?? []).flatMap((watch) => drillWatchAt(step.lines, watch, copies ?? []) ?? []), ...(handover === undefined ? [] : [handover]), ...memoryTimes(memory, at)].filter((time) => time > at);
+  const unread = [...(balances ?? []).map(balanceUnreadAt), ...(uses ?? []).map(useUnreadAt), ...(joint === undefined || joint === null ? [] : [jointUnreadAt(joint)]), ...(drift ?? []).map(driftUnreadAt), ...(copies ?? []).map(copyUnreadAt), ...(copies ?? []).flatMap((watch) => copyUnsteadyAt(watch) ?? []), ...(copies ?? []).flatMap((watch) => copyDarkAt(watch) ?? []), ...(copies ?? []).flatMap((watch) => copyMemoryAt(watch) ?? []), ...(stores ?? []).filter((fill) => fill.entries === 0).map(storeEmptyAt), ...(held ?? []).map((entry) => entry.until), ...(drillWatches ?? []).flatMap((watch) => drillWatchAt(step.lines, watch, copies ?? []) ?? []), ...(handover === undefined ? [] : [handover]), ...memoryTimes(memory, at)].filter((time) => time > at);
   const stepped = recentStep(state.steps, at);
   const recovered = recentRecovery(state.recoveries, at);
   // Each block leaves the window at its end. The line of the blocks ends at the end of the window of the last block.

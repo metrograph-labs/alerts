@@ -1,12 +1,12 @@
 import { fakeWallClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { COPY_SUBJECT, copyStages, join, lastRound, reportId, SYSTEM_SOURCE, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PlaceId, type Report, type ReportId, type SourceId, type SourceProcedures, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
+import { COPY_SUBJECT, copyStages, MEMORY_LOW_LIMIT, join, lastRound, reportId, SYSTEM_SOURCE, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PlaceId, type Report, type ReportId, type SourceId, type SourceProcedures, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { CLOCK_SKEW_LIMIT, COPY_MAX_AGE, EXCHANGE_LIMIT } from "./copy.ts";
 import { EXCHANGE_CHECKPOINT, EXCHANGE_FORMAT, EXCHANGE_PAGE, importOf, importPage, itemProblem, parsePage, sharedItem, sharePage, type ExchangePage, type ImportInput, type ReceivedPage, type SharedItem } from "./exchange.ts";
 import { LOUD_STEADY, steadyPasses } from "./instance.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
-import { exchangeWorker, serveEntries, TAKE_NOTE_ITEMS, takeNoteText, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type ExchangeWorkerOptions, type TakeNote } from "./peers.ts";
+import { exchangeWorker, parseEntries, serveEntries, TAKE_NOTE_ITEMS, takeNoteText, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type ExchangeWorkerOptions, type PeerMemory, type TakeNote } from "./peers.ts";
 import { openRuntime, type CopyChecks, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
 import { EMPTY_RUNTIME, fold, rebuild, type FoldContext, type RuntimeState } from "./state.ts";
 
@@ -943,6 +943,77 @@ describe("two runtimes", () => {
       await old.round();
       expect(old.watches()[0]).not.toHaveProperty("fetched");
       expect(old.watches()[0]!.read).toBeDefined();
+    });
+
+    it("keeps the free memory of a copy and the first read under its floor, and reaches the stage memory after the limit (AL-312)", async () => {
+      const clock = fakeWallClock(T0);
+      const a = open("a", [], clock);
+      const b = open("b", [], clock);
+      // Made-up sizes in bytes.
+      let memory: PeerMemory | undefined = { available: 100, floor: 300 };
+      let fail = false;
+      const call: ExchangeCall = async (_peer, input) => {
+        if (fail) throw new Error("The copy stopped.");
+        return wire(serveEntries({ runtime: b.runtime, clock, configHash: HASH, memory: () => memory }, input));
+      };
+      const memoryOf = (worker: ExchangeWorker, at: number): boolean => stagesOf(worker, at).includes("memory");
+      const worker = workerOf(a.runtime, call, clock);
+      await worker.round();
+      expect(worker.watches()[0]).toMatchObject({ memory: { available: 100, floor: 300 }, memoryLowSince: T0 });
+      expect(memoryOf(worker, T0 + MEMORY_LOW_LIMIT - 1)).toBe(false);
+      // A later read under the floor, and a failed read, keep the first time.
+      await clock.advance(MINUTE);
+      memory = { available: 200, floor: 300 };
+      await worker.round();
+      fail = true;
+      await clock.advance(MINUTE);
+      await worker.round();
+      expect(worker.watches()[0]).toMatchObject({ memory: { available: 200, floor: 300 }, memoryLowSince: T0 });
+      expect(memoryOf(worker, T0 + MEMORY_LOW_LIMIT)).toBe(true);
+      worker.shift(-4 * SECOND);
+      expect(worker.watches()[0]).toMatchObject({ memoryLowSince: T0 - 4 * SECOND });
+      // A read at the floor ends the span, and the next read under the floor starts a new span.
+      fail = false;
+      memory = { available: 300, floor: 300 };
+      await worker.round();
+      expect(worker.watches()[0]).not.toHaveProperty("memoryLowSince");
+      expect(worker.watches()[0]).toMatchObject({ memory: { available: 300, floor: 300 } });
+      await clock.advance(MINUTE);
+      memory = { available: 299, floor: 300 };
+      await worker.round();
+      expect(worker.watches()[0]).toMatchObject({ memoryLowSince: clock.now() });
+      // A read with no floor ends the span and gives no memory. A copy of an older build tells nothing.
+      memory = { available: 10 };
+      await worker.round();
+      expect(worker.watches()[0]).not.toHaveProperty("memoryLowSince");
+      expect(worker.watches()[0]).not.toHaveProperty("memory");
+      memory = { available: 10, floor: 300 };
+      await worker.round();
+      memory = undefined;
+      await worker.round();
+      expect(worker.watches()[0]).not.toHaveProperty("memoryLowSince");
+      expect(worker.watches()[0]).not.toHaveProperty("memory");
+      // A value that is not valid gives none, and the read still passes.
+      const bad = workerOf(a.runtime, async (_peer, input) => ({ ...(wire(serveEntries({ runtime: b.runtime, clock, configHash: HASH }, input)) as object), memory: { available: -1, floor: 300 } }), clock);
+      expect((await bad.round()).problems).toEqual([]);
+      expect(bad.watches()[0]).not.toHaveProperty("memory");
+      expect(bad.watches()[0]!.read).toBeDefined();
+    });
+
+    it("checks the free memory of an answer (AL-312)", () => {
+      const answer = serveEntries({ runtime: open("b", [], fakeWallClock(T0)).runtime, clock: fakeWallClock(T0), configHash: HASH, memory: () => ({ available: 100, floor: 0 }) }, { after: 0 });
+      expect(answer.memory).toEqual({ available: 100, floor: 0 });
+      const memoryOf = (memory: unknown): unknown => {
+        const parsed = parseEntries({ ...(wire(answer) as object), memory });
+        return parsed.tag === "ok" ? parsed.value.memory : "not valid";
+      };
+      expect(memoryOf({ available: 100, floor: 0 })).toEqual({ available: 100, floor: 0 });
+      expect(memoryOf({ available: 0 })).toEqual({ available: 0 });
+      for (const value of [undefined, null, 5, [], { floor: 10 }, { available: -1 }, { available: "100" }, { available: 100, floor: -1 }, { available: 100, floor: null }, { available: Number.POSITIVE_INFINITY }]) {
+        expect(memoryOf(value)).toBeUndefined();
+      }
+      // A source with no memory function, or with no read, gives no field.
+      expect(serveEntries({ runtime: open("c", [], fakeWallClock(T0)).runtime, clock: fakeWallClock(T0), configHash: HASH, memory: () => undefined }, { after: 0 })).not.toHaveProperty("memory");
     });
 
     it("keeps the end of the last run of a copy in its read, on the clock of that copy (AL-222)", async () => {
