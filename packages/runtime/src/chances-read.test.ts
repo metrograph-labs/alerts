@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   CHANCES_READ_SCHEMA,
   chancesRead,
+  chancesReadText,
   fetchTryOf,
   hourChance,
   joinedParts,
+  localDate,
   MIN_SOURCE_FETCHES,
   measuredChance,
   programPart,
@@ -81,6 +83,22 @@ describe("chancesRead", () => {
     expect(read.chances.map((chance) => chance.part)).toEqual(["program-home", "provider:twilio", "source:nws", "region:cloud"]);
     expect(read.chances[0]?.successes).toBe(8);
     expect(unknown).toEqual(["source:gone"]);
+  });
+
+  it("keeps each record when the input gives no parts", () => {
+    const { read, unknown } = chancesRead({ date: "2026-11-03", reader: "alerts-runtime", chances: [record(sourcePart("gone")), record(programPart("home"))] });
+    expect(read.chances.map((chance) => chance.part)).toEqual(["program-home", "source:gone"]);
+    expect(unknown).toEqual([]);
+    expect(chancesReadText(read).endsWith("}\n")).toBe(true);
+    expect(JSON.parse(chancesReadText(read))).toEqual(read);
+  });
+});
+
+describe("localDate", () => {
+  it("gives the date of a time in the time zone of the process", () => {
+    const time = new Date(2026, 11, 2, 23, 30).getTime();
+    expect(localDate(time)).toBe("2026-12-02");
+    expect(localDate(new Date(2026, 0, 5, 0, 1).getTime())).toBe("2026-01-05");
   });
 });
 

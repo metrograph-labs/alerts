@@ -1,5 +1,13 @@
 # @mark1russell7/alerts
 
+## 0.9.1
+
+### Patch Changes
+
+- 9c15670: A person with no policies of their own gets only the steps of the policies of the configuration on the channels of their contacts. The first step that stays moves to the time 0. The new function `reachablePolicies` gives these policies.
+- 1bffea4: The check of a configuration keeps a place with a position and no region code. Such a place gets its zone codes from the outlines of the runtime at the start. A place with no region code and no position is still a problem.
+- 806de8e: Each live chance has `areaKm2`: the area of the smallest shape of the incident that reaches the place. `riskNow` of stack-endurance 0.8.41 scales the band by the share of this area that one event reaches. `shapeAreaKm2` gives the area of a circle or a polygon.
+
 ## 0.9.0
 
 ### Minor Changes

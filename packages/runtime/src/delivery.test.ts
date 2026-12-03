@@ -35,12 +35,12 @@ import {
   type WatchedPlace,
 } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
-import type { DeliveryOptions } from "./delivery.ts";
+import { createDispatcher, type DeliveryOptions } from "./delivery.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { heldOf, holdStep } from "./heartbeat.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { openRuntime, type RuntimeOptions } from "./runtime.ts";
-import { rebuild, REFUSAL_LIMIT, refusalStreak, refusalWait } from "./state.ts";
+import { EMPTY_RUNTIME, rebuild, REFUSAL_LIMIT, refusalStreak, refusalWait } from "./state.ts";
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
 const SECOND = 1000;
@@ -247,6 +247,44 @@ describe("the routes of the delivery in the view (AL-154)", () => {
     expect(routeLines(runtime)).toEqual([]);
     log.close();
     expect(() => openRuntime({ log: openRuntimeLog(":memory:"), clock, sources: [], watch: () => ({ places: [KANSAS], kinds: ["met"] }), view: VIEW, run: "run-0", routeLimit: 0 })).toThrow("The limit of the routes is 0, not an integer of 1 or more.");
+  });
+});
+
+describe("the named parts of the delivery step (AL-300)", () => {
+  it("names each large part before the first call, and waits for a turn between them", async () => {
+    const clock = fakeWallClock(T0);
+    const order: string[] = [];
+    const pushover = channel(PUSHOVER, "poll", () => clock.now());
+    const dispatcher = createDispatcher(
+      { ...DELIVERY, channels: [pushover.procedures] },
+      {
+        clock,
+        run: "run-1",
+        places: [KANSAS],
+        moving: () => false,
+        state: () => EMPTY_RUNTIME,
+        append: () => [],
+        cut: (found) => found,
+        phase: (phase, work) => {
+          order.push(phase);
+          return work();
+        },
+        turn: async () => {
+          order.push("turn");
+          await settle();
+        },
+      },
+    );
+    await dispatcher.step(clock.now());
+    expect(order).toEqual(["delivery: incidents of the merge", "turn", "delivery: cut of the incidents", "delivery: holds of the places", "turn", "delivery: routes"]);
+  });
+
+  it("does no turn and names nothing without the two functions", async () => {
+    const clock = fakeWallClock(T0);
+    const pushover = channel(PUSHOVER, "poll", () => clock.now());
+    const dispatcher = createDispatcher({ ...DELIVERY, channels: [pushover.procedures] }, { clock, run: "run-1", places: [KANSAS], state: () => EMPTY_RUNTIME, append: () => [] });
+    const step = await dispatcher.step(clock.now());
+    expect(step.routes).toEqual([]);
   });
 });
 

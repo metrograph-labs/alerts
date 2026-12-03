@@ -2027,7 +2027,7 @@
     "id": "us-courts",
     "name": "The federal courts of the US, through PACER",
     "issues": null,
-    "note": "The records of courtlistener-api name this issuer."
+    "note": "The records of courtlistener-api name this issuer. Round 85: the records of govinfo-uscourts-rss and pacer-cmecf-rss also name this issuer."
   },
   {
     "id": "us-dol",
@@ -3780,5 +3780,47 @@
     "name": "The Insurance Commission of the Philippines",
     "issues": null,
     "note": "The record of ph-insurance-commission names this issuer."
+  },
+  {
+    "id": "nl-judiciary",
+    "name": "The courts of the Netherlands, through the Council for the Judiciary (Raad voor de rechtspraak)",
+    "issues": null,
+    "note": "The record of rechtspraak-open-data names this issuer."
+  },
+  {
+    "id": "cjeu",
+    "name": "The Court of Justice of the European Union: the Court of Justice and the General Court",
+    "issues": null,
+    "note": "The record of eu-cellar-cjeu-judgments names this issuer."
+  },
+  {
+    "id": "at-courts",
+    "name": "The courts of Austria, through the Legal Information System (RIS) of the Federal Chancellery",
+    "issues": null,
+    "note": "The records of ris-ogd-judikatur and bka-ecli-sitemaps name this issuer."
+  },
+  {
+    "id": "de-federal-courts",
+    "name": "The federal courts of Germany",
+    "issues": null,
+    "note": "The record of rechtsprechung-im-internet-feeds names this issuer."
+  },
+  {
+    "id": "scc-canada",
+    "name": "The Supreme Court of Canada",
+    "issues": null,
+    "note": "The record of scc-decisions-feeds names this issuer."
+  },
+  {
+    "id": "us-supreme-court",
+    "name": "The Supreme Court of the US",
+    "issues": null,
+    "note": "The record of supremecourt-docket names this issuer."
+  },
+  {
+    "id": "echr",
+    "name": "The European Court of Human Rights (ECHR) of the Council of Europe",
+    "issues": null,
+    "note": "The record of hudoc-rss names this issuer."
   }
 ]

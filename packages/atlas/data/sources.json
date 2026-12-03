@@ -34951,5 +34951,419 @@
       "https://www.insurance.gov.ph/feed/"
     ],
     "round": 84
+  },
+  {
+    "id": "rechtspraak-open-data",
+    "name": "Rechtspraak Open Data: the web service of the published rulings of the courts of the Netherlands",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://www.rechtspraak.nl/uitspraken/open-data",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.rechtspraak.nl/uitspraken/open-data",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The open data page offers the web service for queries, at 10 requests a second or less, and gives no complete set. The record on data.overheid.nl gives the licence as public domain. The Atom feed states a copyright of the Rechtspraak. The data host has no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Days to months: a ruling of 2026-11-27 came on 2026-12-02, and a ruling of 2026-09-22 came the same day.",
+    "history": "The service holds 3807774 ECLIs: the published rulings from 1999 and the ECLI register from 1913.",
+    "rateLimit": "10 requests per second.",
+    "calibration": null,
+    "coverage": "The Netherlands: the published rulings of all courts, with the ECLI, the court, the date and the case number. The courts publish a selection of their rulings.",
+    "origins": [
+      "nl-judiciary"
+    ],
+    "path": [
+      "data.rechtspraak.nl"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One open web service gives the new rulings of all Dutch courts as Atom, sorted by the time of publication, in the public domain.",
+    "evidence": [
+      "https://data.rechtspraak.nl/uitspraken/zoeken?max=5&sort=DESC",
+      "https://www.rechtspraak.nl/uitspraken/open-data",
+      "https://data.overheid.nl/dataset/uitspraken-rechtspraak-nl",
+      "https://www.rechtspraak.nl/robots.txt"
+    ],
+    "round": 85
+  },
+  {
+    "id": "govinfo-uscourts-rss",
+    "name": "GovInfo: the RSS feed of the new opinions of each federal court in the USCOURTS collection",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://www.govinfo.gov/feeds",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.govinfo.gov/about/policies",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The policy page cites Title 17 Section 105: public documents of the US government can generally be reprinted with no legal restriction. The robots.txt disallows /app/search/ but not /rss/. The GPO repository usgpo/rss documents one feed for each court."
+    },
+    "cost": "free",
+    "delay": "The feed updates each hour, with a ttl of 15 minutes. The round did not measure the time from the opinion to the item.",
+    "history": "The feed of the Northern District of California gave 99 items from 2026-12-01 to 2026-12-02.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US: the opinions of the selected federal appellate, district and bankruptcy courts in the USCOURTS collection, with one feed for each of 165 courts.",
+    "origins": [
+      "us-courts"
+    ],
+    "path": [
+      "www.govinfo.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One feed format gives the new opinions of 165 federal courts, with the case number and the files. The opinions have no copyright.",
+    "evidence": [
+      "https://www.govinfo.gov/rss/uscourts-cand.xml",
+      "https://www.govinfo.gov/feeds",
+      "https://www.govinfo.gov/about/policies",
+      "https://www.govinfo.gov/robots.txt",
+      "https://raw.githubusercontent.com/usgpo/rss/master/README.md"
+    ],
+    "round": 85
+  },
+  {
+    "id": "eu-cellar-cjeu-judgments",
+    "name": "Cellar of the Publications Office: the judgments of the Court of Justice and the General Court of the EU",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://publications.europa.eu/webapi/rdf/sparql",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://op.europa.eu/en/web/cellar/legal-notice",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "Round 84 read the legal notice: the Cellar data and metadata are under CC0 1.0. The robots.txt of op.europa.eu permits each path."
+    },
+    "cost": "free",
+    "delay": "Same day: the query of 2026-12-02 gave judgments of the General Court of that date.",
+    "history": "The query gave 21 judgments from 2026-11-25 to 2026-12-02. The round did not measure the start of the history.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The EU: the judgments of the Court of Justice and the General Court, with the ECLI and the date.",
+    "origins": [
+      "cjeu"
+    ],
+    "path": [
+      "publications.europa.eu"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One open endpoint gives each new judgment of the courts of the EU with its ECLI under CC0. A filter on the resource type finds them.",
+    "evidence": [
+      "https://publications.europa.eu/webapi/rdf/sparql?query=PREFIX%20cdm%3A%20%3Chttp%3A%2F%2Fpublications.europa.eu%2Fontology%2Fcdm%23%3E%0APREFIX%20xsd%3A%20%3Chttp%3A%2F%2Fwww.w3.org%2F2001%2FXMLSchema%23%3E%0ASELECT%20%3Fw%20%3Fdate%20%3Fecli%20WHERE%20%7B%0A%20%20%3Fw%20cdm%3Awork_has_resource-type%20%3Chttp%3A%2F%2Fpublications.europa.eu%2Fresource%2Fauthority%2Fresource-type%2FJUDG%3E%20%3B%0A%20%20%20%20%20cdm%3Awork_date_document%20%3Fdate%20.%0A%20%20FILTER(%3Fdate%20%3E%3D%20%222026-11-01%22%5E%5Exsd%3Adate)%0A%20%20OPTIONAL%20%7B%20%3Fw%20cdm%3Acase-law_ecli%20%3Fecli%20%7D%0A%7D%20ORDER%20BY%20DESC(%3Fdate)%20LIMIT%2030&format=application%2Fsparql-results%2Bjson",
+      "https://op.europa.eu/robots.txt",
+      "https://op.europa.eu/en/web/cellar/legal-notice"
+    ],
+    "round": 85
+  },
+  {
+    "id": "pacer-cmecf-rss",
+    "name": "PACER: the CM/ECF RSS feed of the new docket entries of each federal court that turns it on",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://pacer.uscourts.gov/help/faqs/how-can-i-receive-case-alerts-using-rss-feed",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://pacer.uscourts.gov/help/faqs/how-can-i-receive-case-alerts-using-rss-feed",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The PACER FAQ calls the feed free and tells users to subscribe to it. It names no rule for automated reading or for a copy. The robots.txt of ecf.dcd.uscourts.gov disallows /cgi-bin/, the path of the feed. The hosts of two other courts have no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Minutes to hours: the feed of 2026-12-02 gave entries of the same hour.",
+    "history": "One day: the feed of the Northern District of California gave 2370 entries from 2026-12-01 22:30 to 2026-12-02 23:10 GMT.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US: the new docket entries of each federal district and bankruptcy court with a feed. Each entry has the case number and the entry type.",
+    "origins": [
+      "us-courts"
+    ],
+    "path": [
+      "ecf.cand.uscourts.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The robots.txt of some courts disallows /cgi-bin/, the path of the feed. An adapter can read only the courts whose robots.txt permits it.",
+      "The terms name no rule for automated reading.",
+      "Each court chooses the entry types of its feed, and the feed keeps only the recent entries.",
+      "The items name the parties, and many parties are natural persons."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One feed format gives each new filing on a federal docket within minutes, as in the example of the class. A filter on the case number follows one docket.",
+    "evidence": [
+      "https://ecf.cand.uscourts.gov/cgi-bin/rss_outside.pl",
+      "https://ecf.cand.uscourts.gov/robots.txt",
+      "https://ecf.dcd.uscourts.gov/robots.txt",
+      "https://pacer.uscourts.gov/help/faqs/how-can-i-receive-case-alerts-using-rss-feed"
+    ],
+    "round": 85
+  },
+  {
+    "id": "ris-ogd-judikatur",
+    "name": "RIS of Austria: the Judikatur interface of the OGD API of the Federal Chancellery",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://www.ris.bka.gv.at/UI/Ogd.aspx",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ris.bka.gv.at/UI/Ogd.aspx",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The OGD page gives the data under CC BY 4.0, with attribution. It asks for 0.5 requests a second or less and no parallel connections. Reads occur only from 20:00 to 05:00 Vienna time or on weekends and holidays."
+    },
+    "cost": "free",
+    "delay": "Weeks to months, plus the night window: a VfGH decision of 2026-10-07 changed in the RIS on 2026-12-02.",
+    "history": "The query for one week gave 18 VfGH documents. The round did not measure the start of the history.",
+    "rateLimit": "0.5 requests per second, with no parallel connections, from 20:00 to 05:00 Vienna time and on weekends and holidays.",
+    "calibration": null,
+    "coverage": "Austria: the decisions of the constitutional, administrative and ordinary courts in the RIS, with the ECLI, the norms and the keywords.",
+    "origins": [
+      "at-courts"
+    ],
+    "path": [
+      "data.bka.gv.at"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The terms permit reads only from 20:00 to 05:00 Vienna time and on weekends and holidays. A decision of a work day comes in the next night window.",
+      "A use above the scale of a manual search needs a notice to the RIS team first. The round did not contact the team."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "One open JSON interface gives the new decisions of the courts of Austria under CC BY 4.0. A filter on the time in the RIS finds them.",
+    "evidence": [
+      "https://data.bka.gv.at/ris/api/v2.6/Judikatur?Applikation=Vfgh&ImRisSeit=EinerWoche",
+      "https://www.ris.bka.gv.at/UI/Ogd.aspx",
+      "https://data.bka.gv.at/robots.txt",
+      "https://www.ris.bka.gv.at/robots.txt"
+    ],
+    "round": 85
+  },
+  {
+    "id": "bka-ecli-sitemaps",
+    "name": "RIS of Austria: the daily ECLI sitemaps in the schema of the ECLI search engine of the e-Justice portal",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://data.bka.gv.at/robots.txt",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.ris.bka.gv.at/UI/Ogd.aspx",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The robots.txt names the sitemaps only in a group for the agent DG_JUSTICE_CRAWLER, and it has no group that disallows other agents. The OGD page gives the data under CC BY 4.0, but it does not name the sitemaps."
+    },
+    "cost": "free",
+    "delay": "One day: the sitemap of 2026-12-01 came at 21:00 that day.",
+    "history": "The robots.txt lists 39 daily sitemaps from 2026-10-17 to 2026-12-02.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Austria: each decision of the day with an ECLI, 71 decisions on 2026-12-01, with the links to the HTML, PDF and XML text.",
+    "origins": [
+      "at-courts"
+    ],
+    "path": [
+      "data.bka.gv.at"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The sitemaps serve the crawler of the e-Justice portal. The terms do not name other readers."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The ECLI sitemap schema is one format that many EU states can serve, so one adapter can read each of them. First find the states that permit other readers.",
+    "evidence": [
+      "https://data.bka.gv.at/robots.txt",
+      "https://data.bka.gv.at/ecli/2026/12/01/sitemap_index.xml",
+      "https://data.bka.gv.at/ecli/2026/12/01/sitemap_001.xml.gz"
+    ],
+    "round": 85
+  },
+  {
+    "id": "rechtsprechung-im-internet-feeds",
+    "name": "Rechtsprechung im Internet: the RSS feeds of the new decisions of the federal courts of Germany",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://www.rechtsprechung-im-internet.de/jportal/docs/feed/bsjrs-bgh.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The root robots.txt sends a redirect to /jportal/docs/eclicrawler/robots.txt. That file disallows each path for each agent, and it gives sitemaps only to the agent DG_JUSTICE_CRAWLER. The round found no terms page."
+    },
+    "cost": "free",
+    "delay": "Days to weeks: the BGH feed of 2026-12-02 gave decisions from 2026-11-10 to 2026-11-30.",
+    "history": "The BGH feed gave 283 items from 2026-11-04 to 2026-12-02.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Germany: the decisions of the federal courts, one feed for each court.",
+    "origins": [
+      "de-federal-courts"
+    ],
+    "path": [
+      "www.rechtsprechung-im-internet.de"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The robots.txt disallows each path for each agent but the crawler of the e-Justice portal."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The feeds fit the class, but the robots.txt of the host disallows all paths for other agents. The round read one feed once, before it followed the redirect.",
+    "evidence": [
+      "https://www.rechtsprechung-im-internet.de/robots.txt",
+      "https://www.rechtsprechung-im-internet.de/jportal/docs/eclicrawler/robots.txt",
+      "https://www.rechtsprechung-im-internet.de/jportal/docs/feed/bsjrs-bgh.xml"
+    ],
+    "round": 85
+  },
+  {
+    "id": "scc-decisions-feeds",
+    "name": "Supreme Court of Canada: the RSS and JSON feeds of its judgments and leave decisions",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://decisions.scc-csc.ca/scc-csc/en/rss/index.do",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.scc-csc.ca/resources-ressources/terms-avis/",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The terms put the decisions under the Reproduction of Federal Law Order: a free copy with no permission, but not as an official version. The terms do not name automated reading. The robots.txt disallows only four item paths and the agent BUbiNG."
+    },
+    "cost": "free",
+    "delay": "Same day: the judgment of 2026-12-02 came in the feed that day.",
+    "history": "The feed of judgments gives the 100 newest documents.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Canada: the judgments and the leave decisions of the Supreme Court of Canada.",
+    "origins": [
+      "scc-canada"
+    ],
+    "path": [
+      "decisions.scc-csc.ca"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The terms do not name automated reading."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The feeds give each new judgment and leave decision of the court on the same day, as RSS and JSON Feed. The decisions are free to copy.",
+    "evidence": [
+      "https://decisions.scc-csc.ca/scc-csc/scc-csc/en/rss.do",
+      "https://decisions.scc-csc.ca/scc-csc/scc-l-csc-a/en/json/rss.do",
+      "https://decisions.scc-csc.ca/scc-csc/en/rss/index.do?iframe=true",
+      "https://www.scc-csc.ca/resources-ressources/terms-avis/",
+      "https://decisions.scc-csc.ca/robots.txt"
+    ],
+    "round": 85
+  },
+  {
+    "id": "supremecourt-docket",
+    "name": "Supreme Court of the US: the docket pages and the docket alerts",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://www.supremecourt.gov/docket/docket.aspx",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The robots.txt disallows /rss/ and asks for a crawl delay of one second. The round found no terms page and did not read the docket pages."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The US: the docket of each case of the Supreme Court.",
+    "origins": [
+      "us-supreme-court"
+    ],
+    "path": [
+      "www.supremecourt.gov"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The robots.txt disallows /rss/."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The robots.txt disallows /rss/, and the court sends its docket alerts by email. The round found no feed that it can read.",
+    "evidence": [
+      "https://www.supremecourt.gov/robots.txt"
+    ],
+    "round": 85
+  },
+  {
+    "id": "hudoc-rss",
+    "name": "HUDOC: the search feeds of the judgments and decisions of the ECHR",
+    "classes": [
+      "civic.court-ruling"
+    ],
+    "url": "https://www.echr.coe.int/echr-rss-feeds",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.echr.coe.int/copyright-and-disclaimer",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The page permits a free copy with the source only for private use or for information and education on the work of the Court. Other uses need written permission. The hudoc host gives no robots.txt."
+    },
+    "cost": "free",
+    "delay": "Days: the feed of 2026-12-02 gave a chamber judgment of 2026-12-01.",
+    "history": "The search feed gave the 20 newest chamber judgments, from 2026-11-24 to 2026-12-01.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The member states of the Council of Europe: the judgments and decisions of the ECHR.",
+    "origins": [
+      "echr"
+    ],
+    "path": [
+      "hudoc.echr.coe.int"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The terms limit a copy to private use and to information and education on the work of the Court."
+    ],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The terms limit a copy to private use and education, and they do not name automated reading. A use in alerts needs written permission.",
+    "evidence": [
+      "https://hudoc.echr.coe.int/app/transform/rss?library=echreng&query=contentsitename:ECHR%20AND%20(documentcollectionid=%22GRANDCHAMBER%22%20OR%20documentcollectionid=%22CHAMBER%22)&sort=kpdate%20Descending&start=0&length=20",
+      "https://www.echr.coe.int/echr-rss-feeds",
+      "https://www.echr.coe.int/copyright-and-disclaimer",
+      "https://hudoc.echr.coe.int/robots.txt"
+    ],
+    "round": 85
   }
 ]

@@ -27,12 +27,15 @@ export interface RunningCode {
   readonly slot: SlotName | undefined;
   /** The commit of the stage of that slot, or `undefined` when the slot has no stage. */
   readonly commit: string | undefined;
+  /** The commit time of that commit in seconds, when the mark of the stage has it (AL-295). */
+  readonly time?: number | undefined;
 }
 
 /** This function gives the record of the code of a start from the real path of its checkout and the marks of the stages. */
 export function runningCode(slots: Slots, realCheckout: string, marks: DeployFile, pid: number, at: string, platform: NodeJS.Platform = process.platform): RunningCode {
   const slot = SLOT_NAMES.find((name) => samePath(slots[name], realCheckout, platform));
-  return { format: 1, pid, at, slot, commit: slot === undefined ? undefined : marks.marks[slot]?.sha };
+  const mark = slot === undefined ? undefined : marks.marks[slot];
+  return { format: 1, pid, at, slot, commit: mark?.sha, ...(mark?.time === undefined ? {} : { time: mark.time }) };
 }
 
 /** This function reads a record of the running code from the text of the file, or gives `undefined` for a bad text. */
@@ -46,11 +49,12 @@ export function parseRunningCode(text: string | undefined): RunningCode | undefi
   }
   if (typeof value !== "object" || value === null) return undefined;
   const record = value as Record<string, unknown>;
-  const { format, pid, at, slot, commit } = record;
+  const { format, pid, at, slot, commit, time } = record;
   if (format !== 1 || typeof pid !== "number" || !Number.isInteger(pid) || typeof at !== "string") return undefined;
   if (slot !== undefined && slot !== "a" && slot !== "b") return undefined;
   if (commit !== undefined && typeof commit !== "string") return undefined;
-  return { format: 1, pid, at, slot, commit };
+  if (time !== undefined && !(typeof time === "number" && Number.isSafeInteger(time) && time >= 0)) return undefined;
+  return { format: 1, pid, at, slot, commit, ...(time === undefined ? {} : { time }) };
 }
 
 /** The outcome of a comparison of the running code and the live link. */

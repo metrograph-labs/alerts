@@ -14,8 +14,9 @@
  * code 1. A value that the gate cannot read gives a warning annotation of the workflow, and no failure.
  *
  * - The people of each county and zone: the county totals of the Census Population Estimates, the municipio totals of
- *   Puerto Rico, the town totals and the county crosswalk of Connecticut, and the zone-county file of the NWS. The
- *   functions of `@procedures/geo` read them. The tally then gives the harm to one person under each alert.
+ *   Puerto Rico, the town totals and the county crosswalk of Connecticut, the 2020 Census counts of the island areas,
+ *   and the zone-county file of the NWS. The functions of `@procedures/geo` read them. The tally then gives the harm to
+ *   one person under each alert.
  *
  * Start: `node scripts/measure.ts --out=<folder> [--check=data/rates.json] [--cow-years=2021-2025] [--ncei-years=2016-2025] [--alert-years=2021-2025] [--people-vintage=2025] [--people=off]`
  */
@@ -30,9 +31,12 @@ import { decide, robotsFromResponse } from "polite-crawler/robots";
 import {
   countyEstimatesUrl,
   CT_CROSSWALK_URL,
+  ISLAND_AREAS,
+  islandAreaCountsUrl,
   oldCountyPeople,
   parseCountyChange,
   parseCountyEstimates,
+  parseIslandAreaCounts,
   parsePuertoRicoEstimates,
   parseTownEstimates,
   parseZoneCounty,
@@ -40,6 +44,7 @@ import {
   townEstimatesUrl,
   ugcPeople,
   zoneCountyUrl,
+  type CountyPeople,
 } from "@procedures/geo";
 import {
   ALERT_YEARS,
@@ -300,12 +305,18 @@ async function measurePeople(): Promise<PeopleLookup> {
   const towns = await need("census", townEstimatesUrl(vintage, "09"), `the town totals of Connecticut of ${String(vintage)}`);
   const crosswalk = await need("census", CT_CROSSWALK_URL, "the county crosswalk of Connecticut");
   const zones = await need("nws", zoneCountyUrl(), "the zone-county file");
+  // The island areas have no Population Estimates. Their 2020 Census count stands for each year, and the source
+  // census.island-areas-2020 of each row tells that basis. The zone tables need the rows of one year.
+  // The files are ASCII in the rows that the reader reads, so the Latin-1 decode of the requester keeps them. One file at a time.
+  const islands: CountyPeople[] = [];
+  for (const area of ISLAND_AREAS) islands.push(...parseIslandAreaCounts(await need("census", islandAreaCountsUrl(area), `the 2020 Census counts of ${area}`), area));
   const zoneCounty = parseZoneCounty(zones);
   const changes = parseCountyChange(crosswalk);
   const rowsOf = (year: number) => [
     ...parseCountyEstimates(counties, year),
     ...parsePuertoRicoEstimates(puertoRico, year),
     ...oldCountyPeople(changes, parseTownEstimates(towns, year)),
+    ...islands.map((row) => ({ ...row, year })),
   ];
   const years = eachYear(alertYears).filter((year) => year >= FIRST_ESTIMATE_YEAR && year < vintage);
   const byYear = new Map([...years, vintage].map((year) => [year, ugcPeople(zoneCounty, rowsOf(year)).values()] as const));

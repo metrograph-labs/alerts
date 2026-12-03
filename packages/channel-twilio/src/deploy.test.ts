@@ -51,6 +51,14 @@ describe("outageDeployPlan", () => {
     expect(plan.build?.dependencies).not.toBe(BUILD.dependencies);
   });
 
+  it("gives the order of the code in the plan, and keeps it out of the version (AL-295)", () => {
+    const plan = outageDeployPlan(INPUT);
+    expect(plan).not.toHaveProperty("order");
+    const ordered = outageDeployPlan({ ...INPUT, order: 1_764_000_000 });
+    expect(ordered.order).toBe(1_764_000_000);
+    expect(ordered.version).toBe(plan.version);
+  });
+
   it("gives a new version for a new list, a new bundle or a new build", () => {
     const { version } = outageDeployPlan(INPUT);
     const versions = [
