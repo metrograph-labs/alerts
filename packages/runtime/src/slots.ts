@@ -743,6 +743,11 @@ export interface StartKeys {
    * that only the new fold reads (`SNAPSHOT_UPGRADES`). The code of a slot before AL-239 gives no upgrades.
    */
   readonly upgrades?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * This field holds the context key of the old fold of each upgrade with its own key parts, for each set (AL-306). The
+   * code of a slot before AL-306 gives no old keys.
+   */
+  readonly old?: { readonly files: Readonly<Record<string, string>>; readonly good: Readonly<Record<string, string>> | null };
 }
 
 // A record of lists of strings, or undefined.
@@ -766,12 +771,20 @@ export function startKeysOf(stdout: string): StartKeys | undefined {
     return undefined;
   }
   if (typeof value !== "object" || value === null) return undefined;
-  const { files, good, parts, upgrades } = value as Record<string, unknown>;
+  const { files, good, parts, upgrades, old } = value as Record<string, unknown>;
   if (typeof files !== "string" || (good !== null && typeof good !== "string")) return undefined;
   const own = isRecord(parts) ? partsOf(parts["files"]) : undefined;
   const last = isRecord(parts) ? (parts["good"] === null ? null : partsOf(parts["good"])) : undefined;
   const known = upgradesOf(upgrades);
-  return { files, good, ...(own === undefined || last === undefined ? {} : { parts: { files: own, good: last } }), ...(known === undefined ? {} : { upgrades: known }) };
+  const oldOwn = isRecord(old) ? partsOf(old["files"]) : undefined;
+  const oldLast = isRecord(old) ? (old["good"] === null ? null : partsOf(old["good"])) : undefined;
+  return {
+    files,
+    good,
+    ...(own === undefined || last === undefined ? {} : { parts: { files: own, good: last } }),
+    ...(known === undefined ? {} : { upgrades: known }),
+    ...(oldOwn === undefined || oldLast === undefined ? {} : { old: { files: oldOwn, good: oldLast } }),
+  };
 }
 
 // The fold version and the rest of a context key `<version>:<hash>`, or undefined for a key of another form.
@@ -784,14 +797,34 @@ const keyVersion = (key: string): { readonly version: string; readonly rest: str
  * This function gives the old fold version that the new code upgrades exactly, or undefined (AL-239). The keys of the two
  * slots must differ only in the fold version. The new code must upgrade a snapshot of the live version with no new event
  * type. An upgrade with new event types is exact only for a log with no such event, thus the stage still folds for it.
+ * An upgrade with its own key parts gives the old key of each set (AL-306). Then that old key must be the live key.
  */
 export function exactUpgrade(live: StartKeys, next: StartKeys): string | undefined {
-  const sets = [[live.files, next.files], ...(next.good === null ? [] : [[live.good, next.good]])] as const;
-  const read = sets.map(([before, after]) => (before === null || after === null ? undefined : [keyVersion(before), keyVersion(after)] as const));
+  type KeySet = readonly [string | null, string | null, Readonly<Record<string, string>> | undefined];
+  const sets: KeySet[] = [[live.files, next.files, next.old?.files], ...(next.good === null ? [] : [[live.good, next.good, next.old?.good ?? undefined] as KeySet])];
   const from = keyVersion(live.files)?.version;
   if (from === undefined || next.upgrades?.[from]?.length !== 0) return undefined;
-  const same = read.every((pair) => pair !== undefined && pair[0] !== undefined && pair[1] !== undefined && pair[0].version === from && pair[1].version !== from && pair[0].rest === pair[1].rest);
+  const same = sets.every(([before, after, old]) => {
+    if (before === null || after === null) return false;
+    const [was, will] = [keyVersion(before), keyVersion(after)];
+    if (was === undefined || will === undefined || was.version !== from || will.version === from) return false;
+    const oldKey = old?.[from];
+    return oldKey === undefined ? was.rest === will.rest : oldKey === before;
+  });
   return same ? from : undefined;
+}
+
+/**
+ * This function gives the sources of the next slot that are new or changed, for each set (AL-306). The sources are not in
+ * the snapshot key. A start folds the whole log when its snapshot has a fetch of such a source. The stage does not read the
+ * snapshot, thus it takes each new or changed source as a fold. Then the fold reads the snapshot, and it is short when no
+ * source with a fetch changes. A removed source keeps the snapshot.
+ */
+export function sourceChanges(live: StartKeys, next: StartKeys): string[] {
+  if (live.parts === undefined || next.parts === undefined) return [];
+  const pairs = [[live.parts.files, next.parts.files], ...(live.parts.good === null || next.parts.good === null ? [] : [[live.parts.good, next.parts.good]])] as const;
+  const names = pairs.flatMap(([before, after]) => partChanges(before, after).filter((name) => /^the (new )?source /u.test(name)));
+  return [...new Set(names)];
 }
 
 /**
@@ -799,12 +832,13 @@ export function exactUpgrade(live: StartKeys, next: StartKeys): string | undefin
  * upgrade, or when a slot gave no key.
  */
 export const keyFolds = (live: StartKeys | undefined, next: StartKeys | undefined): boolean =>
-  keyChange(live, next).length > 0 && (live === undefined || next === undefined || exactUpgrade(live, next) === undefined);
+  live === undefined || next === undefined || ((live.files !== next.files || (next.good !== null && live.good !== next.good)) && exactUpgrade(live, next) === undefined) || sourceChanges(live, next).length > 0;
 
 /**
  * This function gives the lines about the context keys of the fold from the live slot to the other slot (AL-169). A changed
  * key makes the next start fold the whole log. On a small host, that fold takes longer than the ready window. No change
- * gives no line. With no keys of the live slot, the line tells that the stage cannot compare.
+ * gives no line. With no keys of the live slot, the line tells that the stage cannot compare. A new or changed source gives
+ * lines of a fold with the same key (AL-306). Each set of lines of a fold has the text `deploy.ts fold`.
  */
 export function keyChange(live: StartKeys | undefined, next: StartKeys | undefined): string[] {
   if (next === undefined) return ["The new code gave no key of the fold. Look at the output of `main.ts key` of the slot."];
@@ -813,16 +847,24 @@ export function keyChange(live: StartKeys | undefined, next: StartKeys | undefin
     ...(live.files === next.files ? [] : ["the private files"]),
     ...(next.good === null || live.good === next.good ? [] : ["the last good set"]),
   ];
-  if (changed.length === 0) return [];
-  const upgraded = exactUpgrade(live, next);
-  if (upgraded !== undefined) {
+  const sources = sourceChanges(live, next);
+  const upgraded = changed.length === 0 ? undefined : exactUpgrade(live, next);
+  if (changed.length === 0 || upgraded !== undefined) {
     const to = keyVersion(next.files)?.version ?? "none";
     // This line has no text of the line of a changed key, thus a script that looks for that line does not fold.
-    return [`The fold version goes from ${upgraded} to ${to}, and the new code upgrades each snapshot of version ${upgraded} exactly. The next start reads the old snapshot, thus no fold is necessary.`];
+    const upgrade = upgraded === undefined ? [] : [`The fold version goes from ${upgraded} to ${to}, and the new code upgrades each snapshot of version ${upgraded} exactly. The next start reads the old snapshot, thus no fold is necessary.`];
+    if (sources.length === 0) return upgrade;
+    // A new or changed source makes a snapshot with a fetch of that source invalid (AL-306). The second line is the line of a fold.
+    const named = sources.length <= KEY_PARTS_NAMED ? sources : [...sources.slice(0, KEY_PARTS_NAMED), `and ${String(sources.length - KEY_PARTS_NAMED)} more`];
+    return [
+      ...upgrade,
+      `The snapshot key stays, and the sources change: ${named.join(", ")}. A snapshot with a fetch of a new or changed source does not hold.`,
+      "The next start can fold the whole log. On a small host, stop the runtime, swap, start `deploy.ts fold`, and then start the runtime.",
+    ];
   }
   const named = live.parts === undefined || next.parts === undefined ? [] : namedChanges(live.parts, next.parts);
   return [
-    `The snapshot key changes for ${changed.join(" and ")}: a source, an expectation, the link policy, the retention or the fold version changes.`,
+    `The snapshot key changes for ${changed.join(" and ")}: an expectation, the health options, the link policy, the retention or the fold version changes.`,
     ...(named.length === 0 ? [] : [`The parts that change: ${named.join(", ")}.`]),
     "The next start folds the whole log. On a small host, stop the runtime, swap, start `deploy.ts fold`, and then start the runtime.",
   ];
@@ -913,10 +955,10 @@ export type FilesOutcome = "same" | "fold" | "bad";
 
 /**
  * This function compares the keys of the fold before and after the write of a private file (AL-220). New files that give no key
- * are bad. With no key before the write, the write cannot tell, thus a fold comes before the start.
+ * are bad. A new or changed source is not in the key, but it folds too (AL-306). With no key before the write, the write cannot tell, thus a fold comes before the start.
  */
 export function filesOutcome(before: StartKeys | undefined, after: StartKeys | undefined): FilesOutcome {
   if (after === undefined) return "bad";
   if (before === undefined) return "fold";
-  return before.files === after.files && before.good === after.good ? "same" : "fold";
+  return before.files === after.files && before.good === after.good && sourceChanges(before, after).length === 0 ? "same" : "fold";
 }

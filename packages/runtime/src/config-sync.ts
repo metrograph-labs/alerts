@@ -8,7 +8,7 @@
  * - The mirror reads the texts only when its read of the source tells another hash of the configuration.
  * - The mirror checks the texts with its own `secrets.env` and `copy.json`, as a start does. Texts with problems change no file.
  * - The mirror writes each part, then `config.json`. Then the reload hook reads the files and starts the runtime again.
- * - A set that changes the snapshot key goes to the held folder, not to the private files (AL-179). A start of that set
+ * - A set that changes the snapshot key or adds or changes a source goes to the held folder (AL-179, AL-306). A start of that set
  *   folds the whole log, and on a small host it is not ready in its window. `deploy.ts files --held` folds first, then starts.
  */
 import { join } from "node:path";
@@ -209,8 +209,8 @@ export interface ConfigSyncOptions {
   /** The time limit of the read of the files. The default is `EXCHANGE_LIMIT`. */
   readonly limit?: Duration;
   /**
-   * This function tells if the checked set changes the snapshot key of the live start (AL-179). With it and the port `hold`, such
-   * a set goes to the held folder. An error of the function counts as a change.
+   * This function tells if the checked set changes the snapshot key of the live start (AL-179), or adds or changes a source (AL-306).
+   * With it and the port `hold`, such a set goes to the held folder. An error of the function counts as a change.
    */
   readonly keyChanged?: (checked: CheckedStart) => boolean;
 }
@@ -288,7 +288,7 @@ export function configSync(options: ConfigSyncOptions): ConfigSync {
       } catch (error) {
         return failed(`The held set cannot be written (${codeOf(error)}). The next try of the sync is after ${String(retry)} ms.`);
       }
-      tell(`The configuration of the copy ${source.id} changes the snapshot key of this copy. A start of it folds the whole log, thus the set waits in the folder ${SYNC_HELD_FOLDER} of the host. Start \`deploy.ts files --held\`: it folds, and then it starts the runtime.`);
+      tell(`The configuration of the copy ${source.id} changes the snapshot key or a source of this copy. A start of it can fold the whole log, thus the set waits in the folder ${SYNC_HELD_FOLDER} of the host. Start \`deploy.ts files --held\`: it folds, and then it starts the runtime.`);
       return { kind: "held" };
     }
     const { write, remove } = plan.value;

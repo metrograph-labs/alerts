@@ -16,7 +16,7 @@ import { envelope, EVENT_TYPES, FOLD_TYPES, type RuntimeEvent } from "./events.t
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import type { ReadingStore } from "./readings.ts";
 import { keepsAtBound, openRuntime, REPORT_LIMIT, type Pass, type RuntimeOptions } from "./runtime.ts";
-import { snapshotKey, type StartRead } from "./start-snapshot.ts";
+import { snapshotKey, startReadText, type StartRead } from "./start-snapshot.ts";
 import { rebuild, type RuntimeState } from "./state.ts";
 import type { ViewConfig } from "./view.ts";
 
@@ -352,6 +352,54 @@ describe("a restart from the snapshot of the start (AL-105)", () => {
     }
   });
 
+  it("reads the snapshot with a new or a removed source, and folds the whole log for a changed source with a fetch (AL-306)", async () => {
+    const place = folder();
+    const path = join(place, "runtime.sqlite");
+    const store = openFoldSnapshot(join(place, "snapshot.sqlite"));
+    const clock = fakeWallClock(T0);
+    const seed = SEEDS[0]!;
+    const NEW = "new-feed" as SourceId;
+    const open = (log: RuntimeLog, sources: RuntimeOptions["sources"], run: string) => openRuntime({ log, clock, sources, watch: () => ({ places: [KANSAS], kinds: ["met"] }), view: VIEW, run, startSnapshot: store });
+    const api = (interval: number) => worldSource(API, interval, seed, warningsOf(seed), clock);
+    const other = () => worldSource(NEW, MINUTE, seed, warningsOf(seed), clock);
+    try {
+      let log = openRuntimeLog(path);
+      const first = open(log, [api(MINUTE)], "run-0");
+      for (let at = 0; at < 5; at += 1) {
+        await first.pass();
+        await clock.advance(MINUTE);
+      }
+      expect(await first.writeStartSnapshot()).toBeGreaterThan(0);
+      await first.close();
+      log.close();
+
+      // A new source with no fetch: the start reads the snapshot, and the state is the state of the fold of the whole log.
+      log = openRuntimeLog(path);
+      const added = open(log, [api(MINUTE), other()], "run-1");
+      expect(added.start.snapshot).toBeDefined();
+      expect(added.state()).toEqual(rebuild(log.read(FOLD_TYPES), added.config));
+      await added.close();
+
+      // A removed source: the start reads the snapshot and drops the health of the source.
+      const removed = open(log, [], "run-2");
+      expect(removed.start.snapshot).toBeDefined();
+      expect(removed.state().health[API]).toBeUndefined();
+      expect(removed.state()).toEqual(rebuild(log.read(FOLD_TYPES), removed.config));
+      await removed.close();
+
+      // A changed source with a fetch before the mark: the start folds the whole log, and the line names the source.
+      const count = [...log.read(FOLD_TYPES)].length;
+      const changed = open(log, [api(2 * MINUTE)], "run-3");
+      expect(changed.start).toEqual({ events: count, changed: API });
+      expect(startReadText(changed.start)).toContain(`the source ${API}, which is new or changed`);
+      expect(changed.state()).toEqual(rebuild(log.read(FOLD_TYPES), changed.config));
+      await changed.close();
+      log.close();
+    } finally {
+      store.close();
+    }
+  });
+
   it("folds the whole log for a snapshot of an old fold with no upgrade to the fold of FOLD_VERSION (AL-153, AL-172)", async () => {
     const seed = SEEDS[0]!;
     // A snapshot of the fold after 20 passes, written again as a snapshot of version 1: the rows of version 2 less the rows of the blocks.
@@ -377,7 +425,7 @@ describe("a restart from the snapshot of the start (AL-105)", () => {
       return { log, store, head: read.mark.seq };
     };
     const reopen = (log: RuntimeLog, store: FoldSnapshot) => {
-      // The same sources: they are a part of the key of the snapshot.
+      // The same sources: the snapshot keeps the fields of each source with a fetch (AL-306).
       const clock = fakeWallClock(T0 + 30 * MINUTE);
       return openRuntime({ log, clock, sources: [worldSource(API, MINUTE, seed, warningsOf(seed), clock)], watch: () => ({ places: [KANSAS], kinds: ["met"] }), view: VIEW, run: "run-1", startSnapshot: store });
     };

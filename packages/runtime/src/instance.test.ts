@@ -2744,11 +2744,11 @@ describe("the context key of an instance (AL-169)", () => {
     expect(mode).toBe(runtime);
   });
 
-  it("changes when a key of secrets.env adds a source", () => {
+  it("stays when a key of secrets.env adds a source: the sources are not in the key (AL-306)", () => {
     const without = keys(store(SECRETS));
     const withKey = keys(store({ ...SECRETS, [EIA_KEY]: "a".repeat(40) }));
     expect(withKey.mode).toBe(withKey.runtime);
-    expect(withKey.mode).not.toBe(without.mode);
+    expect(withKey.mode).toBe(without.mode);
   });
 
   it("names the new source of a key of secrets.env in the parts of the key (AL-244)", () => {
@@ -2760,7 +2760,7 @@ describe("the context key of an instance (AL-169)", () => {
       return instanceContextKeyParts({ config: parsed.value, secret, transport: net.transport }, clock, wall);
     };
     const changes = partChanges(parts(store(SECRETS)), parts(store({ ...SECRETS, [EIA_KEY]: "a".repeat(40) })));
-    expect(changes.filter((change) => change.startsWith("the new source "))).toHaveLength(1);
-    expect(changes).toContain("the source order");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatch(/^the new source /u);
   });
 });

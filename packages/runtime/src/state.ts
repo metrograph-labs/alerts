@@ -462,11 +462,10 @@ function foldRest(state: RuntimeState, event: RuntimeEvent, context: FoldContext
   const base: RuntimeState = { ...state, time: Math.max(state.time, event.time) };
   const start = state.start ?? event.time;
   switch (event.type) {
-    case "started": {
-      const health = { ...state.health };
-      for (const source of context.sources) health[source.id] ??= startHealth(source.id, start);
-      return { ...base, start, health, refusals: waiting(state.refusals, event.time) };
-    }
+    // A start gives no health to a source (AL-306). A source with no fetch has the start health in each view, thus the state
+    // of a source with no fetch does not depend on the configuration, and a new source keeps the snapshot of the start.
+    case "started":
+      return { ...base, start, refusals: waiting(state.refusals, event.time) };
     case "fetch": {
       const { record } = event;
       const descriptor = sourceOf(context.sources, record.source);
