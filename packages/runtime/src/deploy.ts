@@ -22,7 +22,7 @@
  * - On Windows, `adopt` also relinks slot a, because the junctions of pnpm name the old path of the checkout.
  * - `fold` folds the log with the code of the live slot, and writes the snapshot of the start (AL-153). Start it while the
  *   runtime is stopped, after a swap that changes the fold version. The stage and the swap tell when the version changes.
- *   The stage also tells when the snapshot key changes for the next start (AL-169): a new source, for example.
+ *   The stage also tells when the snapshot key changes for the next start (AL-169), or when a source is new or changed (AL-306).
  *
  * - `deploy <commit> [--page] [--alone]` does the whole deploy in one command (AL-186). Its steps are the stage and the swap.
  *   Then it folds when the fold version or the snapshot key changes, and it starts the new code. It stops the runtime only for a fold, or before the
@@ -492,10 +492,10 @@ async function liveKeys(): Promise<StartKeys | undefined> {
 }
 
 /**
- * This function writes one private file of the live home (AL-220). A change of the sources changes the key of the fold.
- * Then a start with no fold folds the whole log. On a small host, that start is not ready in its window.
+ * This function writes one private file of the live home (AL-220). A new key of the fold can make a start fold the whole log.
+ * A new or changed source can do this too (AL-306). On a small host, that start is not ready in its window.
  * The function reads the keys before the write. It stops the runtime after the check of the other copies. Then it writes the
- * file and reads the keys again. A new key gets a fold before the start. New files that give no key get the old text back. The output names no text of a file.
+ * file and reads the keys again. A new key or a new or changed source gets a fold before the start. New files that give no key get the old text back. The output names no text of a file.
  */
 async function writeFiles(args: FilesArgs): Promise<void> {
   const path = privatePath(home, args.name);

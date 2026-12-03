@@ -7,13 +7,17 @@
  *
  * - `FOLD_VERSION`. A change of the fold raises it. A gate test pins the digest of the fold of a seeded log for each version.
  * - The id of the first event of the log, and the count of its recoveries. A new log and a salvage give a new key.
- * - The hash of the context of the fold: the sources, the health options, the retention, the link policy and the expectations.
+ * - The hash of the context of the fold: the health options, the retention, the link policy and the expectations.
+ *
+ * The sources are not in the key (AL-306). The snapshot keeps the fields of each source with a fetch before its mark. A start
+ * reuses the snapshot when each such source is the same, and it drops the health of a removed source. Thus a new source
+ * keeps the snapshot.
  *
  * The store of `@mark1russell7/sqlite` also checks that the log has the event of the mark at the position of the mark.
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LINK_POLICY, healthSource, type Duration } from "@mark1russell7/alerts";
+import { DEFAULT_LINK_POLICY, healthSource, type Duration, type HealthSource } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { foldSnapshot, openDatabase, openOrQuarantine, setAutocheckpoint, type FoldKey, type FoldMark, type FoldRow, type FoldSnapshotFile, type Quarantined } from "@mark1russell7/sqlite";
@@ -28,7 +32,7 @@ import { withJoins, type FoldContext, type RuntimeState } from "./state.ts";
  * index. Then a start ignores each snapshot of the old fold, and it folds the whole log. The gate test of the digests fails
  * until the change raises the version.
  */
-export const FOLD_VERSION = 10;
+export const FOLD_VERSION = 11;
 
 /**
  * The upgrade of a snapshot of an old fold to the fold of `FOLD_VERSION`, with no fold of the log (AL-153). The field `since`
@@ -37,7 +41,13 @@ export const FOLD_VERSION = 10;
  */
 export interface SnapshotUpgrade {
   readonly since: readonly RuntimeEvent["type"][];
-  readonly upgrade: (snapshot: StartSnapshot) => StartSnapshot;
+  /** This function gives the snapshot of `FOLD_VERSION` from a snapshot of the old fold in the same fold context. */
+  readonly upgrade: (snapshot: StartSnapshot, context: FoldContext) => StartSnapshot;
+  /**
+   * This function gives the parts of the context key of the old fold, when they are not the parts of `FOLD_VERSION` (AL-306).
+   * The key of the old snapshot has these parts.
+   */
+  readonly context?: (context: FoldContext) => Record<string, unknown>;
 }
 
 /**
@@ -61,12 +71,68 @@ export const SNAPSHOT_UPGRADES: Readonly<Record<number, SnapshotUpgrade>> = {
   // version 8 refuses a shared check-in, thus its log has no such import. Thus each snapshot of version 8 is a snapshot of version 9.
   // Version 10 (AL-304) retires a dormant live incident. A snapshot of version 9 holds such incidents past their time, and
   // only a fold of the log gives the times of their retirements. Thus no older version has an upgrade.
+  // Version 11 (AL-306) gives no health to a source with no fetch, and its key has no sources. A start of version 10 gave the
+  // start health to each source of the configuration. Only a fetch changes that health, and `fetched` keeps each source with a
+  // fetch. Thus the upgrade drops the health of each source with no fetch, and it gives the same state for each log.
+  10: {
+    since: [],
+    upgrade: (snapshot, context) => {
+      const health = Object.fromEntries(Object.entries(snapshot.state.health).filter(([source]) => snapshot.state.fetched[source] !== undefined));
+      const state = { ...snapshot.state, health };
+      return { state, entries: snapshot.entries, sources: snapshotSources(state, context) };
+    },
+    context: (context) => ({ sources: context.sources.map(healthSource), ...contextParts(context) }),
+  },
 };
 
 /** The content of a snapshot: the state and the entry index at the position of its mark. */
 export interface StartSnapshot {
   readonly state: RuntimeState;
   readonly entries: EntrySnapshot;
+  /**
+   * The fields that the fold reads of each source with a fetch before the mark, by its id (AL-306). The value is `null` for a
+   * source that was not in the configuration. A snapshot of a version before 11 has no sources.
+   */
+  readonly sources?: Readonly<Record<string, HealthSource | null>>;
+}
+
+/** This function gives the sources of a snapshot of a state in a fold context: each source with a fetch (AL-306). */
+export function snapshotSources(state: RuntimeState, context: FoldContext): Record<string, HealthSource | null> {
+  const configured = new Map(context.sources.map((source) => [source.id as string, healthSource(source)]));
+  return Object.fromEntries(Object.keys(state.fetched).map((source) => [source, configured.get(source) ?? null]));
+}
+
+/** The outcome of the check of the sources of a snapshot for a start (AL-306). */
+export type SnapshotReuse = { readonly snapshot: StartSnapshot } | { readonly changed: string } | { readonly unrecorded: true };
+
+/**
+ * This function gives the snapshot for a fold context, or the id of a source that makes the snapshot invalid (AL-306). The
+ * health of a source comes only from its fetches. Thus for each source with a fetch before the mark:
+ *
+ * - The same fields keep the health of the source.
+ * - A source that left the configuration has no health. The snapshot drops its health.
+ * - A new source or a source with changed fields needs a fold of its fetches. Then the snapshot is invalid.
+ *
+ * A source with no fetch before the mark has no health in the snapshot, thus the fold after the mark gives its health. A
+ * snapshot with no sources is invalid, because it does not tell which source each health holds.
+ */
+export function reuseSnapshot(snapshot: StartSnapshot, context: FoldContext): SnapshotReuse {
+  if (snapshot.sources === undefined) return { unrecorded: true };
+  const now = snapshotSources(snapshot.state, context);
+  const removed: string[] = [];
+  for (const [source, field] of Object.entries(now)) {
+    const was = snapshot.sources[source];
+    if (was === undefined) return { changed: source };
+    if (field === null) {
+      if (was !== null) removed.push(source);
+      continue;
+    }
+    if (was === null || canonicalHash(was, { form: "json" }) !== canonicalHash(field, { form: "json" })) return { changed: source };
+  }
+  if (removed.length === 0) return { snapshot: { ...snapshot, sources: now } };
+  const health = { ...snapshot.state.health };
+  for (const source of removed) delete health[source];
+  return { snapshot: { ...snapshot, state: { ...snapshot.state, health }, sources: now } };
 }
 
 /** The facts of the log in the key of a snapshot. */
@@ -83,6 +149,24 @@ export function snapshotKey(context: FoldContext, log: SnapshotLog): FoldKey {
   return { version: FOLD_VERSION, key: canonicalHash({ first: log.first, recoveries: log.recoveries, ...contextParts(context) }, { form: "json" }) };
 }
 
+/** This function gives the key of the snapshots of an old fold version on a log (AL-306). The key has the parts of that version. */
+export function upgradeKey(version: number, context: FoldContext, log: SnapshotLog): FoldKey {
+  const parts = SNAPSHOT_UPGRADES[version]?.context?.(context) ?? contextParts(context);
+  return { version, key: canonicalHash({ first: log.first, recoveries: log.recoveries, ...parts }, { form: "json" }) };
+}
+
+/**
+ * This function gives the context key of the old fold of each upgrade with its own parts of the key (AL-306). A stage
+ * compares it with the context key of the live slot. When they are the same, the next start upgrades the live snapshot.
+ */
+export function upgradeContextKeys(context: FoldContext): Record<string, string> {
+  const keys: Record<string, string> = {};
+  for (const [version, upgrade] of Object.entries(SNAPSHOT_UPGRADES)) {
+    if (upgrade.context !== undefined) keys[version] = `${version}:${canonicalHash(upgrade.context(context), { form: "json" })}`;
+  }
+  return keys;
+}
+
 /**
  * This function gives the part of the key of a fold context with no part of the log (AL-169). Two builds with the same
  * context key give the same snapshot key on each log. Thus a stage compares the context keys of the two slots, and it tells
@@ -97,8 +181,9 @@ export type ContextKeyParts = Readonly<Record<string, string>>;
 
 /**
  * This function gives the hash of each part of the context key of a fold (AL-244). A stage compares the parts of two slots,
- * and it names each part that changes the key. The parts are the fold version, each source and each expectation. The
- * other parts are the order of the sources, the order of the expectations, the health options, the retention and the link policy.
+ * and it names each part that changes the key. The parts are the fold version, each expectation, the order of the
+ * expectations, the health options, the retention and the link policy. The parts also have each source, which is not in
+ * the key (AL-306). A stage reads a new or changed source from them.
  */
 export function contextKeyParts(context: FoldContext): ContextKeyParts {
   const parts = contextParts(context);
@@ -110,7 +195,6 @@ export function contextKeyParts(context: FoldContext): ContextKeyParts {
     health: hash(parts["health"]),
     retention: hash(parts["retention"]),
     link: hash(parts["link"]),
-    "source order": hash(sources.map((source) => source.id)),
     "expectation order": hash(expectations.map((expectation) => expectation.id)),
   };
   for (const source of sources) named[`source ${source.id}`] = hash(source);
@@ -118,11 +202,20 @@ export function contextKeyParts(context: FoldContext): ContextKeyParts {
   return named;
 }
 
+/**
+ * This function gives the name of each source part of `after` that is new or changed from `before` (AL-306). The sources
+ * are not in the key, thus a start can fold the whole log for such a source. A removed source does not fold.
+ */
+export function sourcePartChanges(before: ContextKeyParts, after: ContextKeyParts): string[] {
+  return Object.entries(after)
+    .filter(([name, hash]) => name.startsWith("source ") && before[name] !== hash)
+    .map(([name]) => name);
+}
+
 // The parts of the key that the fold context gives.
 function contextParts(context: FoldContext): Record<string, unknown> {
   return {
-    // Only the fields that the fold reads (AL-156). Thus a change of the kinds or of the text of a source keeps the snapshot.
-    sources: context.sources.map(healthSource),
+    // The sources are not in the key (AL-306): `reuseSnapshot` checks the sources of the snapshot.
     health: context.health ?? null,
     // The retention with its defaults. Thus a change of a default of the core gives a new key.
     retention: context.retention === undefined ? null : retention(context.retention),
@@ -147,6 +240,7 @@ const NUMBER_TAG = "~number";
 export function* snapshotRows(snapshot: StartSnapshot): Generator<FoldRow> {
   yield* rowsOf("state", snapshot.state);
   yield* rowsOf("entries", snapshot.entries);
+  yield* rowsOf("sources", snapshot.sources);
 }
 
 /** This function gives the snapshot of rows of `snapshotRows`. It throws when a row is not in the form of `snapshotRows`. */
@@ -167,10 +261,12 @@ export function readSnapshot(rows: Iterable<FoldRow>): StartSnapshot {
       record[key] = item;
     } else put(root, part, value);
   }
-  const { state, entries } = root;
+  const { state, entries, sources } = root;
   if (!isRecord(state) || !isRecord(entries)) throw new Error("The snapshot has no state or no entry index.");
+  if (sources !== undefined && !isRecord(sources)) throw new Error("The snapshot has sources that are not a record.");
   // The rows keep the form of the state and of the index, thus the casts hold for rows of `snapshotRows`.
-  return { state: withJoins(state as unknown as Omit<RuntimeState, "merge" | "escalationEnds">), entries: entries as unknown as EntrySnapshot };
+  const read = { state: withJoins(state as unknown as Omit<RuntimeState, "merge" | "escalationEnds">), entries: entries as unknown as EntrySnapshot };
+  return sources === undefined ? read : { ...read, sources: sources as Record<string, HealthSource | null> };
 }
 
 // The rows of one value at a path.
@@ -265,6 +361,8 @@ export interface StartRead {
   readonly fault?: string;
   /** The version of the old fold of the snapshot that the open upgraded (AL-153). It is undefined for a snapshot of `FOLD_VERSION`. */
   readonly upgraded?: number;
+  /** The id of a new or changed source with a fetch before the mark of the snapshot (AL-306). Then the open folded the whole log. */
+  readonly changed?: string;
 }
 
 /** This function gives the line of the output for the read of the log at a start. The line has counts and positions only. */
@@ -273,6 +371,7 @@ export function startReadText(start: StartRead): string {
   const upgraded = start.upgraded === undefined ? "" : ` It upgraded the snapshot from the fold version ${String(start.upgraded)}.`;
   if (start.snapshot !== undefined) return `The start read the snapshot at the position ${String(start.snapshot.seq)} of the log, and it folded the ${folded} after it.${upgraded}`;
   if (start.fault !== undefined) return `The read of the snapshot failed (${start.fault}). The start folded the ${folded} of the whole log.`;
+  if (start.changed !== undefined) return `The snapshot has a fetch of the source ${start.changed}, which is new or changed. The start folded the ${folded} of the whole log.`;
   return `The start had no snapshot of this log and of this configuration. It folded the ${folded} of the whole log.`;
 }
 
