@@ -14,6 +14,7 @@
  */
 import { readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { totalmem } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ONLY_COPY } from "@mark1russell7/alerts";
@@ -115,13 +116,15 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
   // The heap limit of the runtime comes from the environment of the supervisor (AL-274). A bad value gives a warning and no
   // limit, because a supervisor that does not start sends no alert.
   const heap = runtimeHeap(process.env[RUNTIME_HEAP_VARIABLE], (text) => out.warn(text));
+  // The stall excuse of the liveness probe comes from the memory of the host: a small host pages for minutes (AL-274).
+  const memory = totalmem();
   // The ready window of each start comes from the measured starts of this host, in the file `host/runtime.ready.json` (AL-84).
   // The supervisor reads it at each start of the runtime, and it writes the time of each start that ends.
   // The supervisor also writes its lines about the runtime into the log of the runtime. Thus the next start names the stop (AL-222).
   // A release of a hold makes a new group, because a stopped group does not start again (AL-259).
   // Each start waits for the swap back after the stops so far. Thus a start after the last stop runs the good code (AL-252).
   const newGroup = (): GroupSupervisor =>
-    superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath, heap }), ports, {
+    superviseGroup(hostGroup({ home, root: ROOT, node: process.execPath, heap, memory }), ports, {
       notesInLog: true,
       beforeStart: startAfterSwapBack(() => swapBack),
       beforeStartLimit: SWAP_BACK_START_LIMIT,

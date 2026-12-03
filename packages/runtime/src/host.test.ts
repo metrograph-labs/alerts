@@ -30,6 +30,9 @@ import {
   RUNTIME_PROFILE,
   RUNTIME_PROGRAM,
   LIVENESS_STALL,
+  livenessStall,
+  SMALL_HOST_MEMORY,
+  SMALL_HOST_STALL,
   PROBE_TIMEOUT,
   runtimeReady,
   runtimeDiscovery,
@@ -125,6 +128,20 @@ describe("the host of the instance", () => {
     expect(program?.alive?.stall).toEqual(LIVENESS_STALL);
     expect(LIVENESS_STALL).toEqual({ share: 0.5, most: 6 });
     expect(groupProblems(hostGroup(OPTIONS))).toEqual([]);
+  });
+
+  it("excuses at most 30 liveness failures in sequence on a host with less than 2 GiB of memory (AL-274)", () => {
+    const GiB = 1024 ** 3;
+    expect(SMALL_HOST_STALL).toEqual({ share: 0.5, most: 30 });
+    expect(SMALL_HOST_MEMORY).toBe(2 * GiB);
+    expect(livenessStall(964 * 1024 ** 2)).toEqual(SMALL_HOST_STALL);
+    expect(livenessStall(SMALL_HOST_MEMORY - 1)).toEqual(SMALL_HOST_STALL);
+    expect(livenessStall(SMALL_HOST_MEMORY)).toEqual(LIVENESS_STALL);
+    expect(livenessStall(32 * GiB)).toEqual(LIVENESS_STALL);
+    const small = hostGroup({ ...OPTIONS, memory: GiB });
+    expect(small.programs[0]?.alive?.stall).toEqual(SMALL_HOST_STALL);
+    expect(groupProblems(small)).toEqual([]);
+    expect(hostGroup({ ...OPTIONS, memory: 16 * GiB }).programs[0]?.alive?.stall).toEqual(LIVENESS_STALL);
   });
 
   it("gives the readiness probe the time of the liveness probe, thus a slow first pass does not stop a start (AL-159)", () => {
