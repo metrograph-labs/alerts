@@ -4,7 +4,7 @@
  * This module is a leaf: it imports no module of the runtime. Thus the events and the joint watch both use it, with no
  * import cycle (AL-265).
  */
-import type { Duration } from "@mark1russell7/alerts";
+import type { Duration, Instant } from "@mark1russell7/alerts";
 
 const DAY = 24 * 60 * 60_000;
 
@@ -28,4 +28,12 @@ export interface UptimeWindow extends UptimeWindowSize {
   readonly spans: number;
   /** The share of the window with the check up, from 0 to 1. */
   readonly share: number;
+}
+
+/** The state of a check at the start of a window (AL-297). */
+export interface WindowStart {
+  /** The start of the window: the time of the read minus the window. */
+  readonly at: Instant;
+  /** The value `true` tells that the check was up at the start. */
+  readonly up: boolean;
 }

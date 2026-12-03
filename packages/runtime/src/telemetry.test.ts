@@ -12,7 +12,7 @@ import { createLoop, type LoopTimes } from "./loop.ts";
 import { outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
-import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, uptimeLogRecords } from "./telemetry.ts";
+import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
 
 const SECOND = 1000;
 const T0 = Date.UTC(2026, 3, 1, 18);
@@ -221,6 +221,24 @@ describe("the up time events in the log export", () => {
       attributes: { "alerts.check": "joint", "alerts.uptime.window": "24h", "alerts.uptime.share": 0.99965, "alerts.uptime.down_ms": 30 * SECOND, "alerts.uptime.spans": 1, "alerts.uptime.limit_ms": 600 * SECOND },
     });
     expect(uptimeLogRecords([])).toEqual([]);
+  });
+
+  it("gives a flip record with the mark window-start at the start of the window, before the records of the shares (AL-297)", () => {
+    const start = T0 - 7 * 86_400 * SECOND;
+    const down = uptimeLogRecords([{ ...shares, windowStart: { at: start, up: false } }]);
+    expect(down.map((record) => record.eventName)).toEqual([UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_EVENT]);
+    expect(down[0]).toEqual({
+      eventName: UPTIME_FLIP_EVENT,
+      timestamp: start,
+      severityNumber: SeverityNumber.INFO,
+      severityText: "INFO",
+      body: "The check joint was down at the start of the window.",
+      attributes: { "alerts.check": "joint", "alerts.uptime.state": "down", "alerts.uptime.mark": UPTIME_WINDOW_START_MARK },
+    });
+    const up = uptimeLogRecords([{ ...shares, windowStart: { at: start, up: true } }]);
+    expect(up[0]?.attributes).toMatchObject({ "alerts.uptime.state": "up", "alerts.uptime.mark": "window-start" });
+    // A real flip has no mark. Thus the sink tells the two kinds apart.
+    expect(uptimeLogRecords([flipDown])[0]?.attributes).not.toHaveProperty("alerts.uptime.mark");
   });
 
   it("sends the records to the logger provider of the context, with the resource of the runtime", async () => {
