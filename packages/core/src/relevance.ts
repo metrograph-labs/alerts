@@ -199,7 +199,49 @@ function highOf(result: TwoTerminalReliability<number>): number {
  * decides, so an alert is not lost.
  */
 export function canReach(input: RelevanceInput, graph: InterestGraph, policy: RelevancePolicy, options: RelevanceOptions = {}): boolean {
-  return highOf(reachOf(input, graph, policy, FLOAT_REACH, "high", options)) > 0;
+  return kept(reaches, input, graph, policy, options, () => highOf(reachOf(input, graph, policy, FLOAT_REACH, "high", options)) > 0);
+}
+
+// The results of each graph and policy, by the key of the input (AL-300). A route assesses each live incident for each
+// person, and most incidents give the same entries, so the sums of the paths repeat. The time and the kind change the
+// result only through the active mutes, so the key holds the ids of the active mutes and not the time or the kind. The
+// graph and the policy are values that do not change, so an object is a key. A table that holds `KEPT_MAX` results starts again.
+const KEPT_MAX = 4096;
+const relevances = new WeakMap<InterestGraph, WeakMap<RelevancePolicy, Map<string, Relevance>>>();
+const reaches = new WeakMap<InterestGraph, WeakMap<RelevancePolicy, Map<string, boolean>>>();
+
+function kept<T>(
+  tables: WeakMap<InterestGraph, WeakMap<RelevancePolicy, Map<string, T>>>,
+  input: RelevanceInput,
+  graph: InterestGraph,
+  policy: RelevancePolicy,
+  options: RelevanceOptions,
+  calculate: () => T,
+): T {
+  let byPolicy = tables.get(graph);
+  if (byPolicy === undefined) {
+    byPolicy = new WeakMap();
+    tables.set(graph, byPolicy);
+  }
+  let table = byPolicy.get(policy);
+  if (table === undefined) {
+    table = new Map();
+    byPolicy.set(policy, table);
+  }
+  const key = keyOf(input, graph, options);
+  const known = table.get(key);
+  if (known !== undefined) return known;
+  const found = calculate();
+  if (table.size >= KEPT_MAX) table.clear();
+  table.set(key, found);
+  return found;
+}
+
+// The key of an input: the ids of the active mutes, the mandatory flag, the budget and each entry in its order.
+function keyOf(input: RelevanceInput, graph: InterestGraph, options: RelevanceOptions): string {
+  const mutes = activeMutes(input, graph).map((mute) => mute.id);
+  const entries = input.entries.map((entry) => `${entry.node}${entry.kind}${entry.hit.value},${entry.hit.low},${entry.hit.high}`);
+  return [mutes.join(""), input.mandatory ? "1" : "0", String(options.maxSteps ?? ""), ...entries].join("");
 }
 
 /**
@@ -214,6 +256,10 @@ export function canReach(input: RelevanceInput, graph: InterestGraph, policy: Re
  * - The why comes from the strongest path. Its coverage is the reach of the shown paths alone, divided by the reach.
  */
 export function relevance(input: RelevanceInput, graph: InterestGraph, policy: RelevancePolicy, options: RelevanceOptions = {}): Relevance {
+  return kept(relevances, input, graph, policy, options, () => relevanceOf(input, graph, policy, options));
+}
+
+function relevanceOf(input: RelevanceInput, graph: InterestGraph, policy: RelevancePolicy, options: RelevanceOptions): Relevance {
   const muted = muteOf(input, graph, policy);
   if (muted?.effect === "absent") return { reach: NONE, best: 0, noisyOr: 0, paths: [], muted };
   const parts = partsOf(input, graph, policy);

@@ -482,6 +482,22 @@ describe("relevance", () => {
     expect(two).toEqual(one);
   });
 
+  it("keeps the result of one input, and the active mutes, not the time, change the key (AL-300)", () => {
+    const tornado = input("met.tornado", TORNADO);
+    const first = relevance(tornado, PERSON_GRAPH, POLICY);
+    expect(first.muted).toBeDefined();
+    // The same input gives the kept result, and the result of a new graph with the same values is equal.
+    expect(relevance({ ...tornado }, PERSON_GRAPH, POLICY)).toBe(first);
+    expect(relevance(tornado, graphOf(EDGES, MUTES), POLICY)).toEqual(first);
+    // An other time with the same active mutes gives the kept result.
+    expect(relevance({ ...tornado, at: AT + 60_000 }, PERSON_GRAPH, POLICY)).toBe(first);
+    // After the end of the mute, the input has a new key and the mute has no effect.
+    const after = relevance({ ...tornado, at: Date.UTC(2026, 11, 2) }, PERSON_GRAPH, POLICY);
+    expect(after.muted).toBeUndefined();
+    expect(after).toEqual(relevance({ ...tornado, at: Date.UTC(2026, 11, 2) }, graphOf(EDGES, MUTES), POLICY));
+    expect(after.reach.value).toBeGreaterThan(0);
+  });
+
   it("refuses an entry of the person, an edge from the person and two edges with one id", () => {
     expect(() => relevance(input("x", [entry("person", "place")]), graphOf([]), POLICY)).toThrow(RangeError);
     const from: InterestEdge = { id: "a", from: "person", to: "place:a", kind: "geographic", weight: point(1), origin: "base", on: true };
