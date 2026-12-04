@@ -113,7 +113,7 @@ jobs:
   # Measure blocks and Measure merge, and a dispatch for each gate that the input gate does not name.
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -333,7 +333,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [changes, faults-cases]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
@@ -347,7 +347,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [changes, nwr-decode]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
@@ -361,7 +361,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [changes, blocks-measure]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
