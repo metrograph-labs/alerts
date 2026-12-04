@@ -245,6 +245,15 @@ jobs:
 
 A `push` filter can stay, because the ruleset reads only pull requests. With the patterns of the old filter, the gate runs on the same pull requests as before. `changes` also reads the old name of a moved file, so a move out of the gate paths starts the gate too. A pull request with 3000 files or more always starts the gate, because the API gives no more files. The conventions rule `gate-trigger` finds a pull request trigger with `paths` or `paths-ignore`. `actions-test.yml` of the template is an example.
 
+### Drafts and the gates of alerts
+
+In this repository, a draft pull request starts no heavy gate job:
+
+- The gate jobs of `start-gate.yml` and all the jobs of `measure-fold.yml` skip a draft. The type `ready_for_review` starts them when a person marks the pull request ready.
+- A skipped job passes a check of the ruleset. Thus "Start gate OK" fails on a draft that changes a file of the gate, with the reason in the log.
+- The workflow `gates.yml` holds four gates with one job `changes`: "Faults OK", "NWR decoder OK", "Measure blocks OK" and "Measure merge OK".
+- To start one gate by hand, start `gates.yml` with `workflow_dispatch`. Set its input `gate` to `faults`, `nwr`, `blocks` or `merge`.
+
 ## Release
 
 The `release.yml` of a repository keeps four jobs:

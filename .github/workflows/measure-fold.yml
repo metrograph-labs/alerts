@@ -12,6 +12,8 @@
 #
 # The nightly run (ci-trigger-cut-1203) pairs main with the fixed NIGHT_BASE on the same limits. Thus a change that the
 # filter of a pull request does not select gets a measure within a day.
+#
+# A draft pull request runs no job (AL-314). The type ready_for_review starts the run when a person marks it ready.
 name: Measure fold
 
 on:
@@ -20,6 +22,7 @@ on:
   # start-gate-workflow.test.ts of the testkit holds the list: no file of it imports a runtime or testkit file that it
   # leaves out. On the 150 merges before 12-03, the list selects 59, and the list before it 89.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - packages/testkit/scripts/fold-profile.ts
       - packages/testkit/scripts/fold-pair.ts
@@ -88,7 +91,7 @@ defaults:
 jobs:
   measure:
     # The nightly run is for the pair jobs only.
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.base == '')
+    if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.base == '')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -118,7 +121,7 @@ jobs:
           retention-days: 90
 
   pair:
-    if: github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.base != ''
+    if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || github.event_name == 'schedule' || inputs.base != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -160,7 +163,7 @@ jobs:
 
   pair-verdict:
     needs: pair
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.base != '')
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || github.event_name == 'schedule' || inputs.base != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

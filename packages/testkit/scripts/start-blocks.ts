@@ -1,8 +1,8 @@
 /**
  * This script measures the blocks of the event loop in a start and in its next passes (AL-115). It seeds one log with the
  * live cache files, and it opens the home two times with `openMeasuredRuntime`. The first start folds the whole log. The
- * second start reads the snapshot that the first start wrote. Time on a shared computer tells nothing, thus the workflow
- * `measure-blocks.yml` starts it in CI.
+ * second start reads the snapshot that the first start wrote. Time on a shared computer tells nothing, thus the job
+ * `blocks-measure` of the workflow `gates.yml` starts it in CI.
  *
  * Usage: node scripts/start-blocks.ts <folder> [size in MB] [passes]. With the environment variable `BLOCK_LIMIT_MS`, the
  * script is a gate. It exits with 1 when one part of a snapshot write between two pauses has more work than the limit

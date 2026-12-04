@@ -1,6 +1,6 @@
 /**
  * This script makes the SAME audio of a weekly test, and examines what the decoder `multimon-ng` hears in it. The CI
- * job of the decoder (`.github/workflows/nwr.yml`) uses it. The dongle is not part of the job.
+ * job of the decoder (`nwr-decode` in `.github/workflows/gates.yml`) uses it. The dongle is not part of the job.
  *
  * Usage:
  * - `node scripts/same-fixture.ts wav --out <file> --at <instant> [--seed <n>]` writes a WAV file, and writes the header to the standard output.

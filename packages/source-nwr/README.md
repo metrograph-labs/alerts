@@ -48,6 +48,6 @@ receiver.start();
 
 The unit tests use fake processes and the test clock of `@mark1russell7/algebra/clock`. They need no dongle and no decoder.
 
-The test helper `src/same-audio.test-helpers.ts` makes the SAME audio of a message as 16-bit mono PCM, with seeded noise. The repository has no WAV file. The CI job `.github/workflows/nwr.yml` makes the audio of a weekly test, decodes it with the real `multimon-ng`, and gives the lines to the source. Then it starts the receiver with the real decoder and a script in the place of `rtl_fm`.
+The test helper `src/same-audio.test-helpers.ts` makes the SAME audio of a message as 16-bit mono PCM, with seeded noise. The repository has no WAV file. The job `nwr-decode` of `gates.yml` makes the audio of a weekly test, decodes it with the real `multimon-ng`, and gives the lines to the source. Then it starts the receiver with the real decoder and a script in the place of `rtl_fm`.
 
 The dongle is not bought yet. The bench test with the real dongle and a real transmitter waits for it (AL-192).
