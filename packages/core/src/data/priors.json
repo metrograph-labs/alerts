@@ -29,22 +29,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 7.361599832642789e-7
+              "high": 7.355968568880219e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 7.361599832642789e-7
+              "high": 7.355968568880219e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 29476.324983509174
+            "people": 29498.89019150036
           }
         }
       }
@@ -113,22 +114,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 7.968402296817532e-7
+              "high": 7.810822066110461e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 7.968402296817532e-7
+              "high": 7.810822066110461e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 78464.13653483993
+            "people": 72658.15444444444
           }
         },
         "watch": {
@@ -147,22 +149,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 0.00000116071047392274
+              "high": 0.0000011392197480812028
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 0.00000116071047392274
+              "high": 0.0000011392197480812028
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 30267.828253968237
+            "people": 29982.17973251027
           }
         },
         "advisory": {
@@ -181,22 +184,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 1.9520144720535979e-7
+              "high": 1.904139291368917e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.9520144720535979e-7
+              "high": 1.904139291368917e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 121921.34139030382
+            "people": 111338.7908591359
           }
         }
       }
@@ -229,22 +233,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 0.0000197578085719504
+              "high": 0.000020142548382904402
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 0.0000197578085719504
+              "high": 0.000020142548382904402
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 23338.11111111111
+            "people": 22892.333333333336
           }
         }
       }
@@ -275,24 +280,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 2.7061523369502197e-9,
+              "value": 2.7203064423773236e-9,
               "low": 0,
-              "high": 8.406890238687289e-9
+              "high": 8.432641686888302e-9
             },
             "injuries": {
-              "value": 6.765380842375549e-10,
+              "value": 6.800766105943309e-10,
               "low": 0,
-              "high": 3.7694289457606364e-9
+              "high": 3.78914435275003e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 173507.851659889
+            "people": 172180.6292279788
           }
         }
       }
@@ -323,24 +329,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 3.937320030337293e-8,
-              "low": 1.2784370965586485e-8,
-              "high": 9.18839152330887e-8
+              "value": 3.93731995163235e-8,
+              "low": 1.2784370710033679e-8,
+              "high": 9.188391339637789e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 2.9048597928364996e-8
+              "high": 2.9048597347698903e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 46929.021160276025
+            "people": 46929.02209836232
           }
         },
         "watch": {
@@ -369,6 +376,7 @@
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
@@ -405,24 +413,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 2.0447477661828206e-7,
-              "low": 1.5526627059791472e-7,
-              "high": 2.64331064874681e-7
+              "value": 2.0951233574627854e-7,
+              "low": 1.5909150044609622e-7,
+              "high": 2.7084327821803294e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.3004875902615813e-8
+              "high": 1.3325271564101165e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 46753.513800238834
+            "people": 45629.362377978316
           }
         },
         "watch": {
@@ -439,24 +448,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 2.3041585893940383e-7,
-              "low": 1.6461246776352338e-7,
-              "high": 3.1376100188683826e-7
+              "value": 2.364144157852415e-7,
+              "low": 1.6889792471930003e-7,
+              "high": 3.2192933376507133e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 2.124940819858954e-8
+              "high": 2.1802607026163167e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 55622.92915683588
+            "people": 54211.60531107524
           }
         },
         "advisory": {
@@ -473,24 +483,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 1.856350008460913e-8,
-              "low": 1.1767666658077503e-8,
-              "high": 2.785436472057407e-8
+              "value": 1.8883470466804002e-8,
+              "low": 1.197050043301032e-8,
+              "high": 2.833447739786098e-8
             },
             "injuries": {
-              "value": 8.071086993308318e-10,
-              "low": 2.0434223072107963e-11,
-              "high": 4.496921850395919e-9
+              "value": 8.210204550784349e-10,
+              "low": 2.078643823285012e-11,
+              "high": 4.574433192363408e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 52410.765078155826
+            "people": 51522.69248775653
           }
         }
       }
@@ -564,24 +575,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 1.8844460790302165e-8,
-              "low": 1.0294061814388753e-8,
-              "high": 2.5660070734957037e-8
+              "value": 1.9161114094214795e-8,
+              "low": 1.0537836647817034e-8,
+              "high": 2.6046738904928136e-8
             },
             "injuries": {
-              "value": 1.939870963707576e-9,
-              "low": 5.947508371183455e-10,
-              "high": 3.9968755933067285e-9
+              "value": 1.9724676273456406e-9,
+              "low": 6.004268630308444e-10,
+              "high": 4.064037178667645e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 183516.6269643493
+            "people": 180483.86248283577
           }
         },
         "watch": {
@@ -598,24 +610,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 3.5860660927580285e-8,
+              "value": 3.6632765972380505e-8,
               "low": 0,
-              "high": 9.181753471209954e-8
+              "high": 9.379443028286154e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 3.307141382667432e-8
+              "high": 3.378346443571964e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 196033.11247803163
+            "people": 191901.34270650265
           }
         },
         "advisory": {
@@ -632,24 +645,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 1.3183317485996387e-9,
-              "low": 8.089498945644674e-10,
-              "high": 1.8748944418180845e-9
+              "value": 1.3376777083819965e-9,
+              "low": 8.138980209462772e-10,
+              "high": 1.8964867097671056e-9
             },
             "injuries": {
-              "value": 4.85701170536709e-10,
-              "low": 7.175971920824589e-11,
-              "high": 9.057648855468961e-10
+              "value": 4.928286294038935e-10,
+              "low": 7.276896865037344e-11,
+              "high": 9.127320107440332e-10
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 266859.61616657255
+            "people": 262095.1097743251
           }
         }
       }
@@ -680,24 +694,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 2.482586507742145e-9,
+              "value": 2.5048410364041705e-9,
               "low": 0,
-              "high": 1.3832086708295601e-8
+              "high": 1.3956081005833837e-8
             },
             "injuries": {
-              "value": 4.96517301548429e-9,
+              "value": 5.009682072808341e-9,
               "low": 0,
-              "high": 1.7935912126542568e-8
+              "high": 1.8096694145318112e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 218204.60540974964
+            "people": 214753.59395217712
           }
         },
         "watch": {
@@ -716,22 +731,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 1.1631542164065179e-8
+              "high": 1.1745326364455472e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.1631542164065179e-8
+              "high": 1.1745326364455472e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 220852.70571528052
+            "people": 218560.96848924685
           }
         },
         "advisory": {
@@ -750,22 +766,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 1.3021450188064878e-9
+              "high": 1.3164260750446596e-9
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.3021450188064878e-9
+              "high": 1.3164260750446596e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 240383.9806961744
+            "people": 237413.59286593413
           }
         },
         "statement": {
@@ -784,22 +801,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 2.909307338470153e-9
+              "high": 2.9376571313857217e-9
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 2.909307338470153e-9
+              "high": 2.9376571313857217e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 290084.18652990734
+            "people": 286498.1929867922
           }
         }
       }
@@ -835,24 +853,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 4.4103599137470976e-8,
-              "low": 2.7141779467598204e-8,
-              "high": 5.9252612843170136e-8
+              "value": 4.474649579216742e-8,
+              "low": 2.762330766582491e-8,
+              "high": 5.968685034072453e-8
             },
             "injuries": {
-              "value": 7.953108041183291e-9,
-              "low": 4.925527586562397e-9,
-              "high": 1.2916494451763724e-8
+              "value": 8.069040224817075e-9,
+              "low": 4.976850461234478e-9,
+              "high": 1.325004219461798e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 250961.94985988186
+            "people": 246918.1745255489
           }
         },
         "watch": {
@@ -871,22 +890,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 0.0000010675573940428222
+              "high": 0.0000010957349755876692
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 0.0000010675573940428222
+              "high": 0.0000010957349755876692
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 54848.23809523809
+            "people": 53437.77777777778
           }
         }
       }
@@ -919,22 +939,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 1.5350942072743837e-7
+              "high": 1.528329998862078e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.5350942072743837e-7
+              "high": 1.528329998862078e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 200252.60972222223
+            "people": 201138.90416666667
           }
         },
         "watch": {
@@ -953,22 +974,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 2.235111651755399e-7
+              "high": 2.2238699390337003e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 2.235111651755399e-7
+              "high": 2.2238699390337003e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 261971.88888888888
+            "people": 263296.1626984127
           }
         },
         "advisory": {
@@ -987,22 +1009,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 4.684286819853357e-8
+              "high": 4.698678255740736e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 4.684286819853357e-8
+              "high": 4.698678255740736e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 237915.63897280963
+            "people": 237186.93454179252
           }
         }
       }
@@ -1023,24 +1046,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 1.0694627565670644e-8,
-              "low": 7.527519643200883e-9,
-              "high": 1.5043451526282196e-8
+              "value": 1.0880238456946338e-8,
+              "low": 7.739422306350866e-9,
+              "high": 1.527329347870919e-8
             },
             "injuries": {
-              "value": 6.416776539402386e-10,
+              "value": 6.528143074167803e-10,
               "low": 0,
-              "high": 1.9500770497032476e-9
+              "high": 1.97987137686971e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 165331.51640851545
+            "people": 162511.05155951623
           }
         },
         "watch": {
@@ -1059,22 +1083,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 2.3634461119329388e-7
+              "high": 2.376504508331879e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 2.3634461119329388e-7
+              "high": 2.376504508331879e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 98163.86163522012
+            "people": 97624.47169811321
           }
         },
         "advisory": {
@@ -1091,24 +1116,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 4.865380386105932e-9,
+              "value": 4.9533495029814066e-9,
               "low": 0,
-              "high": 1.7575426837142782e-8
+              "high": 1.7893201534058186e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 8.97390087137755e-9
+              "high": 9.136154605296791e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 111009.33054280313
+            "people": 109037.85795301107
           }
         }
       }
@@ -1139,24 +1165,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 3.361118907439978e-9,
-              "low": 1.979631081344589e-9,
-              "high": 4.696826779816554e-9
+              "value": 3.419676152038105e-9,
+              "low": 1.9850851312384513e-9,
+              "high": 4.8086497192927415e-9
             },
             "injuries": {
-              "value": 1.7695302483286944e-8,
-              "low": 7.0374959302627705e-9,
-              "high": 2.768275784636967e-8
+              "value": 1.800358915337708e-8,
+              "low": 7.100109785321744e-9,
+              "high": 2.8186941799387235e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 83436.5381755242
+            "people": 82007.80236630052
           }
         }
       }
@@ -1189,22 +1216,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 1.9635251362348874e-8
+              "high": 1.9952555671801465e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.9635251362348874e-8
+              "high": 1.9952555671801465e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 58838.159559602136
+            "people": 57902.459797846495
           }
         }
       }
@@ -1235,24 +1263,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 3.376813007546815e-10,
+              "value": 3.431853593475247e-10,
               "low": 0,
-              "high": 1.8814397875934716e-9
+              "high": 1.9121064392756266e-9
             },
             "injuries": {
-              "value": 1.6884065037734076e-9,
+              "value": 1.7159267967376233e-9,
               "low": 0,
-              "high": 4.389543636610315e-9
+              "high": 4.439865743795048e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 75564.48459029525
+            "people": 74352.56998090247
           }
         },
         "watch": {
@@ -1271,22 +1300,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 2.239546097364537e-9
+              "high": 2.275309005023071e-9
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 2.239546097364537e-9
+              "high": 2.275309005023071e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 76537.10126341735
+            "people": 75334.10453686606
           }
         }
       }
@@ -1307,24 +1337,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 3.457058189999437e-9,
-              "low": 8.752513544492251e-11,
-              "high": 1.926149541640155e-8
+              "value": 3.5892543452959235e-9,
+              "low": 9.087205232098032e-11,
+              "high": 1.9998045251366754e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.2752670928765233e-8
+              "high": 1.3240326609951297e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 78818.33311944973
+            "people": 75915.36787851472
           }
         },
         "watch": {
@@ -1343,22 +1374,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 3.735546932568047e-8
+              "high": 3.880842281802141e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 3.735546932568047e-8
+              "high": 3.880842281802141e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 71300.1581154094
+            "people": 68630.74240057806
           }
         }
       }
@@ -1389,24 +1421,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 3.426694057610782e-9,
-              "low": 1.6429100745419273e-9,
-              "high": 4.837469578011656e-9
+              "value": 3.4640167922606997e-9,
+              "low": 1.6629675840266435e-9,
+              "high": 4.89015814325902e-9
             },
             "injuries": {
-              "value": 4.251242315223376e-8,
-              "low": 1.2458734731942948e-8,
-              "high": 7.018996655131486e-8
+              "value": 4.297545832898431e-8,
+              "low": 1.2610837512202046e-8,
+              "high": 7.109865739292411e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 91113.01995472757
+            "people": 89822.84512530132
           }
         }
       }
@@ -1437,24 +1470,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 4.979864516571837e-7,
-              "low": 3.20916347346953e-7,
-              "high": 6.42654358225238e-7
+              "value": 5.043047674881798e-7,
+              "low": 3.217997382682377e-7,
+              "high": 6.569815358196267e-7
             },
             "injuries": {
-              "value": 8.701784107145175e-7,
-              "low": 2.1982746305605144e-7,
-              "high": 0.0000014146053316588484
+              "value": 8.812189962764585e-7,
+              "low": 2.2197343238474627e-7,
+              "high": 0.0000014387102951675019
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 103491.65932958444
+            "people": 101904.43466869237
           }
         },
         "watch": {
@@ -1471,24 +1505,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 7.838161261676989e-9,
+              "value": 7.901164979876658e-9,
               "low": 0,
-              "high": 1.7060652415603695e-8
+              "high": 1.7338064971396704e-8
             },
             "injuries": {
-              "value": 1.5676322523353978e-8,
+              "value": 1.5802329959753316e-8,
               "low": 0,
-              "high": 6.646818950157982e-8
+              "high": 6.761868210029798e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 118481.55863935134
+            "people": 117145.1450161199
           }
         }
       }
@@ -1596,24 +1631,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 7.382154332130315e-8,
-              "low": 5.2289512860762766e-8,
-              "high": 9.621283690693057e-8
+              "value": 7.508603185794729e-8,
+              "low": 5.298707361638883e-8,
+              "high": 9.757960148078489e-8
             },
             "injuries": {
-              "value": 5.0960678292770564e-8,
-              "low": 3.538493523223857e-8,
-              "high": 7.221481289829048e-8
+              "value": 5.132462937125511e-8,
+              "low": 3.601302169352315e-8,
+              "high": 7.249533070971605e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 208196.1409205094
+            "people": 196219.03172168392
           }
         }
       }
@@ -1644,24 +1680,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 1.2241637167523934e-7,
-              "low": 1.5499876777569142e-8,
-              "high": 2.71532093578002e-7
+              "value": 1.1811451247675032e-7,
+              "low": 1.4906649218689577e-8,
+              "high": 2.564834032976474e-7
             },
             "injuries": {
-              "value": 2.97296902639867e-7,
-              "low": 1.1151512229968338e-7,
-              "high": 4.76001140730442e-7
+              "value": 2.868495303006793e-7,
+              "low": 1.1076468244669896e-7,
+              "high": 4.592738855625231e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 64612.309706070584
+            "people": 63452.3778982488
           }
         },
         "advisory": {
@@ -1678,24 +1715,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 1.4350052869713078e-8,
-              "low": 6.435121328597857e-9,
-              "high": 2.567620847723746e-8
+              "value": 1.4022769591195104e-8,
+              "low": 6.286469406616207e-9,
+              "high": 2.50906082870056e-8
             },
             "injuries": {
-              "value": 3.7831957565607204e-8,
-              "low": 5.6574030143705e-9,
-              "high": 7.162271681822243e-8
+              "value": 3.696911983133255e-8,
+              "low": 5.517893129488788e-9,
+              "high": 6.982502786023243e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 127270.08109845039
+            "people": 122587.66611519447
           }
         }
       }
@@ -1726,24 +1764,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 1.8062215900981834e-7,
+              "value": 1.8478925068917444e-7,
               "low": 0,
-              "high": 7.430032141932063e-7
+              "high": 7.715817565859205e-7
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 8.328667141612738e-8
+              "high": 8.520815877605062e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 165885.22128589265
+            "people": 162144.42509363292
           }
         },
         "watch": {
@@ -1762,22 +1801,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 7.23355540133418e-8
+              "high": 7.397112392550203e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 7.23355540133418e-8
+              "high": 7.397112392550203e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 156431.80316973416
+            "people": 152972.95143149284
           }
         }
       }
@@ -1825,24 +1865,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 4.414815749463592e-9,
-              "low": 3.383905007243236e-9,
-              "high": 5.516328323563255e-9
+              "value": 4.486528106201302e-9,
+              "low": 3.4464067952172885e-9,
+              "high": 5.607584459269063e-9
             },
             "injuries": {
-              "value": 1.8536566127555466e-8,
-              "low": 1.2475791150558113e-8,
-              "high": 2.530545846546649e-8
+              "value": 1.883766608693495e-8,
+              "low": 1.2766236852255249e-8,
+              "high": 2.5756100831094935e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 123023.98116111063
+            "people": 121056.309900149
           }
         },
         "watch": {
@@ -1859,24 +1900,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 1.0050882615446135e-8,
-              "low": 7.155932411445533e-9,
-              "high": 1.2412758265204757e-8
+              "value": 1.0192040487796456e-8,
+              "low": 7.287691837954275e-9,
+              "high": 1.2587087089224897e-8
             },
             "injuries": {
-              "value": 4.756638633123926e-8,
-              "low": 2.7153510107842063e-8,
-              "high": 7.26552030954353e-8
+              "value": 4.823442416899021e-8,
+              "low": 2.7722837864506367e-8,
+              "high": 7.380895934904291e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 91753.39103533323
+            "people": 90482.62356978178
           }
         }
       }
@@ -1912,24 +1954,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 9.480563281403421e-8,
-              "low": 5.4438099671432816e-8,
-              "high": 1.4454482360944663e-7
+              "value": 9.64457710587044e-8,
+              "low": 5.52228240548758e-8,
+              "high": 1.4756255245155533e-7
             },
             "injuries": {
-              "value": 8.205201792357485e-7,
-              "low": 4.870146724967304e-7,
-              "high": 0.0000011800764237232366
+              "value": 8.347151852342631e-7,
+              "low": 4.938793508804011e-7,
+              "high": 0.0000012070105611184848
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 117779.17699644412
+            "people": 115776.24695091555
           }
         },
         "watch": {
@@ -1946,24 +1989,25 @@
           "area": "county",
           "perPerson": {
             "deaths": {
-              "value": 8.40255570992994e-8,
-              "low": 4.7046782834217724e-8,
-              "high": 1.2878487561050693e-7
+              "value": 8.545726279224198e-8,
+              "low": 4.7664206038042905e-8,
+              "high": 1.315947997202569e-7
             },
             "injuries": {
-              "value": 7.028552889438252e-7,
-              "low": 3.806657230685329e-7,
-              "high": 0.0000010536918370359776
+              "value": 7.148311919099486e-7,
+              "low": 3.8530576200153433e-7,
+              "high": 0.0000010833246669144616
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 79750.5600674323
+            "people": 78414.46144768728
           }
         }
       }
@@ -2029,24 +2073,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 0.000002601110751778167,
-              "low": 0.0000021684288373520758,
-              "high": 0.0000030948283014613607
+              "value": 0.0000026624695198995647,
+              "low": 0.000002219580877736316,
+              "high": 0.0000031678335942944673
             },
             "injuries": {
-              "value": 0.0000017409008968594032,
-              "low": 0.0000013905698038058709,
-              "high": 0.0000021526509187401986
+              "value": 0.0000017819677889091576,
+              "low": 0.0000014233725785781534,
+              "high": 0.0000022034307667259093
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 126163.55318690783
+            "people": 123256.01184323861
           }
         },
         "watch": {
@@ -2065,22 +2110,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 6.547496693333232e-8
+              "high": 6.676135076628967e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 6.547496693333232e-8
+              "high": 6.676135076628967e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 150642.52049910877
+            "people": 146176.49647266316
           }
         },
         "statement": {
@@ -2094,7 +2140,29 @@
             "low": 0,
             "high": 0.2169929090655256
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 0.000004584554745665019
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 0.000004584554745665019
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.island-areas-2020",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ],
+            "people": 50289.5
+          }
         }
       }
     },
@@ -2124,24 +2192,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 3.3156456346796577e-7,
-              "low": 1.6220825365780915e-8,
-              "high": 7.0697047777659e-7
+              "value": 3.3767923921733556e-7,
+              "low": 1.6504897771150764e-8,
+              "high": 7.148009240708077e-7
             },
             "injuries": {
-              "value": 4.7366366209709396e-8,
-              "low": 9.673098241438314e-9,
-              "high": 8.415441125129483e-8
+              "value": 4.823989131676223e-8,
+              "low": 9.94500029468279e-9,
+              "high": 8.450548494159978e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 133360.71446339
+            "people": 129560.82257648604
           }
         },
         "watch": {
@@ -2160,22 +2229,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 1.8447328955537833e-8
+              "high": 1.8811492282938015e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.8447328955537833e-8
+              "high": 1.8811492282938015e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 140230.16522837072
+            "people": 135895.43985383984
           }
         }
       }
@@ -2193,7 +2263,29 @@
             "low": 0,
             "high": 0.3688879454113935
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 0.000018167255783590998
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 0.000018167255783590998
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.island-areas-2020",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ],
+            "people": 40610.2
+          }
         },
         "watch": {
           "deaths": {
@@ -2206,7 +2298,29 @@
             "low": 0,
             "high": 0.2169929090655256
           },
-          "area": "zone"
+          "area": "zone",
+          "perPerson": {
+            "deaths": {
+              "value": 0,
+              "low": 0,
+              "high": 0.000009169109491330038
+            },
+            "injuries": {
+              "value": 0,
+              "low": 0,
+              "high": 0.000009169109491330038
+            },
+            "year": 2025,
+            "sources": [
+              "census.ct-crosswalk",
+              "census.island-areas-2020",
+              "census.pep-county",
+              "census.pep-pr",
+              "census.pep-town",
+              "nws.zone-county"
+            ],
+            "people": 50289.5
+          }
         }
       }
     },
@@ -2236,24 +2350,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 3.0041957518465793e-9,
-              "low": 1.8462642878341056e-9,
-              "high": 4.862859220398194e-9
+              "value": 3.0388247160927292e-9,
+              "low": 1.8788377615453587e-9,
+              "high": 4.910470385555187e-9
             },
             "injuries": {
-              "value": 4.642847980126532e-9,
-              "low": 2.320872128398079e-9,
-              "high": 7.256391088203137e-9
+              "value": 4.696365470325127e-9,
+              "low": 2.349904655386052e-9,
+              "high": 7.332026840047038e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 92815.63057499219
+            "people": 91702.93444369183
           }
         }
       }
@@ -2284,24 +2399,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 1.8844171287038407e-8,
-              "low": 1.1029793179520648e-8,
-              "high": 2.7997558670976085e-8
+              "value": 1.89840884226028e-8,
+              "low": 1.1059182325820163e-8,
+              "high": 2.8234300085733994e-8
             },
             "injuries": {
-              "value": 3.7688342574076814e-8,
-              "low": 1.6154648590676422e-8,
-              "high": 6.072159508180322e-8
+              "value": 3.79681768452056e-8,
+              "low": 1.6240762012042254e-8,
+              "high": 6.158722817075517e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 58737.20651109378
+            "people": 58279.48933308404
           }
         },
         "watch": {
@@ -2320,22 +2436,23 @@
             "deaths": {
               "value": 0,
               "low": 0,
-              "high": 3.4515177319569936e-9
+              "high": 3.470807989553873e-9
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 3.4515177319569936e-9
+              "high": 3.470807989553873e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 66490.62122750194
+            "people": 66071.75012186024
           }
         }
       }
@@ -2356,24 +2473,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 2.485830831584552e-9,
+              "value": 2.5270341579326763e-9,
               "low": 0,
-              "high": 1.3850162923790213e-8
+              "high": 1.4079733164722438e-8
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 9.169930281035212e-9
+              "high": 9.321924385041959e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 57378.40381781013
+            "people": 56442.8481624114
           }
         }
       }
@@ -2423,24 +2541,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 5.903880866128024e-7,
-              "low": 5.142204446018845e-8,
-              "high": 0.0000012171524441949773
+              "value": 5.966766370742162e-7,
+              "low": 5.1726077647856946e-8,
+              "high": 0.0000012365190945420951
             },
             "injuries": {
-              "value": 1.760806574108358e-7,
-              "low": 7.887563993390192e-8,
-              "high": 2.907073386740088e-7
+              "value": 1.779561900045908e-7,
+              "low": 7.97741896557227e-8,
+              "high": 2.953649054155366e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 28172.355883903307
+            "people": 27875.439144441967
           }
         }
       }
@@ -2471,24 +2590,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 5.307082809556007e-8,
-              "low": 1.4460014472756512e-8,
-              "high": 1.3588239800444614e-7
+              "value": 5.391383712175581e-8,
+              "low": 1.4689706059582809e-8,
+              "high": 1.3804083592843347e-7
             },
             "injuries": {
-              "value": 1.3267707023890018e-8,
+              "value": 1.3478459280438953e-8,
               "low": 0,
-              "high": 7.392293215257042e-8
+              "high": 7.509716856989675e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 55913.18539635439
+            "people": 55038.9141055532
           }
         }
       }
@@ -2519,24 +2639,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 4.954167810093185e-8,
+              "value": 4.939007374761178e-8,
               "low": 0,
-              "high": 1.6144587336499615e-7
+              "high": 1.6069891314146967e-7
             },
             "injuries": {
-              "value": 6.605557080124246e-8,
+              "value": 6.585343166348238e-8,
               "low": 0,
-              "high": 1.69128496466333e-7
+              "high": 1.6861093999029813e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 145915.84176706825
+            "people": 146363.73493975904
           }
         }
       }
@@ -2567,24 +2688,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 4.658187507346381e-8,
-              "low": 3.385478174750074e-8,
-              "high": 5.92579124497538e-8
+              "value": 4.719135028831725e-8,
+              "low": 3.4347946267733854e-8,
+              "high": 5.957367791190525e-8
             },
             "injuries": {
-              "value": 1.3440811870155705e-7,
-              "low": 5.8081866234248544e-8,
-              "high": 2.4379145512771343e-7
+              "value": 1.3616670864441542e-7,
+              "low": 5.849687186007463e-8,
+              "high": 2.458943582896481e-7
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 71988.52217145298
+            "people": 71058.79204613614
           }
         },
         "watch": {
@@ -2601,24 +2723,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 1.9621926434371584e-9,
+              "value": 1.9848899665564502e-9,
               "low": 0,
-              "high": 5.023992488996613e-9
+              "high": 5.082106650851742e-9
             },
             "injuries": {
               "value": 0,
               "low": 0,
-              "high": 1.8095730318472112e-9
+              "high": 1.8305049540767464e-9
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 70175.76596126119
+            "people": 69373.30231743016
           }
         }
       }
@@ -2649,24 +2772,25 @@
           "area": "zone",
           "perPerson": {
             "deaths": {
-              "value": 1.1698952417417546e-8,
-              "low": 9.248670704192659e-9,
-              "high": 1.4659443451492936e-8
+              "value": 1.1826688503156411e-8,
+              "low": 9.30033830526042e-9,
+              "high": 1.488088037937504e-8
             },
             "injuries": {
-              "value": 5.6472720928521734e-8,
-              "low": 3.5291914172636354e-8,
-              "high": 7.774881767410695e-8
+              "value": 5.70893235152365e-8,
+              "low": 3.587579873341013e-8,
+              "high": 7.869346747941745e-8
             },
             "year": 2025,
             "sources": [
               "census.ct-crosswalk",
+              "census.island-areas-2020",
               "census.pep-county",
               "census.pep-pr",
               "census.pep-town",
               "nws.zone-county"
             ],
-            "people": 72044.5443943879
+            "people": 71266.41549572597
           }
         }
       }
