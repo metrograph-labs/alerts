@@ -635,6 +635,7 @@ ThrottleItem: build/index.d.ts#ThrottleItem
 ThrottleKey: build/index.d.ts#ThrottleKey
 ThrottleResult: build/index.d.ts#ThrottleResult
 ThrottleStreams: build/index.d.ts#ThrottleStreams
+TimeSpan: build/index.d.ts#TimeSpan
 TimedEnd: build/index.d.ts#TimedEnd
 Tombstone: build/index.d.ts#Tombstone
 Transport: build/index.d.ts#Transport
@@ -876,6 +877,7 @@ historyIncidentSchema: build/index.d.ts#historyIncidentSchema
 historyPayload: build/index.d.ts#historyPayload
 historyPayloadSchema: build/index.d.ts#historyPayloadSchema
 historyPlaceSchema: build/index.d.ts#historyPlaceSchema
+historyRanges: build/index.d.ts#historyRanges
 historyRegionSchema: build/index.d.ts#historyRegionSchema
 historySteps: build/index.d.ts#historySteps
 historyTimes: build/index.d.ts#historyTimes
@@ -5428,6 +5430,12 @@ export interface ThrottleResult {
 ### build/index.d.ts#ThrottleStreams
 export type ThrottleStreams = "system" | "family";
 
+### build/index.d.ts#TimeSpan
+export interface TimeSpan {
+  readonly from: Instant;
+  readonly to: Instant;
+}
+
 ### build/index.d.ts#TimedEnd
 export interface TimedEnd {
   readonly end: TryEnd;
@@ -6211,6 +6219,9 @@ export declare const historyPayloadSchema: z.ZodType<HistoryPayload, HistoryPayl
 
 ### build/index.d.ts#historyPlaceSchema
 export declare const historyPlaceSchema: z.ZodType<HistoryPlace, HistoryPlace>;
+
+### build/index.d.ts#historyRanges
+export declare function historyRanges(latest: Instant, policy?: BaselinePolicy): readonly TimeSpan[];
 
 ### build/index.d.ts#historyRegionSchema
 export declare const historyRegionSchema: z.ZodType<HistoryRegion, HistoryRegion>;

@@ -6,7 +6,7 @@
  * A broken file goes into quarantine, and the store starts empty. A source does not give its old readings again. Thus
  * each series then has no read until its history has enough values again.
  */
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue, StatementSync } from "node:sqlite";
 import { checkWith, DEFAULT_BASELINE, readingSchema, type BucketReads, type Duration, type Instant, type Reading, type SignalUnit, type SourceId } from "@mark1russell7/alerts";
 import { migrate, openDatabase, openOrQuarantine, setAutocheckpoint, transaction, type Migration } from "@mark1russell7/sqlite";
 import { type AutoCheckpointing } from "./checkpoint-worker.ts";
@@ -27,6 +27,22 @@ export interface SeriesRef {
   readonly series: string;
 }
 
+/** The order of a scan of a series: the earliest time first, or the latest time first. */
+export type ScanOrder = "forward" | "back";
+
+/**
+ * The statements of the reads of a series (AL-300). Each statement is a seek of the primary key, and none sorts its rows
+ * in a temporary tree. A test reads the plan of each statement. Thus a change that reads a whole history fails the test.
+ */
+export const SERIES_STATEMENTS = {
+  firstRef: "SELECT source, measure, series FROM readings ORDER BY source, measure, series LIMIT 1",
+  nextRef: "SELECT source, measure, series FROM readings WHERE (source, measure, series) > ($source, $measure, $series) ORDER BY source, measure, series LIMIT 1",
+  firstVersion: "SELECT version FROM readings WHERE source = $source AND measure = $measure AND series = $series ORDER BY version LIMIT 1",
+  nextVersion: "SELECT version FROM readings WHERE source = $source AND measure = $measure AND series = $series AND version > $version ORDER BY version LIMIT 1",
+  forward: "SELECT body FROM readings WHERE source = $source AND measure = $measure AND series = $series AND version = $version AND at >= $from AND at <= $to ORDER BY at, observation",
+  back: "SELECT body FROM readings WHERE source = $source AND measure = $measure AND series = $series AND version = $version AND at >= $from AND at <= $to ORDER BY at DESC, observation DESC",
+} as const;
+
 /** The store of the indicator readings. */
 export interface ReadingStore {
   /**
@@ -40,8 +56,23 @@ export interface ReadingStore {
    * The function `readSeries` of the core takes this list. A row that fails the schema of a reading gives no reading.
    */
   series(ref: SeriesRef, since: Instant): Reading[];
-  /** This function gives each series of the store, in the order of the source, the measure and the series. */
+  /**
+   * This function gives each series of the store, in the order of the source, the measure and the series. Each series is
+   * one seek of the key, thus the function reads no row of a history (AL-300).
+   */
   refs(): SeriesRef[];
+  /**
+   * This function gives each version of one series in its order: the binary order of SQLite. A reading with no version has
+   * the empty text. Each version is one seek of the key (AL-300).
+   */
+  versions(ref: SeriesRef): string[];
+  /**
+   * This function gives the readings of one version of a series with a time from `from` to `to`, with the two ends
+   * (AL-300). The order `forward` gives the earliest time first, and in one time the smallest observation id first.
+   * The order `back` is the opposite order. The function reads one row at each step, thus a caller that stops reads no
+   * more rows. A row that fails the schema of a reading gives no reading.
+   */
+  scan(ref: SeriesRef, version: string, from: Instant, to: Instant, order: ScanOrder): IterableIterator<Reading>;
   /**
    * This function adds the reads of the units of one bucket (AL-24) in one transaction. It gives the count of the new
    * reads. The key of a read is its bucket and its unit. A read with the key of a stored read changes nothing.
@@ -129,7 +160,13 @@ export function openReadingStore(path: string): FileReadingStore {
      ON CONFLICT DO NOTHING`,
   );
   const read = db.prepare("SELECT body FROM readings WHERE source = $source AND measure = $measure AND series = $series AND at >= $since ORDER BY at, observation, version");
-  const list = db.prepare("SELECT DISTINCT source, measure, series FROM readings ORDER BY source, measure, series");
+  const firstRef = db.prepare(SERIES_STATEMENTS.firstRef);
+  const nextRef = db.prepare(SERIES_STATEMENTS.nextRef);
+  const firstVersion = db.prepare(SERIES_STATEMENTS.firstVersion);
+  const nextVersion = db.prepare(SERIES_STATEMENTS.nextVersion);
+  const scans: Readonly<Record<ScanOrder, StatementSync>> = { forward: db.prepare(SERIES_STATEMENTS.forward), back: db.prepare(SERIES_STATEMENTS.back) };
+  const refOfRow = (row: Record<string, SQLOutputValue> | undefined): SeriesRef | undefined =>
+    row === undefined ? undefined : { source: String(row["source"]) as SourceId, measure: String(row["measure"]), series: String(row["series"]) };
   const drop = db.prepare("DELETE FROM readings WHERE at < $before");
   const total = db.prepare("SELECT count(*) AS n FROM readings");
   const putUnit = db.prepare("INSERT INTO unit_reads (bucket, unit, signal) VALUES ($bucket, $unit, $signal) ON CONFLICT DO NOTHING");
@@ -149,7 +186,24 @@ export function openReadingStore(path: string): FileReadingStore {
       }),
     series: (ref, since) =>
       read.all({ source: ref.source, measure: ref.measure, series: ref.series, since }).flatMap((row) => readingOf(row["body"]) ?? []),
-    refs: () => list.all().map((row) => ({ source: String(row["source"]) as SourceId, measure: String(row["measure"]), series: String(row["series"]) })),
+    refs: () => {
+      // A skip scan: each next series is one seek after the key of the series before it.
+      const refs: SeriesRef[] = [];
+      for (let ref = refOfRow(firstRef.get()); ref !== undefined; ref = refOfRow(nextRef.get({ ...ref }))) refs.push(ref);
+      return refs;
+    },
+    versions: (ref) => {
+      const key = { source: ref.source, measure: ref.measure, series: ref.series };
+      const versions: string[] = [];
+      for (let row = firstVersion.get(key); row !== undefined; row = nextVersion.get({ ...key, version: versions.at(-1)! })) versions.push(String(row["version"]));
+      return versions;
+    },
+    scan: function* (ref, version, from, to, order) {
+      for (const row of scans[order].iterate({ source: ref.source, measure: ref.measure, series: ref.series, version, from, to })) {
+        const reading = readingOf(row["body"]);
+        if (reading !== undefined) yield reading;
+      }
+    },
     addUnitReads: (reads) =>
       transaction(db, () => {
         let added = 0;
