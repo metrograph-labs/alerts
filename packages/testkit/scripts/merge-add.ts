@@ -9,7 +9,7 @@
  *
  * The A/A pair `rebuild~aa` gives the noise. The ratio `b / a` of a case is the cost of one add as a part of a rebuild.
  * The ratio of the runner cancels, thus the claim holds on each computer. Time on a shared computer tells nothing, thus the
- * workflow `measure-merge.yml` starts the script in CI.
+ * job `merge-measure` of the workflow `gates.yml` starts the script in CI.
  *
  * Usage:
  *

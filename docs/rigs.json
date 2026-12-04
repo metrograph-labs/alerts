@@ -2,7 +2,7 @@
   "format": "rigor-rig-records/1",
   "rigs": [
     {
-      "id": "alerts.faults", "title": "The fault suite of the alerts pipeline (AL-13)", "path": "packages/testkit", "runs": ["ci:faults.yml"], "state": "built", "gated": true,
+      "id": "alerts.faults", "title": "The fault suite of the alerts pipeline (AL-13)", "path": "packages/testkit", "runs": ["ci:gates.yml"], "state": "built", "gated": true,
       "cells": [
         { "env": ["process"], "fault": ["cut", "delay", "stall", "reorder", "duplicate"], "layer": ["L4", "L7"], "load": ["idle"] },
         { "env": ["process"], "fault": ["kill"], "layer": ["process"], "load": ["idle"] },

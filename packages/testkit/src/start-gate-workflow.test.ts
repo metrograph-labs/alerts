@@ -10,6 +10,9 @@
  * The import check reads relative imports with one regular expression, not with dependency-cruiser of
  * `@mark1russell7/boundaries`. The reason: the testkit has no dependency on it, and this change has no install.
  * AL-309 moves the check to dependency-cruiser.
+ *
+ * The test also holds the cuts of AL-314: a draft runs no start gate and no fold measure, and one job `changes` reads
+ * the files for each gate of a workflow. The workflow `gates.yml` holds four gates with one job `changes`.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
@@ -22,6 +25,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const START_WORKFLOW = parseYaml(readFileSync(join(ROOT, ".github/workflows/start-gate.yml"), "utf8"));
 const FOLD_WORKFLOW = parseYaml(readFileSync(join(ROOT, ".github/workflows/measure-fold.yml"), "utf8"));
+const GATES_WORKFLOW = parseYaml(readFileSync(join(ROOT, ".github/workflows/gates.yml"), "utf8"));
 
 /** This function gives the record at a path of keys of a workflow, or throws when a key is missing. */
 const recordIn = (workflow: unknown, ...keys: readonly string[]): Record<string, unknown> => {
@@ -37,23 +41,27 @@ const recordIn = (workflow: unknown, ...keys: readonly string[]): Record<string,
 /** This function gives the record at a path of keys of the start gate workflow. */
 const recordAt = (...keys: readonly string[]): Record<string, unknown> => recordIn(START_WORKFLOW, ...keys);
 
-/** This function gives the patterns of the changes step of a job of the start gate workflow. */
-const patternsOf = (job: string): readonly string[] => {
-  const steps = recordAt("jobs", job)["steps"];
-  const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && each["id"] === "changes") : undefined;
-  const paths = isRecord(step) && isRecord(step["with"]) ? step["with"]["paths"] : undefined;
-  if (typeof paths !== "string") throw new Error(`The job ${job} has no changes step with paths.`);
+/** This function gives the step with an id of the job changes of a workflow, or throws when the job has no such step. */
+const stepOf = (workflow: unknown, id: string): Record<string, unknown> => {
+  const steps = recordIn(workflow, "jobs", "changes")["steps"];
+  const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && each["id"] === id) : undefined;
+  if (!isRecord(step)) throw new Error(`The job changes has no step ${id}.`);
+  return step;
+};
+
+/** This function gives the patterns of a step of the action changes in the job changes of a workflow. */
+const patternsIn = (workflow: unknown, id: string): readonly string[] => {
+  const step = stepOf(workflow, id);
+  const paths = isRecord(step["with"]) ? step["with"]["paths"] : undefined;
+  if (typeof paths !== "string") throw new Error(`The step ${id} has no paths.`);
   return paths.split("\n").map((line) => line.trim()).filter((line) => line !== "");
 };
 
-/** This function gives the patterns of the changes step of a job, or `undefined` when the job has no such step. */
-const patternsOrNone = (job: string): readonly string[] | undefined => {
-  try {
-    return patternsOf(job);
-  } catch {
-    return undefined;
-  }
-};
+/** This function gives the patterns of a step of the job changes of the start gate workflow. */
+const patternsOf = (id: string): readonly string[] => patternsIn(START_WORKFLOW, id);
+
+/** This function gives the condition of a job of a workflow as a string. */
+const conditionOf = (workflow: unknown, job: string): string => String(recordIn(workflow, "jobs", job)["if"]);
 
 /** This function tells if a file selects a job, with the rule of on.pull_request.paths: the last pattern that matches a file decides. */
 const selects = (patterns: readonly string[], file: string): boolean =>
@@ -62,7 +70,7 @@ const selects = (patterns: readonly string[], file: string): boolean =>
 /** This function gives the patterns that name one file: no glob character. */
 const filesOf = (patterns: readonly string[]): readonly string[] => patterns.map((pattern) => pattern.replace(/^!/, "")).filter((pattern) => !/[*?[{]/.test(pattern));
 
-const TAIL = patternsOf("tail-changes");
+const TAIL = patternsOf("tail");
 const START = patternsOf("changes");
 const FOLD = ((): readonly string[] => {
   const paths = recordIn(FOLD_WORKFLOW, "on", "pull_request")["paths"];
@@ -212,9 +220,8 @@ describe("the filter of the start gate", () => {
   });
 
   it("does not count a change of only the version of a package.json, thus the release pull request runs no gate jobs", () => {
-    const steps = recordAt("jobs", "changes")["steps"];
-    const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && each["id"] === "changes") : undefined;
-    expect(isRecord(step) && isRecord(step["with"]) ? step["with"]["version-bumps"] : undefined).toBe("skip");
+    const step = stepOf(START_WORKFLOW, "changes");
+    expect(isRecord(step["with"]) ? step["with"]["version-bumps"] : undefined).toBe("skip");
   });
 });
 
@@ -281,15 +288,17 @@ describe("the triggers of the two gates", () => {
 
   it("give the nightly start gate the fixed base, and the nightly tail gate the last green night", () => {
     expect(recordAt("jobs", "start-gate")["if"]).not.toContain("schedule");
-    expect(recordAt("jobs", "start-gate")["needs"]).toEqual(["changes", "night-base"]);
-    expect(recordAt("jobs", "start-gate", "with")["base"]).toContain("needs.night-base.outputs.fixed");
+    expect(recordAt("jobs", "start-gate")["needs"]).toBe("changes");
+    expect(recordAt("jobs", "start-gate", "with")["base"]).toContain("needs.changes.outputs.fixed");
     expect(recordAt("jobs", "start-gate-tail")["if"]).not.toContain("schedule");
-    expect(recordAt("jobs", "start-gate-tail", "with")["base"]).toContain("needs.night-base.outputs.sha");
+    expect(recordAt("jobs", "start-gate-tail", "with")["base"]).toContain("needs.changes.outputs.sha");
+    expect(recordAt("jobs", "changes", "outputs")["fixed"]).toBe("${{ steps.fixed.outputs.sha }}");
+    expect(recordAt("jobs", "changes", "outputs")["sha"]).toBe("${{ steps.base.outputs.sha }}");
   });
 
   it("give the nightly pair jobs of Measure fold the fixed base and the limits of a pull request", () => {
     expect(recordIn(FOLD_WORKFLOW, "jobs", "pair")["if"]).toContain("schedule");
-    expect(recordIn(FOLD_WORKFLOW, "jobs", "pair-verdict")["if"]).toContain("schedule");
+    expect(conditionOf(FOLD_WORKFLOW, "pair-verdict")).toContain("schedule");
     const steps = recordIn(FOLD_WORKFLOW, "jobs", "pair")["steps"];
     const pair = Array.isArray(steps) ? steps.find((each) => isRecord(each) && isRecord(each["env"]) && "BASE" in each["env"]) : undefined;
     expect(isRecord(pair) && isRecord(pair["env"]) ? String(pair["env"]["BASE"]) : "").toContain("env.NIGHT_BASE");
@@ -312,25 +321,117 @@ describe("the jobs of the start gate workflow", () => {
   });
 
   it("wait in the summary for each job of the two gates", () => {
-    expect(recordAt("jobs", "summary")["needs"]).toEqual(["changes", "tail-changes", "start-gate", "start-gate-tail"]);
+    expect(recordAt("jobs", "summary")["needs"]).toEqual(["changes", "start-gate", "start-gate-tail"]);
   });
 
-  // On 2026-11-30 the summary failed on the skip of start-gate-tail when tail-changes found no file (PR 713). The input
-  // changes of the summary covers only the job changes. Thus each job behind another filter must be in allow-skip.
-  it("let the summary pass the skip of each job that a filter other than the job changes selects", () => {
+  // On 2026-11-30 the summary failed on the skip of start-gate-tail when the tail filter found no file (PR 713). The
+  // summary reads only the output match of the job changes. Thus each job behind another output must be in allow-skip.
+  it("let the summary pass the skip of each job that an output other than match selects", () => {
     const jobs = recordAt("jobs");
-    const filters = Object.keys(jobs).filter((job) => job !== "changes" && patternsOrNone(job) !== undefined);
     const needs = recordAt("jobs", "summary")["needs"];
     const filtered = (Array.isArray(needs) ? needs : []).filter((job): job is string => {
       if (typeof job !== "string" || !isRecord(jobs[job])) return false;
-      const own = jobs[job]["needs"];
-      const list = Array.isArray(own) ? own : [own];
-      return list.some((need) => typeof need === "string" && filters.includes(need));
+      const outputs = [...String(jobs[job]["if"]).matchAll(/needs\.changes\.outputs\.([a-z-]+)/g)].map((match) => match[1]);
+      return outputs.some((output) => output !== "match");
     });
     expect(filtered).toEqual(["start-gate-tail"]);
     const steps = recordAt("jobs", "summary")["steps"];
     const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
     const allowed = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["allow-skip"] ?? "").split(/\s+/) : [];
     for (const job of filtered) expect(allowed, job).toContain(job);
+  });
+});
+
+describe("the drafts (AL-314)", () => {
+  it("start the start gate and Measure fold again when a person marks a draft ready for review", () => {
+    for (const workflow of [START_WORKFLOW, FOLD_WORKFLOW]) {
+      expect(recordIn(workflow, "on", "pull_request")["types"]).toEqual(expect.arrayContaining(["opened", "synchronize", "reopened", "ready_for_review"]));
+    }
+  });
+
+  it("run no gate job of the start gate and no job of Measure fold on a draft", () => {
+    for (const job of ["start-gate", "start-gate-tail"]) expect(conditionOf(START_WORKFLOW, job), job).toContain("!github.event.pull_request.draft");
+    for (const job of ["measure", "pair", "pair-verdict"]) expect(conditionOf(FOLD_WORKFLOW, job), job).toContain("!github.event.pull_request.draft");
+  });
+
+  // A skip is a pass for a required check. Thus Start gate OK fails on a draft that changes a file of the gate.
+  it("fail Start gate OK with the reason on a draft that changes a file of the gate", () => {
+    const steps = recordAt("jobs", "summary")["steps"];
+    const first = Array.isArray(steps) ? steps[0] : undefined;
+    expect(isRecord(first) ? String(first["if"]) : "").toBe("github.event.pull_request.draft && needs.changes.outputs.match == 'true'");
+    expect(isRecord(first) ? String(first["run"]) : "").toContain("exit 1");
+  });
+});
+
+describe("the gates workflow (AL-314)", () => {
+  // Each gate keeps the name of its summary check, thus the ruleset does not change.
+  const GATES: Readonly<Record<string, { readonly summary: string; readonly name: string; readonly jobs: readonly string[] }>> = {
+    faults: { summary: "faults-ok", name: "Faults OK", jobs: ["faults-cases"] },
+    nwr: { summary: "nwr-ok", name: "NWR decoder OK", jobs: ["nwr-decode"] },
+    blocks: { summary: "blocks-ok", name: "Measure blocks OK", jobs: ["blocks-measure"] },
+    merge: { summary: "merge-ok", name: "Measure merge OK", jobs: ["merge-measure"] },
+  };
+  const jobs = recordIn(GATES_WORKFLOW, "jobs");
+
+  it("has one job changes with one output for each gate, and no other job of the action changes", () => {
+    expect(Object.keys(recordIn(GATES_WORKFLOW, "jobs", "changes", "outputs")).sort()).toEqual(Object.keys(GATES).sort());
+    for (const [job, record] of Object.entries(jobs)) {
+      if (job === "changes" || !isRecord(record)) continue;
+      expect(JSON.stringify(record["steps"] ?? []), job).not.toContain("/actions/changes@");
+    }
+    for (const gate of Object.keys(GATES)) {
+      expect(recordIn(GATES_WORKFLOW, "jobs", "changes", "outputs")[gate]).toBe(`${"${{"} steps.${gate}.outcome == 'skipped' && 'false' || steps.${gate}.outputs.match }}`);
+      expect(patternsIn(GATES_WORKFLOW, gate)).toContain(".github/workflows/gates.yml");
+    }
+  });
+
+  it("keeps the name of each summary check, and gives each summary the output of its own gate", () => {
+    const names = Object.values(jobs).filter(isRecord).map((record) => record["name"]).filter((name) => typeof name === "string" && name.endsWith(" OK"));
+    expect(names.sort()).toEqual(Object.values(GATES).map((gate) => gate.name).sort());
+    for (const [gate, { summary, name, jobs: own }] of Object.entries(GATES)) {
+      const record = recordIn(GATES_WORKFLOW, "jobs", summary);
+      expect(record["name"]).toBe(name);
+      expect(record["if"]).toBe("${{ !cancelled() }}");
+      expect(record["needs"]).toEqual(["changes", ...own]);
+      const steps = record["steps"];
+      const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
+      const needs = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["needs"]) : "";
+      expect(needs).toContain(`"match": "${"${{"} needs.changes.outputs.${gate} }}"`);
+      expect(needs).toContain(`"result": "${"${{"} needs.changes.result }}"`);
+      for (const job of own) {
+        expect(needs).toContain(`"${job}": ${"${{"} toJSON(needs.${job}) }}`);
+        expect(conditionOf(GATES_WORKFLOW, job)).toBe(`needs.changes.outputs.${gate} == 'true'`);
+      }
+    }
+  });
+
+  // The template of the needs gives JSON after GitHub puts in each value. This test puts in values of a run.
+  it("gives gate-summary a needs that parses as JSON with the record of each job", () => {
+    for (const [gate, { summary, jobs: own }] of Object.entries(GATES)) {
+      const steps = recordIn(GATES_WORKFLOW, "jobs", summary)["steps"];
+      const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
+      const template = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["needs"]) : "";
+      const filled = template.replace(/\$\{\{\s*([^}]+?)\s*\}\}/g, (_, expression: string) =>
+        expression === "needs.changes.result" ? "success" : expression.startsWith("needs.changes.outputs.") ? "false" : JSON.stringify({ result: "skipped", outputs: {} }, null, 2),
+      );
+      const parsed: unknown = JSON.parse(filled);
+      expect(parsed, gate).toEqual({ changes: { result: "success", outputs: { match: "false" } }, ...Object.fromEntries(own.map((job) => [job, { result: "skipped", outputs: {} }])) });
+    }
+  });
+
+  it("starts Measure blocks and Measure merge on no push, and reads the files of a push for Faults and NWR decoder", () => {
+    for (const gate of ["blocks", "merge"]) expect(String(stepOf(GATES_WORKFLOW, gate)["if"])).toContain("github.event_name != 'push'");
+    for (const gate of ["faults", "nwr"]) {
+      const step = stepOf(GATES_WORKFLOW, gate);
+      expect(isRecord(step["with"]) ? step["with"]["push-files"] : undefined).toBe("true");
+      const push = recordIn(GATES_WORKFLOW, "on", "push")["paths"];
+      for (const pattern of patternsIn(GATES_WORKFLOW, gate)) expect(push, pattern).toContain(pattern);
+    }
+  });
+
+  it("lets a dispatch name each gate", () => {
+    const options = recordIn(GATES_WORKFLOW, "on", "workflow_dispatch", "inputs", "gate")["options"];
+    expect(options).toEqual(["all", ...Object.keys(GATES)]);
+    for (const gate of Object.keys(GATES)) expect(String(stepOf(GATES_WORKFLOW, gate)["if"])).toContain(`inputs.gate == '${gate}'`);
   });
 });

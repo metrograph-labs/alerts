@@ -1,0 +1,413 @@
+# The four gates with paths of the pipeline in one workflow (AL-314): Faults, NWR decoder, Measure blocks and Measure
+# merge. Each gate keeps its summary check "<Name> OK", thus the ruleset does not change. One job changes reads the
+# files of the pull request one time for the four gates. Before AL-314 each gate had a file and a job changes of its own,
+# thus each push of a pull request took four runners for the four reads.
+#
+# This file is a gate with paths (CI.md). The job changes gives one output for each gate, and each summary job gives the
+# output of its gate to gate-summary as the output match of the job changes.
+#
+# Faults (AL-13). Each case puts a fault proxy between a source and a scripted server, and the gate of the case examines
+# the outcome of each fault. The records of the run are an artifact. The cases run in CI only: a cut and a time limit are
+# timing-sensitive, and the runners are not shared.
+#
+# NWR decoder (AL-185). The job makes the SAME audio of a weekly test, decodes it with multimon-ng, and gives the lines to
+# the source. The fetch must give the observation of the header. A second step starts the receiver with the real decoder,
+# and a script in the place of the tuner. The SDR dongle is not part of the job: the bench test with the dongle is AL-192.
+#
+# Measure blocks (AL-115). Each run seeds one log with the live cache files. Then it opens the home two times: one start
+# folds the whole log, and the next start reads the snapshot. The records give the blocks of each phase, and the time of
+# each write of the snapshot: the rows apart from SQLite. Time on a shared computer tells nothing, thus the measure runs in
+# CI only. Five runs give the spread.
+#
+# The gate holds the work of the snapshot write in the start that folds the whole log (AL-122). Each part of a write between
+# two pauses has at most BLOCK_LIMIT_MS of CPU time of the thread. The limit is the worst of 5 runs plus their spread. The
+# liveness probe has a time-out of 2000 ms. The wall time of a part also has the waits for the disk and the runner, and
+# the gate does not count them. Runs 45022368162 and 45024642861 had parts of 164.7 ms and 276.4 ms with 150 ms of CPU time in each write.
+# In the record 45025694491, the worst part had 7.9 ms to 13.5 ms of CPU time. Thus the limit is 13.5 + 5.6, rounded up to 20 ms.
+# The gate counts the CPU time of a part apart from the pauses of the garbage collector in it (AL-174). On 2026-11-24 one
+# pause gave single parts of 50 to 83 ms, and each rerun passed. The records 45542046475 and 45545323723 give 10 runs of
+# this work: 8.6 ms to 20.8 ms, with 0 ms of the collector in the worst part. That runner had 219 ms of CPU time in the
+# write, and the other runners had 97 ms to 167 ms. Thus the limit is 20.8 + 12.2, which is 33 ms.
+# A study of the start on a small cloud machine is outside this workflow. The input leave adds two starts of a copy that
+# leaves sources (AL-160): one folds the whole log for its new snapshot key, and one reads the snapshot of that key.
+# After the passes, each start reads the history route two times (AL-266). The record gives the blocks of the phases
+# history and history-again, and HISTORY_LIMIT_MS is their gate. One block of these phases has at most that work of the
+# thread. On 2026-11-30 one read held the event loop of a home copy for 3.2 s, with 2.9 s of CPU time. The runs 46747907191
+# (192 MB) and 46757304003 (768 MB) of the code before the bound of each step had no block over 100 ms in 20 reads of each.
+# Run 46757359891 (768 MB) of the bound steps also had none. The worst of these 15 runs is under the floor of the watch:
+# it gives only the blocks over 100 ms (LONG_MS of the script). Thus the limit is that floor, 100 ms, above the measured
+# worst plus its spread. A whole read took at most 171 ms of wall time, with each step under 100 ms.
+# A block over the limit with less work is a stall of the runner: the run is no read and fails.
+#
+# Measure merge (AL-87). Each run times the add of one report and of one delivery against the full rebuild, at 1,000,
+# 10,000 and 100,000 reports. Each child is a fresh process, and an A/A pair gives the noise. Five runs give the spread.
+# The gate: for each case, one add is at most MERGE_RATIO_LIMIT times a rebuild. The rebuild is the add before AL-75, and
+# the gate must see it as beyond the limit. Else the gate is no read. The limit is the worst of 5 runs plus their spread.
+# The verdict over the five runs is a step of the job Measure merge OK (AL-314), not a job of its own.
+name: Gates
+
+on:
+  pull_request:
+  # A push to main runs Faults and NWR decoder when the push changes a file of the gate. Measure blocks and Measure merge
+  # do not run on a push.
+  push:
+    branches: [main]
+    paths:
+      - packages/testkit/**
+      - packages/source-nws-api/**
+      - packages/source-iem/**
+      - packages/format-nws/**
+      - packages/core/**
+      - packages/runtime/**
+      - packages/channel-pushover/**
+      - packages/channel-twilio/**
+      - packages/source-ipaws/**
+      - packages/format-cap/**
+      - packages/source-nwws/**
+      - packages/source-nwr/**
+      - pnpm-lock.yaml
+      - .github/workflows/gates.yml
+  # A person starts a run on a branch: gh workflow run gates.yml --ref <branch> -f gate=faults
+  # A run of Measure blocks of another size: gh workflow run gates.yml -f gate=blocks -f size=96 -f passes=4
+  # A run of Measure merge with more rounds: gh workflow run gates.yml -f gate=merge -f rounds=10
+  workflow_dispatch:
+    inputs:
+      gate:
+        description: The gate that the run starts (all, faults, nwr, blocks or merge)
+        type: choice
+        options: [all, faults, nwr, blocks, merge]
+        default: all
+      size:
+        description: Measure blocks. The size of the log in MB
+        default: "192"
+      passes:
+        description: Measure blocks. The count of passes of each start, with the first pass
+        default: "4"
+      leave:
+        description: Measure blocks. The source ids with commas that a copy leaves (AL-160). Two more starts open the home as that copy.
+        default: ""
+      profile:
+        description: Measure blocks. With true, each run keeps CPU profiles of the open and the passes of the start that reads the snapshot (AL-222)
+        default: "false"
+      levels:
+        description: 'Measure blocks. The seed levels as JSON, for example {"feeds":10,"persons":10,"incidents":10,"tail":53790}. A tail has no gate.'
+        default: ""
+      rounds:
+        description: Measure merge. The count of rounds of each run. Each round starts one process for each case.
+        default: "6"
+
+permissions:
+  contents: read
+
+# A newer push cancels the run of a pull request. Each commit of main has its own group, so its run ends with a result (main-runs-finish).
+concurrency:
+  group: gates-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # One output for each gate: "true" when the gate runs. A gate that the event does not start gets "false": a push for
+  # Measure blocks and Measure merge, and a dispatch for each gate that the input gate does not name.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      faults: ${{ steps.faults.outcome == 'skipped' && 'false' || steps.faults.outputs.match }}
+      nwr: ${{ steps.nwr.outcome == 'skipped' && 'false' || steps.nwr.outputs.match }}
+      blocks: ${{ steps.blocks.outcome == 'skipped' && 'false' || steps.blocks.outputs.match }}
+      merge: ${{ steps.merge.outcome == 'skipped' && 'false' || steps.merge.outputs.match }}
+    steps:
+      # A push run reads the files of its push (push-files), thus a push of only one gate starts only that gate.
+      - id: faults
+        if: github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'faults'
+        uses: mark1russell7/template/.github/actions/changes@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          push-files: "true"
+          paths: |
+            packages/testkit/**
+            packages/source-nws-api/**
+            packages/source-iem/**
+            packages/format-nws/**
+            packages/core/**
+            packages/runtime/**
+            packages/channel-pushover/**
+            packages/channel-twilio/**
+            packages/source-ipaws/**
+            packages/format-cap/**
+            packages/source-nwws/**
+            pnpm-lock.yaml
+            .github/workflows/gates.yml
+      - id: nwr
+        if: github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'nwr'
+        uses: mark1russell7/template/.github/actions/changes@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          push-files: "true"
+          paths: |
+            packages/source-nwr/**
+            .github/workflows/gates.yml
+      - id: blocks
+        if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'blocks')
+        uses: mark1russell7/template/.github/actions/changes@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          paths: |
+            packages/runtime/src/**
+            packages/core/src/history.ts
+            packages/core/src/merge.ts
+            packages/testkit/scripts/start-blocks.ts
+            packages/testkit/src/seed-*.ts
+            pnpm-lock.yaml
+            .github/workflows/gates.yml
+      - id: merge
+        if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'merge')
+        uses: mark1russell7/template/.github/actions/changes@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          paths: |
+            packages/core/src/merge.ts
+            packages/testkit/scripts/merge-add.ts
+            pnpm-lock.yaml
+            .github/workflows/gates.yml
+
+  faults-cases:
+    needs: changes
+    if: needs.changes.outputs.faults == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Each case writes its records to fault-records/, and its summary to the summary of the job.
+      # A case whose gate fails, or that cannot read, fails the step.
+      - run: node packages/testkit/scripts/fault-cases.ts --out fault-records
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: fault-records
+          path: fault-records/
+          if-no-files-found: error
+
+  nwr-decode:
+    needs: changes
+    if: needs.changes.outputs.nwr == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # multimon-ng reads a WAV file through sox.
+      - name: Install the decoder
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends multimon-ng sox
+          multimon-ng -h 2>&1 | head -n 3 || true
+      - name: Make the audio of a weekly test
+        working-directory: packages/source-nwr
+        run: |
+          at=$(date -u +%Y-%m-%dT%H:%M:00Z)
+          echo "AT=$at" >> "$GITHUB_ENV"
+          node scripts/same-fixture.ts wav --at "$at" --out "$RUNNER_TEMP/rwt.wav"
+      - name: Decode the WAV file
+        run: |
+          multimon-ng -t wav -a EAS -v 1 "$RUNNER_TEMP/rwt.wav" | tee "$RUNNER_TEMP/lines.txt"
+      - name: Give the lines to the source
+        working-directory: packages/source-nwr
+        run: node scripts/same-fixture.ts check --at "$AT" --lines "$RUNNER_TEMP/lines.txt"
+      - name: Start the receiver with the decoder
+        working-directory: packages/source-nwr
+        run: node scripts/same-fixture.ts receive --at "$AT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nwr-decoder-lines
+          path: ${{ runner.temp }}/lines.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  blocks-measure:
+    needs: changes
+    if: needs.changes.outputs.blocks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        run: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Measure the blocks of two starts
+        working-directory: packages/testkit
+        env:
+          SIZE: ${{ inputs.size || '192' }}
+          PASSES: ${{ inputs.passes || '4' }}
+          LEAVE_SOURCES: ${{ inputs.leave || '' }}
+          PROFILE_DIR: ${{ inputs.profile == 'true' && format('{0}/blocks', github.workspace) || '' }}
+          SEED_LEVELS: ${{ inputs.levels || '' }}
+          # The longest part of a snapshot write between two pauses, in ms. The script exits with 1 above it, and with 1
+          # when the start that folds the whole log has no snapshot write. A run with no record is no read, not a pass.
+          BLOCK_LIMIT_MS: "33"
+          # The most work of the thread in one block of the reads of the history route, in ms (AL-266).
+          HISTORY_LIMIT_MS: "100"
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/blocks" "$RUNNER_TEMP/seed"
+          node scripts/start-blocks.ts "$RUNNER_TEMP/seed" "$SIZE" "$PASSES" | tee "$GITHUB_WORKSPACE/blocks/records.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: measure-blocks-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.run }}
+          path: blocks/
+          if-no-files-found: error
+          retention-days: 90
+
+  merge-measure:
+    needs: changes
+    if: needs.changes.outputs.merge == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        run: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Time the merge add at each size
+        working-directory: packages/testkit
+        env:
+          RUN: ${{ matrix.run }}
+          ROUNDS: ${{ inputs.rounds || '6' }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/merge"
+          node scripts/merge-add.ts measure "$RUN" "$ROUNDS" | tee "$GITHUB_WORKSPACE/merge/records.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: measure-merge-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.run }}
+          path: merge/
+          if-no-files-found: error
+          retention-days: 90
+
+  # Each summary job gives gate-summary the result of the job changes with the output of its own gate as the output match.
+  # Thus a skip of a gate job passes only when the job changes found no file of that gate.
+  faults-ok:
+    name: Faults OK
+    if: ${{ !cancelled() }}
+    needs: [changes, faults-cases]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          needs: >-
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.faults }}"}},
+            "faults-cases": ${{ toJSON(needs.faults-cases) }}}
+
+  nwr-ok:
+    name: NWR decoder OK
+    if: ${{ !cancelled() }}
+    needs: [changes, nwr-decode]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          needs: >-
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.nwr }}"}},
+            "nwr-decode": ${{ toJSON(needs.nwr-decode) }}}
+
+  blocks-ok:
+    name: Measure blocks OK
+    if: ${{ !cancelled() }}
+    needs: [changes, blocks-measure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          needs: >-
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.blocks }}"}},
+            "blocks-measure": ${{ toJSON(needs.blocks-measure) }}}
+
+  # The verdict reads the five runs after the summary step passes. A skipped measure has no verdict.
+  merge-ok:
+    name: Measure merge OK
+    if: ${{ !cancelled() }}
+    needs: [changes, merge-measure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
+        with:
+          needs: >-
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.merge }}"}},
+            "merge-measure": ${{ toJSON(needs.merge-measure) }}}
+      - if: needs.changes.outputs.merge == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: needs.changes.outputs.merge == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: needs.changes.outputs.merge == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - if: needs.changes.outputs.merge == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: needs.changes.outputs.merge == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: measure-merge-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: merge/
+      - name: Read the ratio of each add over the five runs
+        if: needs.changes.outputs.merge == 'true'
+        working-directory: packages/testkit
+        env:
+          # The largest ratio of one add to one rebuild. Empty: the read only reports.
+          # Run 44996694405 (5 jobs, 6 rounds): the worst job bound was 0.0499, and the spread was 0.0097.
+          MERGE_RATIO_LIMIT: "0.0597"
+        run: node scripts/merge-add.ts verdict "$GITHUB_WORKSPACE/merge"
