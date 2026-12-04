@@ -58,7 +58,7 @@ jobs:
       # The test start-gate-workflow.test.ts of the testkit holds the filter: no file of the filter imports a file that
       # it leaves out. On the 150 merges before 12-03, the filter selects 85, and the filter before it 139.
       - id: changes
-        uses: mark1russell7/template/.github/actions/changes@70eeda93984c781d36e52e10d9a26dd1213babf0 # main
+        uses: mark1russell7/template/.github/actions/changes@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
         with:
           paths: |
             packages/core/src/**
@@ -142,7 +142,7 @@ jobs:
       match: ${{ steps.changes.outputs.match }}
     steps:
       - id: changes
-        uses: mark1russell7/template/.github/actions/changes@70eeda93984c781d36e52e10d9a26dd1213babf0 # main
+        uses: mark1russell7/template/.github/actions/changes@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
         with:
           paths: |
             packages/runtime/src/instance.ts
@@ -236,7 +236,7 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@70eeda93984c781d36e52e10d9a26dd1213babf0 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
         with:
           needs: ${{ toJSON(needs) }}
           # The job start-gate-tail runs only when tail-changes finds a file of the tail gate. Its skip is not a fail.
