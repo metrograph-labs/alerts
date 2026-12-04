@@ -554,24 +554,29 @@ const TEST_FETCH_LIMIT = 60 * 60 * 1000;
 
 // The real time between two steps of the fake clock. In this time, the microtasks, the callbacks and the real work of a step end.
 const REAL_STEP_MS = 20;
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+// The most steps of `finish`: 10 minutes of fake time. The pauses of these steps take 12 s of real time.
+// The time limit of a test in vitest.config.ts is more than 3 times this bound.
+const FINISH_STEPS = 10 * 60;
+const pause =(ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * This function moves the clock in steps of one second until the work ends. The waits of the pace of the sources end in the steps.
  * Before each step, it waits `REAL_STEP_MS` of real time. Thus slow real work does not move the fake time. On a busy runner, a step
  * after each turn of the event loop moved the clock 60 seconds in one fetch.
  * Then the limit of the fetch stopped the NWS source.
+ * When the work does not end in `steps` steps, the function throws. Thus a stuck pass fails with this message, not at the time limit of the test.
  */
-async function finish<T>(clock: FakeClock, work: Promise<T>): Promise<T> {
+async function finish<T>(clock: FakeClock, work: Promise<T>, steps: number = FINISH_STEPS): Promise<T> {
   let done = false;
   work.then(
     () => (done = true),
     () => (done = true),
   );
-  for (let step = 0; !done && step < 10 * 60; step++) {
+  for (let step = 0; !done && step < steps; step++) {
     await pause(REAL_STEP_MS);
     if (!done) await clock.advance(1000);
   }
+  if (!done) throw new Error(`The work did not end in ${steps} steps of the fake clock.`);
   return work;
 }
 
@@ -614,6 +619,20 @@ function open(secret: SecretLookup = store(SECRETS), config: AlertConfig = CONFI
   const instance: Instance = openInstance({ config: parsed.value, secret, log, clock, wall, transport: net.transport, pushover: server.fetch, run: "run-1", ...(fetchLimit === "interval" ? {} : { fetchLimit: () => fetchLimit }), ...more });
   return { instance, clock, net, server };
 }
+
+describe("the steps of finish in these tests", () => {
+  it("throws when the work does not end in its steps, before the time limit of the test", async () => {
+    const clock = fakeClock(T0);
+    await expect(finish(clock, new Promise<never>(() => {}), 3)).rejects.toThrow("The work did not end in 3 steps of the fake clock.");
+    expect(clock.now()).toBe(T0 + 3000);
+  });
+
+  it("gives the value of the work when it ends in its steps", async () => {
+    const clock = fakeClock(T0);
+    const work = new Promise<string>((resolve) => clock.after(2000, () => resolve("done")));
+    await expect(finish(clock, work, 3)).resolves.toBe("done");
+  });
+});
 
 describe("openInstance", () => {
   it("starts at the instant of the wall clock at the open, also after a slow build: the probe of the class (AL-307)", () => {
