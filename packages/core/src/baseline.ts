@@ -94,6 +94,38 @@ function inSlot(gap: Duration, policy: BaselinePolicy): boolean {
   return Math.abs(gap - periods * period) <= policy.slack;
 }
 
+/** A range of time. The range holds each time from `from` to `to`, with the two ends. */
+export interface TimeSpan {
+  readonly from: Instant;
+  readonly to: Instant;
+}
+
+/**
+ * This function gives the ranges of time that hold the history of a read, for a latest value at `latest` (AL-300). Each
+ * value of the history has a time in one range. Thus a store reads only these ranges of a series, not each reading.
+ *
+ * - The ranges come in the order of their times, with no overlap. Each range holds its two ends.
+ * - A range can end at `latest`. A value at `latest` is not in the history, thus the caller drops it.
+ */
+export function historyRanges(latest: Instant, policy: BaselinePolicy = DEFAULT_BASELINE): readonly TimeSpan[] {
+  const start = latest - policy.window;
+  if (policy.season === "none") return [{ from: start, to: latest }];
+  const period = policy.season === "week" ? WEEK : DAY;
+  // The slots touch when the slack is half a period or more. Then they hold each gap from one period less the slack.
+  if (2 * policy.slack >= period) {
+    const to = Math.min(latest, latest - period + policy.slack);
+    return start <= to ? [{ from: start, to }] : [];
+  }
+  // The slot of `periods` whole periods holds the gaps within the slack of those periods. The earliest slot comes first.
+  const spans: TimeSpan[] = [];
+  for (let periods = Math.floor((policy.window + policy.slack) / period); periods >= 1; periods -= 1) {
+    const from = Math.max(start, latest - periods * period - policy.slack);
+    const to = latest - periods * period + policy.slack;
+    if (from <= to) spans.push({ from, to });
+  }
+  return spans;
+}
+
 // The order of two readings of one time: the smaller observation id first. The order of the input does not change it.
 function earlier(a: Reading, b: Reading): number {
   return a.at - b.at || compareCodeUnits(a.observation, b.observation);

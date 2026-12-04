@@ -2,11 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
+import { openDatabase } from "@mark1russell7/sqlite";
 import { bucketOf, HISTORY_BUCKET, indicatorSurprise, MIN_READS, readSeries, type MapResult, type MeasureDeclaration, type Observation, type ObservationId, type PlaceId, type Reading, type SourceDescriptor, type SourceId, type SourceProcedures, type WatchedPlace } from "@mark1russell7/alerts";
 import { afterEach, describe, expect, it } from "vitest";
 import { fetchStep, type FetchInput } from "./fetch.ts";
 import { openRuntimeLog } from "./log.ts";
-import { openReadingStore, READING_RETENTION, READINGS_FILE, type FileReadingStore, type ReadingStore } from "./readings.ts";
+import { openReadingStore, READING_RETENTION, READINGS_FILE, SERIES_STATEMENTS, type FileReadingStore, type ReadingStore } from "./readings.ts";
 import { openRuntime, type RuntimeOptions } from "./runtime.ts";
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
@@ -103,6 +104,51 @@ describe("the store of the readings", () => {
     expect(store.refs()).toEqual([{ source: SOURCE_ID, measure: LEVEL.id, series: "station-1" }]);
   });
 
+  it("gives each version of a series, and the readings of a range of one version in each order (AL-300)", () => {
+    const store = openStore();
+    const ref = { source: SOURCE_ID, measure: LEVEL.id, series: "station-1" };
+    store.add([
+      reading(T0, 1),
+      reading(T0, 2, { observation: "obs-0" as ObservationId }),
+      reading(T0 + MINUTE, 3),
+      reading(T0 + 2 * MINUTE, 4),
+      reading(T0 + MINUTE, 5, { version: "v2" }),
+      reading(T0, 6, { series: "station-2" }),
+    ]);
+    expect(store.versions(ref)).toEqual(["", "v2"]);
+    expect(store.versions({ ...ref, series: "station-9" })).toEqual([]);
+    const values = (readings: Iterable<Reading>): number[] => [...readings].map((value) => value.value);
+    // In one time, the smallest observation id comes first. The two ends of the range are in the range.
+    expect(values(store.scan(ref, "", T0, T0 + MINUTE, "forward"))).toEqual([2, 1, 3]);
+    expect(values(store.scan(ref, "", T0, T0 + 2 * MINUTE, "back"))).toEqual([4, 3, 1, 2]);
+    expect(values(store.scan(ref, "v2", T0, T0 + 2 * MINUTE, "forward"))).toEqual([5]);
+    expect(values(store.scan(ref, "", T0 + 3 * MINUTE, T0 + 9 * MINUTE, "forward"))).toEqual([]);
+  });
+
+  // The class probe of AL-300: a read of a series that reads its whole history, or sorts its rows, fails this test.
+  it("reads a series only by seeks of the key, and sorts no row in a temporary tree (AL-300)", () => {
+    let path = "";
+    const store = openStore((file) => {
+      path = file;
+    });
+    store.add([reading(T0, 1)]);
+    const db = openDatabase(path);
+    try {
+      for (const [name, sql] of Object.entries(SERIES_STATEMENTS)) {
+        const plan = db
+          .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+          .all()
+          .map((row) => String(row["detail"]))
+          .join(" ; ");
+        expect(plan, name).not.toMatch(/TEMP B-TREE/);
+        // The first series has no key before it: its scan stops at the first row.
+        if (name !== "firstRef") expect(plan, name).toMatch(/^SEARCH readings USING PRIMARY KEY \(\(?source/);
+      }
+    } finally {
+      db.close();
+    }
+  });
+
   it("puts a broken file into quarantine, and starts empty", () => {
     const store = openStore((path) => writeFileSync(path, "This text is not a SQLite file. ".repeat(200)));
     expect(store.quarantined).toBeDefined();
@@ -193,6 +239,12 @@ describe("the readings in a pass of the runtime", () => {
       },
       series: () => [],
       refs: () => {
+        throw new Error("The disk is full.");
+      },
+      versions: () => {
+        throw new Error("The disk is full.");
+      },
+      scan: () => {
         throw new Error("The disk is full.");
       },
       addUnitReads: () => {

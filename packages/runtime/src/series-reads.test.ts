@@ -10,6 +10,8 @@ import { indicatorMemo, readSignals, seriesReads, type SeriesReadOptions } from 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 const SOURCE_ID = "test-indicators" as SourceId;
 
 // One measure of each baseline. The measure `level` is stale 10 minutes after its latest reading.
@@ -86,6 +88,38 @@ function seededReading(r: Random, now: number, made: number): Reading {
   };
 }
 
+// The seeded readings of one fetch for the read of a season: one series and one version. Most readings are near the ends
+// of the slot of a whole count of periods before the time of the read. Some readings are fresh, and some are later.
+function seasonBatch(r: Random, now: number, policy: BaselinePolicy, made: number): Reading[] {
+  const period = policy.season === "week" ? 7 * DAY : DAY;
+  const measure = r.pick(["level", "load", "slow", "ghost"]);
+  const series = r.pick(["station-1", "station-2"]);
+  const version = r.chance(0.2) ? { version: "v2" } : {};
+  return Array.from({ length: r.int(1, 12) }, (_, index): Reading => {
+    const kind = r.int(0, 9);
+    const jitter = r.pick([0, 0, MINUTE]);
+    const edge = r.pick([-policy.slack - MINUTE, -policy.slack, 0, policy.slack, policy.slack + MINUTE, r.int(-2 * HOUR, 2 * HOUR)]);
+    const at =
+      kind <= 2 ? now - jitter
+      : kind === 3 ? now + r.int(1, 120) * MINUTE
+      : kind <= 7 ? now - r.int(1, Math.floor(policy.window / period)) * period + edge - jitter
+      : now - r.int(0, Math.floor(policy.window / (30 * MINUTE))) * 30 * MINUTE;
+    return {
+      source: SOURCE_ID,
+      measure,
+      series,
+      ...version,
+      at,
+      value: r.chance(0.1) ? 100 : r.range(0, 10),
+      area: r.pick([NEAR, FAR]),
+      ...(r.chance(0.2) ? { cadence: 2 * MINUTE } : {}),
+      ...(measure === "load" && r.chance(0.7) ? { expected: r.range(0, 10) } : {}),
+      ...(measure === "slow" ? { flagged: r.chance(0.3) } : {}),
+      observation: `obs-${made + index}` as ObservationId,
+    };
+  });
+}
+
 describe("the reads of the series between the passes", () => {
   it("give the list of a read of each series at each time (seeded)", () => {
     for (const seed of SEEDS) {
@@ -115,14 +149,82 @@ describe("the reads of the series between the passes", () => {
     }
   });
 
+  it("give the list of a read of each series with a season, two versions and each baseline (seeded, AL-300)", () => {
+    for (const seed of SEEDS) {
+      const r = random(`series-reads-season:${seed}`);
+      // Each seed has one season. A week season needs a window of more than one week. A slack of 4 days joins the slots.
+      const season = (["day", "week", "none"] as const)[seed % 3] ?? "none";
+      const slack = r.pick([0, 30 * MINUTE, 2 * HOUR, 12 * HOUR, 4 * DAY]);
+      const policy: BaselinePolicy = { ...DEFAULT_BASELINE, season, window: (season === "week" ? 15 : 3) * DAY, slack, samples: r.int(1, 2), staleCadences: 2, staleAfter: 6 * HOUR };
+      const store = openStore();
+      const options: SeriesReadOptions = { store, sources: [SOURCE], policy };
+      const reads = seriesReads(options);
+      let now = T0;
+      let made = 0;
+      for (let step = 0; step < 60; step += 1) {
+        const action = r.int(0, 9);
+        if (action <= 4) {
+          const readings = seasonBatch(r, now, policy, made);
+          made += readings.length;
+          store.add(readings);
+          reads.note(readings);
+        } else if (action <= 6) {
+          // The time moves on a grid of 30 minutes. Thus the slot of a later read can hold the readings of earlier fetches.
+          now += r.int(0, 12) * 30 * MINUTE;
+        } else if (action <= 7) {
+          const before = now - policy.window + r.int(-DAY, DAY);
+          store.prune(before);
+          reads.pruned(before);
+        } else {
+          now -= r.int(1, 4) * 30 * MINUTE;
+        }
+        if (r.chance(0.7)) {
+          const signals = reads.signals(now);
+          expect(signals, `seed ${r.seed}, step ${step}`).toEqual(readSignals(options, now));
+        }
+      }
+      // A last fetch gives a fresh reading and one value in each of two slots. Thus each seed reads the history of a season.
+      const period = season === "week" ? 7 * DAY : DAY;
+      const last = [0, 1, 2].map((periods) => level("station-3", now - periods * period, 1 + periods, `last-${periods}`));
+      store.add(last);
+      reads.note(last);
+      const signals = reads.signals(now);
+      expect(signals, `seed ${r.seed}, last`).toEqual(readSignals(options, now));
+      expect(signals.find((signal) => signal.series === JSON.stringify([SOURCE_ID, LEVEL.id, "station-3"]))?.read.kind, `seed ${r.seed}`).toBe("score");
+    }
+  });
+
+  it("read only the readings that a read needs, not each reading of the history (AL-300)", () => {
+    const store = openStore();
+    // 28 days of readings 5 minutes apart: 8,064 readings of one station.
+    store.add(Array.from({ length: 28 * 288 }, (_, step) => level("station-1", T0 - step * 5 * MINUTE, 1 + (step % 7) / 10, `station-1-${step}`)));
+    let read = 0;
+    const counted: ReadingStore = {
+      ...store,
+      scan: function* (ref, version, from, to, order) {
+        for (const reading of store.scan(ref, version, from, to, order)) {
+          read += 1;
+          yield reading;
+        }
+      },
+    };
+    const options: SeriesReadOptions = { store: counted, sources: [SOURCE], policy: DEFAULT_BASELINE };
+    const signals = seriesReads(options).signals(T0);
+    expect(signals).toEqual(readSignals({ ...options, store }, T0));
+    expect(signals.map((signal) => signal.read.kind)).toEqual(["score"]);
+    // The week season of the default baseline has 4 slots of 2 h in its window: approximately 100 readings.
+    expect(read).toBeLessThan(150);
+  });
+
   it("read from the store only the changed series", () => {
     const store = openStore();
     const seen: string[] = [];
+    // Each read of a series starts with the read of its versions.
     const counted: ReadingStore = {
       ...store,
-      series: (ref, since) => {
+      versions: (ref) => {
         seen.push(ref.series);
-        return store.series(ref, since);
+        return store.versions(ref);
       },
     };
     store.add([...history("station-1"), ...history("station-2"), level("station-2", T0 - 3 * 60 * MINUTE, 1, "station-2-old")]);
@@ -191,9 +293,9 @@ describe("the reads of the series between the passes", () => {
     let broken = true;
     const failing: ReadingStore = {
       ...store,
-      series: (ref, since) => {
+      scan: (ref, version, from, to, order) => {
         if (broken) throw new Error("The disk is full.");
-        return store.series(ref, since);
+        return store.scan(ref, version, from, to, order);
       },
     };
     const reads = seriesReads({ store: failing, sources: [SOURCE], policy: POLICY });

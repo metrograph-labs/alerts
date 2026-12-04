@@ -12,9 +12,14 @@
  * The first call after a start reads each series of the store. On a small host this read took 6 to 11 s of processor
  * time, and the block stopped the runtime (AL-222). Thus a call with a budget stops after the series that passes the
  * budget. The next call reads the rest, and `pending()` gives the count of the series that wait.
+ *
+ * Each new reading changes the read of its series. A read of each reading of a series then read most of the file at each
+ * cadence. On a small host with little page cache, these reads waited for the disk for up to 13 s (AL-300). Thus the
+ * read of a changed series reads only the readings that its read needs: a few seeks, and the history ranges of the
+ * core. `readSignals` reads each reading of each series, and a seeded test holds that the two give the same list.
  */
-import { DEFAULT_BASELINE, indicatorBreadth, indicatorSurprise, MIN_READS, readSeries, staleTime, type BaselinePolicy, type Duration, type IndicatorBreadth, type IndicatorSurprise, type Instant, type MeasureDeclaration, type PairHistory, type Reading, type SeriesSignal, type SignalHistory, type SourceDescriptor, type WatchedPlace, type ZoneRegions } from "@mark1russell7/alerts";
-import { compareCodeUnits } from "@mark1russell7/text/order";
+import { DEFAULT_BASELINE, historyRanges, indicatorBreadth, indicatorSurprise, MIN_READS, readSeries, staleTime, type BaselinePolicy, type Duration, type IndicatorBreadth, type IndicatorSurprise, type Instant, type MeasureDeclaration, type PairHistory, type Reading, type SeriesSignal, type SignalHistory, type SourceDescriptor, type WatchedPlace, type ZoneRegions } from "@mark1russell7/alerts";
+import { compareCodePoints, compareCodeUnits } from "@mark1russell7/text/order";
 import type { ReadingStore, SeriesRef } from "./readings.ts";
 
 /** The parts of the configuration that a read of the series needs. */
@@ -84,31 +89,20 @@ function measuresOf(sources: readonly SourceDescriptor[]): ReadonlyMap<string, M
   return new Map(sources.flatMap((source) => (source.measures ?? []).map((measure) => [JSON.stringify([source.id, measure.id]), measure] as const)));
 }
 
-// This function reads one series of the store at `now`. It gives `undefined` for a series with no reading or no measure.
-function readOne(store: ReadingStore, ref: SeriesRef, measures: ReadonlyMap<string, MeasureDeclaration>, now: Instant, policy: BaselinePolicy): Entry | undefined {
-  const measure = measures.get(JSON.stringify([ref.source, ref.measure]));
-  if (measure === undefined) return undefined;
-  const readings = store.series(ref, Number.MIN_SAFE_INTEGER);
-  if (readings.length === 0) return undefined;
+// The entry of a series from the readings of its read, in the order of the store, its first reading and the time of its
+// first reading after `now`. The readings hold at least the readings that `readSeries` needs at `now`.
+function entryOf(ref: SeriesRef, measure: MeasureDeclaration, readings: readonly Reading[], oldest: Reading, later: Instant, now: Instant, policy: BaselinePolicy): Entry {
   const read = readSeries(readings, measure, now, policy);
   // The latest reading of the read. A measure with the baseline `expected` reads only the readings with an expected value.
   const latest = latestOf(
     readings.filter((reading) => measure.baseline !== "expected" || reading.expected !== undefined),
     now,
   );
-  const ends: Instant[] = [];
+  const ends: Instant[] = [later];
   if (latest !== undefined) {
     const stale = latest.at + staleTime(latest, measure, policy);
     if (now <= stale) ends.push(stale + 1);
   }
-  // The first reading is a reading of the oldest time. A loop, not a spread: a series can hold many readings.
-  let oldest = readings[0]!;
-  let later = Number.POSITIVE_INFINITY;
-  for (const reading of readings) {
-    if (reading.at < oldest.at) oldest = reading;
-    if (reading.at > now && reading.at < later) later = reading.at;
-  }
-  ends.push(later);
   // The area of the series is the area of its latest reading, or of its first reading when each reading is later.
   const shown = latestOf(readings, now) ?? oldest;
   return {
@@ -120,16 +114,92 @@ function readOne(store: ReadingStore, ref: SeriesRef, measures: ReadonlyMap<stri
   };
 }
 
+// This function reads one series of the store at `now` from each of its readings. It gives `undefined` for a series with
+// no reading or no measure. It is the reference of `readOne`.
+function readAll(store: ReadingStore, ref: SeriesRef, measures: ReadonlyMap<string, MeasureDeclaration>, now: Instant, policy: BaselinePolicy): Entry | undefined {
+  const measure = measures.get(JSON.stringify([ref.source, ref.measure]));
+  if (measure === undefined) return undefined;
+  const readings = store.series(ref, Number.MIN_SAFE_INTEGER);
+  // The first reading is the first reading of the oldest time. A loop, not a spread: a series can hold many readings.
+  let oldest = readings[0];
+  if (oldest === undefined) return undefined;
+  let later = Number.POSITIVE_INFINITY;
+  for (const reading of readings) {
+    if (reading.at < oldest.at) oldest = reading;
+    if (reading.at > now && reading.at < later) later = reading.at;
+  }
+  return entryOf(ref, measure, readings, oldest, later, now, policy);
+}
+
+// The first reading of a scan after the time `after`. The loop stops the scan of the store.
+function firstOf(readings: Iterable<Reading>, after = Number.NEGATIVE_INFINITY): Reading | undefined {
+  for (const reading of readings) if (reading.at > after) return reading;
+  return undefined;
+}
+
+// The order of the rows of the store: the time, then the observation id and the version, in the binary order of SQLite.
+const storeOrder = (a: Reading, b: Reading): number => a.at - b.at || compareCodePoints(a.observation, b.observation) || compareCodePoints(a.version ?? "", b.version ?? "");
+
 /**
- * This function reads each series of the store at `now`, in the order of the keys. A series of a measure that no
- * descriptor declares has no read. The reads of `seriesReads` give the same list with fewer reads of the store.
+ * This function reads one series of the store at `now` from only the readings that the read needs (AL-300). It gives the
+ * entry of `readAll` with a few seeks of the store, not with each reading of the history. The read of a series with a
+ * history of 28 days and the season of the week thus reads approximately 1/80 of its readings.
+ *
+ * - Each version gives its first reading, its first reading after `now` and its readings of the latest time at or
+ *   before `now`. For the baseline `expected`, the version also gives its readings of the latest time with an expected value.
+ * - The history ranges of the latest reading then give its history, from the version of the latest reading only.
+ */
+function readOne(store: ReadingStore, ref: SeriesRef, measures: ReadonlyMap<string, MeasureDeclaration>, now: Instant, policy: BaselinePolicy): Entry | undefined {
+  const measure = measures.get(JSON.stringify([ref.source, ref.measure]));
+  if (measure === undefined) return undefined;
+  const expects = measure.baseline === "expected";
+  // The readings of the read, by their key in the store. A reading of two scans goes into the read one time.
+  const kept = new Map<string, Reading>();
+  const keep = (reading: Reading): void => {
+    kept.set(JSON.stringify([reading.version ?? "", reading.at, reading.observation]), reading);
+  };
+  let oldest: Reading | undefined;
+  let later = Number.POSITIVE_INFINITY;
+  for (const version of store.versions(ref)) {
+    // The versions come in their order. Thus a version gives the first reading only with an earlier time or observation id.
+    const first = firstOf(store.scan(ref, version, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, "forward"));
+    if (first === undefined) continue;
+    if (oldest === undefined || first.at < oldest.at || (first.at === oldest.at && compareCodePoints(first.observation, oldest.observation) < 0)) oldest = first;
+    const next = firstOf(store.scan(ref, version, now, Number.MAX_SAFE_INTEGER, "forward"), now);
+    if (next !== undefined && next.at < later) later = next.at;
+    // The scan back stops after the readings of the latest time, or for `expected` after the latest time with an expected value.
+    let top: Instant | undefined;
+    let topExpected: Instant | undefined;
+    for (const reading of store.scan(ref, version, Number.MIN_SAFE_INTEGER, now, "back")) {
+      top ??= reading.at;
+      if (expects && topExpected === undefined && reading.expected !== undefined) topExpected = reading.at;
+      if (reading.at === top || reading.at === topExpected) keep(reading);
+      else if (!expects || topExpected !== undefined) break;
+    }
+  }
+  if (oldest === undefined) return undefined;
+  let readings = [...kept.values()].sort(storeOrder);
+  // A fresh read with a score needs the history of its latest reading. A stale read, or the baseline `flag`, needs no history.
+  const latest = latestOf(expects ? readings.filter((reading) => reading.expected !== undefined) : readings, now);
+  if (latest !== undefined && measure.baseline !== "flag" && now - latest.at <= staleTime(latest, measure, policy)) {
+    for (const span of historyRanges(latest.at, policy)) {
+      for (const reading of store.scan(ref, latest.version ?? "", span.from, span.to, "forward")) if (reading.at < latest.at) keep(reading);
+    }
+    readings = [...kept.values()].sort(storeOrder);
+  }
+  return entryOf(ref, measure, readings, oldest, later, now, policy);
+}
+
+/**
+ * This function reads each series of the store at `now` from each of its readings, in the order of the keys. A series of
+ * a measure that no descriptor declares has no read. The reads of `seriesReads` give the same list with fewer reads of the store.
  */
 export function readSignals(options: SeriesReadOptions, now: Instant): SeriesSignal[] {
   const measures = measuresOf(options.sources);
   const policy = options.policy ?? DEFAULT_BASELINE;
   return options.store
     .refs()
-    .flatMap((ref) => readOne(options.store, ref, measures, now, policy)?.signal ?? [])
+    .flatMap((ref) => readAll(options.store, ref, measures, now, policy)?.signal ?? [])
     .sort(bySeries);
 }
 

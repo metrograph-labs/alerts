@@ -1,6 +1,6 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_BASELINE, isSignal, readSeries, staleTime, type BaselinePolicy, type SeriesRead } from "./baseline.ts";
+import { DEFAULT_BASELINE, historyRanges, isSignal, readSeries, staleTime, type BaselinePolicy, type SeriesRead } from "./baseline.ts";
 import type { IndicatorArea, IndicatorAreaKind, MeasureDeclaration, ObservationId, Reading, SourceId } from "./contracts.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
@@ -149,6 +149,58 @@ describe("the gate: a missing value is not a normal value", () => {
       const read = readSeries([...kept, readingAt(measure, END, r.range(0, 1000))], measure, END, policy);
       expect(read, `seed ${r.seed}`).toEqual({ kind: "no-read", cause: "few-samples" });
     }
+  });
+});
+
+describe("historyRanges: the ranges of time of a history (AL-300)", () => {
+  it("give the read of all readings from only the readings in the ranges and at the latest time (seeded)", () => {
+    for (const seed of SEEDS) {
+      const r = random(`baseline-ranges:${seed}`);
+      const season = r.pick(["week", "day", "none"] as const);
+      const period = season === "week" ? 7 * DAY : DAY;
+      // Slacks below, at and above half a period, and a window that is not a whole count of periods.
+      const slack = r.pick([0, HOUR, 3 * HOUR, period / 2, period, 2 * period]);
+      const policy: BaselinePolicy = { ...DEFAULT_BASELINE, season, slack, window: r.pick([3 * DAY, 10 * DAY + 5 * HOUR, 28 * DAY]), samples: r.int(1, 8) };
+      const measure = r.pick([FLOW, TRIPS, LOAD]);
+      // Readings each 20 minutes, some at the exact ends of a slot, a few with two observations at one time.
+      const readings: Reading[] = [];
+      for (let at = END - 30 * DAY; at <= END; at += 20 * 60_000) {
+        if (r.chance(0.3)) continue;
+        const extra = measure.baseline === "expected" && r.chance(0.8) ? { expected: r.range(0, 100) } : {};
+        readings.push(readingAt(measure, at, r.range(0, 200), extra));
+        if (r.chance(0.05)) readings.push(readingAt(measure, at, r.range(0, 200), { ...extra, observation: `obs-${String(at)}-b` as ObservationId }));
+      }
+      for (const gap of [period - slack, period + slack, 2 * period - slack, 2 * period + slack]) readings.push(readingAt(measure, END - gap, r.range(0, 200), { observation: `edge-${String(gap)}` as ObservationId }));
+      const all = readSeries(readings, measure, END, policy);
+      // The latest reading is at the time of the read or before it. A slack of more than one period puts an edge reading later.
+      const latest = Math.max(...readings.filter((reading) => reading.at <= END && (measure.baseline !== "expected" || reading.expected !== undefined)).map((reading) => reading.at));
+      const spans = historyRanges(latest, policy);
+      const kept = readings.filter((reading) => reading.at === latest || spans.some((span) => span.from <= reading.at && reading.at <= span.to));
+      expect(readSeries(kept, measure, END, policy), `seed ${r.seed}`).toEqual(all);
+      // The ranges are in time order, with no overlap, in the window, and they end at the latest time or before it.
+      for (const [index, span] of spans.entries()) {
+        expect(span.from).toBeLessThanOrEqual(span.to);
+        expect(span.from).toBeGreaterThanOrEqual(latest - policy.window);
+        expect(span.to).toBeLessThanOrEqual(latest);
+        if (index > 0) expect(span.from).toBeGreaterThan(spans[index - 1]!.to);
+      }
+      // A season with a narrow slot reads a small part of the history.
+      if (season !== "none" && 2 * slack < period) expect(kept.length, `seed ${r.seed}`).toBeLessThan(readings.length / 2);
+    }
+  });
+
+  it("give one range for no season, touching slots and a slot wider than the window, and none for a negative slack", () => {
+    const policy: BaselinePolicy = { ...DEFAULT_BASELINE, window: 3 * DAY };
+    expect(historyRanges(END, { ...policy, season: "none" })).toEqual([{ from: END - 3 * DAY, to: END }]);
+    expect(historyRanges(END, { ...policy, season: "day", slack: 12 * HOUR })).toEqual([{ from: END - 3 * DAY, to: END - 12 * HOUR }]);
+    expect(historyRanges(END, { ...policy, season: "day", slack: 2 * DAY })).toEqual([{ from: END - 3 * DAY, to: END }]);
+    expect(historyRanges(END, { ...policy, season: "day", slack: HOUR })).toEqual([
+      { from: END - 3 * DAY, to: END - 3 * DAY + HOUR },
+      { from: END - 2 * DAY - HOUR, to: END - 2 * DAY + HOUR },
+      { from: END - DAY - HOUR, to: END - DAY + HOUR },
+    ]);
+    expect(historyRanges(END, { ...policy, season: "week", slack: HOUR })).toEqual([]);
+    expect(historyRanges(END, { ...policy, season: "day", slack: -HOUR })).toEqual([]);
   });
 });
 
