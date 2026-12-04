@@ -630,6 +630,7 @@ A copy report has no area. Its subject is `{ system: "alerts.copy", id: <copy id
 | `config` | The other copy had a different hash of the configuration at the last read |
 | `unread` | No read passed for the maximum age or longer (`copyUnreadAt`) |
 | `unsteady` | The copy is not steady for `COPY_STEADY_LIMIT` (20 minutes) or longer (`copyUnsteadyAt`) |
+| `memory` | The free memory of the host of the copy is under its floor for `MEMORY_LOW_LIMIT` (5 minutes) or longer (`copyMemoryAt`) |
 
 - The facts of a line are the copy and the stage. A new difference or a new age gives no update.
 - `skew` and `config` come from the last read that passed, also when the read is old. A read that passes ends `unread`.
@@ -645,6 +646,15 @@ A copy that starts again and again is not steady (AL-108). It answers the exchan
 - An open line `unsteady` stays open over a restart of this copy, until the first steady read.
 - A copy of an older build tells nothing. Its watch has no `unsteadySince`, and a read that passes ends `unread` as before.
 - On 2026-11-21, a copy made 125 starts. The line `unread` of the other copy opened at each stop and ended at each start, and no line told of the loop.
+
+A copy tells the free memory of its host to the other copies (AL-312). A small host can swap and stop its copy at the liveness check.
+
+- The answer of the exchange gives the last `MemAvailable` of the host and its floor (`memory`). A copy of an older build gives none.
+- The floor comes from the series `memory-available-bytes` of the copy in the store of the readings (`hostMemoryFloor`).
+- The floor is the 0.01 quantile of the last 8 days minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
+- The copy calculates the floor again once an hour, not at each read.
+- The watch keeps the first read under the floor (`CopyWatch.memoryLowSince`). A read at or above the floor, or with no floor, ends it. A failed read keeps it.
+- The facts of the line are the copy and the stage. A new value of the free memory gives no update.
 
 A copy that deploys tells the other copies (AL-208). A copy that stages is up and steady, but it stops soon.
 

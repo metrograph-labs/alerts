@@ -378,6 +378,7 @@ MEASURE_ID: build/index.d.ts#MEASURE_ID
 MEMORY_FLOOR: build/index.d.ts#MEMORY_FLOOR
 MEMORY_HOLD: build/index.d.ts#MEMORY_HOLD
 MEMORY_KILL_WINDOW: build/index.d.ts#MEMORY_KILL_WINDOW
+MEMORY_LOW_LIMIT: build/index.d.ts#MEMORY_LOW_LIMIT
 MIN_READS: build/index.d.ts#MIN_READS
 MODEL_SYSTEM: build/index.d.ts#MODEL_SYSTEM
 MOVES: build/index.d.ts#MOVES
@@ -770,6 +771,7 @@ copyHealthSchema: build/index.d.ts#copyHealthSchema
 copyIdSchema: build/index.d.ts#copyIdSchema
 copyListenSchema: build/index.d.ts#copyListenSchema
 copyMeasure: build/index.d.ts#copyMeasure
+copyMemoryAt: build/index.d.ts#copyMemoryAt
 copyMeshSchema: build/index.d.ts#copyMeshSchema
 copyPeerSchema: build/index.d.ts#copyPeerSchema
 copyProblems: build/index.d.ts#copyProblems
@@ -2064,7 +2066,7 @@ export interface CopySounderDevice {
 }
 
 ### build/index.d.ts#CopyStage
-export type CopyStage = "skew" | "config" | "unread" | "unsteady" | "dark";
+export type CopyStage = "skew" | "config" | "unread" | "unsteady" | "dark" | "memory";
 
 ### build/index.d.ts#CopyTime
 export interface CopyTime {
@@ -2084,6 +2086,11 @@ export interface CopyWatch {
   readonly deployUntil?: Instant;
   readonly fetched?: Instant;
   readonly period?: Duration;
+  readonly memory?: {
+    readonly available: number;
+    readonly floor: number;
+  };
+  readonly memoryLowSince?: Instant;
   readonly billing?: CopyBilling;
 }
 
@@ -3715,6 +3722,9 @@ export declare const MEMORY_HOLD: Duration;
 
 ### build/index.d.ts#MEMORY_KILL_WINDOW
 export declare const MEMORY_KILL_WINDOW: Duration;
+
+### build/index.d.ts#MEMORY_LOW_LIMIT
+export declare const MEMORY_LOW_LIMIT: Duration;
 
 ### build/index.d.ts#MIN_READS
 export declare const MIN_READS = 30;
@@ -5878,6 +5888,9 @@ export declare const copyListenSchema: z.ZodType<CopyListen, CopyListen>;
 
 ### build/index.d.ts#copyMeasure
 export declare function copyMeasure(reports: readonly Report[], expectation: Expectation, options?: CopyMeasureOptions): SentMeasure;
+
+### build/index.d.ts#copyMemoryAt
+export declare function copyMemoryAt(watch: CopyWatch): Instant | undefined;
 
 ### build/index.d.ts#copyMeshSchema
 export declare const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh>;

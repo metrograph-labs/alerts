@@ -1,7 +1,22 @@
-import { checkWith, readingSchema } from "@mark1russell7/alerts";
+import { checkWith, readingSchema, type ObservationId, type Reading } from "@mark1russell7/alerts";
+import { noiseFloor, quantile } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
 import { blockTally } from "./block-watch.ts";
-import { HOST_MEASURES, HOST_METRICS, HOST_SOURCE, hostMetrics, hostReadings } from "./host-metrics.ts";
+import {
+  HOST_AVAILABLE_MEASURE,
+  HOST_FLOOR_EVERY,
+  HOST_FLOOR_POINTS,
+  HOST_FLOOR_QUANTILE,
+  HOST_FLOOR_SPAN,
+  HOST_FLOOR_WINDOW,
+  HOST_MEASURES,
+  HOST_METRICS,
+  HOST_SOURCE,
+  hostFloorCache,
+  hostMemoryFloor,
+  hostMetrics,
+  hostReadings,
+} from "./host-metrics.ts";
 import { MEMINFO_PATH, memoryStatusReader, VMSTAT_PATH } from "./memory-status.ts";
 import { READING_RETENTION } from "./readings.ts";
 
@@ -96,5 +111,90 @@ describe("the readings of the metrics of the host memory (AL-312)", () => {
 
   it("keeps at least 7 days of readings in the store", () => {
     expect(READING_RETENTION).toBeGreaterThanOrEqual(7 * 86_400_000);
+  });
+});
+
+describe("the floor of the free memory of the host (AL-312)", () => {
+  const MIB = 1024 * 1024;
+  const STEP = 5 * 60_000;
+  const reading = (at: number, value: number, measure = HOST_AVAILABLE_MEASURE): Reading => ({
+    source: HOST_SOURCE,
+    measure,
+    series: "a",
+    at,
+    value,
+    area: { type: "world" },
+    observation: `obs-${String(at)}` as ObservationId,
+  });
+  // A made-up series: one reading each 5 minutes from `from` to AT, with a daily wave and a few low values.
+  const series = (from: number, value: (index: number) => number): Reading[] => {
+    const readings: Reading[] = [];
+    for (let at = from, index = 0; at <= AT; at += STEP, index += 1) readings.push(reading(at, value(index)));
+    return readings;
+  };
+  const wave = (index: number): number => (400 + 100 * Math.sin(index / 50) - (index % 97 === 0 ? 150 : 0)) * MIB;
+
+  it("gives the low quantile minus the noise floor of the values, from the same functions of rigor-statistics", () => {
+    const readings = series(AT - HOST_FLOOR_SPAN - STEP, wave);
+    const values = readings.map((one) => one.value);
+    const expected = quantile(values, HOST_FLOOR_QUANTILE) - noiseFloor(values);
+    expect(expected).toBeGreaterThan(0);
+    expect(hostMemoryFloor(readings, AT)).toBe(expected);
+  });
+
+  it("gives no floor with a history shorter than 7 days or with too few readings", () => {
+    expect(hostMemoryFloor(series(AT - HOST_FLOOR_SPAN + STEP, wave), AT)).toBeUndefined();
+    expect(hostMemoryFloor([], AT)).toBeUndefined();
+    // Readings each 12 h over 8 days: the span is long enough, but the count is under the least count.
+    const sparse = Array.from({ length: 17 }, (_, index) => reading(AT - index * 43_200_000, 400 * MIB));
+    expect(sparse.length).toBeLessThan(HOST_FLOOR_POINTS);
+    expect(hostMemoryFloor(sparse, AT)).toBeUndefined();
+  });
+
+  it("uses only the readings of the measure of the free memory in the window before the time", () => {
+    const readings = series(AT - HOST_FLOOR_SPAN - STEP, wave);
+    const base = hostMemoryFloor(readings, AT);
+    const extra = [reading(AT - HOST_FLOOR_WINDOW - STEP, 0), reading(AT + STEP, 0), reading(AT - STEP / 2, 0, "swap-in-pages-per-s"), reading(AT - STEP / 3, Number.NaN), reading(AT - STEP / 4, -5)];
+    expect(hostMemoryFloor([...readings, ...extra], AT)).toBe(base);
+  });
+
+  it("gives 0, not a negative floor, when the spread is larger than the low quantile", () => {
+    const readings = series(AT - HOST_FLOOR_SPAN - STEP, (index) => (index % 2 === 0 ? 10 * MIB : 900 * MIB));
+    const values = readings.map((one) => one.value);
+    expect(quantile(values, HOST_FLOOR_QUANTILE) - noiseFloor(values)).toBeLessThan(0);
+    expect(hostMemoryFloor(readings, AT)).toBe(0);
+  });
+
+  it("reads the store at most once in each period, and keeps the last floor after a failed read", () => {
+    const readings = series(AT - HOST_FLOOR_SPAN - STEP, wave);
+    let now = AT;
+    let reads = 0;
+    let broken = false;
+    const errors: unknown[] = [];
+    const store = {
+      series: (ref: { readonly source: string; readonly measure: string; readonly series: string }, since: number): Reading[] => {
+        reads += 1;
+        if (broken) throw new Error("The file is busy.");
+        expect(ref).toEqual({ source: HOST_SOURCE, measure: HOST_AVAILABLE_MEASURE, series: "a" });
+        expect(since).toBe(now - HOST_FLOOR_WINDOW);
+        return readings.filter((one) => one.at <= now);
+      },
+    };
+    const floor = hostFloorCache({ store, copy: "a", now: () => now, onError: (error) => errors.push(error) });
+    const first = floor();
+    expect(first).toBe(hostMemoryFloor(readings, AT));
+    now = AT + HOST_FLOOR_EVERY - 1;
+    expect(floor()).toBe(first);
+    expect(reads).toBe(1);
+    now = AT + HOST_FLOOR_EVERY;
+    broken = true;
+    expect(floor()).toBe(first);
+    expect(reads).toBe(2);
+    expect(errors).toHaveLength(1);
+    // A step of the clock back reads again.
+    broken = false;
+    now = AT;
+    expect(floor()).toBe(first);
+    expect(reads).toBe(3);
   });
 });

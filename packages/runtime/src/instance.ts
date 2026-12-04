@@ -163,7 +163,7 @@ import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics } from "./metrics.ts";
 import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker } from "./outage.ts";
-import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type TakeNote } from "./peers.ts";
+import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type PeerMemory, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
 import { keptPass, openRuntime, type CopyChecks, type KeptPass, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
 import { processHeapLimit, routeLine, type RouteLine } from "./route-line.ts";
@@ -1113,6 +1113,11 @@ export interface InstanceOptions {
     readonly linux: boolean;
     /** The count of the stops of the host in the memory status file of the last run (`statusKills()`). */
     readonly lastKills?: number;
+    /**
+     * This function gives the floor that the history of the free memory of the host measures (AL-312), or `undefined`. A floor in
+     * the settings of the copy comes first. The measured floor comes before the default floor.
+     */
+    readonly measured?: () => number | undefined;
   };
   /**
    * The heap limit of the process in bytes (AL-249). The route line of the copy comes from it. The default is `heap_size_limit`
@@ -1133,6 +1138,8 @@ export interface InstanceExchange {
   readonly onTake?: (note: TakeNote) => void;
   /** The report of the start of this run: its time and the end of the run before it (AL-222). The answer of the exchange tells it. */
   readonly lastEnd?: LastEndReport;
+  /** This function gives the free memory of the host and its floor, or `undefined` (AL-312). The answer of the exchange tells it. */
+  readonly memory?: () => PeerMemory | undefined;
 }
 
 /** The exchange of an instance with the other copies. */
@@ -1603,7 +1610,12 @@ export function openInstance(options: InstanceOptions): Instance {
   const memory =
     options.hostMemory === undefined || memorySettings === undefined
       ? undefined
-      : hostMemoryWatch({ ...memorySettings, read: options.hostMemory.read, ...(options.hostMemory.lastKills === undefined ? {} : { lastKills: options.hostMemory.lastKills }) });
+      : hostMemoryWatch({
+          ...memorySettings,
+          read: options.hostMemory.read,
+          ...(options.hostMemory.lastKills === undefined ? {} : { lastKills: options.hostMemory.lastKills }),
+          ...(copy.memory !== undefined || options.hostMemory.measured === undefined ? {} : { measured: options.hostMemory.measured }),
+        });
   // The billing watch reads the host of a down copy (AL-70). The loop exists before the first read, and only a pass starts a read.
   const billing =
     worker === undefined || !peers.some((peer) => peer.billing !== undefined)
@@ -1919,7 +1931,7 @@ export function openInstance(options: InstanceOptions): Instance {
   const copies: InstanceCopies | undefined =
     options.exchange === undefined
       ? undefined
-      : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), fetched: () => lastRound(runtime.state().fetched), ...periodOf(runtime.config.sources), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
+      : { source: { runtime, clock: wall, configHash: options.exchange.configHash, drills: () => runtime.state().drills, steady: () => steadyPasses(first, latest), fetched: () => lastRound(runtime.state().fetched), ...periodOf(runtime.config.sources), ...(options.exchange.deployUntil === undefined ? {} : { deployUntil: options.exchange.deployUntil }), ...(options.exchange.lastEnd === undefined ? {} : { lastEnd: options.exchange.lastEnd }), ...(options.exchange.memory === undefined ? {} : { memory: options.exchange.memory }) }, ...(worker === undefined || rounds === undefined ? {} : { worker, loop: rounds }) };
   outage = outageWorker(options, loop.times.passLimit, within);
   return {
     runtime,

@@ -994,8 +994,10 @@ export interface BalanceRead {
  * - `unread`: no read of the log of the other copy passed for the maximum age. Then the two copies can both send.
  * - `unsteady`: the other copy did not get steady for `COPY_STEADY_LIMIT` (AL-108). It starts again and again, and it sends nothing.
  * - `dark`: the other copy started no own fetch round for `DARK_ROUNDS` of its poll periods (AL-236). Then its imports stop.
+ * - `memory`: the free memory of the host of the other copy is under its floor for `MEMORY_LOW_LIMIT` (AL-312). Then the host
+ *   can swap and stop the copy.
  */
-export type CopyStage = "skew" | "config" | "unread" | "unsteady" | "dark";
+export type CopyStage = "skew" | "config" | "unread" | "unsteady" | "dark" | "memory";
 
 /** One read of the log of another copy that passed. */
 export interface CopyRead {
@@ -1097,6 +1099,16 @@ export interface CopyWatch {
   readonly fetched?: Instant;
   /** The poll period of the other copy (`pollPeriod`), as its last read that passed tells it (AL-236). */
   readonly period?: Duration;
+  /**
+   * The free memory of the host of the other copy and its floor, in bytes (AL-312). The last read that passed gives them. A
+   * failed read keeps them. A copy with no floor, or of an older build, tells nothing, thus its watch has none.
+   */
+  readonly memory?: { readonly available: number; readonly floor: number };
+  /**
+   * The first read that passed with free memory under the floor, after the last read at or above the floor (AL-312). A read
+   * at or above the floor, or with no floor, ends it. A failed read keeps it.
+   */
+  readonly memoryLowSince?: Instant;
   /**
    * The last billing read of the host of the copy in this stage `unread` (AL-70). The watch reads only when the copy has a
    * billing read in `copy.json`. A read that passes for the copy ends the billing read.

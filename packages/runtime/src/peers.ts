@@ -25,6 +25,14 @@ export interface EntriesInput {
   readonly limit?: number;
 }
 
+/** The free memory of the host of a copy and its floor, in bytes (AL-312). A copy with a short history of its host has no floor. */
+export interface PeerMemory {
+  /** The field `MemAvailable` of the host at the last write of the memory status file. */
+  readonly available: number;
+  /** The floor of the free memory from the history of the host (`hostMemoryFloor`). */
+  readonly floor?: number;
+}
+
 /** The output of the procedure `alerts.log.entries`. */
 export interface EntriesOutput {
   readonly page: ExchangePage;
@@ -59,6 +67,11 @@ export interface EntriesOutput {
   readonly fetched?: Instant;
   /** The poll period of the copy (`pollPeriod`) (AL-236). A copy of an older build or with no source gives none. */
   readonly period?: Duration;
+  /**
+   * The free memory of the host of the copy and its floor (AL-312). The watch of each other copy reads it. A copy of an
+   * older build or with no read of its host gives none.
+   */
+  readonly memory?: PeerMemory;
 }
 
 /** The output of the procedure `alerts.log.entries` after its checks on the side of the reader. */
@@ -78,6 +91,8 @@ export interface ReceivedEntries {
   readonly fetched?: Instant;
   /** The poll period of the copy. An answer with a value that is not a finite number above 0 gives none. */
   readonly period?: Duration;
+  /** The free memory of the host of the copy. An answer with a value that is not a finite number of 0 or more gives none. */
+  readonly memory?: PeerMemory;
 }
 
 /** The parts of a runtime that serve the procedure `alerts.log.entries`. */
@@ -99,6 +114,8 @@ export interface EntriesSource {
   readonly fetched?: () => Instant | undefined;
   /** The poll period of the runtime (AL-236). Without it, the answer tells nothing. */
   readonly period?: Duration;
+  /** This function gives the free memory of the host and its floor, or `undefined` with no read (AL-312). Without it, the answer tells nothing. */
+  readonly memory?: () => PeerMemory | undefined;
 }
 
 /** The longest hash of a configuration that a reader accepts. */
@@ -116,6 +133,7 @@ export function serveEntries(source: EntriesSource, input: EntriesInput): Entrie
   const page = source.runtime.share(after, limit);
   const deployUntil = source.deployUntil?.();
   const fetched = source.fetched?.();
+  const memory = source.memory?.();
   return {
     page,
     time: source.clock.now(),
@@ -126,13 +144,14 @@ export function serveEntries(source: EntriesSource, input: EntriesInput): Entrie
     ...(source.lastEnd === undefined ? {} : { lastEnd: source.lastEnd }),
     ...(fetched === undefined ? {} : { fetched }),
     ...(source.period === undefined ? {} : { period: source.period }),
+    ...(memory === undefined ? {} : { memory }),
   };
 }
 
 /** This function checks the output of the procedure `alerts.log.entries` on the side of the reader. A problem holds no value. */
 export function parseEntries(value: unknown): Result<ReceivedEntries, readonly string[]> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return err(["The answer is not an object."]);
-  const { page, time, configHash, drills, steady, deployUntil, lastEnd, fetched, period } = value as Readonly<Record<string, unknown>>;
+  const { page, time, configHash, drills, steady, deployUntil, lastEnd, fetched, period, memory } = value as Readonly<Record<string, unknown>>;
   const problems: string[] = [];
   if (!(typeof time === "number" && Number.isFinite(time))) problems.push("The time of the answer is not a finite number.");
   if (!(typeof configHash === "string" && configHash.length > 0 && configHash.length <= HASH_LENGTH)) problems.push(`The hash of the configuration is not a text of 1 to ${HASH_LENGTH} characters.`);
@@ -148,7 +167,17 @@ export function parseEntries(value: unknown): Result<ReceivedEntries, readonly s
   // A bad time of the last fetch round or a bad poll period gives none, and the read still passes (AL-236).
   const round = typeof fetched === "number" && Number.isFinite(fetched) ? { fetched: fetched as Instant } : {};
   const poll = typeof period === "number" && Number.isFinite(period) && period > 0 ? { period: period as Duration } : {};
-  return ok({ page: parsed.value, time: time as Instant, configHash: configHash as string, ...(starts === undefined ? {} : { drills: starts }), ...(typeof steady === "boolean" ? { steady } : {}), ...until, ...end, ...round, ...poll });
+  const host = peerMemory(memory);
+  return ok({ page: parsed.value, time: time as Instant, configHash: configHash as string, ...(starts === undefined ? {} : { drills: starts }), ...(typeof steady === "boolean" ? { steady } : {}), ...until, ...end, ...round, ...poll, ...(host === undefined ? {} : { memory: host }) });
+}
+
+// The free memory of an answer (AL-312). A value that is not valid gives none, and the read still passes, as with the poll period.
+function peerMemory(value: unknown): PeerMemory | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const { available, floor } = value as Readonly<Record<string, unknown>>;
+  const bytes = (field: unknown): field is number => typeof field === "number" && Number.isFinite(field) && field >= 0;
+  if (!bytes(available) || (floor !== undefined && !bytes(floor))) return undefined;
+  return floor === undefined ? { available } : { available, floor };
 }
 
 // The longest id of a drill, as the schema of the configuration has it.
@@ -285,6 +314,10 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
   // is on the clock of this copy. A failed read keeps them, thus a copy that sleeps reaches the stage `dark`.
   const rounds = new Map<string, Instant>();
   const periods = new Map<string, Duration>();
+  // The free memory of the host and its floor of the last read that passed, and the first read under the floor after the
+  // last read at or above it, by the id of the copy (AL-312). A failed read keeps them.
+  const memories = new Map<string, { readonly available: number; readonly floor: number }>();
+  const memoryLow = new Map<string, Instant>();
   const failures = new Map<string, string>();
   // Each shift moves the times into a new frame. A read with a shift during its call has times of two frames.
   let frames = 0;
@@ -304,6 +337,8 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
       const deployUntil = deploys.get(peer.id);
       const fetched = rounds.get(peer.id);
       const period = periods.get(peer.id);
+      const memory = memories.get(peer.id);
+      const memoryLowSince = memoryLow.get(peer.id);
       return {
         copy: peer.id,
         skewLimit,
@@ -315,6 +350,8 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
         ...(deployUntil === undefined ? {} : { deployUntil }),
         ...(fetched === undefined ? {} : { fetched }),
         ...(period === undefined ? {} : { period }),
+        ...(memory === undefined ? {} : { memory }),
+        ...(memoryLowSince === undefined ? {} : { memoryLowSince }),
       };
     });
   // A new start of a drill of a copy changes the watch of the drills, thus it is a change of the round.
@@ -407,6 +444,13 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
         else rounds.set(peer.id, entries.fetched - (entries.time - at));
         if (entries.period === undefined) periods.delete(peer.id);
         else periods.set(peer.id, entries.period);
+        // A read with no floor, or with free memory at or above the floor, ends the low span (AL-312).
+        const memory = entries.memory;
+        const floor = memory?.floor;
+        if (memory === undefined || floor === undefined) memories.delete(peer.id);
+        else memories.set(peer.id, { available: memory.available, floor });
+        if (memory === undefined || floor === undefined || memory.available >= floor) memoryLow.delete(peer.id);
+        else if (!memoryLow.has(peer.id)) memoryLow.set(peer.id, at);
       }
       if (take.next >= entries.page.head || take.next === after) return result(false);
     }
@@ -441,6 +485,7 @@ export function exchangeWorker(options: ExchangeWorkerOptions): ExchangeWorker {
       for (const [copy, at] of unsteady) unsteady.set(copy, at + size);
       for (const [copy, at] of deploys) deploys.set(copy, at + size);
       for (const [copy, at] of rounds) rounds.set(copy, at + size);
+      for (const [copy, at] of memoryLow) memoryLow.set(copy, at + size);
       frames += 1;
     },
     ready() {

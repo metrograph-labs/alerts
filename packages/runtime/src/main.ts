@@ -91,13 +91,13 @@ import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, runChancesChild 
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
-import { memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
+import { MEMORY_STATUS_EVERY, memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
 import { statusKills } from "./host-memory.ts";
-import { hostMetrics } from "./host-metrics.ts";
+import { hostFloorCache, hostMetrics } from "./host-metrics.ts";
 import { GC_SETTLE, gcTally, watchGc } from "./gc-tally.ts";
 import { checkpointNoteLine, startRuntimeCheckpoints, WAL_AUTO_CHECKPOINT } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
-import { takeNoteText, type ExchangeRound } from "./peers.ts";
+import { takeNoteText, type ExchangeRound, type PeerMemory } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { routeLineText } from "./route-line.ts";
@@ -566,6 +566,18 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The token of the check-in links (AL-273). It gets only the procedure alerts.checkin, thus a link in a push holds no token of the operator.
   const checkInToken = tellIntake === undefined || (config.config.checkIns ?? []).length === 0 ? undefined : await tokenFile(home, CHECK_IN_TOKEN_FILE);
   if (checkInToken !== undefined && copy.phoneIntake === undefined) out.log("The reminders of the check-ins have no check-in link: copy.json has no phoneIntake.");
+  // The gauges of the memory of the host (AL-312), on a meter provider of their own with a pull reader.
+  const hostMemory = hostMetrics(copy.id);
+  // The answer of the exchange tells the free memory of the host and its floor from the history in the store (AL-312). The
+  // floor comes again once an hour. A note older than 3 writes of the memory status file is not a read of the host.
+  const hostFloor = hostFloorCache({ store: readings, copy: copy.id, now: () => wall.now(), onError: (error) => out.error(`A read of the floor of the host memory failed: ${error instanceof Error ? error.name : typeof error}.`) });
+  const peerMemory = (): PeerMemory | undefined => {
+    const note = hostMemory.last();
+    const available = note?.host.MemAvailable;
+    if (note === undefined || available === undefined || wall.now() - note.at > 3 * MEMORY_STATUS_EVERY) return undefined;
+    const floor = hostFloor();
+    return floor === undefined ? { available } : { available, floor };
+  };
   const instance = openInstance({
     config,
     secret,
@@ -592,7 +604,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     ...(checkInToken === undefined ? {} : { checkInToken }),
     ...(reportIntake === undefined ? {} : { report: reportIntake }),
     ...(positionIntake === undefined ? {} : { position: positionIntake }),
-    ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(smallText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }) }, onExchange }),
+    ...(token === undefined ? {} : { exchange: { call: exchangeCall({ token }), configHash: configHash(config.config), deployUntil: () => deployMarkEnd(smallText(join(hostFolder(home), DEPLOY_MARK_FILE)), Date.now()), onTake: (note) => out.log(takeNoteText(note)), ...(lastEnd === undefined ? {} : { lastEnd }), memory: peerMemory }, onExchange }),
     onPass,
     // The output gets no secret, also when an error quotes a request.
     onError: (error, failures) => out.error(`A pass failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
@@ -639,7 +651,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     phase: within,
     logIntegrity: () => logCheck.failed(),
     // The memory watch of the host (AL-285). The status file of the last run gives the old count of the out-of-memory stops.
-    hostMemory: { read: smallText, linux: process.platform === "linux", ...killsPart(statusKills(smallText(memoryStatusPath(home)))) },
+    hostMemory: { read: smallText, linux: process.platform === "linux", measured: hostFloor, ...killsPart(statusKills(smallText(memoryStatusPath(home)))) },
     onOutageError: (error, failures) => out.error(`A deploy of the outage call failed (${failures} in sequence): ${redactSecrets(errorMessage(error), values)}`),
   });
   blockWatch?.phase("start: service and first pass");
@@ -708,8 +720,6 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
 
   // The memory status file next to the log of the program (AL-256). Only the profile daemon has a supervisor and that log.
   const statusPath = memoryStatusPath(home);
-  // The gauges of the memory of the host (AL-312), on a meter provider of their own with a pull reader.
-  const hostMemory = hostMetrics(copy.id);
   const memoryStatus =
     name === "daemon"
       ? memoryStatusLoop({

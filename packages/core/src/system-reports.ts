@@ -140,9 +140,16 @@ export const USE_STAGES: readonly UseStage[] = ["level", "unread"];
 /**
  * The stages of another copy. `skew` and `config` come from the last read that passed. `unread` comes from its time.
  * `unsteady` comes from the time of the first read that told that the copy is not steady. `dark` comes from the time
- * of the last own fetch round of the copy (AL-236).
+ * of the last own fetch round of the copy (AL-236). `memory` comes from the time of the first read under the floor of the
+ * free memory of its host (AL-312).
  */
-export const COPY_STAGES: readonly CopyStage[] = ["skew", "config", "unread", "unsteady", "dark"];
+export const COPY_STAGES: readonly CopyStage[] = ["skew", "config", "unread", "unsteady", "dark", "memory"];
+
+/**
+ * The longest time that the free memory of the host of another copy is under its floor with no stage `memory` (AL-312).
+ * Thus a short drop gives no alert.
+ */
+export const MEMORY_LOW_LIMIT: Duration = 5 * 60_000;
 
 /**
  * The longest time that another copy is not steady with no stage `unsteady` (AL-108). The limit is longer than a normal
@@ -739,16 +746,19 @@ export function driftUnreadAt(check: DriftCheck): Instant {
  * - `unread` starts at `copyUnreadAt`. A read that passes ends it.
  * - `unsteady` starts at `copyUnsteadyAt`. A steady read ends it.
  * - `dark` starts at `copyDarkAt`. A read that tells a new fetch round ends it. A failed read keeps it.
+ * - `memory` starts at `copyMemoryAt`. A read at or above the floor ends it. A failed read keeps it.
  */
 export function copyStages(watch: CopyWatch, at: Instant): CopyStage[] {
   const read = watch.read;
   const dark = copyDarkAt(watch);
+  const memory = copyMemoryAt(watch);
   const reached: Readonly<Record<CopyStage, boolean>> = {
     skew: read !== undefined && Math.abs(read.skew) > watch.skewLimit,
     config: read !== undefined && !read.sameConfig,
     unread: at >= copyUnreadAt(watch),
     unsteady: watch.unsteadySince !== undefined && at >= watch.unsteadySince + COPY_STEADY_LIMIT,
     dark: dark !== undefined && at >= dark,
+    memory: memory !== undefined && at >= memory,
   };
   return COPY_STAGES.filter((stage) => reached[stage]);
 }
@@ -764,6 +774,14 @@ export function copyUnreadAt(watch: CopyWatch): Instant {
  */
 export function copyDarkAt(watch: CopyWatch): Instant | undefined {
   return watch.fetched === undefined || watch.period === undefined ? undefined : watch.fetched + DARK_ROUNDS * watch.period;
+}
+
+/**
+ * This function gives the time when a copy reaches `memory` (AL-312): `MEMORY_LOW_LIMIT` after the first read under the floor.
+ * A copy with free memory at or above its floor, or with no floor, gives `undefined`.
+ */
+export function copyMemoryAt(watch: CopyWatch): Instant | undefined {
+  return watch.memoryLowSince === undefined ? undefined : watch.memoryLowSince + MEMORY_LOW_LIMIT;
 }
 
 /** This function gives the time when a copy reaches `unsteady`, or `undefined` when the copy is steady or tells nothing. */
@@ -2069,6 +2087,11 @@ function copyCondition(watch: CopyWatch, stage: CopyStage, at: Instant): Conditi
       description: "The imports of the other copy stopped. It sends no alert from its sources. Thus this copy is the only copy that fetches.",
       instruction: "Examine the power settings, the sleep settings and the event loop of the other computer.",
     },
+    memory: {
+      headline: `The free memory of the host of the copy ${copy} is ${copyMib(watch.memory?.available)}, under its floor of ${copyMib(watch.memory?.floor)}.`,
+      description: "The host can swap and stop the copy at its liveness check. Then this copy is the only copy that sends.",
+      instruction: "Examine the memory of the other computer and its large processes.",
+    },
   };
   const code = `${COPY_KIND}.${stage}`;
   // The billing state `on` keeps the text of a down copy, thus it is not a fact. A stop or a failed read changes the text (AL-70).
@@ -2090,8 +2113,14 @@ function copyCondition(watch: CopyWatch, stage: CopyStage, at: Instant): Conditi
       ...(billing === undefined ? {} : { billing: [billing] }),
       ...(stage === "dark" && watch.fetched !== undefined ? { fetched: [String(watch.fetched)] } : {}),
       ...(stage === "dark" && watch.period !== undefined ? { period: [String(watch.period)] } : {}),
+      ...(stage === "memory" && watch.memory !== undefined ? { available: [String(watch.memory.available)], floor: [String(watch.memory.floor)] } : {}),
     },
   };
+}
+
+// A count of bytes in MiB for the text of a copy (AL-312). A watch with no memory gives "an unknown size".
+function copyMib(bytes: number | undefined): string {
+  return bytes === undefined ? "an unknown size" : `${String(Math.round(bytes / MIB))} MiB`;
 }
 
 // The text of the stage `unread` of a copy, with the billing state of its host when the watch has it (AL-70).

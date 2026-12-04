@@ -39,6 +39,22 @@ describe("the memory watch of the host (AL-285)", () => {
     expect(watch.memory(AT + 240_000).lowSince).toBeUndefined();
   });
 
+  it("uses the measured floor in place of the given floor when the history gives one (AL-312)", () => {
+    const fake = host({ available: 150 * 1024, kills: 0 });
+    let measured: number | undefined;
+    const watch = hostMemoryWatch({ floor: 100 * MIB, hold: MEMORY_HOLD, read: fake.read, measured: () => measured });
+    // With no measured floor, the given floor holds: 150 MiB is above 100 MiB.
+    expect(watch.memory(AT)).toMatchObject({ floor: 100 * MIB });
+    expect(watch.memory(AT).lowSince).toBeUndefined();
+    // A measured floor of 200 MiB puts the same read below the floor.
+    measured = 200 * MIB;
+    expect(watch.memory(AT + 60_000)).toMatchObject({ floor: 200 * MIB, lowSince: AT + 60_000 });
+    // When the history gives no floor again, the given floor holds again, and the span ends.
+    measured = undefined;
+    expect(watch.memory(AT + 120_000)).toMatchObject({ floor: 100 * MIB });
+    expect(watch.memory(AT + 120_000).lowSince).toBeUndefined();
+  });
+
   it("gives a kill for each growth of the count, and takes a smaller count as a new base", () => {
     const fake = host({ available: 400 * 1024, kills: 2 });
     const watch = hostMemoryWatch({ floor: 100 * MIB, hold: MEMORY_HOLD, read: fake.read });
