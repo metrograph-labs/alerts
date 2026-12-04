@@ -46,7 +46,7 @@ jobs:
   # changes, tail-changes and night-base each took a runner on each push of a pull request.
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: read
       pull-requests: read
@@ -225,7 +225,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [changes, start-gate, start-gate-tail]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       # A skip of a gate job on a draft is not a pass. The step gives the reason.
