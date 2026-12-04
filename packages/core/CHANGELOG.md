@@ -1,5 +1,11 @@
 # @mark1russell7/alerts
 
+## 0.10.1
+
+### Patch Changes
+
+- 9425aa6: The new function `historyRanges` gives the ranges of time that hold the history of a read. Thus a store reads only these ranges of a series, not each reading.
+
 ## 0.10.0
 
 ### Minor Changes
