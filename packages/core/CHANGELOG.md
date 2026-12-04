@@ -1,5 +1,19 @@
 # @mark1russell7/alerts
 
+## 0.10.0
+
+### Minor Changes
+
+- 584597b: A copy watch has the new stage `memory` (AL-312). `CopyWatch` has the optional fields `memory` and `memoryLowSince`. The stage starts `MEMORY_LOW_LIMIT` (5 minutes) after the first read under the floor of the free memory of the host of the other copy. `copyMemoryAt` gives its time. The union `CopyStage` has a new member, thus an exhaustive record of the stages needs a new key.
+
+### Patch Changes
+
+- 4add468: The quiet rule of the retirement has the optional field `dormant` (`DormantRule`). With it, a live incident that no person knows retires at the dormant horizon after its last sent, receipt or end mark time. An example is a record of a catalog with a set life and no place. The default retires no live incident.
+- f3fd724: The core has the reader of the read feed: `addFeed`, `NO_FEEDS` and the type `Feeds`. A reader adds each read of the feed to its kept feed, with the rule of the history reader.
+- 0d92fc0: `matchPlaces` keeps the match of each area list and place object, and it gives the kept match again. A route pass does not calculate the polygon distances again for an incident that does not change (AL-300).
+- 5671543: The core has the read feed of the alert data (`feed.ts`, format `alerts-feed/1`). `feedPayload` and `feedSteps` give the public incidents with their changes, and the public facts of each report. The feed has no person, no place, no level of a person and no report of the system. `feedPayloadSchema` checks a read.
+- 0daa015: The relevance keeps the result of each graph, policy and input key, so a route does not calculate the same sums again (AL-300).
+
 ## 0.9.1
 
 ### Patch Changes
