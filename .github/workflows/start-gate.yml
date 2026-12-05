@@ -200,24 +200,24 @@ jobs:
     needs: changes
     # On a schedule run the match of the changes action is true, thus the start gate runs each night. A draft runs no gate.
     if: needs.changes.outputs.match == 'true' && !github.event.pull_request.draft
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@76e5be5fa60b48c9857bfb77510d316caa6f2dd6
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A dispatch has no base: the empty value keeps the commit of the plan. The nightly run takes the fixed NIGHT_BASE.
       base: ${{ github.event.pull_request.base.sha || needs.changes.outputs.fixed || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 76e5be5fa60b48c9857bfb77510d316caa6f2dd6
+      capacity: 2e7605e8b9b73b54c20dd12ff47605dba503d9b2
 
   start-gate-tail:
     needs: changes
     if: needs.changes.outputs.tail == 'true' && !github.event.pull_request.draft
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@76e5be5fa60b48c9857bfb77510d316caa6f2dd6
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A dispatch has no base: the empty value keeps the commit of the plan. The nightly run takes the base of the step base.
       base: ${{ github.event.pull_request.base.sha || needs.changes.outputs.sha || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
-      capacity: 76e5be5fa60b48c9857bfb77510d316caa6f2dd6
+      capacity: 2e7605e8b9b73b54c20dd12ff47605dba503d9b2
       limits: alerts-tail-gate.limits.json
 
   summary:
