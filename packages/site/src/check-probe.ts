@@ -42,6 +42,10 @@ const frames = (count: number): Promise<void> =>
 // The map. The probe finds the picture one time: a page does not change between the globe and the flat map.
 const picture = (await until(() => $("#globe canvas") ?? $("#map svg.live-map"), 15000)) as Element | null;
 const canvas = $("#globe canvas");
+// A reader looks at the map, so the probe moves the map into the window first.
+// The globe makes no picture while it is off the screen. Then its names and its camera do not change.
+// On a narrow page, the map is below the first screen.
+picture?.scrollIntoView({ block: "center" });
 const FLOOD = "Flash Flood Warning: Life-safety";
 const WIND = "High Wind Warning: Notice";
 /** The words of the map for a reader of the screen. The two pictures have the same words. */
