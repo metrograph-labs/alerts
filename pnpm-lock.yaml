@@ -1173,7 +1173,7 @@ importers:
         version: 0.0.18
       '@mark1russell7/visuals':
         specifier: ^0.5.1
-        version: 0.5.5(three@0.187.0)
+        version: 0.5.9(three@0.187.0)
       '@types/d3-geo':
         specifier: ^3.1.1
         version: 3.1.1
@@ -3777,8 +3777,8 @@ packages:
   '@mark1russell7/vex@0.20.3':
     resolution: {integrity: sha512-+AcA5WVutSItIgo3tU5Xv7weVzyxq2mXEOPiwCGCkmYnmz545BG/QG36KkTgKv4tpI/uKVhTcJwyWGL4BowxrA==}
 
-  '@mark1russell7/visuals@0.5.5':
-    resolution: {integrity: sha512-9X4Q1dJycp7iA4JVaWFmNL0fzFZgGbaGk6if8iGB88uMTiObw3980IA0uh3rCRb9DVy6TEZAmSMBK7DWA7ZL+Q==}
+  '@mark1russell7/visuals@0.5.9':
+    resolution: {integrity: sha512-XjUNY/YRuK9pFbyWir0nGFpGgCW/78vRlLktSh9/VgKcPyMdccX9fwBQb59FEeGfOFBg2HEJ5Fbinzn6SkKLhg==}
     engines: {node: '>=22'}
     peerDependencies:
       three: '>=0.187.0'
@@ -6564,7 +6564,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/visuals@0.5.5(three@0.187.0)':
+  '@mark1russell7/visuals@0.5.9(three@0.187.0)':
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
       '@mark1russell7/layout-contract': 0.12.0
