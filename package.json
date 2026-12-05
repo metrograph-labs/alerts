@@ -34,6 +34,35 @@
           "measure-snapshot.yml"
         ],
         "reason": "measure.yml and measure-wea.yml are measures of outside servers. measure-state.yml is a measure of the state for each quiet horizon, measure-fold.yml is a CPU profile of a start, measure-start.yml is a CPU profile of a start with live alerts and persons, and measure-snapshot.yml is the start with a snapshot and with no snapshot. They are not gates. A pull request that changes a measure gets a smoke run, and no other pull request starts it."
+      },
+      "no-console": {
+        "skip": [
+          "**/*.d.ts",
+          "**/*.test.*",
+          "**/*.spec.*",
+          "**/*.e2e.*",
+          "**/*.probe.ts",
+          "**/test/**",
+          "**/tests/**",
+          "**/__tests__/**",
+          "**/e2e/**",
+          "**/fixture/**",
+          "**/fixtures/**",
+          "**/script/**",
+          "**/scripts/**",
+          "**/bin/**",
+          "**/tools/**",
+          "**/bench/**",
+          "**/benches/**",
+          "**/benchmark/**",
+          "**/benchmarks/**",
+          "**/example/**",
+          "**/examples/**",
+          "**/demo/**",
+          "packages/channel-twilio/src/twilio-runtime.ts"
+        ],
+        "baseline": 0,
+        "reason": "The skip list keeps the default globs and adds twilio-runtime.ts. That file gives the log port of the Twilio Functions runtime, and console is the only log channel of that platform."
       }
     }
   },
