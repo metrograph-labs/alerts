@@ -196,7 +196,7 @@ importers:
         version: 0.4.0(@swc/core@1.16.22)(dependency-cruiser@18.9.0)
       '@mark1russell7/conventions':
         specifier: ^0.65.0
-        version: 0.65.0
+        version: 0.65.1
       '@mark1russell7/cue':
         specifier: ^2.0.0
         version: 2.1.5
@@ -1173,7 +1173,7 @@ importers:
         version: 0.0.18
       '@mark1russell7/visuals':
         specifier: ^0.5.1
-        version: 0.5.5(three@0.187.0)
+        version: 0.5.9(three@0.187.0)
       '@types/d3-geo':
         specifier: ^3.1.1
         version: 3.1.1
@@ -3151,8 +3151,8 @@ packages:
     resolution: {integrity: sha512-Z4a8ZO7JjgcKNbyAtSDHux3PAPuhsAEulk5cxJ3gRRyRgVKbJwJUdEGOPYCWIvOiNScZ/p0fRDBD6ZaAMZgjmg==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/conventions@0.65.0':
-    resolution: {integrity: sha512-iVjbdMQCEWzUQfu33jakJseSYkNSwoPp+jOutVBvpP0XClGHEDKyK8LPG/VdOeJ7/YzTA9kpRHhF6rcBG885Jg==}
+  '@mark1russell7/conventions@0.65.1':
+    resolution: {integrity: sha512-lfDEInEOsuH0Lsd6VrP0sQDITqlhdXOKX7gp2fV75j+LMyRZq6ZRWEjRRlG/gRaSW8YSTvLQ03X8M8kEFsAsVg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -3777,8 +3777,8 @@ packages:
   '@mark1russell7/vex@0.20.3':
     resolution: {integrity: sha512-+AcA5WVutSItIgo3tU5Xv7weVzyxq2mXEOPiwCGCkmYnmz545BG/QG36KkTgKv4tpI/uKVhTcJwyWGL4BowxrA==}
 
-  '@mark1russell7/visuals@0.5.5':
-    resolution: {integrity: sha512-9X4Q1dJycp7iA4JVaWFmNL0fzFZgGbaGk6if8iGB88uMTiObw3980IA0uh3rCRb9DVy6TEZAmSMBK7DWA7ZL+Q==}
+  '@mark1russell7/visuals@0.5.9':
+    resolution: {integrity: sha512-XjUNY/YRuK9pFbyWir0nGFpGgCW/78vRlLktSh9/VgKcPyMdccX9fwBQb59FEeGfOFBg2HEJ5Fbinzn6SkKLhg==}
     engines: {node: '>=22'}
     peerDependencies:
       three: '>=0.187.0'
@@ -6018,7 +6018,7 @@ snapshots:
 
   '@mark1russell7/api-report@0.5.35':
     dependencies:
-      '@mark1russell7/conventions': 0.65.0
+      '@mark1russell7/conventions': 0.65.1
 
   '@mark1russell7/boundaries@0.4.0(@swc/core@1.16.22)(dependency-cruiser@18.9.0)':
     optionalDependencies:
@@ -6079,7 +6079,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/conventions@0.65.0':
+  '@mark1russell7/conventions@0.65.1':
     dependencies:
       '@mark1russell7/code-shape': 0.0.2
       '@mark1russell7/text': 0.0.33
@@ -6564,7 +6564,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/visuals@0.5.5(three@0.187.0)':
+  '@mark1russell7/visuals@0.5.9(three@0.187.0)':
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
       '@mark1russell7/layout-contract': 0.12.0
