@@ -126,7 +126,7 @@ jobs:
       # A push run reads the files of its push (push-files), thus a push of only one gate starts only that gate.
       - id: faults
         if: github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'faults'
-        uses: mark1russell7/template/.github/actions/changes@6377ef32cac725389d29637ed872a61dbff38152 # main
+        uses: mark1russell7/template/.github/actions/changes@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           push-files: "true"
           paths: |
@@ -145,7 +145,7 @@ jobs:
             .github/workflows/gates.yml
       - id: nwr
         if: github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'nwr'
-        uses: mark1russell7/template/.github/actions/changes@6377ef32cac725389d29637ed872a61dbff38152 # main
+        uses: mark1russell7/template/.github/actions/changes@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           push-files: "true"
           paths: |
@@ -153,7 +153,7 @@ jobs:
             .github/workflows/gates.yml
       - id: blocks
         if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'blocks')
-        uses: mark1russell7/template/.github/actions/changes@6377ef32cac725389d29637ed872a61dbff38152 # main
+        uses: mark1russell7/template/.github/actions/changes@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           paths: |
             packages/runtime/src/**
@@ -165,7 +165,7 @@ jobs:
             .github/workflows/gates.yml
       - id: merge
         if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'merge')
-        uses: mark1russell7/template/.github/actions/changes@6377ef32cac725389d29637ed872a61dbff38152 # main
+        uses: mark1russell7/template/.github/actions/changes@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           paths: |
             packages/core/src/merge.ts
@@ -336,7 +336,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@6377ef32cac725389d29637ed872a61dbff38152 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           needs: >-
             {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.faults }}"}},
@@ -350,7 +350,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@6377ef32cac725389d29637ed872a61dbff38152 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           needs: >-
             {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.nwr }}"}},
@@ -364,7 +364,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@6377ef32cac725389d29637ed872a61dbff38152 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           needs: >-
             {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.blocks }}"}},
@@ -380,7 +380,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@6377ef32cac725389d29637ed872a61dbff38152 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@176f972395dabc83621895000a7e4324d7917d4e # main
         with:
           needs: >-
             {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.merge }}"}},
