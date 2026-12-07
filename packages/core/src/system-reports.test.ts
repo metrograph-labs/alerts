@@ -2,7 +2,7 @@ import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { assess, PERSON_SUBJECT } from "./assess.ts";
 import { CONFIG_FORMAT } from "./config.ts";
-import { messageOf } from "./delivery.ts";
+import { messageOf, route } from "./delivery.ts";
 import type { ChannelId, ChannelQuota, CopyRead, CopyWatch, Coverage, DriftCheck, HealthState, Incident, JointDown, Observation, PersonId, PersonWatch, PlaceId, LimitUse, ProviderBalance, RedundancyState, Report, ReportId, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
 import { SYSTEM_SOURCE } from "./contracts.ts";
 import { DRILL_WATCH_GRACE, type DrillConfig, type DrillRun, type DrillWatch } from "./drill.ts";
@@ -2024,13 +2024,57 @@ describe("the drill reports", () => {
   it("opens the run line at the start, and cancels it at the acknowledgment", () => {
     const started = systemReports(NO_SYSTEM_LINES, snapshot(drills({})), START);
     expect(codes(started.reports)).toEqual([["alert", "system.drill.run", "drill/home/push-weekly"]]);
-    expect(started.reports[0]).toMatchObject({ severity: "extreme", urgency: "immediate", onset: START, areas: [], about: [{ system: DRILL_SUBJECT, id: "push-weekly" }] });
+    expect(started.reports[0]).toMatchObject({ severity: "extreme", urgency: "immediate", onset: START, expires: START + 30 * MINUTE, areas: [], about: [{ system: DRILL_SUBJECT, id: "push-weekly" }] });
     expect(started.reports[0]!.headline).toBe("Drill push-weekly: acknowledge this message. This is not a warning.");
+    // The notice on a lock screen has no button to acknowledge. Thus the text tells where the button is.
+    expect(started.reports[0]!.instruction).toBe("Open the message in the app of the channel, and push its button Acknowledge. The notice on the lock screen does not have this button.");
+    expect(started.reports[0]!.description).toContain("The message repeats until the acknowledgment, for 30 minutes at most.");
     // The same run later gives no report, and an acknowledgment in the time passes the drill.
     expect(systemReports(started.lines, snapshot(drills({})), START + 29 * MINUTE).reports).toEqual([]);
     const passed = systemReports(started.lines, snapshot(drills({ acked: START + 5 * MINUTE })), START + 5 * MINUTE);
     expect(codes(passed.reports)).toEqual([["cancel", "system.drill.run", "drill/home/push-weekly"]]);
     expect(passed.lines.open).toEqual({});
+  });
+
+  it("stops the repeats of the drill message at the end of the wait: the message expires then, and the route cancels its delivery", () => {
+    const started = systemReports(NO_SYSTEM_LINES, snapshot(drills({})), START);
+    const pushover = "pushover" as ChannelId;
+    const policy = { level: "life-safety" as const, steps: [{ channel: pushover, at: 0 }], exhaustedAfter: 20 * MINUTE };
+    const recipients = [{ watch: WATCHER, policies: [policy], addresses: { pushover: { user: "fake-user" } } }];
+    const channels = [{ id: pushover, title: "Pushover", dependsOn: [], uses: ["internet", "dns"] as const, breaksThrough: true, repeats: true, ack: "poll" as const, maxTitle: 250, maxBody: 1024 }];
+    const at = (now: number) => {
+      const [incident] = incidents(normalize({ reports: started.reports }), now);
+      if (incident === undefined) throw new Error("The drill run gives no incident.");
+      return incident;
+    };
+    // The message carries the end of the wait as its expiry. A channel that repeats stops at it (Pushover: `expire`).
+    const live = at(START + MINUTE);
+    const send = { incident: live.anchor, level: "life-safety" as const, person: WATCHER.person, step: 0, channel: pushover, due: START, wait: 0, quiet: false };
+    const message = messageOf(live, started.reports, send);
+    expect(message.expires).toBe(START + 30 * MINUTE);
+    expect(message.body).toContain("push its button Acknowledge");
+    // The person did not acknowledge. The delivery of the start has a receipt, thus its repeats go on until a cancel.
+    const delivery = { key: "drill-delivery", incident: live.anchor, level: "life-safety" as const, person: WATCHER.person, channel: pushover, step: 0, at: START, receipt: { receipt: "r-1", tag: "drill-delivery" } };
+    const routeAt = (now: number, incident: Incident, reports: readonly Report[]) =>
+      route({
+        state: { reports, deliveries: [delivery], acks: [], ends: [], retired: [] },
+        incidents: [incident],
+        recipients,
+        places: [],
+        starts: [{ incident: live.anchor, level: "life-safety", person: WATCHER.person, at: START }],
+        cancelled: new Set(),
+        channels,
+        now,
+      });
+    expect(routeAt(START + 29 * MINUTE, at(START + 29 * MINUTE), started.reports).flatMap((entry) => entry.plan.cancels.map((d) => d.key))).toEqual([]);
+    // At the end of the wait, the run line ends with a cancel, and the incident is not live: the route cancels the delivery.
+    const ended = systemReports(started.lines, snapshot(drills({})), START + 30 * MINUTE);
+    const reports = [...started.reports, ...ended.reports];
+    const [over] = incidents(normalize({ reports }), START + 30 * MINUTE);
+    expect(over?.live).toBe(false);
+    expect(routeAt(START + 30 * MINUTE, over!, reports).flatMap((entry) => entry.plan.cancels.map((d) => d.key))).toEqual(["drill-delivery"]);
+    // With no cancel report, the expiry alone also ends the incident at the end of the wait.
+    expect(at(START + 30 * MINUTE).live).toBe(false);
   });
 
   it("ends the run line and opens the failed line at the end of the time, and updates it for a late acknowledgment", () => {

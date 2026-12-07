@@ -1109,6 +1109,8 @@ interface Condition {
   readonly urgency: Urgency;
   readonly response: readonly ResponseType[];
   readonly onset?: Instant;
+  /** The time after which the report is not live. A channel that repeats a message stops its repeats at this time. */
+  readonly expires?: Instant;
   readonly areas: readonly Area[];
   readonly about: readonly Subject[];
   /** The persons of a private condition (AL-81). Only they get its report. */
@@ -1586,6 +1588,7 @@ function staleCondition(entry: StalePlace, copy: string | undefined): Condition 
 
 function drillRunCondition(copy: string, drill: DrillConfig, run: DrillRun): Condition {
   const code = `${DRILL_KIND}.run`;
+  const minutes = String(Math.round(drill.ackWithin / 60_000));
   return {
     // The start is the only fact. Thus a run gives one alert, and the end of the wait gives its cancel.
     facts: { copy, drill: drill.id, at: run.at },
@@ -1594,11 +1597,14 @@ function drillRunCondition(copy: string, drill: DrillConfig, run: DrillRun): Con
     urgency: "immediate",
     response: ["none"],
     onset: run.at,
+    // The wait of the drill is its expiry. A channel that repeats the message, for example Pushover at priority 2,
+    // stops at this time, also when the cancel at the end of the wait does not go. A real warning repeats for longer.
+    expires: run.at + drill.ackWithin,
     areas: [],
     about: [{ system: DRILL_SUBJECT, id: drill.id, label: `Drill ${drill.id}` }],
     headline: `Drill ${drill.id}: acknowledge this message. This is not a warning.`,
-    description: `This message tests the path of the life-safety warnings from the copy ${copy}. An acknowledgment in ${String(Math.round(drill.ackWithin / 60_000))} minutes passes the drill.`,
-    instruction: "Acknowledge the message.",
+    description: `This message tests the path of the life-safety warnings from the copy ${copy}. An acknowledgment in ${minutes} minutes passes the drill. The message repeats until the acknowledgment, for ${minutes} minutes at most.`,
+    instruction: "Open the message in the app of the channel, and push its button Acknowledge. The notice on the lock screen does not have this button.",
     parameters: { drill: [drill.id], copy: [copy] },
   };
 }
@@ -2461,6 +2467,7 @@ function reportOf(draft: Condition, envelope: Envelope): Report {
     sent: at,
     received: at,
     ...(draft.onset === undefined ? {} : { onset: draft.onset }),
+    ...(draft.expires === undefined ? {} : { expires: draft.expires }),
     areas: draft.areas,
     about: draft.about,
     ...(draft.addresses === undefined ? {} : { addresses: draft.addresses }),
