@@ -1173,7 +1173,7 @@ importers:
         version: 0.0.18
       '@mark1russell7/visuals':
         specifier: ^0.5.1
-        version: 0.5.9(three@0.187.0)
+        version: 0.5.11(8aac462993e110cb6955fc7dc92e3fa0)
       '@types/d3-geo':
         specifier: ^3.1.1
         version: 3.1.1
@@ -3864,8 +3864,8 @@ packages:
   '@mark1russell7/vex@0.20.3':
     resolution: {integrity: sha512-+AcA5WVutSItIgo3tU5Xv7weVzyxq2mXEOPiwCGCkmYnmz545BG/QG36KkTgKv4tpI/uKVhTcJwyWGL4BowxrA==}
 
-  '@mark1russell7/visuals@0.5.9':
-    resolution: {integrity: sha512-XjUNY/YRuK9pFbyWir0nGFpGgCW/78vRlLktSh9/VgKcPyMdccX9fwBQb59FEeGfOFBg2HEJ5Fbinzn6SkKLhg==}
+  '@mark1russell7/visuals@0.5.11':
+    resolution: {integrity: sha512-RQrwxKq6Wo48uxR2jdckyNKEehd1EBuU/FIM2ds2q2ZBreYR+kVskixmk19o+SRA5H0hn2/PFrq+gAejHjXEeA==}
     engines: {node: '>=22'}
     peerDependencies:
       three: '>=0.187.0'
@@ -6235,15 +6235,38 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       async-browser-context: 0.3.3(@opentelemetry/api@1.10.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  '@mark1russell7/layout-contract@0.12.0':
+  '@mark1russell7/layout-contract@0.12.0(3d399ed2ef388fa487fdd8e58ba80855)':
     dependencies:
-      '@mark1russell7/collections': 0.12.4(zod@4.6.7)
+      '@mark1russell7/collections': 0.12.6(b4e59f51a9a29f7d9157463aaf69b341)
       '@mark1russell7/predicates': 0.1.6
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/rigor-statistics': 0.2.41
       '@mark1russell7/strategy-space': 0.1.2
-      '@mark1russell7/typeset': 0.8.1
+      '@mark1russell7/typeset': 0.8.1(3d399ed2ef388fa487fdd8e58ba80855)
     transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
       - zod
 
   '@mark1russell7/market-sources@0.6.15(@opentelemetry/api@1.10.0)(ws@8.23.1)':
@@ -6702,11 +6725,34 @@ snapshots:
 
   '@mark1russell7/text@0.0.6': {}
 
-  '@mark1russell7/typeset@0.8.1':
+  '@mark1russell7/typeset@0.8.1(3d399ed2ef388fa487fdd8e58ba80855)':
     dependencies:
-      '@mark1russell7/collections': 0.12.4(zod@4.6.7)
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/collections': 0.12.6(b4e59f51a9a29f7d9157463aaf69b341)
+      '@mark1russell7/rigor-generators': 0.2.10
     transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
       - zod
 
   '@mark1russell7/vex-compiler@0.20.3(zod@4.6.7)':
@@ -6744,13 +6790,36 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/visuals@0.5.9(three@0.187.0)':
+  '@mark1russell7/visuals@0.5.11(8aac462993e110cb6955fc7dc92e3fa0)':
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
-      '@mark1russell7/layout-contract': 0.12.0
+      '@mark1russell7/layout-contract': 0.12.0(3d399ed2ef388fa487fdd8e58ba80855)
     optionalDependencies:
       three: 0.187.0
     transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
       - zod
 
   '@mozilla/readability@0.6.0': {}
