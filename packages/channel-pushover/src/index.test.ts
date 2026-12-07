@@ -89,6 +89,13 @@ describe("pushoverMessageOf", () => {
     });
   });
 
+  it("stops the repeats of a message at its expiry: a drill with a wait of 30 minutes repeats for 30 minutes, not 3 hours", () => {
+    const wait = 30 * 60_000;
+    expect(pushoverMessageOf(message("life-safety", { expires: AT + wait }), ADDRESS, AT)).toMatchObject({ priority: 2, emergency: { retryMs: 30_000, expireMs: wait } });
+    // A send that goes 2 minutes late keeps the same end.
+    expect(pushoverMessageOf(message("life-safety", { expires: AT + wait }), ADDRESS, AT + 120_000)).toMatchObject({ emergency: { expireMs: wait - 120_000 } });
+  });
+
   it("sends a quiet message at -1, with a time to live from its expiry", () => {
     expect(pushoverMessageOf(message("urgent", { quiet: true, expires: AT + 60_000 }), { user: USER, device: "phone" }, AT)).toEqual({
       user: USER,
