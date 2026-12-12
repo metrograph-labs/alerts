@@ -988,7 +988,7 @@ importers:
         version: 0.13.3(@mark1russell7/otel-ts@0.12.6(88d37890a344f4c8d9fd6eeb78e7efeb))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite':
         specifier: ^0.8.0
-        version: 0.8.1(@opentelemetry/api@1.10.0)
+        version: 0.8.2(@opentelemetry/api@1.10.0)
       '@mark1russell7/stack-placement':
         specifier: ^0.1.3
         version: 0.1.16
@@ -1118,7 +1118,7 @@ importers:
         version: 1.7.0
       '@mark1russell7/sqlite':
         specifier: ^0.8.0
-        version: 0.8.1(@opentelemetry/api@1.10.0)
+        version: 0.8.2(@opentelemetry/api@1.10.0)
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -2653,7 +2653,7 @@ importers:
         version: 0.13.3(@mark1russell7/otel-ts@0.12.1(05c9015d2157e587cfee81c6f8f4f549))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite':
         specifier: ^0.8.0
-        version: 0.8.1(@opentelemetry/api@1.10.0)
+        version: 0.8.2(@opentelemetry/api@1.10.0)
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -3755,8 +3755,8 @@ packages:
     resolution: {integrity: sha512-LANgtuaGCvL1VGbU61F51sgd3ytmqrgMN3pSihPs5EdD1xq93te7rPllmyPV9mH7QetUabHlcVVUZsf+Ju98cA==}
     engines: {node: '>=22.13'}
 
-  '@mark1russell7/sqlite@0.8.1':
-    resolution: {integrity: sha512-hEAIwzhLMehBnxGoCUV17sDGc75aBmP4E3ciY7jAFQr4CpKkddqnl/IfgFug83kcbpvUDMt3v8eHFrfnTPYjiw==}
+  '@mark1russell7/sqlite@0.8.2':
+    resolution: {integrity: sha512-0JECk84vhpaMihRqLpHKQe0URqfm9Nmdbl01RMfdGVIKJAIGj1zYy4JPx3RLjHuZmV34Fcf1gk2XUpDJbqJqcA==}
     engines: {node: '>=22.13'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
@@ -4925,6 +4925,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -6649,7 +6650,7 @@ snapshots:
 
   '@mark1russell7/sqlite@0.3.12': {}
 
-  '@mark1russell7/sqlite@0.8.1(@opentelemetry/api@1.10.0)':
+  '@mark1russell7/sqlite@0.8.2(@opentelemetry/api@1.10.0)':
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
