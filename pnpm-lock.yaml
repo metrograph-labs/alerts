@@ -988,7 +988,7 @@ importers:
         version: 0.13.3(@mark1russell7/otel-ts@0.12.6(88d37890a344f4c8d9fd6eeb78e7efeb))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite':
         specifier: ^0.8.0
-        version: 0.8.2(@opentelemetry/api@1.10.0)
+        version: 0.8.3(@opentelemetry/api@1.10.0)
       '@mark1russell7/stack-placement':
         specifier: ^0.1.3
         version: 0.1.16
@@ -1118,7 +1118,7 @@ importers:
         version: 1.7.0
       '@mark1russell7/sqlite':
         specifier: ^0.8.0
-        version: 0.8.2(@opentelemetry/api@1.10.0)
+        version: 0.8.3(@opentelemetry/api@1.10.0)
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1167,13 +1167,13 @@ importers:
         version: 0.10.5(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0)(async-browser-context@0.3.3(@opentelemetry/api@1.10.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(supports-color@7.2.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(zone.js@0.16.3)
       '@mark1russell7/site-pages':
         specifier: ^0.9.2
-        version: 0.9.4
+        version: 0.9.5
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
       '@mark1russell7/visuals':
         specifier: ^0.5.1
-        version: 0.5.12(8aac462993e110cb6955fc7dc92e3fa0)
+        version: 0.5.13(8aac462993e110cb6955fc7dc92e3fa0)
       '@types/d3-geo':
         specifier: ^3.1.1
         version: 3.1.1
@@ -2653,7 +2653,7 @@ importers:
         version: 0.13.3(@mark1russell7/otel-ts@0.12.1(05c9015d2157e587cfee81c6f8f4f549))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite':
         specifier: ^0.8.0
-        version: 0.8.2(@opentelemetry/api@1.10.0)
+        version: 0.8.3(@opentelemetry/api@1.10.0)
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -3738,8 +3738,8 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/site-pages@0.9.4':
-    resolution: {integrity: sha512-XqzxAAV5v6fwp60Sg8TZGd91UCiHTFr9GgRN68E/D0pzPFJGdTf3N9rtdRPCs06vhfjf9wKWt3fSL/BTkOy4uw==}
+  '@mark1russell7/site-pages@0.9.5':
+    resolution: {integrity: sha512-aVzKE7pC+n9Tj5/ebpzDuvzNtDQJNtKKrrDezSmWu29UYmcFmsrPBgtFoYUm1pvk/g1SkmL0o2B67MHrAiWVSw==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -3755,8 +3755,8 @@ packages:
     resolution: {integrity: sha512-LANgtuaGCvL1VGbU61F51sgd3ytmqrgMN3pSihPs5EdD1xq93te7rPllmyPV9mH7QetUabHlcVVUZsf+Ju98cA==}
     engines: {node: '>=22.13'}
 
-  '@mark1russell7/sqlite@0.8.2':
-    resolution: {integrity: sha512-0JECk84vhpaMihRqLpHKQe0URqfm9Nmdbl01RMfdGVIKJAIGj1zYy4JPx3RLjHuZmV34Fcf1gk2XUpDJbqJqcA==}
+  '@mark1russell7/sqlite@0.8.3':
+    resolution: {integrity: sha512-n575TujV65xGbCq+ty4KGQudq2rU0vOO4n321q37NXet2vIjv3o2JoWEp53YU1ctxxMViKwBu8mQEm1sdl+/Vg==}
     engines: {node: '>=22.13'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
@@ -3869,8 +3869,8 @@ packages:
   '@mark1russell7/vex@0.20.3':
     resolution: {integrity: sha512-+AcA5WVutSItIgo3tU5Xv7weVzyxq2mXEOPiwCGCkmYnmz545BG/QG36KkTgKv4tpI/uKVhTcJwyWGL4BowxrA==}
 
-  '@mark1russell7/visuals@0.5.12':
-    resolution: {integrity: sha512-hyUJB3/I0JASfKtlqchyfC9/yhaQZf9LhNxk+8GAFFoQKsg4hG7PbXBa6CECTuM0aKY3yC4iEtKtPYeJH2xgDg==}
+  '@mark1russell7/visuals@0.5.13':
+    resolution: {integrity: sha512-dONnOT8E0/hIvWSbkzVzBbx1t0mKRIBLlY/xCMUZB16MBCWugnzFh2RrTvmrAzwDlNBxBLuJLPXR85nwiZ9xzA==}
     engines: {node: '>=22'}
     peerDependencies:
       three: '>=0.187.0'
@@ -6641,7 +6641,7 @@ snapshots:
       ws: 8.23.1
       zod: 4.6.7
 
-  '@mark1russell7/site-pages@0.9.4':
+  '@mark1russell7/site-pages@0.9.5':
     dependencies:
       '@mark1russell7/files': 0.0.13
       '@mark1russell7/optional': 1.7.0
@@ -6650,7 +6650,7 @@ snapshots:
 
   '@mark1russell7/sqlite@0.3.12': {}
 
-  '@mark1russell7/sqlite@0.8.2(@opentelemetry/api@1.10.0)':
+  '@mark1russell7/sqlite@0.8.3(@opentelemetry/api@1.10.0)':
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
@@ -6798,7 +6798,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/visuals@0.5.12(8aac462993e110cb6955fc7dc92e3fa0)':
+  '@mark1russell7/visuals@0.5.13(8aac462993e110cb6955fc7dc92e3fa0)':
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
       '@mark1russell7/layout-contract': 0.12.0(3d399ed2ef388fa487fdd8e58ba80855)
