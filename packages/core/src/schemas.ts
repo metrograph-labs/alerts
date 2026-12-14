@@ -916,6 +916,7 @@ export const messageSchema: z.ZodType<Message, Message> = schemaOf<Message>()(
       body: z.string(),
       url: z.string().exactOptional(),
       urlTitle: z.string().exactOptional(),
+      ackLink: z.string().min(1).exactOptional(),
       press: z.strictObject({ text: z.string().min(1), about: z.strictObject({ system: z.string().min(1), id: z.string().min(1) }).readonly() }).readonly().exactOptional(),
       incident: reportIdSchema,
       expires: instantSchema.exactOptional(),
@@ -994,7 +995,7 @@ export const deliverySchema: z.ZodType<Delivery, Delivery> = schemaOf<Delivery>(
     .readonly(),
 );
 
-/** This schema checks an acknowledgment from a person, by a channel or the UI. */
+/** This schema checks an acknowledgment from a person, by a channel, the UI or the link of a message. */
 export const acknowledgmentSchema: z.ZodType<Acknowledgment, Acknowledgment> = schemaOf<Acknowledgment>()(
   z
     .strictObject({
@@ -1002,7 +1003,7 @@ export const acknowledgmentSchema: z.ZodType<Acknowledgment, Acknowledgment> = s
       level: levelSchema,
       person: personIdSchema,
       at: instantSchema,
-      via: z.union([channelIdSchema, z.literal("ui")]),
+      via: z.union([channelIdSchema, z.literal("ui"), z.literal("link")]),
     })
     .readonly(),
 );

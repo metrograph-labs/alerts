@@ -2027,7 +2027,7 @@ describe("the drill reports", () => {
     expect(started.reports[0]).toMatchObject({ severity: "extreme", urgency: "immediate", onset: START, expires: START + 30 * MINUTE, areas: [], about: [{ system: DRILL_SUBJECT, id: "push-weekly" }] });
     expect(started.reports[0]!.headline).toBe("Drill push-weekly: acknowledge this message. This is not a warning.");
     // The notice on a lock screen has no button to acknowledge. Thus the text tells where the button is.
-    expect(started.reports[0]!.instruction).toBe("Open the message in the app of the channel, and push its button Acknowledge. The notice on the lock screen does not have this button.");
+    expect(started.reports[0]!.instruction).toBe("Open the message in the app of the channel, and push the button Acknowledge under the message. The notice on the lock screen does not have this button.");
     expect(started.reports[0]!.description).toContain("The message repeats until the acknowledgment, for 30 minutes at most.");
     // The same run later gives no report, and an acknowledgment in the time passes the drill.
     expect(systemReports(started.lines, snapshot(drills({})), START + 29 * MINUTE).reports).toEqual([]);
@@ -2052,7 +2052,7 @@ describe("the drill reports", () => {
     const send = { incident: live.anchor, level: "life-safety" as const, person: WATCHER.person, step: 0, channel: pushover, due: START, wait: 0, quiet: false };
     const message = messageOf(live, started.reports, send);
     expect(message.expires).toBe(START + 30 * MINUTE);
-    expect(message.body).toContain("push its button Acknowledge");
+    expect(message.body).toContain("push the button Acknowledge under the message");
     // The person did not acknowledge. The delivery of the start has a receipt, thus its repeats go on until a cancel.
     const delivery = { key: "drill-delivery", incident: live.anchor, level: "life-safety" as const, person: WATCHER.person, channel: pushover, step: 0, at: START, receipt: { receipt: "r-1", tag: "drill-delivery" } };
     const routeAt = (now: number, incident: Incident, reports: readonly Report[]) =>
@@ -2086,6 +2086,7 @@ describe("the drill reports", () => {
       ["alert", "system.drill.failed", "drill/home/push-weekly/failed"],
     ]);
     expect(failed.reports[1]!.headline).toBe("The drill push-weekly failed: no acknowledgment came in 30 minutes.");
+    expect(failed.reports[1]!.instruction).toContain("The button Acknowledge is under the message.");
     // A call says the description, thus the time is in words, not an ISO time (AL-188).
     expect(failed.reports[1]!.description).toContain("The drill message went out at 17:00 UTC on 21 November 2026 on the channel ");
     const late = systemReports(failed.lines, snapshot(drills({ acked: START + 40 * MINUTE })), START + 40 * MINUTE);
