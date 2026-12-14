@@ -21,6 +21,7 @@ import {
   type AlertConfig,
   type Watch,
   type ChannelId,
+  type DrillConfig,
   type Delivery,
   type EscalationPolicy,
   type PersonId,
@@ -1756,6 +1757,27 @@ describe("the webhook channel of the instance (AL-55)", () => {
   it("does not start with a name in the field leaveChannels that is not a channel of the instance", () => {
     const copy: CopySettings = { ...CLOUD, leaveChannels: ["web-hook" as ChannelId] };
     expect(messageOf(() => open(store(SECRETS), hooked(false), undefined, undefined, { copy }))).toContain("the field leaveChannels names the channel web-hook.");
+  });
+
+  it("gives each life-safety message the acknowledgment link of the copy, only with the token and the phone origin", async () => {
+    // A failure of a drill needs a channel other than its path, thus the configuration also has the webhook channel.
+    // A drill with a window of the full day sends its run on Pushover in the first pass.
+    const drill: DrillConfig = { id: "push-daily", person, path: { kind: "channel", channel: pushover }, every: 20 * 60 * 60 * 1000, window: { zone: "UTC", start: "00:00", end: "23:59" }, ackWithin: 30 * 60 * 1000 };
+    const config: AlertConfig = { ...hooked(), people: [{ watch: { person, places: [place], rules: [], subjects: [{ system: "alerts.drill" }] } }], drills: [drill] };
+    const token = "fake-ack-token-".padEnd(43, "0");
+    const copy = { ...ONLY_COPY, phoneIntake: "https://intake.example.net" };
+    const emergencies = async (more: Partial<InstanceOptions>) => {
+      const { instance, clock, server } = open(store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET }), config, 0, TEST_FETCH_LIMIT, { webhook: receiver().fetch, ...more });
+      await finish(clock, instance.runtime.pass());
+      return server.calls.filter((call) => call.fields["priority"] === "2").map((call) => call.fields);
+    };
+    const [linked, ...others] = await emergencies({ copy, ackToken: token });
+    expect(others).toEqual([]);
+    expect(linked).toMatchObject({ url_title: "Acknowledge" });
+    const url = new URL(linked!["url"]!);
+    expect(url.origin + url.pathname).toBe("https://intake.example.net/ack");
+    expect(Object.fromEntries(new URLSearchParams(url.hash.slice(1)))).toEqual({ token, key: linked!["tags"]!.split(",")[0], title: linked!["title"] });
+    for (const more of [{ copy }, { ackToken: token }]) expect((await emergencies(more))[0]).not.toHaveProperty("url_title");
   });
 
   it("does not start with the key and no fetch of the channel", () => {

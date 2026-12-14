@@ -909,6 +909,12 @@ export interface Message {
   /** The text of the link of `url`, for example `Check in`. A channel with a button for the link shows it. */
   readonly urlTitle?: string;
   /**
+   * The acknowledgment link of a `life-safety` message: a page with one button Acknowledge. A channel that shows a link as a
+   * button shows this link in place of `url`, and it puts `url` in the body. Each other channel ignores it. The link holds a
+   * token, thus no other channel sends it.
+   */
+  readonly ackLink?: string;
+  /**
    * The reply of the person by a key of the phone (AL-273). A call channel with keys says the text and waits for the key 1.
    * Each other channel ignores it.
    */
@@ -1437,7 +1443,8 @@ export interface Acknowledgment {
   readonly level: Level;
   readonly person: PersonId;
   readonly at: Instant;
-  readonly via: ChannelId | "ui";
+  /** The way of the acknowledgment: a channel, the UI, or `link` for the acknowledgment link of a message. */
+  readonly via: ChannelId | "ui" | "link";
 }
 
 // =============================================================================

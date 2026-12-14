@@ -1217,7 +1217,7 @@ export interface Acknowledgment {
   readonly level: Level;
   readonly person: PersonId;
   readonly at: Instant;
-  readonly via: ChannelId | "ui";
+  readonly via: ChannelId | "ui" | "link";
 }
 
 ### build/index.d.ts#Address
@@ -3950,6 +3950,7 @@ export interface Message {
   readonly body: string;
   readonly url?: string;
   readonly urlTitle?: string;
+  readonly ackLink?: string;
   readonly press?: MessagePress;
   readonly incident: ReportId;
   readonly expires?: Instant;

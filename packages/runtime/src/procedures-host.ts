@@ -16,12 +16,15 @@
  * - The listener of the intake also takes the procedure `alerts.report` (AL-242) with a token of its own. Each token gets only its own procedures.
  * - With check-ins, the listener of the intake also takes the procedure `alerts.checkin` (AL-68) with the token of the intake.
  * - The token of the check-in links (AL-273) gets only the procedure `alerts.checkin`.
- * - The face of the intake permits the phone origin of the check-in links in its browser checks. A proxy takes that origin to the listener.
+ * - With acknowledgment links, the listener also takes the procedure `alerts.ack`. The token of these links gets only that procedure.
+ * - The face of the intake permits the phone origin of the links in its browser checks. A proxy takes that origin to the listener.
  */
 import { timingSafeEqual } from "node:crypto";
 import { createRegistry, hostPolicy, methodToPath, ms, type Credentials, type Method, type RequestIdentity } from "@procedures/client";
 import { createProcedureHost, httpFace, LOCAL_LISTENER_KNOBS, staticFace, type HostListener, type ProcedureHost, type ProcedureHostFaces } from "@procedures/peer";
 import type { CopyListen } from "@mark1russell7/alerts";
+import { ACK_KEY, ackProcedures, type AckIntake } from "./ack-intake.ts";
+import { ACK_PAGE_FACE, ackPageFace } from "./ack-page.ts";
 import { apiProcedures, isApiRequest, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, type ApiOptions } from "./api.ts";
 import type { ConfigFiles } from "./config-sync.ts";
 import { EXCHANGE_LIMIT } from "./copy.ts";
@@ -70,7 +73,14 @@ export interface TellPart {
    */
   readonly checkInToken?: string;
   /**
-   * The phone origin of the intake (AL-273): the field `phoneIntake` of `copy.json`. The page of a check-in link posts from
+   * The intake of the acknowledgment links. With it, the face of the intake also takes the procedure `alerts.ack`. The
+   * listener of the intake also serves the acknowledgment page at `ACK_PAGE_PATH`.
+   */
+  readonly ack?: AckIntake;
+  /** The token of the acknowledgment links: the text of the file `ack.token`. It gets only the procedure `alerts.ack`. */
+  readonly ackToken?: string;
+  /**
+   * The phone origin of the intake (AL-273): the field `phoneIntake` of `copy.json`. The page of a link posts from
    * this origin through a proxy. Thus the face of the intake permits this origin and its host name in the browser checks.
    */
   readonly phoneOrigin?: string;
@@ -131,7 +141,12 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   const linkToken = tell?.checkIn === undefined ? undefined : tell.checkInToken;
   if (linkToken !== undefined && linkToken.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the check-in links has fewer than ${TELL_TOKEN_LENGTH} characters.`);
   if (linkToken !== undefined && (linkToken === tell?.token || linkToken === report?.token)) throw new Error("The token of the check-in links is the token of another part. Each one needs its own token file.");
-  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY])];
+  const ackToken = tell?.ack === undefined ? undefined : tell.ackToken;
+  if (ackToken !== undefined && ackToken.length < TELL_TOKEN_LENGTH) throw new Error(`The token of the acknowledgment links has fewer than ${TELL_TOKEN_LENGTH} characters.`);
+  if (ackToken !== undefined && (ackToken === tell?.token || ackToken === report?.token || ackToken === linkToken)) throw new Error("The token of the acknowledgment links is the token of another part. Each one needs its own token file.");
+  // The pages of the links come first on their listener. Each one takes only its own path, and the face of the intake gets each other request.
+  const linkPages = [...(tell?.checkIn === undefined ? [] : [CHECK_IN_PAGE_FACE]), ...(tell?.ack === undefined ? [] : [ACK_PAGE_FACE])];
+  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY]), ...(tell?.ack === undefined ? [] : [ACK_KEY])];
   const exchangeKeys = exchange?.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY];
   const faces: Face[] = [
     ...(exchange === undefined
@@ -157,13 +172,13 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
               { token: tell.token, principal: "operator", keys: tellKeys },
               ...(report === undefined ? [] : [{ token: report.token, principal: "producer", keys: [REPORT_KEY] }]),
               ...(linkToken === undefined ? [] : [{ token: linkToken, principal: "person", keys: [CHECK_IN_KEY] }]),
+              ...(ackToken === undefined ? [] : [{ token: ackToken, principal: "person", keys: [ACK_KEY] }]),
             ],
-            // The check-in page comes first on its listener. It takes only its own path, and the face of the intake gets each other request.
-            listener: { name: "tell", host: "127.0.0.1", port: tell.port, faces: tell.checkIn === undefined ? ["tell"] : [CHECK_IN_PAGE_FACE, "tell"], knobs: LOCAL_LISTENER_KNOBS },
+            listener: { name: "tell", host: "127.0.0.1", port: tell.port, faces: [...linkPages, "tell"], knobs: LOCAL_LISTENER_KNOBS },
             expose: report === undefined ? tellKeys : [...tellKeys, REPORT_KEY],
             readOnly: false,
             basic: true,
-            ...(tell.checkIn === undefined || tell.phoneOrigin === undefined ? {} : { origins: [new URL(tell.phoneOrigin).origin] }),
+            ...(linkPages.length === 0 || tell.phoneOrigin === undefined ? {} : { origins: [new URL(tell.phoneOrigin).origin] }),
           },
         ]),
     ...(api === undefined
@@ -184,6 +199,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
     ...(exchange === undefined ? [] : entriesProcedures(exchange.source, exchange.configFiles)),
     ...(tell === undefined ? [] : tellProcedures(tell.intake, tell.position)),
     ...(tell?.checkIn === undefined ? [] : checkInProcedures(tell.checkIn)),
+    ...(tell?.ack === undefined ? [] : ackProcedures(tell.ack)),
     ...(report === undefined ? [] : reportProcedures(report.intake)),
     ...routes,
   ];
@@ -206,6 +222,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
     // The face of the page comes after the face of the API on its listener. A path of no file gets 404, as before.
     ...(api?.page === undefined ? [] : [["page", staticFace({ root: api.page, index: PAGE_INDEX, fallback: false, headers: PAGE_HEADERS })]]),
     ...(tell?.checkIn === undefined ? [] : [[CHECK_IN_PAGE_FACE, checkInPageFace()]]),
+    ...(tell?.ack === undefined ? [] : [[ACK_PAGE_FACE, ackPageFace()]]),
   ]);
   host = createProcedureHost({
     name: PROCEDURES_HOST,

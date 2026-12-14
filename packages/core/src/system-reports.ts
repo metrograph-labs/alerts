@@ -1604,7 +1604,7 @@ function drillRunCondition(copy: string, drill: DrillConfig, run: DrillRun): Con
     about: [{ system: DRILL_SUBJECT, id: drill.id, label: `Drill ${drill.id}` }],
     headline: `Drill ${drill.id}: acknowledge this message. This is not a warning.`,
     description: `This message tests the path of the life-safety warnings from the copy ${copy}. An acknowledgment in ${minutes} minutes passes the drill. The message repeats until the acknowledgment, for ${minutes} minutes at most.`,
-    instruction: "Open the message in the app of the channel, and push its button Acknowledge. The notice on the lock screen does not have this button.",
+    instruction: "Open the message in the app of the channel, and push the button Acknowledge under the message. The notice on the lock screen does not have this button.",
     parameters: { drill: [drill.id], copy: [copy] },
   };
 }
@@ -1635,7 +1635,7 @@ function drillFailedCondition(copy: string, drill: DrillConfig, run: DrillRun, w
     headline: `The drill ${drill.id} failed: ${late ? `the acknowledgment came after ${minutes}` : `no acknowledgment came in ${minutes}`}.`,
     // A call says the headline and the description (AL-188). Thus the description tells when the drill message went out.
     description: `The drill message went out at ${spokenInstant(run.at)} on the channel ${drill.path.channel}, from the copy ${copy}. A real warning on this path can also go without an answer.`,
-    instruction: "Find the drill message in the app, and acknowledge it. Examine the channel, the app and the settings of the phone. The next run of the drill tests the path again.",
+    instruction: "Find the drill message in the app. The button Acknowledge is under the message. Examine the channel, the app and the settings of the phone. The next run of the drill tests the path again.",
     parameters: { drill: [drill.id], copy: [copy], why: [why] },
   };
 }

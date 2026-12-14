@@ -768,11 +768,14 @@ describe("the round trip of real values", () => {
       holds(messageSchema, message);
       holds(messageSchema, { ...message, why: "Why: your place is in the area" });
       fails(messageSchema, { ...message, why: "" });
+      holds(messageSchema, { ...message, ackLink: "https://intake.example.net/ack#token=t&key=k" });
+      fails(messageSchema, { ...message, ackLink: "" });
       const delivery: Delivery = { key: message.key, incident: send.incident, level: send.level, person: send.person, channel: send.channel, step: send.step, at: T0 + 500, receipt: { receipt: "r1" } };
       holds(deliverySchema, delivery);
     }
     const ack: Acknowledgment = { incident: incident.anchor, level: "life-safety", person: PERSON, at: T0 + 60_000, via: "ui" };
     holds(acknowledgmentSchema, ack);
+    holds(acknowledgmentSchema, { ...ack, via: "link" });
     holds(acknowledgmentSchema, { ...ack, via: PUSHOVER });
     holds(endMarkSchema, { report: ack.incident, at: T0, ended: true });
     fails(endMarkSchema, { report: ack.incident, at: T0, ended: "yes" });

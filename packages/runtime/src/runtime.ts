@@ -28,6 +28,7 @@ import { importPage, sharePage, type ExchangePage, type ReceivedPage } from "./e
 import { fetchStep } from "./fetch.ts";
 import { openIncidents } from "./metrics.ts";
 import { limited } from "./limit.ts";
+import { linkAckOf, type LinkAckOutcome } from "./link-ack.ts";
 import type { RuntimeLog } from "./log.ts";
 import { cutIncidents, modeEvents, modeStatus, observeStep, skipsOf, type ModeStatus, type ObserveParts } from "./observe.ts";
 import { READING_RETENTION, type ReadingStore } from "./readings.ts";
@@ -396,6 +397,11 @@ export interface Runtime {
    * for a check-in that the runtime does not have, and then it writes nothing. The caller checks the code before the call.
    */
   checkIn(checkIn: string, via: ChannelId | "ui", duress: boolean): boolean;
+  /**
+   * This function writes the acknowledgment of the delivery `key` by the link of its message (`linkAckOf`), and it starts the
+   * next pass. That pass cancels the repeats. For a key with an acknowledgment, an unknown key or an ended key, it writes nothing.
+   */
+  acknowledge(key: string): LinkAckOutcome;
   /**
    * This function gives the times of entry of the parts of the state on this copy (AL-18). An import gets the time of the
    * read that brought it, not the time of the other copy. The history route reads them.
@@ -990,6 +996,13 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       append([tapEvent(checkIn, via, duress, clock.now(), state.steps.length)]);
       options.wake?.();
       return true;
+    },
+    acknowledge: (key) => {
+      const ack = linkAckOf(state, key, clock.now(), config.link);
+      if (ack.outcome !== "acknowledged") return ack.outcome;
+      append([ack.event]);
+      options.wake?.();
+      return ack.outcome;
     },
     take: (page) => within("exchange: take of a page", () => {
       const logged = state.exchanges[page.copy];

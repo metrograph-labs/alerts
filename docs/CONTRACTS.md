@@ -996,6 +996,7 @@ Each copy loads the same configuration: `config.json` and the parts. The sync of
 - `mesh`: the mesh channel of this copy (AL-41-wire). The section "The mesh link of a copy" tells the rules.
 - `drift`: the drift checks of the host of this copy (AL-139). The section "System reports" tells their lines.
 - `phoneIntake`: the origin that a phone opens for the intake of this copy (AL-273). The section "The check-in link of a reminder" tells the rules.
+- The same origin gives the link of the section "The acknowledgment link of a life-safety message".
 
 Without `copy.json`, the runtime is the only copy. It has rank 0 and no exchange. The key `COPY_TOKEN` of `secrets.env` gives the token of the exchange, the same for each copy. The check of the profile `daemon` needs it when the copy has other copies.
 
@@ -2180,6 +2181,7 @@ The fakes and the fault cases of CI test the code. Only a drill tests the live p
 - The path is one channel of the life-safety policy of the person. A drill goes as a system report of the level `life-safety`.
 - The subject of the report is `alerts.drill` (`DRILL_SUBJECT`), with the id of the drill. Only a person who watches it gets the drill.
 - Thus a drill uses the route, the receipts and the escalation of a real warning. Only an acknowledgment on the channel of the path counts.
+- An acknowledgment by the link (`via` is `link`) counts when the channel of the path sent the run before it.
 - The window is a `TimeWindow` of `@mark1russell7/algebra/clock`, with the days of the week. A drill on one day of each week has `every` of 6 days and a window on that day.
 - `copies` gives the copies that start the drill. Without it, only the copy of rank 0 starts it (`drillInCopy`). Thus two copies do not send one drill at once.
 - A run (`DrillRun`) is a start, with the first acknowledgment of a delivery on the channel of the path. The log of each copy holds the runs.
@@ -2386,6 +2388,43 @@ Each reminder of a check-in can hold the link of the check-in page (AL-273). The
 - The host refuses a token of `checkin.token` that is the token of `tell.token` or of `report.token`.
 - The link is `<phoneIntake>/checkin#token=<token>&checkin=<id>`. A Pushover message shows it as a button with the title `Check in`.
 - A message to a contact holds no link. Without `phoneIntake`, the reminders hold no link, and the log of the start tells it.
+
+#### The acknowledgment link of a life-safety message
+
+Pushover repeats a message of priority 2 until an acknowledgment. Each such message holds a link to a page with one button, `Acknowledge`. Thus a person who finds no such control in the app can stop the message.
+
+The link and its message:
+
+- The link is `<phoneIntake>/ack#token=<token>&key=<key>&title=<headline>`. The key is the delivery key: the first tag of the Pushover message.
+- The runtime puts the link in the field `ackLink` of each `life-safety` message of the delivery step. The field `url` does not change.
+- The Pushover channel uses the link only at priority 2: `url` is the link, and `url_title` is `Acknowledge`. The URL of the message goes to the end of the body.
+- Pushover permits 512 characters in a URL. The runtime cuts the headline to this limit. The channel does not use a longer link.
+- Each other channel ignores `ackLink`. Thus no webhook, text message or call gets the token.
+- A reminder of a check-in keeps its button `Check in`. A check-in stops that message.
+
+The token:
+
+- The runtime makes the file `ack.token` of the home at its first start with the entry `tell`, with the mode 0600.
+- The token of `ack.token` gets only the procedure `alerts.ack`. The host refuses a token that another part of the intake has.
+- Without `phoneIntake` or the token, the messages hold no link. One line of the log of the start tells it.
+
+The page `/ack`:
+
+- The page is one constant text with the same content policy as the check-in page. It reads the token and the key from the fragment only.
+- It shows the headline as text and one large button. An open of the page calls nothing: only a push of the button calls `alerts.ack`.
+- A second link in the same tab loads the page again. Thus the button is for the message of the new link.
+- It has one text for each result: taken, refused, ended, not reached and a bad link.
+
+The procedure `alerts.ack` takes `{ key }` and writes one acknowledgment with the incident, the person and the level of the delivery:
+
+- The way of the acknowledgment is `link`. It goes on the path of an acknowledgment from a Pushover receipt.
+- Thus the escalation stops, and the next step cancels the Pushover receipt by its tag.
+- The exchange shares the acknowledgment. Thus each other copy also stops its delivery.
+- A second push for one message gives success, and the runtime writes nothing.
+- The refusal `unknown` tells that the copy has no delivery with the key. The refusal `ended` tells that the incident or its message ended.
+- An acknowledgment before the delivery can be of an earlier episode. It does not cover the delivery, thus a push then writes a new one.
+
+Each call has a span `alerts.ack`, and the histogram `rpc.server.call.duration` counts it. The attribute `alerts.ack.outcome` tells the result, and `error.type` tells an error. The log of the program gets one line with the outcome. No signal holds the token or the key.
 
 #### The press of the key 1 in a reminder call
 
