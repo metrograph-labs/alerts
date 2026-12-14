@@ -429,7 +429,8 @@ describe("the procedure alerts.ack on the host of the intake", () => {
 
 // The script of the page in a fake browser: the elements of the page, the fragment of the link and a fetch to the host.
 function openPage(address: string, hash: string, browserFetch?: () => Promise<Response>) {
-  const script = /<script>([\s\S]*)<\/script>/u.exec(ACK_PAGE)?.[1];
+  // The page is a constant of this package with one script, thus the text between its two tags is the script.
+  const script = ACK_PAGE.split("<script>")[1]?.split("</script>")[0];
   if (script === undefined) throw new Error("The page has no script.");
   let submit: ((event: { preventDefault(): void }) => Promise<void>) | undefined;
   const form = {
