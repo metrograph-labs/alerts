@@ -42,6 +42,12 @@ export function priorityOf(level: Level, quiet: boolean): PushoverPriority {
 /** Pushover counts the length of a title and a body in code points. The cut keeps each grapheme whole, and ends with an ellipsis. */
 const CODE_POINTS = { unit: "code-point" } as const;
 
+/** The title of the acknowledgment link of a message. Pushover shows it as a button under the message. */
+export const ACK_LINK_TITLE = "Acknowledge";
+
+/** A URL in the limit of Pushover, or undefined. A cut URL is broken, thus a longer one does not go. */
+const urlOf = (url: string | undefined): string | undefined => (url !== undefined && [...url].length <= PUSHOVER_LIMITS.url ? url : undefined);
+
 /** A message that the channel does not send, with the reason. */
 export interface Refusal {
   readonly refused: string;
@@ -56,6 +62,8 @@ export interface Refusal {
  * - The address has the field `user`, and the optional field `device`.
  * - A title or a body over the limit of Pushover gets a cut. A URL over the limit is not sent, because a cut URL is broken.
  * - The title of the URL (`urlTitle`) goes only with its URL. A title over the limit gets a cut.
+ * - A message at priority 2 with an acknowledgment link (`ackLink`) shows that link as the button `ACK_LINK_TITLE`. Then the URL of
+ *   the message is the last line of the body, and the cut of a long body keeps it. Below priority 2, no message gets the link.
  * - The why line of the message is the first line of the body. Thus the cut of a long body does not remove it.
  * - The delivery key is the first tag of a `life-safety` message. Thus a cancel by tag stops its repeats.
  * - The copy id of the send is its second tag. Thus a cancel by the copy id stops this copy only.
@@ -67,12 +75,18 @@ export function pushoverMessageOf(message: Message, address: Address, at: Instan
   const priority = priorityOf(message.level, message.quiet);
   const title = truncate(message.title, PUSHOVER_LIMITS.title, CODE_POINTS);
   const parts = [message.why, message.body].flatMap((part) => (part === undefined || part.trim() === "" ? [] : [part]));
-  const body = parts.length === 0 ? title : truncate(parts.join("\n\n"), PUSHOVER_LIMITS.message, CODE_POINTS);
+  const web = urlOf(message.url);
+  const ackLink = priority === 2 ? urlOf(message.ackLink) : undefined;
+  // The acknowledgment link takes the one button of the message. Thus the URL of the message goes after the text, in its own room.
+  const tail = ackLink === undefined || web === undefined ? "" : `\n\n${web}`;
+  const text = parts.length === 0 ? title : parts.join("\n\n");
+  const body = `${truncate(text, PUSHOVER_LIMITS.message - [...tail].length, CODE_POINTS)}${tail}`;
   const left = message.expires === undefined ? Number.POSITIVE_INFINITY : message.expires - at;
   const device = address["device"];
   const sound = options.sounds?.[message.level];
-  const url = message.url !== undefined && [...message.url].length <= PUSHOVER_LIMITS.url ? message.url : undefined;
-  const urlTitle = url === undefined || message.urlTitle === undefined || message.urlTitle.trim() === "" ? undefined : truncate(message.urlTitle, PUSHOVER_LIMITS.urlTitle, CODE_POINTS);
+  const url = ackLink ?? web;
+  const named = ackLink === undefined ? message.urlTitle : ACK_LINK_TITLE;
+  const urlTitle = url === undefined || named === undefined || named.trim() === "" ? undefined : truncate(named, PUSHOVER_LIMITS.urlTitle, CODE_POINTS);
   const retryMs = Math.max(PUSHOVER_RETRY_MIN_MS, options.retryMs ?? PUSHOVER_RETRY_MIN_MS);
   return {
     user,

@@ -2,7 +2,7 @@ import { addressProblems, channelDescriptorSchema, WHY_LIMITS, type Level, type 
 import type { PushoverFetch } from "@procedures/notify/pushover";
 import { quotaGate, type QuotaGate } from "polite-crawler/api";
 import { describe, expect, it } from "vitest";
-import { createPushoverChannel, isPushoverKey, priorityOf, PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, pushoverCost, pushoverDescriptor, pushoverMessageOf } from "./index.ts";
+import { ACK_LINK_TITLE, createPushoverChannel, isPushoverKey, priorityOf, PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, pushoverCost, pushoverDescriptor, pushoverMessageOf } from "./index.ts";
 
 // Fake keys: 30 letters and digits, as Pushover keys are. No real key is in this repository.
 const TOKEN = "t".repeat(30);
@@ -125,6 +125,25 @@ describe("pushoverMessageOf", () => {
     expect([...(long.urlTitle ?? "")].length).toBe(100);
     expect(pushoverMessageOf(message("notice", { urlTitle: "Check in" }), ADDRESS, AT)).not.toHaveProperty("urlTitle");
     expect(pushoverMessageOf(message("notice", { url: link, urlTitle: "  " }), ADDRESS, AT)).not.toHaveProperty("urlTitle");
+  });
+
+  it("shows the acknowledgment link as the button Acknowledge only at priority 2, with the URL of the message at the end of the body", () => {
+    const ackLink = `https://intake.example.net/ack#token=t&key=${"k".repeat(64)}`;
+    const web = "https://example.com/warning";
+    expect(pushoverMessageOf(message("life-safety", { ackLink }), ADDRESS, AT)).toMatchObject({ priority: 2, url: ackLink, urlTitle: ACK_LINK_TITLE, message: "Take shelter now." });
+    expect(pushoverMessageOf(message("life-safety", { ackLink, url: web, urlTitle: "Details" }), ADDRESS, AT)).toMatchObject({ url: ackLink, urlTitle: ACK_LINK_TITLE, message: `Take shelter now.\n\n${web}` });
+    // Below priority 2, Pushover has no receipt. Thus the message keeps its own URL, and it has no acknowledgment link.
+    for (const level of ["urgent", "notice", "digest"] as const) {
+      expect(pushoverMessageOf(message(level, { ackLink, url: web, urlTitle: "Details" }), ADDRESS, AT)).toMatchObject({ url: web, urlTitle: "Details", message: "Take shelter now." });
+      expect(pushoverMessageOf(message(level, { ackLink }), ADDRESS, AT)).not.toHaveProperty("url");
+    }
+    // The cut of a long body keeps the URL of the message.
+    const long = pushoverMessageOf(message("life-safety", { ackLink, url: web, body: "b".repeat(2000) }), ADDRESS, AT);
+    if ("refused" in long) throw new Error("refused");
+    expect([...long.message].length).toBe(1024);
+    expect(long.message.endsWith(`\n\n${web}`)).toBe(true);
+    // A cut link is a broken link. Thus a link over the limit does not go, and the message keeps its own URL.
+    expect(pushoverMessageOf(message("life-safety", { ackLink: `${ackLink}&title=${"x".repeat(512)}`, url: web }), ADDRESS, AT)).toMatchObject({ url: web, message: "Take shelter now." });
   });
 
   it("puts the why line first in the body, thus the cut of a long body keeps it", () => {

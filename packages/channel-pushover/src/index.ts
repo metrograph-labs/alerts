@@ -28,7 +28,7 @@ import {
 } from "@procedures/notify/pushover";
 import { type PushoverMapOptions, priorityOf, pushoverMessageOf, sendFailureOf, statusOf } from "./map.ts";
 
-export { priorityOf, pushoverMessageOf, sendFailureOf, statusOf } from "./map.ts";
+export { ACK_LINK_TITLE, priorityOf, pushoverMessageOf, sendFailureOf, statusOf } from "./map.ts";
 export type { PushoverMapOptions, Refusal } from "./map.ts";
 
 /** The time limit of one call when the options give none, in milliseconds. */
