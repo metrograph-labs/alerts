@@ -133,6 +133,11 @@ export interface DeliveryOptions {
    * they get no failure and no overdue send of this copy.
    */
   readonly leaveChannels?: readonly ChannelId[];
+  /**
+   * This function gives the acknowledgment link of a delivery key, with the title of its message. With it, each
+   * `life-safety` message has the link (`Message.ackLink`). Without it, no message has one.
+   */
+  readonly ackLink?: (key: string, title: string) => string;
 }
 
 /** The default longest wait between two stop probes of a down channel: 60 seconds. */
@@ -643,7 +648,8 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
               }
               const limit = whyLimits.get(send.channel);
               const why = limit === undefined || entry.why === undefined ? undefined : whyLine(entry.why, labelsOf(send.person), limit);
-              const message = messageOf(entry.incident, context.state().merge.reports, send, why, entry.software);
+              const composed = messageOf(entry.incident, context.state().merge.reports, send, why, entry.software);
+              const message = options.ackLink === undefined || composed.level !== "life-safety" ? composed : { ...composed, ackLink: options.ackLink(composed.key, composed.title) };
               const deliveryOf = (accepted: Extract<SendOutcome, { ok: true }>): Delivery => ({ key: message.key, incident: send.incident, level: send.level, person: send.person, channel: send.channel, step: send.step, at: accepted.accepted, receipt: accepted.receipt });
               // A send with no free place on its channel goes at a later step. It has no copy yet.
               const release = place(send.channel);

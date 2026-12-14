@@ -8,10 +8,9 @@
  * - A usual tap and a duress tap show the same answer. A refusal shows one fixed text, and it tells no code.
  * - The page has no external script, style, font or image. The policy of its content permits only its own script and style.
  */
-import { createHash } from "node:crypto";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import type { HostFaceFactory } from "@procedures/peer";
 import { CHECK_IN_CODE_LENGTH, CHECK_IN_PATH } from "./checkin-intake.ts";
+import { linkPage, linkPageFace, linkPageHeaders, linkPagePolicy } from "./link-page.ts";
 import { TELL_BASE_PATH } from "./tell-intake.ts";
 
 /** The path of the check-in page on the listener of the intake. It is outside the base path of the procedures. */
@@ -39,26 +38,6 @@ export const CHECK_IN_PAGE_TEXTS = {
 
 // The procedure of the check-ins, relative to the page. Thus a proxy that serves the listener under a prefix keeps the path.
 const TARGET = `${TELL_BASE_PATH.slice(1)}/${CHECK_IN_PATH.join("/")}`;
-
-const STYLE = `
-:root { color-scheme: light dark; --bg: #f6f7f9; --fg: #14171c; --muted: #5a6270; --card: #ffffff; --line: #d5d9e0; --accent: #1f5fd1; --accent-fg: #ffffff; --good: #116b34; --bad: #a3261b; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0f1215; --fg: #e8eaee; --muted: #9aa3b2; --card: #191d22; --line: #2c323a; --accent: #5b8ff0; --accent-fg: #0b0d10; --good: #5fd08a; --bad: #ff8a7d; } }
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); color: var(--fg); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px 20px; }
-h1 { margin: 0 0 16px; font-size: 1.6rem; }
-label { display: block; font-weight: 600; margin-bottom: 6px; }
-p.hint { margin: 0 0 8px; color: var(--muted); font-size: 0.95rem; }
-input { width: 100%; font: inherit; font-size: 1.2rem; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); }
-button { width: 100%; margin-top: 20px; min-height: 64px; font: inherit; font-size: 1.35rem; font-weight: 700; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-fg); cursor: pointer; }
-button:disabled { opacity: 0.5; cursor: default; }
-input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-#note { min-height: 1.5em; margin: 16px 0 0; font-weight: 600; }
-#note[data-kind="good"] { color: var(--good); }
-#note[data-kind="bad"] { color: var(--bad); }
-#note[data-kind="wait"] { color: var(--muted); }
-`;
 
 const SCRIPT = `
 (() => {
@@ -110,86 +89,27 @@ const SCRIPT = `
 })();
 `;
 
-const hashOf = (text: string): string => `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
-
-/**
- * The policy of the content of the check-in page. Only the script and the style of the page operate, by their hashes. The
- * page connects only to its own origin, and no other page can show it in a frame.
- */
-export const CHECK_IN_PAGE_POLICY: string = [
-  "default-src 'none'",
-  `script-src ${hashOf(SCRIPT)}`,
-  `style-src ${hashOf(STYLE)}`,
-  "connect-src 'self'",
-  "img-src 'none'",
-  "form-action 'none'",
-  "base-uri 'none'",
-  "frame-ancestors 'none'",
-].join("; ");
+/** The policy of the content of the check-in page (`linkPagePolicy`). Only the script and the style of the page operate. */
+export const CHECK_IN_PAGE_POLICY: string = linkPagePolicy(SCRIPT);
 
 /** The check-in page: one constant HTML text with no value of the configuration. */
-export const CHECK_IN_PAGE: string = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>Check in</title>
-<style>${STYLE}</style>
-</head>
-<body>
-<main>
-<h1>Check in</h1>
+export const CHECK_IN_PAGE: string = linkPage({
+  title: "Check in",
+  main: `<h1>Check in</h1>
 <form id="form" autocomplete="off">
 <label for="code">Code</label>
 <p class="hint" id="hint">Enter your code. If this check-in has no code, keep the field empty.</p>
 <input id="code" name="code" type="password" maxlength="${String(CHECK_IN_CODE_LENGTH)}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" aria-describedby="hint">
 <button id="button" type="submit">Check in</button>
 <p id="note" role="status" aria-live="polite"></p>
-</form>
-</main>
-<script>${SCRIPT}</script>
-</body>
-</html>
-`;
-
-/** The headers of each answer of the check-in page. The browser keeps no copy, and it sends no referrer. */
-export const CHECK_IN_PAGE_HEADERS: Readonly<Record<string, string>> = Object.freeze({
-  "Content-Type": "text/html; charset=utf-8",
-  "Content-Security-Policy": CHECK_IN_PAGE_POLICY,
-  "X-Frame-Options": "DENY",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
-  "Cache-Control": "no-store",
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Resource-Policy": "same-origin",
+</form>`,
+  script: SCRIPT,
 });
 
-const PAGE_BYTES = Buffer.from(CHECK_IN_PAGE, "utf8");
+/** The headers of each answer of the check-in page. The browser keeps no copy, and it sends no referrer. */
+export const CHECK_IN_PAGE_HEADERS: Readonly<Record<string, string>> = linkPageHeaders(CHECK_IN_PAGE_POLICY);
 
-/**
- * This function gives the face of the check-in page. The face takes only `GET` and `HEAD` on `CHECK_IN_PAGE_PATH`. Each other
- * request goes to the next face of the listener. Each request goes through the request tracking of the host.
- */
+/** This function gives the face of the check-in page (`linkPageFace`). The face takes only `CHECK_IN_PAGE_PATH`. */
 export function checkInPageFace(): HostFaceFactory {
-  return (context) => {
-    const serve = (method: string | undefined, res: ServerResponse): void => {
-      res.writeHead(200, { ...CHECK_IN_PAGE_HEADERS, "Content-Length": String(PAGE_BYTES.length) });
-      res.end(method === "HEAD" ? undefined : PAGE_BYTES);
-    };
-    const handler = (req: IncomingMessage, res: ServerResponse): boolean => {
-      if (req.method !== "GET" && req.method !== "HEAD") return false;
-      if ((req.url ?? "/").split("?")[0] !== CHECK_IN_PAGE_PATH) return false;
-      if (context.track === undefined) serve(req.method, res);
-      else
-        context.track(req, res, CHECK_IN_PAGE_PATH, () => serve(req.method, res)).catch((error: unknown) => {
-          if (!res.headersSent) {
-            res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
-            res.end("The face could not send the page.");
-          } else res.destroy(error instanceof Error ? error : new Error(String(error)));
-        });
-      return true;
-    };
-    return { handler, endpoint: { type: "page", scheme: "http", path: CHECK_IN_PAGE_PATH } };
-  };
+  return linkPageFace(CHECK_IN_PAGE_PATH, CHECK_IN_PAGE, CHECK_IN_PAGE_HEADERS);
 }

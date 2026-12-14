@@ -3,7 +3,7 @@
  * of each due drill. It also gives the acknowledgment of each run and the next time when a drill changes. The functions
  * read no clock.
  */
-import { DRILL_KIND, drillDue, drillInCopy, missedDrillAt, nextDrillAt, type DrillConfig, type DrillRun, type DrillSnapshot, type DrillWatch, type Instant, type QuietWindow, type Recipient } from "@mark1russell7/alerts";
+import { DRILL_KIND, drillDue, drillInCopy, missedDrillAt, nextDrillAt, type Acknowledgment, type DrillConfig, type DrillRun, type DrillSnapshot, type DrillWatch, type Instant, type QuietWindow, type Recipient } from "@mark1russell7/alerts";
 import { envelope, frameTag, type DrillEvent } from "./events.ts";
 import type { RuntimeState } from "./state.ts";
 
@@ -45,6 +45,9 @@ export function watchedDrills(drills: readonly DrillConfig[], recipients: readon
  * This function gives the last run of a drill in the state, or `undefined` before the first start. The run has the
  * first acknowledgment of the person of the drill on the channel of its path. That acknowledgment is of a run report of
  * the copy after the start. An acknowledgment in the user interface or on another channel does not test the path.
+ *
+ * An acknowledgment by the link of a message (`link`) also tests the path. The channel of the path must deliver the run
+ * report to the person before it. The person then opened the message of that channel, and pushed its button.
  */
 export function drillRunOf(state: Pick<RuntimeState, "drills" | "merge">, copy: string, drill: DrillConfig): DrillRun | undefined {
   const at = state.drills[drill.id];
@@ -53,9 +56,13 @@ export function drillRunOf(state: Pick<RuntimeState, "drills" | "merge">, copy: 
   const reports = new Set(
     state.merge.reports.flatMap((report) => (report.kind.code === code && report.parameters["drill"]?.[0] === drill.id && report.parameters["copy"]?.[0] === copy && report.onset !== undefined && report.onset >= at ? [report.id] : [])),
   );
+  const { channel } = drill.path;
+  const onPath = (ack: Acknowledgment): boolean =>
+    ack.via === channel ||
+    (ack.via === "link" && state.merge.deliveries.some((delivery) => delivery.channel === channel && delivery.incident === ack.incident && delivery.person === ack.person && delivery.level === ack.level && delivery.at <= ack.at));
   let acked: Instant | undefined;
   for (const ack of state.merge.acks) {
-    if (ack.person !== drill.person || ack.via !== drill.path.channel || ack.at < at || !reports.has(ack.incident)) continue;
+    if (ack.person !== drill.person || !onPath(ack) || ack.at < at || !reports.has(ack.incident)) continue;
     if (acked === undefined || ack.at < acked) acked = ack.at;
   }
   return acked === undefined ? { drill: drill.id, at } : { drill: drill.id, at, acked };

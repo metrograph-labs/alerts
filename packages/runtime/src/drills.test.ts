@@ -11,6 +11,7 @@ import {
   type ChannelId,
   type ChannelProcedures,
   type CopyWatch,
+  type Delivery,
   type DeliveryStatus,
   type DrillConfig,
   type DrillWatch,
@@ -105,6 +106,11 @@ describe("the drills of a copy (AL-43)", () => {
     for (const other of [ack({ via: "ui" }), ack({ via: SMS }), ack({ person: "person-2" as PersonId }), ack({ incident: "f".repeat(64) as Acknowledgment["incident"] })]) {
       expect(drillRunOf(state([other]), COPY, DRILL)?.acked).toBeUndefined();
     }
+    // An acknowledgment by the link tests the path when the channel of the path delivered the run to the person before it.
+    const delivery: Delivery = { key: "d".repeat(64), incident: RUN.id, level: "life-safety", person: PERSON, channel: PUSHOVER, step: 0, at: T0, receipt: {} };
+    const linked = (deliveries: readonly Delivery[]) => drillRunOf({ drills: { [DRILL.id]: T0 }, merge: { ...EMPTY_STATE, reports: [RUN], acks: [ack({ via: "link" })], deliveries } }, COPY, DRILL)?.acked;
+    expect(linked([delivery])).toBe(T0 + 5 * MINUTE);
+    for (const other of [[], [{ ...delivery, channel: SMS }], [{ ...delivery, person: "person-2" as PersonId }], [{ ...delivery, at: T0 + 6 * MINUTE }]]) expect(linked(other)).toBeUndefined();
     // The run of another copy, and a run report before the last start, are not of this run.
     expect(drillRunOf(state([ack()]), "cloud", DRILL)?.acked).toBeUndefined();
     expect(drillRunOf(state([ack()], { [DRILL.id]: T0 + MINUTE }), COPY, DRILL)?.acked).toBeUndefined();

@@ -155,6 +155,7 @@ import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_L
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
 import type { CheckInOptions } from "./checkins.ts";
+import { ackLink } from "./ack-page.ts";
 import { checkInLink } from "./checkin-page.ts";
 import { pressTap, pressWatch, type PressWatch } from "./presses.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
@@ -928,6 +929,11 @@ export interface InstanceOptions {
    */
   readonly checkInToken?: string;
   /**
+   * The token of the acknowledgment links: the text of the file `ack.token`. With it and the field `phoneIntake` of
+   * `copy.json`, each `life-safety` message holds the acknowledgment link of this copy.
+   */
+  readonly ackToken?: string;
+  /**
    * The intake of the reports of local producers (AL-242, `report-intake.ts`). With it, the instance has the source `report`.
    * Its fetch gives the observations of the intake, and the merge keeps one report for each id.
    */
@@ -1646,6 +1652,9 @@ export function openInstance(options: InstanceOptions): Instance {
     ),
     config.software,
   );
+  // The phone origin of the intake of this copy: the pages of the links of its messages.
+  const phoneIntake = copy.phoneIntake;
+  const ackToken = options.ackToken;
   const delivery: DeliveryOptions = {
     recipients,
     channels,
@@ -1662,13 +1671,13 @@ export function openInstance(options: InstanceOptions): Instance {
     rankFloor: config.rankFloor ?? RANK_FLOOR,
     sendLimits: sendLimitsOf(config.sendLimit),
     throttle: throttleOf(config.throttle),
+    ...(phoneIntake === undefined || ackToken === undefined ? {} : { ackLink: (key: string, title: string): string => ackLink(phoneIntake, ackToken, key, title) }),
   };
   // The check-ins of the configuration (AL-68). The copies share the taps (AL-68-runtime-2), thus each copy with an intake
   // operates them. A copy of rank 1 waits its rank before each send, as in the delivery step. The wait of a check-in is the
   // longer wait of its two levels. With no entry `checkIns`, the runtime has no check-in. With no intake of the operator, the
   // person has no way to check in on this copy, thus the copy operates no check-in.
   // The check-in link of each reminder (AL-273): the page on the phone origin of the intake of this copy, with the token of the links.
-  const phoneIntake = copy.phoneIntake;
   const linkToken = options.checkInToken;
   const linkOf = phoneIntake === undefined || linkToken === undefined ? undefined : (checkIn: string): string => checkInLink(phoneIntake, linkToken, checkIn);
   const checkIns: CheckInOptions | undefined =
