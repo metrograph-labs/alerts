@@ -196,7 +196,7 @@ importers:
         version: 0.4.0(@swc/core@1.16.22)(dependency-cruiser@18.9.0)
       '@mark1russell7/conventions':
         specifier: ^0.68.0
-        version: 0.68.1
+        version: 0.68.2
       '@mark1russell7/cue':
         specifier: ^2.0.0
         version: 2.1.5
@@ -1173,7 +1173,7 @@ importers:
         version: 0.0.18
       '@mark1russell7/visuals':
         specifier: ^0.5.1
-        version: 0.5.15(1b36abb35409faf5df03db4cb71953f6)
+        version: 0.5.17(1b36abb35409faf5df03db4cb71953f6)
       '@types/d3-geo':
         specifier: ^3.1.1
         version: 3.1.1
@@ -3041,8 +3041,8 @@ packages:
     resolution: {integrity: sha512-d3kGVPyuSeFw632DEguDJ0e8HSQsrdqZLUYho0ZJeCbI37ibbzjHT46sNzkBWrSjvnd0nBPKt8DqsRcMv41f4w==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/conventions@0.68.1':
-    resolution: {integrity: sha512-4ddkmdfi/EEmYfi4sMD+uMQkbK/Jz5QLPbfJZlaM2uSkWkDEpsO62+3GJewFTWIjJwI0XfUE/OboQLYtcwWRlA==}
+  '@mark1russell7/conventions@0.68.2':
+    resolution: {integrity: sha512-V4lKTFPOUyJtb6uHTMZzPDLBb2a5nhRfJEJKHNKpXBnlK3N6sxPNFEUxoq5BcMyDf2CuSNVm7wJ60ZOwmc94Ag==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -3743,8 +3743,8 @@ packages:
   '@mark1russell7/vex@0.20.3':
     resolution: {integrity: sha512-+AcA5WVutSItIgo3tU5Xv7weVzyxq2mXEOPiwCGCkmYnmz545BG/QG36KkTgKv4tpI/uKVhTcJwyWGL4BowxrA==}
 
-  '@mark1russell7/visuals@0.5.15':
-    resolution: {integrity: sha512-dPyBTxDlywGSMFRMLSVGT7BaG9keywA+E6G0UY8kewvxtBblOn1HZcj70XUNe1YrAVEpD1hJYztHXkXbZH5CvA==}
+  '@mark1russell7/visuals@0.5.17':
+    resolution: {integrity: sha512-6KCMg+l9j3LVmucD5TN0hGY6Zrcl78TVN0dc1gGJcSjnsvfuP2fjPNjH8K6ZfYoMhm6FPJAb/iTv+QdcQfd4hA==}
     engines: {node: '>=22'}
     peerDependencies:
       three: '>=0.187.0'
@@ -5662,7 +5662,7 @@ snapshots:
 
   '@mark1russell7/api-report@0.5.38':
     dependencies:
-      '@mark1russell7/conventions': 0.68.1
+      '@mark1russell7/conventions': 0.68.2
 
   '@mark1russell7/boundaries@0.4.0(@swc/core@1.16.22)(dependency-cruiser@18.9.0)':
     optionalDependencies:
@@ -5755,7 +5755,7 @@ snapshots:
       - page-lifecycle-tracker
       - zod
 
-  '@mark1russell7/conventions@0.68.1':
+  '@mark1russell7/conventions@0.68.2':
     dependencies:
       '@mark1russell7/code-shape': 0.0.2
       '@mark1russell7/text': 0.0.38
@@ -6303,10 +6303,11 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/visuals@0.5.15(1b36abb35409faf5df03db4cb71953f6)':
+  '@mark1russell7/visuals@0.5.17(1b36abb35409faf5df03db4cb71953f6)':
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
       '@mark1russell7/layout-contract': 0.12.0(6390db1a8d73611a8012d389fe13359c)
+      '@mark1russell7/optional': 1.7.0
     optionalDependencies:
       three: 0.187.0
     transitivePeerDependencies:
