@@ -33,8 +33,8 @@ env:
   # The fixed base of the nightly start gate: a commit of main, and its day. The rule of a move: only a pull request
   # moves them, and its text gives the reason and the start.live values of the new base from a green run. The step fixed
   # of the job changes gives a warning when the base is older than NIGHT_BASE_DAYS days.
-  NIGHT_BASE: 9ca6608f43cb3006fa1c654f7e2ec06b4f8608c1
-  NIGHT_BASE_DAY: "2026-12-03"
+  NIGHT_BASE: 8d78b8b352e0fc3190c45a87bf036460dee849a0
+  NIGHT_BASE_DAY: "2026-12-18"
   NIGHT_BASE_DAYS: 14
 
 concurrency:
