@@ -75,8 +75,8 @@ env:
   # The fixed base of the nightly pair jobs: a commit of main, and its day. The rule of a move: only a pull request moves
   # them, and its text gives the reason and the ratios of a green dispatch against the new base. The verdict job gives a
   # warning when the base is older than NIGHT_BASE_DAYS days.
-  NIGHT_BASE: 9ca6608f43cb3006fa1c654f7e2ec06b4f8608c1
-  NIGHT_BASE_DAY: "2026-12-03"
+  NIGHT_BASE: 8d78b8b352e0fc3190c45a87bf036460dee849a0
+  NIGHT_BASE_DAY: "2026-12-18"
   NIGHT_BASE_DAYS: 14
 
 # A new push to a pull request stops its old run. Each dispatch is a measure of its own, thus no dispatch stops another.
