@@ -987,8 +987,8 @@ importers:
         specifier: ^0.13.3
         version: 0.13.3(@mark1russell7/otel-ts@0.12.6(5fe4a86e352b439f2be9e38a96993271))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite':
-        specifier: ^0.8.0
-        version: 0.8.3(@opentelemetry/api@1.10.0)
+        specifier: ^0.9.0
+        version: 0.9.0(@opentelemetry/api@1.10.0)
       '@mark1russell7/stack-placement':
         specifier: ^0.1.3
         version: 0.1.16
@@ -1117,8 +1117,8 @@ importers:
         specifier: ^1.5.0
         version: 1.7.0
       '@mark1russell7/sqlite':
-        specifier: ^0.8.0
-        version: 0.8.3(@opentelemetry/api@1.10.0)
+        specifier: ^0.9.0
+        version: 0.9.0(@opentelemetry/api@1.10.0)
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -2652,8 +2652,8 @@ importers:
         specifier: ^0.13.2
         version: 0.13.3(@mark1russell7/otel-ts@0.12.1(3e034f5a83742e1d1acac00ee689dbee))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite':
-        specifier: ^0.8.0
-        version: 0.8.3(@opentelemetry/api@1.10.0)
+        specifier: ^0.9.0
+        version: 0.9.0(@opentelemetry/api@1.10.0)
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -3629,8 +3629,8 @@ packages:
     resolution: {integrity: sha512-LANgtuaGCvL1VGbU61F51sgd3ytmqrgMN3pSihPs5EdD1xq93te7rPllmyPV9mH7QetUabHlcVVUZsf+Ju98cA==}
     engines: {node: '>=22.13'}
 
-  '@mark1russell7/sqlite@0.8.3':
-    resolution: {integrity: sha512-n575TujV65xGbCq+ty4KGQudq2rU0vOO4n321q37NXet2vIjv3o2JoWEp53YU1ctxxMViKwBu8mQEm1sdl+/Vg==}
+  '@mark1russell7/sqlite@0.9.0':
+    resolution: {integrity: sha512-8Y1b4v6iBu5RoxJmGlsFljKJbHXLeeE+idpFSjBlBphQulOBJJgskXpZrYy3KeY1hxmGwdq1DAQphnqmqmQGxw==}
     engines: {node: '>=22.13'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
@@ -6156,7 +6156,7 @@ snapshots:
 
   '@mark1russell7/sqlite@0.3.12': {}
 
-  '@mark1russell7/sqlite@0.8.3(@opentelemetry/api@1.10.0)':
+  '@mark1russell7/sqlite@0.9.0(@opentelemetry/api@1.10.0)':
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
