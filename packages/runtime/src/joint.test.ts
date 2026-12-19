@@ -164,7 +164,8 @@ describe("the reader of the joint down time", () => {
       ["3d", 10 * MINUTE, 1],
       ["7d", 10 * MINUTE, 1],
     ]);
-    expect(reading.ok ? reading.flips : undefined).toEqual([flip(T0 - DAY, false), flip(T0 - DAY + 4 * MINUTE, true)]);
+    // The down flip starts a span. Its span starts at the last ping: the flip less the period and the grace.
+    expect(reading.ok ? reading.flips : undefined).toEqual([{ ...flip(T0 - DAY, false), spanStart: T0 - DAY - 6 * MINUTE }, flip(T0 - DAY + 4 * MINUTE, true)]);
     expect(net.exchanges.map((exchange) => exchange.url)).toEqual(["https://healthchecks.io/api/v3/checks/", `https://healthchecks.io/api/v3/checks/${ID}/flips/`]);
     expect(net.exchanges.every((exchange) => exchange.headers?.["x-api-key"] === KEY)).toBe(true);
     // The first flip in the window is a down flip, thus the check was up at the start of the window (AL-297).
@@ -262,6 +263,10 @@ describe("the up time of the shared check (AL-261)", () => {
       ["uptime", `uptime:joint:${String(T0)}~1`, T0 + 5],
     ]);
     expect(events[0]).toMatchObject({ check: "joint", up: false, flipAt: T0 - HOUR });
+    expect(events[0]).not.toHaveProperty("spanStart");
+    // A down flip with the start of its span gives that start to its event.
+    const started = uptimeEvents({ flips: [{ ...flip(T0 - HOUR, false), spanStart: T0 - 2 * HOUR }], windows, at: T0, limit: JOINT_LIMIT }, T0 + 5, "");
+    expect(started[0]).toMatchObject({ flipAt: T0 - HOUR, spanStart: T0 - 2 * HOUR });
     expect(events[2]).toMatchObject({ check: "joint", limit: JOINT_LIMIT, windows });
     expect(events[2]).not.toHaveProperty("windowStart");
     // The event of the shares carries the state at the window start of the read (AL-297).

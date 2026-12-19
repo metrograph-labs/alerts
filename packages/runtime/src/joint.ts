@@ -55,6 +55,11 @@ export interface Flip {
   readonly at: Instant;
   /** The value `true` tells that the check went up, and `false` tells that it went down. */
   readonly up: boolean;
+  /**
+   * The start of the down span of a down flip, by the rules of `jointDownTime`: the last ping before the flip. Only a down flip
+   * that starts a span has it, and only in the flips of `uptimeRead`.
+   */
+  readonly spanStart?: Instant;
 }
 
 /**
@@ -167,6 +172,24 @@ export function downSpanList(input: DownInput): readonly { readonly start: Insta
   return spans;
 }
 
+/**
+ * This function gives the flips of a check in the window [`at` − `window`, `at`], from the earliest. Each down flip that starts a
+ * down span has the start of that span in `spanStart`, with the rules of `downSpanList`. Thus a record of the flip can start the span.
+ */
+export function flipsWithSpanStarts(input: DownInput): readonly Flip[] {
+  const from = input.at - input.window;
+  const inside = [...input.flips].filter((flip) => flip.at > from && flip.at <= input.at).sort((a, b) => a.at - b.at);
+  let down = !upAtWindowStart(input);
+  let previous = from;
+  return inside.map(({ at, up }) => {
+    const starts = !up && !down;
+    const flip: Flip = starts ? { at, up, spanStart: Math.max(at - input.lag, previous) } : { at, up };
+    down = !up;
+    previous = at;
+    return flip;
+  });
+}
+
 /** This function gives the up share of a check in each window before `at`. Each window has the rules of `jointDownTime`. */
 export function uptimeWindows(input: Omit<DownInput, "window">, windows: readonly UptimeWindowSize[] = UPTIME_WINDOWS): readonly UptimeWindow[] {
   return windows.map(({ name, size }) => {
@@ -183,6 +206,25 @@ export interface UptimeRead {
   readonly windows: readonly UptimeWindow[];
   /** The state of the check at the start of the window of the watch, by the rules of `jointDownTime` (AL-297). */
   readonly windowStart?: WindowStart;
+}
+
+/**
+ * This function gives the sum and the up time of one read of the flips of a check. The window of the input is the window of
+ * the watch. `jointReader` gives this value for each read that passes.
+ *
+ * - The flips are those of the largest window, from the earliest. Each down flip that starts a span has its `spanStart`.
+ * - The state at the window start is down when the down time has a span from that start. A start in the lag before a down
+ *   flip is thus down too, as in the sum.
+ * - Thus the down time of the flip records over the window, with the record of the window start, is the down time of the read.
+ */
+export function uptimeRead(input: DownInput): DownSum & UptimeRead & { readonly windowStart: WindowStart } {
+  const { window, ...rest } = input;
+  const sum = jointDownTime(input);
+  const largest = Math.max(window, ...UPTIME_WINDOWS.map(({ size }) => size));
+  const recent = flipsWithSpanStarts({ ...input, window: largest });
+  const from = input.at - window;
+  const windowStart: WindowStart = { at: from, up: downSpanList(input)[0]?.start !== from };
+  return { ...sum, flips: recent, windows: uptimeWindows(rest), windowStart };
 }
 
 /** The answer of a reader of the joint down time. A reader does not throw. A throw is a failure too. */
@@ -230,12 +272,7 @@ export function jointReader(options: JointReaderOptions): (signal: AbortSignal, 
       if ("ok" in flipped) return flipped;
       const flips = flipsOf(flipped.body);
       if (!flips.ok) return { ok: false, message: flips.problem };
-      const input = { flips: flips.flips, status: found.check.status, lag: found.check.timeout + found.check.grace, at };
-      const sum = jointDownTime({ ...input, window });
-      const largest = Math.max(window, ...UPTIME_WINDOWS.map(({ size }) => size));
-      const recent = flips.flips.filter((flip) => flip.at > at - largest && flip.at <= at);
-      const windowStart: WindowStart = { at: at - window, up: upAtWindowStart({ ...input, window }) };
-      return { ok: true, ...sum, flips: recent, windows: uptimeWindows(input), windowStart };
+      return { ok: true, ...uptimeRead({ flips: flips.flips, status: found.check.status, lag: found.check.timeout + found.check.grace, at, window }) };
     } catch (error) {
       // The schedule ignores a read that the stop ended.
       if (signal.aborted) throw error;
@@ -280,7 +317,7 @@ export interface JointUptime extends UptimeRead {
  */
 export function uptimeEvents(uptime: JointUptime, time: Instant, tag: string, check: string = JOINT_CHECK): readonly (FlipEvent | UptimeEvent)[] {
   const flips = uptime.flips.map(
-    (flip): FlipEvent => ({ ...envelope("flip", `flip:${check}:${String(flip.at)}:${flip.up ? "up" : "down"}`, time), check, up: flip.up, flipAt: flip.at }),
+    (flip): FlipEvent => ({ ...envelope("flip", `flip:${check}:${String(flip.at)}:${flip.up ? "up" : "down"}`, time), check, up: flip.up, flipAt: flip.at, ...(flip.spanStart === undefined ? {} : { spanStart: flip.spanStart }) }),
   );
   const shares: UptimeEvent = { ...envelope("uptime", `uptime:${check}:${String(uptime.at)}${tag}`, time), check, limit: uptime.limit, windows: uptime.windows, ...(uptime.windowStart === undefined ? {} : { windowStart: uptime.windowStart }) };
   return [...flips, shares];
