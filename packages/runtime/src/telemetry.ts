@@ -85,6 +85,9 @@ export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
  * This function gives the log records of the up time events of one read (AL-262). A flip gives one record at the time of the
  * flip. A down flip has the severity `WARN`. The up shares give one record for each window, at the time of the write. An up
  * time event with the state at the window start also gives a flip record at that start, with the mark `window-start` (AL-297).
+ *
+ * A down flip that starts a down span gives its record at the start of the span: the last ping before the flip. Thus the sink
+ * measures the down time of the runtime. The attribute `alerts.uptime.flip_at_ms` of each flip record holds the time of the flip.
  */
 export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): readonly LogRecord[] {
   return events.flatMap((event): LogRecord[] => {
@@ -93,11 +96,11 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
       return [
         {
           eventName: UPTIME_FLIP_EVENT,
-          timestamp: event.flipAt,
+          timestamp: event.spanStart ?? event.flipAt,
           severityNumber: event.up ? SeverityNumber.INFO : SeverityNumber.WARN,
           severityText: event.up ? "INFO" : "WARN",
           body: `The check ${event.check} went ${state}.`,
-          attributes: { "alerts.check": event.check, "alerts.uptime.state": state },
+          attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.flip_at_ms": event.flipAt },
         },
       ];
     }
