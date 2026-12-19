@@ -20,7 +20,7 @@ import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
 import { createCheckIns, tapEvent, type CheckInOptions, type CheckInStep } from "./checkins.ts";
 import { createDispatcher, type DeliveryOptions, type DeliveryStep } from "./delivery.ts";
-import { drillStarts, drillStep, type CopyDrill } from "./drills.ts";
+import { drillDemand, drillStarts, drillStep, type CopyDrill, type DrillDemand } from "./drills.ts";
 import { entryIndex } from "./entries.ts";
 import { callsEvent, envelope, EVENT_TYPES, FOLD_TYPES, frameTag, unknownEvents, type RuntimeEvent } from "./events.ts";
 import { blockEvent } from "./loop-watch.ts";
@@ -402,6 +402,11 @@ export interface Runtime {
    * next pass. That pass cancels the repeats. For a key with an acknowledgment, an unknown key or an ended key, it writes nothing.
    */
   acknowledge(key: string): LinkAckOutcome;
+  /**
+   * This function starts one run of the drill `id` on demand (`drillDemand`), and it starts the next pass. That pass makes the
+   * report of the run and sends it, as for a run of the schedule. For a refusal, the function writes nothing.
+   */
+  startDrill(id: string): DrillDemand;
   /**
    * This function gives the times of entry of the parts of the state on this copy (AL-18). An import gets the time of the
    * read that brought it, not the time of the other copy. The history route reads them.
@@ -1017,6 +1022,13 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       append([ack.event]);
       options.wake?.();
       return ack.outcome;
+    },
+    startDrill: (id) => {
+      const demand = drillDemand(state, options.drills ?? [], self, id, clock.now());
+      if (demand.outcome !== "started") return demand;
+      append([demand.event]);
+      options.wake?.();
+      return demand;
     },
     take: (page) => within("exchange: take of a page", () => {
       const logged = state.exchanges[page.copy];
