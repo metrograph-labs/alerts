@@ -372,6 +372,8 @@ export interface FlipEvent extends Envelope<"flip"> {
   readonly up: boolean;
   /** The time of the flip, in milliseconds of the clock of Healthchecks.io. */
   readonly flipAt: Instant;
+  /** The start of the down span of a down flip that starts a span: the last ping before the flip. An old event has no such field. */
+  readonly spanStart?: Instant;
 }
 
 /**

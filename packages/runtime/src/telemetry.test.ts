@@ -223,6 +223,14 @@ describe("the up time events in the log export", () => {
     expect(uptimeLogRecords([])).toEqual([]);
   });
 
+  it("gives the record of a down flip at the start of its down span, with the time of the flip in an attribute", () => {
+    const started = uptimeLogRecords([{ ...flipDown, spanStart: T0 - 90 * SECOND }, flipUp]);
+    expect(started[0]).toMatchObject({ timestamp: T0 - 90 * SECOND, severityNumber: SeverityNumber.WARN, attributes: { "alerts.uptime.state": "down", "alerts.uptime.flip_at_ms": T0 - 60 * SECOND } });
+    expect(started[1]).toMatchObject({ timestamp: T0 - 30 * SECOND, attributes: { "alerts.uptime.state": "up", "alerts.uptime.flip_at_ms": T0 - 30 * SECOND } });
+    // An old event has no start of the span. Its record stays at the time of the flip.
+    expect(uptimeLogRecords([flipDown])[0]?.timestamp).toBe(T0 - 60 * SECOND);
+  });
+
   it("gives a flip record with the mark window-start at the start of the window, before the records of the shares (AL-297)", () => {
     const start = T0 - 7 * 86_400 * SECOND;
     const down = uptimeLogRecords([{ ...shares, windowStart: { at: start, up: false } }]);
