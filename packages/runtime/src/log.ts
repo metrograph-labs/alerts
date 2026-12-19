@@ -2,13 +2,21 @@
  * This module holds the log of the runtime: an append-only event log in one SQLite file, on
  * `@mark1russell7/sqlite`. The file is in WAL mode, with `synchronous` at `FULL`, thus an event that
  * the log accepted stays after a power cut.
+ *
+ * Each statement and each transaction of the log gets a span with the attribute `db.namespace` of `LOG_NAMESPACE`. The
+ * event log of `@mark1russell7/sqlite` prepares its statements at its open. A statement that it prepares before the
+ * telemetry starts gets no span at any time. Thus `main.ts` opens the log after `startTelemetry`.
  */
 import { basename } from "node:path";
 import type { Instant } from "@mark1russell7/alerts";
-import { listRecoveries, openCheckedEventLog, openEventLog, type EventLogFile, type RecoveryEntry } from "@mark1russell7/sqlite";
+import { listRecoveries, openCheckedEventLog, openEventLog, type EventLogFile, type RecoveryEntry, type SqlTrace } from "@mark1russell7/sqlite";
+import { sqliteTrace } from "@mark1russell7/sqlite/otel";
 import { envelope, EVENT_TYPES, parseEvent, type RecoveredEvent, type RuntimeEvent } from "./events.ts";
 import type { AutoCheckpointing } from "./checkpoint-worker.ts";
 import { blockingCheckDue, logCheckPath, readLogCheckFile } from "./log-check.ts";
+
+/** The name of the log in its SQLite spans: the attribute `db.namespace`. It is a name and not a path, because a path can hold a user name. */
+const LOG_NAMESPACE = "log";
 
 /** One event of the log with its position. The position of a later event is larger. */
 export interface RuntimeLogEntry {
@@ -157,9 +165,10 @@ function recoveredEvent(entry: RecoveryEntry, now: () => Instant): RecoveredEven
   return { ...envelope("recovered", id, time), ...empty, fault: "no-read", problems: [entry.problem] };
 }
 
-// The options of the file of the log: a new folder when it is not there, and a wait for the lock of another connection.
-function fileOptions(options: RuntimeLogOptions): { readonly makeFolder: true; readonly busyTimeoutMs: number } {
-  return { makeFolder: true, busyTimeoutMs: options.busyTimeoutMs ?? 5000 };
+// The options of the file of the log: a new folder when it is not there, a wait for the lock of another connection, and
+// a span for each statement.
+function fileOptions(options: RuntimeLogOptions): { readonly makeFolder: true; readonly busyTimeoutMs: number; readonly trace: SqlTrace } {
+  return { makeFolder: true, busyTimeoutMs: options.busyTimeoutMs ?? 5000, trace: sqliteTrace({ namespace: LOG_NAMESPACE }) };
 }
 
 // The log of the runtime on an event log file.
