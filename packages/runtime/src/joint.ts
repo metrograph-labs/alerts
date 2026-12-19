@@ -185,6 +185,19 @@ export interface UptimeRead {
   readonly windowStart?: WindowStart;
 }
 
+/**
+ * This function gives the sum and the up time of one read of the flips of a check. The window of the input is the window of
+ * the watch. The flips are those of the largest window, from the earliest. `jointReader` gives this value for each read that passes.
+ */
+export function uptimeRead(input: DownInput): DownSum & UptimeRead & { readonly windowStart: WindowStart } {
+  const { window, ...rest } = input;
+  const sum = jointDownTime(input);
+  const largest = Math.max(window, ...UPTIME_WINDOWS.map(({ size }) => size));
+  const recent = [...input.flips].filter((flip) => flip.at > input.at - largest && flip.at <= input.at).sort((a, b) => a.at - b.at);
+  const windowStart: WindowStart = { at: input.at - window, up: upAtWindowStart(input) };
+  return { ...sum, flips: recent, windows: uptimeWindows(rest), windowStart };
+}
+
 /** The answer of a reader of the joint down time. A reader does not throw. A throw is a failure too. */
 export type JointReading = ({ readonly ok: true } & DownSum & Partial<UptimeRead>) | ReadFailure;
 
@@ -230,12 +243,7 @@ export function jointReader(options: JointReaderOptions): (signal: AbortSignal, 
       if ("ok" in flipped) return flipped;
       const flips = flipsOf(flipped.body);
       if (!flips.ok) return { ok: false, message: flips.problem };
-      const input = { flips: flips.flips, status: found.check.status, lag: found.check.timeout + found.check.grace, at };
-      const sum = jointDownTime({ ...input, window });
-      const largest = Math.max(window, ...UPTIME_WINDOWS.map(({ size }) => size));
-      const recent = flips.flips.filter((flip) => flip.at > at - largest && flip.at <= at);
-      const windowStart: WindowStart = { at: at - window, up: upAtWindowStart({ ...input, window }) };
-      return { ok: true, ...sum, flips: recent, windows: uptimeWindows(input), windowStart };
+      return { ok: true, ...uptimeRead({ flips: flips.flips, status: found.check.status, lag: found.check.timeout + found.check.grace, at, window }) };
     } catch (error) {
       // The schedule ignores a read that the stop ended.
       if (signal.aborted) throw error;
