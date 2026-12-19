@@ -68,6 +68,7 @@ import { configFilesOf, configSync, SYNC_HELD_FOLDER } from "./config-sync.ts";
 import { alertsHome, CONFIG_FILE, ConfigRefused, configPath, envSecrets, PART_FILE_END, PARTS_FOLDER } from "./config.ts";
 import { pageFolder, pageWarning, readPageState } from "./api.ts";
 import { COPY_TOKEN_KEY } from "./copy.ts";
+import { createDrillIntake } from "./drill-intake.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
@@ -743,6 +744,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const checkInConfigs = config.config.checkIns ?? [];
   const checkInIntake = tellIntake === undefined || checkInConfigs.length === 0 ? undefined : createCheckInIntake({ checkIns: checkInConfigs, secret, tap: (id, duress) => instance.runtime.checkIn(id, "ui", duress) });
   if (checkInConfigs.length > 0 && tellIntake === undefined) out.error("The configuration has check-ins, but no entry tell. This copy takes no check-in, and it runs no check-in.");
+  const drillConfigs = config.config.drills ?? [];
   // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
     tellIntake === undefined || tellConfig === undefined
@@ -757,6 +759,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           // The intake of the acknowledgment links writes to the log of this copy. The line of the log holds no key.
           ack: createAckIntake({ acknowledge: (key) => instance.runtime.acknowledge(key), onOutcome: (outcome) => out.log(`The intake of the acknowledgment links took a call: ${outcome}.`) }),
           ...(ackToken === undefined ? {} : { ackToken }),
+          // Only the token of the operator starts a run of a drill. The line of the log holds no drill and no person.
+          ...(drillConfigs.length === 0 ? {} : { drill: createDrillIntake({ start: (drill) => instance.runtime.startDrill(drill), onOutcome: (outcome) => out.log(`The intake of the drills took a call: ${outcome}.`) }) }),
           ...(copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
@@ -765,6 +769,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
   if (tellPart?.report !== undefined) out.log("The intake of the reports of local producers is on the same listener, with its own token.");
   if (checkInIntake !== undefined) out.log(`The intake of the check-ins is on the same listener. It has ${countOf(checkInConfigs.length, "check-in")}.`);
+  if (tellPart?.drill !== undefined) out.log(`The intake of the starts of a drill is on the same listener. The configuration has ${countOf(drillConfigs.length, "drill")}.`);
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
 
   // The built local page. The line tells the state of the page, and it holds no path.
