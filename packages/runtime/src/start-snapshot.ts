@@ -21,6 +21,9 @@ import { DEFAULT_LINK_POLICY, healthSource, type Duration, type HealthSource } f
 import { isRecord } from "@mark1russell7/optional/read";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { openFoldSnapshot, openOrQuarantine, type FoldKey, type FoldMark, type FoldRow, type FoldSnapshotFile, type Quarantined } from "@mark1russell7/sqlite";
+import { sqliteTrace } from "@mark1russell7/sqlite/otel";
+import { context } from "@opentelemetry/api";
+import { suppressTracing } from "@opentelemetry/core";
 import { WAL_AUTO_CHECKPOINT, type AutoCheckpointing } from "./checkpoint-worker.ts";
 import type { EntrySnapshot } from "./entries.ts";
 import type { RuntimeEvent } from "./events.ts";
@@ -426,16 +429,30 @@ export function snapshotFileName(key: FoldKey): string {
 
 const SNAPSHOT_OPTIONS = { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true } as const;
 
+/** The name of the snapshots in their SQLite spans: the attribute `db.namespace`. It is a name and not a path, because a path can hold a user name. */
+const SNAPSHOTS_NAMESPACE = "snapshots";
+
 /** The store of the snapshots in one file or in a folder of files, with the limit of the automatic checkpoint of each connection (AL-222). */
 export interface SnapshotFile extends Omit<FoldSnapshotFile, "checkpoint" | "setAutocheckpoint">, AutoCheckpointing {}
 
 /**
  * This function opens one file of snapshots with `openFoldSnapshot` of `@mark1russell7/sqlite`. With the automatic checkpoint
  * off, a write in chunks does no checkpoint after each chunk: the worker of checkpoints does them (AL-222, AL-254).
+ *
+ * Each read of the file gets a span with the attribute `db.namespace` of `SNAPSHOTS_NAMESPACE`. The store prepares its
+ * statements at its open. A statement that it prepares before the telemetry starts gets no span at any time. Thus `main.ts`
+ * opens the snapshots after `startTelemetry`. A write gets no span: it inserts one row at a time, thus a span for each
+ * row gives thousands of spans for one snapshot.
  */
 function openSnapshotFile(file: string): SnapshotFile {
-  const store = openFoldSnapshot(file, SNAPSHOT_OPTIONS);
-  return { ...store, autoCheckpoint: (value) => store.setAutocheckpoint(value) };
+  const store = openFoldSnapshot(file, { ...SNAPSHOT_OPTIONS, trace: sqliteTrace({ namespace: SNAPSHOTS_NAMESPACE }) });
+  const untraced = <T>(work: () => T): T => context.with(suppressTracing(context.active()), work);
+  return {
+    ...store,
+    write: (key, mark, rows) => untraced(() => store.write(key, mark, rows)),
+    writeInChunks: (key, mark, rows, options) => untraced(() => store.writeInChunks(key, mark, rows, options)),
+    autoCheckpoint: (value) => store.setAutocheckpoint(value),
+  };
 }
 // The files of SQLite next to a database file.
 const SIDE_FILES = ["", "-wal", "-shm", "-journal"];
