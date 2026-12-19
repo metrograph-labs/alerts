@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChannelDescriptor, ChannelId, CopyRead, CopyWatch, PersonId, QuietWindow } from "./contracts.ts";
-import { drillDue, drillInCopy, drillProblems, drillVerdict, joinRuns, lastRun, missedDrillAt, nextDrillAt, watchedDrillMiss, watchedDrillReportAt, DRILL_WATCH_GRACE, type DrillConfig, type DrillRun, type DrillWatch } from "./drill.ts";
+import { drillDue, drillInCopy, drillInQuiet, drillProblems, drillVerdict, joinRuns, lastRun, missedDrillAt, nextDrillAt, watchedDrillMiss, watchedDrillReportAt, DRILL_WATCH_GRACE, type DrillConfig, type DrillRun, type DrillWatch } from "./drill.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -126,6 +126,18 @@ describe("nextDrillAt and drillDue", () => {
     expect(nextDrillAt({ ...WEEKLY, window: { zone: ZONE, start: "25:00", end: "17:00" } }, [], WEDNESDAY)).toBeUndefined();
     expect(nextDrillAt(WEEKLY, [], Number.NaN)).toBeUndefined();
     expect(drillDue(WEEKLY, [], Number.NaN)).toBe(false);
+  });
+});
+
+describe("drillInQuiet", () => {
+  it("tells of a run in the quiet window, and of a run whose wait reaches it", () => {
+    const quiet: QuietWindow = { zone: ZONE, start: "22:00", end: "08:00" };
+    // 06:00 in Chicago is in the quiet window. The window ends at 08:00, and that instant is out of it.
+    expect(drillInQuiet(WEEKLY, WEDNESDAY, quiet)).toBe(true);
+    expect(drillInQuiet(WEEKLY, WEDNESDAY + 2 * HOUR, quiet)).toBe(false);
+    // The wait is 30 minutes. A run at 21:30 ends at the opening, and a run one minute later reaches the window.
+    expect(drillInQuiet(WEEKLY, WEDNESDAY + 15 * HOUR + 30 * MINUTE, quiet)).toBe(false);
+    expect(drillInQuiet(WEEKLY, WEDNESDAY + 15 * HOUR + 31 * MINUTE, quiet)).toBe(true);
   });
 });
 

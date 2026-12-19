@@ -828,6 +828,8 @@ driftUnreadAt: build/index.d.ts#driftUnreadAt
 drillConfigSchema: build/index.d.ts#drillConfigSchema
 drillDue: build/index.d.ts#drillDue
 drillInCopy: build/index.d.ts#drillInCopy
+drillInQuiet: build/index.d.ts#drillInQuiet
+drillLine: build/index.d.ts#drillLine
 drillPathSchema: build/index.d.ts#drillPathSchema
 drillProblems: build/index.d.ts#drillProblems
 drillRules: build/index.d.ts#drillRules
@@ -6106,6 +6108,12 @@ export declare function drillDue(drill: DrillConfig, runs: readonly DrillRun[], 
 
 ### build/index.d.ts#drillInCopy
 export declare function drillInCopy(drill: DrillConfig, copy: string, rank: number): boolean;
+
+### build/index.d.ts#drillInQuiet
+export declare function drillInQuiet(drill: DrillConfig, at: Instant, quiet: QuietWindow): boolean;
+
+### build/index.d.ts#drillLine
+export declare function drillLine(copy: string, drill: string): string;
 
 ### build/index.d.ts#drillPathSchema
 export declare const drillPathSchema: z.ZodType<DrillPath, DrillPath>;
