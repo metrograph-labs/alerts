@@ -183,6 +183,11 @@ export interface UptimeRead {
   readonly windows: readonly UptimeWindow[];
   /** The state of the check at the start of the window of the watch, by the rules of `jointDownTime` (AL-297). */
   readonly windowStart?: WindowStart;
+  /**
+   * The state of the check at the time of the read, by the same rules (AL-319). The sink adds a record of it to the flips. Thus
+   * a flip that did not get to the sink gives a wrong state only until the next read.
+   */
+  readonly readState?: WindowStart;
 }
 
 /** The answer of a reader of the joint down time. A reader does not throw. A throw is a failure too. */
@@ -235,7 +240,9 @@ export function jointReader(options: JointReaderOptions): (signal: AbortSignal, 
       const largest = Math.max(window, ...UPTIME_WINDOWS.map(({ size }) => size));
       const recent = flips.flips.filter((flip) => flip.at > at - largest && flip.at <= at);
       const windowStart: WindowStart = { at: at - window, up: upAtWindowStart({ ...input, window }) };
-      return { ok: true, ...sum, flips: recent, windows: uptimeWindows(input), windowStart };
+      // A window of length 0 starts at the read. Thus the same rule gives the state at the read (AL-319).
+      const readState: WindowStart = { at, up: upAtWindowStart({ ...input, window: 0 }) };
+      return { ok: true, ...sum, flips: recent, windows: uptimeWindows(input), windowStart, readState };
     } catch (error) {
       // The schedule ignores a read that the stop ended.
       if (signal.aborted) throw error;
@@ -282,7 +289,14 @@ export function uptimeEvents(uptime: JointUptime, time: Instant, tag: string, ch
   const flips = uptime.flips.map(
     (flip): FlipEvent => ({ ...envelope("flip", `flip:${check}:${String(flip.at)}:${flip.up ? "up" : "down"}`, time), check, up: flip.up, flipAt: flip.at }),
   );
-  const shares: UptimeEvent = { ...envelope("uptime", `uptime:${check}:${String(uptime.at)}${tag}`, time), check, limit: uptime.limit, windows: uptime.windows, ...(uptime.windowStart === undefined ? {} : { windowStart: uptime.windowStart }) };
+  const shares: UptimeEvent = {
+    ...envelope("uptime", `uptime:${check}:${String(uptime.at)}${tag}`, time),
+    check,
+    limit: uptime.limit,
+    windows: uptime.windows,
+    ...(uptime.windowStart === undefined ? {} : { windowStart: uptime.windowStart }),
+    ...(uptime.readState === undefined ? {} : { readState: uptime.readState }),
+  };
   return [...flips, shares];
 }
 
@@ -333,7 +347,17 @@ export function jointWatch(options: JointWatchOptions): JointWatch {
       if (!reading.ok) return reading.message;
       if (!(Number.isFinite(reading.down) && reading.down >= 0 && Number.isInteger(reading.spans) && reading.spans >= 0)) return `The read of the ${what} gave no valid sum.`;
       read = { down: reading.down, spans: reading.spans, at };
-      uptime = reading.flips === undefined || reading.windows === undefined ? undefined : { flips: reading.flips, windows: reading.windows, at, limit: downLimit, ...(reading.windowStart === undefined ? {} : { windowStart: reading.windowStart }) };
+      uptime =
+        reading.flips === undefined || reading.windows === undefined
+          ? undefined
+          : {
+              flips: reading.flips,
+              windows: reading.windows,
+              at,
+              limit: downLimit,
+              ...(reading.windowStart === undefined ? {} : { windowStart: reading.windowStart }),
+              ...(reading.readState === undefined ? {} : { readState: reading.readState }),
+            };
       return undefined;
     },
   });
@@ -357,8 +381,13 @@ export function jointWatch(options: JointWatchOptions): JointWatch {
       // The flips keep their times: they come from the clock of Healthchecks.io.
       // The start of the window moves with the time of the read, because it is the time of the read minus the window.
       if (uptime !== undefined) {
-        const { windowStart } = uptime;
-        uptime = { ...uptime, at: uptime.at + size, ...(windowStart === undefined ? {} : { windowStart: { ...windowStart, at: windowStart.at + size } }) };
+        const { windowStart, readState } = uptime;
+        uptime = {
+          ...uptime,
+          at: uptime.at + size,
+          ...(windowStart === undefined ? {} : { windowStart: { ...windowStart, at: windowStart.at + size } }),
+          ...(readState === undefined ? {} : { readState: { ...readState, at: readState.at + size } }),
+        };
       }
     },
   };

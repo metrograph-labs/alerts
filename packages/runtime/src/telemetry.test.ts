@@ -12,7 +12,7 @@ import { createLoop, type LoopTimes } from "./loop.ts";
 import { outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
-import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
+import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, UPTIME_FLIP_EVENT, UPTIME_READ_MARK, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
 
 const SECOND = 1000;
 const T0 = Date.UTC(2026, 3, 1, 18);
@@ -221,6 +221,21 @@ describe("the up time events in the log export", () => {
       attributes: { "alerts.check": "joint", "alerts.uptime.window": "24h", "alerts.uptime.share": 0.99965, "alerts.uptime.down_ms": 30 * SECOND, "alerts.uptime.spans": 1, "alerts.uptime.limit_ms": 600 * SECOND },
     });
     expect(uptimeLogRecords([])).toEqual([]);
+  });
+
+  it("gives a flip record with the mark read at the time of the read, after the mark window-start (AL-319)", () => {
+    const start = shares.time - 7 * 24 * 60 * 60_000;
+    const records = uptimeLogRecords([{ ...shares, windowStart: { at: start, up: false }, readState: { at: shares.time, up: true } }]);
+    expect(records.map((record) => [record.eventName, record.timestamp, record.attributes?.["alerts.uptime.mark"]])).toEqual([
+      [UPTIME_FLIP_EVENT, start, UPTIME_WINDOW_START_MARK],
+      [UPTIME_FLIP_EVENT, shares.time, UPTIME_READ_MARK],
+      ...shares.windows.map(() => [UPTIME_WINDOW_EVENT, shares.time, undefined]),
+    ]);
+    expect(records[1]).toMatchObject({
+      severityText: "INFO",
+      body: "The check joint was up at the read.",
+      attributes: { "alerts.check": "joint", "alerts.uptime.state": "up", "alerts.uptime.mark": "read" },
+    });
   });
 
   it("gives a flip record with the mark window-start at the start of the window, before the records of the shares (AL-297)", () => {
