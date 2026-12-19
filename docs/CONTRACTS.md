@@ -2270,6 +2270,31 @@ A copy that stops for the full window of a start tells nothing in that time. Thu
 - The time of the miss is a timer of the view (`drillWatchAt`).
 - When the stopped copy comes back, it also reports its own `missed` line. System reports are not shared, thus the person gets two notices of one miss.
 
+The operator can also start one run of a drill at once. The procedure `alerts.drill.start` takes `{ drill }`, the id of a drill of the configuration:
+
+- It is on the listener of the intake of the operator: `POST /tell/alerts.drill/start`. The function `drillStartCall` of the runtime calls it.
+- Only the token of `tell.token` gets it. The tokens of the links and of the reports get a refusal.
+- The call writes the event `drill-demand`, and it starts the next pass. That pass makes the report of the run and sends it.
+- The run has the report, the receipts, the wait `ackWithin`, the verdict and the lines of a run of the schedule.
+- The window of the starts and the time `every` are rules of the schedule. They do not refuse a call.
+- The schedule counts only its own starts (`RuntimeState.drills`). Thus a run on demand does not move the next start of the schedule.
+- A run on demand after a missed start ends the line `missed`, because the run tests the path.
+- The exchange gives only the starts of the schedule. Thus a run on demand does not hide a missed start from the other copies.
+
+A success gives `{ ok: true, at, until }`: the start of the run and the end of its wait. A refusal writes nothing, and it gives a reason:
+
+- `invalid`: the input is not the id of one drill.
+- `unknown`: this copy starts no drill with this id.
+- `running`: the last run waits for its acknowledgment, or its line is open. Two runs that wait together hide a verdict.
+- `quiet`: the start is in the quiet window of the person, or that window opens in the time `ackWithin` (`drillInQuiet`).
+- `scheduled`: the schedule starts a run in the time `ackWithin`. That run hides the verdict of the run on demand.
+
+Each call has a span and a log record with the name `alerts.drill.start`. The histogram `rpc.server.call.duration` counts it:
+
+- The attribute `alerts.drill.outcome` tells the result, and `error.type` tells an error.
+- The span and the log record have the id of the drill in `alerts.drill.id`, only for a drill that this copy starts.
+- The log of the program gets one line with the outcome. No signal holds a token or a person.
+
 The next steps are these:
 
 - A drill of the outage call.
