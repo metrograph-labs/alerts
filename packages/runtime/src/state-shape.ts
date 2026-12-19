@@ -131,6 +131,11 @@ export interface RuntimeState {
   /** The last start of each drill of this copy, by the id of the drill (AL-43). A later step of the wall clock moves them. */
   readonly drills: Readonly<Record<string, Instant>>;
   /**
+   * The last start on demand of each drill of this copy, by the id of the drill. A later step of the wall clock moves them. The
+   * schedule does not read them. A state with no such start has no record. Thus a snapshot of the old fold holds.
+   */
+  readonly demands?: Readonly<Record<string, Instant>>;
+  /**
    * The mode of each source with a mode event (AL-73): the start of its observe mode, and the time that it went live. A
    * source with no entry has no mode yet. The mode `live` stays: a later event `observe` does not change it.
    */

@@ -495,7 +495,9 @@ function readerMoments(): Moment {
           const one: Made = { report: run, level: "life-safety", ended: false, started: false, closed: false };
           made.push(one);
           runs.push({ made: one, key: `k${index}` });
-          const events: RuntimeEvent[] = [{ ...envelope("drill", `drill:${COPY}:${drill.id}:${String(time)}`, time), drill: drill.id, copy: COPY }, { ...envelope("system", `system:${key}`, time + SECOND), reports: [run], observations: [observation] }];
+          // A run on demand keeps its incident as a run of the schedule does.
+          const type = r.chance(0.5) ? "drill" : "drill-demand";
+          const events: RuntimeEvent[] = [{ ...envelope(type, `${type}:${COPY}:${drill.id}:${String(time)}`, time), drill: drill.id, copy: COPY }, { ...envelope("system", `system:${key}`, time + SECOND), reports: [run], observations: [observation] }];
           if (r.chance(0.5)) events.push(start(one, "life-safety", time + 2 * SECOND));
           events.push(send(one, `k${index}`, "life-safety", time + 2 * SECOND, true));
           if (r.chance(0.6)) events.push(ack(sent.at(-1)!, time + 3 * SECOND));

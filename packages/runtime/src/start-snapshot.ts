@@ -32,7 +32,7 @@ import { withJoins, type FoldContext, type RuntimeState } from "./state.ts";
  * index. Then a start ignores each snapshot of the old fold, and it folds the whole log. The gate test of the digests fails
  * until the change raises the version.
  */
-export const FOLD_VERSION = 11;
+export const FOLD_VERSION = 12;
 
 /**
  * The upgrade of a snapshot of an old fold to the fold of `FOLD_VERSION`, with no fold of the log (AL-153). The field `since`
@@ -74,8 +74,11 @@ export const SNAPSHOT_UPGRADES: Readonly<Record<number, SnapshotUpgrade>> = {
   // Version 11 (AL-306) gives no health to a source with no fetch, and its key has no sources. A start of version 10 gave the
   // start health to each source of the configuration. Only a fetch changes that health, and `fetched` keeps each source with a
   // fetch. Thus the upgrade drops the health of each source with no fetch, and it gives the same state for each log.
+  // Version 12 folds the starts of a drill on demand (`drill-demand`). A state with no such start has no record of them. Thus a
+  // snapshot of version 11 with no such event at or before its mark is a snapshot of version 12. The upgrade of version 10 gives
+  // version 12 for the same logs.
   10: {
-    since: [],
+    since: ["drill-demand"],
     upgrade: (snapshot, context) => {
       const health = Object.fromEntries(Object.entries(snapshot.state.health).filter(([source]) => snapshot.state.fetched[source] !== undefined));
       const state = { ...snapshot.state, health };
@@ -83,6 +86,7 @@ export const SNAPSHOT_UPGRADES: Readonly<Record<number, SnapshotUpgrade>> = {
     },
     context: (context) => ({ sources: context.sources.map(healthSource), ...contextParts(context) }),
   },
+  11: { since: ["drill-demand"], upgrade: (snapshot) => snapshot },
 };
 
 /** The content of a snapshot: the state and the entry index at the position of its mark. */
