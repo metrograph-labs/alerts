@@ -538,6 +538,8 @@ function foldRest(state: RuntimeState, event: RuntimeEvent, context: FoldContext
       return { ...base, exchanges: { ...state.exchanges, [event.peer]: { log: event.log, next: event.next } } };
     case "drill":
       return { ...base, drills: { ...state.drills, [event.drill]: Math.max(state.drills[event.drill] ?? event.time, event.time) } };
+    case "drill-demand":
+      return { ...base, demands: { ...state.demands, [event.drill]: Math.max(state.demands?.[event.drill] ?? event.time, event.time) } };
     case "mode": {
       const track = state.modes[event.source] ?? {};
       // The first event of each mode sets its time. A source that went live does not observe again.
@@ -716,6 +718,7 @@ export function shiftState(state: RuntimeState, size: Duration): RuntimeState {
       ? {}
       : { checkIns: Object.fromEntries(Object.entries(state.checkIns).map(([id, track]) => [id, { since: track.since + size, taps: track.taps.map((tap) => ({ ...tap, at: tap.at + size })) }])) }),
     drills: Object.fromEntries(Object.entries(state.drills).map(([drill, at]) => [drill, at + size])),
+    ...(state.demands === undefined ? {} : { demands: Object.fromEntries(Object.entries(state.demands).map(([drill, at]) => [drill, at + size])) }),
     modes: Object.fromEntries(
       Object.entries(state.modes).map(([source, track]) => [
         source,

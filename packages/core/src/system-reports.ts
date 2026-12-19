@@ -979,12 +979,12 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   if (dark.length > 0) conditions.set(DARK_LINE, darkCondition(dark, snapshot.copy));
   for (const entry of snapshot.drills ?? []) {
     const { copy, drill, run } = entry;
-    if (entry.noStart === true) conditions.set(`${drillName(copy, drill.id)}/no-start`, drillNoStartCondition(copy, drill));
+    if (entry.noStart === true) conditions.set(`${drillLine(copy, drill.id)}/no-start`, drillNoStartCondition(copy, drill));
     if (run === undefined || run.drill !== drill.id) continue;
-    if (entry.missed !== undefined) conditions.set(`${drillName(copy, drill.id)}/missed`, drillMissedCondition(copy, drill, run, entry.missed));
+    if (entry.missed !== undefined) conditions.set(`${drillLine(copy, drill.id)}/missed`, drillMissedCondition(copy, drill, run, entry.missed));
     const verdict = drillVerdict(drill, run, at);
-    if (verdict.state === "pending") conditions.set(drillName(copy, drill.id), drillRunCondition(copy, drill, run));
-    else if (verdict.state === "failed") conditions.set(`${drillName(copy, drill.id)}/failed`, drillFailedCondition(copy, drill, run, verdict.why));
+    if (verdict.state === "pending") conditions.set(drillLine(copy, drill.id), drillRunCondition(copy, drill, run));
+    else if (verdict.state === "failed") conditions.set(`${drillLine(copy, drill.id)}/failed`, drillFailedCondition(copy, drill, run, verdict.why));
   }
   // A copy that stops for the full window of a start tells nothing in that time. Thus each other copy tells of it.
   for (const watch of snapshot.drillWatches ?? []) {
@@ -1196,7 +1196,11 @@ function copyName(copy: string, stage: CopyStage): string {
 // The start of the name of each line of a drill. The id of the copy is in the name, because each copy starts its own runs.
 const DRILL_LINE = "drill/";
 
-function drillName(copy: string, drill: string): string {
+/**
+ * This function gives the name of the line of a run of the drill `drill` in the copy `copy`. The line is open while the run
+ * waits for its acknowledgment. The other lines of the drill have this name and an end, for example `/failed`.
+ */
+export function drillLine(copy: string, drill: string): string {
   return `${DRILL_LINE}${encodeURIComponent(copy)}/${encodeURIComponent(drill)}`;
 }
 

@@ -1,11 +1,11 @@
 /**
  * This module holds the drills of this copy of the system (AL-43). It gives the drills that the copy starts and the start
- * of each due drill. It also gives the acknowledgment of each run and the next time when a drill changes. The functions
+ * of each due drill. It also decides the start of a run on demand. It also gives the acknowledgment of each run and the next time when a drill changes. The functions
  * read no clock.
  */
-import { DRILL_KIND, drillDue, drillInCopy, missedDrillAt, nextDrillAt, type Acknowledgment, type DrillConfig, type DrillRun, type DrillSnapshot, type DrillWatch, type Instant, type QuietWindow, type Recipient } from "@mark1russell7/alerts";
-import { envelope, frameTag, type DrillEvent } from "./events.ts";
-import type { RuntimeState } from "./state.ts";
+import { DRILL_KIND, drillDue, drillInCopy, drillInQuiet, drillLine, drillVerdict, missedDrillAt, nextDrillAt, type Acknowledgment, type DrillConfig, type DrillRun, type DrillSnapshot, type DrillWatch, type Instant, type QuietWindow, type Recipient } from "@mark1russell7/alerts";
+import { envelope, frameTag, type DrillDemandEvent, type DrillEvent } from "./events.ts";
+import type { RuntimeState } from "./state-shape.ts";
 
 /** A drill that this copy starts, with the quiet window of its person. */
 export interface CopyDrill {
@@ -42,6 +42,22 @@ export function watchedDrills(drills: readonly DrillConfig[], recipients: readon
 }
 
 /**
+ * This function gives the last start of a drill in the state, on its schedule or on demand. It gives `undefined` before the
+ * first start. The verdict and the retirement read this start. The schedule reads only its own starts (`RuntimeState.drills`).
+ */
+export function lastDrillStart(state: Pick<RuntimeState, "drills" | "demands">, drill: string): Instant | undefined {
+  const planned = state.drills[drill];
+  const demanded = state.demands?.[drill];
+  return planned === undefined || demanded === undefined ? (planned ?? demanded) : Math.max(planned, demanded);
+}
+
+// The last run of the schedule of a drill. The next start and the missed start count from it. Thus a run on demand moves neither.
+function plannedRuns(state: Pick<RuntimeState, "drills">, drill: string): DrillRun[] {
+  const at = state.drills[drill];
+  return at === undefined ? [] : [{ drill, at }];
+}
+
+/**
  * This function gives the last run of a drill in the state, or `undefined` before the first start. The run has the
  * first acknowledgment of the person of the drill on the channel of its path. That acknowledgment is of a run report of
  * the copy after the start. An acknowledgment in the user interface or on another channel does not test the path.
@@ -49,8 +65,8 @@ export function watchedDrills(drills: readonly DrillConfig[], recipients: readon
  * An acknowledgment by the link of a message (`link`) also tests the path. The channel of the path must deliver the run
  * report to the person before it. The person then opened the message of that channel, and pushed its button.
  */
-export function drillRunOf(state: Pick<RuntimeState, "drills" | "merge">, copy: string, drill: DrillConfig): DrillRun | undefined {
-  const at = state.drills[drill.id];
+export function drillRunOf(state: Pick<RuntimeState, "drills" | "demands" | "merge">, copy: string, drill: DrillConfig): DrillRun | undefined {
+  const at = lastDrillStart(state, drill.id);
   if (at === undefined) return undefined;
   const code = `${DRILL_KIND}.run`;
   const reports = new Set(
@@ -74,10 +90,40 @@ export function drillRunOf(state: Pick<RuntimeState, "drills" | "merge">, copy: 
  */
 export function drillStarts(state: Pick<RuntimeState, "drills" | "steps">, drills: readonly CopyDrill[], copy: string, at: Instant): DrillEvent[] {
   return drills.flatMap(({ drill, quiet }) => {
-    const last = state.drills[drill.id];
-    if (!drillDue(drill, last === undefined ? [] : [{ drill: drill.id, at: last }], at, quiet)) return [];
+    if (!drillDue(drill, plannedRuns(state, drill.id), at, quiet)) return [];
     return [{ ...envelope("drill", `drill:${copy}:${drill.id}:${String(at)}${frameTag(state.steps.length)}`, at), drill: drill.id, copy }];
   });
+}
+
+/**
+ * The outcome of a call that starts a run of a drill on demand.
+ *
+ * - `started`: the event of the call starts the run.
+ * - `unknown`: this copy starts no drill with this id.
+ * - `running`: the last run still waits for its acknowledgment, or its line is open. Two runs that wait together hide a verdict.
+ * - `quiet`: the run reaches the quiet window of the person (`drillInQuiet`).
+ * - `scheduled`: the schedule starts a run before the end of the wait of this run. That run hides the verdict of this run.
+ */
+export type DrillDemandOutcome = "started" | "unknown" | "running" | "quiet" | "scheduled";
+
+/** The decision of a call that starts a run of a drill on demand. A started run has its event and the end of its wait. */
+export type DrillDemand = { readonly outcome: "started"; readonly event: DrillDemandEvent; readonly until: Instant } | { readonly outcome: Exclude<DrillDemandOutcome, "started"> };
+
+/**
+ * This function decides a start on demand of the drill `id` at the time `at`. The window of the starts and the time `every` are
+ * rules of the schedule, thus they do not refuse the call. The run keeps the quiet window of the person, as each run does.
+ */
+export function drillDemand(state: Pick<RuntimeState, "drills" | "demands" | "merge" | "lines" | "steps">, drills: readonly CopyDrill[], copy: string, id: string, at: Instant): DrillDemand {
+  const entry = drills.find(({ drill }) => drill.id === id);
+  if (entry === undefined) return { outcome: "unknown" };
+  const { drill, quiet } = entry;
+  const run = drillRunOf(state, copy, drill);
+  if ((run !== undefined && drillVerdict(drill, run, at).state === "pending") || state.lines.open[drillLine(copy, id)] !== undefined) return { outcome: "running" };
+  if (quiet !== undefined && drillInQuiet(drill, at, quiet)) return { outcome: "quiet" };
+  const until = at + drill.ackWithin;
+  const next = nextDrillAt(drill, plannedRuns(state, id), at, quiet);
+  if (next !== undefined && next <= until) return { outcome: "scheduled" };
+  return { outcome: "started", event: { ...envelope("drill-demand", `drill-demand:${copy}:${id}:${String(at)}${frameTag(state.steps.length)}`, at), drill: id, copy }, until };
 }
 
 /** The drills of a view: the snapshot of each drill for the system fold, and the next time when a drill changes. */
@@ -92,15 +138,17 @@ export interface DrillStep {
  * fold gives a failure for it. A run that waits for its acknowledgment changes at the end of its time.
  *
  * A drill whose last window ended with no run has `missed` (`missedDrillAt`). This is the case when the copy stopped
- * for the full window. The next pass after the restart gives the failure, and the next run ends it.
+ * for the full window. The next pass after the restart gives the failure, and the next run ends it. A run on demand after
+ * the missed start also ends it, because that run tests the path.
  */
-export function drillStep(state: Pick<RuntimeState, "drills" | "merge">, drills: readonly CopyDrill[], copy: string, at: Instant): DrillStep {
+export function drillStep(state: Pick<RuntimeState, "drills" | "demands" | "merge">, drills: readonly CopyDrill[], copy: string, at: Instant): DrillStep {
   const times: Instant[] = [];
   const snapshots = drills.map(({ drill, quiet }): DrillSnapshot => {
     const run = drillRunOf(state, copy, drill);
-    const runs = run === undefined ? [] : [run];
-    const next = nextDrillAt(drill, runs, at, quiet);
-    const missed = missedDrillAt(drill, runs, at, quiet);
+    const planned = plannedRuns(state, drill.id);
+    const next = nextDrillAt(drill, planned, at, quiet);
+    const due = missedDrillAt(drill, planned, at, quiet);
+    const missed = due !== undefined && run !== undefined && run.at < due ? due : undefined;
     if (next !== undefined) times.push(next);
     if (run !== undefined && run.acked === undefined) times.push(run.at + drill.ackWithin);
     return { copy, drill, ...(run === undefined ? {} : { run }), ...(next === undefined ? { noStart: true } : {}), ...(missed === undefined ? {} : { missed }) };

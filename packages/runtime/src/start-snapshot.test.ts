@@ -450,6 +450,21 @@ const DIGESTS: Readonly<Record<number, readonly string[]>> = {
     "2bfd47f94f1abe06e43ce038b6ccfd38597fafdf2c51e98da6100155a4b77634",
     "a2652032e563200ad20a3bccdf90d81b9cc45bc04efe7c3e557264aabd900efe",
   ],
+  // Version 12 folds the starts of a drill on demand. The seeded logs have no such start, thus the hashes stay.
+  12: [
+    "d1a591b9261f7cd3bd1d6af2b4e2ab3c815812a9e73b442473570b443d12de1d",
+    "ce9e3aa1a06a6c7b9157c1c132216efc1a3557de1e39496555f589207f1e4d4e",
+    "75890383cfb4f381773541b34afca7c5eed12b6fb1e976551b594d29847116bb",
+    "e664fc900fb57cbae22b938a87916db07f01573fd1ca5caf1ec91bce3830e1cf",
+    "bfade8145362d938d08b31c4e7cbffda0c6c4232a4079e3b067d98dccf6181a7",
+    "0a99d0eb9cf69a82ab8a21b4f06ea132e3611ff6560fb673d030b149cd754c50",
+    "ccbee4225413f0ceefdf24aff8b27f2b8a9632b74179f1d6cc60f2912d212779",
+    "19f892aac112680c4bf165f86f3e6b75410552fbacb20a80f142b1ca12154bab",
+    "e929c3703c2d58fc5aa679c6d4401610af738a0de29fd99f51e23f4a9a8cab69",
+    "bfdfbba047156d0161ce59e4ea3c58ca1023e8a92f8d3f84356de99d826e75d3",
+    "2bfd47f94f1abe06e43ce038b6ccfd38597fafdf2c51e98da6100155a4b77634",
+    "a2652032e563200ad20a3bccdf90d81b9cc45bc04efe7c3e557264aabd900efe",
+  ],
 };
 const POOL = ["w0", "w1", "w2", "w3"];
 const AFTER = [0, MINUTE, 10 * MINUTE, HOUR, 3 * HOUR, 7 * HOUR, 24 * HOUR];
@@ -548,11 +563,34 @@ describe("the version of the fold (AL-105)", () => {
     expect(digests, `The digests of FOLD_VERSION ${String(FOLD_VERSION)}: ${JSON.stringify(digests)}`).toEqual(DIGESTS[FOLD_VERSION]);
   });
 
-  it("has one upgrade to version 11 of the fold, from version 10 (AL-306)", () => {
-    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(11);
+  it("has the upgrades to version 12 of the fold, from versions 10 and 11 (AL-306)", () => {
+    expect(FOLD_VERSION, "A new version of the fold also changes SNAPSHOT_UPGRADES and this test.").toBe(12);
     // A snapshot of version 9 holds dormant incidents past their time, thus no upgrade gives its state (AL-304).
-    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["10"]);
-    expect(SNAPSHOT_UPGRADES[10]?.since).toEqual([]);
+    expect(Object.keys(SNAPSHOT_UPGRADES)).toEqual(["10", "11"]);
+    // The two old folds do not read a start of a drill on demand. Thus a snapshot after such a start has no upgrade.
+    for (const version of [10, 11]) expect(SNAPSHOT_UPGRADES[version]?.since).toEqual(["drill-demand"]);
+  });
+});
+
+describe("the starts of a drill on demand in a snapshot", () => {
+  const none = entryIndex().snapshot();
+  const demand: RuntimeEvent = { ...envelope("drill-demand", "drill-demand:1", T0), drill: "push-weekly", copy: "home" };
+
+  it("keeps the last start on demand of each drill", () => {
+    const state = rebuild([demand], { sources: [] });
+    expect(state.demands).toEqual({ "push-weekly": T0 });
+    expect(readSnapshot(snapshotRows({ state, entries: none })).state).toEqual(state);
+  });
+
+  it("upgrades a snapshot of version 11 with no start on demand to the state of the full fold", () => {
+    // The fold of version 11 gives the same state for a log with no such start. Thus the upgrade changes nothing.
+    for (const seed of ["a", "b", "c"]) {
+      const events = seededLog(seed, 100);
+      const state = rebuild(events, { sources: [] });
+      expect("demands" in state).toBe(false);
+      const upgraded = SNAPSHOT_UPGRADES[11]!.upgrade(readSnapshot(snapshotRows({ state, entries: none })), { sources: [] });
+      expect(rebuild([demand], { sources: [] }, undefined, upgraded.state)).toEqual(rebuild([...events, demand], { sources: [] }));
+    }
   });
 });
 
@@ -586,7 +624,7 @@ describe("the sources of a snapshot (AL-306)", () => {
     return { sources: [...chosen.values()] };
   };
 
-  it("upgrades a snapshot of version 10 to the state of the fold of version 11 on each seeded log", () => {
+  it("upgrades a snapshot of version 10 to the state of the fold of version 12 on each seeded log", () => {
     const upgrade = SNAPSHOT_UPGRADES[10];
     if (upgrade === undefined) throw new Error("No upgrade of version 10.");
     let dropped = 0;

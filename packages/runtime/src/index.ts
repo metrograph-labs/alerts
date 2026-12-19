@@ -16,6 +16,7 @@ export * from "./config.ts";
 export * from "./copy-store.ts";
 export { CLOCK_SKEW_LIMIT, COPY_MAX_AGE, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
 export * from "./delivery.ts";
+export * from "./drill-intake.ts";
 export * from "./drills.ts";
 export * from "./events.ts";
 export * from "./exchange.ts";
