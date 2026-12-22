@@ -51,6 +51,8 @@ const SCRIPT = `
     note.textContent = text;
     note.dataset.kind = kind;
   };
+  // A second link in the same tab changes only the fragment. The button must not send the check-in of the first link.
+  addEventListener("hashchange", () => location.reload());
   const params = new URLSearchParams(location.hash.slice(1));
   const token = params.get("token") || "";
   const checkIn = params.get("checkin") || "";

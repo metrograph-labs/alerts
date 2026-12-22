@@ -511,7 +511,9 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
       // A browser adds the origin of the page to a POST. The fake browser does the same.
       return fetch(new URL(url, pageUrl), { method: init.method ?? "GET", headers: { ...(init.headers as Record<string, string>), origin: new URL(pageUrl).origin }, body: init.body ?? null });
     };
-    runInNewContext(script, { document: { getElementById: (id: string) => elements[id] }, location: { hash }, fetch: browserFetch, URLSearchParams, JSON });
+    const listeners = new Map<string, () => void>();
+    const loads = { count: 0 };
+    runInNewContext(script, { document: { getElementById: (id: string) => elements[id] }, location: { hash, reload: () => (loads.count += 1) }, addEventListener: (type: string, listener: () => void) => listeners.set(type, listener), fetch: browserFetch, URLSearchParams, JSON });
     const tap = async (typed: string): Promise<string> => {
       if (submit === undefined) throw new Error("The page has no submit handler.");
       code.value = typed;
@@ -519,7 +521,7 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
       expect(code.value).toBe("");
       return note.textContent;
     };
-    return { tap, button, note, sent };
+    return { tap, button, note, sent, listeners, loads };
   }
 
   // A proxy of the private network on another origin. It sends each request to the listener of the intake with the host of
@@ -659,6 +661,13 @@ describe("the procedure alerts.checkin on the host of the intake (AL-68)", () =>
       // A POST to the path of the page is not a request of the page.
       expect((await fetch(pageUrl, { method: "POST" })).status).not.toBe(200);
     });
+  });
+
+  it("loads again for a second link in the same tab, thus the button is not for the check-in of the first link", () => {
+    const page = openPage("http://127.0.0.1:1", `#token=${TOKEN}&checkin=daily`);
+    expect(page.loads.count).toBe(0);
+    page.listeners.get("hashchange")?.();
+    expect([page.loads.count, page.sent]).toEqual([1, []]);
   });
 
   it("gives one answer to a usual and a duress tap on the page, and a refusal tells no code (AL-68-runtime-2)", async () => {
