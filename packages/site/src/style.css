@@ -1486,3 +1486,42 @@ main.texts .record {
   background: var(--panel);
   white-space: pre;
 }
+
+/* The atlas: the topics above the map, and the button of an incident in the list. */
+
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.topics button[aria-pressed="true"] {
+  border-color: var(--link);
+  box-shadow: 0 0 0 1px var(--link);
+  font-weight: 600;
+}
+
+.atlas-card {
+  cursor: default;
+}
+
+.atlas-card p {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+
+.atlas-card .pick {
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+}
+
+.atlas-card .report-text {
+  white-space: pre-line;
+}

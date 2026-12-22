@@ -113,11 +113,14 @@ export function feedsOf(records: readonly FeedRecord[]): Feeds {
  * checks the read with `feedPayloadSchema`, and it adds the read with `addFeed`. Then it writes the changed records,
  * removes the old records and writes the cursor last. A read that fails or that is not a feed changes no record.
  * Give one storage to one sync at a time.
+ *
+ * With `whole`, the sync reads the whole feed, and it removes each incident that is not in the read. Only this sync
+ * removes an incident that left the copy, because a read of the changes does not name it. Do it at intervals.
  */
-export async function syncFeed(storage: CollectionStorage<FeedRecord>, read: FeedRead): Promise<FeedSync> {
+export async function syncFeed(storage: CollectionStorage<FeedRecord>, read: FeedRead, options: { readonly whole?: boolean } = {}): Promise<FeedSync> {
   const records = await storage.getAll();
   const kept = feedsOf(records);
-  const payload: FeedPayload = feedPayloadSchema.parse(await read(kept.since));
+  const payload: FeedPayload = feedPayloadSchema.parse(await read(options.whole === true ? null : kept.since));
   const feeds = addFeed(kept, payload);
 
   const before = new Map(records.map((record) => [feedRecordId(record), JSON.stringify(record)]));

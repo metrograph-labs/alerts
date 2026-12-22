@@ -4,7 +4,7 @@
  * tests examine them with no browser. The globe shows the same view as the flat map of `map-view.ts`.
  */
 
-import { ASSESSED_LEVELS, type AssessedLevel, type MapPayload, type MapPlace, type MapRegion, type MapShape, type Status } from "@mark1russell7/alerts";
+import { ASSESSED_LEVELS, type AssessedLevel, type MapIncident, type MapPayload, type MapPlace, type MapRegion, type MapShape, type Status } from "@mark1russell7/alerts";
 import { bboxCenter, bboxOfGeoJson, circleKm, fromPosition, type LatLon, type Region } from "@mark1russell7/geo";
 import type { GlobeArea, GlobePoint } from "@mark1russell7/visuals/globe";
 import { incidentTitle, PIN_PAD_KM, placeTitle, regionTitle } from "./map-view.ts";
@@ -49,6 +49,8 @@ export interface GlobePartsOptions {
    * A map of a state has many regions, so it shows only the names of the places.
    */
   readonly regionNames?: boolean | undefined;
+  /** The function that gives the words of an incident. The default is `incidentTitle`, with the level of the incident. */
+  readonly title?: ((incident: MapIncident) => string) | undefined;
 }
 
 /** The parts of the globe for one map payload. */
@@ -163,6 +165,7 @@ export function gridOf(regions: readonly Region[]): number {
  */
 export function globeParts(payload: MapPayload, options: GlobePartsOptions = {}): GlobeParts {
   const { view, basemap } = payload;
+  const titleOf = options.title ?? incidentTitle;
   const areas: GlobeArea<GlobeValue>[] = [];
   const points: GlobePoint<GlobeValue>[] = [];
   const names: GlobeName[] = [];
@@ -182,7 +185,7 @@ export function globeParts(payload: MapPayload, options: GlobePartsOptions = {})
   for (const incident of [...view.incidents].reverse()) {
     const record = incidentRecord(incident.anchor);
     const shapes = incident.shapes.map(regionOf);
-    const value: GlobeValue = { type: "incident", words: incidentTitle(incident), anchor: incident.anchor };
+    const value: GlobeValue = { type: "incident", words: titleOf(incident), anchor: incident.anchor };
     incidents.set(incident.anchor, shapes);
     for (const region of shapes) areas.push({ record, region, kind: areaKind(incident.level, incident.status), value });
     // The word of a status other than actual is at the middle of the box of the incident.

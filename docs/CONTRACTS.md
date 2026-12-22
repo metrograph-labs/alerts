@@ -2941,6 +2941,15 @@ The feed is the history with no person and no place. The route reads the query `
 
 The feed drops each incident with a report of the system (`SYSTEM_SOURCE`). These reports tell the state of the copies, the channels and the accounts.
 
+The first reader is the atlas page (`atlas.html` of the site). The API serves it next to the local page, on the loopback address.
+
+- The page reads `GET /feed` on its own origin every 30 seconds, and it keeps the feed with `addFeed`. Every 10 minutes it reads the whole feed. Only that read drops an incident that the runtime retired.
+- It shows the live incidents on the globe or on the flat map, and in a list. The buttons above the map keep one category.
+- The color is the severity that the source gives. The feed has no level, thus the atlas shows none.
+- After a failed read, the page keeps the last feed with its time, and it shows the shared error view.
+
+A reader that keeps the feed in a storage uses `syncFeed` of the package `feed-store`. Its option `whole` reads the whole feed. Use it at intervals, for the same reason.
+
 ### The history
 
 The function `historyPayload` gives the `HistoryPayload` of the route `GET /history`. A time scrubber of a page replays how each incident grew. `historyPayloadSchema` checks the payload. The runtime gives the route on the loopback address only.

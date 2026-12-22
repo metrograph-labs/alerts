@@ -48,6 +48,8 @@ export interface MapOptions {
   readonly select?: (anchor: string) => void;
   /** This value is true for a map that shows the name of each region of the basemap. The default is false. */
   readonly regionNames?: boolean;
+  /** The function that gives the words of an incident. The default is `incidentTitle`, with the level of the incident. */
+  readonly title?: (incident: MapIncident) => string;
 }
 
 const node = (tag: string, attrs: MapNode["attrs"], ...children: (MapNode | string)[]): MapNode => ({ tag, attrs, children });
@@ -129,6 +131,7 @@ export function mapSummary(view: MapView): string {
  */
 export function mapNodes(view: MapView, options: Omit<MapOptions, "select"> & { readonly selectable?: boolean } = {}): MapNode {
   const basemap = options.basemap ?? [];
+  const titleOf = options.title ?? incidentTitle;
   const pinned = view.places.flatMap((place) => (place.at === undefined ? [] : [{ place, at: place.at }]));
   const outlined = view.places.filter((place) => place.at === undefined && place.shapes.length > 0);
   const fitted = [
@@ -170,9 +173,9 @@ export function mapNodes(view: MapView, options: Omit<MapOptions, "select"> & { 
       {
         class: incidentClass(incident, options.selected),
         "data-anchor": incident.anchor,
-        ...(options.selectable === true ? { tabindex: 0, role: "button", "aria-label": incidentTitle(incident) } : {}),
+        ...(options.selectable === true ? { tabindex: 0, role: "button", "aria-label": titleOf(incident) } : {}),
       },
-      node("title", {}, incidentTitle(incident)),
+      node("title", {}, titleOf(incident)),
       ...paths(incident.shapes, "area", edge),
     );
     children.push(options.selectable === true ? { ...group, select: incident.anchor } : group);
@@ -250,6 +253,7 @@ export function drawMapView(view: MapView, options: MapOptions = {}): SVGElement
     ...(options.basemap === undefined ? {} : { basemap: options.basemap }),
     ...(options.selected === undefined ? {} : { selected: options.selected }),
     ...(options.regionNames === undefined ? {} : { regionNames: options.regionNames }),
+    ...(options.title === undefined ? {} : { title: options.title }),
     selectable: options.select !== undefined,
   });
   return build(data, options.select);
