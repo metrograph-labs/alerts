@@ -5,6 +5,7 @@
  *
  * - The memory of the host comes from `/proc/meminfo` and `/proc/vmstat`. A host with no `/proc` gives no field of the host.
  * - The memory of the child comes from `process.memoryUsage()` and the heap limit of V8.
+ * - The native memory of the child comes from `/proc/self/status`: its anonymous pages, in memory and in swap, less the heap.
  * - The blocks come from the tally of the blocks of the main thread (`blockTally()` of `block-watch.ts`).
  * - The garbage collection comes from the tally of its pauses (`gcTally()` of `gc-tally.ts`, AL-274).
  *
@@ -19,7 +20,7 @@ import { workerLoop, type WorkerLoop } from "@mark1russell7/service";
 import { BLOCK_TALLY_LEAST, type BlockTally, type PhaseScope } from "./block-watch.ts";
 import { GC_KINDS, type GcKind, type GcTally, type GcTotal } from "./gc-tally.ts";
 import { hostFolder, RUNTIME_PROGRAM } from "./host.ts";
-import { MEMINFO_PATH, procFields, VMSTAT_PATH } from "./host-memory.ts";
+import { MEMINFO_PATH, procFields, STATUS_PATH, VMSTAT_PATH } from "./host-memory.ts";
 
 /** The name of the memory status file in the folder of the logs of the host. */
 export const MEMORY_STATUS_FILE: string = `${RUNTIME_PROGRAM}-memory.json`;
@@ -66,6 +67,11 @@ export interface ChildMemory {
   readonly external: number;
   readonly arrayBuffers: number;
   readonly heapLimit: number;
+  /**
+   * The memory outside the heap: the anonymous pages in memory and in swap, less `heapTotal`. It holds the memory of
+   * malloc, of the worker threads and the pages that V8 did not return yet. A host with no `/proc` has no value.
+   */
+  readonly native?: number;
 }
 
 /** The text of the memory status file. Each time is an ISO 8601 text. */
@@ -149,11 +155,20 @@ function gcText(gc: Pick<GcTally, "totals" | "longest"> & Partial<Pick<GcTally, 
   };
 }
 
+/**
+ * This function gives the memory of the process outside its heap in bytes, from the text of `/proc/self/status`. A page of
+ * the heap in swap counts in the anonymous pages, thus the swap is part of the sum. No text gives `undefined`.
+ */
+export function nativeMemory(status: string | undefined, heapTotal: number): number | undefined {
+  const { RssAnon: anon, VmSwap: swap } = procFields(status ?? "", ["RssAnon", "VmSwap"]);
+  return anon === undefined ? undefined : Math.max(0, anon + (swap ?? 0) - heapTotal);
+}
+
 /** The ports of the reads of one write. */
 export interface MemoryStatusPorts {
   /** This function reads a small file synchronously. A file that is not there gives `undefined`. */
   readonly read: (path: string) => string | undefined;
-  readonly usage: () => Omit<ChildMemory, "heapLimit">;
+  readonly usage: () => Omit<ChildMemory, "heapLimit" | "native">;
   readonly heapLimit: () => number;
   readonly wall: () => Instant;
   readonly startedAt: Instant;
@@ -171,7 +186,8 @@ export interface MemoryStatusPorts {
 }
 
 /**
- * This function gives the reader of the text of the file. Each call reads `/proc/meminfo` and `/proc/vmstat` one time. The
+ * This function gives the reader of the text of the file. Each call reads `/proc/meminfo`, `/proc/vmstat` and
+ * `/proc/self/status` one time. The
  * pages of swap of a call are the change since the last call. The first base is the read when the reader starts.
  */
 export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
@@ -201,13 +217,14 @@ export function memoryStatusReader(ports: MemoryStatusPorts): () => string {
     const at = ports.wall();
     if (host !== undefined) ports.onHost?.(host, at);
     const usage = ports.usage();
+    const native = nativeMemory(ports.read(STATUS_PATH), usage.heapTotal);
     const readyAt = ports.readyAt();
     return memoryStatusText({
       at,
       startedAt: ports.startedAt,
       ...(readyAt === undefined ? {} : { readyAt }),
       ...(host === undefined ? {} : { host }),
-      child: { rss: usage.rss, heapUsed: usage.heapUsed, heapTotal: usage.heapTotal, external: usage.external, arrayBuffers: usage.arrayBuffers, heapLimit: ports.heapLimit() },
+      child: { rss: usage.rss, heapUsed: usage.heapUsed, heapTotal: usage.heapTotal, external: usage.external, arrayBuffers: usage.arrayBuffers, heapLimit: ports.heapLimit(), ...(native === undefined ? {} : { native }) },
       blocks: ports.blocks,
       ...(ports.gc === undefined ? {} : { gc: ports.gc }),
     });

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -43,6 +43,7 @@ import {
   supervisorHome,
   watchesConsole,
 } from "./host.ts";
+import { SMALL_HOST_FLAGS } from "./host-memory.ts";
 import { STOP_MESSAGE } from "./index.ts";
 import { INSTANCE_TIMES } from "./instance.ts";
 
@@ -142,6 +143,17 @@ describe("the host of the instance", () => {
     expect(small.programs[0]?.alive?.stall).toEqual(SMALL_HOST_STALL);
     expect(groupProblems(small)).toEqual([]);
     expect(hostGroup({ ...OPTIONS, memory: 16 * GiB }).programs[0]?.alive?.stall).toEqual(LIVENESS_STALL);
+  });
+
+  it("limits the new space of the runtime only on a small host", () => {
+    const small = hostGroup({ ...OPTIONS, memory: SMALL_HOST_MEMORY - 1, heap: 448 }).programs[0]!;
+    expect(small.args).toEqual([...nodeFlags(), "--max-semi-space-size=8", "--max-old-space-size=448", "src/main.ts"]);
+    // Node refuses an unknown flag at its start, thus a real process takes the flags.
+    expect(spawnSync(process.execPath, [...SMALL_HOST_FLAGS, "-p", "1"], { encoding: "utf8" }).stdout).toBe("1\n");
+    for (const memory of [undefined, SMALL_HOST_MEMORY]) {
+      const large = hostGroup({ ...OPTIONS, ...(memory === undefined ? {} : { memory }) }).programs[0]!;
+      expect(large.args).toEqual([...nodeFlags(), "src/main.ts"]);
+    }
   });
 
   it("gives the readiness probe the time of the liveness probe, thus a slow first pass does not stop a start (AL-159)", () => {

@@ -13,6 +13,7 @@ import { nextReadyWindow, readyTimesPath, type AliveStall, type GroupSpec, type 
 import { holdingPasses, READINESS, STARTUP_BUDGET, STOP_MESSAGE } from "./index.ts";
 import { alertsHome, HOME_VARIABLE, readText, type FileText } from "./config.ts";
 import { INSTANCE_TIMES } from "./instance.ts";
+import { SMALL_HOST_FLAGS } from "./host-memory.ts";
 import { heapFlags, heapOf } from "./slots.ts";
 
 const ms = (value: number): Quantity => ({ value, unit: "ms" });
@@ -127,7 +128,7 @@ export interface HostOptions {
    * memory of the host. On a small host, that limit can be more than the host holds.
    */
   readonly heap?: number | undefined;
-  /** The memory of the host in bytes. It sets the stall excuse of the liveness probe (`livenessStall`, AL-274). The default is no small host. */
+  /** The memory of the host in bytes. It sets the stall excuse of the liveness probe (`livenessStall`, AL-274) and the node flags of a small host. The default is no small host. */
   readonly memory?: number | undefined;
 }
 
@@ -251,11 +252,13 @@ export const livenessStall = (memory: number): AliveStall => (memory < SMALL_HOS
  * - The stop goes on the IPC channel, because a Windows process cannot catch a signal of its parent.
  * - The runtime starts with `nodeFlags()`. Thus a `SIGUSR1` does not open the inspector of a process that holds the keys.
  * - With `options.heap`, the runtime starts with that heap limit (AL-274).
+ * - On a small host, the runtime also starts with `SMALL_HOST_FLAGS`. They keep the new space of the heap small.
  */
 export function hostGroup(options: HostOptions): GroupSpec {
   const port = options.port ?? HOST_PORTS.port;
   const probePort = options.probePort ?? HOST_PORTS.probePort;
   const probes = `http://127.0.0.1:${probePort}`;
+  const small = options.memory !== undefined && options.memory < SMALL_HOST_MEMORY;
   return {
     name: HOST_NAME,
     stateDir: hostFolder(options.home),
@@ -263,7 +266,7 @@ export function hostGroup(options: HostOptions): GroupSpec {
       {
         name: RUNTIME_PROGRAM,
         program: options.node,
-        args: [...nodeFlags(), ...heapFlags(options.heap), "src/main.ts"],
+        args: [...nodeFlags(), ...(small ? SMALL_HOST_FLAGS : []), ...heapFlags(options.heap), "src/main.ts"],
         cwd: options.root,
         env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon" },
         ipc: true,
