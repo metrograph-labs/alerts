@@ -15,13 +15,12 @@ import {
   KEPT_REPORTS_FILE,
   KEPT_REPORTS_FORMAT,
   keptReportsWatch,
-  measureKept,
   openKeptReports,
   parseKeptPages,
   type KeptState,
 } from "./kept-reports.ts";
 import { sourcePace } from "./instance.ts";
-import { DAY_MS, HISTORY_GAPS, HOUR_MS, MIN_WINDOW_DAYS } from "./placement-chances.ts";
+import { DAY_MS, HISTORY_GAPS, HOUR_MS, measureKept, MIN_WINDOW_DAYS } from "./placement-chances.ts";
 
 const T0 = Date.UTC(2026, 10, 1);
 const PAGE = KEPT_PAGES[0]!;

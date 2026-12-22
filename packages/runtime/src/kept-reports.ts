@@ -1,7 +1,7 @@
 /**
  * The kept reports of the status pages with no history. Some pages show only the reports that are open. The runtime
  * reads such a page on an interval and keeps each report in a file. After `MIN_WINDOW_DAYS` days of reads, the file gives
- * the incident history that `measureProvider` of `placement-chances.ts` needs.
+ * the incident history that `measureKept` of `placement-chances.ts` reads.
  *
  * - The private file `kept-pages.json` turns the reads on: `{"pages": ["hetzner"]}`. With no file, the runtime reads no page.
  * - One adapter for each page (`KEPT_PAGES`) reads the body and tells which reports are a down time. The rest is general.
@@ -9,6 +9,8 @@
  *   Else the end is the time of that read. Thus a kept report is too long by one interval at most.
  * - A report shorter than one interval can be missing. A time with no read longer than `KEPT_GAP` starts the window again.
  * - The file keeps the reports that are not a down time too. Thus a later rule can read the same reports.
+ *
+ * The start of the runtime loads this module, thus it imports no code of the placement.
  */
 import { readFileSync } from "node:fs";
 import type { WallClock } from "@mark1russell7/algebra/clock";
@@ -19,7 +21,6 @@ import {
   hetznerLocations,
   hetznerStopsHost,
   readHetznerFeed,
-  type HistoryIncident,
   type OpenReport,
   type OpenReports,
 } from "@mark1russell7/alerts-source-statuspage";
@@ -28,10 +29,10 @@ import { errorMessage } from "@mark1russell7/text";
 import { writeFileAtomicSync } from "@procedures/fs/files";
 import { send, statusLine, type Pace, type Transport } from "polite-crawler/api";
 import { z } from "zod";
-import { DAY_MS, measureProvider, slugPlace, type HistorySource, type PageHistory, type ProviderMeasure } from "./placement-chances.ts";
 import { readHealth, readSchedule, type ReadFailure, type ReadWatch } from "./schedule.ts";
 
 const MINUTE = 60_000;
+const DAY_MS = 86_400_000;
 
 /** The private file of the settings: the pages to read. With no file, the runtime reads no page. */
 export const KEPT_PAGES_FILE = "kept-pages.json";
@@ -125,33 +126,6 @@ export function keepReports(state: KeptState | undefined, read: OpenReports, at:
     return [{ ...report, gone: told }];
   });
   return { since: Math.max(kept?.since ?? at, at - KEPT_FOR), last: at, reports: [...others, ...open] };
-}
-
-/** This function gives the kept reports of a page as the history of a page. A down time has the impact `major`. */
-export function keptHistory(page: Pick<KeptPage, "down" | "regions">, state: KeptState): PageHistory {
-  const incidents = state.reports.map(
-    (report): HistoryIncident => ({
-      id: report.id,
-      impact: page.down(report) ? "major" : "minor",
-      start: report.start ?? report.seen,
-      end: report.gone,
-      updated: report.gone ?? state.last,
-      scheduled: false,
-      components: page.regions(report),
-    }),
-  );
-  const components = [...new Set(incidents.flatMap((incident) => incident.components))].sort();
-  return { read: { listed: incidents.length, incidents, skipped: 0 }, components, since: state.since };
-}
-
-/**
- * This function gives the measured inputs of a provider from its kept reports, or the reason that it has none. The
- * window ends at the last good read, not at the time of the measure. The file has no evidence of the time after that read.
- */
-export function measureKept(page: KeptPage, state: KeptState | undefined, days?: number, regions: readonly string[] = []): ProviderMeasure {
-  if (state === undefined) return { ok: false, reason: `The file ${KEPT_REPORTS_FILE} has no read of ${page.host}. The file ${KEPT_PAGES_FILE} turns the reads on.` };
-  const source: HistorySource = { provider: page.provider, host: page.host, kind: "kept", path: page.path, placeOf: slugPlace };
-  return measureProvider(source, keptHistory(page, state), state.last, days, regions);
 }
 
 const reportSchema = z.object({

@@ -97,6 +97,7 @@ jobs:
             !packages/runtime/src/placement-plan.ts
             !packages/runtime/src/running.ts
             !packages/runtime/src/slots.ts
+            !packages/runtime/src/standby.ts
             !packages/runtime/src/supervise.ts
             !packages/runtime/src/swap-back.ts
             !packages/runtime/src/tell.ts

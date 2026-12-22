@@ -79,7 +79,7 @@ import { fetchTransport } from "polite-crawler/api";
 import { HostScheduler, realClock } from "polite-crawler/politeness";
 import { createPrinter } from "@mark1russell7/text/print";
 import { alertsHome, configPath } from "./config.ts";
-import { KEPT_PAGES, KEPT_REPORTS_FILE, measureKept, openKeptReports } from "./kept-reports.ts";
+import { KEPT_PAGES, KEPT_REPORTS_FILE, openKeptReports } from "./kept-reports.ts";
 import {
   DEFAULT_WINDOW_DAYS,
   ESTIMATES,
@@ -92,6 +92,7 @@ import {
   MEASURE_USER_AGENT,
   measureBase,
   measureBaseCalls,
+  measureKept,
   measureProvider,
   measureSite,
   readChannelCalls,

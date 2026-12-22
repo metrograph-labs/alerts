@@ -72,6 +72,7 @@ import { openDatabase } from "@mark1russell7/sqlite";
 import { works } from "@mark1russell7/system-stack";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { send, statusLine, type Pace, type Transport } from "polite-crawler/api";
+import { KEPT_PAGES_FILE, KEPT_REPORTS_FILE, type KeptPage, type KeptState } from "./kept-reports.ts";
 import { providerFragment, regionFragment, siteFragment, type ChanceOverride, type PartChance, type PlacementBase, type PlacementChances, type StatusRef } from "./placement.ts";
 
 /** The impacts of an incident that count as a down time: the outages of a part or of all of a service. */
@@ -985,4 +986,31 @@ export async function measureBase(base: PlacementBase, pace: Pace, transport: Tr
     }
   }
   return { base: { ...base, chances }, lines, measures };
+}
+
+/** This function gives the kept reports of a page as the history of a page. A down time has the impact `major`. */
+export function keptHistory(page: Pick<KeptPage, "down" | "regions">, state: KeptState): PageHistory {
+  const incidents = state.reports.map(
+    (report): HistoryIncident => ({
+      id: report.id,
+      impact: page.down(report) ? "major" : "minor",
+      start: report.start ?? report.seen,
+      end: report.gone,
+      updated: report.gone ?? state.last,
+      scheduled: false,
+      components: page.regions(report),
+    }),
+  );
+  const components = [...new Set(incidents.flatMap((incident) => incident.components))].sort();
+  return { read: { listed: incidents.length, incidents, skipped: 0 }, components, since: state.since };
+}
+
+/**
+ * This function gives the measured inputs of a provider from its kept reports, or the reason that it has none. The
+ * window ends at the last good read, not at the time of the measure. The file has no evidence of the time after that read.
+ */
+export function measureKept(page: KeptPage, state: KeptState | undefined, days?: number, regions: readonly string[] = []): ProviderMeasure {
+  if (state === undefined) return { ok: false, reason: `The file ${KEPT_REPORTS_FILE} has no read of ${page.host}. The file ${KEPT_PAGES_FILE} turns the reads on.` };
+  const source: HistorySource = { provider: page.provider, host: page.host, kind: "kept", path: page.path, placeOf: slugPlace };
+  return measureProvider(source, keptHistory(page, state), state.last, days, regions);
 }
