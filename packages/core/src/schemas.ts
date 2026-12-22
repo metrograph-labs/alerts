@@ -164,6 +164,7 @@ import {
   type CopyMesh,
   type CopyAttention,
   type CopyNews,
+  type CopyWeatherRadio,
   type CopySounder,
   type CopySounderDevice,
   type CopySettings,
@@ -200,6 +201,7 @@ import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, HOLD_TOKEN_LIMIT, type BalanceHea
 import type { HoldingsConfig } from "./holdings.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
+import type { PersonPlan, RuledCase } from "./person-plan.ts";
 import { FEED_FORMAT, type FeedChange, type FeedIncident, type FeedPayload, type FeedReport } from "./feed.ts";
 import { HISTORY_FORMAT, type HistoryChange, type HistoryIncident, type HistoryPayload, type HistoryPlace, type HistoryRegion } from "./history.ts";
 import type { MapShape } from "./map.ts";
@@ -2100,6 +2102,22 @@ export const copyNewsSchema: z.ZodType<CopyNews, CopyNews> = schemaOf<CopyNews>(
     .readonly(),
 );
 
+/** This schema checks the weather radio of a copy. The source checks the channel and the settings of the dongle again at the start. */
+export const copyWeatherRadioSchema: z.ZodType<CopyWeatherRadio, CopyWeatherRadio> = schemaOf<CopyWeatherRadio>()(
+  z
+    .strictObject({
+      frequency: z.int().positive("The frequency of a transmitter is a number of hertz."),
+      coverage: z
+        .array(z.string().regex(/^\d{6}$/u, "A SAME code has 6 digits."))
+        .min(1, "The transmitter serves one county or more.")
+        .readonly(),
+      ppm: z.int().exactOptional(),
+      gain: z.number().nonnegative("The gain of the dongle is a number of 0 or more.").exactOptional(),
+      device: z.int().nonnegative("The index of the dongle is an integer, 0 or more.").exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks the reader of the edits of Wikipedia of a copy. A volume below 100 MB is a sample that is too small for a burst. */
 export const copyAttentionSchema: z.ZodType<CopyAttention, CopyAttention> = schemaOf<CopyAttention>()(
   z.strictObject({ megabytesPerDay: z.int().min(100, "The volume of the reader of the edits is 100 MB each day or more.") }).readonly(),
@@ -2129,6 +2147,7 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       mesh: copyMeshSchema.exactOptional(),
       news: copyNewsSchema.exactOptional(),
       attention: copyAttentionSchema.exactOptional(),
+      weatherRadio: copyWeatherRadioSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
       memory: memoryConfigSchema.exactOptional(),
       phoneIntake: z
@@ -2321,6 +2340,7 @@ export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = sche
       reads: z.array(readHealthSchema).readonly(),
       channels: z.array(channelHealthSchema).readonly(),
       lastHold: lastHoldSchema.exactOptional(),
+      traceView: z.string().min(1).exactOptional(),
     })
     .readonly(),
 );
@@ -2463,6 +2483,24 @@ export const interestRowSchema: z.ZodType<InterestRow, InterestRow> = schemaOf<I
   z.strictObject({ edge: interestEdgeSchema, replacedBy: z.string().min(1).exactOptional() }).readonly(),
 );
 
+/** This schema checks one case of the plan of a person: the incidents whose policy loses steps by the channel rules. */
+export const ruledCaseSchema: z.ZodType<RuledCase, RuledCase> = schemaOf<RuledCase>()(
+  z
+    .strictObject({
+      kind: z.string().min(1),
+      about: subjectWatchSchema.exactOptional(),
+      level: levelSchema,
+      policy: z.int().min(0),
+      dropped: z.array(z.int().min(0)).min(1).readonly(),
+    })
+    .readonly(),
+);
+
+/** This schema checks the plan of a person: the policies, and the cases that lose steps. */
+export const personPlanSchema: z.ZodType<PersonPlan, PersonPlan> = schemaOf<PersonPlan>()(
+  z.strictObject({ policies: z.array(escalationPolicySchema).readonly(), cases: z.array(ruledCaseSchema).readonly() }).readonly(),
+);
+
 /** This schema checks the interests of one person in the answer of the interests route of the runtime. */
 export const interestsPersonSchema: z.ZodType<InterestsPerson, InterestsPerson> = schemaOf<InterestsPerson>()(
   z
@@ -2474,6 +2512,7 @@ export const interestsPersonSchema: z.ZodType<InterestsPerson, InterestsPerson> 
       mutes: z.array(muteSchema).readonly(),
       labels: z.record(z.string(), z.string()).readonly(),
       problem: z.string().exactOptional(),
+      plan: personPlanSchema.exactOptional(),
     })
     .readonly(),
 );

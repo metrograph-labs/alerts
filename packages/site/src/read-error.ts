@@ -9,6 +9,7 @@
 
 import type { CallTrace } from "@mark1russell7/otel-ts/call-trace";
 import { errorRecord, errorRecordText, type ErrorRecord } from "@mark1russell7/otel-ts/error";
+import type { ErrorViewOptions } from "@mark1russell7/otel-ts/error-view";
 
 /** The name of the error of a failed read. */
 export const READ_ERROR_NAME = "RuntimeReadError";
@@ -44,6 +45,17 @@ export function readErrorRecord(failure: ReadFailure): ErrorRecord {
     ...(failure.from === undefined ? {} : { from: failure.from }),
   });
 }
+
+/**
+ * This function gives the options of the error view of a failed read. With the address of the trace view of the runtime,
+ * the view has a link to the trace of the read. The runtime gives that address in its health.
+ */
+export const readErrorOptions = (traceView: string | undefined): ErrorViewOptions => ({
+  retry: true,
+  report: "Report",
+  summary: READ_ERROR_SUMMARY,
+  ...(traceView === undefined ? {} : { traceUrl: traceView }),
+});
 
 /**
  * This function gives the address of a new report with the record in its body. The record holds no secret, because the

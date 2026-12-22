@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -44,6 +45,7 @@ import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, PUSHOVER_TIMEOUT_MS, type Pus
 import { REQUEST_TIMES_NEEDED } from "@mark1russell7/alerts-fetch";
 import { memoryCache, type ShapeCache } from "@mark1russell7/alerts-shapes-nws";
 import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
+import { SOURCE_ID as NWR_SOURCE } from "@mark1russell7/alerts-source-nwr";
 import { fakeSessions, NWWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nwws";
 import { OSV_PROVIDERS } from "@mark1russell7/alerts-source-osv";
 import { RANSOM_PROVIDERS } from "@mark1russell7/alerts-source-ransomware";
@@ -769,6 +771,12 @@ describe("openInstance", () => {
     const lastHold = { token: "d1", from: T0 - 90_000, to: T0 - 30_000, expired: false };
     expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { lastHold }).instance.health().lastHold).toEqual(lastHold);
     expect("lastHold" in open().instance.health()).toBe(false);
+  });
+
+  it("gives the address of the trace view in the health, and no address with no view", () => {
+    const traceView = "http://127.0.0.1:9/trace/{traceId}";
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { traceView }).instance.health().traceView).toBe(traceView);
+    expect(open().instance.health().traceView).toBeUndefined();
   });
 
   it("gives the health of the last pass with the redacted message of each failure, and the quotas at the time of the read", async () => {
@@ -2488,6 +2496,42 @@ describe("the NWWS-OI source of the instance", () => {
   });
 });
 
+describe("the weather radio of a copy", () => {
+  const RADIO: CopySettings = { ...ONLY_COPY, weatherRadio: { frequency: 162_550_000, coverage: ["029095"] } };
+  // A program that writes nothing and stops at a kill.
+  const quiet = (stops: string[]): NonNullable<InstanceOptions["radioStart"]> => (command) => {
+    const child = new EventEmitter();
+    return Object.assign(child, {
+      stdin: null,
+      stdout: null,
+      stderr: null,
+      kill: () => {
+        stops.push(command);
+        return queueMicrotask(() => child.emit("exit", null, "SIGTERM")) === undefined;
+      },
+    });
+  };
+
+  it("adds the source with the field of copy.json, fetches it in a pass, and stops the two programs at the close of the runtime", async () => {
+    const stops: string[] = [];
+    const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: RADIO, radioStart: quiet(stops) });
+    expect(instance.runtime.config.sources.map((source) => source.id)).toEqual([...INSTANCE_SOURCES.map((source) => source.id), NWR_SOURCE]);
+    const pass = await finish(clock, instance.runtime.pass());
+    expect(pass.fetched).toContain(NWR_SOURCE);
+    expect(stops).toEqual([]);
+    await instance.runtime.close();
+    expect(stops.toSorted()).toEqual(["multimon-ng", "rtl_fm"]);
+  });
+
+  it("has no source without the field, or when the copy leaves the source, and does not start with a wrong channel", () => {
+    expect(open().instance.runtime.config.sources.map((source) => source.id)).not.toContain(NWR_SOURCE);
+    const left = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: { ...CLOUD, ...RADIO, leaveSources: [NWR_SOURCE] } });
+    expect(left.instance.runtime.config.sources.map((source) => source.id)).not.toContain(NWR_SOURCE);
+    const wrong: CopySettings = { ...ONLY_COPY, weatherRadio: { frequency: 101_100_000, coverage: ["029095"] } };
+    expect(messageOf(() => open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: wrong }))).toContain("The file copy.json: the field weatherRadio: The frequency 101100000 Hz is not a channel");
+  });
+});
+
 describe("the keys of the status check", () => {
   // Fake values only. The test looks for them in each problem.
   const KEY = "k".repeat(32);
@@ -2857,6 +2901,16 @@ describe("the services of the contacts of the instance", () => {
     // A phone with no country gives no node.
     const unknown = open(store({ ...SECRETS, PHONE: "+15555550123" }), config).instance.interests().people[0]?.rows ?? [];
     expect(unknown.map((row) => row.edge.id).filter((id) => id.includes("provider-region:twilio"))).toEqual([]);
+  });
+
+  it("gives the plan of the person in the interests, with the steps that the rules of the load remove", () => {
+    const { instance } = open(store(SECRETS), CONFIG);
+    const entry = instance.interests().people[0];
+    expect(entry?.plan?.policies.length).toBeGreaterThan(0);
+    // The load adds a rule for the report of each down channel. The report does not go out on the channel that is down.
+    const channel = entry?.plan?.policies[0]?.steps[0]?.channel;
+    expect(entry?.plan?.cases.filter(({ kind, about }) => kind === "system.channel.down" && about?.id === channel).length).toBeGreaterThan(0);
+    expect(JSON.stringify(entry?.plan)).not.toContain("address");
   });
 });
 

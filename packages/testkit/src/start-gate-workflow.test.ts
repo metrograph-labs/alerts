@@ -7,9 +7,9 @@
  * base, thus a change that a filter leaves out gets a measure within a day. This test holds the filters. No file of a
  * filter imports a file that the filter leaves out. A change of only the lock file starts both gates.
  *
- * The import check reads relative imports with one regular expression, not with dependency-cruiser of
- * `@mark1russell7/boundaries`. The reason: the testkit has no dependency on it, and this change has no install.
- * AL-309 moves the check to dependency-cruiser.
+ * The import check reads the import graph of dependency-cruiser, with the options of `@mark1russell7/boundaries`. These
+ * are the parser and the resolver of the boundaries check of the repository. A type-only import does not count, because
+ * it is not in the program that runs.
  *
  * The test also holds the cuts of AL-314: a draft runs no start gate and no fold measure, and one job `changes` reads
  * the files for each gate of a workflow. The workflow `gates.yml` holds four gates with one job `changes`.
@@ -17,10 +17,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import { defaultOptions } from "@mark1russell7/boundaries";
 import { matchesGlob } from "@mark1russell7/files";
 import { isRecord } from "@mark1russell7/optional/read";
 import { parseYaml } from "@procedures/json";
+import { cruise } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
+import { HALVE_TITLE, NIGHT_AT, RELEASE_FILE } from "./tail-batch.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const START_WORKFLOW = parseYaml(readFileSync(join(ROOT, ".github/workflows/start-gate.yml"), "utf8"));
@@ -70,41 +73,19 @@ const selects = (patterns: readonly string[], file: string): boolean =>
 /** This function gives the patterns that name one file: no glob character. */
 const filesOf = (patterns: readonly string[]): readonly string[] => patterns.map((pattern) => pattern.replace(/^!/, "")).filter((pattern) => !/[*?[{]/.test(pattern));
 
-const TAIL = patternsOf("tail");
+/** The files of the tail gate: the variable that the step plan reads. */
+const TAIL = ((): readonly string[] => {
+  const env = stepOf(START_WORKFLOW, "plan")["env"];
+  const paths = isRecord(env) ? env["TAIL_PATHS"] : undefined;
+  if (typeof paths !== "string") throw new Error("The step plan has no paths.");
+  return paths.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+})();
 const START = patternsOf("changes");
 const FOLD = ((): readonly string[] => {
   const paths = recordIn(FOLD_WORKFLOW, "on", "pull_request")["paths"];
   if (!Array.isArray(paths) || !paths.every((each) => typeof each === "string")) throw new Error("Measure fold has no list of paths.");
   return paths;
 })();
-
-const IMPORT = /(?:import|export)\s[^;]*?from\s+"([^"]+)"|import\("([^"]+)"\)/g;
-
-/** This function gives the specifiers that a file imports at run time. A type-only import and a comment line do not count. */
-const specifiersOf = (file: string): readonly string[] => {
-  const text = readFileSync(join(ROOT, file), "utf8")
-    .split("\n")
-    .filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line))
-    .join("\n");
-  const specifiers: string[] = [];
-  for (const match of text.matchAll(IMPORT)) {
-    if (/^(import|export)\s+type\s/.test(match[0])) continue;
-    const specifier = match[1] ?? match[2];
-    if (specifier !== undefined) specifiers.push(specifier);
-  }
-  return specifiers;
-};
-
-/** This function gives the repository path of a relative specifier of a file, or throws when no file exists there. */
-const resolveIn = (file: string, specifier: string): string => {
-  const base = posix.normalize(posix.join(posix.dirname(file), specifier));
-  const found = [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, `${base}/index.ts`].find((each) => existsSync(join(ROOT, each)) && !each.endsWith("/"));
-  if (found === undefined) throw new Error(`The import ${specifier} of ${file} names no file.`);
-  return found;
-};
-
-/** This function gives the files that a file imports relatively at run time. */
-const relativeImportsOf = (file: string): readonly string[] => specifiersOf(file).filter((each) => each.startsWith(".")).map((each) => resolveIn(file, each));
 
 /** This function gives the source files of a folder of the repository and its subfolders, with no tests. */
 const sourcesIn = (folder: string): readonly string[] => {
@@ -119,6 +100,40 @@ const allSources = (): readonly string[] => [
   ...readdirSync(join(ROOT, "packages")).flatMap((name) => sourcesIn(`packages/${name}/src`)),
   ...sourcesIn("packages/testkit/scripts"),
 ];
+
+/** One import of a file at run time: the specifier as the file writes it, and the repository path that it gives. */
+interface Import {
+  readonly specifier: string;
+  readonly resolved: string;
+}
+
+/** The imports at run time of each source file and of each file that a source file imports. */
+const IMPORTS: ReadonlyMap<string, readonly Import[]> = await (async () => {
+  const { output } = await cruise([...allSources()], { ...defaultOptions(ROOT), baseDir: ROOT });
+  if (typeof output === "string") throw new Error("dependency-cruiser gave a text, not a graph.");
+  return new Map(
+    output.modules.map(({ source, dependencies }) => [
+      source,
+      dependencies.filter(({ dependencyTypes }) => !dependencyTypes.includes("type-only")).map(({ module, resolved }) => ({ specifier: module, resolved })),
+    ]),
+  );
+})();
+
+/** This function gives the imports of a file at run time, or throws when the graph does not have the file. */
+const importsOf = (file: string): readonly Import[] => {
+  const imports = IMPORTS.get(file);
+  if (imports === undefined) throw new Error(`The import graph has no file ${file}.`);
+  return imports;
+};
+
+/** This function gives the files that a file imports relatively at run time, or throws when no file exists there. */
+const relativeImportsOf = (file: string): readonly string[] =>
+  importsOf(file)
+    .filter(({ specifier }) => specifier.startsWith("."))
+    .map(({ specifier, resolved }) => {
+      if (!existsSync(join(ROOT, resolved))) throw new Error(`The import ${specifier} of ${file} names no file.`);
+      return resolved;
+    });
 
 /** This function gives the relative import closure of some files. */
 const closureOf = (entries: readonly string[]): readonly string[] => {
@@ -170,6 +185,12 @@ describe("the filter of the tail gate", () => {
     for (const file of ["packages/source-nws-api/src/fetch.ts", "packages/channel-pushover/src/index.ts", "packages/runtime/src/instance.test.ts", "README.md"]) {
       expect(selects(TAIL, file), file).toBe(false);
     }
+  });
+
+  // The step plan compares whole names: a glob character selects no file.
+  it("has no pattern with a glob character, and the file of a release exists", () => {
+    expect(filesOf(TAIL)).toEqual(TAIL);
+    expect(existsSync(join(ROOT, RELEASE_FILE))).toBe(true);
   });
 
   it("is a part of the filter of the start gate, thus a change that starts the tail gate also starts the start gate", () => {
@@ -255,7 +276,7 @@ describe("the filter of Measure fold", () => {
   // changes the work of both arms, not their ratio. The code of the child is the closure of state.ts and log.ts.
   it("give the child a closure that imports no package of the workspace other than the core", () => {
     for (const file of closureOf(ENTRIES.slice(0, 2))) {
-      for (const specifier of specifiersOf(file).filter((each) => each.startsWith("@mark1russell7/alerts"))) {
+      for (const { specifier } of importsOf(file).filter((each) => each.specifier.startsWith("@mark1russell7/alerts"))) {
         expect(specifier === "@mark1russell7/alerts" || specifier.startsWith("@mark1russell7/alerts/"), `${file} imports ${specifier}`).toBe(true);
       }
     }
@@ -293,7 +314,40 @@ describe("the triggers of the two gates", () => {
     expect(recordAt("jobs", "start-gate-tail")["if"]).not.toContain("schedule");
     expect(recordAt("jobs", "start-gate-tail", "with")["base"]).toContain("needs.changes.outputs.sha");
     expect(recordAt("jobs", "changes", "outputs")["fixed"]).toBe("${{ steps.fixed.outputs.sha }}");
-    expect(recordAt("jobs", "changes", "outputs")["sha"]).toBe("${{ steps.base.outputs.sha }}");
+    expect(recordAt("jobs", "changes", "outputs")["sha"]).toBe("${{ steps.plan.outputs.base }}");
+    expect(stepOf(START_WORKFLOW, "fixed")["if"]).toBe("steps.plan.outputs.night == 'true'");
+  });
+
+  // GitHub drops the schedule on more than half of the days. The plan of the script tells which run is a night run.
+  it("give the script the time of the schedule", () => {
+    const schedule = recordAt("on")["schedule"];
+    const cron = Array.isArray(schedule) && isRecord(schedule[0]) ? schedule[0]["cron"] : undefined;
+    expect(cron).toBe(`${String(NIGHT_AT.minute)} ${String(NIGHT_AT.hour)} * * *`);
+  });
+
+  // the tail gate is a batch on main. A pull request starts it only with the label.
+  it("start the tail gate on a push to main and not on a pull request with no label", () => {
+    expect(recordAt("on", "push")).toEqual({ branches: ["main"] });
+    const tail = String(recordAt("jobs", "changes", "outputs")["tail"]);
+    expect(tail).toContain("github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'tail-gate')");
+    expect(stepOf(START_WORKFLOW, "plan")["if"]).toBe("github.event_name != 'pull_request'");
+    expect(stepOf(START_WORKFLOW, "changes")["if"]).toBe("steps.plan.outputs.start != 'false'");
+    // A skipped step gives no output, and the summary needs true or false.
+    expect(String(recordAt("jobs", "changes", "outputs")["match"])).toContain("steps.changes.outcome == 'skipped' && 'false'");
+  });
+
+  it("cancel only an old run of a pull request, and hold the pushes to main in one line", () => {
+    const concurrency = recordAt("concurrency");
+    expect(concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}");
+    expect(String(concurrency["group"])).toContain("github.event_name == 'push' && 'main' || github.run_id");
+  });
+
+  it("give each halving run the title that the script reads, and the commit of its input", () => {
+    expect(String(isRecord(START_WORKFLOW) ? START_WORKFLOW["run-name"] : "")).toContain(`format('${HALVE_TITLE} {0}', inputs.commit)`);
+    expect(Object.keys(recordAt("on", "workflow_dispatch", "inputs"))).toEqual(["commit", "good", "bad"]);
+    expect(String(recordAt("jobs", "start-gate-tail", "with")["commit"])).toContain("inputs.commit || github.sha");
+    expect(String(recordAt("jobs", "halve")["if"])).toContain("needs.start-gate-tail.result == 'failure'");
+    expect(recordAt("jobs", "halve", "permissions")).toEqual({ actions: "write", contents: "read" });
   });
 
   it("give the nightly pair jobs of Measure fold the fixed base and the limits of a pull request", () => {
@@ -321,7 +375,7 @@ describe("the jobs of the start gate workflow", () => {
   });
 
   it("wait in the summary for each job of the two gates", () => {
-    expect(recordAt("jobs", "summary")["needs"]).toEqual(["changes", "start-gate", "start-gate-tail"]);
+    expect(recordAt("jobs", "summary")["needs"]).toEqual(["changes", "start-gate", "start-gate-tail", "halve"]);
   });
 
   // On 2026-11-30 the summary failed on the skip of start-gate-tail when the tail filter found no file (PR 713). The
@@ -334,7 +388,7 @@ describe("the jobs of the start gate workflow", () => {
       const outputs = [...String(jobs[job]["if"]).matchAll(/needs\.changes\.outputs\.([a-z-]+)/g)].map((match) => match[1]);
       return outputs.some((output) => output !== "match");
     });
-    expect(filtered).toEqual(["start-gate-tail"]);
+    expect(filtered).toEqual(["start-gate-tail", "halve"]);
     const steps = recordAt("jobs", "summary")["steps"];
     const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
     const allowed = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["allow-skip"] ?? "").split(/\s+/) : [];

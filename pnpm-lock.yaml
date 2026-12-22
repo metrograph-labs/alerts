@@ -233,6 +233,9 @@ importers:
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
+      polite-crawler:
+        specifier: ^0.8.1
+        version: 0.8.1(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/alerts-source-aws':
         specifier: workspace:*
@@ -1002,6 +1005,9 @@ importers:
       '@mark1russell7/alerts-source-nws-api':
         specifier: workspace:*
         version: link:../source-nws-api
+      '@mark1russell7/alerts-source-nwr':
+        specifier: workspace:*
+        version: link:../source-nwr
       '@mark1russell7/alerts-source-nwws':
         specifier: workspace:*
         version: link:../source-nwws
@@ -2931,6 +2937,9 @@ importers:
         specifier: ^0.8.1
         version: 0.8.1(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
     devDependencies:
+      '@mark1russell7/boundaries':
+        specifier: ^0.4.0
+        version: 0.4.0(@swc/core@1.16.22)(dependency-cruiser@18.9.0)
       '@mark1russell7/cue':
         specifier: ^2.0.0
         version: 2.1.5
@@ -2940,12 +2949,18 @@ importers:
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
         version: 0.2.41
+      '@swc/core':
+        specifier: ^1.15.0
+        version: 1.16.22
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.11
       '@vitest/coverage-v8':
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
+      dependency-cruiser:
+        specifier: ^18.7.0
+        version: 18.9.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

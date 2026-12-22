@@ -1306,6 +1306,45 @@ main.local {
   font-weight: 400;
 }
 
+/* The plan of one person: a row for each policy, and a row for each case that the channel rules change. */
+.plan-panel .source-more {
+  grid-column: 1 / -1;
+}
+
+.plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.375rem 0;
+  border-top: 1px dashed var(--line);
+}
+
+.plan-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-step:not(:last-child)::after {
+  content: " →";
+  color: var(--quiet);
+}
+
+.plan-step[data-removed="true"],
+.plan-scope,
+.plan-end {
+  color: var(--quiet);
+}
+
+.plan-case {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .panel .delivery-h {
   margin: 1rem 0 0.375rem;
   font-size: 0.95rem;

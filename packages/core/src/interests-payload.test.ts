@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CONFIG_FORMAT, personInterests, type AlertConfig, type PersonConfig } from "./config.ts";
-import type { ChannelDescriptor, ChannelId, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId } from "./contracts.ts";
+import { channelDownRules, CONFIG_FORMAT, personInterests, type AlertConfig, type PersonConfig } from "./config.ts";
+import type { ChannelDescriptor, ChannelId, EscalationPolicy, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId } from "./contracts.ts";
+import type { Recipient } from "./delivery.ts";
 import { composeInterests, placesLayer, workLayer } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, interestsPayload } from "./interests-payload.ts";
+import { personPlan } from "./person-plan.ts";
 import { interestsPayloadSchema } from "./schemas.ts";
+import { CHANNEL_SUBJECT } from "./system-reports.ts";
 import { kindLabel } from "./taxonomy.ts";
 
 // Made-up people and places.
@@ -52,6 +55,18 @@ describe("the payload of the interests", () => {
     expect(first!.rows.find((row) => row.edge.id === "work/topic:infra.cloud>person")?.replacedBy).toBe("mine");
     // A person with no graph and no defaults: the places decide, and the person has no row.
     expect(second).toEqual({ person: ben, routing: "places", rows: [], mutes: [], labels: {} });
+  });
+
+  it("gives the plan of each person with a recipient, and no address", () => {
+    const push = "push" as ChannelId;
+    const sms = "sms" as ChannelId;
+    const policy: EscalationPolicy = { level: "life-safety", steps: [{ channel: push, at: 0 }, { channel: sms, at: 300_000 }], exhaustedAfter: 1_800_000 };
+    const recipient: Recipient = { watch: person(ana).watch, policies: [policy], addresses: { [push]: { user: "made-up-key" } }, channelRules: channelDownRules([push]) };
+    const payload = interestsPayload(configOf([person(ana), person(ben)]), [], undefined, [recipient]);
+    expect(payload.people.map((entry) => entry.plan)).toEqual([personPlan(recipient), undefined]);
+    expect(payload.people[0]?.plan?.cases).toEqual([{ kind: "system.channel.down", about: { system: CHANNEL_SUBJECT, id: push }, level: "life-safety", policy: 0, dropped: [0] }]);
+    expect(JSON.stringify(payload)).not.toContain("made-up-key");
+    expect(interestsPayloadSchema.safeParse(payload).success).toBe(true);
   });
 
   it("gives the rows of the services of the channels of the contacts of each person, as the load joins them", () => {

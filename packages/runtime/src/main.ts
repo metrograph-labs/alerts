@@ -121,7 +121,7 @@ import { openStartSnapshots, SNAPSHOT_UPGRADES, sourcePartChanges, START_SNAPSHO
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { outputOf, timedLogger } from "./output.ts";
-import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, startTelemetry } from "./telemetry.ts";
+import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, startTelemetry, traceViewOf } from "./telemetry.ts";
 
 // Each line of the runtime starts with the time of the wall clock: the log file of the runtime has no other time (AL-120).
 const out = outputOf(timedLogger());
@@ -236,6 +236,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const otelEnv = loadOtelEnv(join(home, OTEL_ENV_FILE));
   if (otelEnv.ignored.length > 0) out.error(`The file ${OTEL_ENV_FILE} has variables with no OTEL_ prefix. The runtime does not set them: ${otelEnv.ignored.join(", ")}.`);
   const telemetry = startTelemetry({ version: await runtimeVersion(), copy: copy.id, ...(await runtimeExport()) });
+  // The local page opens the trace of a failed read at this address.
+  const traceView = traceViewOf();
+  if (traceView.problem !== undefined) out.error(traceView.problem);
   const peers = copy.peers ?? [];
   if (peers.length > 0) out.log(`This runtime is the copy ${copy.id} with rank ${String(copy.rank)}. The other copies: ${peers.map((peer) => peer.id).join(", ")}.`);
   const keys = loaded.keys;
@@ -627,6 +630,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     // The health route removes each value of secrets.env from the message of a failure (AL-182).
     secretValues: values,
     ...(lastHold === undefined ? {} : { lastHold }),
+    ...(traceView.address === undefined ? {} : { traceView: traceView.address }),
     log,
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,

@@ -254,6 +254,19 @@ In this repository, a draft pull request starts no heavy gate job:
 - The workflow `gates.yml` holds four gates with one job `changes`: "Faults OK", "NWR decoder OK", "Measure blocks OK" and "Measure merge OK".
 - To start one gate by hand, start `gates.yml` with `workflow_dispatch`. Set its input `gate` to `faults`, `nwr`, `blocks` or `merge`.
 
+### The tail gate of alerts
+
+The tail gate of `start-gate.yml` takes 5 runners for approximately 25 minutes. Thus it runs on `main`, not on each pull request. The script `packages/testkit/scripts/tail-batch.ts` plans each run:
+
+- A push to `main` starts the tail gate for the merges since the last run that measured the tail. This group of merges is a batch.
+- A batch starts when that run started 2 hours ago or more, or when the batch has a release. Other pushes wait for the next push or for the night run.
+- A batch with no change of a file of the tail gate measures nothing.
+- A red batch starts a run of the middle merge of its window. Each run halves the window, until one merge stays. Then the job `halve` fails and names the merge.
+- To start the tail gate on a pull request, add the label `tail-gate`.
+- To start the tail gate at one commit, start `start-gate.yml` with `workflow_dispatch` and the input `commit`.
+
+GitHub drops and delays the schedule of the night run. A run of `main` with `workflow_dispatch` and no inputs is a night run too, with the same bases. When the late schedule comes after a green night run of the same day, it measures nothing.
+
 ## Release
 
 The `release.yml` of a repository keeps four jobs:

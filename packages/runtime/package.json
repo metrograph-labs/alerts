@@ -51,6 +51,7 @@
     "@mark1russell7/alerts-source-ndw": "workspace:*",
     "@mark1russell7/alerts-source-news": "workspace:*",
     "@mark1russell7/alerts-source-nws-api": "workspace:*",
+    "@mark1russell7/alerts-source-nwr": "workspace:*",
     "@mark1russell7/alerts-source-nwws": "workspace:*",
     "@mark1russell7/alerts-source-osv": "workspace:*",
     "@mark1russell7/alerts-source-ransomware": "workspace:*",
