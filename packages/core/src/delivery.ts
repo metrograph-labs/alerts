@@ -170,6 +170,16 @@ export interface EscalationHold {
   /** The episode of the escalation. A later episode of the incident is a new escalation, and it needs a new place. */
   readonly episode: number;
   readonly at: Instant;
+  /**
+   * The other persons with the same hold, sorted: the same incident, level, episode and time. A burst holds one incident for each
+   * person at the same time. Thus one record tells the hold of many persons (`personsOfHold`), and the log does not get one for each.
+   */
+  readonly others?: readonly PersonId[];
+}
+
+/** This function gives each person of a hold: the person of the record, then its other persons. */
+export function personsOfHold(hold: Pick<EscalationHold, "person" | "others">): readonly PersonId[] {
+  return hold.others === undefined ? [hold.person] : [hold.person, ...hold.others];
 }
 
 /** The input of `route`. */

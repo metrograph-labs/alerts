@@ -39,6 +39,14 @@ describe("checkInPressOf", () => {
     });
   });
 
+  it("gives the code of a press that has one, and no press for a code that is not a text", () => {
+    const data = { checkIn: "daily", copy: "slot-b", at: "2026-01-02T03:00:00.000Z" };
+    const entry = { key: `slot-b.daily.${CALL(1)}` };
+    expect(checkInPressOf({ ...entry, data: { ...data, code: "4711" } })).toMatchObject({ checkIn: "daily", code: "4711" });
+    expect(checkInPressOf({ ...entry, data })).not.toHaveProperty("code");
+    expect(checkInPressOf({ ...entry, data: { ...data, code: 4711 } })).toBeUndefined();
+  });
+
   it("gives undefined for an item of another form or with a key of another copy", () => {
     expect(checkInPressOf({ key: "x", data: null })).toBeUndefined();
     expect(checkInPressOf({ key: "x", data: { checkIn: "daily", copy: "slot-b" } })).toBeUndefined();

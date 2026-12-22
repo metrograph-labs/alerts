@@ -1,7 +1,8 @@
 import { reportId, type Report, type SourceId } from "@mark1russell7/alerts";
 import { DataPointType, MeterProvider, MetricReader } from "@opentelemetry/sdk-metrics";
 import { describe, expect, it } from "vitest";
-import { descriptionBytes, openIncidents, RUNTIME_METRICS, runtimeMetrics, type RuntimeLevels } from "./metrics.ts";
+import type { ChainPaths } from "./chain.ts";
+import { CHAIN_FUNCTION, descriptionBytes, openIncidents, RUNTIME_METRICS, runtimeMetrics, type RuntimeLevels } from "./metrics.ts";
 
 const T0 = Date.UTC(2026, 10, 22, 18, 0);
 const SOURCE = "api" as SourceId;
@@ -59,10 +60,10 @@ function report(key: string, references: readonly string[], description?: string
   };
 }
 
-function setup(levels: () => RuntimeLevels) {
+function setup(levels: () => RuntimeLevels, chain?: () => readonly ChainPaths[]) {
   const reader = new TestReader();
   const meter = new MeterProvider({ readers: [reader] }).getMeter("alerts-runtime");
-  return { reader, metrics: runtimeMetrics(meter, levels) };
+  return { reader, metrics: runtimeMetrics(meter, levels, chain) };
 }
 
 describe("the live metrics of the runtime (AL-132)", () => {
@@ -80,6 +81,19 @@ describe("the live metrics of the runtime (AL-132)", () => {
     });
     levels = { feeds: 3, persons: 2, incidents: 4 };
     expect((await values(reader))[RUNTIME_METRICS.incidents]).toBe(4);
+  });
+
+  it("gives the independent paths of each function of the alert chain with its id, and no reading with no stack", async () => {
+    const levels: RuntimeLevels = { feeds: 0, persons: 1, incidents: 0 };
+    const { reader } = setup(() => levels, () => [{ function: "push", paths: 2 }, { function: "call", paths: 0 }]);
+    const { resourceMetrics } = await reader.collect();
+    const gauge = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).find((metric) => metric.descriptor.name === RUNTIME_METRICS.chainPaths);
+    expect(gauge?.dataPoints.map((point) => [point.attributes, point.value])).toEqual([
+      [{ [CHAIN_FUNCTION]: "push" }, 2],
+      [{ [CHAIN_FUNCTION]: "call" }, 0],
+    ]);
+    const plain = setup(() => levels);
+    expect(await values(plain.reader)).not.toHaveProperty([RUNTIME_METRICS.chainPaths]);
   });
 
   it("counts a report with no reference as an event, a report with a reference as an update, and the bytes of each description", async () => {

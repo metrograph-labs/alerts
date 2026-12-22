@@ -12,7 +12,7 @@ import { assess, CHANNEL_KIND, DEFAULT_ASSESS_POLICY, DRILL_KIND, matchPlaces, m
 import type { ChannelDownConfig } from "./channel-down.ts";
 import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
-import { checkInProblems, type CheckInConfig } from "./checkin.ts";
+import { CHECK_IN_KEYPAD_CODE, checkInProblems, type CheckInConfig } from "./checkin.ts";
 import { watchWithHoldings, type HoldingsConfig } from "./holdings.ts";
 import { baseLayer, composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
@@ -834,6 +834,7 @@ export interface LoadedConfig {
  * - a run or a failure of a drill that sends nothing to its person: no policy of its level, or no step after the rules
  * - each problem of `drillProblems` for each drill
  * - two check-ins with one id, each problem of `checkInProblems`, and a contact address of a check-in that its channel refuses
+ * - a code of a check-in with `keypad` that is not 4 to 10 digits. The problem names the secret, not the code
  * - each problem of `recipientProblems` for each person.
  *
  * With `services`, the layer `delivery` of each person also takes the services of each contact of the person
@@ -994,6 +995,10 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
     const recipient = recipientOf.get(checkIn.person);
     const personChannels = new Set<string>(addresses.get(checkIn.person)?.keys() ?? []);
     problems.push(...checkInProblems(checkIn, { channels, policies: recipient?.policies, personChannels }));
+    for (const code of checkIn.keypad === true ? [checkIn.code, checkIn.duress?.code] : []) {
+      const value = code === undefined ? undefined : secret(code.secret);
+      if (code !== undefined && value !== undefined && value !== "" && !CHECK_IN_KEYPAD_CODE.test(value)) problems.push(`The check-in ${checkIn.id} asks for its code by the keys of the phone, and the secret ${code.secret} is not 4 to 10 digits.`);
+    }
     const resolved = new Map<string, Address>();
     for (const contact of checkIn.contacts) {
       const { address, missing } = resolveAddress(contact, secret);

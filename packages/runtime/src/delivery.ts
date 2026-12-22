@@ -609,7 +609,8 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       const ending = new Map<string, EscalationEnd>();
       for (const entry of routes) if (entry.freshEnd && entry.end !== undefined) ending.set(endId(entry), entry.end);
       write([...ending].map(([id, end]) => ({ ...envelope("escalation-end", id, at), end })));
-      // The holds of the send limit, after the start of each escalation. A held escalation has no send in this step.
+      // The holds of the send limit, after the start of each escalation. A held escalation has no send in this step. One event
+      // tells the hold of each person of an incident and a level. Thus a burst gives as many events for 1,000 persons as for one.
       write(capped.holds.map((hold) => ({ ...envelope("hold", `hold:${holdKey(hold)}`, at), hold })));
       // The suppressions of the throttle. A suppressed send does not go in this step or later.
       write(capped.suppressions.map((suppression) => ({ ...envelope("suppressed", `suppressed:${suppression.key}`, at), suppression })));

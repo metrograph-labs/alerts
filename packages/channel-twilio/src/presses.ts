@@ -45,6 +45,8 @@ export interface CheckInPress {
   readonly at: Instant;
   /** The time that Twilio deletes the item. */
   readonly expiresAt?: Instant;
+  /** The digits of a check-in that asks for its code. */
+  readonly code?: string;
 }
 
 /** The options of the read of the presses. */
@@ -83,7 +85,7 @@ type Listing<Item> = { readonly ok: true; readonly items: readonly Item[] } | { 
 
 /**
  * This function gives the press of one item of the map, or `undefined`. The data must have the check-in, the copy and an
- * ISO time, and the key must start with the copy and the check-in. Thus an item of another writer is not a press.
+ * ISO time, and the key must start with the copy and the check-in. Thus an item of another writer is not a press. A code that is not a text is not a press.
  */
 export function checkInPressOf(item: TwilioSyncMapItem): CheckInPress | undefined {
   const data = readRecord(item.data);
@@ -91,9 +93,11 @@ export function checkInPressOf(item: TwilioSyncMapItem): CheckInPress | undefine
   const copy = data?.["copy"];
   const atText = data?.["at"];
   if (typeof checkIn !== "string" || typeof copy !== "string" || typeof atText !== "string") return undefined;
+  const code = data?.["code"];
   const at = Date.parse(atText);
+  if (code !== undefined && typeof code !== "string") return undefined;
   if (!Number.isFinite(at) || !item.key.startsWith(`${copy}.${checkIn}.`)) return undefined;
-  return { key: item.key, checkIn, copy, at, ...(item.expiresAt === undefined ? {} : { expiresAt: item.expiresAt }) };
+  return { key: item.key, checkIn, copy, at, ...(item.expiresAt === undefined ? {} : { expiresAt: item.expiresAt }), ...(code === undefined ? {} : { code }) };
 }
 
 const messageOf = (failure: TwilioFailure): string => callFailureOf(failure).message;

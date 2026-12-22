@@ -5,6 +5,8 @@
  *
  * - The gauges are on a meter of a meter provider of this module. The provider is not the global provider, and it
  *   sends nothing.
+ * - The same gauges are also on the global meter provider. With the export of the metrics (`runtimeExport`), they go to the
+ *   sink of the telemetry. Without the export, they cost nothing.
  * - The values come from the read of `/proc` of each write of the memory status file (the hook `onHost`).
  * - A `PullMetricReader` of `@mark1russell7/otel-ts/pull` collects the gauges after each write.
  * - The function `hostReadings` maps each metric reading to an indicator reading. The store of the readings keeps them.
@@ -15,6 +17,7 @@
 import { observationId, type Duration, type Instant, type Reading, type SourceId } from "@mark1russell7/alerts";
 import { collectReadings, PullMetricReader, type MetricReading } from "@mark1russell7/otel-ts/pull";
 import { noiseFloor, quantile } from "@mark1russell7/rigor-statistics";
+import { metrics, type Meter } from "@opentelemetry/api";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import type { HostMemory } from "./memory-status.ts";
 import type { ReadingStore } from "./readings.ts";
@@ -79,26 +82,16 @@ export interface HostMetrics {
 /**
  * This function makes the gauges of the memory of the host of the copy `copy` on a meter provider with a pull reader.
  * A rate of swap needs two notes. Thus the first note gives no rate.
+ *
+ * The same gauges are on `shared`, the meter of the export. The default is the meter of the global provider. Its points
+ * have the time of the export, and they hold the last note until the next one.
  */
-export function hostMetrics(copy: string): HostMetrics {
+export function hostMetrics(copy: string, shared: Meter = metrics.getMeter(HOST_METER)): HostMetrics {
   const reader = new PullMetricReader();
-  const meter = new MeterProvider({ readers: [reader] }).getMeter("alerts-runtime-host");
-  const available = meter.createObservableGauge(HOST_METRICS.available, { unit: "By", description: "The field MemAvailable of the host." });
-  const swapIn = meter.createObservableGauge(HOST_METRICS.swapIn, { unit: "{page}/s", description: "The pages of swap in of each second since the last write." });
-  const swapOut = meter.createObservableGauge(HOST_METRICS.swapOut, { unit: "{page}/s", description: "The pages of swap out of each second since the last write." });
-  let last: { readonly host: HostMemory; readonly at: Instant; readonly seconds?: number } | undefined;
+  let last: HostNote | undefined;
   let fresh = false;
-  meter.addBatchObservableCallback(
-    (result) => {
-      if (last === undefined) return;
-      const { host, seconds } = last;
-      if (host.MemAvailable !== undefined) result.observe(available, host.MemAvailable);
-      if (seconds === undefined) return;
-      if (host.swapInPages !== undefined) result.observe(swapIn, host.swapInPages / seconds);
-      if (host.swapOutPages !== undefined) result.observe(swapOut, host.swapOutPages / seconds);
-    },
-    [available, swapIn, swapOut],
-  );
+  hostGauges(new MeterProvider({ readers: [reader] }).getMeter(HOST_METER), () => last);
+  hostGauges(shared, () => last);
   return {
     note(host, at) {
       const seconds = last === undefined || at <= last.at ? undefined : (at - last.at) / 1000;
@@ -113,6 +106,35 @@ export function hostMetrics(copy: string): HostMetrics {
     },
     last: () => (last === undefined ? undefined : { host: last.host, at: last.at }),
   };
+}
+
+/** The name of the meter of the gauges of the host. */
+const HOST_METER = "alerts-runtime-host";
+
+// The memory of the host of one write, its time, and the seconds since the write before it.
+interface HostNote {
+  readonly host: HostMemory;
+  readonly at: Instant;
+  readonly seconds?: number;
+}
+
+// The three gauges on one meter. Each collection of the meter reads the last note.
+function hostGauges(meter: Meter, note: () => HostNote | undefined): void {
+  const available = meter.createObservableGauge(HOST_METRICS.available, { unit: "By", description: "The field MemAvailable of the host." });
+  const swapIn = meter.createObservableGauge(HOST_METRICS.swapIn, { unit: "{page}/s", description: "The pages of swap in of each second since the last write." });
+  const swapOut = meter.createObservableGauge(HOST_METRICS.swapOut, { unit: "{page}/s", description: "The pages of swap out of each second since the last write." });
+  meter.addBatchObservableCallback(
+    (result) => {
+      const last = note();
+      if (last === undefined) return;
+      const { host, seconds } = last;
+      if (host.MemAvailable !== undefined) result.observe(available, host.MemAvailable);
+      if (seconds === undefined) return;
+      if (host.swapInPages !== undefined) result.observe(swapIn, host.swapInPages / seconds);
+      if (host.swapOutPages !== undefined) result.observe(swapOut, host.swapOutPages / seconds);
+    },
+    [available, swapIn, swapOut],
+  );
 }
 
 /** The shortest history of the free memory that gives a floor: 7 days. A shorter history does not hold the weekly jobs of the host. */

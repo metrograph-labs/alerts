@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BLOCK_PHASES, BLOCK_TALLY_LONGEST, blockTally } from "./block-watch.ts";
+import { STATUS_PATH } from "./host-memory.ts";
 import { GC_KINDS, GC_TALLY_LONGEST, GC_TROUGH_SPAN, GC_TROUGHS_KEPT, gcTally } from "./gc-tally.ts";
-import { MEMINFO_FIELDS, MEMINFO_PATH, MEMORY_STATUS_LIMIT, MEMORY_STATUS_PHASES, memoryStatusPath, memoryStatusReader, memoryStatusText, procFields, VMSTAT_FIELDS, VMSTAT_PATH, type HostMemory, type MemoryStatus } from "./memory-status.ts";
+import { MEMINFO_FIELDS, MEMINFO_PATH, MEMORY_STATUS_LIMIT, MEMORY_STATUS_PHASES, memoryStatusPath, memoryStatusReader, memoryStatusText, nativeMemory, procFields, VMSTAT_FIELDS, VMSTAT_PATH, type HostMemory, type MemoryStatus } from "./memory-status.ts";
 
 const KIB = 1024;
 const AT = Date.UTC(2026, 10, 30, 12);
@@ -51,7 +52,7 @@ describe("the memory status file of the child (AL-256)", () => {
     });
     for (const phase of long.slice(0, BLOCK_TALLY_LONGEST)) tally.add({ phase, ms: 123_456, at: AT });
     const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999], ["oomKills", 999_999_999]]) as HostMemory;
-    const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11 }, blocks: tally });
+    const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11, native: 9e11 }, blocks: tally });
     expect(Buffer.byteLength(text)).toBeLessThan(MEMORY_STATUS_LIMIT);
     const status = JSON.parse(text) as MemoryStatus;
     expect(Object.keys(status.blocks.counts)).toHaveLength(MEMORY_STATUS_PHASES);
@@ -106,7 +107,7 @@ describe("the memory status file of the child (AL-256)", () => {
     // A child of a long age and a large heap gives the widest pairs of the troughs.
     for (let span = 0; span < GC_TROUGHS_KEPT; span += 1) gc.trough(AT + 9e9 + span * GC_TROUGH_SPAN, 9e11);
     const host = Object.fromEntries([...MEMINFO_FIELDS.map((field) => [field, 99_999_999_999]), ["swapInPages", 999_999_999], ["swapOutPages", 999_999_999], ["oomKills", 999_999_999]]) as HostMemory;
-    const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11 }, blocks, gc });
+    const text = memoryStatusText({ at: AT, startedAt: STARTED, readyAt: AT, host, child: { rss: 9e11, heapUsed: 9e11, heapTotal: 9e11, external: 9e11, arrayBuffers: 9e11, heapLimit: 9e11, native: 9e11 }, blocks, gc });
     expect(Buffer.byteLength(text)).toBeLessThan(MEMORY_STATUS_LIMIT);
   });
 
@@ -129,7 +130,7 @@ describe("the memory status file of the child (AL-256)", () => {
     expect(reads).toEqual([VMSTAT_PATH]);
     swap = vmstat(1_040, 2_010, 3);
     const first = JSON.parse(read()) as MemoryStatus;
-    expect(reads).toEqual([VMSTAT_PATH, MEMINFO_PATH, VMSTAT_PATH]);
+    expect(reads).toEqual([VMSTAT_PATH, MEMINFO_PATH, VMSTAT_PATH, STATUS_PATH]);
     expect(first.readyAt).toBeUndefined();
     // The count of the kills is a total since the start of the host (AL-285). The next start reads it.
     expect(first.host).toMatchObject({ MemAvailable: 200_000 * KIB, swapInPages: 40, swapOutPages: 10, oomKills: 3 });
@@ -139,6 +140,17 @@ describe("the memory status file of the child (AL-256)", () => {
     expect(second.host).toMatchObject({ swapInPages: 0, swapOutPages: 0 });
     expect(second.readyAt).toBe("2026-11-30T11:51:00.000Z");
     expect(second.child).toEqual({ ...CHILD, heapLimit: 500_000_000 });
+  });
+
+  it("gives the memory outside the heap from the anonymous pages in memory and in swap", () => {
+    const status = "Name:\tnode\nVmRSS:\t  400000 kB\nRssAnon:\t  300000 kB\nRssFile:\t  100000 kB\nVmSwap:\t   50000 kB\n";
+    expect(nativeMemory(status, 200_000 * KIB)).toBe(150_000 * KIB);
+    // A host with no swap has no line VmSwap, and a heap with pages that no write touched can be larger than the pages.
+    expect(nativeMemory("RssAnon:\t  300000 kB\n", 200_000 * KIB)).toBe(100_000 * KIB);
+    expect(nativeMemory("RssAnon:\t  300000 kB\n", 400_000 * KIB)).toBe(0);
+    expect(nativeMemory(undefined, 200_000 * KIB)).toBeUndefined();
+    const read = memoryStatusReader({ read: (path) => (path === STATUS_PATH ? status : undefined), usage: () => ({ ...CHILD, heapTotal: 200_000 * KIB }), heapLimit: () => 1, wall: () => AT, startedAt: STARTED, readyAt: () => undefined, blocks: blockTally() });
+    expect((JSON.parse(read()) as MemoryStatus).child.native).toBe(150_000 * KIB);
   });
 
   it("writes the file with no field of the host on a host with no /proc", () => {

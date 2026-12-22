@@ -200,21 +200,61 @@ describe("the watch of the presses", () => {
 });
 
 describe("pressTap", () => {
-  const CHECK_INS = [{ id: "daily" }, { id: "coded", code: "fake-code" }, { id: "duress", duress: "fake-duress" }];
+  const SECRETS: Readonly<Record<string, string>> = { CODE: "4711", DURESS: "9999" };
+  const secret = (name: string): string | undefined => SECRETS[name];
+  const code = { secret: "CODE" };
+  const duress = { code: { secret: "DURESS" } };
+  const CHECK_INS = [{ id: "daily" }, { id: "coded", code }, { id: "duress", code, duress }, { id: "keypad", code, duress, keypad: true }];
 
-  it("takes a press of a check-in with no code as a tap", () => {
-    const tapped: string[] = [];
-    expect(pressTap(CHECK_INS, "daily", (id) => (tapped.push(id), true))).toEqual({ ok: true });
-    expect(tapped).toEqual(["daily"]);
+  it("takes a press of a check-in with no code as a tap with no duress", () => {
+    const tapped: unknown[] = [];
+    expect(pressTap(CHECK_INS, { checkIn: "daily" }, secret, (...tap) => (tapped.push(tap), true))).toEqual({ ok: true });
+    expect(tapped).toEqual([["daily", false]]);
   });
 
-  it("refuses a check-in with a code or a duress code, an unknown check-in, and a tap that the runtime refuses", () => {
+  it("refuses a check-in with a code and no keypad, an unknown check-in, and a tap that the runtime refuses", () => {
     const tapped: string[] = [];
     const tap = (id: string): boolean => (tapped.push(id), false);
-    for (const id of ["coded", "duress", "missing"]) expect(pressTap(CHECK_INS, id, tap)).toMatchObject({ ok: false });
+    for (const checkIn of ["coded", "duress", "missing"]) for (const press of [{ checkIn }, { checkIn, code: "4711" }]) expect(pressTap(CHECK_INS, press, secret, tap)).toMatchObject({ ok: false });
     expect(tapped).toEqual([]);
-    expect(pressTap(CHECK_INS, "daily", tap)).toEqual({ ok: false, reason: "The runtime has no such check-in." });
+    expect(pressTap(CHECK_INS, { checkIn: "daily" }, secret, tap)).toEqual({ ok: false, reason: "The runtime has no such check-in." });
+  });
+
+  it("takes the usual code and the duress code of a keypad with the same answer, and refuses each other press", () => {
+    const tapped: unknown[] = [];
+    const tap = (...entry: [string, boolean]): boolean => (tapped.push(entry), true);
+    expect(pressTap(CHECK_INS, { checkIn: "keypad", code: "4711" }, secret, tap)).toEqual({ ok: true });
+    expect(pressTap(CHECK_INS, { checkIn: "keypad", code: "9999" }, secret, tap)).toEqual({ ok: true });
+    expect(tapped).toEqual([["keypad", false], ["keypad", true]]);
+    const refused = [{ checkIn: "keypad" }, { checkIn: "keypad", code: "" }, { checkIn: "keypad", code: "1" }, { checkIn: "keypad", code: "47110" }].map((press) => pressTap(CHECK_INS, press, secret, tap));
+    for (const answer of refused) expect(answer.ok).toBe(false);
+    expect(tapped).toHaveLength(2);
     // No reason holds a code.
-    expect(JSON.stringify(["coded", "duress"].map((id) => pressTap(CHECK_INS, id, tap)))).not.toMatch(/fake-/u);
+    expect(JSON.stringify(refused)).not.toMatch(/4711|9999/u);
+    // A secret with no value matches no code.
+    expect(pressTap(CHECK_INS, { checkIn: "keypad", code: "4711" }, () => undefined, tap)).toMatchObject({ ok: false });
+  });
+
+  it("gives the code of a press to the tap, and logs the same line for each code with no digit", async () => {
+    const said: string[][] = [];
+    for (const digits of ["4711", "9999"]) {
+      const lines: string[] = [];
+      const taps: unknown[] = [];
+      const clock = fakeWallClock(T0);
+      const watch = pressWatch({
+        read: async () => presses({ ...press("keypad", 1, T0 + SECOND), code: digits }),
+        tap: (checkIn, sent) => pressTap(CHECK_INS, { checkIn, ...(sent === undefined ? {} : { code: sent }) }, secret, (...entry) => (taps.push(entry), true)),
+        log: (line) => void lines.push(line),
+      });
+      watch.opened("keypad", T0);
+      await clock.advance(PRESS_READ_EVERY);
+      await watch.check(clock);
+      expect(taps).toEqual([["keypad", digits === "9999"]]);
+      expect(watch.open(clock.now())).toBe(0);
+      expect(lines.join(" ") + JSON.stringify(watch.health())).not.toContain(digits);
+      said.push(lines);
+    }
+    expect(said[0]).toHaveLength(1);
+    expect(said[1]).toEqual(said[0]);
   });
 });

@@ -33,7 +33,7 @@ import {
   type Report,
   type WatchedPlace,
 } from "./contracts.ts";
-import { incidentTitle, policyFor, type EscalationHold, type Recipient } from "./delivery.ts";
+import { incidentTitle, personsOfHold, policyFor, type EscalationHold, type Recipient } from "./delivery.ts";
 import { dailyInstant, digestTimeOf, inQuietWindow, rankDelayOf, rankFloors, type RankDelays } from "./escalation.ts";
 import { digestEntryKey, digestKey } from "./ids.ts";
 
@@ -136,6 +136,20 @@ export function planDigests(input: DigestInput): DigestPlan {
   const receiptOf = (incident: Incident): Instant => Math.min(...[incident.anchor, ...incident.reports].map((id) => received.get(id) ?? Number.POSITIVE_INFINITY));
   // The latest receipt of a report of the incident, for the updates of a system line.
   const latestOf = (incident: Incident): Instant => Math.max(...[incident.anchor, ...incident.reports].map((id) => received.get(id) ?? Number.NEGATIVE_INFINITY));
+  // The holds of each person, read one time for all the persons. A scan for each person costs persons × holds.
+  let holdsBy: Map<PersonId, EscalationHold[]> | undefined;
+  const holdsFor = (person: PersonId): readonly EscalationHold[] => {
+    if (holdsBy === undefined) {
+      holdsBy = new Map();
+      for (const hold of input.holds ?? [])
+        for (const id of personsOfHold(hold)) {
+          const list = holdsBy.get(id);
+          if (list === undefined) holdsBy.set(id, [hold]);
+          else list.push(hold);
+        }
+    }
+    return holdsBy.get(person) ?? [];
+  };
   const sends: DigestSend[] = [];
   const wakes: Instant[] = [];
   for (const recipient of input.recipients) {
@@ -151,7 +165,7 @@ export function planDigests(input: DigestInput): DigestPlan {
     if (at === undefined) continue;
     const before = dailyInstant(daily, at - 1);
     const mine = state.deliveries.filter((delivery) => delivery.person === person);
-    const holds = (input.holds ?? []).filter((hold) => hold.person === person && hold.at <= at && (before === undefined || hold.at > before));
+    const holds = holdsFor(person).filter((hold) => hold.at <= at && (before === undefined || hold.at > before));
     // The deliveries and the holds of the person for each report id (AL-222). Thus each incident reads only its own
     // items, not each delivery of the person. A scan of the deliveries for each incident costs incidents × deliveries for each step.
     const mineOf = itemsByReport(mine);

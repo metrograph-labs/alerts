@@ -923,7 +923,7 @@ export const messageSchema: z.ZodType<Message, Message> = schemaOf<Message>()(
       url: z.string().exactOptional(),
       urlTitle: z.string().exactOptional(),
       ackLink: z.string().min(1).exactOptional(),
-      press: z.strictObject({ text: z.string().min(1), about: z.strictObject({ system: z.string().min(1), id: z.string().min(1) }).readonly() }).readonly().exactOptional(),
+      press: z.strictObject({ text: z.string().min(1), about: z.strictObject({ system: z.string().min(1), id: z.string().min(1) }).readonly(), code: z.literal(true).exactOptional() }).readonly().exactOptional(),
       incident: reportIdSchema,
       expires: instantSchema.exactOptional(),
       quiet: z.boolean(),
@@ -1882,6 +1882,7 @@ export const checkInConfigSchema: z.ZodType<CheckInConfig, CheckInConfig> = sche
       schedule: checkInScheduleSchema.exactOptional(),
       ladder: checkInLadderSchema.exactOptional(),
       code: secretRefSchema.exactOptional(),
+      keypad: z.boolean().exactOptional(),
       contacts: z.array(checkInContactConfigSchema).readonly(),
       duress: checkInDuressSchema.exactOptional(),
     })

@@ -558,6 +558,7 @@ A redundancy report (AL-90) tells that a function of the alert chain lost a path
 - The facts of a line are the function, the stage and the points. A new down part that leaves the same points gives no update.
 - A function with its full redundancy ends each line. A snapshot with no list keeps each open line of a function.
 - A person gets the redundancy reports only when the person watches `{ system: "alerts.function" }`.
+- The gauge `alerts.chain.paths` gives the count of the independent paths of each function: the smallest count of failures that stops it. A part that each path needs makes the count 1, and a stopped function has the count 0.
 
 A clock report has no area. Its subject is `{ system: "alerts.clock", id: "wall" }`. Its kind is `system.clock.step`, with the severity `minor` and the urgency `past`. Thus it gets `digest` at most:
 
@@ -1476,6 +1477,7 @@ The core function `limitRoutes` applies the send limit of each person to the rou
 - A send in flight or a refused send keeps its place, because its due time is early.
 - A route with a send in flight, or with an open copy in the log, gets a place before each other new route. It does not get a hold, because the phone can already have its message.
 - A new escalation with no place gets a hold. The hold is an event `hold` of the log of the copy. It is not shared.
+- One event tells the hold of each person with the same incident, level, episode and time (`groupHolds`, `EscalationHold.others`). It has at most 1,000 persons (`HOLD_PERSONS`). Thus the events of a burst grow with its incidents, not with its incidents times the persons.
 - A held escalation sends nothing in its episode. Its cancels go. It has no exhaustion and no overdue send. The next digest tells its incident.
 - A person with a hold in the window gets one private notice of the kind `system.limit.held` (AL-81). Its address is the person, thus no other person gets it.
 - The person is the only fact of the notice. Thus a later hold in the window gives no new report. The line ends one window after the last hold.
@@ -2559,7 +2561,8 @@ Each call has a span `alerts.ack`, and the histogram `rpc.server.call.duration` 
 Each reminder call of a check-in can ask for the key 1 (AL-273). The Function of the press writes each press to Twilio Sync. The copy reads it (AL-278).
 
 - A reminder gets the field `press` of `Message`: the text `Press 1 to check in.` and the check-in that it is about.
-- A check-in with a code or a duress code gets no press. The person checks in with the link. AL-276 adds codes by the keypad.
+- A check-in with a code or a duress code gets no press. The person checks in with the link.
+- With `keypad: true`, the reminder call of such a check-in asks for the code. See "The code by the keys of the phone".
 - The Twilio call channel asks for one key only when its option `press` gives an address. Without it, the call has no `<Gather>`.
 - The address is the protected Function `/checkin` of the service of the outage call. Twilio signs each request to it.
 - The address holds only the id of the check-in and the id of the copy. It holds no token.
@@ -2597,6 +2600,21 @@ The security gain:
 - Thus a leak of the variables of the Twilio service gives no token of a copy. Before AL-278, each copy deployed its token to Twilio.
 - The servers of Twilio do not need a route to the copy. A copy behind a proxy of only the private network gets each press.
 - The old variables `CHECKIN_URL_<COPY>` and `CHECKIN_TOKEN_<COPY>` stay on Twilio, because a deploy removes no variable. Remove them by hand.
+
+#### The code by the keys of the phone
+
+A check-in with a code can take it by the keys of the phone. The field `keypad` of the check-in turns it on. The default is off.
+
+- The call says `Enter your code and press the hash key to check in.` The text is the same with a duress code and without one.
+- Each code is 4 to 10 digits. The configuration check refuses another code. It names the secret, not the code.
+- The address of the press has `code=1`. The Function takes 1 to 10 digits and writes them to the field `code` of the item.
+- The Function does not know the code. After each code the call says the same text: the code is received.
+- The copy checks the code with the check of the check-in page. The usual code is a tap, and the duress code is a duress tap.
+- The log line of the copy is the same for the two codes. A code that is not correct does not close the window of the reads.
+- No log line, health field, note or reply holds a digit of a code.
+
+The risk: the code goes through Twilio. The Sync item holds it for 1 hour, and the record of the call can keep the digits. A person
+who reads the Twilio account can then find a duress code. Leave `keypad` off when that is not acceptable. The link of the push message sends no code to Twilio.
 
 #### The fault cases
 

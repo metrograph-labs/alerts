@@ -43,6 +43,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
+import { availableParallelism, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { getHeapStatistics } from "node:v8";
 import { performance } from "node:perf_hooks";
@@ -106,6 +107,7 @@ import { takeNoteText, type ExchangeRound, type PeerMemory } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { routeLineText } from "./route-line.ts";
+import { scaleRead } from "./scale-line.ts";
 import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
 import { openRequestTimes, REQUEST_TIMES_FILE, SOURCE_TRANSPORT_LIMIT } from "./request-times.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
@@ -446,6 +448,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           instance.loop.wake();
         }),
     });
+    // The levels of the copy against the scale line of its host. The first pass is done, thus the open incidents have a count.
+    const scale = scaleRead(instance.levels(), { cpu: availableParallelism(), memory: totalmem(), heapLimit: instance.routeLine.heapLimit });
+    out.log(scale.text);
+    for (const warning of scale.warnings) out.warn(warning);
     // The deploy of the outage call waits for the good start and its steady wait (AL-112).
     instance.outage?.steady();
     void loaded.ready().then((notes) => {

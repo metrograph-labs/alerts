@@ -1,5 +1,8 @@
 import { checkWith, readingSchema, type ObservationId, type Reading } from "@mark1russell7/alerts";
+import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { noiseFloor, quantile } from "@mark1russell7/rigor-statistics";
+import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { describe, expect, it } from "vitest";
 import { blockTally } from "./block-watch.ts";
 import {
@@ -101,6 +104,34 @@ describe("the readings of the metrics of the host memory (AL-312)", () => {
       ["swap-out-pages-per-s", 1, AT + 60_000],
     ]);
     for (const reading of second) expect(checkWith(readingSchema, reading).tag).toBe("ok");
+  });
+
+  it("gives the last note to the meter of the export, and the same values to the readings", async () => {
+    const reader = new PullMetricReader();
+    const metrics = hostMetrics("home", new MeterProvider({ readers: [reader] }).getMeter("export"));
+    const sent = async (at: number): Promise<[string, number][]> => (await collectReadings(reader, at)).readings.map((reading) => [reading.series, reading.value]);
+    expect(await sent(AT)).toEqual([]);
+    metrics.note({ MemAvailable: 200, swapInPages: 5, swapOutPages: 7 }, AT);
+    expect(await sent(AT)).toEqual([[HOST_METRICS.available, 200]]);
+    // An export between two notes gives the last note again. The readings of the store do not depend on it.
+    expect(await sent(AT + 30_000)).toEqual([[HOST_METRICS.available, 200]]);
+    expect(await metrics.collect()).toHaveLength(1);
+    metrics.note({ MemAvailable: 100, swapInPages: 120, swapOutPages: 60 }, AT + 60_000);
+    expect(await metrics.collect()).toHaveLength(3);
+    expect(await sent(AT + 60_000)).toEqual([[HOST_METRICS.available, 100], [HOST_METRICS.swapIn, 2], [HOST_METRICS.swapOut, 1]]);
+  });
+
+  it("puts the gauges on the global meter provider by default", async () => {
+    const capture = captureTelemetry();
+    const remove = capture.register();
+    try {
+      const metrics = hostMetrics("home");
+      metrics.note({ MemAvailable: 300 }, AT);
+      expect(await capture.metricPoints()).toMatchObject([{ name: HOST_METRICS.available }]);
+    } finally {
+      remove();
+      await capture.shutdown();
+    }
   });
 
   it("gives no reading on a host with no /proc", async () => {

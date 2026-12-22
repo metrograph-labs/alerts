@@ -13,6 +13,7 @@ import { nextReadyWindow, readyTimesPath, type AliveStall, type GroupSpec, type 
 import { holdingPasses, READINESS, STARTUP_BUDGET, STOP_MESSAGE } from "./index.ts";
 import { alertsHome, HOME_VARIABLE, readText, type FileText } from "./config.ts";
 import { INSTANCE_TIMES } from "./instance.ts";
+import { SMALL_HOST_FLAGS } from "./host-memory.ts";
 import { heapFlags, heapOf } from "./slots.ts";
 
 const ms = (value: number): Quantity => ({ value, unit: "ms" });
@@ -133,7 +134,7 @@ export interface HostOptions {
    * memory of the host. On a small host, that limit can be more than the host holds.
    */
   readonly heap?: number | undefined;
-  /** The memory of the host in bytes. It sets the stall excuse of the liveness probe (`livenessStall`, AL-274). The default is no small host. */
+  /** The memory of the host in bytes. It sets the stall excuse of the liveness probe (`livenessStall`, AL-274) and the node flags of a small host. The default is no small host. */
   readonly memory?: number | undefined;
 }
 
@@ -223,7 +224,7 @@ export function discoveryPid(text: FileText): number | undefined {
 /**
  * The stall excuse of the liveness probe (AL-180). On a small Linux host, a swap-in or an IO wait stops each task for many
  * seconds. The runtime then does not answer, but it does not hang. A failure counts only when the host was in a full stall
- * for less than half of its span. At most 6 failures in sequence are excused, approximately 1 min. Then each failure counts.
+ * for less than half of its span. The script `scripts/stall-share.ts` fits that share from logs of the supervisor. At most 6 failures in sequence are excused, approximately 1 min. Then each failure counts.
  */
 export const LIVENESS_STALL: AliveStall = { share: 0.5, most: 6 };
 
@@ -233,6 +234,9 @@ export const LIVENESS_STALL: AliveStall = { share: 0.5, most: 6 };
  * Here, at most 30 failures in sequence are excused, approximately 5 min.
  */
 export const SMALL_HOST_STALL: AliveStall = { share: LIVENESS_STALL.share, most: 30 };
+
+/** The counted liveness failures in sequence that stop the runtime. */
+export const LIVENESS_FAILURES = 3;
 
 /** A host with less memory than this, in bytes, is a small host: it gets `SMALL_HOST_STALL` (AL-274). */
 export const SMALL_HOST_MEMORY: number = 2 * 1024 ** 3;
@@ -255,10 +259,12 @@ export const livenessStall = (memory: number): AliveStall => (memory < SMALL_HOS
  * - The stop goes on the IPC channel, because a Windows process cannot catch a signal of its parent.
  * - The runtime starts with `nodeFlags()`. Thus a `SIGUSR1` does not open the inspector of a process that holds the keys.
  * - With `options.heap`, the runtime starts with that heap limit (AL-274).
+ * - On a small host, the runtime also starts with `SMALL_HOST_FLAGS`. They keep the new space of the heap small.
  */
 export function hostGroup(options: HostOptions): GroupSpec {
   const port = options.port ?? HOST_PORTS.port;
   const probePort = options.probePort ?? HOST_PORTS.probePort;
+  const small = options.memory !== undefined && options.memory < SMALL_HOST_MEMORY;
   return {
     name: HOST_NAME,
     stateDir: hostFolder(options.home),
@@ -266,12 +272,12 @@ export function hostGroup(options: HostOptions): GroupSpec {
       {
         name: RUNTIME_PROGRAM,
         program: options.node,
-        args: [...nodeFlags(), ...heapFlags(options.heap), "src/main.ts"],
+        args: [...nodeFlags(), ...(small ? SMALL_HOST_FLAGS : []), ...heapFlags(options.heap), "src/main.ts"],
         cwd: options.root,
         env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon" },
         ipc: true,
         ready: runtimeReady(probePort, options.readyWithin),
-        alive: { probe: livenessProbe(probePort), interval: LIVENESS_INTERVAL, timeout: PROBE_TIMEOUT, failures: 3, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },
+        alive: { probe: livenessProbe(probePort), interval: LIVENESS_INTERVAL, timeout: PROBE_TIMEOUT, failures: LIVENESS_FAILURES, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },
         stop: { grace: RUNTIME_GRACE, message: STOP_MESSAGE },
         listen: { port, url: `http://127.0.0.1:${port}/` },
       },
