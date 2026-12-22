@@ -32,10 +32,9 @@ import {
   type ReportId,
 } from "@mark1russell7/alerts";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { lastDrillStart } from "./drills.ts";
 import { envelope, frameTag, type RetiredEvent } from "./events.ts";
 import { observingSources } from "./observe.ts";
-import type { RuntimeState } from "./state-shape.ts";
+import { lastDrillStart, type RuntimeState } from "./state-shape.ts";
 
 /**
  * The default time after the last change of a dormant incident before it retires (AL-304): one day. Each route of the

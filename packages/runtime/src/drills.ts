@@ -1,11 +1,11 @@
 /**
  * This module holds the drills of this copy of the system (AL-43). It gives the drills that the copy starts and the start
- * of each due drill. It also decides the start of a run on demand. It also gives the acknowledgment of each run and the next time when a drill changes. The functions
- * read no clock.
+ * of each due drill. It also decides the start of a run on demand. It gives the acknowledgment of each run, and the next time
+ * when a drill changes. The functions read no clock.
  */
 import { DRILL_KIND, drillDue, drillInCopy, drillInQuiet, drillLine, drillVerdict, missedDrillAt, nextDrillAt, type Acknowledgment, type DrillConfig, type DrillRun, type DrillSnapshot, type DrillWatch, type Instant, type QuietWindow, type Recipient } from "@mark1russell7/alerts";
 import { envelope, frameTag, type DrillDemandEvent, type DrillEvent } from "./events.ts";
-import type { RuntimeState } from "./state-shape.ts";
+import { lastDrillStart, type RuntimeState } from "./state-shape.ts";
 
 /** A drill that this copy starts, with the quiet window of its person. */
 export interface CopyDrill {
@@ -39,16 +39,6 @@ export function watchedDrills(drills: readonly DrillConfig[], recipients: readon
     const watched = drill.copies === undefined ? (rank === 0 ? [] : [undefined]) : drill.copies.filter((other) => other !== copy);
     return watched.map((other): DrillWatch => ({ drill, ...(quiet === undefined ? {} : { quiet }), ...(other === undefined ? {} : { copy: other }) }));
   });
-}
-
-/**
- * This function gives the last start of a drill in the state, on its schedule or on demand. It gives `undefined` before the
- * first start. The verdict and the retirement read this start. The schedule reads only its own starts (`RuntimeState.drills`).
- */
-export function lastDrillStart(state: Pick<RuntimeState, "drills" | "demands">, drill: string): Instant | undefined {
-  const planned = state.drills[drill];
-  const demanded = state.demands?.[drill];
-  return planned === undefined || demanded === undefined ? (planned ?? demanded) : Math.max(planned, demanded);
 }
 
 // The last run of the schedule of a drill. The next start and the missed start count from it. Thus a run on demand moves neither.

@@ -194,3 +194,13 @@ export interface OpenCopy {
   readonly key: string;
   readonly channel: ChannelId;
 }
+
+/**
+ * This function gives the last start of a drill in the state, on its schedule or on demand. It gives `undefined` before the
+ * first start. The verdict and the retirement read this start. The schedule reads only its own starts (`RuntimeState.drills`).
+ */
+export function lastDrillStart(state: Pick<RuntimeState, "drills" | "demands">, drill: string): Instant | undefined {
+  const planned = state.drills[drill];
+  const demanded = state.demands?.[drill];
+  return planned === undefined || demanded === undefined ? (planned ?? demanded) : Math.max(planned, demanded);
+}
