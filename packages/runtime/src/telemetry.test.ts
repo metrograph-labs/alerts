@@ -9,7 +9,7 @@ import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { fetchTransport } from "polite-crawler/api";
 import { afterEach, describe, expect, it } from "vitest";
 import { createLoop, type LoopTimes } from "./loop.ts";
-import { outputOf, timedLogger } from "./output.ts";
+import { exportedLogger, exportLogger, OUTPUT_LINE_EVENT, outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
 import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
@@ -270,5 +270,34 @@ describe("the up time events in the log export", () => {
 
   it("records nothing with no logger provider", () => {
     expect(() => emitUptime([flipDown, shares])).not.toThrow();
+  });
+});
+
+describe("the lines of the output in the log export", () => {
+  it("gives a line of a pass the trace of the pass, and sends no line from before the start", async () => {
+    const exporter = new InMemoryLogRecordExporter();
+    const capture = captureTelemetry({ sdk: "external" });
+    let provider: LoggerProvider | undefined;
+    const quiet = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
+    const out = outputOf(exportedLogger(timedLogger({ console: quiet }), exportLogger(SERVICE_NAME)));
+    out.log("A line before the start.");
+    const context = startTelemetry({
+      version: "0.0.0-test",
+      copy: "copy-a",
+      spanProcessors: [new SimpleSpanProcessor({ exporter: capture.spanExporter })],
+      loggerProvider: (resource) => (provider = new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter })] })),
+      env: {},
+    });
+    stops.push(() => context.shutdown());
+    const { firstPass } = await startLoop(() => {
+      out.warn("A source is late.");
+      return Promise.resolve(passAt(T0));
+    });
+    await firstPass;
+    await provider?.forceFlush();
+    const span = (await capture.spans())[0]!.spanContext();
+    expect(exporter.getFinishedLogRecords().map((record) => [record.eventName, record.severityText, record.body, record.spanContext?.traceId, record.spanContext?.spanId])).toEqual([
+      [OUTPUT_LINE_EVENT, "WARN", "A source is late.", span.traceId, span.spanId],
+    ]);
   });
 });

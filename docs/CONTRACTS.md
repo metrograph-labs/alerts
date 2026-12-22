@@ -1031,11 +1031,13 @@ Without `copy.json`, the runtime is the only copy. It has rank 0 and no exchange
 
 The runtime reads `copy.json` at its start, and the reload hook watches it with `config.json` and `secrets.env`. A change that passes the check restarts the runtime. A file with problems gives way to the last good set of the private files, and a problem holds no address and no URL.
 
-The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spans of one copy, for example `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL`. The runtime reads it at its start, before the context of the traces:
+The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spans, the metrics and the log records of one copy, for example `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL`. The runtime reads it at its start, before the context of the traces:
 
 - It sets only the variables with the prefix `OTEL_`. A variable of the environment keeps its value.
 - The runtime does not set a variable with no `OTEL_` prefix, and the log tells its name. Thus the file changes no port and no key.
 - With no endpoint, the runtime loads no exporter, and no span leaves the process. A missing file is not a problem.
+- With an endpoint, each line of the output of the runtime also goes to the log export, as the event `alerts.output.line`. The record has the level, the text and the trace of the pass. The lines before the start of the export are in the log file only.
+- `OTEL_LOGS_EXPORTER=none` stops the export of the log records. The log file keeps each line.
 - The reload hook does not watch the file. A change needs a restart of the runtime.
 
 ### The channels that a copy leaves

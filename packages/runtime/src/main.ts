@@ -121,11 +121,12 @@ import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout 
 import { openStartSnapshots, SNAPSHOT_UPGRADES, sourcePartChanges, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText, type ContextKeyParts } from "./start-snapshot.ts";
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
-import { outputOf, timedLogger } from "./output.ts";
-import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, startTelemetry } from "./telemetry.ts";
+import { exportedLogger, exportLogger, outputOf, timedLogger } from "./output.ts";
+import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry } from "./telemetry.ts";
 
 // Each line of the runtime starts with the time of the wall clock: the log file of the runtime has no other time (AL-120).
-const out = outputOf(timedLogger());
+// Each line also goes to the log export, when the settings of the export name an endpoint (`telemetry.ts`).
+const out = outputOf(exportedLogger(timedLogger(), exportLogger(SERVICE_NAME)));
 
 // The watch of long blocks (AL-119). Its worker writes a line to the error output during a block of 10 s or more. The
 // supervisor writes that output to the log file of the runtime, thus a liveness stop in a block has its cause on file.

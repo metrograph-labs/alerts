@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import type { ConsoleTarget, LogLevel } from "@mark1russell7/service";
-import { outputOf, timedLogger } from "./output.ts";
+import type { LogRecord } from "@opentelemetry/api";
+import { SeverityNumber } from "@opentelemetry/api";
+import { exportedLogger, OUTPUT_LINE_EVENT, outputOf, timedLogger } from "./output.ts";
 
 const T0 = Date.UTC(2026, 10, 22, 14, 30, 5, 250);
 
@@ -46,5 +48,27 @@ describe("the output of the runtime and of the supervisor (AL-120)", () => {
     expect(time).toBeGreaterThanOrEqual(before);
     expect(time).toBeLessThanOrEqual(after);
     expect(line.slice(line.indexOf(" ") + 1)).toBe("A line.");
+  });
+
+  it("sends each line to the log export after the console, with its level and with no time in the text", () => {
+    const { target, lines } = capture();
+    const records: LogRecord[] = [];
+    const out = outputOf(exportedLogger(timedLogger({ wall: fakeWallClock(T0), console: target }), () => ({ emit: (record) => void records.push(record) })));
+    out.log("One.");
+    out.warn("Two.");
+    out.error("Three.");
+    expect(lines.map(([level]) => level)).toEqual(["info", "warn", "error"]);
+    expect(records).toEqual([
+      { eventName: OUTPUT_LINE_EVENT, severityNumber: SeverityNumber.INFO, severityText: "INFO", body: "One." },
+      { eventName: OUTPUT_LINE_EVENT, severityNumber: SeverityNumber.WARN, severityText: "WARN", body: "Two." },
+      { eventName: OUTPUT_LINE_EVENT, severityNumber: SeverityNumber.ERROR, severityText: "ERROR", body: "Three." },
+    ]);
+  });
+
+  it("writes the line when the log export throws, and the caller sees no error", () => {
+    const { target, lines } = capture();
+    const out = outputOf(exportedLogger(timedLogger({ wall: fakeWallClock(T0), console: target }), () => ({ emit: () => { throw new Error("The export is closed."); } })));
+    expect(() => out.error("A pass failed.")).not.toThrow();
+    expect(lines).toEqual([["error", "2026-11-22T14:30:05.250Z A pass failed."]]);
   });
 });
