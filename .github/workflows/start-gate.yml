@@ -9,17 +9,40 @@
 #
 # The uses line and the input capacity name the same commit, thus the code and the limits match. A change of the limits
 # is a new commit of capacity, and a pull request here that moves both pins.
+#
+# The tail gate starts the runtime from an old snapshot. It takes 5 runners for approximately 25 minutes, thus it runs as
+# a batch on main and not on each pull request. The label tail-gate starts it on a pull request. The script
+# packages/testkit/scripts/tail-batch.ts plans each run of main and halves the window of a red batch.
 name: Start gate
+# A halving run measures a middle commit of a window. The script reads this title and does not take it as a run of main.
+run-name: "${{ inputs.commit && format('Start gate: halve at {0}', inputs.commit) || '' }}"
 
 # This file is a gate with paths (CI.md): the job changes gives the match, and the job Start gate OK gives the result.
 # A draft pull request runs no gate job (AL-314). Start gate OK then fails with the reason, and the type ready_for_review
 # starts the gate when a person marks the pull request ready.
 on:
   pull_request:
-    # The type labeled starts the gate again when a person adds the label start-change.
+    # The type labeled starts the gate again when a person adds the label start-change or tail-gate.
     types: [opened, synchronize, reopened, labeled, ready_for_review]
-  # A person starts a run of the head of a branch with gh workflow run start-gate.yml --ref <branch>.
+  # A push starts only the tail gate, for the merges since the last run that measured the tail. The step plan tells when.
+  push:
+    branches: [main]
+  # A person starts a run of the head of a branch with gh workflow run start-gate.yml --ref <branch>. GitHub drops and
+  # delays the schedule, thus a run of main with no inputs is a night run too: it takes the same bases.
   workflow_dispatch:
+    inputs:
+      commit:
+        description: A full commit id. Then only the tail gate runs, at this commit. Empty measures the head of the ref with both gates.
+        type: string
+        default: ""
+      good:
+        description: The last commit with a green tail. With bad, a halving of the window follows.
+        type: string
+        default: ""
+      bad:
+        description: The first commit that is known to be red.
+        type: string
+        default: ""
   # The nightly run measures main with both gates (ci-trigger-cut-1203). The start gate compares main with NIGHT_BASE,
   # and the tail gate with the head of the last green nightly run. Thus a change that the filter of a pull request
   # does not select gets a measure within a day.
@@ -37,9 +60,11 @@ env:
   NIGHT_BASE_DAY: "2026-12-18"
   NIGHT_BASE_DAYS: 14
 
+# A new push of a pull request cancels its old run. The runs of the pushes to main wait in one line, and GitHub keeps only
+# the newest run that waits. Thus two pushes do not start two batches. Each other run is alone, and no push cancels it.
 concurrency:
-  group: start-gate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: start-gate-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main' || github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # One job reads the files for the two gates and gives the base of a nightly run (AL-314). Before AL-314 the jobs
@@ -49,13 +74,60 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: read
+      contents: read
       pull-requests: read
     outputs:
-      match: ${{ steps.changes.outputs.match }}
-      tail: ${{ steps.tail.outputs.match }}
-      sha: ${{ steps.base.outputs.sha }}
+      match: ${{ steps.changes.outcome == 'skipped' && 'false' || steps.changes.outputs.match }}
+      tail: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'tail-gate') || steps.plan.outputs.tail || 'false' }}
+      sha: ${{ steps.plan.outputs.base }}
       fixed: ${{ steps.fixed.outputs.sha }}
+      good: ${{ steps.plan.outputs.good }}
+      bad: ${{ steps.plan.outputs.bad }}
+      accept: ${{ steps.plan.outputs.accept }}
     steps:
+      # The plan of a run that is not of a pull request. The nightly tail gate compares main with the head
+      # of the last green nightly run of 7 days (AL-289). Thus a slow drift gives a Drift line, not a red night. With no
+      # such run, the base is empty: the commit of the plan. A batch compares main with the last commit that a run measured.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'pull_request'
+        with:
+          persist-credentials: false
+          sparse-checkout: packages/testkit
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: github.event_name != 'pull_request'
+        with:
+          node-version: 26
+      # Each path names a file, thus a renamed file breaks the test start-gate-workflow.test.ts of the testkit, and does
+      # not leave the path without a gate. The path is the read of the snapshot, the fold of the tail and the write of a
+      # new snapshot. The gate measures an old snapshot with a tail of 53790 events, and then the same home again
+      # (CAP-111, AL-222).
+      - id: plan
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+          GOOD: ${{ inputs.good }}
+          BAD: ${{ inputs.bad }}
+          TAIL_PATHS: |
+            packages/runtime/src/instance.ts
+            packages/runtime/src/runtime.ts
+            packages/runtime/src/log.ts
+            packages/runtime/src/events.ts
+            packages/runtime/src/state.ts
+            packages/runtime/src/entries.ts
+            packages/runtime/src/retention.ts
+            packages/runtime/src/fold-mode.ts
+            packages/runtime/src/snapshot.ts
+            packages/runtime/src/snapshot-measure.ts
+            packages/runtime/src/start-snapshot.ts
+            packages/runtime/src/timed-snapshot.ts
+            packages/runtime/src/measured-start.ts
+            packages/testkit/src/seed-home.ts
+            pnpm-lock.yaml
+            capacity-app.json
+            .github/workflows/start-gate.yml
+        run: node packages/testkit/scripts/tail-batch.ts plan
+
       # A document, a test or a change of only the version of a package.json does not change the start (AL-290). Thus
       # the release pull request, which changes versions and change logs, and a pull request of tests run no gate jobs.
       #
@@ -66,6 +138,7 @@ jobs:
       # The test start-gate-workflow.test.ts of the testkit holds the filter: no file of the filter imports a file that
       # it leaves out. On the 150 merges before 12-03, the filter selects 85, and the filter before it 139.
       - id: changes
+        if: steps.plan.outputs.start != 'false'
         uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           paths: |
@@ -137,39 +210,10 @@ jobs:
             .github/workflows/start-gate.yml
           version-bumps: skip
 
-      # The tail gate (CAP-111, AL-222) starts the runtime from an old snapshot with a tail of 53790 events, and then
-      # starts the same home again. Its jobs take approximately 25 min more, thus it runs only for a change of the start
-      # path: the read of the snapshot, the fold of the tail and the write of a new snapshot. Each pattern names a file,
-      # thus a renamed file breaks the test start-gate-workflow.test.ts of the testkit, and does not leave the path
-      # without a gate.
-      - id: tail
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/runtime/src/instance.ts
-            packages/runtime/src/runtime.ts
-            packages/runtime/src/log.ts
-            packages/runtime/src/events.ts
-            packages/runtime/src/state.ts
-            packages/runtime/src/entries.ts
-            packages/runtime/src/retention.ts
-            packages/runtime/src/fold-mode.ts
-            packages/runtime/src/snapshot.ts
-            packages/runtime/src/snapshot-measure.ts
-            packages/runtime/src/start-snapshot.ts
-            packages/runtime/src/timed-snapshot.ts
-            packages/runtime/src/measured-start.ts
-            packages/testkit/src/seed-home.ts
-            pnpm-lock.yaml
-            capacity-app.json
-            .github/workflows/start-gate.yml
-
-      # The base of a nightly run. The nightly tail gate compares main with the head of the last green nightly run of 7
-      # days (AL-289). Thus a slow drift gives a Drift line, not a red night. With no such run, or when the read fails,
-      # the base is empty: the commit of the plan. The nightly start gate compares main with the fixed NIGHT_BASE
-      # (ci-trigger-cut-1203). Thus a slow drift adds up against one commit, and a move of the base is a reviewed change.
+      # The nightly start gate compares main with the fixed NIGHT_BASE (ci-trigger-cut-1203). Thus a slow drift adds up
+      # against one commit, and a move of the base is a reviewed change.
       - id: fixed
-        if: github.event_name == 'schedule'
+        if: steps.plan.outputs.night == 'true'
         run: |
           if ! [[ "$NIGHT_BASE" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::NIGHT_BASE is not a full commit sha."
@@ -181,29 +225,16 @@ jobs:
           fi
           echo "sha=$NIGHT_BASE" >> "$GITHUB_OUTPUT"
           echo "The fixed base of the nightly start gate: $NIGHT_BASE ($age days old)."
-      - id: base
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          since="$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
-          sha="$(gh api -X GET "repos/$REPO/actions/workflows/start-gate.yml/runs" -f event=schedule -f status=success -f branch=main -f "created=>=$since" -f per_page=1 --jq '.workflow_runs[0].head_sha // ""')" || {
-            echo "::warning::The read of the last green nightly run failed. The base is the commit of the plan."
-            sha=""
-          }
-          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then sha=""; fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "The base of the nightly run: ${sha:-the commit of the plan}."
 
   start-gate:
     needs: changes
-    # On a schedule run the match of the changes action is true, thus the start gate runs each night. A draft runs no gate.
+    # On a night run the match of the changes action is true, thus the start gate runs each night. A push and a run of one
+    # commit read no files: the match is false. A draft runs no gate.
     if: needs.changes.outputs.match == 'true' && !github.event.pull_request.draft
     uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
-      # A dispatch has no base: the empty value keeps the commit of the plan. The nightly run takes the fixed NIGHT_BASE.
+      # A run of a branch has no base: the empty value keeps the commit of the plan. The nightly run takes the fixed NIGHT_BASE.
       base: ${{ github.event.pull_request.base.sha || needs.changes.outputs.fixed || '' }}
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
       capacity: 2e7605e8b9b73b54c20dd12ff47605dba503d9b2
@@ -213,17 +244,44 @@ jobs:
     if: needs.changes.outputs.tail == 'true' && !github.event.pull_request.draft
     uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
     with:
-      commit: ${{ github.event.pull_request.head.sha || github.sha }}
-      # A dispatch has no base: the empty value keeps the commit of the plan. The nightly run takes the base of the step base.
+      commit: ${{ github.event.pull_request.head.sha || inputs.commit || github.sha }}
+      # The base comes from the step plan. The empty value keeps the commit of the plan of the gate.
       base: ${{ github.event.pull_request.base.sha || needs.changes.outputs.sha || '' }}
-      accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
+      # A batch accepts a change of the start when a merged pull request of its window has the label start-change.
+      accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') || needs.changes.outputs.accept == 'true' }}
       capacity: 2e7605e8b9b73b54c20dd12ff47605dba503d9b2
       limits: alerts-tail-gate.limits.json
+
+  # A red batch names no commit. This job starts a run of the middle commit of the window, until one merge is left. Then
+  # the job fails, and its summary names the merge. A green step of a halving moves the good end of the window.
+  halve:
+    needs: [changes, start-gate-tail]
+    if: ${{ !cancelled() && needs.changes.outputs.good != '' && (needs.start-gate-tail.result == 'failure' || (inputs.commit != '' && needs.start-gate-tail.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packages/testkit
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.start-gate-tail.result }}
+          COMMIT: ${{ inputs.commit || github.sha }}
+          GOOD: ${{ needs.changes.outputs.good }}
+          BAD: ${{ needs.changes.outputs.bad }}
+        run: node packages/testkit/scripts/tail-batch.ts halve
 
   summary:
     name: Start gate OK
     if: ${{ !cancelled() }}
-    needs: [changes, start-gate, start-gate-tail]
+    needs: [changes, start-gate, start-gate-tail, halve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
@@ -237,5 +295,6 @@ jobs:
       - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           needs: ${{ toJSON(needs) }}
-          # The job start-gate-tail runs only when the step tail finds a file of the tail gate. Its skip is not a fail.
-          allow-skip: start-gate-tail
+          # The tail gate runs only on main and with the label tail-gate, and the job halve only after a red batch. A skip of
+          # them is not a fail.
+          allow-skip: start-gate-tail halve

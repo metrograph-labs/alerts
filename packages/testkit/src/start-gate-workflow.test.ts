@@ -21,6 +21,7 @@ import { matchesGlob } from "@mark1russell7/files";
 import { isRecord } from "@mark1russell7/optional/read";
 import { parseYaml } from "@procedures/json";
 import { describe, expect, it } from "vitest";
+import { HALVE_TITLE, NIGHT_AT, RELEASE_FILE } from "./tail-batch.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const START_WORKFLOW = parseYaml(readFileSync(join(ROOT, ".github/workflows/start-gate.yml"), "utf8"));
@@ -70,7 +71,13 @@ const selects = (patterns: readonly string[], file: string): boolean =>
 /** This function gives the patterns that name one file: no glob character. */
 const filesOf = (patterns: readonly string[]): readonly string[] => patterns.map((pattern) => pattern.replace(/^!/, "")).filter((pattern) => !/[*?[{]/.test(pattern));
 
-const TAIL = patternsOf("tail");
+/** The files of the tail gate: the variable that the step plan reads. */
+const TAIL = ((): readonly string[] => {
+  const env = stepOf(START_WORKFLOW, "plan")["env"];
+  const paths = isRecord(env) ? env["TAIL_PATHS"] : undefined;
+  if (typeof paths !== "string") throw new Error("The step plan has no paths.");
+  return paths.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+})();
 const START = patternsOf("changes");
 const FOLD = ((): readonly string[] => {
   const paths = recordIn(FOLD_WORKFLOW, "on", "pull_request")["paths"];
@@ -170,6 +177,12 @@ describe("the filter of the tail gate", () => {
     for (const file of ["packages/source-nws-api/src/fetch.ts", "packages/channel-pushover/src/index.ts", "packages/runtime/src/instance.test.ts", "README.md"]) {
       expect(selects(TAIL, file), file).toBe(false);
     }
+  });
+
+  // The step plan compares whole names: a glob character selects no file.
+  it("has no pattern with a glob character, and the file of a release exists", () => {
+    expect(filesOf(TAIL)).toEqual(TAIL);
+    expect(existsSync(join(ROOT, RELEASE_FILE))).toBe(true);
   });
 
   it("is a part of the filter of the start gate, thus a change that starts the tail gate also starts the start gate", () => {
@@ -293,7 +306,40 @@ describe("the triggers of the two gates", () => {
     expect(recordAt("jobs", "start-gate-tail")["if"]).not.toContain("schedule");
     expect(recordAt("jobs", "start-gate-tail", "with")["base"]).toContain("needs.changes.outputs.sha");
     expect(recordAt("jobs", "changes", "outputs")["fixed"]).toBe("${{ steps.fixed.outputs.sha }}");
-    expect(recordAt("jobs", "changes", "outputs")["sha"]).toBe("${{ steps.base.outputs.sha }}");
+    expect(recordAt("jobs", "changes", "outputs")["sha"]).toBe("${{ steps.plan.outputs.base }}");
+    expect(stepOf(START_WORKFLOW, "fixed")["if"]).toBe("steps.plan.outputs.night == 'true'");
+  });
+
+  // GitHub drops the schedule on more than half of the days. The plan of the script tells which run is a night run.
+  it("give the script the time of the schedule", () => {
+    const schedule = recordAt("on")["schedule"];
+    const cron = Array.isArray(schedule) && isRecord(schedule[0]) ? schedule[0]["cron"] : undefined;
+    expect(cron).toBe(`${String(NIGHT_AT.minute)} ${String(NIGHT_AT.hour)} * * *`);
+  });
+
+  // the tail gate is a batch on main. A pull request starts it only with the label.
+  it("start the tail gate on a push to main and not on a pull request with no label", () => {
+    expect(recordAt("on", "push")).toEqual({ branches: ["main"] });
+    const tail = String(recordAt("jobs", "changes", "outputs")["tail"]);
+    expect(tail).toContain("github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'tail-gate')");
+    expect(stepOf(START_WORKFLOW, "plan")["if"]).toBe("github.event_name != 'pull_request'");
+    expect(stepOf(START_WORKFLOW, "changes")["if"]).toBe("steps.plan.outputs.start != 'false'");
+    // A skipped step gives no output, and the summary needs true or false.
+    expect(String(recordAt("jobs", "changes", "outputs")["match"])).toContain("steps.changes.outcome == 'skipped' && 'false'");
+  });
+
+  it("cancel only an old run of a pull request, and hold the pushes to main in one line", () => {
+    const concurrency = recordAt("concurrency");
+    expect(concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}");
+    expect(String(concurrency["group"])).toContain("github.event_name == 'push' && 'main' || github.run_id");
+  });
+
+  it("give each halving run the title that the script reads, and the commit of its input", () => {
+    expect(String(isRecord(START_WORKFLOW) ? START_WORKFLOW["run-name"] : "")).toContain(`format('${HALVE_TITLE} {0}', inputs.commit)`);
+    expect(Object.keys(recordAt("on", "workflow_dispatch", "inputs"))).toEqual(["commit", "good", "bad"]);
+    expect(String(recordAt("jobs", "start-gate-tail", "with")["commit"])).toContain("inputs.commit || github.sha");
+    expect(String(recordAt("jobs", "halve")["if"])).toContain("needs.start-gate-tail.result == 'failure'");
+    expect(recordAt("jobs", "halve", "permissions")).toEqual({ actions: "write", contents: "read" });
   });
 
   it("give the nightly pair jobs of Measure fold the fixed base and the limits of a pull request", () => {
@@ -321,7 +367,7 @@ describe("the jobs of the start gate workflow", () => {
   });
 
   it("wait in the summary for each job of the two gates", () => {
-    expect(recordAt("jobs", "summary")["needs"]).toEqual(["changes", "start-gate", "start-gate-tail"]);
+    expect(recordAt("jobs", "summary")["needs"]).toEqual(["changes", "start-gate", "start-gate-tail", "halve"]);
   });
 
   // On 2026-11-30 the summary failed on the skip of start-gate-tail when the tail filter found no file (PR 713). The
@@ -334,7 +380,7 @@ describe("the jobs of the start gate workflow", () => {
       const outputs = [...String(jobs[job]["if"]).matchAll(/needs\.changes\.outputs\.([a-z-]+)/g)].map((match) => match[1]);
       return outputs.some((output) => output !== "match");
     });
-    expect(filtered).toEqual(["start-gate-tail"]);
+    expect(filtered).toEqual(["start-gate-tail", "halve"]);
     const steps = recordAt("jobs", "summary")["steps"];
     const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
     const allowed = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["allow-skip"] ?? "").split(/\s+/) : [];
