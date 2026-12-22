@@ -651,10 +651,19 @@ A copy tells the free memory of its host to the other copies (AL-312). A small h
 
 - The answer of the exchange gives the last `MemAvailable` of the host and its floor (`memory`). A copy of an older build gives none.
 - The floor comes from the series `memory-available-bytes` of the copy in the store of the readings (`hostMemoryFloor`).
-- The floor is the 0.01 quantile of the last 8 days minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
+- The floor is the 0.01 quantile of the last 8 days without the last day, minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
+- The last day does not teach the floor (`HOST_FLOOR_HOLD`). Thus a low memory that lasts does not lower its floor and end its own warning. A new normal level teaches the floor after one day.
 - The copy calculates the floor again once an hour, not at each read.
 - The watch keeps the first read under the floor (`CopyWatch.memoryLowSince`). A read at or above the floor, or with no floor, ends it. A failed read keeps it.
 - The facts of the line are the copy and the stage. A new value of the free memory gives no update.
+
+A copy can write the measured chances of the parts of a joined stack one time in each week (`chances-job.ts`).
+
+- The private file `chances.json` turns the read on. Its fields are `joined` (the path of the stack), `days` (the window) and `nwr` (a call sign).
+- The file `chances-read.json` holds the low end of the 95% Wilson interval of each part, with its successes and its trials.
+- The parts `phone:<person>` and `person:<person>` come from the life-safety messages and their acknowledgments (`chances-reach.ts`). The file holds them only when the joined stack names the person.
+- A phone is good when an acknowledgment came through a message in one day. A person is good when that acknowledgment came in 10 minutes. Thus the product of the two chances is the share in time.
+- The part `source:nwr` comes from one read of the NWR outage list each day (`nwr-outages.ts`). A read that fails or that the parser does not know is no trial.
 
 A copy that deploys tells the other copies (AL-208). A copy that stages is up and steady, but it stops soon.
 
@@ -1970,6 +1979,18 @@ A new fold version gets its snapshot before the next start (AL-153):
 - A stage tells a new or changed source with the steps of a fold. When no source with a fetch changes, the fold step reads the snapshot, thus it is short.
 - New files that give no key get the old text back. Thus do not write `config.json`, `secrets.env`, `copy.json` or a part by hand.
 
+One encrypted source gives the keys and the settings of each copy (`private-source.ts`):
+
+- The source is one JSON file that SOPS encrypts for the age key of each host. It stays out of this repository. SOPS encrypts each value and keeps the names in the clear.
+- `shared` has the keys with one value for all copies. `copies.<id>.keys` has the keys that each copy has with its own value.
+- `copies.<id>.only` has the keys that only this copy needs. `copies.<id>.settings` is the content of `copy.json`, and it can be absent.
+- `deploy.ts keys <source> --check` is the gate. It decrypts nothing. It gives the count of the keys and the names of the gaps, and no value.
+- The gate fails when a copy of the source lacks a key of `keys` that another copy has. It also fails when `secrets.env` of the host does not have the names of the source.
+- The gate refuses a source with a value that is not encrypted.
+- `deploy.ts keys <source>` starts `sops` with no shell and writes `secrets.env` and `copy.json` with the steps of `deploy.ts files`. The decrypted text goes to no other file.
+- The write refuses to remove a key of the host. The flag `--drop` permits it. A new host with no `copy.json` names its copy with `--copy <id>`.
+- SOPS finds the age key of the host by its own rules, for example with the variable `SOPS_AGE_KEY_FILE`. The host needs the program `sops`.
+
 The two slots keep each start on the code of one commit:
 
 - A checkout and an install in the live tree do not stop the runtime. The runtime keeps its code until its next start.
@@ -2985,4 +3006,4 @@ The file `schemas.ts` of the core has one zod 4 schema for each data type of the
 - The park times of the hosts in `polite-crawler` do not move at a step of the wall clock.
 - The quota gates read the wall clock with no frame. Their windows are civil times, thus a step changes them as it changes the calendar.
 - A system report does not name its copy. With two copies, the owner cannot tell which copy has the fault.
-- A copy gets `secrets.env` and `copy.json` by a copy of the files over the tailnet. The sync of the configuration does not copy them, because they hold the keys and the settings of each copy.
+- The sync of the configuration does not copy `secrets.env` and `copy.json`, because they hold the keys and the settings of each copy. `deploy.ts keys` writes them from one encrypted source. Until a host has its age key and the source, a person copies the files over the tailnet.

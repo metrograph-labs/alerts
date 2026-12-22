@@ -85,10 +85,11 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
-import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, runChancesChild } from "./chances-job.ts";
+import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, parseChancesSettings, runChancesChild } from "./chances-job.ts";
+import { fetchTransmitterState, NWR_MAX_BYTES, NWR_READS_FILE, nwrJob } from "./nwr-outages.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
@@ -451,6 +452,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       if (marked) void logCheck.step();
       // The weekly read of the chances starts a child process when it is due (AL-267). With no chances.json, it does nothing.
       if (marked) void chances.step();
+      // The daily read of the outage list of the weather radio. With no call sign in chances.json, it does nothing.
+      if (marked) void nwr.step();
       reload?.onPass();
     });
     // The use reads of the cap of Twilio go into the private folder when they change (AL-91).
@@ -499,6 +502,25 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       readState: () => readOptional(chancesStatePath),
       writeState: (text) => writeFileAtomic(chancesStatePath, text, { mode: 0o600 }),
       run: (settings, signal) => runChancesChild({ home, live: logPath, copy: copy.id, settings, signal }),
+      onError: (message) => out.error(message),
+    },
+    { signal: logStop.signal },
+  );
+  const nwrPath = join(home, NWR_READS_FILE);
+  const nwrPace = sourcePace(realClock, wall, 1);
+  const nwrTransport = namedAnswers(fetchTransport({ userAgent: agent, maxBytes: NWR_MAX_BYTES }));
+  const nwr = nwrJob(
+    {
+      now: () => wall.now(),
+      // The weekly read tells bad settings. Then this read is off.
+      callSign: async () => {
+        const text = await readOptional(join(home, CHANCES_SETTINGS_FILE));
+        const parsed = text === undefined ? undefined : parseChancesSettings(text);
+        return parsed?.ok === true ? parsed.settings.nwr : undefined;
+      },
+      read: () => readOptional(nwrPath),
+      write: (text) => writeFileAtomic(nwrPath, text, { mode: 0o600 }),
+      fetch: (callSign, signal) => fetchTransmitterState(callSign, nwrPace, nwrTransport, signal),
       onError: (message) => out.error(message),
     },
     { signal: logStop.signal },

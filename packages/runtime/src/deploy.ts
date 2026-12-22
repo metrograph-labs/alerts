@@ -36,6 +36,11 @@
  *   or `parts/<name>.json` (AL-220). It stops the runtime with the checks of `deploy`, and folds when the snapshot key changes.
  *   Then it starts the runtime. New files that give no key get the old text back. Do not write these files by hand.
  * - `files --held [--alone]` writes the set that a sync held, because it changes the snapshot key (AL-179). The steps are the same.
+ * - `keys <source> [--copy <id>] [--drop] [--alone]` writes `secrets.env` and `copy.json` of this copy from the one encrypted source
+ *   (`private-source.ts`). SOPS decrypts it with the age key of this host. The steps are the same as for `files`. The command refuses a
+ *   source with a key that another copy lacks. It also refuses to remove a key of the host, without `--drop`. A new host with
+ *   no `copy.json` names its copy with `--copy`.
+ * - `keys <source> --check` compares only the names of the keys, with no decrypt and no write. A gap gives the exit code 1.
  *
  * A swap back to older code is a rollback. Do it only when the new code wrote no new kind of event to the log.
  * When the files of the supervisor change, the stage and the swap tell it. The supervisor takes them only at a restart
@@ -139,12 +144,13 @@ import {
   type StartKeys,
   type SwapTarget,
 } from "./slots.ts";
+import { copyTexts, decryptSource, differenceText, keyDifference, keysOfCopy, parseEncryptedSource, parseKeysArgs, sourceGaps, type KeysArgs } from "./private-source.ts";
 import { codeReport, deployEndProblem, readRunningCode } from "./running.ts";
 
 // The output of this command for a person goes through one printer, which removes the shapes of tokens (no raw console).
 const print = createPrinter({ out: process.stdout, err: process.stderr });
 
-const USAGE = "The command is: node src/deploy.ts status | adopt | stage <commit> [--page] | swap <a|b> <commit> | relink [a|b] | fold | deploy <commit> [--page] [--alone] | files <name> <source> [--alone] | files --held [--alone]";
+const USAGE = "The command is: node src/deploy.ts status | adopt | stage <commit> [--page] | swap <a|b> <commit> | relink [a|b] | fold | deploy <commit> [--page] [--alone] | files <name> <source> [--alone] | files --held [--alone] | keys <source> [--copy <id>] [--check | [--drop] [--alone]]";
 
 const root = liveRoot(process.env, process.argv[1], join(fileURLToPath(new URL(".", import.meta.url)), ".."));
 const slots = await slotsOfCheckout(checkoutOf(root));
@@ -527,6 +533,58 @@ async function writeHeld(alone: boolean): Promise<void> {
 }
 
 /**
+ * This function compares the names of the keys of this host with the encrypted source, and throws for a gap. It decrypts nothing.
+ * It gives the id of the copy and the difference. The output has counts and names, and no value.
+ */
+async function compareKeys(args: KeysArgs): Promise<{ readonly copy: string; readonly absent: readonly string[]; readonly extra: readonly string[] }> {
+  const settings = await readCopySettings(home);
+  if (settings.tag === "err") throw new Error(settings.error.join(" "));
+  const hasFile = (await readText(privatePath(home, COPY_FILE))) !== undefined;
+  if (hasFile && args.copy !== undefined && args.copy !== settings.value.id) throw new Error(`The file ${COPY_FILE} of this host names another copy than --copy.`);
+  const copy = args.copy ?? settings.value.id;
+  const source = parseEncryptedSource(await readFile(args.source, "utf8"));
+  if (source.tag === "err") throw new Error(source.error.join("\n"));
+  const gaps = sourceGaps(source.value);
+  if (gaps.length > 0) throw new Error(gaps.join("\n"));
+  const keys = keysOfCopy(source.value, copy);
+  if (keys === undefined) throw new Error(`The source of the private files has no copy ${copy}.`);
+  const live = await readFileText(() => readFile(join(home, SECRETS_FILE), "utf8"));
+  // A new host has no file yet. Then each key of the source is absent.
+  const read = "code" in live && live.code === "ENOENT" ? parseSecrets({ text: "" }) : parseSecrets(live);
+  if (read.tag === "err") throw new Error(read.error.join("\n"));
+  const difference = keyDifference(read.value, keys);
+  print.line(differenceText(copy, difference));
+  return { copy, absent: difference.absent, extra: difference.extra };
+}
+
+/** This function is the gate of the keys: it throws when the host and the source do not have the same names. */
+async function checkKeys(args: KeysArgs): Promise<void> {
+  const { copy, absent, extra } = await compareKeys(args);
+  if (absent.length + extra.length > 0) throw new Error(`The keys of the copy ${copy} are not the keys of the source.`);
+}
+
+/** This function writes the keys and the settings of this copy from the encrypted source. The decrypted text goes only into the private files. */
+async function writeKeys(args: KeysArgs): Promise<void> {
+  const { copy, extra } = await compareKeys(args);
+  if (extra.length > 0 && !args.drop) throw new Error(`The write removes ${String(extra.length)} keys of the host. Add them to the source, or use --drop.`);
+  const source = await decryptSource(args.source);
+  if (source.tag === "err") throw new Error(source.error.join("\n"));
+  const texts = copyTexts(source.value, copy);
+  if (texts.tag === "err") throw new Error(texts.error.join("\n"));
+  const files = [
+    { path: privatePath(home, SECRETS_FILE), text: texts.value.secrets },
+    ...(texts.value.settings === undefined ? [] : [{ path: privatePath(home, COPY_FILE), text: texts.value.settings }]),
+  ];
+  const now = await Promise.all(files.map((file) => readText(file.path)));
+  const writes = files.filter((file, index) => file.text !== now[index]);
+  if (writes.length === 0) {
+    print.line("The private files already have the texts of the source. The command changes nothing.");
+    return;
+  }
+  await changeFiles("the keys and the settings of the source", writes, [], args.alone);
+}
+
+/**
  * This function changes the private files of the live home (AL-220). A change of the sources changes the key of the fold.
  * Then a start with no fold folds the whole log. On a small host, that start is not ready in its window.
  * The function reads the keys before the change. It stops the runtime after the check of the other copies. Then it writes the
@@ -728,6 +786,7 @@ const target = command === "swap" ? parseSwapTarget(rest) : undefined;
 const deployArgs = command === "deploy" ? parseDeployArgs(rest) : undefined;
 const filesArgs = command === "files" ? parseFilesArgs(rest) : undefined;
 const heldArgs = command === "files" ? parseHeldArgs(rest) : undefined;
+const keysArgs = command === "keys" ? parseKeysArgs(rest) : undefined;
 // Each command that changes a slot or the live link holds the deploy lock (AL-167). Thus two deploys do not cross.
 // The command also writes the deploy mark (AL-208). At the release, the mark ends `DEPLOY_MARK_TAIL` later.
 const locked = (work: () => Promise<void>): Promise<void> =>
@@ -756,6 +815,7 @@ try {
   else if (command === "deploy" && deployArgs !== undefined) await locked(() => deploy(deployArgs));
   else if (command === "files" && filesArgs !== undefined) await locked(() => writeFiles(filesArgs));
   else if (command === "files" && heldArgs !== undefined) await locked(() => writeHeld(heldArgs.alone));
+  else if (command === "keys" && keysArgs !== undefined) await (keysArgs.check ? checkKeys(keysArgs) : locked(() => writeKeys(keysArgs)));
   else {
     print.error(USAGE);
     code = 2;
