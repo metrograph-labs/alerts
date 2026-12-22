@@ -4,7 +4,7 @@
  * fetch and no send leaves the process. The wall clock starts at the time of the seeded state, as in `start-blocks.ts`.
  *
  * The two last arguments are the base URLs of the fakes of the feeds and of the channels (AL-131). With them, each fetch
- * and each send goes to a fake on `127.0.0.1`. The lab starts the fakes, and the fake of the feeds gives the load of the classes `event` and `update`.
+ * and each send goes to a fake on `127.0.0.1`. The lab starts the fakes, and the fake of the feeds gives the load of the classes `event`, `update` and `burst`.
  * The start reads and writes the snapshot of the start, as a live start does.
  *
  * After the first pass, the script writes one JSON line with the event `lab-ready`. The ready signal of `capacity-app.json`
@@ -24,7 +24,8 @@
  * collects the meter with the reader of `@mark1russell7/otel-ts/pull` (AL-135). Then it writes one line `lab-readings` with the readings of the series of `capacity-app.json` at the wall time.
  *
  * Before each line `lab-readings`, the script writes one line `lab-amounts` with the count of the routes of the pass, of the
- * holds and of the suppressions of the state (AL-154). The start laws read them as the variables of kind `run`.
+ * holds and of the suppressions of the state (AL-154). It also has the events of the log at the start, thus a law of a full
+ * fold can read the count of its events. The start laws read these amounts as the variables of kind `run`.
  *
  * The start times each write of the snapshot (the option `timeSnapshot`, AL-115). At the end of each write, the script writes one
  * line `lab-snapshot-write` with the times of the write (CAP-65). The field `at` is the time of the start of the write on the wall clock.
@@ -62,7 +63,7 @@ const measured = await openMeasuredRuntime(home, { wall, startSnapshot: true, ti
 // each live incident and each person.
 const amounts = (routes: number): void => {
   const { holds, suppressions } = measured.instance.runtime.state();
-  line({ ev: LAB_AMOUNTS, amounts: { routes, holds: holds.length, suppressions: suppressions.length } });
+  line({ ev: LAB_AMOUNTS, amounts: { events: record.events, routes, holds: holds.length, suppressions: suppressions.length } });
 };
 const readings = async (): Promise<void> => {
   const at = wall.now();

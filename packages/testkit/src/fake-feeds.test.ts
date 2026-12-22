@@ -75,6 +75,12 @@ describe("readFeedWorkload", () => {
     ]);
   });
 
+  it("reads a burst as new alerts with a start and a time, and drops a burst with no rate", () => {
+    const request = { eventBytes: { value: 2, unit: "kB" }, burstStart: { value: 1, unit: "min" }, burstTime: { value: 60, unit: "s" } };
+    expect(readFeedWorkload(workload([{ id: "burst", rate: { value: 35, unit: "{event}/s" }, request }]))).toEqual([{ kind: "event", perSecond: 35, eventBytes: 2000, burst: { after: MINUTE, time: MINUTE } }]);
+    expect(readFeedWorkload(workload([{ id: "burst", rate: { value: 0, unit: "{event}/s" }, request: {} }]))).toEqual([]);
+  });
+
   it("refuses a workload that the fake cannot read", () => {
     expect(() => readFeedWorkload({ format: "other/1", classes: [] })).toThrow(RangeError);
     const refused = [
@@ -82,6 +88,8 @@ describe("readFeedWorkload", () => {
       { id: "event", rate: { value: 1, unit: "B" }, request: { eventBytes: { value: 1, unit: "kB" } } },
       { id: "event", rate: { value: 1, unit: "{event}/s" }, request: {} },
       { id: "update", rate: { value: 1, unit: "{event}/s" }, request: { eventBytes: { value: 1, unit: "s" } } },
+      { id: "burst", rate: { value: 1, unit: "{event}/s" }, request: { eventBytes: { value: 1, unit: "kB" }, burstStart: { value: 1, unit: "s" } } },
+      { id: "burst", rate: { value: 1, unit: "{event}/s" }, request: { eventBytes: { value: 1, unit: "kB" }, burstTime: { value: 1, unit: "s" } } },
     ];
     for (const entry of refused) expect(() => readFeedWorkload(workload([entry])), JSON.stringify(entry)).toThrow(RangeError);
   });
@@ -101,6 +109,21 @@ describe("createFakeFeeds", () => {
     expect(feeds.counts()).toMatchObject({ events: 60, updates: 0, skipped: 0, live: 60, answers: 1 });
     // Each alert lives one hour. The main answer holds only the live alerts.
     expect(feeds.advance(START + FEED_ALERT_LIFE_MS + MINUTE).live).toBe(30 * 60);
+  });
+
+  it("gives the alerts of a burst only in the time of the burst, on top of a steady rate", () => {
+    const streams = [
+      { kind: "event", perSecond: 1, eventBytes: 300 },
+      { kind: "event", perSecond: 34.7, eventBytes: 300, burst: { after: MINUTE, time: MINUTE } },
+    ] as const;
+    const feeds = createFakeFeeds({ streams, start: START });
+    expect(feeds.advance(START + MINUTE).events).toBe(60);
+    expect(feeds.advance(START + MINUTE + 10_000).events).toBe(70 + 347);
+    // 34.7 alerts each second for 60 s are 2082 alerts. After the burst, only the steady rate gives alerts.
+    expect(feeds.advance(START + 2 * MINUTE).events).toBe(120 + 2082);
+    expect(feeds.advance(START + 5 * MINUTE).events).toBe(300 + 2082);
+    // The count does not change with the instants of the requests.
+    expect(createFakeFeeds({ streams, start: START }).advance(START + 5 * MINUTE).events).toBe(300 + 2082);
   });
 
   it("gives updates that reference the last version of a live alert, and the merge keeps one incident for each alert", () => {
@@ -194,10 +217,11 @@ describe("capacity-app.json services", () => {
     expect(app.services.find((service) => service.id === "feeds")?.fake.argv).toContain("{workload}");
   });
 
-  it("has the classes event and update from the fake of the feeds", () => {
+  it("has the classes event, update and burst from the fake of the feeds", () => {
     expect(app.classes.map((entry) => [entry.id, entry.entry.kind, entry.entry.service])).toEqual([
       ["event", "service", "feeds"],
       ["update", "service", "feeds"],
+      ["burst", "service", "feeds"],
     ]);
   });
 });

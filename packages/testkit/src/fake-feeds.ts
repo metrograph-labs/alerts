@@ -1,11 +1,13 @@
 /**
  * The fake of the feeds in the lab of the capacity models (AL-131). The lab starts it in place of the feeds of the
- * runtime. It reads the classes `event` and `update` of a workload `capacity-workload/1`, and it gives the NWS alerts of
- * the classes at their rates.
+ * runtime. It reads the classes `event`, `update` and `burst` of a workload `capacity-workload/1`, and it gives the NWS
+ * alerts of the classes at their rates.
  *
  * - Event `j` of a class with the rate `r` comes at `start + j / r`, to the millisecond. Thus the count of a class at an
  *   instant is the rate times the time from the start, rounded down. The events of all classes come in the order of their
  *   instants. At one instant, the classes come in the order of the workload.
+ * - A class `burst` gives new alerts, as the class `event`, but only for its time. It starts at `start + burstStart`, and it
+ *   gives `rate * burstTime` alerts, rounded down. Thus the lab measures the memory peak of a short burst on a steady load.
  * - An event of the class `event` is a new alert, and an event of the class `update` is a new version of a live alert.
  *   The seeded random picks the alert of each update. An update with no live alert is skipped and counted.
  * - Each alert lives one hour. The main answer of the NWS API holds the last version of each live alert.
@@ -48,6 +50,13 @@ export interface FeedStream {
   readonly perSecond: number;
   /** The bytes of the description of each version of the class. */
   readonly eventBytes: number;
+  /** The time of a burst, from the start of the load. A stream with no burst starts with the load, and it does not end. */
+  readonly burst?: {
+    /** The time from the start of the load to the start of the burst, in milliseconds. */
+    readonly after: number;
+    /** The time that the burst holds its rate, in milliseconds. */
+    readonly time: number;
+  };
 }
 
 /** This function reads one amount of a workload in a unit. It adds a problem when the amount is not in the unit. */
@@ -71,8 +80,8 @@ function amountIn(value: unknown, unit: string, path: string, problems: string[]
 }
 
 /**
- * This function reads the classes of a workload for the fake of the feeds. A class is a point of the class `event` or
- * `update` of the contract, by its field `of` or by its id. The fake ignores the levels.
+ * This function reads the classes of a workload for the fake of the feeds. A class is a point of the class `event`,
+ * `update` or `burst` of the contract, by its field `of` or by its id. A burst with a rate has its start and its time. The fake ignores the levels.
  *
  * @throws RangeError when the workload is not a workload of the fake: a fake that cannot read the rates gives no load.
  */
@@ -89,8 +98,8 @@ export function readFeedWorkload(value: unknown): readonly FeedStream[] {
       return;
     }
     const kind = typeof entry["of"] === "string" ? entry["of"] : entry["id"];
-    if (kind !== "event" && kind !== "update") {
-      problems.push(`The class at ${path} is not a point of the class "event" or "update".`);
+    if (kind !== "event" && kind !== "update" && kind !== "burst") {
+      problems.push(`The class at ${path} is not a point of the class "event", "update" or "burst".`);
       return;
     }
     const perSecond = amountIn(entry["rate"], FEED_RATE_UNIT, `${path}.rate`, problems);
@@ -101,7 +110,17 @@ export function readFeedWorkload(value: unknown): readonly FeedStream[] {
       problems.push(`The class at ${path} has a rate and no amount "eventBytes".`);
       return;
     }
-    streams.push({ kind, perSecond, eventBytes: Math.round(bytes ?? 0) });
+    const eventBytes = Math.round(bytes ?? 0);
+    if (kind !== "burst") {
+      streams.push({ kind, perSecond, eventBytes });
+      return;
+    }
+    // A burst with no rate gives no alert, thus it needs no time.
+    if (perSecond === 0) return;
+    const after = amountIn(request["burstStart"], "ms", `${path}.request.burstStart`, problems);
+    const time = amountIn(request["burstTime"], "ms", `${path}.request.burstTime`, problems);
+    if (after === undefined || time === undefined) return;
+    streams.push({ kind: "event", perSecond, eventBytes, burst: { after, time } });
   });
   if (problems.length > 0) throw new RangeError(`The workload does not pass the check of the fake of the feeds. ${problems.join(" ")}`);
   return streams;
@@ -293,7 +312,12 @@ export function createFakeFeeds(options: FakeFeedsOptions): FakeFeeds {
   const advance = (now: number): FakeFeedsCounts => {
     start ??= now;
     const from = start;
-    const nextOf = (index: number): number => from + Math.round(((done[index]! + 1) * 1000) / streams[index]!.perSecond);
+    const nextOf = (index: number): number => {
+      const { perSecond, burst } = streams[index]!;
+      // A burst that gave its last event has no next event.
+      if (burst !== undefined && done[index]! >= Math.floor((perSecond * burst.time) / 1000)) return Number.POSITIVE_INFINITY;
+      return from + (burst?.after ?? 0) + Math.round(((done[index]! + 1) * 1000) / perSecond);
+    };
     for (;;) {
       let next = -1;
       for (let index = 0; index < streams.length; index += 1) {
