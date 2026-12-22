@@ -1728,6 +1728,12 @@
     "note": "The host of the data of aisstream."
   },
   {
+    "id": "stream.wikimedia.org",
+    "name": "stream.wikimedia.org",
+    "kind": "host",
+    "note": "The host of the stream of wikimedia-eventstreams."
+  },
+  {
     "id": "striketracker.ilr.cornell.edu",
     "name": "striketracker.ilr.cornell.edu",
     "kind": "host",
@@ -1924,6 +1930,12 @@
     "name": "wid.cert-bund.de",
     "kind": "host",
     "note": "The host of the feed of bsi-csaf-aggregator, bsi-wid-csaf."
+  },
+  {
+    "id": "wikimedia.org",
+    "name": "wikimedia.org",
+    "kind": "host",
+    "note": "The adapter of wikimedia-eventstreams reads the edit metrics of an article here."
   },
   {
     "id": "wordpress.org",
@@ -2776,6 +2788,12 @@
     "name": "www.who.int",
     "kind": "host",
     "note": "The host of the feed of who-don-api."
+  },
+  {
+    "id": "www.wikidata.org",
+    "name": "www.wikidata.org",
+    "kind": "host",
+    "note": "The adapter of wikimedia-eventstreams joins the languages of one subject here."
   },
   {
     "id": "www.woah.org",
@@ -4324,5 +4342,11 @@
     "name": "www.fortisalberta.com",
     "kind": "host",
     "note": "The host of the site of FortisAlberta, the page of fortisalberta-psps-page."
+  },
+  {
+    "id": "provider:wikimedia",
+    "name": "The servers of the Wikimedia Foundation",
+    "kind": "provider",
+    "note": "The stream, Wikidata and the edit metrics of wikimedia-eventstreams are services of the Wikimedia Foundation."
   }
 ]

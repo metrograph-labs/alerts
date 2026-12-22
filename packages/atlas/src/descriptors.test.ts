@@ -24,6 +24,7 @@ import { NWWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nwws";
 import { FDIC_DESCRIPTOR } from "@mark1russell7/alerts-source-fdic";
 import { FED_DESCRIPTOR } from "@mark1russell7/alerts-source-fed-rss";
 import { MANIFOLD_DESCRIPTOR } from "@mark1russell7/alerts-source-manifold";
+import { WIKIMEDIA_DESCRIPTOR } from "@mark1russell7/alerts-source-wikimedia";
 import { FUEL_PROVIDER, FX_PROVIDER, VIX_PROVIDER } from "@mark1russell7/alerts-source-market-prices";
 import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { OSV_PROVIDERS, osvDescriptor } from "@mark1russell7/alerts-source-osv";
@@ -61,6 +62,7 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-fdic": [FDIC_DESCRIPTOR],
   "@mark1russell7/alerts-source-fed-rss": [FED_DESCRIPTOR],
   "@mark1russell7/alerts-source-manifold": [MANIFOLD_DESCRIPTOR],
+  "@mark1russell7/alerts-source-wikimedia": [WIKIMEDIA_DESCRIPTOR],
   "@mark1russell7/alerts-source-market-prices": [FX_PROVIDER.descriptor, VIX_PROVIDER.descriptor, FUEL_PROVIDER.descriptor],
   "@mark1russell7/alerts-source-nasdaq-halts": [HALTS_DESCRIPTOR],
   "@mark1russell7/alerts-source-osv": OSV_PROVIDERS.map((provider) => osvDescriptor(provider)),

@@ -140,9 +140,10 @@ import { createStatusPageSource, endpointKey, pagesFor, watchReads, type StatusP
 import { createSwpcSource, SWPC_DESCRIPTOR } from "@mark1russell7/alerts-source-swpc";
 import { createTsunamiSource, descriptorOf as tsunamiDescriptor, TSUNAMI_CENTERS, type TsunamiCenter, type TsunamiFetchOptions } from "@mark1russell7/alerts-source-tsunami";
 import { createUsgsSource, USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
+import { createWikimediaSource, type WikimediaFetchOptions } from "@mark1russell7/alerts-source-wikimedia";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import type { WorkerLoop } from "@mark1russell7/service";
-import { quotaGate, type Pace, type QuotaStore, type Transport } from "polite-crawler/api";
+import { quotaGate, type FetchLike, type Pace, type QuotaStore, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY, HostScheduler, type PolitenessPolicy } from "polite-crawler/politeness";
 import type { RestTransport } from "@procedures/gh";
 import type { Meter } from "@opentelemetry/api";
@@ -514,6 +515,17 @@ export function newsFactory(options: NewsOptions, now: () => Instant): ((options
   const ladder = createLadder({ rules: DEFAULT_RULES, rungs: DEFAULT_RUNGS, kinds: NEWS_KINDS, keepAt: DEFAULT_KEEP_AT, cap, prices: DEFAULT_PRICES }, ask);
   const spend = quotaSpendStore(quotaGate(newsSpendQuota(cap), { key: NEWS_SPEND_KEY, store, now }));
   return (fetchOptions) => createNewsSource({ ...fetchOptions, ladder, spend, ...(geocode === true ? { geocoder: createNominatimGeocoder(fetchOptions) } : {}) });
+}
+
+/**
+ * This function gives the factory of the reader of the edits of Wikipedia, or `undefined` when the copy has no field `attention`. The
+ * field has the most megabytes of the stream in one day.
+ */
+export function attentionFactory(options: Pick<InstanceOptions, "copy" | "streamOpen">): ((options: Pick<WikimediaFetchOptions, "pace" | "transport" | "userAgent">) => SourceProcedures) | undefined {
+  const attention = (options.copy ?? ONLY_COPY).attention;
+  if (attention === undefined) return undefined;
+  const open: FetchLike = options.streamOpen ?? ((url, init) => fetch(url, init));
+  return (fetchOptions) => createWikimediaSource({ ...fetchOptions, open, bytesPerDay: attention.megabytesPerDay * 1_000_000 });
 }
 
 /**
@@ -986,6 +998,11 @@ export interface InstanceOptions {
    */
   readonly nwwsOpen?: OpenSession;
   /**
+   * The function that opens a stream of server-sent events over HTTP. The default is the `fetch` of Node.js. A test gives a fake
+   * stream. The instance opens a stream only on a copy with the field `attention`.
+   */
+  readonly streamOpen?: FetchLike;
+  /**
    * The intake of the messages of the operator (AL-92, `tell-intake.ts`). With it, the instance has the source `tell`.
    * Its fetch folds the messages of the intake into the lines of the reports of the merge state.
    */
@@ -1322,7 +1339,7 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "newsAsk" | "spendStore">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "newsAsk" | "spendStore" | "streamOpen">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
@@ -1369,6 +1386,8 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   const key = placesKey(localPlaces(options.config.config));
   // The news reader reads only on the copy with the field `news`.
   const news = newsFactory(options, () => wall.now());
+  // The stream of the edits of Wikipedia has a large volume. Only the copy with the field `attention` reads it.
+  const attention = attentionFactory(options);
   const factories = [
     createNwsSource,
     createIpawsSource,
@@ -1400,6 +1419,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...(firmsKey === "" ? [] : [firmsFactory(firmsKey)]),
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
     ...(news === undefined ? [] : [news]),
+    ...(attention === undefined ? [] : [attention]),
     ...feeds.map((feed) => feed.create),
     ...pages.map((page) => statusPageFactory(page)),
     ...chosen.feeds.map((feed) => transitFactory(feed, () => entryPlaces(placeEntries, feed.id, key))),

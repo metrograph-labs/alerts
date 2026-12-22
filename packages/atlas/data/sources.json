@@ -23417,11 +23417,11 @@
       "url": "https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams_HTTP_Service",
       "automated": "limited",
       "redistribution": "unclear",
-      "note": "The service is for small-scale tools. Connections close after 15 minutes. Filter on the client."
+      "note": "The service is for small-scale tools. Connections close after 15 minutes. Filter on the client. The adapter opens one connection at a time and reads it for 10 seconds at most."
     },
     "cost": "free",
     "delay": "unknown (seconds in practice: not measured)",
-    "history": "yes (short)",
+    "history": "The stream keeps 7 to 31 days of events. A client continues at an event id or at a time.",
     "rateLimit": "unknown",
     "calibration": null,
     "coverage": "worldwide, every Wikimedia project",
@@ -23429,17 +23429,23 @@
       "wikimedia-foundation"
     ],
     "path": [
-      "unknown"
+      "stream.wikimedia.org",
+      "www.wikidata.org",
+      "wikimedia.org",
+      "provider:wikimedia"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A live world stream of edits with no key, and up to 31 days of replay for a baseline. Edit bursts about a place or a hazard show public attention.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-wikimedia",
+    "reason": "A live world stream of edits with no key. The adapter keeps the human edits of articles, joins the languages of one subject with Wikidata, and compares the rate with the edit metrics of the two months before. It gives a reading for each burst, and no report. It is off until a copy states its volume.",
     "evidence": [
-      "https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams_HTTP_Service"
+      "https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams_HTTP_Service",
+      "https://schema.wikimedia.org/repositories/primary/jsonschema/mediawiki/recentchange/latest",
+      "https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities",
+      "https://wikimedia.org/api/rest_v1/metrics/edits/per-page/en.wikipedia/Earthquake/user/daily/20261001/20261130"
     ],
-    "round": 10
+    "round": 92
   },
   {
     "id": "wikimedia-pageviews",

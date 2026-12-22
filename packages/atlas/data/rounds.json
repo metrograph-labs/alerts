@@ -6056,5 +6056,41 @@
       "members": 1757,
       "cause": "Round 91 adopts the sources of bank failures, central bank releases, prices and one forecast market. One record becomes two."
     }
+  },
+  {
+    "round": 92,
+    "date": "2026-12-22",
+    "by": "One session, for AL-230.",
+    "method": "No web search. The session read the documentation of EventStreams and the schema of its changes. It read one live answer of Wikidata and one of the edit metrics. It did not open the live stream.",
+    "lists": [
+      "The documentation of EventStreams: https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams_HTTP_Service"
+    ],
+    "queries": [],
+    "notes": [
+      "The planned record wikimedia-eventstreams becomes an adopted record of the dimension online-attention.",
+      "The volume is a setting of each copy: the field attention with the most megabytes in one day. No copy has the field at this time.",
+      "The limits of the burst rule are a first choice. No study of past events supports them."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 41,
+      "cover": {
+        "adopted": 61,
+        "paths": 61,
+        "origins": 11
+      },
+      "total": {
+        "adopted": 195,
+        "paths": 193,
+        "origins": 114
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 33,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 92 adopts the edit stream of Wikimedia."
+    }
   }
 ]

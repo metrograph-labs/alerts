@@ -448,6 +448,7 @@ const SCHEMA_NAMES = [
   "checkInScheduleSchema",
   "configPartSchema",
   "contactConfigSchema",
+  "copyAttentionSchema",
   "copyBillingConfigSchema",
   "copyHealthSchema",
   "copyIdSchema",

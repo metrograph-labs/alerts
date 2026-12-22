@@ -56,6 +56,7 @@
     "@mark1russell7/alerts-source-swpc": "workspace:*",
     "@mark1russell7/alerts-source-tsunami": "workspace:*",
     "@mark1russell7/alerts-source-usgs": "workspace:*",
+    "@mark1russell7/alerts-source-wikimedia": "workspace:*",
     "@mark1russell7/algebra": "^0.9.9",
     "@mark1russell7/capacity": "^0.1.0",
     "@mark1russell7/collections": "^0.12.4",

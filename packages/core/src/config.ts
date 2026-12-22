@@ -561,6 +561,18 @@ export interface CopyNews {
 }
 
 /**
+ * The reader of the edits of Wikipedia of a copy. Only the copy with this field reads them, because the stream has no filter on the
+ * server. On 2026-11-18 the full stream had 4.1 GB each day.
+ */
+export interface CopyAttention {
+  /**
+   * The most data of the stream in one day, in megabytes. Below the volume of the full stream, the source reads a sample of the
+   * edits, and it finds fewer bursts.
+   */
+  readonly megabytesPerDay: number;
+}
+
+/**
  * The mesh channel of a copy (AL-41-wire): the bed node and the two programs of the link to the home node. The values are
  * private. Only `copy.json` holds them.
  *
@@ -635,6 +647,8 @@ export interface CopySettings {
    * read of an article can cost money.
    */
   readonly news?: CopyNews;
+  /** The reader of the edits of Wikipedia of this copy. A copy with no field does not open the stream. */
+  readonly attention?: CopyAttention;
   /**
    * The drift checks of the host of this copy (AL-139). Without them, the copy starts no drift check. A command has the
    * paths and the programs of one host. Thus the checks are a setting of the copy, and a mirror does not take them.

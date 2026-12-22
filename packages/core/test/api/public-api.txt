@@ -122,6 +122,7 @@ ConfigPart: build/index.d.ts#ConfigPart
 ContactConfig: build/index.d.ts#ContactConfig
 ContactLookup: build/index.d.ts#ContactLookup
 ContactServices: build/index.d.ts#ContactServices
+CopyAttention: build/index.d.ts#CopyAttention
 CopyBilling: build/index.d.ts#CopyBilling
 CopyBillingConfig: build/index.d.ts#CopyBillingConfig
 CopyBillingState: build/index.d.ts#CopyBillingState
@@ -769,6 +770,7 @@ contactConfigSchema: build/index.d.ts#contactConfigSchema
 contactMessage: build/index.d.ts#contactMessage
 contactPerson: build/index.d.ts#contactPerson
 contextSource: build/index.d.ts#contextSource
+copyAttentionSchema: build/index.d.ts#copyAttentionSchema
 copyBillingConfigSchema: build/index.d.ts#copyBillingConfigSchema
 copyDarkAt: build/index.d.ts#copyDarkAt
 copyHealthSchema: build/index.d.ts#copyHealthSchema
@@ -1979,6 +1981,11 @@ export interface ContactLookup {
 ### build/index.d.ts#ContactServices
 export type ContactServices = (channel: ChannelId, address: Address) => readonly NodeKey[];
 
+### build/index.d.ts#CopyAttention
+export interface CopyAttention {
+  readonly megabytesPerDay: number;
+}
+
 ### build/index.d.ts#CopyBilling
 export interface CopyBilling {
   readonly state: CopyBillingState;
@@ -2062,6 +2069,7 @@ export interface CopySettings {
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
   readonly news?: CopyNews;
+  readonly attention?: CopyAttention;
   readonly drift?: DriftConfig;
   readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
@@ -5905,6 +5913,9 @@ export declare function contactPerson(checkIn: string, contact: string): PersonI
 
 ### build/index.d.ts#contextSource
 export declare function contextSource(source: SourceDescriptor): boolean;
+
+### build/index.d.ts#copyAttentionSchema
+export declare const copyAttentionSchema: z.ZodType<CopyAttention, CopyAttention>;
 
 ### build/index.d.ts#copyBillingConfigSchema
 export declare const copyBillingConfigSchema: z.ZodType<CopyBillingConfig, CopyBillingConfig>;

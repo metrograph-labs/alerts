@@ -162,6 +162,7 @@ import {
   type CopyListen,
   type CopyPeer,
   type CopyMesh,
+  type CopyAttention,
   type CopyNews,
   type CopySounder,
   type CopySounderDevice,
@@ -2098,6 +2099,11 @@ export const copyNewsSchema: z.ZodType<CopyNews, CopyNews> = schemaOf<CopyNews>(
     .readonly(),
 );
 
+/** This schema checks the reader of the edits of Wikipedia of a copy. A volume below 100 MB is a sample that is too small for a burst. */
+export const copyAttentionSchema: z.ZodType<CopyAttention, CopyAttention> = schemaOf<CopyAttention>()(
+  z.strictObject({ megabytesPerDay: z.int().min(100, "The volume of the reader of the edits is 100 MB each day or more.") }).readonly(),
+);
+
 /** This schema checks the JSON of the settings of one copy, the file `copy.json`. Then `copyProblems` checks the ranks and the ids. */
 export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaOf<CopySettings>()(
   z
@@ -2121,6 +2127,7 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       sounder: copySounderSchema.exactOptional(),
       mesh: copyMeshSchema.exactOptional(),
       news: copyNewsSchema.exactOptional(),
+      attention: copyAttentionSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
       memory: memoryConfigSchema.exactOptional(),
       phoneIntake: z

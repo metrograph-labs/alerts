@@ -53,6 +53,7 @@ import { FUEL_PROVIDER } from "@mark1russell7/alerts-source-market-prices";
 import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import type { Ask, AskRequest } from "@mark1russell7/alerts-news-reader";
 import { NEWS_DESCRIPTOR, NEWS_SPEND_KEY, newsSpendQuota, quotaSpendStore } from "@mark1russell7/alerts-source-news";
+import { WIKIMEDIA_DESCRIPTOR } from "@mark1russell7/alerts-source-wikimedia";
 import { CONFLICT_EVENTS_MEASURE, GDELT_DESCRIPTOR } from "@mark1russell7/alerts-source-gdelt";
 import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
@@ -1185,6 +1186,35 @@ describe("openInstance", () => {
       expect(copyNewsProblems(NEWS_COPY({ geocode: true }), true)).toEqual([expect.stringContaining("the geocoder and no cap")]);
       expect(copyNewsProblems(ONLY_COPY, false)).toEqual([]);
       expect(() => newsFactory({ copy: NEWS_COPY({ cap: 25 }), newsAsk: model().ask }, () => T0)).toThrow("no store for its count");
+    });
+  });
+
+  describe("the reader of the edits of Wikipedia of a copy", () => {
+    const stream = () => {
+      const opened: string[] = [];
+      const streamOpen: NonNullable<InstanceOptions["streamOpen"]> = async (url) => {
+        opened.push(url);
+        const text = [T0 - 60_000, T0].map((at, index) => `id: ${String(index)}\ndata: ${JSON.stringify({ meta: { dt: new Date(at).toISOString() }, type: "edit", namespace: 0, bot: false, title: "A", user: "a", wiki: "enwiki", server_name: "en.wikipedia.org" })}\n\n`);
+        return new Response(text.join(""), { headers: { "content-type": "text/event-stream" } });
+      };
+      return { opened, streamOpen };
+    };
+
+    it("opens no stream on a copy with no field attention", async () => {
+      const { opened, streamOpen } = stream();
+      const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { streamOpen });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).not.toContain(WIKIMEDIA_DESCRIPTOR.id);
+      expect(opened).toEqual([]);
+    });
+
+    it("reads the stream on the copy with the field, and the source is healthy", async () => {
+      const { opened, streamOpen } = stream();
+      const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { streamOpen, copy: { ...ONLY_COPY, attention: { megabytesPerDay: 5000 } } });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).toContain(WIKIMEDIA_DESCRIPTOR.id);
+      expect(opened).toEqual([expect.stringContaining("https://stream.wikimedia.org/v2/stream/recentchange?since=")]);
+      expect(pass.view.health.find((health) => health.source === WIKIMEDIA_DESCRIPTOR.id)?.state).toBe("healthy");
     });
   });
 
