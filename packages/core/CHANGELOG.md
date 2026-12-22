@@ -1,5 +1,20 @@
 # @mark1russell7/alerts
 
+## 0.11.1
+
+### Patch Changes
+
+- 8af34ec: The new function `drillInQuiet` tells if a run of a drill reaches the quiet window of its person. The new function `drillLine` gives the name of the line of a run. A caller can thus decide a start of a drill on demand with the rules of the schedule.
+- 199278b: The new layer `base` of the interest graph (`baseLayer`, `BASE_DEFAULTS`) holds the few events that matter to each person wherever they occur. The switch `base: true` of the defaults of a person turns it on. An edge of an interest graph can have a test of the size of the event (`atLeast`), and `graphForSize` gives the graph for one severity.
+- c7cdb08: A check-in has the new option `keypad`. With it, a reminder call asks for the code by the keys of the phone. The field `press` of a message has the new option `code`, and the constants `CHECK_IN_CODE_TEXT` and `CHECK_IN_KEYPAD_CODE` are new. The default keeps the old behavior.
+- de7ae44: A missed start of a drill gives one notice, also when a stopped copy comes back and finds its own miss. The new functions `sharedSystemReport` and `drillMissesTold` tell which system reports go to the other copies and which missed starts a copy told.
+- 64a7eec: One record tells the hold of the send limit for each person of the same incident, level, episode and time: the new optional field `EscalationHold.others`, with `personsOfHold`, `groupHolds` and `HOLD_PERSONS`. `limitRoutes` gives such records, and `limitRoutes`, `heldPersons` and `planDigests` read them. A burst of 1,000 incidents for 1,000 persons gives 994 records, not 994,000.
+- f391062: The new function `personPlan` gives the escalation of a person and the steps that the channel rules remove. `interestsPayload` takes the recipients of the load, and each person then has the optional field `plan`.
+- ca45b81: `graphForSize` gives a graph with no test of the size back at once, and it keeps no entry for that graph.
+- c1c3691: A person can get a status message each day at a local time, and a message at each change of the threat level of a place (`statusStep`). The new field `status` of a person in the configuration turns them on.
+- 9a8014d: The payload of the health has the optional field `traceView`: the address of the view of one trace, a template with `{traceId}`.
+- 92fe74d: The settings of a copy have the optional field `weatherRadio`: the channel and the counties of the weather radio that its host hears.
+
 ## 0.11.0
 
 ### Minor Changes
