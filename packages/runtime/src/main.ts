@@ -109,6 +109,7 @@ import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./tr
 import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE, TRANSIT_PLACES_SWITCH } from "./transit-places.ts";
 import { hostFolder, signalWarning } from "./host.ts";
 import { PLANNED_STOP_FILE, plannedStopText } from "./loop-notice.ts";
+import { lastHoldPath, lastHoldText, parseLastHold } from "./hold.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
@@ -183,6 +184,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       out.error(`The end of the log of the last run was not read: ${errorMessage(error)}`);
     }
   }
+  // The supervisor wrote the end of the last hold before it started this process. The log and the health route name the hold.
+  const lastHold = !fold && name === "daemon" ? parseLastHold(smallText(lastHoldPath(hostFolder(home)))) : undefined;
+  if (lastHold !== undefined) out.log(lastHoldText(lastHold));
   // The lock of the home folder comes before each read and each write of its files (AL-58). A second runtime on the folder
   // stops here. A start that stops after this line leaves a stale lock, and the next start removes it.
   const held = await holdHome(home, nodeHostPorts());
@@ -587,6 +591,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     secret,
     // The health route removes each value of secrets.env from the message of a failure (AL-182).
     secretValues: values,
+    ...(lastHold === undefined ? {} : { lastHold }),
     log,
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,

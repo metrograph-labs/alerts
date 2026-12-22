@@ -268,6 +268,7 @@ HELD_SHOWN: build/index.d.ts#HELD_SHOWN
 HISTORY_BUCKET: build/index.d.ts#HISTORY_BUCKET
 HISTORY_FORMAT: build/index.d.ts#HISTORY_FORMAT
 HISTORY_STEP_ITEMS: build/index.d.ts#HISTORY_STEP_ITEMS
+HOLD_TOKEN_LIMIT: build/index.d.ts#HOLD_TOKEN_LIMIT
 HealthOptions: build/index.d.ts#HealthOptions
 HealthPayload: build/index.d.ts#HealthPayload
 HealthPayloadInput: build/index.d.ts#HealthPayloadInput
@@ -338,6 +339,7 @@ LOOP_KIND: build/index.d.ts#LOOP_KIND
 LastBlock: build/index.d.ts#LastBlock
 LastEnd: build/index.d.ts#LastEnd
 LastEndReport: build/index.d.ts#LastEndReport
+LastHold: build/index.d.ts#LastHold
 LateOptions: build/index.d.ts#LateOptions
 Lateness: build/index.d.ts#Lateness
 LatenessFolds: build/index.d.ts#LatenessFolds
@@ -928,6 +930,7 @@ knownKind: build/index.d.ts#knownKind
 knowsReport: build/index.d.ts#knowsReport
 lastBlockSchema: build/index.d.ts#lastBlockSchema
 lastEndReportSchema: build/index.d.ts#lastEndReportSchema
+lastHoldSchema: build/index.d.ts#lastHoldSchema
 lastRound: build/index.d.ts#lastRound
 lastRun: build/index.d.ts#lastRun
 lateRetirements: build/index.d.ts#lateRetirements
@@ -2998,7 +3001,7 @@ export declare const HEALTH_EVENTS: {
 };
 
 ### build/index.d.ts#HEALTH_FORMAT
-export declare const HEALTH_FORMAT = "alerts-health/6";
+export declare const HEALTH_FORMAT = "alerts-health/7";
 
 ### build/index.d.ts#HEALTH_KIND
 export declare const HEALTH_KIND = "system.health";
@@ -3017,6 +3020,9 @@ export declare const HISTORY_FORMAT = "alerts-history/1";
 
 ### build/index.d.ts#HISTORY_STEP_ITEMS
 export declare const HISTORY_STEP_ITEMS = 2048;
+
+### build/index.d.ts#HOLD_TOKEN_LIMIT
+export declare const HOLD_TOKEN_LIMIT = 64;
 
 ### build/index.d.ts#HealthOptions
 export interface HealthOptions {
@@ -3039,6 +3045,7 @@ export interface HealthPayload {
   readonly balances: readonly BalanceHealth[];
   readonly reads: readonly ReadHealth[];
   readonly channels: readonly ChannelHealth[];
+  readonly lastHold?: LastHold;
 }
 
 ### build/index.d.ts#HealthPayloadInput
@@ -3056,6 +3063,7 @@ export interface HealthPayloadInput {
   readonly channelDown?: ChannelDownPolicy;
   readonly secrets?: readonly Secret[];
   readonly longDownAfter?: Duration;
+  readonly lastHold?: LastHold;
 }
 
 ### build/index.d.ts#HealthSource
@@ -3472,6 +3480,14 @@ export interface LastEnd {
 ### build/index.d.ts#LastEndReport
 export interface LastEndReport extends LastEnd {
   readonly startedAt: Instant;
+}
+
+### build/index.d.ts#LastHold
+export interface LastHold {
+  readonly token: string;
+  readonly from: Instant;
+  readonly to: Instant;
+  readonly expired: boolean;
 }
 
 ### build/index.d.ts#LateOptions
@@ -6373,6 +6389,9 @@ export declare const lastBlockSchema: z.ZodType<LastBlock, LastBlock>;
 
 ### build/index.d.ts#lastEndReportSchema
 export declare const lastEndReportSchema: z.ZodType<LastEndReport, LastEndReport>;
+
+### build/index.d.ts#lastHoldSchema
+export declare const lastHoldSchema: z.ZodType<LastHold, LastHold>;
 
 ### build/index.d.ts#lastRound
 export declare function lastRound(fetched: Readonly<Record<string, Instant>>): Instant | undefined;

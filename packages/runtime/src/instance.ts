@@ -52,6 +52,7 @@ import {
   type Expectation,
   type ExpectationConfig,
   type HealthPayload,
+  type LastHold,
   type FeedPayload,
   type HistoryPayload,
   type InterestsPayload,
@@ -903,6 +904,8 @@ export interface InstanceOptions {
    * each source (AL-182). The default is none: then the route removes only the tokens of a known shape and the paths of URLs.
    */
   readonly secretValues?: readonly string[];
+  /** The last hold of the runtime before this start, from the record of the supervisor. The health route tells it. */
+  readonly lastHold?: LastHold;
   readonly log: RuntimeLog;
   /** The monotonic clock of the service. The loop and the pace of the sources use it. */
   readonly clock: Clock;
@@ -1890,6 +1893,7 @@ export function openInstance(options: InstanceOptions): Instance {
       channels: runtime.channels(),
       channelDown: channelDownPolicy(runtime.config.channelDown),
       secrets: options.secretValues ?? [],
+      ...(options.lastHold === undefined ? {} : { lastHold: options.lastHold }),
       }),
     );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.

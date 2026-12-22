@@ -26,8 +26,24 @@ import { CONTEXT_SHAPES, redactSecrets, redactSecretShapes, SECRET_SHAPES, type 
 /**
  * The name of the format of the health payload. A change that breaks a reader gets a new name. The fifth format adds the
  * message of the last failure of a source (AL-182). The sixth format adds the sources that are down for a long time (AL-287).
+ * The seventh format adds the last hold of the runtime.
  */
-export const HEALTH_FORMAT = "alerts-health/6";
+export const HEALTH_FORMAT = "alerts-health/7";
+
+/** The longest token of a hold. A deploy makes the token. */
+export const HOLD_TOKEN_LIMIT = 64;
+
+/** The last hold of the runtime that ended. In a hold, a deploy keeps the runtime of this copy stopped. */
+export interface LastHold {
+  /** The token of the hold. The deploy writes it into the mark of the hold. */
+  readonly token: string;
+  /** The time at which the supervisor started to stop the runtime, or its first read of the mark when no runtime ran. */
+  readonly from: Instant;
+  /** The time at which the supervisor started the runtime again. */
+  readonly to: Instant;
+  /** This value is `true` when the hold ended at its time limit, and `false` when the deploy released it. */
+  readonly expired: boolean;
+}
 
 /** The most UTF-16 code units of the message of the last failure in the payload. A longer message is cut, with `…` at its end. */
 export const FAILURE_MESSAGE_LIMIT = 300;
@@ -165,6 +181,8 @@ export interface HealthPayload {
   readonly balances: readonly BalanceHealth[];
   readonly reads: readonly ReadHealth[];
   readonly channels: readonly ChannelHealth[];
+  /** The last hold of the runtime before its start. A copy with no hold so far has none. */
+  readonly lastHold?: LastHold;
 }
 
 /** These are the inputs of the payload of the health route. */
@@ -195,6 +213,8 @@ export interface HealthPayloadInput {
   readonly secrets?: readonly Secret[];
   /** The time with no good fetch after which a down source is in `longDown`. The default is `LONG_DOWN_AFTER`. */
   readonly longDownAfter?: Duration;
+  /** The last hold of the runtime before its start. The default is no hold. */
+  readonly lastHold?: LastHold;
 }
 
 /**
@@ -253,5 +273,6 @@ export function healthPayload(input: HealthPayloadInput): HealthPayload {
     balances: input.balances.map((balance) => ({ balance, stages: balanceStages(balance, now) })),
     reads: input.reads,
     channels: (input.channels ?? []).map((snapshot) => ({ ...snapshot, down: snapshot.run !== undefined && runOpens(snapshot.run, policy) })),
+    ...(input.lastHold === undefined ? {} : { lastHold: input.lastHold }),
   };
 }

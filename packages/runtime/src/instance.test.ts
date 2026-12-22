@@ -712,6 +712,12 @@ describe("openInstance", () => {
     expect(after.view.incidents.some((incident) => incident.level !== "none")).toBe(true);
   });
 
+  it("names the last hold in the health, and no hold for a copy with none", () => {
+    const lastHold = { token: "d1", from: T0 - 90_000, to: T0 - 30_000, expired: false };
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { lastHold }).instance.health().lastHold).toEqual(lastHold);
+    expect("lastHold" in open().instance.health()).toBe(false);
+  });
+
   it("gives the health of the last pass with the redacted message of each failure, and the quotas at the time of the read", async () => {
     const { instance, clock } = await open();
     const before = instance.health();
