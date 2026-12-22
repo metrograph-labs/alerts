@@ -1,0 +1,72 @@
+/**
+ * The time limit of the requests of a source from its measured request times. A hand limit is one number for all days. A
+ * source with a long tail of answer times then fails on each slow day, and no fault is there.
+ *
+ * The limit is the upper bound of a high quantile of the measured times. The hand limit is the floor, and a multiple of
+ * the hand limit is the ceiling. The functions are pure: the same times give the same limit.
+ */
+
+import type { Duration, SourceId } from "@mark1russell7/alerts";
+import { quantileInterval, quantileSamples } from "@mark1russell7/rigor-statistics";
+
+/** The time of one request. */
+export interface RequestTime {
+  /** The time from the send to the answer, or to the time limit, in milliseconds. */
+  readonly ms: Duration;
+  /** The value is `false` when no answer came in the limit. The true time is then longer than `ms`, and it is not known. */
+  readonly answered: boolean;
+}
+
+/** The measured time of an answer. The value `null` is a request with no answer in its limit. */
+export type MeasuredTime = Duration | null;
+
+/** The limits of the requests of all sources. A requester asks for the limit of each request, and gives its time back. */
+export interface RequestLimits {
+  /** This function gives the limit of the next request of a source. The hand limit is the limit that the source gives. */
+  readonly limit: (source: SourceId, hand: Duration) => Duration;
+  /** This function takes the time of one request of a source. */
+  readonly note: (source: SourceId, time: RequestTime) => void;
+}
+
+/** The options of `liveRequestLimit`. */
+export interface RequestLimitOptions {
+  /** The quantile of the times. The default is the quantile of `REQUEST_LIMITS`. */
+  readonly quantile?: number;
+  /** The level of confidence of the upper bound. The default is the level of `REQUEST_LIMITS`. */
+  readonly level?: number;
+  /** The longest limit that the caller can use. A hand limit above it stays the limit. The default is no such limit. */
+  readonly most?: Duration;
+}
+
+/** The default quantile and level: the upper bound of the 99th percentile of the times, at the level 0.95. */
+export const REQUEST_LIMITS: { readonly quantile: number; readonly level: number } = { quantile: 0.99, level: 0.95 };
+
+/** The fewest times that give an upper bound at `REQUEST_LIMITS`. */
+export const REQUEST_TIMES_NEEDED: number = quantileSamples(REQUEST_LIMITS.quantile, REQUEST_LIMITS.level);
+
+/**
+ * The most times of one source that a store keeps. This count is four times `REQUEST_TIMES_NEEDED`. Thus the rank of
+ * the bound is below the longest time, and one long time does not set the limit.
+ */
+export const REQUEST_TIME_WINDOW: number = 4 * REQUEST_TIMES_NEEDED;
+
+/** The longest limit as a multiple of the hand limit. Thus a source that is down does not hold a pass for a long time. */
+export const REQUEST_LIMIT_CEILING = 2;
+
+/**
+ * This function gives the time limit of the requests of a source from its measured times. The limit is the upper bound of
+ * the quantile of the times. With too few times for an upper bound, the limit is the hand limit.
+ *
+ * - The hand limit is the floor. Thus a measured limit does not add a timeout at any time.
+ * - The ceiling is `REQUEST_LIMIT_CEILING` times the hand limit, or `most` when `most` is shorter.
+ * - A request with no answer counts as a time above each limit. A limit cuts the tail of the times, and the times below it
+ *   do not show the cut. When the bound falls on such a request, the limit is the ceiling.
+ */
+export function liveRequestLimit(times: readonly MeasuredTime[], hand: Duration, options: RequestLimitOptions = {}): Duration {
+  const { quantile, level } = { ...REQUEST_LIMITS, ...options };
+  if (times.length < quantileSamples(quantile, level)) return hand;
+  const bound = quantileInterval(times.map((time) => time ?? Number.POSITIVE_INFINITY), quantile, level).high;
+  const ceiling = Math.max(hand, Math.min(REQUEST_LIMIT_CEILING * hand, options.most ?? Number.POSITIVE_INFINITY));
+  // The timer of a request takes whole milliseconds.
+  return Math.min(Math.max(Math.ceil(bound), hand), ceiling);
+}

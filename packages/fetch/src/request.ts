@@ -10,6 +10,7 @@ import { redactSecrets } from "@mark1russell7/text/redact";
 import { ApiError, poll, send, type Answer, type Conditions, type Pace, type Send, type Transport } from "polite-crawler/api";
 
 import { failureOf, type Detail } from "./failure.ts";
+import type { RequestLimits } from "./limits.ts";
 
 /** The time limit of one request when the source gives none, in milliseconds. */
 export const DEFAULT_TIMEOUT_MS = 15_000;
@@ -33,6 +34,11 @@ export interface RequesterOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `DEFAULT_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /**
+   * The limits from the measured times of the sources. With them, `timeoutMs` is the hand limit: the floor of the limit of
+   * each request. The requester gives the time of each request back. The default is no measured limit.
+   */
+  readonly limits?: RequestLimits | undefined;
   /** The reader of the problem text of an answer that is not a success. The default reads no text. */
   readonly detail?: Detail;
   /**
@@ -59,6 +65,11 @@ export interface RequestPath {
    * reply has the body in `bytes`, for a binary body, for example a protobuf message.
    */
   readonly read?: "text" | "bytes";
+  /**
+   * The value is `true` for a request whose failure does not fail the fetch. The request keeps the hand limit, and its time
+   * is not a measured time. Thus an extra request does not use the time that the fetch has for its data. The default is `false`.
+   */
+  readonly optional?: boolean;
 }
 
 /** A GET, with a store of validators or with no store. */
@@ -93,7 +104,7 @@ export interface Requester {
   readonly baseUrl: string;
   /** The host of the base URL. The scheduler of polite-crawler keeps one pace for each host. */
   readonly host: string;
-  /** The time limit of one request, in milliseconds. */
+  /** The hand limit of one request, in milliseconds. A measured limit is this time or longer. */
   readonly timeoutMs: number;
   /** This function sends one request: a GET, or a POST with a body. It throws only when the signal of the caller aborts. */
   get(request: Request, signal?: FetchSignal): Promise<Requested>;
@@ -128,6 +139,10 @@ function withoutEndSlashes(url: string): string {
  * - An answer that is not a success gives the failure of `failureOf`.
  * - The abort of the signal of the caller throws its reason. It is not a failure of the source.
  *
+ * With `options.limits`, the measured limit replaces the hand limit. A success and the end of the time limit give a
+ * measured time. An abort of the caller, a fault of the network and an error answer give none, because they do not tell
+ * the time of a good answer.
+ *
  * The message of each failure has no secret of `options.secrets`: `redactSecrets` of `@mark1russell7/text` removes them.
  */
 export function createRequester(options: RequesterOptions): Requester {
@@ -145,14 +160,16 @@ export function createRequester(options: RequesterOptions): Requester {
     ...(answer === undefined ? {} : { answer }),
   });
 
-  async function get({ path, what, body, conditions, read }: Request, signal?: FetchSignal): Promise<Requested> {
+  async function get({ path, what, body, conditions, read, optional }: Request, signal?: FetchSignal): Promise<Requested> {
     const stop = abortSignalOf(signal);
     const url = `${baseUrl}${path}`;
+    const limits = optional === true ? undefined : options.limits;
+    const limit = limits?.limit(source, timeoutMs) ?? timeoutMs;
     let timedOut = false;
     let latency = 0;
     // The latency is the time of the transport only. The wait of the scheduler is not part of it.
     const timed: Transport = async (exchange, outer) => {
-      const own = AbortSignal.timeout(timeoutMs);
+      const own = AbortSignal.timeout(limit);
       own.addEventListener("abort", () => (timedOut = true), { once: true });
       const started = now();
       try {
@@ -168,12 +185,18 @@ export function createRequester(options: RequesterOptions): Requester {
       answer = conditions === undefined ? await send(pace, timed, input, stop) : await poll(pace, timed, conditions, input, stop);
     } catch (error) {
       if (signal?.aborted === true) throw error;
-      if (timedOut) return failed(url, { kind: "timeout", message: `no answer in ${String(timeoutMs)} ms: ${url}` });
+      if (timedOut) {
+        limits?.note(source, { ms: limit, answered: false });
+        return failed(url, { kind: "timeout", message: `no answer in ${String(limit)} ms: ${url}` });
+      }
       const message = error instanceof ApiError ? error.message : errorMessage(error);
       return failed(url, { kind: "network", message });
     }
     const { outcome } = answer.classified;
-    if (outcome === "ok" || (outcome === "not-modified" && conditions !== undefined)) return { ok: true, url, answer, latency };
+    if (outcome === "ok" || (outcome === "not-modified" && conditions !== undefined)) {
+      limits?.note(source, { ms: latency, answered: true });
+      return { ok: true, url, answer, latency };
+    }
     return failed(url, failureOf(answer, detail), answer);
   }
 

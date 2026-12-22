@@ -3,6 +3,7 @@ import type { Condition, Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { problemDetail } from "./failure.ts";
+import type { RequestLimits, RequestTime } from "./limits.ts";
 import { abortSignalOf, createRequester, DEFAULT_TIMEOUT_MS, type RequesterOptions } from "./request.ts";
 
 const START = Date.parse("2026-11-15T00:00:00.000Z");
@@ -175,6 +176,81 @@ describe("createRequester", () => {
       });
     const { requester } = requesterWith([hangs]);
     await expect(requester.get({ path: "/a", what: "a" }, controller.signal)).rejects.toThrow("the caller stops");
+  });
+});
+
+describe("the measured limits of a requester", () => {
+  /** This function gives limits with one fixed limit, and the record of their calls. */
+  const fixedLimits = (limit: number) => {
+    const asked: [SourceId, number][] = [];
+    const noted: [SourceId, RequestTime][] = [];
+    const limits: RequestLimits = {
+      limit: (source, hand) => {
+        asked.push([source, hand]);
+        return limit;
+      },
+      note: (source, time) => noted.push([source, time]),
+    };
+    return { limits, asked, noted };
+  };
+  const hangs: Step = (_exchange, signal) =>
+    new Promise<Reply>((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason as Error), { once: true });
+    });
+
+  it("asks for the limit with the hand limit of the source, and gives the time of each success back", async () => {
+    const { limits, asked, noted } = fixedLimits(60_000);
+    const { requester, clock } = requesterWith([async () => (clock.move(1234), reply(200, "[]"))], { limits, timeoutMs: 30_000 });
+    expect(requester.timeoutMs).toBe(30_000);
+    expect(await requester.get({ path: "/a", what: "a" })).toMatchObject({ ok: true, latency: 1234 });
+    expect(asked).toEqual([["test-api", 30_000]]);
+    expect(noted).toEqual([["test-api", { ms: 1234, answered: true }]]);
+  });
+
+  it("gives the hand limit of the package to the limits when the source gives none", async () => {
+    const { limits, asked } = fixedLimits(60_000);
+    await requesterWith([reply(200)], { limits }).requester.get({ path: "/a", what: "a" });
+    expect(asked).toEqual([["test-api", DEFAULT_TIMEOUT_MS]]);
+  });
+
+  it("gives the time of a 304 answer of a conditional request back", async () => {
+    const { limits, noted } = fixedLimits(60_000);
+    const conditions = { get: () => ({ etag: '"1"' }) as Condition, set: () => undefined };
+    expect(await requesterWith([reply(304)], { limits }).requester.get({ path: "/a", what: "a", conditions })).toMatchObject({ ok: true });
+    expect(noted).toHaveLength(1);
+  });
+
+  it("stops a request at the measured limit, names it in the failure, and notes a request with no answer", async () => {
+    const { limits, noted } = fixedLimits(20);
+    const { requester } = requesterWith([hangs], { limits, timeoutMs: 10 });
+    expect(await requester.get({ path: "/a", what: "a" })).toMatchObject({ ok: false, failure: { kind: "timeout", message: "no answer in 20 ms: https://api.test/v1/a" } });
+    expect(noted).toEqual([["test-api", { ms: 20, answered: false }]]);
+  });
+
+  it("keeps the hand limit for an optional request, and does not note its time", async () => {
+    const { limits, asked, noted } = fixedLimits(60_000);
+    const { requester } = requesterWith([hangs, reply(200)], { limits, timeoutMs: 20 });
+    expect(await requester.get({ path: "/a", what: "a", optional: true })).toMatchObject({ ok: false, failure: { kind: "timeout", message: "no answer in 20 ms: https://api.test/v1/a" } });
+    expect(await requester.get({ path: "/a", what: "a", optional: true })).toMatchObject({ ok: true });
+    expect([asked, noted]).toEqual([[], []]);
+  });
+
+  it("notes no time for an error answer, a fault of the network or the abort of the caller", async () => {
+    const { limits, noted } = fixedLimits(60_000);
+    const controller = new AbortController();
+    const fault: Step = async () => {
+      throw new Error("connection reset");
+    };
+    const stopped: Step = (exchange, signal) => {
+      const answer = (hangs as Exclude<Step, Reply>)(exchange, signal);
+      controller.abort(new Error("the caller stops"));
+      return answer;
+    };
+    const { requester } = requesterWith([reply(500), fault, stopped], { limits });
+    expect(await requester.get({ path: "/a", what: "a" })).toMatchObject({ ok: false, failure: { kind: "server" } });
+    expect(await requester.get({ path: "/a", what: "a" })).toMatchObject({ ok: false, failure: { kind: "network" } });
+    await expect(requester.get({ path: "/a", what: "a" }, controller.signal)).rejects.toThrow("the caller stops");
+    expect(noted).toEqual([]);
   });
 });
 
