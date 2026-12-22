@@ -2896,6 +2896,19 @@ The API also serves the built local page (`packages/site/dist`) on the same addr
 - The page is stale when a source file of a package is newer than `local.html`. The source files are `PAGE_SOURCES`.
 - An install with `--prod` has no `vite`, thus a copy on that install serves no page. The warning does not change the exit code of `status`.
 
+#### The atlas
+
+The page `atlas.html` shows the whole system on one page. The runtime serves it next to `local.html`. It names no person and no place, thus a person can show it to others.
+
+- The milestones: one bar for each milestone of [`ROADMAP.md`](ROADMAP.md). The plugin `milestonesFile` counts the items at the build and writes the bars into the page. A status that the plugin does not know stops the build.
+- The live public incidents: a globe, and a flat map in a browser with no WebGL 2. `publicMap` keeps only the incidents of the feed (`GET /feed`). Thus a private report and a report of the system are not on the page. It also removes each place and the basemap.
+- The calculation of one priority (`prioritySteps`): the reports, the merge, the facts, the standard table, the level of the copy and the shadow score.
+- The setup (`setupGraph`): the counts of the sources, the watched kinds, the copies, the places, the channels and the people. A part with no read has no count.
+- The risk of the present (`riskPanel`): the band of the CAP certainty for each kind with a live incident at a watched place. The page holds each security chance, because the area of such an alert is much larger than the reach of one event.
+- The sources: the health panel of the local page.
+
+The map comes first in each refresh, and the other routes only after a good map. Each read of a refresh sends one `traceparent`. A failed read of the map shows the shared error view. The public site also has the page, with the bars and the error view only.
+
 ### The health route
 
 The route `GET /health` of the runtime gives the `HealthPayload` of `healthPayload`. The page reads it on its own origin, next to the map. `healthPayloadSchema` checks it.
