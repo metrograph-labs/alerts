@@ -12,7 +12,7 @@ import { createLoop, type LoopTimes } from "./loop.ts";
 import { exportedLogger, exportLogger, OUTPUT_LINE_EVENT, outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
-import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, TRACE_VIEW_VARIABLE, traceViewOf, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
+import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, TRACE_VIEW_VARIABLE, traceViewOf, UPTIME_FLIP_EVENT, UPTIME_READ_MARK, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
 
 const SECOND = 1000;
 const T0 = Date.UTC(2026, 3, 1, 18);
@@ -256,6 +256,21 @@ describe("the up time events in the log export", () => {
     expect(started[1]).toMatchObject({ timestamp: T0 - 30 * SECOND, attributes: { "alerts.uptime.state": "up", "alerts.uptime.flip_at_ms": T0 - 30 * SECOND } });
     // An old event has no start of the span. Its record stays at the time of the flip.
     expect(uptimeLogRecords([flipDown])[0]?.timestamp).toBe(T0 - 60 * SECOND);
+  });
+
+  it("gives a flip record with the mark read at the time of the read, after the mark window-start (AL-319)", () => {
+    const start = shares.time - 7 * 24 * 60 * 60_000;
+    const records = uptimeLogRecords([{ ...shares, windowStart: { at: start, up: false }, readState: { at: shares.time, up: true } }]);
+    expect(records.map((record) => [record.eventName, record.timestamp, record.attributes?.["alerts.uptime.mark"]])).toEqual([
+      [UPTIME_FLIP_EVENT, start, UPTIME_WINDOW_START_MARK],
+      [UPTIME_FLIP_EVENT, shares.time, UPTIME_READ_MARK],
+      ...shares.windows.map(() => [UPTIME_WINDOW_EVENT, shares.time, undefined]),
+    ]);
+    expect(records[1]).toMatchObject({
+      severityText: "INFO",
+      body: "The check joint was up at the read.",
+      attributes: { "alerts.check": "joint", "alerts.uptime.state": "up", "alerts.uptime.mark": "read" },
+    });
   });
 
   it("gives a flip record with the mark window-start at the start of the window, before the records of the shares (AL-297)", () => {

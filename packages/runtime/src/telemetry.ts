@@ -21,7 +21,7 @@
 import { readFile } from "node:fs/promises";
 import { startNodeContext, type NodeContext, type NodeContextOptions } from "@mark1russell7/otel-ts/node/context";
 import { withRuntimeMetrics, type StoppableTelemetry } from "@mark1russell7/otel-ts/node/env";
-import { STATUS_KIND, type Report } from "@mark1russell7/alerts";
+import { STATUS_KIND, type Instant, type Report } from "@mark1russell7/alerts";
 import { logs, metrics, SeverityNumber, type Logger, type LogRecord, type Meter } from "@opentelemetry/api";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
 
@@ -102,6 +102,13 @@ export const UPTIME_FLIP_EVENT = "alerts.uptime.flip";
  */
 export const UPTIME_WINDOW_START_MARK = "window-start";
 
+/**
+ * The mark of the flip record that gives the state of a check at the time of a read (AL-319). The runtime sends a flip only one
+ * time, thus the sink can lose one, for example a flip before the start of the export. With this record at each read, a lost
+ * flip gives a wrong state in the sink only until the next read.
+ */
+export const UPTIME_READ_MARK = "read";
+
 /** The name of the event of the up share of a check in one window, in the log export (AL-262). */
 export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
 
@@ -109,6 +116,7 @@ export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
  * This function gives the log records of the up time events of one read (AL-262). A flip gives one record at the time of the
  * flip. A down flip has the severity `WARN`. The up shares give one record for each window, at the time of the write. An up
  * time event with the state at the window start also gives a flip record at that start, with the mark `window-start` (AL-297).
+ * An up time event with the state at the read gives a flip record at the time of that state, with the mark `read` (AL-319).
  *
  * A down flip that starts a down span gives its record at the start of the span: the last ping before the flip. Thus the sink
  * measures the down time of the runtime. The attribute `alerts.uptime.flip_at_ms` of each flip record holds the time of the flip.
@@ -143,18 +151,23 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
         "alerts.uptime.limit_ms": event.limit,
       },
     }));
-    const start = event.windowStart;
-    if (start === undefined) return windows;
-    const state = start.up ? "up" : "down";
-    const mark: LogRecord = {
-      eventName: UPTIME_FLIP_EVENT,
-      timestamp: start.at,
-      severityNumber: SeverityNumber.INFO,
-      severityText: "INFO",
-      body: `The check ${event.check} was ${state} at the start of the window.`,
-      attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.mark": UPTIME_WINDOW_START_MARK },
+    const mark = (at: Instant, up: boolean, kind: string, when: string): LogRecord => {
+      const state = up ? "up" : "down";
+      return {
+        eventName: UPTIME_FLIP_EVENT,
+        timestamp: at,
+        severityNumber: SeverityNumber.INFO,
+        severityText: "INFO",
+        body: `The check ${event.check} was ${state} ${when}.`,
+        attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.mark": kind },
+      };
     };
-    return [mark, ...windows];
+    const { windowStart: start, readState: read } = event;
+    return [
+      ...(start === undefined ? [] : [mark(start.at, start.up, UPTIME_WINDOW_START_MARK, "at the start of the window")]),
+      ...(read === undefined ? [] : [mark(read.at, read.up, UPTIME_READ_MARK, "at the read")]),
+      ...windows,
+    ];
   });
 }
 

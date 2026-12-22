@@ -75,6 +75,29 @@ describe("the down time of the flip records in the sink", () => {
     compareEachRead(flips, 15 * MINUTE, [...READS.slice(0, 24), at, T0 + 2 * DAY]);
   });
 
+  it("corrects a lost up flip at the next read: the record of the read is up from the last flip or the lag before the read", () => {
+    // The check is down from 10:00 to 11:00. The sink does not get the up flip. The read at 12:00 gives its state.
+    const flips = [{ at: T0 + 10 * HOUR + 15 * MINUTE, up: false }, { at: T0 + 11 * HOUR, up: true }];
+    const at = T0 + 12 * HOUR;
+    const read = uptimeRead({ flips, status: "up", lag: 15 * MINUTE, at, window: WINDOW });
+    expect(read.readState).toEqual({ at: at - 15 * MINUTE, up: true });
+    const events = uptimeEvents({ ...read, at, limit: JOINT_LIMIT }, at, "").filter((event) => !(event.type === "flip" && event.up));
+    const records = uptimeLogRecords(events)
+      .filter((record) => record.eventName === UPTIME_FLIP_EVENT)
+      .map((record) => ({ timeMs: Number(record.timestamp), up: record.attributes?.["alerts.uptime.state"] === "up" }))
+      .sort((a, b) => a.timeMs - b.timeMs);
+    // The down time ends 15 minutes before the read. With no record of the read, it has no end.
+    expect(measureStates(records, at - WINDOW, at + 10 * HOUR)).toBe(HOUR + 45 * MINUTE);
+  });
+
+  it("gives an up read no time in the lag before it, because a later down flip can start its span there", () => {
+    const input = { status: "up", lag: 15 * MINUTE, window: WINDOW };
+    const up = { at: T0 + 11 * HOUR, up: true };
+    expect(uptimeRead({ ...input, flips: [up], at: up.at + 5 * MINUTE }).readState).toEqual(up);
+    expect(uptimeRead({ ...input, flips: [], at: up.at }).readState).toEqual({ at: up.at - 15 * MINUTE, up: true });
+    expect(uptimeRead({ ...input, flips: [{ at: up.at, up: false }], at: up.at + MINUTE }).readState).toEqual({ at: up.at + MINUTE, up: false });
+  });
+
   it("is the down time of the runtime for each day of flips, lag and hour of the reads", () => {
     const day = fc
       .uniqueArray(fc.integer({ min: 0, max: 24 * 60 - 1 }), { maxLength: 10 })

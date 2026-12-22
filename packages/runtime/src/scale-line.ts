@@ -15,7 +15,7 @@ import type { RuntimeLevels } from "./metrics.ts";
 import { ROUTE_LINE_FORMAT } from "./route-line.ts";
 
 /** The levels of the scale line, in the order of the texts. */
-export const SCALE_LEVELS = ["persons", "feeds", "incidents"] as const satisfies readonly (keyof RuntimeLevels)[];
+export const SCALE_LEVELS: readonly (keyof RuntimeLevels)[] = ["persons", "feeds", "incidents"];
 
 const LEVEL_TEXT: Readonly<Record<keyof RuntimeLevels, string>> = { persons: "persons", feeds: "transit feeds", incidents: "open incidents" };
 

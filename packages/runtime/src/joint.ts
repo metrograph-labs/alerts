@@ -206,6 +206,25 @@ export interface UptimeRead {
   readonly windows: readonly UptimeWindow[];
   /** The state of the check at the start of the window of the watch, by the rules of `jointDownTime` (AL-297). */
   readonly windowStart?: WindowStart;
+  /**
+   * The last certain state of the check at the read, by the same rules (AL-319). The sink adds a record of it to the flips. Thus
+   * a flip that did not get to the sink gives a wrong state only until the next read.
+   */
+  readonly readState?: WindowStart;
+}
+
+/**
+ * This function gives the last certain state of a check at a read (AL-319). A window of length 0 starts at the read, thus
+ * `upAtWindowStart` gives the state.
+ *
+ * - A down state is certain at the read.
+ * - An up state is certain only at the read less the lag, or at the last flip when it is later. A down flip after the read can
+ *   start its span in the lag before it. An up record in that lag hides the span from the sink.
+ */
+function readStateOf(input: DownInput): WindowStart {
+  if (!upAtWindowStart({ ...input, window: 0 })) return { at: input.at, up: false };
+  const last = Math.max(...input.flips.filter((flip) => flip.at <= input.at).map((flip) => flip.at), input.at - input.lag);
+  return { at: last, up: true };
 }
 
 /**
@@ -215,16 +234,17 @@ export interface UptimeRead {
  * - The flips are those of the largest window, from the earliest. Each down flip that starts a span has its `spanStart`.
  * - The state at the window start is down when the down time has a span from that start. A start in the lag before a down
  *   flip is thus down too, as in the sum.
+ * - The state of the read is at the newest time where it is certain (`readStateOf`).
  * - Thus the down time of the flip records over the window, with the record of the window start, is the down time of the read.
  */
-export function uptimeRead(input: DownInput): DownSum & UptimeRead & { readonly windowStart: WindowStart } {
+export function uptimeRead(input: DownInput): DownSum & UptimeRead & { readonly windowStart: WindowStart; readonly readState: WindowStart } {
   const { window, ...rest } = input;
   const sum = jointDownTime(input);
   const largest = Math.max(window, ...UPTIME_WINDOWS.map(({ size }) => size));
   const recent = flipsWithSpanStarts({ ...input, window: largest });
   const from = input.at - window;
   const windowStart: WindowStart = { at: from, up: downSpanList(input)[0]?.start !== from };
-  return { ...sum, flips: recent, windows: uptimeWindows(rest), windowStart };
+  return { ...sum, flips: recent, windows: uptimeWindows(rest), windowStart, readState: readStateOf(input) };
 }
 
 /** The answer of a reader of the joint down time. A reader does not throw. A throw is a failure too. */
@@ -319,7 +339,14 @@ export function uptimeEvents(uptime: JointUptime, time: Instant, tag: string, ch
   const flips = uptime.flips.map(
     (flip): FlipEvent => ({ ...envelope("flip", `flip:${check}:${String(flip.at)}:${flip.up ? "up" : "down"}`, time), check, up: flip.up, flipAt: flip.at, ...(flip.spanStart === undefined ? {} : { spanStart: flip.spanStart }) }),
   );
-  const shares: UptimeEvent = { ...envelope("uptime", `uptime:${check}:${String(uptime.at)}${tag}`, time), check, limit: uptime.limit, windows: uptime.windows, ...(uptime.windowStart === undefined ? {} : { windowStart: uptime.windowStart }) };
+  const shares: UptimeEvent = {
+    ...envelope("uptime", `uptime:${check}:${String(uptime.at)}${tag}`, time),
+    check,
+    limit: uptime.limit,
+    windows: uptime.windows,
+    ...(uptime.windowStart === undefined ? {} : { windowStart: uptime.windowStart }),
+    ...(uptime.readState === undefined ? {} : { readState: uptime.readState }),
+  };
   return [...flips, shares];
 }
 
@@ -370,7 +397,17 @@ export function jointWatch(options: JointWatchOptions): JointWatch {
       if (!reading.ok) return reading.message;
       if (!(Number.isFinite(reading.down) && reading.down >= 0 && Number.isInteger(reading.spans) && reading.spans >= 0)) return `The read of the ${what} gave no valid sum.`;
       read = { down: reading.down, spans: reading.spans, at };
-      uptime = reading.flips === undefined || reading.windows === undefined ? undefined : { flips: reading.flips, windows: reading.windows, at, limit: downLimit, ...(reading.windowStart === undefined ? {} : { windowStart: reading.windowStart }) };
+      uptime =
+        reading.flips === undefined || reading.windows === undefined
+          ? undefined
+          : {
+              flips: reading.flips,
+              windows: reading.windows,
+              at,
+              limit: downLimit,
+              ...(reading.windowStart === undefined ? {} : { windowStart: reading.windowStart }),
+              ...(reading.readState === undefined ? {} : { readState: reading.readState }),
+            };
       return undefined;
     },
   });
@@ -394,8 +431,13 @@ export function jointWatch(options: JointWatchOptions): JointWatch {
       // The flips keep their times: they come from the clock of Healthchecks.io.
       // The start of the window moves with the time of the read, because it is the time of the read minus the window.
       if (uptime !== undefined) {
-        const { windowStart } = uptime;
-        uptime = { ...uptime, at: uptime.at + size, ...(windowStart === undefined ? {} : { windowStart: { ...windowStart, at: windowStart.at + size } }) };
+        const { windowStart, readState } = uptime;
+        uptime = {
+          ...uptime,
+          at: uptime.at + size,
+          ...(windowStart === undefined ? {} : { windowStart: { ...windowStart, at: windowStart.at + size } }),
+          ...(readState === undefined ? {} : { readState: { ...readState, at: readState.at + size } }),
+        };
       }
     },
   };

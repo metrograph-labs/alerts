@@ -406,6 +406,8 @@ export interface UptimeEvent extends Envelope<"uptime"> {
   readonly windows: readonly UptimeWindow[];
   /** The state of the check at the start of the window of the watch (AL-297). An old event has no such field. */
   readonly windowStart?: WindowStart;
+  /** The last certain state of the check at the read (AL-319). An old event has no such field. */
+  readonly readState?: WindowStart;
 }
 
 /** One event of the log of the runtime. */
