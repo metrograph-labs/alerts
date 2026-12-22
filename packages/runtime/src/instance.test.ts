@@ -50,6 +50,8 @@ import { SWPC_KINDS } from "@mark1russell7/alerts-source-swpc";
 import { CATALOG_URL, sourceIdOf, type CatalogCopy } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { KEV_KINDS } from "@mark1russell7/alerts-source-cisa-kev";
 import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
+import type { Ask, AskRequest } from "@mark1russell7/alerts-news-reader";
+import { NEWS_DESCRIPTOR, NEWS_SPEND_KEY, newsSpendQuota, quotaSpendStore } from "@mark1russell7/alerts-source-news";
 import { CONFLICT_EVENTS_MEASURE, GDELT_DESCRIPTOR } from "@mark1russell7/alerts-source-gdelt";
 import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
@@ -65,7 +67,7 @@ import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd,
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkWatches, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
+import { checkWatches, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -431,6 +433,12 @@ const STATUS_HOSTS: ReadonlyMap<string, StatusPage> = new Map(STATUS_PAGES.map((
  *
  * Each exchange takes `delay` milliseconds of real time, as on a busy runner. With `Infinity`, no exchange ends.
  */
+/** The answer of the DOC API of GDELT: one synthetic article about a flash flood, 15 minutes before the time of the tests. */
+function newsAnswer(): string {
+  const seendate = new Date(T0 - 15 * MINUTE).toISOString().replace(/[-:]|\.\d{3}/gu, "");
+  return JSON.stringify({ articles: [{ url: "https://news.example/flood", url_mobile: "", title: "Breaking: flash flooding closes roads in a river valley town", seendate, socialimage: "", domain: "news.example", language: "English", sourcecountry: "Exampleland" }] });
+}
+
 /** The answer of the California attorney general to the request of its list: the header with no notice. */
 function californiaAnswer(): string {
   return '"Organization Name","Date(s) of Breach  (if known)","Reported Date"\r\n';
@@ -464,6 +472,8 @@ function network(delay = 0) {
     if (url.hostname === "api.cloudflare.com") return { status: 200, statusText: "OK", headers: { "content-type": "application/json;charset=UTF-8" }, body: radarAnswer(url) };
     if (url.hostname === "rssfeed.azure.status.microsoft") return { status: 200, statusText: "OK", headers: { "content-type": "text/xml; charset=utf-8" }, body: azureAnswer() };
     if (CERT_FEEDS.has(`${url.origin}${url.pathname}`)) return { status: 200, statusText: "OK", headers: { "content-type": "application/rss+xml" }, body: certAnswer() };
+    if (url.hostname === "api.gdeltproject.org") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: newsAnswer() };
+    if (url.hostname === "nominatim.openstreetmap.org") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: JSON.stringify([{ lat: "10.5", lon: "20.25", display_name: "A river valley town" }]) };
     if (url.hostname === "www.nasdaqtrader.com") return { status: 200, statusText: "OK", headers: { "content-type": "text/xml" }, body: haltsAnswer() };
     if (url.hostname === "www.cisa.gov") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: kevAnswer() };
     if (url.hostname === "api.energy-charts.info") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: energyChartsAnswer(url) };
@@ -1074,6 +1084,60 @@ describe("openInstance", () => {
     // The files of the runtime log hold no token: no observation, no failure and no record.
     const folder = opened.at(-1)!.folder;
     for (const name of readdirSync(folder)) expect(readFileSync(join(folder, name)).includes(token), name).toBe(false);
+  });
+
+  describe("the news reader of a copy (AL-34)", () => {
+    const NEWS_COPY = (news: NonNullable<CopySettings["news"]>): CopySettings => ({ ...ONLY_COPY, news });
+    const model = () => {
+      const calls: AskRequest[] = [];
+      const ask: Ask = async (request) => {
+        calls.push(request);
+        return { answer: { kind: "met.flood.flash", place: "a river valley town", probability: 0.9, reason: "roads closed by water" }, usage: { inputTokens: 1000, outputTokens: 100 } };
+      };
+      return { ask, calls };
+    };
+    const newsHosts = (net: ReturnType<typeof network>): string[] => net.exchanges.map((exchange) => new URL(exchange.url).hostname).filter((host) => host === "api.gdeltproject.org" || host === "nominatim.openstreetmap.org");
+
+    it("is no source of a copy with no field news", async () => {
+      const { instance, clock, net } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { newsAsk: model().ask, spendStore: memoryQuotaStore() });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).not.toContain(NEWS_DESCRIPTOR.id);
+      expect(newsHosts(net)).toEqual([]);
+    });
+
+    it("reads the news with the free rules and no model when the field has no cap", async () => {
+      const { ask, calls } = model();
+      const { instance, clock, net } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: NEWS_COPY({}), newsAsk: ask, spendStore: memoryQuotaStore() });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).toContain(NEWS_DESCRIPTOR.id);
+      expect(newsHosts(net)).toEqual(["api.gdeltproject.org"]);
+      expect(calls).toEqual([]);
+      expect(pass.view.health.find((health) => health.source === NEWS_DESCRIPTOR.id)?.state).toBe("healthy");
+    });
+
+    it("reads the news with the ladder under the cap, asks the geocoder one time, and counts the spend in the store", async () => {
+      const { ask, calls } = model();
+      const spendStore = memoryQuotaStore();
+      const { instance, clock, net } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: NEWS_COPY({ cap: 25, geocode: true }), newsAsk: ask, spendStore });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).toContain(NEWS_DESCRIPTOR.id);
+      expect(calls.map((call) => call.model)).toEqual(["claude-haiku-5-5"]);
+      expect(newsHosts(net)).toEqual(["api.gdeltproject.org", "nominatim.openstreetmap.org"]);
+      // 1000 input tokens at 0.10 and 100 output tokens at 0.50 for each million: 150 millionths of a dollar.
+      const spend = quotaSpendStore(quotaGate(newsSpendQuota(25), { key: NEWS_SPEND_KEY, store: spendStore, now: () => clock.now() }));
+      expect(spend.total(clock.now())).toBeCloseTo(0.00015, 9);
+      const report = instance.runtime.state().merge.reports.find((one) => one.source === NEWS_DESCRIPTOR.id);
+      expect(report?.kind.code).toBe("met.flood.flash");
+    });
+
+    it("does not start with a cap and no language model, or with a geocoder and no cap", () => {
+      const message = messageOf(() => open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: NEWS_COPY({ cap: 25 }), spendStore: memoryQuotaStore() }));
+      expect(message).toContain("The file copy.json: the field news has a cap, and this runtime has no language model.");
+      expect(copyNewsProblems(NEWS_COPY({ cap: 25 }), true)).toEqual([]);
+      expect(copyNewsProblems(NEWS_COPY({ geocode: true }), true)).toEqual([expect.stringContaining("the geocoder and no cap")]);
+      expect(copyNewsProblems(ONLY_COPY, false)).toEqual([]);
+      expect(() => newsFactory({ copy: NEWS_COPY({ cap: 25 }), newsAsk: model().ask }, () => T0)).toThrow("no store for its count");
+    });
   });
 
   it("keeps the times of the loop with each status page: each page has a longer interval than the shortest of the list", () => {

@@ -538,6 +538,23 @@ export interface CopySounder {
 }
 
 /**
+ * The news reader of a copy (AL-34). Only the copy with this field reads the news, and the exchange gives its reports to
+ * the other copies. Thus each article costs one read, and one computer at most asks the geocoder.
+ */
+export interface CopyNews {
+  /**
+   * The monthly cap of the spend on the language models, in US dollars. With no cap, no model reads an article. The free
+   * rules then read the news at no cost, and no reading has a place. Thus it gives no report.
+   */
+  readonly cap?: number;
+  /**
+   * True asks the public geocoder of OpenStreetMap for the point of a place that a model names. Its policy permits one
+   * computer only. The default is false.
+   */
+  readonly geocode?: boolean;
+}
+
+/**
  * The mesh channel of a copy (AL-41-wire): the bed node and the two programs of the link to the home node. The values are
  * private. Only `copy.json` holds them.
  *
@@ -607,6 +624,11 @@ export interface CopySettings {
    * that channel needs the channel in `leaveChannels`, or the start stops.
    */
   readonly mesh?: CopyMesh;
+  /**
+   * The news reader of this copy (AL-34). A copy with no field reads no news. Only one copy has the field, because each
+   * read of an article can cost money.
+   */
+  readonly news?: CopyNews;
   /**
    * The drift checks of the host of this copy (AL-139). Without them, the copy starts no drift check. A command has the
    * paths and the programs of one host. Thus the checks are a setting of the copy, and a mirror does not take them.

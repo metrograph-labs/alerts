@@ -2,7 +2,7 @@
  * The descriptor of the news source. The source asks the DOC 2.0 API of GDELT for news articles about hazards. The
  * source is a stream: a report stays until it expires, one day after the publication of its article.
  *
- * No configuration turns the source on yet. The runtime gives it a ladder with a model port in a later change.
+ * The runtime reads the source only on the copy with the field `news` in its file `copy.json`.
  */
 
 import type { SourceDescriptor } from "@mark1russell7/alerts";

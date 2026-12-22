@@ -129,6 +129,7 @@ CopyHealth: build/index.d.ts#CopyHealth
 CopyListen: build/index.d.ts#CopyListen
 CopyMeasureOptions: build/index.d.ts#CopyMeasureOptions
 CopyMesh: build/index.d.ts#CopyMesh
+CopyNews: build/index.d.ts#CopyNews
 CopyPeer: build/index.d.ts#CopyPeer
 CopyRead: build/index.d.ts#CopyRead
 CopySettings: build/index.d.ts#CopySettings
@@ -774,6 +775,7 @@ copyListenSchema: build/index.d.ts#copyListenSchema
 copyMeasure: build/index.d.ts#copyMeasure
 copyMemoryAt: build/index.d.ts#copyMemoryAt
 copyMeshSchema: build/index.d.ts#copyMeshSchema
+copyNewsSchema: build/index.d.ts#copyNewsSchema
 copyPeerSchema: build/index.d.ts#copyPeerSchema
 copyProblems: build/index.d.ts#copyProblems
 copyReadSchema: build/index.d.ts#copyReadSchema
@@ -2019,6 +2021,12 @@ export interface CopyMesh {
   readonly levels?: readonly Level[];
 }
 
+### build/index.d.ts#CopyNews
+export interface CopyNews {
+  readonly cap?: number;
+  readonly geocode?: boolean;
+}
+
 ### build/index.d.ts#CopyPeer
 export interface CopyPeer {
   readonly id: string;
@@ -2048,6 +2056,7 @@ export interface CopySettings {
   readonly leaveSources?: readonly SourceId[];
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
+  readonly news?: CopyNews;
   readonly drift?: DriftConfig;
   readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
@@ -5903,6 +5912,9 @@ export declare function copyMemoryAt(watch: CopyWatch): Instant | undefined;
 
 ### build/index.d.ts#copyMeshSchema
 export declare const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh>;
+
+### build/index.d.ts#copyNewsSchema
+export declare const copyNewsSchema: z.ZodType<CopyNews, CopyNews>;
 
 ### build/index.d.ts#copyPeerSchema
 export declare const copyPeerSchema: z.ZodType<CopyPeer, CopyPeer>;

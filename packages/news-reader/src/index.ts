@@ -7,8 +7,9 @@
  */
 export { parseAnswer } from "./answer.ts";
 export type { AnswerError, ModelAnswer } from "./answer.ts";
-export { compareReaders, ladderReader, singleModelReader } from "./compare.ts";
-export type { AdapterOptions, ComparedReader, LabelledItem, ReaderScore, ReaderVerdict, SingleModelOptions } from "./compare.ts";
+export { BASE_LINE_RUNG, compareDefaultLadder, compareReaders, ladderReader, singleModelReader } from "./compare.ts";
+export { LABELLED_ITEMS, LABELLED_TIME } from "./labelled.ts";
+export type { AdapterOptions, ComparedReader, DefaultComparisonOptions, LabelledItem, ReaderScore, ReaderVerdict, SingleModelOptions } from "./compare.ts";
 export type { Decider, Effort, NewsItem, NewsReading } from "./item.ts";
 export { checkLadder, createLadder, enters, readWithModel, RULES_RUNG } from "./ladder.ts";
 export type { Band, EntryRule, Ladder, LadderConfig, LadderProblem, LadderResult, ModelReadInput, ModelRung, ReadState, Rung, RungStep } from "./ladder.ts";
@@ -17,7 +18,7 @@ export { answerSchema, buildPrompt, MAX_TEXT_CHARS } from "./prompt.ts";
 export type { Prompt, PromptHint } from "./prompt.ts";
 export { compileRules, readRules } from "./rules.ts";
 export type { CompiledRules, RulesConfig, RulesVerdict, TermTable, ToneList, WeightedTerm } from "./rules.ts";
-export { DEFAULT_RUNGS, DEFAULT_UNSURE } from "./rungs.ts";
+export { DEFAULT_KEEP_AT, DEFAULT_PRICES, DEFAULT_RUNGS, DEFAULT_UNSURE } from "./rungs.ts";
 export { checkCap, costOf, INPUT_OVERHEAD_TOKENS, memorySpendStore, monthOf, worstInputTokens } from "./spend.ts";
 export type { CapCheck, ModelPrice, Prices, SpendHold, SpendStore } from "./spend.ts";
 export { DEFAULT_RULES, DEFAULT_TERMS, DEFAULT_TONE } from "./terms.ts";

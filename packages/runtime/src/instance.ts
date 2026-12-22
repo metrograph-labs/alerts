@@ -120,6 +120,8 @@ import { createEia930Source, type Eia930FetchOptions } from "@mark1russell7/aler
 import { createFirmsSource, type FirmsFetchOptions } from "@mark1russell7/alerts-source-firms";
 import { createFaaSource, FAA_DESCRIPTOR } from "@mark1russell7/alerts-source-faa";
 import { createNdwSource, NDW_DESCRIPTOR } from "@mark1russell7/alerts-source-ndw";
+import { createLadder, DEFAULT_KEEP_AT, DEFAULT_PRICES, DEFAULT_RULES, DEFAULT_RUNGS, type Ask } from "@mark1russell7/alerts-news-reader";
+import { createNewsSource, createNominatimGeocoder, NEWS_KINDS, NEWS_SPEND_KEY, newsSpendQuota, quotaSpendStore, type NewsFetchOptions } from "@mark1russell7/alerts-source-news";
 import { createRailSource, RAIL_DESCRIPTOR } from "@mark1russell7/alerts-source-digitraffic-rail";
 import { createKevSource, KEV_DESCRIPTOR } from "@mark1russell7/alerts-source-cisa-kev";
 import { CERT_PROVIDERS, certDescriptor, createCertSource, type CertFetchOptions } from "@mark1russell7/alerts-source-cert-feeds";
@@ -136,7 +138,7 @@ import { createTsunamiSource, descriptorOf as tsunamiDescriptor, TSUNAMI_CENTERS
 import { createUsgsSource, USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import type { WorkerLoop } from "@mark1russell7/service";
-import type { Pace, QuotaStore, Transport } from "polite-crawler/api";
+import { quotaGate, type Pace, type QuotaStore, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY, HostScheduler, type PolitenessPolicy } from "polite-crawler/politeness";
 import type { RestTransport } from "@procedures/gh";
 import type { Meter } from "@opentelemetry/api";
@@ -471,6 +473,46 @@ export function copyMeshProblems(copy: CopySettings): string[] {
 }
 
 /**
+ * This function gives the problems of the field `news` of a copy (AL-34). A cap needs a model port, because the cap alone
+ * reads nothing. A geocoder needs a cap, because only a model names a place.
+ *
+ * @param models - true when the instance has the option `newsAsk`
+ */
+export function copyNewsProblems(copy: CopySettings, models: boolean): string[] {
+  const news = copy.news;
+  if (news === undefined) return [];
+  return [
+    ...(news.cap !== undefined && !models ? [`The file ${COPY_FILE}: the field news has a cap, and this runtime has no language model. Remove the cap: then the free rules read the news.`] : []),
+    ...(news.geocode === true && news.cap === undefined ? [`The file ${COPY_FILE}: the field news has the geocoder and no cap. Only a language model names a place. Give a cap, or remove geocode.`] : []),
+  ];
+}
+
+/** The parts of the news reader of a copy (AL-34): the model port and the store of the counts of the spend. */
+export type NewsOptions = Pick<InstanceOptions, "copy" | "newsAsk" | "spendStore">;
+
+/**
+ * This function gives the factory of the news source of a copy (AL-34), or `undefined` when the copy has no field `news`.
+ *
+ * - With no cap, the free rules read each article. No request goes to a model or to the geocoder.
+ * - With a cap, the ladder reads each article with the port `newsAsk`. The count of the spend is in `spendStore`, so
+ *   the cap holds across a restart.
+ * - With a cap and no port, the factory gives the reader of the free rules. The start stops then (`copyNewsProblems`).
+ *
+ * @throws Error when the copy has a cap and the options have a port and no store
+ */
+export function newsFactory(options: NewsOptions, now: () => Instant): ((options: Pick<NewsFetchOptions, "pace" | "transport" | "userAgent">) => SourceProcedures) | undefined {
+  const news = (options.copy ?? ONLY_COPY).news;
+  if (news === undefined) return undefined;
+  const { cap, geocode } = news;
+  const { newsAsk: ask, spendStore: store } = options;
+  if (cap === undefined || ask === undefined) return createNewsSource;
+  if (store === undefined) throw new Error("The copy has a cap of the news reader, and the instance has no store for its count.");
+  const ladder = createLadder({ rules: DEFAULT_RULES, rungs: DEFAULT_RUNGS, kinds: NEWS_KINDS, keepAt: DEFAULT_KEEP_AT, cap, prices: DEFAULT_PRICES }, ask);
+  const spend = quotaSpendStore(quotaGate(newsSpendQuota(cap), { key: NEWS_SPEND_KEY, store, now }));
+  return (fetchOptions) => createNewsSource({ ...fetchOptions, ladder, spend, ...(geocode === true ? { geocoder: createNominatimGeocoder(fetchOptions) } : {}) });
+}
+
+/**
  * This function gives the channels that the instance sends on. Pushover is always one. The Twilio call channel needs the keys of
  * `TWILIO_KEYS`, and the text channel also needs `TWILIO_TEXT_FROM_KEY`. The webhook channel needs `WEBHOOK_SECRET_KEY`. The sounder channel
  * needs the field `sounder` of the copy (AL-41). The mesh channel needs the field `mesh` (AL-41-wire). A step on another channel of `INSTANCE_CHANNELS` stops the start.
@@ -620,6 +662,8 @@ const PROVIDER_FEEDS = [
  * BoM (`source-bom-sws`), EIA-930 (`source-eia-930`) and the two sources of Cloudflare Radar (`source-cloudflare-radar`)
  * are sources only when the secrets have their keys. Thus they are not in the list. Each page, each feed, BoM, EIA-930
  * and Radar have a longer interval than the shortest interval of the list. Thus the times of the loop stay the same.
+ *
+ * The news reader (`source-news`) is a source only on the copy with the field `news` (AL-34).
  */
 export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   NWS_DESCRIPTOR,
@@ -741,6 +785,7 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  * - an id in the field `leaveChannels` of the copy that is not a channel of `INSTANCE_CHANNELS`
  * - each problem of `copySounderProblems`: a bad field `sounder` of the copy (AL-41)
  * - each problem of `copyMeshProblems`: a bad field `mesh` of the copy (AL-41-wire)
+ * - each problem of `copyNewsProblems`: a cap of the news reader with no language model (AL-34)
  * - a step of a policy on a channel with no sender, when the copy does not leave the channel to the other copies
  * - a step on a channel with a cost, when the configuration has no spend entry for its provider
  * - a place that no regional source covers. A source with the coverage `global` covers each place, with no code.
@@ -753,7 +798,7 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  *
  * The function `parseConfig` checks the fields of each address with the descriptors of `INSTANCE_CHANNELS`.
  */
-export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, descriptors: readonly SourceDescriptor[], at: Instant, copy: CopySettings = ONLY_COPY): string[] {
+export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, descriptors: readonly SourceDescriptor[], at: Instant, copy: CopySettings = ONLY_COPY, newsModels = false): string[] {
   const token = secret(PUSHOVER_TOKEN) ?? "";
   // A bad key fails each send. Thus it stops the start, before the first alert.
   const tokenProblems =
@@ -816,6 +861,7 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...leaveProblems(copy),
     ...copySounderProblems(copy),
     ...copyMeshProblems(copy),
+    ...copyNewsProblems(copy, newsModels),
     ...senderProblems,
     ...spendProblems,
     ...placeProblems,
@@ -998,6 +1044,11 @@ export interface InstanceOptions {
    * across a restart. The instance needs it when a channel with a sender has a spend entry.
    */
   readonly spendStore?: QuotaStore;
+  /**
+   * The port of the language models of the news reader (AL-34). The instance uses it only on a copy whose field `news` has a
+   * cap. Without it, such a copy does not start. Its count is in `spendStore`.
+   */
+  readonly newsAsk?: Ask;
   /** The id of this run. Each start of the process has a new id. */
   readonly run: string;
   /** The settings of this copy of the system. The default is `ONLY_COPY`, with rank 0. A copy waits its rank times `RANK_DELAY` before each send. */
@@ -1250,7 +1301,7 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "newsAsk" | "spendStore">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
@@ -1295,6 +1346,8 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   // The places of the transit feeds (AL-83). A record with another key of the places gives no places.
   const placeEntries = new Map(options.transitPlaces?.read() ?? []);
   const key = placesKey(localPlaces(options.config.config));
+  // The news reader reads only on the copy with the field `news` (AL-34).
+  const news = newsFactory(options, () => wall.now());
   const factories = [
     createNwsSource,
     createIpawsSource,
@@ -1320,6 +1373,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...(readsGdelt(options.config.config) ? [createGdeltSource] : []),
     ...(firmsKey === "" ? [] : [firmsFactory(firmsKey)]),
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
+    ...(news === undefined ? [] : [news]),
     ...feeds.map((feed) => feed.create),
     ...pages.map((page) => statusPageFactory(page)),
     ...chosen.feeds.map((feed) => transitFactory(feed, () => entryPlaces(placeEntries, feed.id, key))),
@@ -1433,7 +1487,7 @@ export function openInstance(options: InstanceOptions): Instance {
   const { recipients } = options.config;
   // Each place gets the GeoNames codes of its regions (AL-66). Thus a report of a region by its GeoNames id reaches it.
   const config = withRegionAliases(options.config.config);
-  const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy);
+  const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy, options.newsAsk !== undefined);
   if (problems.length > 0) throw new Error(`The instance does not start. The configuration has these problems:\n- ${problems.join("\n- ")}`);
   const token = options.secret(PUSHOVER_TOKEN) ?? "";
   // The configuration does not change in a process. Thus the rows of the interests are the same at each read.

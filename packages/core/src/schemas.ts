@@ -162,6 +162,7 @@ import {
   type CopyListen,
   type CopyPeer,
   type CopyMesh,
+  type CopyNews,
   type CopySounder,
   type CopySounderDevice,
   type CopySettings,
@@ -2073,6 +2074,16 @@ export const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh> = schemaOf<CopyMesh>(
     .readonly(),
 );
 
+/** This schema checks the news reader of a copy (AL-34). A cap is above 0. A copy with no cap has no field `cap`. */
+export const copyNewsSchema: z.ZodType<CopyNews, CopyNews> = schemaOf<CopyNews>()(
+  z
+    .strictObject({
+      cap: z.number().positive("The monthly cap of the news reader is above 0.").exactOptional(),
+      geocode: z.boolean().exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks the JSON of the settings of one copy, the file `copy.json`. Then `copyProblems` checks the ranks and the ids. */
 export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaOf<CopySettings>()(
   z
@@ -2095,6 +2106,7 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       leaveSources: z.array(sourceIdSchema).readonly().exactOptional(),
       sounder: copySounderSchema.exactOptional(),
       mesh: copyMeshSchema.exactOptional(),
+      news: copyNewsSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
       memory: memoryConfigSchema.exactOptional(),
       phoneIntake: z

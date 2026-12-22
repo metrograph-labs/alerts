@@ -453,6 +453,7 @@ const SCHEMA_NAMES = [
   "copyIdSchema",
   "copyListenSchema",
   "copyMeshSchema",
+  "copyNewsSchema",
   "copyPeerSchema",
   "copyReadSchema",
   "copySettingsSchema",
@@ -1148,6 +1149,12 @@ describe("the private configuration", () => {
     holds(copyBillingConfigSchema, { ...billing, field: "state", stoppedWhen: ["CLOSED", "SUSPENDED", 0] });
     for (const bad of [{ argv: [] }, { argv: [""] }, { argv: "cloudctl" }, { field: "" }, { field: "a..b" }, { field: ".a" }, { field: "a b" }, { field: "a[0]" }, { stoppedWhen: [] }, { stoppedWhen: [null] }, { stoppedWhen: [{}] }, { stoppedWhen: false }, { extra: 1 }]) fails(copyBillingConfigSchema, { ...billing, ...bad });
     fails(copyPeerSchema, { ...peer, billing: { argv: ["cloudctl"] } });
+  });
+
+  it("reads the news reader of a copy, and refuses a cap that is not above 0 and an unknown field (AL-34)", () => {
+    const base: CopySettings = { format: COPY_FORMAT, id: "home", rank: 0 };
+    for (const news of [{}, { cap: 25 }, { cap: 0.5, geocode: true }, { geocode: false }]) expect(copySettingsSchema.parse({ ...base, news })).toEqual({ ...base, news });
+    for (const news of [{ cap: 0 }, { cap: -1 }, { cap: "25" }, { cap: Number.POSITIVE_INFINITY }, { geocode: 1 }, { model: "x" }, null]) fails(copySettingsSchema, { ...base, news });
   });
 
   it("finds the problems of the ranks, the ids and the address of a copy, and the problems hold no URL", () => {
