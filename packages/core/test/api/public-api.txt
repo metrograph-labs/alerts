@@ -137,6 +137,7 @@ CopySounderDevice: build/index.d.ts#CopySounderDevice
 CopyStage: build/index.d.ts#CopyStage
 CopyTime: build/index.d.ts#CopyTime
 CopyWatch: build/index.d.ts#CopyWatch
+CopyWeatherRadio: build/index.d.ts#CopyWeatherRadio
 CorrelationKey: build/index.d.ts#CorrelationKey
 Coverage: build/index.d.ts#Coverage
 CoverageCandidates: build/index.d.ts#CoverageCandidates
@@ -784,6 +785,7 @@ copyStageSchema: build/index.d.ts#copyStageSchema
 copyStages: build/index.d.ts#copyStages
 copyUnreadAt: build/index.d.ts#copyUnreadAt
 copyUnsteadyAt: build/index.d.ts#copyUnsteadyAt
+copyWeatherRadioSchema: build/index.d.ts#copyWeatherRadioSchema
 correlationKeySchema: build/index.d.ts#correlationKeySchema
 coverage: build/index.d.ts#coverage
 coverageCandidates: build/index.d.ts#coverageCandidates
@@ -2048,6 +2050,7 @@ export interface CopySettings {
   readonly leaveSources?: readonly SourceId[];
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
+  readonly weatherRadio?: CopyWeatherRadio;
   readonly drift?: DriftConfig;
   readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
@@ -2094,6 +2097,15 @@ export interface CopyWatch {
   };
   readonly memoryLowSince?: Instant;
   readonly billing?: CopyBilling;
+}
+
+### build/index.d.ts#CopyWeatherRadio
+export interface CopyWeatherRadio {
+  readonly frequency: number;
+  readonly coverage: readonly string[];
+  readonly ppm?: number;
+  readonly gain?: number;
+  readonly device?: number;
 }
 
 ### build/index.d.ts#CorrelationKey
@@ -5933,6 +5945,9 @@ export declare function copyUnreadAt(watch: CopyWatch): Instant;
 
 ### build/index.d.ts#copyUnsteadyAt
 export declare function copyUnsteadyAt(watch: CopyWatch): Instant | undefined;
+
+### build/index.d.ts#copyWeatherRadioSchema
+export declare const copyWeatherRadioSchema: z.ZodType<CopyWeatherRadio, CopyWeatherRadio>;
 
 ### build/index.d.ts#correlationKeySchema
 export declare const correlationKeySchema: z.ZodType<CorrelationKey, CorrelationKey>;

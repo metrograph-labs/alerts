@@ -162,6 +162,7 @@ import {
   type CopyListen,
   type CopyPeer,
   type CopyMesh,
+  type CopyWeatherRadio,
   type CopySounder,
   type CopySounderDevice,
   type CopySettings,
@@ -2073,6 +2074,22 @@ export const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh> = schemaOf<CopyMesh>(
     .readonly(),
 );
 
+/** This schema checks the weather radio of a copy. The source checks the channel and the settings of the dongle again at the start. */
+export const copyWeatherRadioSchema: z.ZodType<CopyWeatherRadio, CopyWeatherRadio> = schemaOf<CopyWeatherRadio>()(
+  z
+    .strictObject({
+      frequency: z.int().positive("The frequency of a transmitter is a number of hertz."),
+      coverage: z
+        .array(z.string().regex(/^\d{6}$/u, "A SAME code has 6 digits."))
+        .min(1, "The transmitter serves one county or more.")
+        .readonly(),
+      ppm: z.int().exactOptional(),
+      gain: z.number().nonnegative("The gain of the dongle is a number of 0 or more.").exactOptional(),
+      device: z.int().nonnegative("The index of the dongle is an integer, 0 or more.").exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks the JSON of the settings of one copy, the file `copy.json`. Then `copyProblems` checks the ranks and the ids. */
 export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaOf<CopySettings>()(
   z
@@ -2095,6 +2112,7 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       leaveSources: z.array(sourceIdSchema).readonly().exactOptional(),
       sounder: copySounderSchema.exactOptional(),
       mesh: copyMeshSchema.exactOptional(),
+      weatherRadio: copyWeatherRadioSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
       memory: memoryConfigSchema.exactOptional(),
       phoneIntake: z

@@ -44,6 +44,10 @@ receiver.start();
 - After a stop, the receiver starts again after a backoff: 5 seconds, then twice as long each time, to at most 5 minutes. A run of 10 minutes or more starts the backoff again from 5 seconds.
 - The option `start` replaces the start of the programs. A test gives a fake process with no real program.
 
+## How the runtime uses it
+
+A copy of the system turns on the source with the field `weatherRadio` of its file `copy.json`. The runtime then starts the receiver at the first fetch, and it stops the receiver at its end. The section "The weather radio of a copy" of `docs/CONTRACTS.md` tells the fields.
+
 ## The tests
 
 The unit tests use fake processes and the test clock of `@mark1russell7/algebra/clock`. They need no dongle and no decoder.

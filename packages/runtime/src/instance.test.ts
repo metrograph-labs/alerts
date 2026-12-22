@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -42,6 +43,7 @@ import { SOUNDER_CHANNEL, type CommandRunner } from "@mark1russell7/alerts-chann
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
 import { memoryCache, type ShapeCache } from "@mark1russell7/alerts-shapes-nws";
 import { CANARY_PATH, createNwsSource } from "@mark1russell7/alerts-source-nws-api";
+import { SOURCE_ID as NWR_SOURCE } from "@mark1russell7/alerts-source-nwr";
 import { fakeSessions, NWWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nwws";
 import { OSV_PROVIDERS } from "@mark1russell7/alerts-source-osv";
 import { RANSOM_PROVIDERS } from "@mark1russell7/alerts-source-ransomware";
@@ -2238,6 +2240,42 @@ describe("the NWWS-OI source of the instance", () => {
     const { instance } = open(store({ ...SECRETS, ...ACCOUNT_1 }), CONFIG, 0, TEST_FETCH_LIMIT, { nwwsOpen: fakeSessions().open });
     expect(instance.loop.times).toEqual({ ...INSTANCE_TIMES, retryCap: NWWS_DESCRIPTOR.interval });
     expect(heartbeatGap(instance.loop.times)).toBeLessThan(heartbeatGap(INSTANCE_TIMES));
+  });
+});
+
+describe("the weather radio of a copy", () => {
+  const RADIO: CopySettings = { ...ONLY_COPY, weatherRadio: { frequency: 162_550_000, coverage: ["029095"] } };
+  // A program that writes nothing and stops at a kill.
+  const quiet = (stops: string[]): NonNullable<InstanceOptions["radioStart"]> => (command) => {
+    const child = new EventEmitter();
+    return Object.assign(child, {
+      stdin: null,
+      stdout: null,
+      stderr: null,
+      kill: () => {
+        stops.push(command);
+        return queueMicrotask(() => child.emit("exit", null, "SIGTERM")) === undefined;
+      },
+    });
+  };
+
+  it("adds the source with the field of copy.json, fetches it in a pass, and stops the two programs at the close of the runtime", async () => {
+    const stops: string[] = [];
+    const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: RADIO, radioStart: quiet(stops) });
+    expect(instance.runtime.config.sources.map((source) => source.id)).toEqual([...INSTANCE_SOURCES.map((source) => source.id), NWR_SOURCE]);
+    const pass = await finish(clock, instance.runtime.pass());
+    expect(pass.fetched).toContain(NWR_SOURCE);
+    expect(stops).toEqual([]);
+    await instance.runtime.close();
+    expect(stops.toSorted()).toEqual(["multimon-ng", "rtl_fm"]);
+  });
+
+  it("has no source without the field, or when the copy leaves the source, and does not start with a wrong channel", () => {
+    expect(open().instance.runtime.config.sources.map((source) => source.id)).not.toContain(NWR_SOURCE);
+    const left = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: { ...CLOUD, ...RADIO, leaveSources: [NWR_SOURCE] } });
+    expect(left.instance.runtime.config.sources.map((source) => source.id)).not.toContain(NWR_SOURCE);
+    const wrong: CopySettings = { ...ONLY_COPY, weatherRadio: { frequency: 101_100_000, coverage: ["029095"] } };
+    expect(messageOf(() => open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: wrong }))).toContain("The file copy.json: the field weatherRadio: The frequency 101100000 Hz is not a channel");
   });
 });
 

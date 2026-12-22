@@ -459,6 +459,7 @@ const SCHEMA_NAMES = [
   "copySounderDeviceSchema",
   "copySounderSchema",
   "copyStageSchema",
+  "copyWeatherRadioSchema",
   "correlationKeySchema",
   "coverageSchema",
   "cursorSchema",
@@ -1126,6 +1127,11 @@ describe("the private configuration", () => {
     for (const leaveChannels of ["webhook", [""], [2]]) fails(copySettingsSchema, { ...home, leaveChannels });
     holds(copySettingsSchema, { ...home, leaveSources: ["gdelt"] });
     for (const leaveSources of ["gdelt", [""], [2]]) fails(copySettingsSchema, { ...home, leaveSources });
+    // The weather radio of a copy: a frequency in hertz, and one county or more as SAME codes of 6 digits.
+    const weatherRadio = { frequency: 162_550_000, coverage: ["048201"] };
+    holds(copySettingsSchema, { ...home, weatherRadio });
+    holds(copySettingsSchema, { ...home, weatherRadio: { ...weatherRadio, ppm: -3, gain: 42.1, device: 1 } });
+    for (const wrong of [{ coverage: [] }, { coverage: ["48201"] }, { coverage: ["TXC201"] }, { frequency: 162.55 }, { ppm: 0.5 }, { gain: -1 }, { device: -1 }, { place: "x" }]) fails(copySettingsSchema, { ...home, weatherRadio: { ...weatherRadio, ...wrong } });
     // The sounder of a copy (AL-41): each device has a program, and each count is a whole number.
     const desk = { sound: ["beep-tool", "--short"] };
     holds(copySettingsSchema, { ...home, sounder: { devices: { desk } } });

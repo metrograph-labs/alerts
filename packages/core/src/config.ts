@@ -560,6 +560,23 @@ export interface CopyMesh {
 }
 
 /**
+ * The weather radio of a copy: the channel of the transmitter that the SDR dongle of its host hears, and the counties of
+ * that transmitter. The values tell the region of the host, thus they are private. Only `copy.json` holds them.
+ */
+export interface CopyWeatherRadio {
+  /** The frequency of the transmitter, in hertz, for example `162550000`. The source checks that it is a channel of the weather radio. */
+  readonly frequency: number;
+  /** The SAME codes of the counties that the transmitter serves: 6 digits each, for example `048201`. */
+  readonly coverage: readonly string[];
+  /** The frequency error of the dongle, in parts per million. The default is 0. */
+  readonly ppm?: number;
+  /** The gain of the dongle, in decibels. With no gain, the dongle sets its gain itself. */
+  readonly gain?: number;
+  /** The index of the dongle when the host has more than one. The default is the first dongle. */
+  readonly device?: number;
+}
+
+/**
  * The settings of one copy of the system: the file `copy.json`. Each copy has its own file. The configuration and the
  * secrets are the same in each copy. A runtime with no file is the only copy, `ONLY_COPY`.
  */
@@ -607,6 +624,11 @@ export interface CopySettings {
    * that channel needs the channel in `leaveChannels`, or the start stops.
    */
   readonly mesh?: CopyMesh;
+  /**
+   * The weather radio of this copy. A copy with the field reads the source of the weather radio, with a receiver on its host.
+   * A copy with no field has no such source. Each host has its own antenna, thus a mirror does not take the field.
+   */
+  readonly weatherRadio?: CopyWeatherRadio;
   /**
    * The drift checks of the host of this copy (AL-139). Without them, the copy starts no drift check. A command has the
    * paths and the programs of one host. Thus the checks are a setting of the copy, and a mirror does not take them.

@@ -994,6 +994,7 @@ Each copy loads the same configuration: `config.json` and the parts. The sync of
 - `leaveChannels`: the ids of the channels that this copy leaves to the other copies (AL-55). The section "The channels that a copy leaves" tells the rules.
 - `sounder`: the sounder channel of this copy (AL-41). The section "The sounder of a copy" tells the rules.
 - `mesh`: the mesh channel of this copy (AL-41-wire). The section "The mesh link of a copy" tells the rules.
+- `weatherRadio`: the weather radio of this copy. The section "The weather radio of a copy" tells the rules.
 - `drift`: the drift checks of the host of this copy (AL-139). The section "System reports" tells their lines.
 - `phoneIntake`: the origin that a phone opens for the intake of this copy (AL-273). The section "The check-in link of a reminder" tells the rules.
 - The same origin gives the link of the section "The acknowledgment link of a life-safety message".
@@ -1048,6 +1049,18 @@ The home node of the mesh channel is on the computer of one copy. Only that copy
 - The runtime starts each program with no shell. A problem names the field and no argument, because an argument can be a private path.
 - A copy with no field `mesh` names the channel `mesh` in `leaveChannels`. Without it, a step on the channel stops the start of that copy.
 - A copy with the field `mesh` does not leave the channel.
+
+### The weather radio of a copy
+
+An SDR dongle and its antenna are on the host of one copy. Thus the field `weatherRadio` of `copy.json` turns on the source of the weather radio on that copy:
+
+- `frequency`: the channel of the transmitter in hertz, for example `162550000`. A frequency that is not one of the 7 channels stops the start.
+- `coverage`: the SAME codes of the counties that the transmitter serves, with 6 digits each.
+- `ppm`, `gain` and `device`: the frequency error of the dongle, its gain and its index. The defaults are 0, an automatic gain and the first dongle.
+- The first fetch starts `rtl_fm` and `multimon-ng` with no shell. The stop of the runtime stops them.
+- When a program stops or is not on the host, each fetch fails. The health of the source tells the reason. The receiver starts again after its backoff.
+- A copy with no field has no such source, and it loads no code of the receiver. The other copies get the reports by the exchange.
+- An older runtime refuses the field. Add the field only after each copy has the code that reads it.
 
 ### The rank wait
 
