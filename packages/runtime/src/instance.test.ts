@@ -2903,6 +2903,22 @@ describe("the services of the contacts of the instance", () => {
     expect(unknown.map((row) => row.edge.id).filter((id) => id.includes("provider-region:twilio"))).toEqual([]);
   });
 
+  it("makes the interests at the first read, not at the start, and gives the same object at each read", () => {
+    let reads = 0;
+    const secret = store(SECRETS);
+    const { instance } = open((name) => {
+      reads += 1;
+      return secret(name);
+    }, CONFIG);
+    // The payload reads the address of each contact. Thus a payload of the start leaves no read for the first call.
+    reads = 0;
+    const first = instance.interests();
+    expect(reads).toBeGreaterThan(0);
+    reads = 0;
+    expect(instance.interests()).toBe(first);
+    expect(reads).toBe(0);
+  });
+
   it("gives the plan of the person in the interests, with the steps that the rules of the load remove", () => {
     const { instance } = open(store(SECRETS), CONFIG);
     const entry = instance.interests().people[0];

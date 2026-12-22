@@ -74,6 +74,8 @@ const sizedGraphs = new WeakMap<InterestGraph, Map<Severity, InterestGraph>>();
  * before each other step. Thus a topic that does not pass its test hides no wider topic of the person (`topicEntry`).
  */
 export function graphForSize(graph: InterestGraph, severity: Severity): InterestGraph {
+  // Most graphs have no test of the size. Such a graph gets no entry, thus the map holds nothing for each of many persons.
+  if (!graph.edges.some((edge) => edge.atLeast !== undefined)) return graph;
   let bySize = sizedGraphs.get(graph);
   if (bySize === undefined) {
     bySize = new Map();

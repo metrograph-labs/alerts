@@ -1622,8 +1622,10 @@ export function openInstance(options: InstanceOptions): Instance {
   const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy, options.newsAsk !== undefined);
   if (problems.length > 0) throw new Error(`The instance does not start. The configuration has these problems:\n- ${problems.join("\n- ")}`);
   const token = options.secret(PUSHOVER_TOKEN) ?? "";
-  // The configuration does not change in a process. Thus the rows of the interests are the same at each read.
-  const interests = interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) }, recipients);
+  // The configuration does not change in a process. Thus the rows of the interests are the same at each read. The first read
+  // makes them: they hold the rows and the plan of each person, and a copy that no page reads keeps no memory for them.
+  let interestsRead: InterestsPayload | undefined;
+  const interests = (): InterestsPayload => (interestsRead ??= interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) }, recipients));
 
   // Each step of synchronous work outside a pass has a name too (AL-222). With no scope, the step runs with no name.
   const within: PhaseScope = options.phase ?? ((_, work) => work());
@@ -2156,7 +2158,7 @@ export function openInstance(options: InstanceOptions): Instance {
     health,
     history,
     feed,
-    interests: () => interests,
+    interests,
     ...(outage === undefined ? {} : { outage }),
     ...(mesh === undefined ? {} : { mesh: mesh.worker }),
     ...(copies === undefined ? {} : { copies }),
