@@ -2300,6 +2300,7 @@ export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = sche
       balances: z.array(balanceHealthSchema).readonly(),
       reads: z.array(readHealthSchema).readonly(),
       channels: z.array(channelHealthSchema).readonly(),
+      traceView: z.string().min(1).exactOptional(),
     })
     .readonly(),
 );

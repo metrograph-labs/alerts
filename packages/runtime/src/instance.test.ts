@@ -714,6 +714,12 @@ describe("openInstance", () => {
     expect(after.view.incidents.some((incident) => incident.level !== "none")).toBe(true);
   });
 
+  it("gives the address of the trace view in the health, and no address with no view", () => {
+    const traceView = "http://127.0.0.1:9/trace/{traceId}";
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { traceView }).instance.health().traceView).toBe(traceView);
+    expect(open().instance.health().traceView).toBeUndefined();
+  });
+
   it("gives the health of the last pass with the redacted message of each failure, and the quotas at the time of the read", async () => {
     const { instance, clock } = await open();
     const before = instance.health();

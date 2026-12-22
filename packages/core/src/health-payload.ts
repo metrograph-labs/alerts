@@ -165,6 +165,8 @@ export interface HealthPayload {
   readonly balances: readonly BalanceHealth[];
   readonly reads: readonly ReadHealth[];
   readonly channels: readonly ChannelHealth[];
+  /** The address of the view of one trace, a template with `{traceId}`. It is absent when this copy exports no spans or has no view. */
+  readonly traceView?: string;
 }
 
 /** These are the inputs of the payload of the health route. */
@@ -195,6 +197,8 @@ export interface HealthPayloadInput {
   readonly secrets?: readonly Secret[];
   /** The time with no good fetch after which a down source is in `longDown`. The default is `LONG_DOWN_AFTER`. */
   readonly longDownAfter?: Duration;
+  /** The address of the view of one trace, a template with `{traceId}`. The default is no view. */
+  readonly traceView?: string;
 }
 
 /**
@@ -253,5 +257,6 @@ export function healthPayload(input: HealthPayloadInput): HealthPayload {
     balances: input.balances.map((balance) => ({ balance, stages: balanceStages(balance, now) })),
     reads: input.reads,
     channels: (input.channels ?? []).map((snapshot) => ({ ...snapshot, down: snapshot.run !== undefined && runOpens(snapshot.run, policy) })),
+    ...(input.traceView === undefined ? {} : { traceView: input.traceView }),
   };
 }

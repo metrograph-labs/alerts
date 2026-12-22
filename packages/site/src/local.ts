@@ -39,7 +39,7 @@ import { drawInterests, interestPanel } from "./interests-view.ts";
 import { MAP_PATH, readLine, readMap, READ_EVERY_MS } from "./map-read.ts";
 import { drawIncidentList, drawMapView, drawStatusLegend, drawUnshaped } from "./map-view.ts";
 import { drawPlans, planPanel } from "./plans-view.ts";
-import { READ_ERROR_SUMMARY, readErrorRecord, reportAddress } from "./read-error.ts";
+import { readErrorOptions, readErrorRecord, reportAddress } from "./read-error.ts";
 import { differencePanel, drawDifferences } from "./score-view.ts";
 import { scrubKey, scrubLabels, scrubPayload, scrubRange, scrubText, scrubWords, timeForm, type ScrubRange, type TimeForm } from "./scrub.ts";
 
@@ -174,6 +174,7 @@ function setWords(replay: Replay | undefined): void {
 function showHealth(result: HealthRead | undefined): void {
   const at = Date.now();
   health = keepHealth(health, result, at);
+  if (result?.ok === true) traceView = result.payload.traceView;
   const panel = healthPanel(health, at, clock);
   // A screen reader reads the sentences when they change. Thus a read with the same sentences does not write them again.
   const key = JSON.stringify(panel.verdicts);
@@ -275,6 +276,9 @@ byId<HTMLButtonElement>("now").addEventListener("click", () => {
   scrubber.element.querySelector<HTMLElement>('input[type="range"]')?.focus();
 });
 
+/** The address of the trace view from the last good health. A failed read keeps it, so its error view has the link. */
+let traceView: string | undefined;
+
 /** The words of the failure that the error view shows, or undefined after a good read. */
 let shownProblem: string | undefined;
 
@@ -290,7 +294,7 @@ function showProblem(text: string | undefined, call?: CallTrace): void {
     problem.replaceChildren();
     return;
   }
-  const view = errorView(readErrorRecord({ text, path: MAP_PATH, page: location.pathname, ...(call === undefined ? {} : { from: call.context }) }), { retry: true, report: "Report", summary: READ_ERROR_SUMMARY });
+  const view = errorView(readErrorRecord({ text, path: MAP_PATH, page: location.pathname, ...(call === undefined ? {} : { from: call.context }) }), readErrorOptions(traceView));
   view.addEventListener("otel-error-retry", (event) => event.detail.waitUntil(refresh()));
   view.addEventListener("otel-error-report", (event) => {
     window.open(reportAddress(event.detail.record), "_blank", "noopener");

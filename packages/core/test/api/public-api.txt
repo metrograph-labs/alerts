@@ -3056,6 +3056,7 @@ export interface HealthPayload {
   readonly balances: readonly BalanceHealth[];
   readonly reads: readonly ReadHealth[];
   readonly channels: readonly ChannelHealth[];
+  readonly traceView?: string;
 }
 
 ### build/index.d.ts#HealthPayloadInput
@@ -3073,6 +3074,7 @@ export interface HealthPayloadInput {
   readonly channelDown?: ChannelDownPolicy;
   readonly secrets?: readonly Secret[];
   readonly longDownAfter?: Duration;
+  readonly traceView?: string;
 }
 
 ### build/index.d.ts#HealthSource

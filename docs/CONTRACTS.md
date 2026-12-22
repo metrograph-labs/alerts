@@ -1010,6 +1010,8 @@ The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spa
 - It sets only the variables with the prefix `OTEL_`. A variable of the environment keeps its value.
 - The runtime does not set a variable with no `OTEL_` prefix, and the log tells its name. Thus the file changes no port and no key.
 - With no endpoint, the runtime loads no exporter, and no span leaves the process. A missing file is not a problem.
+- The variable `OTEL_TRACE_VIEW_URL` gives the address of the view of one trace, with `{traceId}` in it. The health gives this address to the local page.
+- With the address, the error view of a failed read has a link to the trace of that read. The runtime refuses an address with a user part.
 - The reload hook does not watch the file. A change needs a restart of the runtime.
 
 ### The channels that a copy leaves

@@ -907,6 +907,8 @@ export interface InstanceOptions {
    * each source (AL-182). The default is none: then the route removes only the tokens of a known shape and the paths of URLs.
    */
   readonly secretValues?: readonly string[];
+  /** The address of the view of one trace (`traceViewOf`). The health gives it to the local page. The default is no view. */
+  readonly traceView?: string;
   readonly log: RuntimeLog;
   /** The monotonic clock of the service. The loop and the pace of the sources use it. */
   readonly clock: Clock;
@@ -1902,6 +1904,7 @@ export function openInstance(options: InstanceOptions): Instance {
       channels: runtime.channels(),
       channelDown: channelDownPolicy(runtime.config.channelDown),
       secrets: options.secretValues ?? [],
+      ...(options.traceView === undefined ? {} : { traceView: options.traceView }),
       }),
     );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.
