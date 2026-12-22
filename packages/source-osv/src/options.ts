@@ -1,6 +1,7 @@
 /** The constants, the options and the input of the fetch functions of the OSV providers. */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
+import type { RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { DAY_MS } from "./providers.ts";
@@ -33,6 +34,8 @@ export interface OsvFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `OSV_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */

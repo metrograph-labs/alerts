@@ -24,7 +24,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { searchKey } from "@mark1russell7/text";
 import { truncate } from "@mark1russell7/text/length";
 import { foldSpace } from "@mark1russell7/text/space";
-import { geocode, NOMINATIM_URL, type FetchJson } from "@procedures/geo";
+import type { FetchJson } from "@procedures/geo";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { SOURCE_ID } from "./map.ts";
@@ -34,6 +34,12 @@ import { SOURCE_ID } from "./map.ts";
  * 4 requests each minute for a script that runs at regular intervals.
  */
 export const GEOCODE_MIN_INTERVAL_MS = 15_000;
+
+/**
+ * The base URL of the public Nominatim server. The type is the type of the constant of `@procedures/geo`, thus the typecheck
+ * fails when the two values differ. The value is here because an import of the constant loads the whole package.
+ */
+const NOMINATIM_BASE_URL: typeof import("@procedures/geo").NOMINATIM_URL = "https://nominatim.openstreetmap.org";
 
 /** The longest time of one request to the geocoder, in milliseconds. */
 export const GEOCODE_TIMEOUT_MS = 10_000;
@@ -90,6 +96,9 @@ export interface NominatimOptions {
 /**
  * This function makes a geocoder on `geocode()` of `@procedures/geo`. Its fetch sends each request through
  * polite-crawler at the pace of the host, with at least `GEOCODE_MIN_INTERVAL_MS` between two requests.
+ *
+ * The first request loads `@procedures/geo`. The package and its own copies of `@procedures/client` and
+ * `@procedures/compiler` hold approximately 12 MB of live memory. Thus a runtime with no geocoder does not pay for them.
  */
 export function createNominatimGeocoder(options: NominatimOptions): PlaceGeocoder {
   const timeoutMs = options.timeoutMs ?? GEOCODE_TIMEOUT_MS;
@@ -97,7 +106,7 @@ export function createNominatimGeocoder(options: NominatimOptions): PlaceGeocode
     source: SOURCE_ID,
     pace: options.pace,
     transport: options.transport,
-    baseUrl: options.baseUrl ?? NOMINATIM_URL,
+    baseUrl: options.baseUrl ?? NOMINATIM_BASE_URL,
     headers: { accept: "application/json", "user-agent": options.userAgent },
     timeoutMs,
     minIntervalMs: GEOCODE_MIN_INTERVAL_MS,
@@ -113,6 +122,7 @@ export function createNominatimGeocoder(options: NominatimOptions): PlaceGeocode
     return { ok: true, status: requested.answer.reply.status, json: async () => JSON.parse(body) as unknown };
   };
   return async (place, signal) => {
+    const { geocode } = await import("@procedures/geo");
     const found = await geocode(place, { userAgent: options.userAgent, baseUrl: requester.baseUrl, timeoutMs, signal, fetch: fetchJson });
     return found === undefined ? undefined : { point: [found.lon, found.lat], name: found.displayName };
   };

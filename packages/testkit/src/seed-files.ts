@@ -37,6 +37,15 @@ export interface SeedFileOptions {
   readonly fetched?: Instant;
 }
 
+/** The options of `seedShapes`. */
+export interface SeedShapesOptions extends SeedFileOptions {
+  /**
+   * The codes of the states of the zones, in their order. The outlines are made up. A place in one of these states makes the
+   * runtime read them. Default: codes that no state has, thus no place of a home watches the zones.
+   */
+  readonly states?: readonly string[];
+}
+
 /** The feeds of `seedTransit` near one point (AL-126). */
 export interface NearFeeds {
   /** The point. The box of each feed holds it. */
@@ -128,7 +137,7 @@ const STATES = [..."ZY"].flatMap((first) => [...LETTERS].map((second) => `${firs
  *
  * @throws Error when `bytes` is not a finite number above 0, or when the size needs more states than the seeded states.
  */
-export async function seedShapes(dir: string, options: SeedFileOptions): Promise<SeedShapesResult> {
+export async function seedShapes(dir: string, options: SeedShapesOptions): Promise<SeedShapesResult> {
   checkBytes(options.bytes);
   await mkdir(dir, { recursive: true });
   const path = join(dir, SHAPES_FILE);
@@ -140,7 +149,7 @@ export async function seedShapes(dir: string, options: SeedFileOptions): Promise
   let lists = 0;
   try {
     let onDisk = pagesOf(reader);
-    for (const state of STATES) {
+    for (const state of options.states ?? STATES) {
       if (onDisk >= options.bytes) break;
       const center: Position = [r.range(-170, 170), r.range(-50, 60)];
       const ids: Record<ZoneKind, string[]> = { county: [], forecast: [], fire: [] };

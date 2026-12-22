@@ -1728,6 +1728,12 @@
     "note": "The host of the data of aisstream."
   },
   {
+    "id": "stream.wikimedia.org",
+    "name": "stream.wikimedia.org",
+    "kind": "host",
+    "note": "The host of the stream of wikimedia-eventstreams."
+  },
+  {
     "id": "striketracker.ilr.cornell.edu",
     "name": "striketracker.ilr.cornell.edu",
     "kind": "host",
@@ -1924,6 +1930,12 @@
     "name": "wid.cert-bund.de",
     "kind": "host",
     "note": "The host of the feed of bsi-csaf-aggregator, bsi-wid-csaf."
+  },
+  {
+    "id": "wikimedia.org",
+    "name": "wikimedia.org",
+    "kind": "host",
+    "note": "The adapter of wikimedia-eventstreams reads the edit metrics of an article here."
   },
   {
     "id": "wordpress.org",
@@ -2776,6 +2788,12 @@
     "name": "www.who.int",
     "kind": "host",
     "note": "The host of the feed of who-don-api."
+  },
+  {
+    "id": "www.wikidata.org",
+    "name": "www.wikidata.org",
+    "kind": "host",
+    "note": "The adapter of wikimedia-eventstreams joins the languages of one subject here."
   },
   {
     "id": "www.woah.org",
@@ -4324,5 +4342,53 @@
     "name": "www.fortisalberta.com",
     "kind": "host",
     "note": "The host of the site of FortisAlberta, the page of fortisalberta-psps-page."
+  },
+  {
+    "id": "api3.geo.admin.ch",
+    "name": "api3.geo.admin.ch",
+    "kind": "host",
+    "note": "The host of swiss-hiking-trail-closures."
+  },
+  {
+    "id": "gisagoegle.state.mi.us",
+    "name": "gisagoegle.state.mi.us",
+    "kind": "host",
+    "note": "The host of michigan-dnr-trail-closures."
+  },
+  {
+    "id": "www.albertaparks.ca",
+    "name": "www.albertaparks.ca",
+    "kind": "host",
+    "note": "The host of alberta-parks-advisories."
+  },
+  {
+    "id": "www.nationalparks.nsw.gov.au",
+    "name": "www.nationalparks.nsw.gov.au",
+    "kind": "host",
+    "note": "The host of nsw-national-parks-alerts."
+  },
+  {
+    "id": "parks.canada.ca",
+    "name": "parks.canada.ca",
+    "kind": "host",
+    "note": "The host of parks-canada-bulletins."
+  },
+  {
+    "id": "ckan.pref.akita.lg.jp",
+    "name": "ckan.pref.akita.lg.jp",
+    "kind": "host",
+    "note": "The host of akita-kumadas."
+  },
+  {
+    "id": "api.doc.govt.nz",
+    "name": "api.doc.govt.nz",
+    "kind": "host",
+    "note": "The host of nz-doc-alerts-api."
+  },
+  {
+    "id": "provider:wikimedia",
+    "name": "The servers of the Wikimedia Foundation",
+    "kind": "provider",
+    "note": "The stream, Wikidata and the edit metrics of wikimedia-eventstreams are services of the Wikimedia Foundation."
   }
 ]

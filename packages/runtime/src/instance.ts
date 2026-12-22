@@ -52,6 +52,7 @@ import {
   type Expectation,
   type ExpectationConfig,
   type HealthPayload,
+  type LastHold,
   type FeedPayload,
   type HistoryPayload,
   type InterestsPayload,
@@ -101,6 +102,7 @@ import {
   type TwilioFetch,
 } from "@mark1russell7/alerts-channel-twilio";
 import { createWebhookChannel, parseWebhookSecrets, WEBHOOK_CHANNEL, webhookDescriptor, type WebhookFetch, type WebhookSecret } from "@mark1russell7/alerts-channel-webhook";
+import { createEmailChannel, EMAIL_ADDRESS_PATTERN, EMAIL_CHANNEL, emailDescriptor, type EmailTransport, type SmtpConnection } from "@mark1russell7/alerts-channel-email";
 import { commandLink, MESH_CHANNEL, meshChannel, meshDescriptor, meshProblems, meshReceiver, meshReceiverWorker, type LineReader, type LinkRunner, type MeshChannelOptions } from "@mark1russell7/alerts-channel-mesh";
 import { commandSounder, createSounderChannel, SOUNDER_CHANNEL, sounderDescriptor, sounderProblems, type CommandRunner, type SounderChannelOptions } from "@mark1russell7/alerts-channel-sounder";
 import { CHANNEL_ID, createPushoverChannel, isPushoverKey, pushoverDescriptor, PUSHOVER_REPEAT_MS, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
@@ -112,6 +114,10 @@ import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type Nwws
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
 import { createRansomSource, RANSOM_PROVIDERS, ransomDescriptor, type RansomFetchOptions } from "@mark1russell7/alerts-source-ransomware";
 import { createNoticeSource, NOTICE_PROVIDERS, noticeDescriptor, type NoticeFetchOptions } from "@mark1russell7/alerts-source-breach-notices";
+import { createFdicSource, FDIC_DESCRIPTOR } from "@mark1russell7/alerts-source-fdic";
+import { createFedSource, FED_DESCRIPTOR } from "@mark1russell7/alerts-source-fed-rss";
+import { createManifoldSource, MANIFOLD_DESCRIPTOR } from "@mark1russell7/alerts-source-manifold";
+import { createFuelSource, createFxSource, createVixSource, FX_PROVIDER, VIX_PROVIDER, type OpenPriceOptions } from "@mark1russell7/alerts-source-market-prices";
 import { createNasdaqHaltsSource, HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP30_INDEX, type GfzFetchOptions } from "@mark1russell7/alerts-source-gfz";
 import { createCatalogFetch, createGtfsSource, createStaticFetch, type CatalogCopy, type FeedPlaces, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
@@ -120,12 +126,14 @@ import { createEia930Source, type Eia930FetchOptions } from "@mark1russell7/aler
 import { createFirmsSource, type FirmsFetchOptions } from "@mark1russell7/alerts-source-firms";
 import { createFaaSource, FAA_DESCRIPTOR } from "@mark1russell7/alerts-source-faa";
 import { createNdwSource, NDW_DESCRIPTOR } from "@mark1russell7/alerts-source-ndw";
+import { createLadder, DEFAULT_KEEP_AT, DEFAULT_PRICES, DEFAULT_RULES, DEFAULT_RUNGS, type Ask } from "@mark1russell7/alerts-news-reader";
+import { createNewsSource, createNominatimGeocoder, NEWS_KINDS, NEWS_SPEND_KEY, newsSpendQuota, quotaSpendStore, type NewsFetchOptions } from "@mark1russell7/alerts-source-news";
 import { createRailSource, RAIL_DESCRIPTOR } from "@mark1russell7/alerts-source-digitraffic-rail";
 import { createKevSource, KEV_DESCRIPTOR } from "@mark1russell7/alerts-source-cisa-kev";
 import { CERT_PROVIDERS, certDescriptor, createCertSource, type CertFetchOptions } from "@mark1russell7/alerts-source-cert-feeds";
 import { createCsafSource, CSAF_PROVIDERS, csafDescriptor, type CsafFetchOptions } from "@mark1russell7/alerts-source-csaf";
 import { createGdeltSource, GDELT_DESCRIPTOR } from "@mark1russell7/alerts-source-gdelt";
-import { createRadarAnomaliesSource, createRadarOutagesSource, type RadarSourceOptions } from "@mark1russell7/alerts-source-cloudflare-radar";
+import { RADAR_SOURCES, type RadarSourceOptions } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { AWS_DOMAIN, AWS_KIND, createAwsSource } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DOMAIN, AZURE_KIND, createAzureSource } from "@mark1russell7/alerts-source-azure";
 import { createBomSwsSource, type BomSwsFetchOptions } from "@mark1russell7/alerts-source-bom-sws";
@@ -134,9 +142,10 @@ import { createStatusPageSource, endpointKey, pagesFor, watchReads, type StatusP
 import { createSwpcSource, SWPC_DESCRIPTOR } from "@mark1russell7/alerts-source-swpc";
 import { createTsunamiSource, descriptorOf as tsunamiDescriptor, TSUNAMI_CENTERS, type TsunamiCenter, type TsunamiFetchOptions } from "@mark1russell7/alerts-source-tsunami";
 import { createUsgsSource, USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
+import { createWikimediaSource, type WikimediaFetchOptions } from "@mark1russell7/alerts-source-wikimedia";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import type { WorkerLoop } from "@mark1russell7/service";
-import type { Pace, QuotaStore, Transport } from "polite-crawler/api";
+import { quotaGate, type FetchLike, type Pace, type QuotaStore, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY, HostScheduler, type PolitenessPolicy } from "polite-crawler/politeness";
 import type { RestTransport } from "@procedures/gh";
 import type { Meter } from "@opentelemetry/api";
@@ -146,6 +155,7 @@ import { JOINT_CHECK, jointReader, jointWatch, type CopyCheck, type JointWatch }
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
+import { keptReportsWatch, type KeptPage, type KeptReports } from "./kept-reports.ts";
 import { chainProblems, chainWatch, readChain } from "./chain.ts";
 import { balanceWatch, SPEND_UNIT, spendEntryOf, spendGates, spendQuota, spendUnits, spendWatch, type BalanceWatch, type SpendGates, type SpendWatch } from "./balance.ts";
 import { spendUseReads } from "./spend-use.ts";
@@ -154,6 +164,7 @@ import { parseSecrets, requireKey, SECRETS_FILE, type FileText, type InstanceChe
 import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
+import { tracedEmailTransport } from "./email-transport.ts";
 import type { CheckInOptions } from "./checkins.ts";
 import { ackLink } from "./ack-page.ts";
 import { checkInLink } from "./checkin-page.ts";
@@ -163,6 +174,7 @@ import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics } from "./metrics.ts";
+import { measuredLimits, type RequestTimes } from "./request-times.ts";
 import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker } from "./outage.ts";
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type PeerMemory, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
@@ -289,7 +301,7 @@ export { DELAY_LIMITS };
  * recipient against this list: the channel of each step, and the fields of each address. Thus the loader
  * and the instance agree on the channels.
  */
-export const INSTANCE_CHANNELS: readonly ChannelDescriptor[] = [pushoverDescriptor(), twilioCallDescriptor(), twilioTextDescriptor(), webhookDescriptor(), sounderDescriptor(), meshDescriptor()];
+export const INSTANCE_CHANNELS: readonly ChannelDescriptor[] = [pushoverDescriptor(), twilioCallDescriptor(), twilioTextDescriptor(), webhookDescriptor(), emailDescriptor(), sounderDescriptor(), meshDescriptor()];
 
 /**
  * The names of the keys of `secrets.env` for the Twilio call channel. The secret is the secret of an API key
@@ -309,6 +321,43 @@ export const TWILIO_TEXT_FROM_KEY = "TWILIO_TEXT_FROM";
  * instance has no webhook channel.
  */
 export const WEBHOOK_SECRET_KEY = "WEBHOOK_SECRET";
+
+/**
+ * The names of the keys of `secrets.env` for the email channel. The user is the address of the sender
+ * account, and the password is an app password of that account. The port is optional. Without the keys, the instance has
+ * no email channel.
+ */
+export const EMAIL_KEYS = { host: "EMAIL_SMTP_HOST", port: "EMAIL_SMTP_PORT", user: "EMAIL_SMTP_USER", password: "EMAIL_SMTP_PASSWORD" } as const;
+
+/** The SMTP port with TLS from the start, and the default port. Another port needs STARTTLS. */
+export const EMAIL_TLS_PORT = 465;
+
+/** The display name of the sender of each email. */
+export const EMAIL_FROM_NAME = "Alerts";
+
+/** The form of the address of the sender account. */
+const SENDER_ADDRESS = new RegExp(`^(?:${EMAIL_ADDRESS_PATTERN})$`, "u");
+
+/**
+ * This function gives the SMTP connection of the email channel from the secrets.
+ *
+ * - With no key of `EMAIL_KEYS`, it gives `undefined`. The instance then has no email channel.
+ * - With some keys and not all, a bad port or a user that is not an email address, it gives a problem.
+ * - A problem names keys, and no value.
+ */
+export function emailSetup(secret: SecretLookup): Result<SmtpConnection | undefined, readonly string[]> {
+  const value = (name: string): string => (secret(name) ?? "").trim();
+  const needed = [EMAIL_KEYS.host, EMAIL_KEYS.user, EMAIL_KEYS.password];
+  if ([...needed, EMAIL_KEYS.port].every((name) => value(name) === "")) return ok(undefined);
+  const missing = needed.filter((name) => value(name) === "");
+  if (missing.length > 0) return err([`The secret store has some keys of the email channel, and it has no value for ${missing.join(", ")}. Give all the keys, or none.`]);
+  const portText = value(EMAIL_KEYS.port);
+  const port = portText === "" ? EMAIL_TLS_PORT : /^\d+$/u.test(portText) ? Number(portText) : Number.NaN;
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) return err([`The value of ${EMAIL_KEYS.port} is not a port: a whole number from 1 to 65535.`]);
+  const user = value(EMAIL_KEYS.user);
+  if (!SENDER_ADDRESS.test(user)) return err([`The value of ${EMAIL_KEYS.user} is not an email address. The user of the sender account is its address.`]);
+  return ok({ host: value(EMAIL_KEYS.host), port, secure: port === EMAIL_TLS_PORT, user, password: value(EMAIL_KEYS.password) });
+}
 
 /** The User-Agent of each request of the webhook channel. A receiver gets no contact of the configuration. */
 export const WEBHOOK_USER_AGENT = "alerts-runtime";
@@ -471,13 +520,70 @@ export function copyMeshProblems(copy: CopySettings): string[] {
 }
 
 /**
+ * This function gives the problems of the field `news` of a copy. A cap needs a model port, because the cap alone
+ * reads nothing. A geocoder needs a cap, because only a model names a place.
+ *
+ * @param models - true when the instance has the option `newsAsk`
+ */
+export function copyNewsProblems(copy: CopySettings, models: boolean): string[] {
+  const news = copy.news;
+  if (news === undefined) return [];
+  return [
+    ...(news.cap !== undefined && !models ? [`The file ${COPY_FILE}: the field news has a cap, and this runtime has no language model. Remove the cap: then the free rules read the news.`] : []),
+    ...(news.geocode === true && news.cap === undefined ? [`The file ${COPY_FILE}: the field news has the geocoder and no cap. Only a language model names a place. Give a cap, or remove geocode.`] : []),
+  ];
+}
+
+/** The parts of the news reader of a copy: the model port and the store of the counts of the spend. */
+export type NewsOptions = Pick<InstanceOptions, "copy" | "newsAsk" | "spendStore">;
+
+/**
+ * This function gives the factory of the news source of a copy, or `undefined` when the copy has no field `news`.
+ *
+ * - With no cap, the free rules read each article. No request goes to a model or to the geocoder.
+ * - With a cap, the ladder reads each article with the port `newsAsk`. The count of the spend is in `spendStore`, so
+ *   the cap holds across a restart.
+ * - With a cap and no port, the factory gives the reader of the free rules. The start stops then (`copyNewsProblems`).
+ *
+ * @throws Error when the copy has a cap and the options have a port and no store
+ */
+export function newsFactory(options: NewsOptions, now: () => Instant): ((options: Pick<NewsFetchOptions, "pace" | "transport" | "userAgent">) => SourceProcedures) | undefined {
+  const news = (options.copy ?? ONLY_COPY).news;
+  if (news === undefined) return undefined;
+  const { cap, geocode } = news;
+  const { newsAsk: ask, spendStore: store } = options;
+  if (cap === undefined || ask === undefined) return createNewsSource;
+  if (store === undefined) throw new Error("The copy has a cap of the news reader, and the instance has no store for its count.");
+  const ladder = createLadder({ rules: DEFAULT_RULES, rungs: DEFAULT_RUNGS, kinds: NEWS_KINDS, keepAt: DEFAULT_KEEP_AT, cap, prices: DEFAULT_PRICES }, ask);
+  const spend = quotaSpendStore(quotaGate(newsSpendQuota(cap), { key: NEWS_SPEND_KEY, store, now }));
+  return (fetchOptions) => createNewsSource({ ...fetchOptions, ladder, spend, ...(geocode === true ? { geocoder: createNominatimGeocoder(fetchOptions) } : {}) });
+}
+
+/**
+ * This function gives the factory of the reader of the edits of Wikipedia, or `undefined` when the copy has no field `attention`. The
+ * field has the most megabytes of the stream in one day.
+ */
+export function attentionFactory(options: Pick<InstanceOptions, "copy" | "streamOpen">): ((options: Pick<WikimediaFetchOptions, "pace" | "transport" | "userAgent">) => SourceProcedures) | undefined {
+  const attention = (options.copy ?? ONLY_COPY).attention;
+  if (attention === undefined) return undefined;
+  const open: FetchLike = options.streamOpen ?? ((url, init) => fetch(url, init));
+  return (fetchOptions) => createWikimediaSource({ ...fetchOptions, open, bytesPerDay: attention.megabytesPerDay * 1_000_000 });
+}
+
+/**
  * This function gives the channels that the instance sends on. Pushover is always one. The Twilio call channel needs the keys of
- * `TWILIO_KEYS`, and the text channel also needs `TWILIO_TEXT_FROM_KEY`. The webhook channel needs `WEBHOOK_SECRET_KEY`. The sounder channel
- * needs the field `sounder` of the copy (AL-41). The mesh channel needs the field `mesh` (AL-41-wire). A step on another channel of `INSTANCE_CHANNELS` stops the start.
+ * `TWILIO_KEYS`, and the text channel also needs `TWILIO_TEXT_FROM_KEY`. The webhook channel needs `WEBHOOK_SECRET_KEY`, and the email channel needs
+ * `EMAIL_KEYS`. The sounder channel needs the field `sounder` of the copy (AL-41). The mesh channel needs the field `mesh` (AL-41-wire). A step on another channel of `INSTANCE_CHANNELS` stops the start.
  */
 export function instanceSenders(secret: SecretLookup, copy: CopySettings = ONLY_COPY): readonly ChannelId[] {
   const webhook = webhookSetup(secret);
-  const hooks = [...(webhook.tag === "ok" && webhook.value !== undefined ? [WEBHOOK_CHANNEL] : []), ...(copy.sounder === undefined ? [] : [SOUNDER_CHANNEL]), ...(copy.mesh === undefined ? [] : [MESH_CHANNEL])];
+  const email = emailSetup(secret);
+  const hooks = [
+    ...(webhook.tag === "ok" && webhook.value !== undefined ? [WEBHOOK_CHANNEL] : []),
+    ...(email.tag === "ok" && email.value !== undefined ? [EMAIL_CHANNEL] : []),
+    ...(copy.sounder === undefined ? [] : [SOUNDER_CHANNEL]),
+    ...(copy.mesh === undefined ? [] : [MESH_CHANNEL]),
+  ];
   const twilio = twilioSetup(secret);
   if (twilio.tag === "err" || twilio.value === undefined) return [CHANNEL_ID, ...hooks];
   return twilio.value.textFrom === undefined ? [CHANNEL_ID, TWILIO_CHANNEL, ...hooks] : [CHANNEL_ID, TWILIO_CHANNEL, TEXT_CHANNEL_ID, ...hooks];
@@ -522,7 +628,7 @@ const bomFactory =
 
 /**
  * The name of the key of `secrets.env` that holds the API key of EIA. With the key, the instance reads EIA-930: the hourly
- * demand of each balancing authority of the United States, with its day-ahead forecast.
+ * demand of each balancing authority of the United States, with its day-ahead forecast. It also reads the fuel prices of EIA.
  */
 export const EIA_KEY = "EIA_API_KEY";
 
@@ -534,6 +640,12 @@ const eiaFactory =
   (apiKey: string) =>
   (options: Omit<Eia930FetchOptions, "apiKey">): SourceProcedures =>
     createEia930Source({ ...options, apiKey });
+
+/** This function gives the factory of the source of the fuel prices of EIA. It uses the same key, with the same rule. */
+const fuelFactory =
+  (apiKey: string) =>
+  (options: OpenPriceOptions): SourceProcedures =>
+    createFuelSource({ ...options, apiKey });
 
 /**
  * The name of the key of `secrets.env` that holds the map key of NASA FIRMS. With the key, the instance reads the VIIRS
@@ -552,13 +664,14 @@ const firmsFactory =
 
 /**
  * The name of the key of `secrets.env` that holds the API token of Cloudflare Radar. With the token, the instance reads
- * the confirmed internet outages and the traffic anomalies of Radar.
+ * the lists of Radar. They are the confirmed internet outages, the traffic anomalies, the route hijacks, the route leaks, the
+ * attacks and the DNS failures.
  */
 export const CLOUDFLARE_RADAR_KEY = "CLOUDFLARE_RADAR_TOKEN";
 
-/** This function gives the factories of the two Radar sources with the token of the secrets. The token goes only into the header `authorization`. */
+/** This function gives the factories of the Radar sources with the token of the secrets. The token goes only into the header `authorization`. */
 const radarFactories = (token: string) =>
-  [createRadarOutagesSource, createRadarAnomaliesSource].map(
+  RADAR_SOURCES.map(
     (create) =>
       (options: Omit<RadarSourceOptions, "token">): SourceProcedures =>
         create({ ...options, token }),
@@ -613,13 +726,20 @@ const PROVIDER_FEEDS = [
  * `finance` of `WORK_DEFAULTS` names the market-wide circuit breakers. A person gets the halt of one security when the
  * person names its symbol as a ticker subject or names its kind.
  *
+ * The other sources of the markets have no area too. A person gets their reports from the holdings of the configuration, or by the
+ * kind. The FDIC (`source-fdic`) gives the bank failures. The Federal Reserve Board (`source-fed-rss`) gives the releases of the FOMC and
+ * the enforcement actions. The prices (`source-market-prices`) are the exchange rates of the European Central Bank and the volatility
+ * index of Cboe. Manifold (`source-manifold`) gives the signals of its forecast markets.
+ *
  * The instance also reads the status pages that one of its persons can get (`pagesFor` of `source-statuspage`). They are
  * not in this list, because the persons choose them. The feeds of Google Cloud (`source-gcp`), AWS (`source-aws`)
  * and Azure (`source-azure`) have the same rule.
  *
- * BoM (`source-bom-sws`), EIA-930 (`source-eia-930`) and the two sources of Cloudflare Radar (`source-cloudflare-radar`)
- * are sources only when the secrets have their keys. Thus they are not in the list. Each page, each feed, BoM, EIA-930
- * and Radar have a longer interval than the shortest interval of the list. Thus the times of the loop stay the same.
+ * BoM (`source-bom-sws`), EIA-930 (`source-eia-930`), the fuel prices of EIA (`source-market-prices`) and the sources of
+ * Cloudflare Radar (`source-cloudflare-radar`) are sources only when the secrets have their keys. Thus they are not in the
+ * list. Each page, each feed, BoM, EIA and Radar have a longer interval than the shortest interval of the list. Thus the times of the loop stay the same.
+ *
+ * The news reader (`source-news`) is a source only on the copy with the field `news`.
  */
 export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   NWS_DESCRIPTOR,
@@ -641,6 +761,11 @@ export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   ...RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),
   ...NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
   HALTS_DESCRIPTOR,
+  FDIC_DESCRIPTOR,
+  FED_DESCRIPTOR,
+  FX_PROVIDER.descriptor,
+  VIX_PROVIDER.descriptor,
+  MANIFOLD_DESCRIPTOR,
 ];
 
 /**
@@ -741,6 +866,7 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  * - an id in the field `leaveChannels` of the copy that is not a channel of `INSTANCE_CHANNELS`
  * - each problem of `copySounderProblems`: a bad field `sounder` of the copy (AL-41)
  * - each problem of `copyMeshProblems`: a bad field `mesh` of the copy (AL-41-wire)
+ * - each problem of `copyNewsProblems`: a cap of the news reader with no language model
  * - a step of a policy on a channel with no sender, when the copy does not leave the channel to the other copies
  * - a step on a channel with a cost, when the configuration has no spend entry for its provider
  * - a place that no regional source covers. A source with the coverage `global` covers each place, with no code.
@@ -753,7 +879,7 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  *
  * The function `parseConfig` checks the fields of each address with the descriptors of `INSTANCE_CHANNELS`.
  */
-export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, descriptors: readonly SourceDescriptor[], at: Instant, copy: CopySettings = ONLY_COPY): string[] {
+export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, descriptors: readonly SourceDescriptor[], at: Instant, copy: CopySettings = ONLY_COPY, newsModels = false): string[] {
   const token = secret(PUSHOVER_TOKEN) ?? "";
   // A bad key fails each send. Thus it stops the start, before the first alert.
   const tokenProblems =
@@ -768,6 +894,9 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
   // A bad secret of the webhook channel fails each send. Thus it stops the start, before the first alert.
   const webhook = webhookSetup(secret);
   const webhookProblems = webhook.tag === "err" ? webhook.error : [];
+  // Bad keys of the email channel fail each send. Thus they stop the start, before the first alert.
+  const email = emailSetup(secret);
+  const emailProblems = email.tag === "err" ? email.error : [];
   // A half of a key pair of NWWS-OI is a fault of the secret store, not a choice of no stream. Thus it stops the start.
   const nwws = nwwsSetup(secret, copy);
   const nwwsProblems = nwws.tag === "err" ? nwws.error : [];
@@ -811,11 +940,13 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...tokenProblems,
     ...twilioProblems,
     ...webhookProblems,
+    ...emailProblems,
     ...nwwsProblems,
     ...accountProblems(copy),
     ...leaveProblems(copy),
     ...copySounderProblems(copy),
     ...copyMeshProblems(copy),
+    ...copyNewsProblems(copy, newsModels),
     ...senderProblems,
     ...spendProblems,
     ...placeProblems,
@@ -903,6 +1034,8 @@ export interface InstanceOptions {
    * each source (AL-182). The default is none: then the route removes only the tokens of a known shape and the paths of URLs.
    */
   readonly secretValues?: readonly string[];
+  /** The last hold of the runtime before this start, from the record of the supervisor. The health route tells it. */
+  readonly lastHold?: LastHold;
   readonly log: RuntimeLog;
   /** The monotonic clock of the service. The loop and the pace of the sources use it. */
   readonly clock: Clock;
@@ -918,6 +1051,11 @@ export interface InstanceOptions {
    * gives a fake session. The instance has the source only when the secrets have the keys of the account of the copy.
    */
   readonly nwwsOpen?: OpenSession;
+  /**
+   * The function that opens a stream of server-sent events over HTTP. The default is the `fetch` of Node.js. A test gives a fake
+   * stream. The instance opens a stream only on a copy with the field `attention`.
+   */
+  readonly streamOpen?: FetchLike;
   /**
    * The intake of the messages of the operator (AL-92, `tell-intake.ts`). With it, the instance has the source `tell`.
    * Its fetch folds the messages of the intake into the lines of the reports of the merge state.
@@ -959,6 +1097,11 @@ export interface InstanceOptions {
   readonly twilio?: TwilioFetch;
   /** The fetch of the webhook channel (AL-55). The instance needs it when the secrets have the key `WEBHOOK_SECRET_KEY`. */
   readonly webhook?: WebhookFetch;
+  /**
+   * This function gives the transport of the email channel for an SMTP connection. The instance needs it when the secrets
+   * have the keys of `EMAIL_KEYS`. The entry `main.ts` gives `smtpTransport`. Each send gets the signals of `tracedEmailTransport`.
+   */
+  readonly email?: (connection: SmtpConnection) => EmailTransport;
   /** The transport of the billing reads of GitHub (AL-111). The default is the transport of `@procedures/gh`. A test gives a fake. */
   readonly github?: RestTransport;
   /**
@@ -998,6 +1141,11 @@ export interface InstanceOptions {
    * across a restart. The instance needs it when a channel with a sender has a spend entry.
    */
   readonly spendStore?: QuotaStore;
+  /**
+   * The port of the language models of the news reader. The instance uses it only on a copy whose field `news` has a
+   * cap. Without it, such a copy does not start. Its count is in `spendStore`.
+   */
+  readonly newsAsk?: Ask;
   /** The id of this run. Each start of the process has a new id. */
   readonly run: string;
   /** The settings of this copy of the system. The default is `ONLY_COPY`, with rank 0. A copy waits its rank times `RANK_DELAY` before each send. */
@@ -1072,6 +1220,14 @@ export interface InstanceOptions {
    * folder, and the service closes it. Without it, each age check keeps its hand limit.
    */
   readonly canaryAges?: RuntimeOptions["canaryAges"];
+  /** The status pages with no history that this copy reads and keeps, and their store. Without it, the instance reads none. */
+  readonly keptReports?: { readonly pages: readonly KeptPage[]; readonly reports: KeptReports };
+  /**
+   * The measured times of the requests of each source. With them, a source with slow answers gets a longer time limit
+   * (`measuredLimits`). The entry gives the file `request-times.json` of the private folder, and the service closes it.
+   * Without it, each request keeps the limit of its source.
+   */
+  readonly requestTimes?: RequestTimes;
   /** The instance gives each fault of the store of the readings to this function. */
   readonly onReadingsFault?: RuntimeOptions["onReadingsFault"];
   /**
@@ -1250,7 +1406,7 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "keptReports" | "requestTimes" | "meter" | "newsAsk" | "spendStore" | "streamOpen">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
@@ -1283,7 +1439,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   const feeds = PROVIDER_FEEDS.filter((feed) => watches.some((watch) => watchReads(watch, feed)));
   // BoM gives its data only with a key of an account. With no key, the instance does not read BoM.
   const bomKey = options.secret(BOM_SWS_KEY) ?? "";
-  // EIA gives its data only with a key. With no key, the instance does not read EIA-930.
+  // EIA gives its data only with a key. With no key, the instance does not read EIA-930 and the fuel prices.
   const eiaKey = options.secret(EIA_KEY) ?? "";
   // FIRMS gives its data only with a map key. Each request asks for the whole Earth, so it holds no place (AL-229).
   const firmsKey = readsFirms(options.config.config) ? (options.secret(FIRMS_KEY) ?? "") : "";
@@ -1295,6 +1451,10 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   // The places of the transit feeds (AL-83). A record with another key of the places gives no places.
   const placeEntries = new Map(options.transitPlaces?.read() ?? []);
   const key = placesKey(localPlaces(options.config.config));
+  // The news reader reads only on the copy with the field `news`.
+  const news = newsFactory(options, () => wall.now());
+  // The stream of the edits of Wikipedia has a large volume. Only the copy with the field `attention` reads it.
+  const attention = attentionFactory(options);
   const factories = [
     createNwsSource,
     createIpawsSource,
@@ -1309,7 +1469,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     createFaaSource,
     createNdwSource,
     createRailSource,
-    ...(eiaKey === "" ? [] : [eiaFactory(eiaKey)]),
+    ...(eiaKey === "" ? [] : [eiaFactory(eiaKey), fuelFactory(eiaKey)]),
     createKevSource,
     ...CSAF_PROVIDERS.map((provider) => (fetchOptions: CsafFetchOptions) => createCsafSource(provider, fetchOptions)),
     ...CERT_PROVIDERS.map((provider) => (fetchOptions: CertFetchOptions) => createCertSource(provider, fetchOptions)),
@@ -1317,19 +1477,28 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...RANSOM_PROVIDERS.map((provider) => (fetchOptions: RansomFetchOptions) => createRansomSource(provider, fetchOptions)),
     ...NOTICE_PROVIDERS.map((provider) => (fetchOptions: NoticeFetchOptions) => createNoticeSource(provider, fetchOptions)),
     createNasdaqHaltsSource,
+    createFdicSource,
+    createFedSource,
+    createFxSource,
+    createVixSource,
+    createManifoldSource,
     ...(readsGdelt(options.config.config) ? [createGdeltSource] : []),
     ...(firmsKey === "" ? [] : [firmsFactory(firmsKey)]),
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
+    ...(news === undefined ? [] : [news]),
+    ...(attention === undefined ? [] : [attention]),
     ...feeds.map((feed) => feed.create),
     ...pages.map((page) => statusPageFactory(page)),
     ...chosen.feeds.map((feed) => transitFactory(feed, () => entryPlaces(placeEntries, feed.id, key))),
   ];
   // The host of the transit catalog has a place of its own in the pace. Thus a read of the catalog does not stop a source.
   // The hosts of the static feeds have one place of their own too. The keeper reads one static feed at a time.
-  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0));
+  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0) + (options.keptReports?.pages.length ?? 0));
   // One User-Agent for each request of the instance: the sources and the store of shapes.
   const agent = userAgent(options.config.config.contact);
-  const polled = factories.map((make) => make({ pace, transport: options.transport, userAgent: agent }));
+  // The limits of the requests from their measured times. They end before the limit of a fetch, which is one value for all sources.
+  const limits = options.requestTimes === undefined ? undefined : measuredLimits(options.requestTimes, { now: () => wall.now(), fetchLimit: Math.min(...INSTANCE_SOURCES.map(INSTANCE_FETCH_LIMIT)), meter: options.meter });
+  const polled = factories.map((make) => make({ pace, transport: options.transport, userAgent: agent, ...(limits === undefined ? {} : { limits }) }));
   // The stream of NWWS-OI sends no request over HTTP, thus it has no pace. Its first fetch opens its session.
   const copy = options.copy ?? ONLY_COPY;
   const account = nwwsSetup(options.secret, copy);
@@ -1433,7 +1602,7 @@ export function openInstance(options: InstanceOptions): Instance {
   const { recipients } = options.config;
   // Each place gets the GeoNames codes of its regions (AL-66). Thus a report of a region by its GeoNames id reaches it.
   const config = withRegionAliases(options.config.config);
-  const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy);
+  const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy, options.newsAsk !== undefined);
   if (problems.length > 0) throw new Error(`The instance does not start. The configuration has these problems:\n- ${problems.join("\n- ")}`);
   const token = options.secret(PUSHOVER_TOKEN) ?? "";
   // The configuration does not change in a process. Thus the rows of the interests are the same at each read.
@@ -1580,6 +1749,7 @@ export function openInstance(options: InstanceOptions): Instance {
         };
   const twilio = twilioChannel(options, config.spend, options.config.optIn, press);
   const webhook = webhookChannel(options, () => wall.now());
+  const email = emailChannel(options, options.config.optIn, () => wall.now());
   const sounding = sounderOptions(copy, options.sounderRunner ?? commandRunner, () => wall.now());
   const sounder = sounding === undefined ? undefined : createSounderChannel(sounding);
   // The receiver of the mesh channel reads the link in a worker of the service. The channel reads the acks and the beats of the receiver.
@@ -1632,12 +1802,14 @@ export function openInstance(options: InstanceOptions): Instance {
     worker === undefined || billing === undefined ? worker : { watches: () => billing.watches(), shift: (size) => worker.shift(size), ready: () => worker.ready() };
   const replies = twilio?.replies;
   const spent = twilio?.spend;
-  const reads = [...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent]), ...(presses === undefined ? [] : [presses])];
+  const keptReads = (options.keptReports?.pages ?? []).map((page) => keptReportsWatch({ page, reports: options.keptReports!.reports, pace, transport: options.transport }));
+  const reads = [...keptReads, ...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent]), ...(presses === undefined ? [] : [presses])];
   // The text channel takes its units from the gates of the call channel. Thus the quota of the call channel counts the texts too.
   const channels = [
     pushover,
     ...(twilio === undefined ? [] : [twilio.channel, ...(twilio.text === undefined ? [] : [twilio.text])]),
     ...(webhook === undefined ? [] : [webhook]),
+    ...(email === undefined ? [] : [email]),
     ...(sounder === undefined ? [] : [sounder]),
     ...(mesh === undefined ? [] : [mesh.channel]),
   ];
@@ -1890,6 +2062,7 @@ export function openInstance(options: InstanceOptions): Instance {
       channels: runtime.channels(),
       channelDown: channelDownPolicy(runtime.config.channelDown),
       secrets: options.secretValues ?? [],
+      ...(options.lastHold === undefined ? {} : { lastHold: options.lastHold }),
       }),
     );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.
@@ -2078,6 +2251,22 @@ function webhookChannel(options: InstanceOptions, now: () => Instant): ChannelPr
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   if (options.webhook === undefined) throw new Error("The secret store has the key of the webhook channel, and the instance has no fetch for it.");
   return createWebhookChannel({ secrets: setup.value, fetch: options.webhook, userAgent: WEBHOOK_USER_AGENT, now });
+}
+
+/**
+ * This function makes the email channel when the secrets have its keys. The channel sends only to an address of the
+ * opt-in list. An email has no STOP reply, thus the opt-in of an address has no changes.
+ */
+function emailChannel(options: InstanceOptions, records: readonly OptInRecord[], now: () => Instant): ChannelProcedures | undefined {
+  const setup = emailSetup(options.secret);
+  if (setup.tag === "err" || setup.value === undefined) return undefined;
+  if (options.email === undefined) throw new Error("The secret store has the keys of the email channel, and the instance has no transport for it.");
+  return createEmailChannel({
+    transport: tracedEmailTransport(setup.value, options.email(setup.value)),
+    from: { address: setup.value.user, name: EMAIL_FROM_NAME },
+    optIn: (address, at) => optedIn(records, [], address, at),
+    now,
+  });
 }
 
 /**

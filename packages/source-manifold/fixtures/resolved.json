@@ -1,0 +1,102 @@
+[
+ {
+  "id": "done-yes",
+  "creatorId": "sample",
+  "createdTime": 1790740800000,
+  "closeTime": 1801180800000,
+  "question": "Did the sample probe land?",
+  "slug": "done-yes",
+  "url": "https://manifold.markets/sample/done-yes",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.98,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": true,
+  "uniqueBettorCount": 210,
+  "lastBetTime": 1797937200000,
+  "resolution": "YES",
+  "resolutionTime": 1797930000000,
+  "resolutionProbability": 1
+ },
+ {
+  "id": "done-cancel",
+  "creatorId": "sample",
+  "createdTime": 1790740800000,
+  "closeTime": 1801180800000,
+  "question": "Did the sample vote pass?",
+  "slug": "done-cancel",
+  "url": "https://manifold.markets/sample/done-cancel",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.98,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": true,
+  "uniqueBettorCount": 90,
+  "lastBetTime": 1797937200000,
+  "resolution": "CANCEL",
+  "resolutionTime": 1797922800000,
+  "resolutionProbability": 1
+ },
+ {
+  "id": "done-small",
+  "creatorId": "sample",
+  "createdTime": 1790740800000,
+  "closeTime": 1801180800000,
+  "question": "Did the sample cat sleep?",
+  "slug": "done-small",
+  "url": "https://manifold.markets/sample/done-small",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.98,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": true,
+  "uniqueBettorCount": 8,
+  "lastBetTime": 1797937200000,
+  "resolution": "NO",
+  "resolutionTime": 1797919200000,
+  "resolutionProbability": 1
+ },
+ {
+  "id": "done-old",
+  "creatorId": "sample",
+  "createdTime": 1790740800000,
+  "closeTime": 1801180800000,
+  "question": "Did the sample law pass?",
+  "slug": "done-old",
+  "url": "https://manifold.markets/sample/done-old",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.98,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": true,
+  "uniqueBettorCount": 400,
+  "lastBetTime": 1797937200000,
+  "resolution": "NO",
+  "resolutionTime": 1797724800000,
+  "resolutionProbability": 1
+ }
+]

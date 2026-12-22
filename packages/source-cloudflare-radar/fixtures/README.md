@@ -9,6 +9,13 @@
 - The other two chosen outages are an outage of a cloud region and an outage with no description.
 - The chosen anomalies are the anomalies of 2 cloud regions, 2 networks and 1 country. Two anomalies name an outage of the outage center.
 
+## The synthetic fixtures
+
+- The files with `synthetic` in their names are not real answers. Their fields come from the public API reference of Cloudflare Radar of 2026-12-22.
+- `bgp-hijacks-synthetic.json` and `bgp-leaks-synthetic.json` have 3 events each. The networks have the numbers and the addresses that RFC 5398 and RFC 5737 keep for documents.
+- `attacks-l7-synthetic.json` and `dns-synthetic.json` have one value for each hour of 7 days. The attacks have a burst of 3 hours, and the DNS failures have a rise of 1 hour.
+- A real answer of each of these lists is not in the repository at this time. The first live run checks the form of the answers.
+
 ## The answers
 
 - Each answer had the content type `application/json;charset=UTF-8`, a `Last-Modified` date and no `ETag`.

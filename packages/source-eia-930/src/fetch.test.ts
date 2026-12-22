@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { observationId, readingProblems, type Cursor, type FetchOutcome, type Instant, type PlaceId, type Watch } from "@mark1russell7/alerts";
+import type { RequestTime } from "@mark1russell7/alerts-fetch";
+import { DATA_GOV_KEY_ERRORS } from "@mark1russell7/alerts-fetch";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import fc from "fast-check";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
@@ -7,7 +9,7 @@ import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { checkCanary } from "./check.ts";
 import { EIA_930_DESCRIPTOR } from "./descriptor.ts";
-import { BACKFILL_MS, coveredOf, createEia930Fetch, cursorOf, DATA_PATH, DATE_FORMAT, hoursOf, KEY_ERROR_CODES, LIVE_HOURS, MAX_PAGES, MAX_ROWS, PAGE_HOURS, queryPath, readPage } from "./fetch.ts";
+import { BACKFILL_MS, coveredOf, createEia930Fetch, cursorOf, DATA_PATH, DATE_FORMAT, hoursOf, LIVE_HOURS, MAX_PAGES, MAX_ROWS, PAGE_HOURS, queryPath, readPage, type Eia930FetchOptions } from "./fetch.ts";
 import { AGGREGATE_RESPONDENTS, API_UNIT, hourBody, HOUR_MS, mapObservation, periodText, SOURCE_ID } from "./map.ts";
 
 /** The real bytes of an answer for 10 respondents and 7 hours (`fixtures/README.md`). */
@@ -33,7 +35,7 @@ const EMPTY = json(page([]));
 const liveRows = (): unknown[] => (JSON.parse(LIVE) as { response: { data: unknown[] } }).response.data;
 
 /** This function makes a fetch at the time `start`, whose transport gives the replies in turn, and then the last reply again. */
-const fetchWith = (replies: readonly Reply[], start: number, transportOf?: (exchange: Exchange) => Promise<Reply>) => {
+const fetchWith = (replies: readonly Reply[], start: number, transportOf?: (exchange: Exchange) => Promise<Reply>, options: Partial<Eia930FetchOptions> = {}) => {
   const sent: Exchange[] = [];
   let index = 0;
   const transport: Transport = async (exchange) => {
@@ -45,8 +47,8 @@ const fetchWith = (replies: readonly Reply[], start: number, transportOf?: (exch
   };
   let time = start;
   const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  const fetch = createEia930Fetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", apiKey: KEY, baseUrl: `${BASE}/`, minIntervalMs: 0, timeoutMs: 1000 });
-  return { fetch, sent, urls: () => sent.map((exchange) => exchange.url) };
+  const fetch = createEia930Fetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", apiKey: KEY, baseUrl: `${BASE}/`, minIntervalMs: 0, timeoutMs: 1000, ...options });
+  return { fetch, sent, urls: () => sent.map((exchange) => exchange.url), move: (ms: number) => void (time += ms) };
 };
 const observationsOf = (outcome: FetchOutcome) => (outcome.ok ? outcome.observations : []);
 const cursorOfOutcome = (outcome: FetchOutcome): Cursor | undefined => (outcome.ok ? outcome.cursor : undefined);
@@ -149,6 +151,30 @@ describe("createEia930Fetch", () => {
     expect(await fetchWith([json("{}", 503)], LIVE_AT).fetch({ watch: WATCH, cursor })).toMatchObject({ ok: false, failure: { kind: "server" } });
   });
 
+  it("asks for the measured limit for the past hours only, and gives only their time back", async () => {
+    const hands: number[] = [];
+    const noted: RequestTime[] = [];
+    const limits: NonNullable<Eia930FetchOptions["limits"]> = { limit: (_source, hand) => (hands.push(hand), 2 * hand), note: (_source, time) => void noted.push(time) };
+    const { fetch, sent } = fetchWith([json(LIVE), EMPTY], LIVE_AT, undefined, { limits });
+    expect(await fetch({ watch: WATCH })).toMatchObject({ ok: true });
+    expect(sent).toHaveLength(2);
+    expect(hands).toEqual([1000]);
+    expect(noted).toEqual([{ ms: 0, answered: true }]);
+  });
+
+  it("gives the past hours with no read of the history after a slow read, and the next fetch reads that history", async () => {
+    const cursor: Cursor = { from: "2026-11-17T12", to: "2026-11-18T18" };
+    let slow = 1001;
+    const source = fetchWith([], LIVE_AT, async () => (source.move(slow), json(LIVE)), { limits: { limit: (_source, hand) => 2 * hand, note: () => undefined } });
+    const outcome = await source.fetch({ watch: WATCH, cursor });
+    expect(source.urls()).toEqual([windowUrl(LIVE_FROM, T18)]);
+    expect(outcome).toMatchObject({ ok: true, complete: true, cursor });
+    expect(observationsOf(outcome)).toHaveLength(56);
+    slow = 0;
+    await source.fetch({ watch: WATCH, cursor });
+    expect(source.sent).toHaveLength(3);
+  });
+
   it("reads the pages of a window by their offset, and stops at MAX_PAGES or at an empty page", async () => {
     const rowsOf = (count: number): unknown[] =>
       Array.from({ length: count }, (_, index) => ({ period: "2026-11-18T18", respondent: `R${String(Math.floor(index / 2)).padStart(4, "0")}`, type: index % 2 === 0 ? "D" : "DF", value: String(1000 + index), "value-units": API_UNIT }));
@@ -172,7 +198,7 @@ describe("createEia930Fetch", () => {
     // The real body of the answer to a bad key on 2026-11-18.
     const invalid = `{"error":{"code":"API_KEY_INVALID","message":"An invalid api_key was supplied. Get one at https://api.eia.gov:443"}}`;
     expect(await fetchWith([json(invalid, 403)], LIVE_AT).fetch({ watch: WATCH })).toMatchObject({ ok: false, failure: { kind: "auth" } });
-    for (const code of KEY_ERROR_CODES) {
+    for (const code of DATA_GOV_KEY_ERRORS) {
       const outcome = await fetchWith([json(JSON.stringify({ error: { code, message: "no" } }), 403)], LIVE_AT).fetch({ watch: WATCH });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: "auth" } });
     }

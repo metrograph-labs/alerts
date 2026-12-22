@@ -18,7 +18,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { CopySettings } from "@mark1russell7/alerts";
+import type { CopySettings, LoopBlock } from "@mark1russell7/alerts";
+import { EMAIL_CHANNEL, type EmailTransport } from "@mark1russell7/alerts-channel-email";
 import { CHANNEL_ID as PUSHOVER_CHANNEL, PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
 import { CHANNEL_ID as TWILIO_CHANNEL, TEXT_CHANNEL_ID, type TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
@@ -31,7 +32,8 @@ import { fetchTransport, quotaGate, type Transport } from "polite-crawler/api";
 import { CONFIG_FILE, envSecrets, type FileText } from "./config.ts";
 import { writeFold } from "./fold-mode.ts";
 import { holdHome } from "./home-lock.ts";
-import { instanceCheck, openInstance, PUSHOVER_TOKEN, TWILIO_KEYS, TWILIO_TEXT_FROM_KEY, WEBHOOK_SECRET_KEY, type Instance } from "./instance.ts";
+import type { PhaseScope } from "./block-watch.ts";
+import { EMAIL_KEYS, instanceCheck, openInstance, PUSHOVER_TOKEN, TWILIO_KEYS, TWILIO_TEXT_FROM_KEY, WEBHOOK_SECRET_KEY, type Instance } from "./instance.ts";
 import { openCheckedRuntimeLog, type RuntimeLog } from "./log.ts";
 import { loadPriors } from "./priors.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
@@ -48,12 +50,12 @@ export const MEASURE_KEYS: Readonly<Record<string, string>> = { PUSHOVER_APP_TOK
 
 /**
  * The form of the fake value of a key of a measure (AL-176). A `phone` has the country code +999, which has no
- * country. A `pushover` is 30 letters and digits. A `url` is on the domain `invalid`, which no name server resolves. A
- * `token` is 32 letters and digits.
+ * country. A `pushover` is 30 letters and digits. A `url` and an `email` are on the domain `invalid`, which no name server
+ * resolves. A `token` is 32 letters and digits.
  */
-export type KeyForm = "phone" | "pushover" | "url" | "token";
+export type KeyForm = "phone" | "email" | "pushover" | "url" | "token";
 
-/** The fake values of the keys whose form the check of the instance examines: the keys of Pushover, Twilio and the webhook. */
+/** The fake values of the keys whose form the check of the instance examines: the keys of Pushover, Twilio, the webhook and the email. */
 const FIXED_KEYS: Readonly<Record<string, string>> = {
   [PUSHOVER_TOKEN]: "t".repeat(30),
   [TWILIO_KEYS.accountSid]: `AC${"0".repeat(32)}`,
@@ -62,6 +64,9 @@ const FIXED_KEYS: Readonly<Record<string, string>> = {
   [TWILIO_KEYS.from]: "+99900000001",
   [TWILIO_TEXT_FROM_KEY]: "+99900000002",
   [WEBHOOK_SECRET_KEY]: `whsec_${Buffer.alloc(32, 1).toString("base64")}`,
+  [EMAIL_KEYS.host]: "smtp.example.invalid",
+  [EMAIL_KEYS.port]: "465",
+  [EMAIL_KEYS.user]: "alerts@example.invalid",
 };
 
 /** The channels whose address is a phone number. */
@@ -69,26 +74,32 @@ const PHONE_CHANNELS: ReadonlySet<string> = new Set([TWILIO_CHANNEL, TEXT_CHANNE
 
 /**
  * This function gives the form of each key that a configuration or a part uses in an address. The document is the parsed
- * JSON of one file. A secret of an address of a Twilio channel and each phone of the opt-in list are phones. The secret of
- * the field `user` of a Pushover address is a Pushover key. A field of a wrong type gives no form, and the check of the
+ * JSON of one file. The addresses are of the contacts and of the contacts of each check-in. A secret of an address of a
+ * Twilio channel and each phone of the opt-in list are phones. A secret of an address of the email channel and each email
+ * of the opt-in list are emails. The secret of the field `user` of a Pushover address is a Pushover key. A field of a wrong type gives no form, and the check of the
  * start reports it.
  */
 export function keyFormsOf(document: unknown): ReadonlyMap<string, KeyForm> {
   const forms = new Map<string, KeyForm>();
-  const contacts = fieldOf(document, "contacts");
-  for (const contact of Array.isArray(contacts) ? contacts : []) {
+  const listOf = (value: unknown, name: string): readonly unknown[] => {
+    const list = fieldOf(value, name);
+    return Array.isArray(list) ? list : [];
+  };
+  for (const contact of [...listOf(document, "contacts"), ...listOf(document, "checkIns").flatMap((checkIn) => listOf(checkIn, "contacts"))]) {
     const channel = textOf(contact, "channel");
     for (const [field, value] of Object.entries(recordOf(contact, "address") ?? {})) {
       const name = textOf(value, "secret");
       if (name === undefined) continue;
       if (channel !== undefined && PHONE_CHANNELS.has(channel)) forms.set(name, "phone");
+      else if (channel === EMAIL_CHANNEL) forms.set(name, "email");
       else if (channel === PUSHOVER_CHANNEL && field === "user") forms.set(name, "pushover");
     }
   }
-  const optIn = fieldOf(document, "optIn");
-  for (const record of Array.isArray(optIn) ? optIn : []) {
-    const name = textOf(fieldOf(record, "number"), "secret");
-    if (name !== undefined) forms.set(name, "phone");
+  for (const record of listOf(document, "optIn")) {
+    const number = textOf(fieldOf(record, "number"), "secret");
+    if (number !== undefined) forms.set(number, "phone");
+    const email = textOf(fieldOf(record, "email"), "secret");
+    if (email !== undefined) forms.set(email, "email");
   }
   return forms;
 }
@@ -98,6 +109,8 @@ function fakeKey(form: KeyForm, index: number): string {
   switch (form) {
     case "phone":
       return `+999${String(10 + index).padStart(8, "0")}`;
+    case "email":
+      return `reader-${String(index)}@example.invalid`;
     case "pushover":
       return `u${String(index).padStart(29, "0")}`;
     case "url":
@@ -111,7 +124,7 @@ function fakeKey(form: KeyForm, index: number): string {
  * This function gives a fake value of a valid form for each name of a key (AL-176). The names come from a real
  * `secrets.env`, with no value. Thus a measured start opens the same channels and sources as the copy of the names.
  *
- * - The keys of Pushover, Twilio and the webhook get fixed values that pass the check of the instance.
+ * - The keys of Pushover, Twilio, the webhook and the email get fixed values that pass the check of the instance.
  * - The other keys get the form that `forms` gives: the forms of `keyFormsOf`.
  * - A name with no form that starts with `PUSHOVER_` gets the form `pushover`. A name that ends with `_URL` gets `url`.
  *   The other names get `token`.
@@ -260,6 +273,10 @@ export interface MeasuredOptions {
    * a file `copy.json`. The start makes no exchange, thus the peers get no request. A lab gives `leaveSources` with a peer.
    */
   readonly copy?: CopySettings;
+  /** The option `phase` of `openInstance`: the scope of each named step of a pass. A measure takes the time of each step with it. */
+  readonly phase?: PhaseScope;
+  /** The option `loopBlocks` of `openInstance`: the blocks of the event loop of the last hour. Default: no block. */
+  readonly loopBlocks?: () => readonly LoopBlock[];
 }
 
 /** A runtime of a measured start. */
@@ -295,6 +312,9 @@ const noSend: PushoverChannelOptions["fetch"] = () => Promise.reject(new TypeErr
 
 /** This fetch refuses each call, each text and each balance read of the Twilio channels (AL-202). */
 const noCall: TwilioFetch = () => Promise.reject(new TypeError(NO_NETWORK));
+
+/** This transport refuses each email. */
+const noEmail: EmailTransport = () => Promise.reject(new TypeError(NO_NETWORK));
 
 /**
  * This function opens the runtime of the home folder `home` with no key, and it resolves after the first pass. The start has
@@ -415,6 +435,7 @@ async function openMeasured(home: string, options: MeasuredOptions): Promise<Ope
       pushover: channels === undefined ? noSend : fakeSend(channels, wall),
       // The fake of the channels is a fake of Pushover. The webhook of a measured start sends nothing.
       webhook: noSend,
+      email: () => noEmail,
       // A configuration with the Twilio keys and a spend entry needs a fetch of the calls and a store of the spend count (AL-202).
       twilio: noCall,
       spendStore: quotas,
@@ -429,6 +450,8 @@ async function openMeasured(home: string, options: MeasuredOptions): Promise<Ope
       ...(options.snapshotFloor === undefined ? {} : { startSnapshotFloor: options.snapshotFloor }),
       ...(options.transitLimit === undefined ? {} : { transitLimit: options.transitLimit }),
       ...(options.meter === undefined ? {} : { meter: options.meter }),
+      ...(options.phase === undefined ? {} : { phase: options.phase }),
+      ...(options.loopBlocks === undefined ? {} : { loopBlocks: options.loopBlocks }),
       onStartSnapshotFault: (error) => report(`A write of the snapshot of the start failed: ${error instanceof Error ? error.name : typeof error}.`),
       onError: (error, failures) => report(`A pass failed (${String(failures)} in sequence): ${error instanceof Error ? error.name : typeof error}.`),
     });

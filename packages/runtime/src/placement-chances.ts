@@ -39,7 +39,8 @@
  * - The chance input is the low end of the interval of the chance that the part works. It is 1 minus the high end of
  *   the down share. Thus a short window with no outage does not give a chance of 1.
  *
- * A provider with no usable feed keeps the assumed inputs. `HISTORY_GAPS` names each such provider and the reason.
+ * A provider with no usable feed keeps the assumed inputs. `HISTORY_GAPS` names each such provider and the reason. The
+ * kept reports of a page (`kept-reports.ts`) close its gap after `MIN_WINDOW_DAYS` days of reads.
  *
  * A chance of a base can name the status page of a shared need, for example a push service (`StatusRef` of
  * `placement.ts`). `measureBase` reads the history of that page with the same method and the same pace. A page that
@@ -71,6 +72,7 @@ import { openDatabase } from "@mark1russell7/sqlite";
 import { works } from "@mark1russell7/system-stack";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { send, statusLine, type Pace, type Transport } from "polite-crawler/api";
+import { KEPT_PAGES_FILE, KEPT_REPORTS_FILE, type KeptPage, type KeptState } from "./kept-reports.ts";
 import { providerFragment, regionFragment, siteFragment, type ChanceOverride, type PartChance, type PlacementBase, type PlacementChances, type StatusRef } from "./placement.ts";
 
 /** The impacts of an incident that count as a down time: the outages of a part or of all of a service. */
@@ -109,8 +111,11 @@ export interface HistorySource {
    * The history of Azure (`azure`) lists each widespread incident, thus each region of the offers gets a measure too.
    * The event file of AWS (`aws`) lists each event of each region, thus each region of the offers gets a measure.
    * The feed of Oracle (`oracle`) lists the incidents of each region, thus each region of the offers gets a measure.
+   * The kept reports (`kept`) are the reads of a page with no history (`kept-reports.ts`), and each region gets a measure.
    */
-  readonly kind: "statuspage" | "google" | "azure" | "aws" | "oracle";
+  readonly kind: "statuspage" | "google" | "azure" | "aws" | "oracle" | "kept";
+  /** The path of the list of incidents, for a page of the kind `kept`. Each other kind has one path (`FEED_PATHS`). */
+  readonly path?: string;
   /** This function gives the kind of one component of the page from its name. */
   readonly placeOf: (component: string) => ComponentPlace;
   /**
@@ -234,11 +239,11 @@ export const HISTORY_SOURCES: readonly HistorySource[] = [
 export const HISTORY_GAPS: readonly HistoryGap[] = [
   {
     provider: "vultr",
-    reason: "The file status.vultr.com/status.json gives only the open alerts on 2026-12-01, and its feeds gave a bot challenge (HTTP 403). It has no history (AL-280).",
+    reason: "The file status.vultr.com/status.json gives only the open alerts. Its page refuses automatic reads (HTTP 403), and the terms of service forbid a program that mines data. The runtime keeps no report of it without a permission.",
   },
   {
     provider: "hetzner",
-    reason: "The status page status.hetzner.com gave only its latest 15 incidents (17 days) and a feed of 18 items on 2026-12-01. It documents no archive (AL-280).",
+    reason: "The status page status.hetzner.com shows only its open and latest reports, and it documents no archive. The kept reports of the runtime (`kept-reports.ts`) give a measure after 30 days of reads.",
   },
 ];
 
@@ -578,14 +583,15 @@ const DOWN_RULE: Readonly<Record<HistorySource["kind"], string>> = {
   azure: "a post incident review of the network, the power or many services of a region",
   aws: "an event of the network or of many services of a region, or a degradation of EC2, EBS or VPC",
   oracle: "an incident of the network, the compute or many services",
+  kept: "a kept report of an unplanned failure of the network, the power, a data center or the cloud servers",
 };
 
 /** The path of the list of incidents of each kind of page. */
-const FEED_PATHS: Readonly<Record<HistorySource["kind"], string>> = { statuspage: HISTORY_PATH, google: INCIDENTS_PATH, azure: AZURE_HISTORY_PATH, aws: AWS_HISTORY_PATH, oracle: ORACLE_FEED_PATH };
+const FEED_PATHS: Readonly<Record<HistorySource["kind"], string>> = { statuspage: HISTORY_PATH, google: INCIDENTS_PATH, azure: AZURE_HISTORY_PATH, aws: AWS_HISTORY_PATH, oracle: ORACLE_FEED_PATH, kept: "" };
 
 /** This function gives the feed of a page: its host and the path of its list of incidents. */
 export function feedOf(source: HistorySource): string {
-  return `${source.host}${FEED_PATHS[source.kind]}`;
+  return `${source.host}${source.path ?? FEED_PATHS[source.kind]}`;
 }
 
 /** The feed of a history and the rule of its down time, for the text of a measure. */
@@ -809,6 +815,7 @@ async function readAzureHistory(source: HistorySource, pace: Pace, transport: Tr
  * It does not throw for a failure of the page: it gives the problem. It throws only when the signal aborts.
  */
 export async function readPageHistory(source: HistorySource, pace: Pace, transport: Transport, signal?: AbortSignal, days: number = DEFAULT_WINDOW_DAYS): Promise<HistoryOutcome> {
+  if (source.kind === "kept") return { ok: false, problem: `The page ${source.host} has no history. Its kept reports give the measure.` };
   if (source.kind === "azure") return readAzureHistory(source, pace, transport, days, signal);
   if (source.kind === "aws") {
     const file = await getJson(source.host, AWS_HISTORY_PATH, "the event file", pace, transport, signal);
@@ -979,4 +986,31 @@ export async function measureBase(base: PlacementBase, pace: Pace, transport: Tr
     }
   }
   return { base: { ...base, chances }, lines, measures };
+}
+
+/** This function gives the kept reports of a page as the history of a page. A down time has the impact `major`. */
+export function keptHistory(page: Pick<KeptPage, "down" | "regions">, state: KeptState): PageHistory {
+  const incidents = state.reports.map(
+    (report): HistoryIncident => ({
+      id: report.id,
+      impact: page.down(report) ? "major" : "minor",
+      start: report.start ?? report.seen,
+      end: report.gone,
+      updated: report.gone ?? state.last,
+      scheduled: false,
+      components: page.regions(report),
+    }),
+  );
+  const components = [...new Set(incidents.flatMap((incident) => incident.components))].sort();
+  return { read: { listed: incidents.length, incidents, skipped: 0 }, components, since: state.since };
+}
+
+/**
+ * This function gives the measured inputs of a provider from its kept reports, or the reason that it has none. The
+ * window ends at the last good read, not at the time of the measure. The file has no evidence of the time after that read.
+ */
+export function measureKept(page: KeptPage, state: KeptState | undefined, days?: number, regions: readonly string[] = []): ProviderMeasure {
+  if (state === undefined) return { ok: false, reason: `The file ${KEPT_REPORTS_FILE} has no read of ${page.host}. The file ${KEPT_PAGES_FILE} turns the reads on.` };
+  const source: HistorySource = { provider: page.provider, host: page.host, kind: "kept", path: page.path, placeOf: slugPlace };
+  return measureProvider(source, keptHistory(page, state), state.last, days, regions);
 }

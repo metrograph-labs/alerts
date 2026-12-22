@@ -10,7 +10,7 @@ import { NWS_BASE_URL } from "@mark1russell7/alerts-source-nws-api";
 import type { Answer, Condition, Conditions, Pace, Transport } from "polite-crawler/api";
 import type { ShapeCache } from "./cache.ts";
 import { dropsOf, listKey, plan, taskId, zoneKey, type CachedList, type CachedZone, type Plan, type ShapeState, type Task, type Wanted } from "./plan.ts";
-import { BASEMAP_KINDS, codeOfZone, compareCodes, listPath, readList, readZone, zoneOfCode, zonePath, type ZoneKey, type ZoneKind } from "./zones.ts";
+import { BASEMAP_KINDS, ZONE_KINDS, codeOfZone, compareCodes, listPath, readList, readZone, zoneOfCode, zonePath, type ZoneKey, type ZoneKind } from "./zones.ts";
 
 /**
  * The age of a record when the store asks for it again: 7 days. Each request is conditional, thus a
@@ -104,6 +104,17 @@ export interface ShapeStore {
    * state, and the match uses its forecast zone code. Thus a place does not lose an alert while the store loads the outlines.
    */
   fireZones(state: string): readonly MapRegion[];
+  /**
+   * This function counts the zones of each kind that the store has for a state. It reads only the heads of the records, thus it
+   * reads no outline. The fire zones count only when the store has a record of each zone of the list, as in `fireZones`.
+   */
+  counts(state: string): Readonly<Record<ZoneKind, number>>;
+  /**
+   * This function gives the codes of the zones with an outline that is only in the cache, one time each. These are the zones of
+   * each list of the states, and the zones of the codes. A `lookup` of such a code reads the outline from the cache, and that
+   * read holds the event loop. Thus a caller with many codes reads them in slices.
+   */
+  unread(wanted: Wanted): RegionCode[];
   /** This function gives the time when the next task of these regions is due, or `undefined` when no task waits. */
   nextDue(wanted: Wanted): Instant | undefined;
   /**
@@ -291,6 +302,34 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
       const ids = lists.get(listKey(code, "fire"))?.ids ?? [];
       const regions = regionsOf(code, "fire");
       return ids.length > 0 && regions.length === ids.length ? regions : [];
+    },
+    counts(name) {
+      const code = stateCode(name);
+      const count: Record<ZoneKind, number> = { county: 0, forecast: 0, fire: 0 };
+      if (code === undefined) return count;
+      for (const kind of ZONE_KINDS) {
+        const ids = lists.get(listKey(code, kind))?.ids ?? [];
+        const held = ids.filter((id) => zones.has(zoneKey({ kind, id }))).length;
+        count[kind] = kind === "fire" && held < ids.length ? 0 : held;
+      }
+      return count;
+    },
+    unread(wanted) {
+      const found = new Map<string, RegionCode>();
+      const see = (key: ZoneKey): void => {
+        const id = zoneKey(key);
+        if (zones.has(id) && !outlines.has(id)) found.set(id, codeOfZone(key));
+      };
+      for (const name of wanted.states) {
+        const code = stateCode(name);
+        if (code === undefined) continue;
+        for (const kind of ZONE_KINDS) for (const id of lists.get(listKey(code, kind))?.ids ?? []) see({ kind, id });
+      }
+      for (const code of wanted.codes ?? []) {
+        const key = zoneOfCode(code);
+        if (key !== undefined) see(key);
+      }
+      return [...found.values()];
     },
     nextDue(wanted) {
       const now = pace.now();

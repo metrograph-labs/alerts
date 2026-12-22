@@ -181,4 +181,27 @@ describe("openXmppSession", () => {
     expect(connection().clientClosed).toBe(true);
     expect(events.ended).toBeUndefined();
   });
+
+  it("opens no connection and tells no end when the close comes before the load of the library", async () => {
+    const server = await startXmppServer({ domain: DOMAIN, tls: certificates, accounts: [ACCOUNT], sessions: [{ steps: [JOIN, JOINED] }] });
+    servers.push(server);
+    const ends: string[] = [];
+    const session = openXmppSession(
+      { service: server.url, domain: DOMAIN, room: ROOM, ...ACCOUNT, nickname: NICKNAME, history: { maxStanzas: 0 }, keepalive: 60_000, timeout: 5_000, clock: wallClock({ unref: true }) },
+      { joined: () => undefined, product: () => undefined, ended: (reason) => ends.push(reason) },
+    );
+    await session.close();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(server.connections).toHaveLength(0);
+    expect(ends).toEqual([]);
+  });
+
+  it("ends with the kind network when the session does not start, and the reason has no password", async () => {
+    // The clock throws at the start of the join limit, after the load of the library.
+    const clock = { ...wallClock({ unref: true }), after: () => { throw new Error(`no timer for ${ACCOUNT.password}`); } };
+    const { events, until } = await open([{ steps: [JOIN] }], { clock });
+    await until(() => events.ended !== undefined);
+    expect(events.ended).toEqual({ reason: expect.stringContaining("the session did not start: no timer for") as unknown, kind: "network" });
+    expect(events.ended?.reason).not.toContain(ACCOUNT.password);
+  });
 });

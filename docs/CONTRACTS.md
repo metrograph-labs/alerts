@@ -371,6 +371,8 @@ The default of `failAfter` is 2 fetches, the default of `staleAfter` is 3 interv
 
 An age check gives `age`, the age of the newest item, and `limit`, its hand limit (AL-207). The runtime keeps the last `CANARY_AGE_WINDOW` ages of each source. `liveCanaryLimit` gives the upper bound of the 0.99 quantile of the ages. The hand limit is its floor, and two times the hand limit is its ceiling. With fewer than 368 ages, the limit is the hand limit. The runtime judges each age check with this live limit before it writes the record.
 
+A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds each time with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
+
 The health is a pure fold. `observeFetch` adds one record, and `advanceHealth` moves the time. Each step gives the changes of state as transitions, and the time of its next timer in `wakeAt`. A replay of the transitions against the document finds each change that the document does not permit. Tests replay random records, and compare each state with a direct calculation from the records.
 
 A source that is down is a system report. The section [System reports](#system-reports) tells the rules.
@@ -651,10 +653,19 @@ A copy tells the free memory of its host to the other copies (AL-312). A small h
 
 - The answer of the exchange gives the last `MemAvailable` of the host and its floor (`memory`). A copy of an older build gives none.
 - The floor comes from the series `memory-available-bytes` of the copy in the store of the readings (`hostMemoryFloor`).
-- The floor is the 0.01 quantile of the last 8 days minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
+- The floor is the 0.01 quantile of the last 8 days without the last day, minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
+- The last day does not teach the floor (`HOST_FLOOR_HOLD`). Thus a low memory that lasts does not lower its floor and end its own warning. A new normal level teaches the floor after one day.
 - The copy calculates the floor again once an hour, not at each read.
 - The watch keeps the first read under the floor (`CopyWatch.memoryLowSince`). A read at or above the floor, or with no floor, ends it. A failed read keeps it.
 - The facts of the line are the copy and the stage. A new value of the free memory gives no update.
+
+A copy can write the measured chances of the parts of a joined stack one time in each week (`chances-job.ts`).
+
+- The private file `chances.json` turns the read on. Its fields are `joined` (the path of the stack), `days` (the window) and `nwr` (a call sign).
+- The file `chances-read.json` holds the low end of the 95% Wilson interval of each part, with its successes and its trials.
+- The parts `phone:<person>` and `person:<person>` come from the life-safety messages and their acknowledgments (`chances-reach.ts`). The file holds them only when the joined stack names the person.
+- A phone is good when an acknowledgment came through a message in one day. A person is good when that acknowledgment came in 10 minutes. Thus the product of the two chances is the share in time.
+- The part `source:nwr` comes from one read of the NWR outage list each day (`nwr-outages.ts`). A read that fails or that the parser does not know is no trial.
 
 A copy that deploys tells the other copies (AL-208). A copy that stages is up and steady, but it stops soon.
 
@@ -843,11 +854,13 @@ The Twilio text channel `twilio-text` sends one SMS message for each send (AL-56
 - A text goes only to a number with the opt-in. Each other send fails with the kind `consent`, and Twilio gets no request.
 - Twilio refuses a text to a number that replied STOP (Twilio error 21610). The channel then records the STOP and gives `consent`.
 
-The opt-in list of the texts is the field `optIn` of the private configuration (`opt-in.ts`). The list holds phone numbers, so the repository holds only its form and its checks:
+The opt-in list of the texts and the emails is the field `optIn` of the private configuration (`opt-in.ts`). The list holds phone numbers and email addresses, so the repository holds only its form and its checks:
 
-- A record has the number, the time of the yes in UTC with seconds, the way (`written` or `spoken`) and the version of the consent words.
-- The number is a phone number in E.164 form, or the name of a secret, as the address of a contact.
-- The opt-in page of the site gives the consent words of each version, `texts-consent/1` first.
+- A record has one value, the time of the yes in UTC with seconds, the way (`written` or `spoken`) and the version of the consent words.
+- The value is a `number` or an `email`, not the two. Each one is a value or the name of a secret, as the address of a contact.
+- `OPT_IN_KINDS` gives the kind of the value of each version of the consent words. `texts-consent/1` needs a phone number in E.164 form. `email-consent/1` needs an email address.
+- The opt-in page of the site gives the words of `texts-consent/1`. The words of `email-consent/1` are in the paragraph of the email channel below.
+- The key of an email address is in lower case (`optInKey`). Thus the case of an address does not change its opt-in.
 - An address field of a descriptor with `optIn` needs a record for each value. The address of `twilio-text` has it, and the address of a call does not.
 - `optedIn` folds the record of a number and its STOP and START replies. The last reply decides, and a STOP wins a tie.
 - A number with no record has no opt-in. A START reply does not add a number. A new yes is a record with a later time.
@@ -897,6 +910,22 @@ The webhook channel (`@mark1russell7/alerts-channel-webhook`, AL-55) sends each 
 - `status` gives `accepted`, because a receiver tells no state after its answer. `cancel` does nothing.
 - The User-Agent of each request is `alerts-runtime`. The receiver gets no contact of the configuration.
 - The channel has no probe, because each probe is a request to the receiver.
+
+The email channel (`@mark1russell7/alerts-channel-email`) sends each message as one plain-text email to the address of the person:
+
+- The builder and the send come from `@procedures/notify/email`. The transport is a parameter, for example `smtpTransport` of `@procedures/notify/email-smtp`.
+- The subject is the title. The text is the body, then the URL and the why line, each after an empty line.
+- The local part of the `Message-ID` is the delivery key. Thus the emails of two copies have one `Message-ID`.
+- Each email has the header `Auto-Submitted: auto-generated` (RFC 3834). Thus an automatic reply does not come back.
+- The address has one field, `address`, with the opt-in. An email goes only to an address with a record of `email-consent/1`. Each other send fails with the kind `consent`.
+- The words of `email-consent/1`: "Yes, send me alert emails from the alerts program at this address. The emails tell of severe weather, power outages, other hazards near the places that I watch, check-ins, and tests of the alert path. I can take back this yes at any time."
+- An email has no sound, no repeats and no acknowledgement. Thus the channel has no silent mode. `status` gives `accepted`, and `cancel` does nothing.
+- A refusal of the keys gives `auth`. A 4xx reply gives `rate-limited`, and a 5xx reply or an email that the builder refuses gives `refused`.
+- The runtime takes the SMTP keys from `secrets.env`: `EMAIL_SMTP_HOST`, `EMAIL_SMTP_USER` (the address of the sender), `EMAIL_SMTP_PASSWORD` and the optional `EMAIL_SMTP_PORT`.
+- The default port is 465, with TLS from the start. Another port uses STARTTLS. Some keys and not all, or a bad value, stop the start.
+- Without the keys, the instance has no sender on the channel. A step on the channel then stops the start.
+- Each send has a client span `smtp send` and a point of the histogram `alerts.email.send.duration`. A failed send also has `error.type`. The signals hold the host and the port, and no address, no text and no password.
+- The log keeps a delivery event for each email that the server accepts, as for each other channel.
 
 The sounder channel (`@mark1russell7/alerts-channel-sounder`, AL-41) makes a sound on a device in the home of the person:
 
@@ -1789,7 +1818,7 @@ The instance does not start when it finds one of these problems:
 - a watch of a limit of a provider with no reader, or a limit of GitHub with no value for the key of its token
 - a place that no regional source covers. Usually the place does not have a code of each level: the zone, the county, SAME, the state and the country. A source with the coverage `global`, for example the SWPC, covers each place with no code. Thus the check does not count it.
 
-The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
+The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks, and `request-times.json` holds the measured times of the requests. The file `kept-pages.json` names the status pages with no history that the runtime reads, for example `{"pages": ["hetzner"]}`. The file `kept-reports.json` holds their reports. After 30 days of reads, they give a measured input of the placement. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
 
 Each runtime takes the lock `home.lock` of the folder at its start, before it reads or writes a file of the folder (AL-58). The lock is the instance lock of `@mark1russell7/service/host`:
 
@@ -1906,6 +1935,7 @@ The module `host.ts` gives the host of the live instance as data. A boot task st
 - On Windows, the boot task starts the supervisor in a headless console (`conhost.exe`). A stop of the task ends only that console. Then the input of the supervisor closes, and the supervisor stops the runtime and itself (AL-141).
 - The supervisor starts the runtime with the profile `daemon` on the ports 4750 and 4751. The runtime is ready when `/readiness` passes, in its startup budget plus one readiness interval.
 - The supervisor uses `/liveness` each 10 seconds. After 3 failures in sequence, it stops the runtime and starts it again. A stuck loop fails the liveness.
+- A failure across a standby of the host does not count, and a failure in the 60 seconds after the wake does not count (`standby.ts`). A closed lid can put a Windows host in a standby. On Windows, a probe that is more than 10 seconds late tells the standby. On the other platforms, a step of the wall clock past the monotonic clock tells it.
 - A stop goes as the message `shutdown` on the IPC channel, because a Windows process cannot catch a signal of its parent. Then the runtime drains its pass.
 - The stop grace is the sum of the caps of the phases of the runtime, plus 2 seconds. After the grace, the supervisor stops the process tree. The supervisor holds the grace in its phase `tear down dependencies`.
 - The host keeps its files in the folder `host` of `ALERTS_HOME`: the task file, the locks, the discovery files and the logs of the runtime.
@@ -1970,6 +2000,18 @@ A new fold version gets its snapshot before the next start (AL-153):
 - A stage tells a new or changed source with the steps of a fold. When no source with a fetch changes, the fold step reads the snapshot, thus it is short.
 - New files that give no key get the old text back. Thus do not write `config.json`, `secrets.env`, `copy.json` or a part by hand.
 
+One encrypted source gives the keys and the settings of each copy (`private-source.ts`):
+
+- The source is one JSON file that SOPS encrypts for the age key of each host. It stays out of this repository. SOPS encrypts each value and keeps the names in the clear.
+- `shared` has the keys with one value for all copies. `copies.<id>.keys` has the keys that each copy has with its own value.
+- `copies.<id>.only` has the keys that only this copy needs. `copies.<id>.settings` is the content of `copy.json`, and it can be absent.
+- `deploy.ts keys <source> --check` is the gate. It decrypts nothing. It gives the count of the keys and the names of the gaps, and no value.
+- The gate fails when a copy of the source lacks a key of `keys` that another copy has. It also fails when `secrets.env` of the host does not have the names of the source.
+- The gate refuses a source with a value that is not encrypted.
+- `deploy.ts keys <source>` starts `sops` with no shell and writes `secrets.env` and `copy.json` with the steps of `deploy.ts files`. The decrypted text goes to no other file.
+- The write refuses to remove a key of the host. The flag `--drop` permits it. A new host with no `copy.json` names its copy with `--copy <id>`.
+- SOPS finds the age key of the host by its own rules, for example with the variable `SOPS_AGE_KEY_FILE`. The host needs the program `sops`.
+
 The two slots keep each start on the code of one commit:
 
 - A checkout and an install in the live tree do not stop the runtime. The runtime keeps its code until its next start.
@@ -1979,7 +2021,7 @@ The two slots keep each start on the code of one commit:
 The supervisor keeps the code of its own start:
 
 - The supervisor loads its own files only at its start. A swap and a restart of the runtime do not change them.
-- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts` and `host.ts`) and the version of `@mark1russell7/service`.
+- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts`, `host.ts`, `standby.ts` and `hold.ts`) and the version of `@mark1russell7/service`.
 - `host.ts` gives the ready spec, and `@mark1russell7/service` measures the window. Thus a change of the ready window is a change of the supervisor.
 - The supervisor measures each start of the runtime from its spawn to the first pass of `/readiness`. The file `host/runtime.ready.json` keeps the last 20 times (AL-84).
 - The window is 120 s until 5 ready starts. Then it is the worst time plus the worst minus the best, from 35 s to 10 minutes.
@@ -2337,6 +2379,16 @@ A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the 
 
 A check-in with `drill: true` is a drill of the full path. Each reminder and each message to a contact starts with "This is a drill of the check-in service", and its title starts with "Drill:". The message to a contact asks for no action, in place of a call or help.
 
+A drill with `receipt: true` also asks each contact for an acknowledgment. The ledger then holds a proof that a person got the message:
+
+- The message of the miss has the level `life-safety`. On Pushover, that level repeats each minute and gives a receipt.
+- The message expires after 5 minutes (`CHECK_IN_RECEIPT_TIME`). Then its repeats stop.
+- The runtime reads the receipt each 30 seconds. An acknowledgment writes the event `acknowledgment` with the time of the contact.
+- The delivery event holds the time of the accepted send. An accepted send is no proof that a person got the message.
+- The acknowledgment of a contact does not end the cycle of the person. The message of the later check-in asks for nothing.
+- Only a drill can have the field. One contact or more must use a channel that gives an acknowledgment at `life-safety`.
+- Each copy that reads the configuration needs this version, because an older version refuses the field.
+
 The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-drill: a test check-in that the person misses on purpose, with a test contact who agreed.
 
 #### The runtime
@@ -2605,7 +2657,7 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 
 The supervisor and `install.ts` take the folder of the package from the path of the command line (`entryRoot`), not from the URL of the module. Node resolves the links in the URL of a module, but not in the path of the command line. Thus each start of the runtime goes through the link, and takes the slot that the link names at that time.
 
-The supervisor loads its own files only at its own start. The stage and the swap tell when `supervise.ts`, `host.ts` or the version of `@mark1russell7/service` change. Such a change needs a restart of the boot task.
+The supervisor loads its own files only at its own start. The stage and the swap tell when a file of `SUPERVISOR_FILES` or the version of `@mark1russell7/service` changes. Such a change needs a restart of the boot task.
 
 The environment variable `PNPM` gives the program of pnpm. A path that ends in `.cjs` starts with Node. On Windows the variable is necessary, because Node cannot start `pnpm.cmd` with no shell.
 
@@ -2823,11 +2875,12 @@ The API also serves the built local page (`packages/site/dist`) on the same addr
 
 The route `GET /health` of the runtime gives the `HealthPayload` of `healthPayload`. The page reads it on its own origin, next to the map. `healthPayloadSchema` checks it.
 
-- `format`: `alerts-health/6` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
+- `format`: `alerts-health/7` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
 - The third format gives the list `floors` of each balance in place of one `floor` (AL-61).
 - The fourth format adds `channels` (AL-65). The schema refuses an unknown field, thus an added field breaks a reader too.
 - The fifth format adds the `message` of the last failure of each source (AL-182).
 - The sixth format adds `longDown` (AL-287).
+- The seventh format adds `lastHold`.
 - `at`: the time of the last pass, or `null` before the first pass. The sources, the lateness and the coverage come from that pass.
 - `now`: the time of the read. The stages of the copies and of the balances are at this time.
 - `sources`: the health of each source. The last failure keeps its time, its kind and its redacted message (`failureMessage`). The redaction removes each value of `secrets.env`, each token of a known shape (`SECRET_SHAPES`, `CONTEXT_SHAPES` of `@mark1russell7/text/redact`), the user part of each URL (`URL_USER_SHAPE`) and the path, the query and the fragment of each URL (`URL_PATH_SHAPE`), because they can hold a key or a place. The message keeps the scheme and the host, and at most `FAILURE_MESSAGE_LIMIT` (300) code units. A failure with an empty message has no `message`.
@@ -2836,6 +2889,7 @@ The route `GET /health` of the runtime gives the `HealthPayload` of `healthPaylo
 - `copies`, `quotas` and `balances`: each watch with its stages. The stages come from `copyStages`, `quotaStages` and `balanceStages`, thus the page and the system reports agree.
 - `reads`: each read on a schedule other than the balances, for example the replies of the texts and the spend of Twilio. Each read has the end of its last read that passed, a `failed` flag and the time of its next read. It holds no message and no value of the read.
 - `channels`: each channel of this copy at the time of the read (`Runtime.channels`). Each channel has its endpoints, the time of its last good call and its run of failed calls. The run keeps the kind of each failure, and not its message. The flag `down` is `runOpens` of the run under the policy `channelDown` of the configuration. A probe that passes gives a new time in `good` and ends the run.
+- `lastHold`: the last hold of the runtime before its start: its token, its start, its end, and a flag for an end at the time limit. The supervisor writes it into `host/runtime.hold.last.json`. The start of the runtime also writes it to the log. A copy with no hold so far has no `lastHold`.
 
 The coverage holds the ids of the places. Thus only the loopback address gives the route, as for the map.
 
@@ -2985,4 +3039,4 @@ The file `schemas.ts` of the core has one zod 4 schema for each data type of the
 - The park times of the hosts in `polite-crawler` do not move at a step of the wall clock.
 - The quota gates read the wall clock with no frame. Their windows are civil times, thus a step changes them as it changes the calendar.
 - A system report does not name its copy. With two copies, the owner cannot tell which copy has the fault.
-- A copy gets `secrets.env` and `copy.json` by a copy of the files over the tailnet. The sync of the configuration does not copy them, because they hold the keys and the settings of each copy.
+- The sync of the configuration does not copy `secrets.env` and `copy.json`, because they hold the keys and the settings of each copy. `deploy.ts keys` writes them from one encrypted source. Until a host has its age key and the source, a person copies the files over the tailnet.

@@ -9,7 +9,9 @@
  * - The child makes a copy of the live log in the folder `<home>/chances-work` (`VACUUM INTO`). It reads the copy, writes
  *   the file in one step with the mode 0o600, deletes the copy and makes sure that the copy is gone.
  * - With `joined` in the settings, the file holds only the parts of the joined stack. With no `joined`, the file holds
- *   each measured part, and the gate of the joined stack ignores the parts that it does not have.
+ *   each measured part without the persons. The gate of the joined stack ignores the parts that it does not have.
+ * - With `nwr` in the settings, the runtime also reads the outage list of the weather radio each day (`nwr-outages.ts`).
+ *   The weekly read takes these reads from the private folder.
  *
  * The state file `<home>/chances-read.state.json` holds the time of the last read. The next read comes one week after a
  * passed read, and one day after a failed read. A stop of the runtime during a read keeps `running`, thus the next start
@@ -25,6 +27,7 @@ import { errorMessage } from "@mark1russell7/text";
 import { writeFileAtomic } from "@procedures/fs/files";
 import { runCommand } from "@procedures/shell/command";
 import { chancesFromLog, chancesReadText, DEFAULT_CHANCE_DAYS, joinedParts, MIN_CHANCE_DAYS, type LogChances } from "./chances-read.ts";
+import { CALL_SIGN, NWR_READS_FILE, parseNwrReads } from "./nwr-outages.ts";
 import { DAY_MS } from "./placement-chances.ts";
 
 /** The private file of the settings of the weekly read. With no file, the runtime does no read. */
@@ -63,10 +66,12 @@ export interface ChancesSettings {
   readonly joined?: string;
   /** The days of the window of each read. */
   readonly days: number;
+  /** The call sign of the weather radio transmitter. With no call sign, the runtime does not read the outage list. */
+  readonly nwr?: string;
 }
 
 /** The fields of the file `chances.json`. */
-const SETTINGS_FIELDS: readonly string[] = ["joined", "days"];
+const SETTINGS_FIELDS: readonly string[] = ["joined", "days", "nwr"];
 
 /**
  * This function reads the settings of the weekly read from the text of `chances.json`. An object with no field gives the
@@ -82,12 +87,13 @@ export function parseChancesSettings(text: string): { readonly ok: true; readonl
   if (!isRecord(value)) return { ok: false, reason: `The file ${CHANCES_SETTINGS_FILE} is not an object.` };
   const extra = Object.keys(value).filter((key) => !SETTINGS_FIELDS.includes(key));
   if (extra.length > 0) return { ok: false, reason: `The file ${CHANCES_SETTINGS_FILE} has unknown fields: ${extra.join(", ")}.` };
-  const { joined, days } = value;
+  const { joined, days, nwr } = value;
   if (joined !== undefined && (typeof joined !== "string" || joined === "")) return { ok: false, reason: `The field joined of ${CHANCES_SETTINGS_FILE} is not a path.` };
   if (days !== undefined && (typeof days !== "number" || !Number.isInteger(days) || days < MIN_CHANCE_DAYS)) {
     return { ok: false, reason: `The field days of ${CHANCES_SETTINGS_FILE} is not a whole count of ${String(MIN_CHANCE_DAYS)} or more.` };
   }
-  return { ok: true, settings: { ...(joined === undefined ? {} : { joined }), days: days ?? DEFAULT_CHANCE_DAYS } };
+  if (nwr !== undefined && (typeof nwr !== "string" || !CALL_SIGN.test(nwr))) return { ok: false, reason: `The field nwr of ${CHANCES_SETTINGS_FILE} is not a call sign.` };
+  return { ok: true, settings: { ...(joined === undefined ? {} : { joined }), days: days ?? DEFAULT_CHANCE_DAYS, ...(nwr === undefined ? {} : { nwr }) } };
 }
 
 /** The state of the weekly read. */
@@ -345,7 +351,11 @@ export async function writeLiveChancesRead(input: LiveChancesInput): Promise<{ r
     } finally {
       db.close();
     }
-    const result = chancesFromLog({ log, copy, days, parts });
+    const nwrPath = join(home, NWR_READS_FILE);
+    const nwrText = (await exists(nwrPath)) ? await readFile(nwrPath, "utf8") : undefined;
+    const nwr = nwrText === undefined ? undefined : parseNwrReads(nwrText);
+    if (nwrText !== undefined && nwr === undefined) throw new Error(`The file ${NWR_READS_FILE} is not good.`);
+    const result = chancesFromLog({ log, copy, days, parts, nwr });
     if (result === undefined) throw new Error(`The log ${live} has no event.`);
     const path = join(home, CHANCES_READ_FILE);
     await writeFileAtomic(path, chancesReadText(result.read), { mode: 0o600 });

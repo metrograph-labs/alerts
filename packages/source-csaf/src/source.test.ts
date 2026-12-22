@@ -85,13 +85,15 @@ const json = (body: string, status = 200, headers: Record<string, string> = {}):
 /** This function makes a fetch whose transport gives the reply of `routes` for each URL, and a 404 for each other URL. */
 const fetchWith = (routes: Map<string, Reply>, start = NOW) => {
   const sent: Exchange[] = [];
+  // The count of the requests that give a measured time. An optional request gives none.
+  const measured = { count: 0 };
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
     return routes.get(exchange.url) ?? json("{}", 404);
   };
   const clock = { now: () => start, sleep: async () => undefined };
-  const options = { pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", minIntervalMs: 0, timeoutMs: 1000 };
-  return { fetch: createCsafFetch(PROVIDER, options), source: createCsafSource(PROVIDER, options), sent };
+  const options = { pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", minIntervalMs: 0, timeoutMs: 1000, limits: { limit: (_source: unknown, hand: number) => hand, note: () => void (measured.count += 1) } };
+  return { fetch: createCsafFetch(PROVIDER, options), source: createCsafSource(PROVIDER, options), sent, measured };
 };
 const observationsOf = (outcome: FetchOutcome): readonly Observation[] => (outcome.ok ? outcome.observations : []);
 const bodiesOf = (outcome: FetchOutcome): readonly Record<string, unknown>[] => observationsOf(outcome).map((observation) => JSON.parse(observation.body) as Record<string, unknown>);
@@ -197,10 +199,11 @@ describe("the fetch", () => {
 
   it("reads only the advisories of the last 7 days with no cursor, and names the newest in the cursor", async () => {
     const routes = new Map([[PROVIDER.feed, json(feed([old, ...recent]))], ...recent.map((each) => [each.link[0]!.href, json(csaf(each.id, Date.parse(each.updated)))] as const)]);
-    const { fetch, sent } = fetchWith(routes);
+    const { fetch, sent, measured } = fetchWith(routes);
     const outcome = await fetch({ watch: WATCH });
     expect(outcome).toMatchObject({ ok: true, complete: true, cursor: cursorOf({ url: docUrl("icsa-26-1"), updated: NOW - 3_600_000 }) });
     expect(sent.map((exchange) => exchange.url)).toEqual([PROVIDER.feed, docUrl("icsa-26-3"), docUrl("icsa-26-2"), docUrl("icsa-26-1")]);
+    expect(measured.count).toBe(1);
     expect(bodiesOf(outcome)[0]).toEqual({ feed: PROVIDER.feed, newest: iso(NOW - 3_600_000), entries: 4, invalid: 0 });
     expect(bodiesOf(outcome).slice(1).map((body) => body["id"])).toEqual(["icsa-26-3", "icsa-26-2", "icsa-26-1"]);
   });

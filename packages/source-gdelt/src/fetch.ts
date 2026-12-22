@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 
 import { matchPlaces, observationId, watchedStates, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readZipEntries, type ArchiveLimits } from "@mark1russell7/files/archive";
 import { countryOfFips } from "@mark1russell7/geo/fips";
 import { isRecord } from "@mark1russell7/optional/read";
@@ -58,6 +58,8 @@ export interface GdeltFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `GDELT_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of one fetch. */
@@ -297,6 +299,7 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
     baseUrl: options.baseUrl ?? GDELT_BASE_URL,
     headers: { accept: "*/*", "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? GDELT_TIMEOUT_MS,
+    limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;
@@ -328,7 +331,7 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
     for (const stamp of stamps) {
       const path = eventFilePath(stamp);
       const url = `${requester.baseUrl}${path}`;
-      const requested = await requester.get({ path, what: "an event file", read: "bytes" }, signal);
+      const requested = await requester.get({ path, what: "an event file", read: "bytes", optional: true }, signal);
       if (!requested.ok) {
         complete = false;
         // GDELT does not have each file. A missing older file is lost. A missing newest file comes some minutes later.

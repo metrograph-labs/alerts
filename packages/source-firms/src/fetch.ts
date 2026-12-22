@@ -11,7 +11,7 @@
  */
 
 import { matchPlaces, observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Near, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits, type Requested } from "@mark1russell7/alerts-fetch";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -63,6 +63,8 @@ export interface FirmsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -212,6 +214,7 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
     headers: { accept: "text/csv", "user-agent": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
+    limits: options.limits,
     secrets,
   });
   const now = options.pace.now;

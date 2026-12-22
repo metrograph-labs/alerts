@@ -68,6 +68,13 @@ export const DOC_TIMEOUT_MS = 30_000;
  */
 export const MAX_LADDER_READS = 40;
 
+/**
+ * The time after which a fetch with a ladder starts no more reads, in milliseconds. The runtime stops a fetch after 60
+ * seconds and keeps no cursor of it. Then the next fetch pays for the same reads again. Thus the fetch ends early, and
+ * the next fetch reads the remaining articles.
+ */
+export const LADDER_READ_BUDGET_MS = 20_000;
+
 /** The most ids of the cursor of seen articles. An older id leaves the cursor. */
 export const MAX_SEEN = 2000;
 
@@ -171,7 +178,8 @@ const abortOf = (signal: FetchSignal | undefined): AbortSignal | undefined => (s
  *
  * Each fetch reads one list. It reads each article of the list that the cursor does not have, from the oldest, with the
  * ladder. It then adds the id of each read article to the cursor, also of a dropped article. Thus no article costs a
- * model call two times. After `MAX_LADDER_READS` reads, the fetch stops and the outcome is not complete.
+ * model call two times. After `MAX_LADDER_READS` reads or `LADDER_READ_BUDGET_MS`, the fetch stops and the outcome is
+ * not complete.
  *
  * With a geocoder, the fetch asks for the point of a kept reading with a place text and no point. The finder of
  * `createPlaceFinder` keeps the limits of the geocoder and its cache. A place with no point gives the problem "no place"
@@ -225,11 +233,12 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
     const observations: Observation[] = [];
     let read = 0;
     let complete = true;
+    const readsFrom = now();
     const oldestFirst = [...list.articles].sort((a, b) => a.seen - b.seen || compareCodeUnits(a.url, b.url));
     for (const article of oldestFirst) {
       const item = itemOf(article);
       if (seen.has(item.id)) continue;
-      if (mode === "ladder" && read >= MAX_LADDER_READS) {
+      if (mode === "ladder" && (read >= MAX_LADDER_READS || now() - readsFrom >= LADDER_READ_BUDGET_MS)) {
         complete = false;
         break;
       }

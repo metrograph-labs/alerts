@@ -3924,5 +3924,47 @@
       "infra.power.psps"
     ],
     "note": "The record of fortisalberta-psps-page names this issuer."
+  },
+  {
+    "id": "astra-trails",
+    "name": "The Federal Roads Office of Switzerland (FEDRO), with swisstopo, the cantons and the hiking federation",
+    "issues": null,
+    "note": "The offices publish the closures of the hiking trails. The record of swiss-hiking-trail-closures names this issuer."
+  },
+  {
+    "id": "mi-dnr",
+    "name": "The Michigan Department of Natural Resources",
+    "issues": null,
+    "note": "The record of michigan-dnr-trail-closures names this issuer."
+  },
+  {
+    "id": "alberta-parks",
+    "name": "Alberta Parks, the park agency of the Government of Alberta",
+    "issues": null,
+    "note": "The record of alberta-parks-advisories names this issuer."
+  },
+  {
+    "id": "nsw-npws",
+    "name": "The NSW National Parks and Wildlife Service",
+    "issues": null,
+    "note": "The record of nsw-national-parks-alerts names this issuer."
+  },
+  {
+    "id": "parks-canada",
+    "name": "Parks Canada, the national park agency of Canada",
+    "issues": null,
+    "note": "The record of parks-canada-bulletins names this issuer."
+  },
+  {
+    "id": "akita-prefecture",
+    "name": "Akita Prefecture, Japan",
+    "issues": null,
+    "note": "The nature protection section publishes the reports of bears. The record of akita-kumadas names this issuer."
+  },
+  {
+    "id": "nz-doc",
+    "name": "The Department of Conservation of New Zealand",
+    "issues": null,
+    "note": "The record of nz-doc-alerts-api names this issuer."
   }
 ]

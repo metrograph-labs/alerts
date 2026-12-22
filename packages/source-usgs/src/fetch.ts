@@ -10,7 +10,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
 import { FELT_INTENSITY } from "@mark1russell7/alerts-quake";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
 import { keptReplies, type Condition, type Pace, type Reply, type Transport } from "polite-crawler/api";
@@ -52,6 +52,8 @@ export interface UsgsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -187,7 +189,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
     // The fetch asks only the host of the feed.
     const url = new URL(product.gridUrl);
     if (url.host !== requester.host) return { ok: true };
-    const grid = await requester.get({ path: `${url.pathname}${url.search}`, what: "the grid of the shaking of an earthquake" }, signal);
+    const grid = await requester.get({ path: `${url.pathname}${url.search}`, what: "the grid of the shaking of an earthquake", optional: true }, signal);
     if (!grid.ok) return { ok: false };
     const body = parsed(grid.answer.reply.body);
     if (body === undefined) return { ok: false };
@@ -201,7 +203,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
     }
   };
   const read = async (id: string, earlier: ShakeContours | undefined, signal?: FetchSignal): Promise<ShakeRead> => {
-    const detail = await requester.get({ path: detailPath(id), what: "the detail of an earthquake" }, signal);
+    const detail = await requester.get({ path: detailPath(id), what: "the detail of an earthquake", optional: true }, signal);
     if (!detail.ok) return { ok: false };
     const body = parsed(detail.answer.reply.body);
     if (body === undefined) return { ok: false };
@@ -313,6 +315,7 @@ export function createUsgsFetch(options: UsgsFetchOptions): (input: UsgsFetchInp
     headers: { accept: "application/geo+json, application/json", "user-agent": options.userAgent },
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    limits: options.limits,
   });
   const now = options.pace.now;
   const conditions = new Map<string, Condition>();

@@ -53,6 +53,8 @@ const missing: Reply = { status: 404, statusText: "Not Found", headers: {}, body
  */
 const fetchWith = (routes: Map<string, Reply>, watch: Watch = WATCH) => {
   const sent: Exchange[] = [];
+  // The count of the requests that give a measured time. An optional request gives none.
+  const measured = { count: 0 };
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
     const path = new URL(exchange.url).pathname;
@@ -60,7 +62,7 @@ const fetchWith = (routes: Map<string, Reply>, watch: Watch = WATCH) => {
   };
   let time = START;
   const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  const make = () => createGdeltFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: BASE, minIntervalMs: 0, timeoutMs: 1000 });
+  const make = () => createGdeltFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: BASE, minIntervalMs: 0, timeoutMs: 1000, limits: { limit: (_source, hand) => hand, note: () => void (measured.count += 1) } });
   let fetch = make();
   let cursor: Cursor | undefined;
   const fetchOnce = async (): Promise<FetchOutcome> => {
@@ -68,7 +70,7 @@ const fetchWith = (routes: Map<string, Reply>, watch: Watch = WATCH) => {
     if (outcome.ok && outcome.cursor !== undefined) cursor = outcome.cursor;
     return outcome;
   };
-  return { fetch: fetchOnce, sent, move: (ms: number) => void (time += ms), start: () => void (fetch = make()), cursor: () => cursor };
+  return { fetch: fetchOnce, sent, move: (ms: number) => void (time += ms), start: () => void (fetch = make()), cursor: () => cursor, measured };
 };
 
 /** This function puts the event file of `stamp` in the routes, and names it in `lastupdate.txt`. */
@@ -236,8 +238,9 @@ describe("createGdeltFetch", () => {
   it("reads lastupdate.txt and the newest file, with no place, and gives the kept events and a head", async () => {
     const routes = new Map<string, Reply>();
     publish(routes, STAMP);
-    const { fetch, sent } = fetchWith(routes);
+    const { fetch, sent, measured } = fetchWith(routes);
     const outcome = await fetch();
+    expect(measured.count).toBe(1);
     expect(outcome.ok && outcome.complete).toBe(true);
     expect(outcome.ok ? outcome.asOf : undefined).toBe(addedTime(STAMP));
     expect(pathsOf(sent)).toEqual([LAST_UPDATE_PATH, eventFilePath(STAMP)]);

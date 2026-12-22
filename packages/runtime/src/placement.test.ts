@@ -482,6 +482,22 @@ describe("the metro of each copy (AL-201)", () => {
     expect(build.unpointed).toEqual([]);
   });
 
+  it("puts a next copy in the metro of a live copy behind the same copy in another metro", () => {
+    const fixed: readonly FixedCopy[] = [{ kind: "site", site: "home" }];
+    const site = { works: 0.99, kind: "assumed" as const, source: "a test input" };
+    const chanceOf = (metro: boolean, provider: string): number => {
+      const place = provider === "provider-b" ? { lat: 10.1, lon: 10.1 } : { lat: 30, lon: 40 };
+      const only = [offer({ provider, region: "region-1", plan: "small", hourly: 0.01, point: place })];
+      const plan = placementLayer(input(only, { chances: { ...(metro ? chances : CHANCES), site }, fixed, copies: 1, points: { "site/home": near } }));
+      const row = planCopies(plan, TODAY).front.find((each) => Object.values(each.choice).some((value) => value?.startsWith(`${provider}/`) === true));
+      if (row === undefined) throw new Error(`The front has no row of ${provider}.`);
+      return row.chance;
+    };
+    expect(chanceOf(true, "provider-c")).toBeGreaterThan(chanceOf(true, "provider-b"));
+    // With no metro input, the two places are equal. Thus the metro is the cause of the order.
+    expect(chanceOf(false, "provider-c")).toBeCloseTo(chanceOf(false, "provider-b"), 12);
+  });
+
   it("lets a point of the points input replace the point of the offers", () => {
     const build = placementLayer(input(offers, { chances, points: { "provider-c/region-1": near } }));
     expect(usesOf(build, 0, "provider-c/region-1")).toContain(metroFragment("provider-a/region-1"));

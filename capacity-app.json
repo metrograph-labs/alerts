@@ -10,7 +10,7 @@
       "kind": "store",
       "unit": "B",
       "min": 2000000,
-      "max": 400000000,
+      "max": 1000000000,
       "scale": "log"
     },
     {
@@ -86,6 +86,33 @@
       "scale": "log"
     },
     {
+      "id": "burstStart",
+      "title": "The time from the first request of the runtime at the fake of the feeds to the start of a burst",
+      "kind": "request",
+      "unit": "s",
+      "min": 0,
+      "max": 3600,
+      "scale": "linear"
+    },
+    {
+      "id": "burstTime",
+      "title": "The time that a burst holds its rate. After it, the class gives no alert",
+      "kind": "request",
+      "unit": "s",
+      "min": 1,
+      "max": 3600,
+      "scale": "log"
+    },
+    {
+      "id": "events",
+      "title": "The events of the log at the start",
+      "kind": "run",
+      "unit": "{event}",
+      "min": 1,
+      "max": 10000000,
+      "scale": "log"
+    },
+    {
       "id": "routes",
       "title": "The routes of a pass: one for each live incident and each person",
       "kind": "run",
@@ -127,6 +154,13 @@
       "rate": { "unit": "{event}/s", "min": 0, "max": 100, "scale": "linear" },
       "request": ["eventBytes"],
       "entry": { "kind": "service", "service": "feeds" }
+    },
+    {
+      "id": "burst",
+      "title": "One burst of new alerts of the NWS API, on top of the class event: the rate holds for the time burstTime",
+      "rate": { "unit": "{event}/s", "min": 0, "max": 100, "scale": "linear" },
+      "request": ["eventBytes", "burstStart", "burstTime"],
+      "entry": { "kind": "service", "service": "feeds" }
     }
   ],
   "start": {
@@ -151,7 +185,7 @@
       "lines": [
         { "kind": "pass", "ev": "lab-pass", "title": "The end of a pass of the loop" },
         { "kind": "write", "ev": "lab-snapshot-write", "title": "A write of the start snapshot" },
-        { "kind": "amounts", "ev": "lab-amounts", "title": "The routes, the holds and the suppressions after a pass" },
+        { "kind": "amounts", "ev": "lab-amounts", "title": "The events of the log at the start, and the routes, the holds and the suppressions after a pass" },
         { "kind": "readings", "ev": "lab-readings", "title": "A collection of the live metrics" }
       ]
     }
@@ -159,7 +193,7 @@
   "services": [
     {
       "id": "feeds",
-      "title": "The fake of the feeds: the NWS alerts of the classes event and update, the canary, empty transit feeds and the event files of GDELT",
+      "title": "The fake of the feeds: the NWS alerts of the classes event, update and burst, the canary, empty transit feeds and the event files of GDELT",
       "fake": {
         "argv": ["node", "scripts/fake-feeds.ts", "{port}", "{workload}"],
         "cwd": "packages/testkit",

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+  <channel>
+    <title>FRB: Press Release - Monetary Policy</title>
+    <link>https://www.federalreserve.gov/feeds/feeds.htm</link>
+    <description>FRB: Press Release - Monetary Policy</description>
+    <item>
+      <title><![CDATA[Minutes of the Board's discount rate meetings from November 2 through December 9, 2026]]></title>
+      <link><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261221a.htm]]></link>
+      <guid isPermaLink="false"><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261221a.htm]]></guid>
+      <description><![CDATA[Minutes of the Board's discount rate meetings from November 2 through December 9, 2026]]></description>
+      <category><![CDATA[Monetary Policy]]></category>
+      <pubDate><![CDATA[Mon, 21 Dec 2026 19:00:00 GMT]]></pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Federal Reserve Board and Federal Open Market Committee release economic projections from the December 15-16 FOMC meeting]]></title>
+      <link><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261216b.htm]]></link>
+      <guid isPermaLink="false"><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261216b.htm]]></guid>
+      <description><![CDATA[Federal Reserve Board and Federal Open Market Committee release economic projections from the December 15-16 FOMC meeting]]></description>
+      <category><![CDATA[Monetary Policy]]></category>
+      <pubDate><![CDATA[Wed, 16 Dec 2026 19:00:00 GMT]]></pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Federal Reserve issues FOMC statement]]></title>
+      <link><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261216a.htm]]></link>
+      <guid isPermaLink="false"><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261216a.htm]]></guid>
+      <description><![CDATA[Federal Reserve issues FOMC statement]]></description>
+      <category><![CDATA[Monetary Policy]]></category>
+      <pubDate><![CDATA[Wed, 16 Dec 2026 19:00:00 GMT]]></pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Minutes of the Federal Open Market Committee, October 27-28, 2026]]></title>
+      <link><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm]]></link>
+      <guid isPermaLink="false"><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm]]></guid>
+      <description><![CDATA[Minutes of the Federal Open Market Committee, October 27-28, 2026]]></description>
+      <category><![CDATA[Monetary Policy]]></category>
+      <pubDate><![CDATA[Wed, 18 Nov 2026 19:00:00 GMT]]></pubDate>
+    </item>
+  </channel>
+</rss>

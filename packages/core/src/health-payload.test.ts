@@ -2,9 +2,9 @@ import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { LAST_LINE_LIMIT, type ChannelId, type ChannelQuota, type CopyWatch, type Coverage, type LastEndReport, type PlaceId, type ProviderBalance, type ReportId, type SourceHealth, type SourceId } from "./contracts.ts";
 import { DEFAULT_CHANNEL_DOWN, type ChannelSnapshot } from "./channel-down.ts";
-import { FAILURE_MESSAGE_LIMIT, failureMessage, HEALTH_FORMAT, healthPayload, LONG_DOWN_AFTER, longDown, sourceHealthView, type HealthPayloadInput, type SourceHealthView } from "./health-payload.ts";
+import { FAILURE_MESSAGE_LIMIT, failureMessage, HEALTH_FORMAT, healthPayload, HOLD_TOKEN_LIMIT, LONG_DOWN_AFTER, longDown, sourceHealthView, type HealthPayloadInput, type LastHold, type SourceHealthView } from "./health-payload.ts";
 import type { Lateness } from "./lateness.ts";
-import { copyReadSchema, healthPayloadSchema, longDownSchema, sourceHealthViewSchema } from "./schemas.ts";
+import { copyReadSchema, healthPayloadSchema, lastHoldSchema, longDownSchema, sourceHealthViewSchema } from "./schemas.ts";
 import { balanceStages, copyStages, quotaStages } from "./system-reports.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4]);
@@ -209,6 +209,17 @@ describe("healthPayload", () => {
     expect(copyReadSchema.safeParse({ ...read, lastEnd: { ...end, block: { at: NOW, size: 1_000, phase: "" } } }).success).toBe(false);
     expect(copyReadSchema.safeParse({ ...read, lastEnd: { ...end, extra: 1 } }).success).toBe(false);
     expect(copyReadSchema.safeParse({ ...read, lastEnd: { lastLineAt: null, block: null, lastLine: null } }).success).toBe(false);
+  });
+
+  it("tells the last hold of the runtime, and passes its schema with and without it", () => {
+    const lastHold: LastHold = { token: "d1", from: NOW - 90_000, to: NOW - 30_000, expired: false };
+    const held = healthPayload({ ...input, lastHold });
+    expect(held.lastHold).toEqual(lastHold);
+    expect(healthPayloadSchema.safeParse(JSON.parse(JSON.stringify(held)))).toMatchObject({ success: true });
+    expect("lastHold" in payload).toBe(false);
+    for (const bad of [{ ...lastHold, token: "" }, { ...lastHold, token: "x".repeat(HOLD_TOKEN_LIMIT + 1) }, { ...lastHold, to: null }, { ...lastHold, extra: 1 }]) {
+      expect(lastHoldSchema.safeParse(bad).success).toBe(false);
+    }
   });
 
   it("gives a payload before the first pass, with empty lists", () => {

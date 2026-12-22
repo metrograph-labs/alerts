@@ -13,9 +13,10 @@ import type { ChannelDownConfig } from "./channel-down.ts";
 import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
 import { checkInProblems, type CheckInConfig } from "./checkin.ts";
+import { watchWithHoldings, type HoldingsConfig } from "./holdings.ts";
 import { composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
-import { optInFields, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
+import { optInFields, optInKey, optInValue, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { AddressValue, SecretLookup } from "./secret-ref.ts";
 import { CHANNEL_SUBJECT, DRILL_SUBJECT, NO_SYSTEM_LINES, OPERATOR_SYSTEMS, REPORT_SYSTEMS, systemReports, type SourceClearConfig } from "./system-reports.ts";
 import type { TryChain } from "./chain.ts";
@@ -88,6 +89,11 @@ export interface PersonConfig {
    * layer `places`, the other layers and the graph of the person. When it is absent, the watch stays as it is.
    */
   readonly defaults?: InterestDefaultsConfig;
+  /**
+   * The holdings of the person: securities, banks, currencies and price series. The load adds each one to the subjects of
+   * the watch (`watchWithHoldings`). The configuration holds only their names, and no amount.
+   */
+  readonly holdings?: HoldingsConfig;
   /** The name of the person for the UI. */
   readonly label?: string;
   /**
@@ -367,8 +373,9 @@ export interface AlertConfig {
   /** The drills of the live paths. Without them, the instance starts no drill. */
   readonly drills?: readonly DrillConfig[];
   /**
-   * The private opt-in list of the texts. A channel with an address field of `optIn` sends only to a phone on this
-   * list, and a STOP reply removes the number. The list holds phone numbers: keep it out of each public text.
+   * The private opt-in list of the texts and the emails. A channel with an address field of `optIn` sends only to a value
+   * on this list, and a STOP reply removes a number. The list holds phone numbers and email addresses: keep it out of
+   * each public text.
    */
   readonly optIn?: readonly OptInConfig[];
   /**
@@ -538,6 +545,35 @@ export interface CopySounder {
 }
 
 /**
+ * The news reader of a copy. Only the copy with this field reads the news, and the exchange gives its reports to
+ * the other copies. Thus each article costs one read, and one computer at most asks the geocoder.
+ */
+export interface CopyNews {
+  /**
+   * The monthly cap of the spend on the language models, in US dollars. With no cap, no model reads an article. The free
+   * rules then read the news at no cost, and no reading has a place. Thus it gives no report.
+   */
+  readonly cap?: number;
+  /**
+   * True asks the public geocoder of OpenStreetMap for the point of a place that a model names. Its policy permits one
+   * computer only. The default is false.
+   */
+  readonly geocode?: boolean;
+}
+
+/**
+ * The reader of the edits of Wikipedia of a copy. Only the copy with this field reads them, because the stream has no filter on the
+ * server. On 2026-11-18 the full stream had 4.1 GB each day.
+ */
+export interface CopyAttention {
+  /**
+   * The most data of the stream in one day, in megabytes. Below the volume of the full stream, the source reads a sample of the
+   * edits, and it finds fewer bursts.
+   */
+  readonly megabytesPerDay: number;
+}
+
+/**
  * The mesh channel of a copy (AL-41-wire): the bed node and the two programs of the link to the home node. The values are
  * private. Only `copy.json` holds them.
  *
@@ -607,6 +643,13 @@ export interface CopySettings {
    * that channel needs the channel in `leaveChannels`, or the start stops.
    */
   readonly mesh?: CopyMesh;
+  /**
+   * The news reader of this copy. A copy with no field reads no news. Only one copy has the field, because each
+   * read of an article can cost money.
+   */
+  readonly news?: CopyNews;
+  /** The reader of the edits of Wikipedia of this copy. A copy with no field does not open the stream. */
+  readonly attention?: CopyAttention;
   /**
    * The drift checks of the host of this copy (AL-139). Without them, the copy starts no drift check. A command has the
    * paths and the programs of one host. Thus the checks are a setting of the copy, and a mirror does not take them.
@@ -827,12 +870,12 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
   // Each value of an opt-in field needs a record. A channel of texts then sends only to a person who agreed.
   const { records: optIn, problems: optInFound } = resolveOptIn(config.optIn ?? [], secret);
   problems.push(...optInFound);
-  const listed = new Set(optIn.map((record) => record.number));
+  const listed = new Set(optIn.map(optInValue).filter((value) => value !== undefined));
   for (const channel of channels) {
     for (const field of optInFields(channel)) {
       for (const [person, ofPerson] of addresses) {
         const value = ofPerson.get(channel.id)?.[field.name];
-        if (value !== undefined && !listed.has(value)) problems.push(`The field ${field.name} of the contact of ${person} on ${channel.id} is not on the opt-in list. The channel sends nothing to it.`);
+        if (value !== undefined && !listed.has(optInKey(value))) problems.push(`The field ${field.name} of the contact of ${person} on ${channel.id} is not on the opt-in list. The channel sends nothing to it.`);
       }
     }
   }
@@ -930,7 +973,7 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
         for (const problem of addressProblems(address, channel)) problems.push(`The contact ${contact.id} of the check-in ${checkIn.id}: ${problem}`);
         for (const field of optInFields(channel)) {
           const value = address[field.name];
-          if (value !== undefined && !listed.has(value)) problems.push(`The field ${field.name} of the contact ${contact.id} of the check-in ${checkIn.id} is not on the opt-in list. The channel sends nothing to it.`);
+          if (value !== undefined && !listed.has(optInKey(value))) problems.push(`The field ${field.name} of the contact ${contact.id} of the check-in ${checkIn.id} is not on the opt-in list. The channel sends nothing to it.`);
         }
       }
       resolved.set(contact.id, address);
@@ -1028,7 +1071,8 @@ export interface PersonInterests {
  * A graph of another person also stays as it is: `relevanceProblems` reports it, and the places decide.
  */
 export function personInterests(entry: PersonConfig, channels: readonly ChannelDescriptor[] = []): PersonInterests {
-  const { watch, defaults } = entry;
+  const { defaults } = entry;
+  const watch = watchWithHoldings(entry.watch, entry.holdings);
   const own = watch.interests;
   const kept = (problem?: string): PersonInterests => ({ watch, rows: own?.edges.map((edge) => ({ edge })) ?? [], ...(problem === undefined ? {} : { problem }) });
   if (defaults === undefined || (own !== undefined && own.person !== watch.person)) return kept();

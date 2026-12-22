@@ -1,11 +1,30 @@
 /**
- * The descriptors of the two sources of Cloudflare Radar: the facts that the core uses for the schedule, the health and
+ * The descriptors of the sources of Cloudflare Radar: the facts that the core uses for the schedule, the health and
  * the coverage.
  */
 
 import type { SourceDescriptor } from "@mark1russell7/alerts";
 
-import { ANOMALIES_SOURCE, CLOUD_KIND, OUTAGE_KIND, OUTAGES_SOURCE, RADAR_INTERVAL, RADAR_KINDS, RADAR_ORIGIN, RADAR_PROVIDER, RADAR_SLOW_AFTER } from "./feed.ts";
+import {
+  ANOMALIES_SOURCE,
+  ATTACKS_L3_SOURCE,
+  ATTACKS_L7_SOURCE,
+  BGP_KIND,
+  CLOUD_KIND,
+  DDOS_KIND,
+  DNS_KIND,
+  DNS_SOURCE,
+  HIJACKS_SOURCE,
+  LEAKS_SOURCE,
+  OUTAGE_KIND,
+  OUTAGES_SOURCE,
+  RADAR_INTERVAL,
+  RADAR_KINDS,
+  RADAR_ORIGIN,
+  RADAR_PROVIDER,
+  RADAR_SLOW_AFTER,
+  SERIES_INTERVAL,
+} from "./feed.ts";
 
 /**
  * The descriptor of the outages. The analysts of Cloudflare confirm each outage of the whole internet. The source asks for
@@ -44,3 +63,30 @@ export const ANOMALIES_DESCRIPTOR: SourceDescriptor = {
   auth: "key",
   listing: "snapshot",
 };
+
+/** The facts that the route events and the series share. Each source has the origin and the token of the outages. */
+const SHARED = {
+  origins: [RADAR_ORIGIN],
+  dependsOn: [RADAR_PROVIDER],
+  uses: ["internet", "dns", "power"],
+  coverage: "global",
+  transport: "poll",
+  slowAfter: RADAR_SLOW_AFTER,
+  auth: "key",
+  listing: "snapshot",
+} as const satisfies Partial<SourceDescriptor>;
+
+/** The descriptor of the route hijacks with a high confidence. */
+export const HIJACKS_DESCRIPTOR: SourceDescriptor = { ...SHARED, id: HIJACKS_SOURCE, title: "Cloudflare Radar: the route hijacks with a high confidence", kinds: [BGP_KIND], interval: RADAR_INTERVAL };
+
+/** The descriptor of the route leaks. */
+export const LEAKS_DESCRIPTOR: SourceDescriptor = { ...SHARED, id: LEAKS_SOURCE, title: "Cloudflare Radar: the route leaks", kinds: [BGP_KIND], interval: RADAR_INTERVAL };
+
+/** The descriptor of the bursts of attacks on the application layer. */
+export const ATTACKS_L7_DESCRIPTOR: SourceDescriptor = { ...SHARED, id: ATTACKS_L7_SOURCE, title: "Cloudflare Radar: the bursts of attacks on web sites (layer 7)", kinds: [DDOS_KIND], interval: SERIES_INTERVAL };
+
+/** The descriptor of the bursts of attacks on the network layers. */
+export const ATTACKS_L3_DESCRIPTOR: SourceDescriptor = { ...SHARED, id: ATTACKS_L3_SOURCE, title: "Cloudflare Radar: the bursts of attacks on networks (layers 3 and 4)", kinds: [DDOS_KIND], interval: SERIES_INTERVAL };
+
+/** The descriptor of the DNS failures. */
+export const DNS_DESCRIPTOR: SourceDescriptor = { ...SHARED, id: DNS_SOURCE, title: "Cloudflare Radar: the rises of the DNS failures", kinds: [DNS_KIND], interval: SERIES_INTERVAL };

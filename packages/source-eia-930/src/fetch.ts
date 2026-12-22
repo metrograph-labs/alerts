@@ -13,7 +13,7 @@
  */
 
 import { DEFAULT_BASELINE, observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, dataGovFailure, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Transport } from "polite-crawler/api";
 import { z } from "zod";
@@ -44,7 +44,10 @@ export const BACKFILL_MS: number = DEFAULT_BASELINE.window + 24 * HOUR_MS;
 /** The shortest time between two requests to the host. The FAQ of the API asks for less than 5 requests each second. */
 export const MIN_INTERVAL_MS = 2000;
 
-/** The longest time of one request, in milliseconds. One day of the history is more than 500 kB. */
+/**
+ * The hand limit of one request, in milliseconds. One day of the history is more than 500 kB. The answer times of the API
+ * have a long tail: on a slow day, one request in four takes longer. Then `limits` gives a longer limit.
+ */
 export const TIMEOUT_MS = 30_000;
 
 /** The date format of the hourly series in UTC, as the field `dateFormat` of each answer gives it. */
@@ -66,6 +69,8 @@ export interface Eia930FetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -171,28 +176,6 @@ export function hoursOf(rows: readonly unknown[]): Hours {
   return { bodies, invalid: [...invalid] };
 }
 
-/**
- * The error codes of the API gateway `api.data.gov` for a key that it does not accept. The gateway gives each code with
- * the status 403.
- */
-export const KEY_ERROR_CODES: readonly string[] = ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED"];
-
-/**
- * This function gives the failure of a request. A 403 with a key error code (`KEY_ERROR_CODES`) is `auth`: the key is bad, and
- * a new try does not help. Each other failure stays as the requester gives it.
- */
-export function failureOfRequest(requested: Extract<Requested, { ok: false }>): FetchFailure {
-  const reply = requested.answer?.reply;
-  if (reply?.status !== 403) return requested.failure;
-  let code: unknown;
-  try {
-    code = (JSON.parse(reply.body) as { error?: { code?: unknown } } | null)?.error?.code;
-  } catch {
-    return requested.failure;
-  }
-  return typeof code === "string" && KEY_ERROR_CODES.includes(code) ? { kind: "auth", message: requested.failure.message } : requested.failure;
-}
-
 /** The result of the read of one window of hours. */
 type WindowRead = { readonly ok: true; readonly observations: readonly Observation[]; readonly complete: boolean } | { readonly ok: false; readonly failure: FetchFailure };
 
@@ -202,6 +185,8 @@ type WindowRead = { readonly ok: true; readonly observations: readonly Observati
  *
  * - A failure of the read of the past hours fails the fetch. A failure of the read of the history does not: the cursor
  *   then keeps the oldest hour, and the next fetch reads that day again.
+ * - The read of the history keeps the hand limit. After a read of the past hours that is longer than the hand limit, the
+ *   fetch does not read the history. Thus the fetch gives the past hours before its own time limit.
  * - The answers have no validators, so the fetch sends no condition.
  * - A cut answer does not parse, so it fails the fetch.
  */
@@ -215,6 +200,7 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     headers: { accept: "application/json", "user-agent": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
+    limits: options.limits,
     secrets,
   });
   const now = options.pace.now;
@@ -223,15 +209,15 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
   const span = (from: Instant, to: Instant): string => `${periodText(from)} to ${periodText(to)}`;
 
   /** This function reads the hours from `from` to `to`, in pages of `MAX_ROWS` rows. */
-  async function readWindow(from: Instant, to: Instant, what: string, signal: FetchSignal | undefined): Promise<WindowRead> {
+  async function readWindow(from: Instant, to: Instant, what: string, optional: boolean, signal: FetchSignal | undefined): Promise<WindowRead> {
     const rows: unknown[] = [];
     let first: { readonly url: string; readonly status: number } | undefined;
     let latency = 0;
     let total = 0;
     let other: string | undefined;
     for (let pages = 0; pages < MAX_PAGES; pages += 1) {
-      const requested = await requester.get({ path: `${queryPath(from, to, rows.length)}${key}`, what: `${what} (${span(from, to)})` }, signal);
-      if (!requested.ok) return { ok: false, failure: failureOfRequest(requested) };
+      const requested = await requester.get({ path: `${queryPath(from, to, rows.length)}${key}`, what: `${what} (${span(from, to)})`, optional }, signal);
+      if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
       const url = redactSecrets(requested.url, secrets);
       first ??= { url, status: requested.answer.reply.status };
       latency += requested.latency;
@@ -266,16 +252,17 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     // The newest hour is the last whole hour. The API names an hour by its end.
     const to = Math.floor(now() / HOUR_MS) * HOUR_MS;
     const from = to - LIVE_HOURS * HOUR_MS;
-    const live = await readWindow(from, to, "the demand of the past hours", signal);
+    const started = now();
+    const live = await readWindow(from, to, "the demand of the past hours", false, signal);
     if (!live.ok) return { ok: false, failure: live.failure };
     // The history of the cursor counts only when it meets the past hours with no gap.
     const before = coveredOf(input.cursor);
     let oldest = before !== undefined && before.to >= from - HOUR_MS && before.from <= from ? before.from : from;
     const observations = [...live.observations];
     const limit = to - BACKFILL_MS;
-    if (oldest > limit) {
+    if (oldest > limit && now() - started <= requester.timeoutMs) {
       const start = Math.max(oldest - PAGE_HOURS * HOUR_MS, limit);
-      const history = await readWindow(start, oldest - HOUR_MS, "the demand of older hours", signal);
+      const history = await readWindow(start, oldest - HOUR_MS, "the demand of older hours", true, signal);
       if (history.ok) observations.push(...history.observations);
       if (history.ok && history.complete) oldest = start;
     }

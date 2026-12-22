@@ -13,7 +13,7 @@
 
 import { gunzipSync } from "node:zlib";
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isValidAt, readSituationPublication, RECORD_GROUPS, recordGroup, type RecordGroup, type SituationPublication } from "@mark1russell7/alerts-format-datex";
 import { errorMessage } from "@mark1russell7/text";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
@@ -57,6 +57,8 @@ export interface NdwFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -137,6 +139,7 @@ export function createNdwFetch(options: NdwFetchOptions): (input: NdwFetchInput,
     headers: { accept: "application/gzip, application/xml;q=0.9", "user-agent": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
+    limits: options.limits,
   });
   const now = options.pace.now;
   const file = `${requester.baseUrl}${SITUATIONS_PATH}`;
