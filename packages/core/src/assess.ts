@@ -39,7 +39,7 @@ import type {
 import { ASSESSED_LEVELS, SUBJECT_SYSTEMS, SYSTEM_SOURCE } from "./contracts.ts";
 import { hasKind } from "./kind-prefix.ts";
 import type { MapShape } from "./map-shape.ts";
-import { DEFAULT_ENTRY_MAX, DEFAULT_RELEVANCE_POLICY, canReach, relevance, topicEntry } from "./relevance.ts";
+import { DEFAULT_ENTRY_MAX, DEFAULT_RELEVANCE_POLICY, canReach, graphForSize, relevance, topicEntry } from "./relevance.ts";
 import { shadowScore } from "./score.ts";
 import { SOFTWARE_PART_SYSTEM, softwareMatches, versRangeCheck, type SoftwareMatch, type SoftwareStack } from "./software.ts";
 import { isShape, shapeDistanceKm } from "./shapes.ts";
@@ -982,14 +982,15 @@ const FULL_HIT = { value: 1, low: 1, high: 1 } as const;
 function planOf(
   incident: Incident,
   person: PersonWatch,
-  graph: InterestGraph,
+  interests: InterestGraph,
   matches: readonly PlaceMatch[],
   byId: ReadonlyMap<PlaceId, WatchedPlace>,
   levelAt: (place: PlaceId) => AssessedLevel,
   policy: RelevancePolicy,
   at: Instant | undefined,
 ): RelevancePlan {
-  if (graph.person !== person.person) throw new RangeError("The interest graph is of another person.");
+  if (interests.person !== person.person) throw new RangeError("The interest graph is of another person.");
+  const graph = graphForSize(interests, incident.severity);
   const mandatory = matches
     .filter((match) => {
       const rule = person.mandatory?.find((candidate) => candidate.place === match.place);

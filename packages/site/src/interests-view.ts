@@ -5,7 +5,7 @@
  * The data function is pure. The draw function makes the elements of the panel from that data.
  */
 
-import { kindLabel, type EdgeOrigin, type Estimate, type InterestsPerson, type Mute, type NodeKey } from "@mark1russell7/alerts";
+import { kindLabel, type EdgeOrigin, type Estimate, type InterestsPerson, type Mute, type NodeKey, type Severity } from "@mark1russell7/alerts";
 import { h } from "@mark1russell7/site-pages/chrome";
 import { countOf } from "@mark1russell7/text/english";
 import { toneChip } from "./draw.ts";
@@ -75,6 +75,12 @@ export function weightText(weight: Estimate): string {
   return `Weight ${number(weight.value)}, ${number(weight.low)} to ${number(weight.high)}`;
 }
 
+/** This function gives the words of the size test of an edge, or no words. The edge counts only for an event of that severity or a higher one. */
+export function sizeText(atLeast: Severity | undefined): string {
+  if (atLeast === undefined) return "";
+  return atLeast === "extreme" ? ", only an extreme event" : `, only a ${atLeast} event or a larger one`;
+}
+
 // The prefix of the source of each origin whose words name the items of the source.
 const SOURCE_PREFIX: Partial<Readonly<Record<EdgeOrigin, string>>> = { work: "work:", delivery: "channel:" };
 
@@ -104,7 +110,7 @@ export function interestPerson(view: InterestsPerson): InterestPerson {
       const state: InterestState = replacedBy !== undefined ? "replaced" : edge.on ? "used" : "off";
       const by = replacedBy === undefined ? undefined : originOf.get(replacedBy);
       const word = state === "used" ? "In use" : state === "off" ? "Off" : `Replaced by ${by === undefined ? "another edge" : ORIGIN_WORDS[by].toLowerCase()}`;
-      return { text: `${labelOf(edge.from)} → ${labelOf(edge.to)}`, origin: originText(edge.origin, edge.source), weight: weightText(edge.weight), state, word };
+      return { text: `${labelOf(edge.from)} → ${labelOf(edge.to)}`, origin: originText(edge.origin, edge.source), weight: `${weightText(edge.weight)}${sizeText(edge.atLeast)}`, state, word };
     })
     .sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state]);
   const notes = [...(view.problem === undefined ? [] : [view.problem]), ...view.mutes.map((mute) => muteText(mute, labelOf))];

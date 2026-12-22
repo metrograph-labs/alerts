@@ -8,6 +8,7 @@ import {
   type TwoTerminalReliability,
 } from "@mark1russell7/collections/graph";
 import { compareCodeUnits } from "@mark1russell7/text/order";
+import { SEVERITY_ORDER } from "./contracts.ts";
 import { hasKind } from "./kind-prefix.ts";
 import { nodeCovers } from "./why.ts";
 import type {
@@ -22,6 +23,7 @@ import type {
   Relevance,
   RelevancePath,
   RelevancePolicy,
+  Severity,
   SubjectEntry,
   WhyRecord,
 } from "./contracts.ts";
@@ -61,6 +63,31 @@ export const DEFAULT_ENTRY_MAX: AssessedLevel = "urgent";
  * makes a life-safety warning at a watched place silent, not absent. The top class of WEA and of EU-Alert works the same way.
  */
 export const DEFAULT_RELEVANCE_POLICY: RelevancePolicy = { hopCap: 4, topPaths: 3, mandatory: "silent", entryMax: DEFAULT_ENTRY_MAX };
+
+// The graph of each severity, for a graph with a test of the size. A route assesses each incident for each person, and the
+// results of the relevance are kept by the graph object, so one severity always gives the same object.
+const sizedGraphs = new WeakMap<InterestGraph, Map<Severity, InterestGraph>>();
+
+/**
+ * This function gives the graph for an incident of one severity. It has no edge whose test of the size
+ * (`InterestEdge.atLeast`) the severity does not pass. A graph with no such edge stays the same object. The cut comes
+ * before each other step. Thus a topic that does not pass its test hides no wider topic of the person (`topicEntry`).
+ */
+export function graphForSize(graph: InterestGraph, severity: Severity): InterestGraph {
+  let bySize = sizedGraphs.get(graph);
+  if (bySize === undefined) {
+    bySize = new Map();
+    sizedGraphs.set(graph, bySize);
+  }
+  const known = bySize.get(severity);
+  if (known !== undefined) return known;
+  // The order starts at the highest severity. The severity `unknown` passes no test.
+  const passes = (atLeast: Severity): boolean => severity !== "unknown" && SEVERITY_ORDER.indexOf(severity) <= SEVERITY_ORDER.indexOf(atLeast);
+  const edges = graph.edges.filter((edge) => edge.atLeast === undefined || passes(edge.atLeast));
+  const found = edges.length === graph.edges.length ? graph : { ...graph, edges };
+  bySize.set(severity, found);
+  return found;
+}
 
 /** One end of the intervals of the weights and of the hits. */
 export type ReachEnd = "low" | "value" | "high";

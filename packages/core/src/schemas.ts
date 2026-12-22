@@ -1384,6 +1384,7 @@ export const interestEdgeSchema: z.ZodType<InterestEdge, InterestEdge> = schemaO
       source: z.string().min(1, "The source of a weight is a non-empty string.").exactOptional(),
       date: dayText.exactOptional(),
       on: z.boolean(),
+      atLeast: severitySchema.exactOptional(),
     })
     .refine((edge) => edge.from !== "person", "An edge does not start at the person.")
     .refine((edge) => edge.from !== edge.to, "An edge joins two different nodes.")
@@ -1640,6 +1641,7 @@ export const interestDefaultsConfigSchema: z.ZodType<InterestDefaultsConfig, Int
       works: z.array(z.string().min(1)).readonly().exactOptional(),
       services: z.array(nodeKeySchema).readonly().exactOptional(),
       delivery: z.boolean().exactOptional(),
+      base: z.boolean().exactOptional(),
     })
     .readonly(),
 );

@@ -14,7 +14,7 @@ import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelR
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
 import { checkInProblems, type CheckInConfig } from "./checkin.ts";
 import { watchWithHoldings, type HoldingsConfig } from "./holdings.ts";
-import { composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
+import { baseLayer, composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
 import { optInFields, optInKey, optInValue, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { AddressValue, SecretLookup } from "./secret-ref.ts";
@@ -78,6 +78,11 @@ export interface InterestDefaultsConfig {
    * (`ChannelDescriptor.services`). The layer is on when the field is absent. The value `false` turns it off.
    */
   readonly delivery?: boolean;
+  /**
+   * The switch of the layer `base`: the few events that matter to each person wherever they occur (`baseLayer`). The
+   * layer is off when the field is absent, because it adds alerts from each place on the Earth. The value `true` turns it on.
+   */
+  readonly base?: boolean;
 }
 
 /** A person of the configuration. */
@@ -1078,7 +1083,7 @@ export function personInterests(entry: PersonConfig, channels: readonly ChannelD
   if (defaults === undefined || (own !== undefined && own.person !== watch.person)) return kept();
   try {
     const delivery = defaults.delivery === false ? [] : deliveryLayer(channels);
-    const layers = [placesLayer(watch.places), workLayer(defaults.works ?? []), servicesLayer(defaults.services ?? []), delivery];
+    const layers = [placesLayer(watch.places), workLayer(defaults.works ?? []), servicesLayer(defaults.services ?? []), delivery, defaults.base === true ? baseLayer() : []];
     const { graph, rows } = composeInterests(watch.person, layers, own);
     return { watch: { ...watch, interests: graph }, rows };
   } catch (error) {

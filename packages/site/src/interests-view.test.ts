@@ -1,7 +1,7 @@
 import { INTERESTS_FORMAT, kindLabel, type InterestEdge, type InterestsPayload, type InterestsPerson, type PersonId } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { OTHER_INTERESTS_TEXT, readInterests } from "./interests-read.ts";
-import { interestPanel, interestPerson, NO_ROUTE_TEXT, originText, PLACES_TEXT, weightText } from "./interests-view.ts";
+import { interestPanel, interestPerson, NO_ROUTE_TEXT, originText, PLACES_TEXT, sizeText, weightText } from "./interests-view.ts";
 
 // Made-up people, places and services.
 const ana = "ana" as PersonId;
@@ -34,6 +34,17 @@ const BEN: InterestsPerson = { person: ben, routing: "places", rows: [], mutes: 
 const PAYLOAD: InterestsPayload = { format: INTERESTS_FORMAT, people: [ANA, BEN] };
 
 const answer = (body: string, status = 200) => async (): Promise<Response> => new Response(body, { status });
+
+describe("the size test of an edge", () => {
+  it("tells the smallest event of a row of the base, and nothing for an edge with no test", () => {
+    const quake: InterestEdge = { ...edge("base/topic:geo.earthquake>person", "topic:geo.earthquake", "base", UNKNOWN), atLeast: "extreme" };
+    const [line] = interestPerson({ ...ANA, rows: [{ edge: quake }] }).lines;
+    expect(line?.origin).toBe("Base of each person");
+    expect(line?.weight).toBe("Weight unknown, 0 to 1, only an extreme event");
+    expect(sizeText("severe")).toBe(", only a severe event or a larger one");
+    expect(sizeText(undefined)).toBe("");
+  });
+});
 
 describe("the read of the interests", () => {
   it("gives the payload, no route for a status 404, and a text for each other failure", async () => {

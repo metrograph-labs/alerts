@@ -2,7 +2,7 @@
 // `docs/RELEVANCE.md`, the section "The defaults").
 
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import type { ChannelDescriptor, EdgeOrigin, Estimate, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId } from "./contracts.ts";
+import type { ChannelDescriptor, EdgeOrigin, Estimate, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId, Severity } from "./contracts.ts";
 import { TAXONOMY } from "./taxonomy.ts";
 import { kindOfNode, placeNode } from "./why.ts";
 
@@ -47,6 +47,44 @@ export const WORK_DEFAULTS: Readonly<Record<string, WorkDefaults>> = {
   },
 };
 
+/** The day of the table `BASE_DEFAULTS`. Each row of the layer `base` shows it. */
+export const BASE_DEFAULTS_DATE = "2026-12-22";
+
+/** The source of each edge of the layer `base`. */
+export const BASE_SOURCE = "base:each-person";
+
+/**
+ * The topics that matter to each person wherever they occur, each with the smallest severity that counts. Such an event
+ * can move the economy, the public safety or the threat level of each place.
+ *
+ * - The severity is the test of the size of an event. A source gives it: the USGS from the shaking, a market halt from
+ *   its level, and a bank failure from the lack of a buyer.
+ * - A kind with many events in a year has the severity `extreme`. A kind where each event is large has the severity `severe`.
+ * - The table names no weather. The weather of a far place does not reach the person, and the places cover the near weather.
+ */
+export const BASE_DEFAULTS: Readonly<Record<string, Severity>> = {
+  "cbrne.nuclear-detonation": "severe",
+  "cbrne.nuclear-plant": "severe",
+  "civic.economy.collapse": "severe",
+  "cyber.infrastructure-attack": "extreme",
+  "geo.earthquake": "extreme",
+  "geo.near-earth-object": "extreme",
+  "geo.space-weather.geomagnetic-storm": "extreme",
+  "geo.tsunami": "extreme",
+  "geo.volcano.eruption": "extreme",
+  "health.outbreak.pandemic": "severe",
+  "infra.cloud.outage": "severe",
+  "infra.internet.outage": "severe",
+  "infra.payments.outage": "severe",
+  "infra.power.grid-collapse": "severe",
+  "market.bank.failure": "severe",
+  "market.halt.marketwide": "severe",
+  "safety.national-emergency": "severe",
+  "security.armed-conflict": "extreme",
+  "security.nuclear-war": "severe",
+  "security.terrorism": "extreme",
+};
+
 /** One row of the graph of a person: an edge and, for a replaced default, the edge that replaced it. */
 export interface InterestRow {
   readonly edge: InterestEdge;
@@ -65,7 +103,7 @@ export function defaultEdgeId(origin: EdgeOrigin, from: NodeKey, to: NodeKey): s
   return `${origin}/${from}>${to}`;
 }
 
-function interestEdge(origin: EdgeOrigin, from: NodeKey, weight: Estimate, extra: { readonly source?: string; readonly date?: string } = {}): InterestEdge {
+function interestEdge(origin: EdgeOrigin, from: NodeKey, weight: Estimate, extra: Pick<InterestEdge, "source" | "date" | "atLeast"> = {}): InterestEdge {
   return { id: defaultEdgeId(origin, from, "person"), from, to: "person", kind: "interest", weight, origin, ...extra, on: true };
 }
 
@@ -129,6 +167,22 @@ export function deliveryLayer(channels: readonly ChannelDescriptor[]): readonly 
     .map(([service, ids]) => interestEdge("delivery", service, CERTAIN, { source: `channel:${[...new Set(ids)].sort(compareCodeUnits).join(",")}` }));
 }
 
+/**
+ * This function gives the layer `base`: one edge from each topic of the table to the person, with the smallest severity
+ * that counts (`InterestEdge.atLeast`). The chance is unknown, so each edge has `UNKNOWN_WEIGHT`. The layer is the same for
+ * each person. The function throws a `RangeError` for a topic that is not a code of `TAXONOMY`, and for the severity
+ * `unknown`, because it tests nothing.
+ */
+export function baseLayer(table: Readonly<Record<string, Severity>> = BASE_DEFAULTS, date: string = BASE_DEFAULTS_DATE): readonly InterestEdge[] {
+  return Object.entries(table)
+    .sort(([a], [b]) => compareCodeUnits(a, b))
+    .map(([topic, atLeast]) => {
+      if (!Object.hasOwn(TAXONOMY, topic)) throw new RangeError(`The topic "${topic}" of the base is not a code of the taxonomy.`);
+      if (atLeast === "unknown") throw new RangeError(`The topic "${topic}" of the base has no severity, so each event of the world passes.`);
+      return interestEdge("base", `topic:${topic}`, UNKNOWN_WEIGHT, { source: BASE_SOURCE, date, atLeast });
+    });
+}
+
 const rankOf = (edge: InterestEdge): number => ORIGIN_RANK.indexOf(edge.origin);
 
 function sameEdge(a: InterestEdge, b: InterestEdge): boolean {
@@ -141,6 +195,7 @@ function sameEdge(a: InterestEdge, b: InterestEdge): boolean {
     a.on === b.on &&
     a.source === b.source &&
     a.date === b.date &&
+    a.atLeast === b.atLeast &&
     a.weight.value === b.weight.value &&
     a.weight.low === b.weight.low &&
     a.weight.high === b.weight.high
