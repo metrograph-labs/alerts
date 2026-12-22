@@ -1,7 +1,7 @@
 /**
- * The shape of the state of the runtime: the types of the fold of the log, with no function.
+ * The shape of the state of the runtime: the types of the fold of the log. It also has the small reads that the fold needs.
  *
- * This module is a leaf of the runtime: it imports only types. `state.ts` has the fold, and it re-exports these types.
+ * This module is a leaf of the runtime: it imports no module of the fold. `state.ts` has the fold, and it re-exports these types.
  * Thus the retention and the modes of the sources read the state with no import cycle (AL-265).
  */
 import type {
