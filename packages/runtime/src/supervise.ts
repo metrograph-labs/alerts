@@ -10,6 +10,7 @@
  * - When the starts of new code fail after a swap, with no ready start, the supervisor swaps back to the old slot (`swap-back.ts`, AL-205).
  * - On Windows, the end of the console stops the supervisor and the runtime (AL-141). A stop of the boot task ends only
  *   its console, `conhost.exe`.
+ * - A failed liveness probe across a standby of the host does not count, thus a closed lid does not restart the runtime (`standby.ts`).
  * - A hold mark of a deploy stops the runtime, and the supervisor starts no runtime until the mark goes (`hold.ts`, AL-259).
  */
 import { readFileSync, rmSync } from "node:fs";
@@ -29,6 +30,7 @@ import { WEBHOOK_USER_AGENT } from "./instance.ts";
 import { isPlannedStop, loopNotifier, loopReceiver, PLANNED_STOP_FILE, type LoopNotifier } from "./loop-notice.ts";
 import { outputOf, timedLogger, type Output } from "./output.ts";
 import { checkoutOf, DEPLOY_LOCK_FILE, entryRoot, slotsOfCheckout, withDeployLock } from "./slots.ts";
+import { standbyPorts } from "./standby.ts";
 import { startAfterSwapBack, SWAP_BACK_START_LIMIT, swapBackEntry, swapBackWatch, type SwapBackWatch } from "./swap-back.ts";
 
 // The folder of the package. The runtime starts from the same checkout as the supervisor, through the path of the command
@@ -112,7 +114,8 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
       if (entry !== undefined) swapBack?.entry(entry);
     },
   };
-  const ports = nodeHostPorts({ logger: hooked });
+  // The ports know a standby of the host. Its line goes to the log of the supervisor.
+  const ports = standbyPorts(nodeHostPorts({ logger: hooked }), (text) => out.warn(text));
   // The heap limit of the runtime comes from the environment of the supervisor (AL-274). A bad value gives a warning and no
   // limit, because a supervisor that does not start sends no alert.
   const heap = runtimeHeap(process.env[RUNTIME_HEAP_VARIABLE], (text) => out.warn(text));
