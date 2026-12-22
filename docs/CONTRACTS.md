@@ -1120,7 +1120,7 @@ Each copy reads the log of each other copy, and adds the shared events to its ow
 The shared events are the parts of the merge state and of the delivery ledger:
 
 - the reports of each `fetch` event, with no fetch record and no cursor
-- the status messages of an event `system`, as the reports of a `fetch` event (`sharedSystemReport`)
+- the status messages and the missed starts of the drills of an event `system`, as the reports of a `fetch` event (`sharedSystemReport`)
 - the events `delivery`, with no copy id, because a copy id names the tries of a send in one copy
 - the events `ended`, `back`, `acknowledgment`, `cancelled` and `escalation-end`
 
@@ -2293,7 +2293,10 @@ A copy that stops for the full window of a start tells nothing in that time. Thu
 - A copy that answers after the end of the window with no starts gives the reason `no-read`, not a pass. A copy of an older build gives no starts.
 - The open line keeps its due start in its facts. Thus a restart of this copy does not end the line or move the start.
 - The time of the miss is a timer of the view (`drillWatchAt`).
-- When the stopped copy comes back, it also reports its own `missed` line. System reports are not shared, thus the person gets two notices of one miss.
+- The exchange gives the missed starts to each copy (`sharedSystemReport`). The first copy that tells of a missed start gives the only notice of it (`drillMissesTold`).
+- When the stopped copy comes back, it reads each other copy before its first view, for one time limit or less. Thus it sees the notice of the watch, and it opens no `missed` line.
+- When the copy comes back before the grace of the watch, it opens its `missed` line, and the watch opens none.
+- With an older build in one copy, the person gets the two notices, as before. A copy that reads no other copy also gives its own notice.
 
 The operator can also start one run of a drill at once. The procedure `alerts.drill.start` takes `{ drill }`, the id of a drill of the configuration:
 

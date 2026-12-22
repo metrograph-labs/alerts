@@ -467,6 +467,33 @@ export interface DrillSnapshot {
   readonly missed?: Instant;
 }
 
+/** One missed start of a drill that a copy told (`drillMissesTold`). */
+export interface DrillMissTold {
+  readonly drill: string;
+  /** The start that the drill missed. */
+  readonly due: Instant;
+  /** The copy that starts the drill. A watch of a drill with no list of copies names none. */
+  readonly copy?: string;
+  /** The teller: the copy that starts the drill (`copy`), or the watch of another copy (`watch`). */
+  readonly by: "copy" | "watch";
+}
+
+/**
+ * This function gives the missed starts of the drills that each copy told, from the reports of the merge state. A watch that
+ * cannot read a copy (`no-read`) tells of no missed start. A report of an older build has no due start, thus it counts for nothing.
+ */
+export function drillMissesTold(reports: readonly Report[]): DrillMissTold[] {
+  return reports.flatMap((report): DrillMissTold[] => {
+    if (report.source !== SYSTEM_SOURCE || report.op === "cancel" || report.kind.code !== `${DRILL_KIND}.failed`) return [];
+    const [why] = report.parameters["why"] ?? [];
+    const [drill] = report.parameters["drill"] ?? [];
+    const [copy] = report.parameters["copy"] ?? [];
+    const due = Number(report.parameters["due"]?.[0] ?? Number.NaN);
+    if (drill === undefined || !Number.isFinite(due) || (why !== "missed" && why !== "unseen")) return [];
+    return [{ drill, due, by: why === "missed" ? "copy" : "watch", ...(copy === undefined ? {} : { copy }) }];
+  });
+}
+
 /** One snapshot of the system. */
 export interface SystemSnapshot {
   /** The descriptors of the sources. The reports take their titles. */
@@ -567,6 +594,11 @@ export interface SystemSnapshot {
    * watch did not see is a condition (`watchedDrillMiss`). With no watches, each open line of a watch stays open.
    */
   readonly drillWatches?: readonly DrillWatch[];
+  /**
+   * The missed starts of drills that a copy told already (`drillMissesTold`). A stopped copy and the watch of another copy
+   * see the same missed start. The first one tells it, and the other one opens no line for it.
+   */
+  readonly drillsTold?: readonly DrillMissTold[];
   /**
    * The exhausted escalations of the real warnings (`exhaustions`, AL-21). Each one is a condition, for the people who
    * watch the person. Only one copy reports them (`reportsShared`). With no list, each open line of an exhaustion stays open.
@@ -987,7 +1019,11 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     const { copy, drill, run } = entry;
     if (entry.noStart === true) conditions.set(`${drillLine(copy, drill.id)}/no-start`, drillNoStartCondition(copy, drill));
     if (run === undefined || run.drill !== drill.id) continue;
-    if (entry.missed !== undefined) conditions.set(`${drillLine(copy, drill.id)}/missed`, drillMissedCondition(copy, drill, run, entry.missed));
+    const { missed } = entry;
+    const missedName = `${drillLine(copy, drill.id)}/missed`;
+    // The watch of another copy told of a start after the last run while the copy was stopped. Thus the person gets one notice, not two.
+    const seen = (snapshot.drillsTold ?? []).some((told) => told.by === "watch" && told.drill === drill.id && told.due > run.at && (told.copy ?? copy) === copy);
+    if (missed !== undefined && (!seen || lines.open[missedName] !== undefined)) conditions.set(missedName, drillMissedCondition(copy, drill, run, missed));
     const verdict = drillVerdict(drill, run, at);
     if (verdict.state === "pending") conditions.set(drillLine(copy, drill.id), drillRunCondition(copy, drill, run));
     else if (verdict.state === "failed") conditions.set(`${drillLine(copy, drill.id)}/failed`, drillFailedCondition(copy, drill, run, verdict.why));
@@ -996,7 +1032,10 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   for (const watch of snapshot.drillWatches ?? []) {
     const name = drillWatchName(watch);
     const miss = watchedDrillMiss(watch, snapshot.copies ?? [], at, heldDue(lines.open[name]));
-    if (miss !== undefined) conditions.set(name, drillWatchCondition(watch, miss));
+    if (miss === undefined) continue;
+    // The copy came back before the grace of the watch, and it told of its missed start.
+    const seen = (snapshot.drillsTold ?? []).some((told) => told.by === "copy" && told.drill === watch.drill.id && told.due >= miss.due && (watch.copy === undefined || told.copy === watch.copy));
+    if (!seen || lines.open[name] !== undefined) conditions.set(name, drillWatchCondition(watch, miss));
   }
   // The two copies see the same exhaustion in the shared log. Thus one copy reports it, as with a shared balance.
   if (shared) for (const entry of snapshot.exhausted ?? []) conditions.set(exhaustionName(entry), exhaustionCondition(entry));
@@ -1575,11 +1614,17 @@ export function statusName(notice: StatusNotice): string {
 
 /**
  * This function tells if a report of the system goes to the other copies of the system. Most system reports are facts of
- * one copy, thus they stay in it. A status message is not such a fact: each copy can send it, and the person gets it one
- * time. Thus each copy needs the messages that the other copies told (`statusStep`). A cancel has the key of its line, thus it goes too.
+ * one copy, thus they stay in it. These reports go out, because two copies can tell the same fact and the person gets it one time:
+ *
+ * - the status messages (`statusStep`)
+ * - the missed starts of a drill, from the copy of the drill and from the watch of another copy (`drillMissesTold`)
+ *
+ * A cancel has the key of its line, thus it goes too.
  */
 export function sharedSystemReport(report: Pick<Report, "source" | "key">): boolean {
-  return report.source === SYSTEM_SOURCE && report.key.startsWith(STATUS_LINE);
+  const { source, key } = report;
+  if (source !== SYSTEM_SOURCE) return false;
+  return key.startsWith(STATUS_LINE) || key.startsWith(DRILL_WATCH_LINE) || (key.startsWith(DRILL_LINE) && key.slice(0, key.lastIndexOf("#")).endsWith("/missed"));
 }
 
 function statusCondition(notice: StatusNotice): Condition {
@@ -1707,7 +1752,7 @@ function drillMissedCondition(copy: string, drill: DrillConfig, run: DrillRun, d
     headline: `The drill ${drill.id} did not start at its time.`,
     description: `The drill was due at ${new Date(due).toISOString()} on the channel ${drill.path.channel}, from the copy ${copy}. No run started in its window. The last run started at ${new Date(run.at).toISOString()}.`,
     instruction: "Examine why the copy did not operate in the window of the drill. The next run of the drill tests the path again.",
-    parameters: { drill: [drill.id], copy: [copy], why: ["missed"] },
+    parameters: { drill: [drill.id], copy: [copy], why: ["missed"], due: [String(due)] },
   };
 }
 
@@ -1755,7 +1800,7 @@ function drillWatchCondition(watch: DrillWatch, miss: DrillWatchMiss): Condition
     instruction: noRead
       ? `Update ${copy} to the build of this copy. The next start of the drill ends this message.`
       : `Examine ${copy}: its state, its log and the configuration of the drill. The next start of the drill ends this message.`,
-    parameters: { drill: [drill.id], ...(watch.copy === undefined ? {} : { copy: [watch.copy] }), why: [miss.why] },
+    parameters: { drill: [drill.id], ...(watch.copy === undefined ? {} : { copy: [watch.copy] }), why: [miss.why], due: [String(miss.due)] },
   };
 }
 
