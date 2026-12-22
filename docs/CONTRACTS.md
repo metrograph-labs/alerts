@@ -1979,6 +1979,18 @@ A new fold version gets its snapshot before the next start (AL-153):
 - A stage tells a new or changed source with the steps of a fold. When no source with a fetch changes, the fold step reads the snapshot, thus it is short.
 - New files that give no key get the old text back. Thus do not write `config.json`, `secrets.env`, `copy.json` or a part by hand.
 
+One encrypted source gives the keys and the settings of each copy (`private-source.ts`):
+
+- The source is one JSON file that SOPS encrypts for the age key of each host. It stays out of this repository. SOPS encrypts each value and keeps the names in the clear.
+- `shared` has the keys with one value for all copies. `copies.<id>.keys` has the keys that each copy has with its own value.
+- `copies.<id>.only` has the keys that only this copy needs. `copies.<id>.settings` is the content of `copy.json`, and it can be absent.
+- `deploy.ts keys <source> --check` is the gate. It decrypts nothing. It gives the count of the keys and the names of the gaps, and no value.
+- The gate fails when a copy of the source lacks a key of `keys` that another copy has. It also fails when `secrets.env` of the host does not have the names of the source.
+- The gate refuses a source with a value that is not encrypted.
+- `deploy.ts keys <source>` starts `sops` with no shell and writes `secrets.env` and `copy.json` with the steps of `deploy.ts files`. The decrypted text goes to no other file.
+- The write refuses to remove a key of the host. The flag `--drop` permits it. A new host with no `copy.json` names its copy with `--copy <id>`.
+- SOPS finds the age key of the host by its own rules, for example with the variable `SOPS_AGE_KEY_FILE`. The host needs the program `sops`.
+
 The two slots keep each start on the code of one commit:
 
 - A checkout and an install in the live tree do not stop the runtime. The runtime keeps its code until its next start.
@@ -2994,4 +3006,4 @@ The file `schemas.ts` of the core has one zod 4 schema for each data type of the
 - The park times of the hosts in `polite-crawler` do not move at a step of the wall clock.
 - The quota gates read the wall clock with no frame. Their windows are civil times, thus a step changes them as it changes the calendar.
 - A system report does not name its copy. With two copies, the owner cannot tell which copy has the fault.
-- A copy gets `secrets.env` and `copy.json` by a copy of the files over the tailnet. The sync of the configuration does not copy them, because they hold the keys and the settings of each copy.
+- The sync of the configuration does not copy `secrets.env` and `copy.json`, because they hold the keys and the settings of each copy. `deploy.ts keys` writes them from one encrypted source. Until a host has its age key and the source, a person copies the files over the tailnet.
