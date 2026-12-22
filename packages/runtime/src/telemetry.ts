@@ -16,11 +16,13 @@
  *   `@mark1russell7/otel-ts/node/env`). The runtime reads only its `OTEL_*` variables, and a variable of the environment stays.
  * - Each flip of the shared check and each up share goes to the log export as an event (AL-262, `emitUptime`). The first check of
  *   this copy gives the same events, with the id of the copy as the check (AL-303).
+ * - Each line of the output goes to the log export too, with its level and its trace (`exportedLogger` of `output.ts`).
  */
 import { readFile } from "node:fs/promises";
 import { startNodeContext, type NodeContext, type NodeContextOptions } from "@mark1russell7/otel-ts/node/context";
 import { withRuntimeMetrics, type StoppableTelemetry } from "@mark1russell7/otel-ts/node/env";
-import { logs, SeverityNumber, type Logger, type LogRecord } from "@opentelemetry/api";
+import { STATUS_KIND, type Report } from "@mark1russell7/alerts";
+import { logs, metrics, SeverityNumber, type Logger, type LogRecord, type Meter } from "@opentelemetry/api";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
 
 /** The name of the service in the resource of each span, and the name of the tracer of the runtime. */
@@ -107,6 +109,9 @@ export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
  * This function gives the log records of the up time events of one read (AL-262). A flip gives one record at the time of the
  * flip. A down flip has the severity `WARN`. The up shares give one record for each window, at the time of the write. An up
  * time event with the state at the window start also gives a flip record at that start, with the mark `window-start` (AL-297).
+ *
+ * A down flip that starts a down span gives its record at the start of the span: the last ping before the flip. Thus the sink
+ * measures the down time of the runtime. The attribute `alerts.uptime.flip_at_ms` of each flip record holds the time of the flip.
  */
 export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): readonly LogRecord[] {
   return events.flatMap((event): LogRecord[] => {
@@ -115,11 +120,11 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
       return [
         {
           eventName: UPTIME_FLIP_EVENT,
-          timestamp: event.flipAt,
+          timestamp: event.spanStart ?? event.flipAt,
           severityNumber: event.up ? SeverityNumber.INFO : SeverityNumber.WARN,
           severityText: event.up ? "INFO" : "WARN",
           body: `The check ${event.check} went ${state}.`,
-          attributes: { "alerts.check": event.check, "alerts.uptime.state": state },
+          attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.flip_at_ms": event.flipAt },
         },
       ];
     }
@@ -159,6 +164,23 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
  */
 export function emitUptime(events: readonly (FlipEvent | UptimeEvent)[], logger: Logger = logs.getLogger(SERVICE_NAME)): void {
   for (const record of uptimeLogRecords(events)) logger.emit(record);
+}
+
+/** The name of the counter of the status messages that this copy started. */
+export const STATUS_MESSAGES_METRIC = "alerts.status.messages";
+
+/**
+ * This function counts the new status messages of a pass (`statusStep`). The attribute `alerts.status.type` is `daily` or
+ * `level`. The attribute `alerts.level` is the new threat level of a place. No attribute names a person or a place.
+ */
+export function countStatus(reports: readonly Report[], meter: Meter = metrics.getMeter(SERVICE_NAME)): void {
+  const started = reports.filter((report) => report.op === "alert" && report.kind.code.startsWith(`${STATUS_KIND}.`));
+  if (started.length === 0) return;
+  const messages = meter.createCounter(STATUS_MESSAGES_METRIC, { unit: "{message}", description: "The status messages that this copy started." });
+  for (const report of started) {
+    const [level] = report.parameters["level"] ?? [];
+    messages.add(1, { "alerts.status.type": report.kind.code.slice(STATUS_KIND.length + 1), ...(level === undefined ? {} : { "alerts.level": level }) });
+  }
 }
 
 /**

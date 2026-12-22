@@ -590,6 +590,7 @@ const SCHEMA_NAMES = [
   "sourceHealthViewSchema",
   "sourceIdSchema",
   "spendConfigSchema",
+  "statusConfigSchema",
   "statusSchema",
   "subjectEntrySchema",
   "subjectKindSchema",

@@ -32,7 +32,9 @@ import {
   copyUnreadAt,
   copyMemoryAt,
   copyUnsteadyAt,
+  drillMissesTold,
   drillWatchAt,
+  sharedSystemReport,
   DRIFT_STEPS_SHOWN,
   driftStages,
   driftUnreadAt,
@@ -2122,7 +2124,7 @@ describe("the drill reports", () => {
     expect(codes(failed.reports)).toEqual([["alert", "system.drill.failed", "drill/home/push-weekly/missed"]]);
     expect(failed.reports[0]).toMatchObject({ severity: "moderate", urgency: "expected", onset: due, areas: [] });
     expect(failed.reports[0]!.headline).toBe("The drill push-weekly did not start at its time.");
-    expect(failed.reports[0]!.parameters).toEqual({ drill: ["push-weekly"], copy: ["home"], why: ["missed"] });
+    expect(failed.reports[0]!.parameters).toEqual({ drill: ["push-weekly"], copy: ["home"], why: ["missed"], due: [String(due)] });
     // The same missed start later gives no report. The next run ends the line, and its own line opens.
     expect(systemReports(failed.lines, snapshot(missed), due + DAY).reports).toEqual([]);
     const next = due + 7 * DAY;
@@ -2174,7 +2176,7 @@ describe("the drill reports", () => {
       expect(codes(own(missed.reports))).toEqual([["alert", "system.drill.failed", "drill-watch/cloud/push-weekly"]]);
       expect(own(missed.reports)[0]).toMatchObject({ severity: "moderate", urgency: "expected", onset: end, areas: [] });
       expect(own(missed.reports)[0]!.headline).toBe("No start of the drill push-weekly came from the copy cloud.");
-      expect(own(missed.reports)[0]!.parameters).toEqual({ drill: ["push-weekly"], copy: ["cloud"], why: ["unseen"] });
+      expect(own(missed.reports)[0]!.parameters).toEqual({ drill: ["push-weekly"], copy: ["cloud"], why: ["unseen"], due: [String(next)] });
       expect(own(missed.reports)[0]!.description).toContain(`The last read of the copy cloud that passed was at ${new Date(START + HOUR).toISOString()}.`);
       expect(levels(own(missed.reports), WATCHER, end + DRILL_WATCH_GRACE)).toEqual(["notice"]);
       expect(addSystemReports(NO_SYSTEM_LINES, missed.reports, missed.observations)).toEqual(missed.lines);
@@ -2191,10 +2193,52 @@ describe("the drill reports", () => {
       expect(codes(own(old.reports))).toEqual([["alert", "system.drill.failed", "drill-watch/cloud/push-weekly"]]);
       expect(own(old.reports)[0]).toMatchObject({ severity: "minor", onset: START + 6 * HOUR });
       expect(own(old.reports)[0]!.headline).toBe("This copy cannot tell if the drill push-weekly started.");
-      expect(own(old.reports)[0]!.parameters).toEqual({ drill: ["push-weekly"], copy: ["cloud"], why: ["no-read"] });
+      expect(own(old.reports)[0]!.parameters).toEqual({ drill: ["push-weekly"], copy: ["cloud"], why: ["no-read"], due: [String(START)] });
       // A read with the starts changes the reason, thus the line gets an update.
       const unseen = systemReports(old.lines, snapshot(watched(cloud({ read: read(START + 8 * HOUR), drills: {} }))), START + 8 * HOUR);
       expect(codes(own(unseen.reports))).toEqual([["update", "system.drill.failed", "drill-watch/cloud/push-weekly"]]);
+    });
+
+    // The copy cloud starts the drill, and the copy home watches it. Each one has its own lines.
+    const stopped = (told: readonly Report[] = []) => ({ copy: "cloud", drills: [{ copy: "cloud", drill: watch.drill, run: { drill: DRILL.id, at: START, acked: START + MINUTE }, missed: next }], drillsTold: drillMissesTold(told) });
+
+    it("gives one notice of a missed start: the watch told it, and the copy that comes back does not tell it again", () => {
+      const at = end + DRILL_WATCH_GRACE;
+      const told = own(systemReports(NO_SYSTEM_LINES, snapshot(watched(seen)), at).reports);
+      expect(told.every(sharedSystemReport)).toBe(true);
+      const missedLine = "drill/cloud/push-weekly/missed";
+      expect(Object.keys(systemReports(NO_SYSTEM_LINES, snapshot(stopped()), at + HOUR).lines.open)).toContain(missedLine);
+      expect(Object.keys(systemReports(NO_SYSTEM_LINES, snapshot(stopped(told)), at + HOUR).lines.open)).not.toContain(missedLine);
+      // A line that is open already stays, thus a late page of the exchange gives no cancel.
+      const early = systemReports(NO_SYSTEM_LINES, snapshot(stopped()), at + HOUR);
+      expect(systemReports(early.lines, snapshot(stopped(told)), at + 2 * HOUR).reports).toEqual([]);
+    });
+
+    it("gives one notice of a missed start: the copy came back and told it before the grace of the watch", () => {
+      const told = systemReports(NO_SYSTEM_LINES, snapshot(stopped()), end + MINUTE).reports.filter((report) => report.key.includes("/missed#"));
+      expect(told).toHaveLength(1);
+      expect(told.every(sharedSystemReport)).toBe(true);
+      const at = end + DRILL_WATCH_GRACE;
+      expect(own(systemReports(NO_SYSTEM_LINES, snapshot({ ...watched(seen), drillsTold: drillMissesTold(told) }), at).reports)).toEqual([]);
+      const missed = systemReports(NO_SYSTEM_LINES, snapshot(watched(seen)), at);
+      expect(own(systemReports(missed.lines, snapshot({ ...watched(seen), drillsTold: drillMissesTold(told) }), at + HOUR).reports)).toEqual([]);
+    });
+
+    it("tells a missed start when the notice is of another copy, of another drill, of an earlier start, or of a watch that cannot read", () => {
+      const at = end + DRILL_WATCH_GRACE;
+      const [told] = own(systemReports(NO_SYSTEM_LINES, snapshot(watched(seen)), at).reports);
+      const changed = (parameters: Report["parameters"]): Report[] => [{ ...told!, parameters: { ...told!.parameters, ...parameters } }];
+      const codesOf = (reports: readonly Report[]) => Object.keys(systemReports(NO_SYSTEM_LINES, snapshot(stopped(reports)), at + HOUR).lines.open).filter((line) => line.endsWith("/missed"));
+      for (const other of [{ copy: ["third"] }, { drill: ["other"] }, { due: [String(START)] }, { why: ["no-read"] }, { due: [] }]) expect(codesOf(changed(other))).toHaveLength(1);
+      expect(codesOf([{ ...told!, op: "cancel" }])).toHaveLength(1);
+      // A watch of a drill with no list of copies names no copy.
+      expect(codesOf(changed({ copy: [] }))).toEqual([]);
+    });
+
+    it("keeps each other report of a drill in its copy", () => {
+      const run = systemReports(NO_SYSTEM_LINES, snapshot(drills({})), START);
+      expect(run.reports.some(sharedSystemReport)).toBe(false);
+      expect(systemReports(run.lines, snapshot(drills({})), START + 30 * MINUTE).reports.some(sharedSystemReport)).toBe(false);
     });
 
     it("keeps the lines with no watches in the snapshot, and ends them for a watch that is gone", () => {

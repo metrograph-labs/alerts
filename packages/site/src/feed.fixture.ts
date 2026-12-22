@@ -1,5 +1,5 @@
 /**
- * A made-up feed for the tests and the screenshots of the atlas. The function `feedPayload` of the core makes it from
+ * A made-up feed for the tests and the screenshots of the page of the public feed. The function `feedPayload` of the core makes it from
  * made-up reports, so the fixture has the form of the route. The names and the texts are made up, and the shapes are rough boxes.
  */
 

@@ -1,77 +1,54 @@
 import { NO_FEEDS } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
-import { ABSENT_FEED_TEXT, feedPath, NO_FEED_TEXT, OTHER_FEED_TEXT, readFeed, readFeeds } from "./feed-read.ts";
-import { FEED_FIXTURE, feedOf, FLOOD, QUAKE, TORNADO, TORNADO_UPDATE } from "./feed.fixture.ts";
+import { feedOf, FEED_AT } from "./atlas.fixture.ts";
+import { FEED_PATH, OTHER_FEED_TEXT, readFeed, readFeeds } from "./feed-read.ts";
+import { MAP_FIXTURE } from "./map-view.fixture.ts";
 
-const answer = (data: unknown, status = 200): Response => new Response(typeof data === "string" ? data : JSON.stringify(data), { status });
-/** A fake runtime: it keeps the asked paths and gives the next answer. */
-const runtime = (...answers: (Response | Error)[]) => {
-  const asked: string[] = [];
-  const get = (path: string): Promise<Response> => {
-    asked.push(path);
-    const next = answers.shift();
-    return next === undefined || next instanceof Error ? Promise.reject(next ?? new Error("no answer")) : Promise.resolve(next);
-  };
-  return { asked, get };
-};
-const sinceOf = (path: string): number | null => (path.includes("=") ? Number(path.split("=")[1]) : null);
+const FEED = feedOf(MAP_FIXTURE.view.incidents);
+const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 
-describe("readFeed", () => {
-  it("reads the whole feed, or the changes since a time", async () => {
-    const { asked, get } = runtime(answer(FEED_FIXTURE), answer(FEED_FIXTURE));
-    expect(await readFeed(get, null)).toEqual({ ok: true, payload: FEED_FIXTURE });
-    await readFeed(get, 1000);
-    expect(asked).toEqual(["/feed", "/feed?since=1000"]);
-    expect(feedPath(null)).toBe("/feed");
-  });
-
-  it("gives a text for each failure", async () => {
-    const text = async (next: Response | Error): Promise<string> => {
-      const read = await readFeed(runtime(next).get, null);
-      return read.ok ? "" : read.text;
-    };
-    expect(await text(new Error("down"))).toBe(NO_FEED_TEXT);
-    expect(await text(answer({}, 404))).toBe(ABSENT_FEED_TEXT);
-    expect(await text(answer({}, 500))).toContain("the status 500");
-    expect(await text(answer("<html>"))).toContain("not JSON");
-    expect(await text(answer({ ...FEED_FIXTURE, format: "alerts-feed/9" }))).toBe(OTHER_FEED_TEXT);
-    expect(await text(answer({ ...FEED_FIXTURE, incidents: [{}] }))).toContain("not a feed");
-  });
-});
-
-describe("readFeeds", () => {
-  it("reads the changes after the first read, and keeps the other incidents", async () => {
-    const first = await readFeeds(runtime(answer(feedOf([TORNADO, QUAKE]))).get);
-    expect(first.kept.incidents).toHaveLength(2);
+describe("the read of the feed", () => {
+  it("reads the whole feed first, and then only the changes", async () => {
     const asked: string[] = [];
-    const second = await readFeeds((path) => {
+    const get = async (path: string): Promise<Response> => {
       asked.push(path);
-      return Promise.resolve(answer(feedOf([TORNADO, TORNADO_UPDATE, QUAKE], sinceOf(path))));
-    }, first.kept);
-    expect(asked).toEqual([`/feed?since=${String(first.kept.since)}`]);
-    expect(second.kept.incidents).toHaveLength(2);
-    expect(second.kept.reports.map((report) => report.id)).toContain(TORNADO_UPDATE.id);
+      return answer(asked.length === 1 ? FEED : { ...FEED, since: FEED.next, incidents: [], reports: [] });
+    };
+    const first = await readFeeds(get, NO_FEEDS);
+    expect(first.kept.incidents).toHaveLength(FEED.incidents.length);
+    const second = await readFeeds(get, first.kept);
+    // A read with no change keeps each incident and each report.
+    expect(second.kept).toEqual(first.kept);
+    expect(asked).toEqual([FEED_PATH, `${FEED_PATH}?since=${String(FEED.next)}`]);
   });
 
-  it("drops an incident that left the runtime only with a read of the whole feed", async () => {
-    const { kept } = await readFeeds(runtime(answer(feedOf([TORNADO, TORNADO_UPDATE, FLOOD]))).get);
-    const get = (path: string): Promise<Response> => Promise.resolve(answer(feedOf([TORNADO, TORNADO_UPDATE], sinceOf(path))));
-    expect((await readFeeds(get, kept)).kept.incidents).toHaveLength(2);
-    expect((await readFeeds(get, kept, true)).kept.incidents).toHaveLength(1);
+  it("reads the whole feed again after a step of the clock moved the times back", async () => {
+    const asked: string[] = [];
+    const get = async (path: string): Promise<Response> => {
+      asked.push(path);
+      return answer(path.includes("since") ? { ...FEED, since: FEED_AT, next: FEED_AT - 1000, incidents: [], reports: [] } : FEED);
+    };
+    const kept = (await readFeeds(get, NO_FEEDS)).kept;
+    const again = await readFeeds(get, { ...kept, since: FEED_AT });
+    expect(again.kept.incidents).toHaveLength(FEED.incidents.length);
+    expect(asked).toEqual([FEED_PATH, `${FEED_PATH}?since=${String(FEED_AT)}`, FEED_PATH]);
   });
 
-  it("reads the whole feed one time more after a step of the clock", async () => {
-    const { kept } = await readFeeds(runtime(answer(FEED_FIXTURE)).get);
-    const back = { ...feedOf([QUAKE]), since: kept.since, next: 5 };
-    const { asked, get } = runtime(answer(back), answer(feedOf([QUAKE])));
-    const read = await readFeeds(get, kept);
-    expect(asked).toEqual([`/feed?since=${String(kept.since)}`, "/feed"]);
-    expect(read.kept.incidents).toHaveLength(1);
+  it("keeps the last feed after a failure, and tells the failure", async () => {
+    const kept = (await readFeeds(async () => answer(FEED), NO_FEEDS)).kept;
+    const failed = await readFeeds(async () => answer({}, 503), kept);
+    expect(failed).toEqual({ kept, absent: false, text: "The page reads the public feed from the alert runtime on this computer. The runtime answers with the status 503." });
   });
 
-  it("keeps the feed after a failed read", async () => {
-    const { kept } = await readFeeds(runtime(answer(FEED_FIXTURE)).get);
-    expect(await readFeeds(runtime(new Error("down")).get, kept)).toEqual({ kept, text: NO_FEED_TEXT });
-    expect(await readFeeds(runtime(new Error("down")).get)).toEqual({ kept: NO_FEEDS, text: NO_FEED_TEXT });
+  it("tells that an older runtime has no feed, and drops the kept feed", async () => {
+    const kept = (await readFeeds(async () => answer(FEED), NO_FEEDS)).kept;
+    expect(await readFeeds(async () => answer({}, 404), kept)).toEqual({ kept: NO_FEEDS, absent: true });
+  });
+
+  it("refuses a different format, and an answer that is not a feed", async () => {
+    expect(await readFeed(async () => answer({ ...FEED, format: "alerts-feed/2" }), null)).toEqual({ ok: false, absent: false, text: OTHER_FEED_TEXT });
+    const { reports: _reports, ...noReports } = FEED;
+    const broken = [noReports, { ...FEED, at: "now" }, { ...FEED, incidents: [{ ...FEED.incidents[0], changes: [{ at: 1 }] }] }, { ...FEED, regions: [{}] }];
+    for (const body of broken) expect(await readFeed(async () => answer(body), null)).toMatchObject({ ok: false, absent: false, text: expect.stringContaining("is not a feed.") as string });
   });
 });

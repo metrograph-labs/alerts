@@ -7,7 +7,8 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import { assess, classOf, DEFAULT_ASSESS_POLICY, foreignIncidents, higherLevel, matchPlaces, reachedAssessment } from "./assess.ts";
 import { isPrivate } from "./audience.ts";
 import type { AssessedLevel, AssessPolicy, Certainty, EndMark, Incident, Instant, Kind, MergeState, PersonWatch, PlaceId, RegionCode, Report, ReportId, Severity, Status } from "./contracts.ts";
-import { compareRegionCodes, regionCodeKey, SEVERITY_ORDER, type MapPlaceInput, type MapShape, type ShapeLookup } from "./map.ts";
+import { SEVERITY_ORDER } from "./contracts.ts";
+import { compareRegionCodes, regionCodeKey, type MapPlaceInput, type MapShape, type ShapeLookup } from "./map.ts";
 import { CERTAINTY_ORDER, incidents, reportLookup, type IncidentOptions, type LinkRule } from "./merge.ts";
 import { areasWithoutBlocks, distinctShapes } from "./shapes.ts";
 

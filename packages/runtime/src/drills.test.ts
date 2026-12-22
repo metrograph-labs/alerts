@@ -28,6 +28,7 @@ import {
 } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { copyDrills, drillRunOf, drillStarts, drillStep, watchedDrills, type CopyDrill } from "./drills.ts";
+import { parsePage } from "./exchange.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { openRuntime, type CopyChecks, type RuntimeOptions } from "./runtime.ts";
 
@@ -182,7 +183,7 @@ function ticks(clock: ReturnType<typeof fakeWallClock>): SourceProcedures {
   };
 }
 
-function open(options: { readonly ticks?: boolean; readonly status?: () => DeliveryStatus; readonly drills?: readonly CopyDrill[]; readonly copies?: CopyChecks; readonly drillWatches?: readonly DrillWatch[]; readonly log?: RuntimeLog; readonly clock?: ReturnType<typeof fakeWallClock> } = {}) {
+function open(options: { readonly ticks?: boolean; readonly status?: () => DeliveryStatus; readonly drills?: readonly CopyDrill[]; readonly copies?: CopyChecks; readonly drillWatches?: readonly DrillWatch[]; readonly copy?: string; readonly log?: RuntimeLog; readonly clock?: ReturnType<typeof fakeWallClock> } = {}) {
   const clock = options.clock ?? fakeWallClock(T0);
   const log = options.log ?? openRuntimeLog(":memory:");
   const pushover = channel(PUSHOVER, "poll", () => clock.now(), options.status);
@@ -195,7 +196,7 @@ function open(options: { readonly ticks?: boolean; readonly status?: () => Deliv
     watch: () => ({ places: [KANSAS], kinds: ["met"] }),
     view: VIEW,
     run: `run-${clock.now()}`,
-    copy: COPY,
+    copy: options.copy ?? COPY,
     delivery: { recipients: [RECIPIENT], channels: [pushover.procedures, sms.procedures], pollEvery: 30 * SECOND, retry: 15 * SECOND, callLimit: 10 * SECOND, flightLimit: 40 * SECOND },
     drills: options.drills ?? OWN,
     ...(options.copies === undefined ? {} : { copies: options.copies }),
@@ -352,6 +353,39 @@ describe("the drills in the passes of the runtime (AL-43)", () => {
     await clock.advance(1);
     await runtime.pass();
     expect(watchLines()).toEqual(["drill-watch/cloud/cloud-weekly"]);
+  });
+
+  it("gives the person one notice of one missed start, when the stopped copy comes back and reads the copy of the watch", async () => {
+    const drill: DrillConfig = { ...DRILL, copies: ["cloud"] };
+    const drills = [{ drill, quiet: QUIET }];
+    const clock = fakeWallClock(T0);
+    const cloud = open({ clock, copy: "cloud", drills, status: () => ({ state: "acknowledged", at: T0 + 20 * SECOND }) });
+    await cloud.runtime.pass();
+    await clock.advance(30 * SECOND);
+    await cloud.runtime.pass();
+    // The copy cloud stops now. The copy of the watch read its last start, and it tells of the start of the next week.
+    const copies: CopyChecks = {
+      watches: (): readonly CopyWatch[] => [{ copy: "cloud", skewLimit: MINUTE, maxAge: 5 * MINUTE, since: T0 - DAY, read: { at: T0 + MINUTE, skew: 0, sameConfig: true }, drills: { [drill.id]: T0 } }],
+      shift: () => {},
+      ready: async () => {},
+    };
+    const watcher = open({ clock, copies, drills: [], drillWatches: watchedDrills([drill], [RECIPIENT], COPY, 1) });
+    await clock.advance(Date.UTC(2026, 3, 11, 22, 30, 0) - clock.now());
+    await watcher.runtime.pass();
+    const notices = (messages: readonly Message[]) => messages.map((message) => message.title).filter((title) => title.includes(drill.id));
+    expect(notices(watcher.sms.send)).toEqual([`No start of the drill ${drill.id} came from the copy cloud.`]);
+
+    // The copy cloud comes back. It reads the log of the other copy before its first pass, as at each start.
+    await clock.advance(MINUTE);
+    const back = open({ clock, log: cloud.log, copy: "cloud", drills });
+    const page = parsePage(JSON.parse(JSON.stringify(watcher.runtime.share(back.runtime.position(COPY)))));
+    if (page.tag !== "ok") throw new Error(page.error.join(" "));
+    expect(back.runtime.take(page.value).problems).toEqual([]);
+    await back.runtime.pass();
+    expect(drillLines(back.runtime.state().lines)).toEqual([]);
+    expect(notices(back.sms.send)).toEqual([]);
+    cloud.log.close();
+    watcher.log.close();
   });
 
   it("ends the open lines of a drill that leaves the configuration", async () => {

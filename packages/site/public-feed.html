@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<!-- The runtime on this computer serves the route /feed, not this static site. Thus the site check accepts its 404 and checks the error view. -->
+<meta name="site-check-other-paths" content="^/feed$">
+<title>alerts: the public feed</title>
+<meta name="description" content="The public feed of the alert runtime on this computer: each public incident of the read feed, with its severity, its area and the texts of its source.">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./local.html">alerts</a>
+  <nav aria-label="Page">
+    <a href="./local.html">Live map</a>
+    <a href="./atlas.html">Atlas</a>
+    <button id="theme" class="theme" type="button" aria-label="Change the theme"><span aria-hidden="true">◐</span></button>
+  </nav>
+</header>
+
+<main class="local">
+  <div class="local-head">
+    <h1>The public feed</h1>
+    <p id="read" class="read">Reading the runtime.</p>
+  </div>
+  <p id="sum" class="hint" aria-live="polite"></p>
+  <div id="problem" class="problem" hidden></div>
+  <div id="topics" class="topics" role="group" aria-label="Topic" hidden></div>
+
+  <div class="board">
+    <section class="panel map-panel" aria-labelledby="map-h">
+      <h2 id="map-h">Map</h2>
+      <div id="globe" class="globe-box" hidden></div>
+      <div id="map" class="map-box"></div>
+      <div id="globe-tools" class="globe-tools" hidden>
+        <p id="words" class="map-words"></p>
+        <button id="whole" type="button">Show all</button>
+        <p class="hint">Drag the map to move it. Select the map, then turn the wheel to go nearer or farther.</p>
+      </div>
+      <ul id="legend" class="legend" aria-label="The severities of the map">
+        <li><span class="swatch level-life-safety"></span>Extreme</li>
+        <li><span class="swatch level-urgent"></span>Severe</li>
+        <li><span class="swatch level-notice"></span>Moderate</li>
+        <li><span class="swatch level-digest"></span>Minor</li>
+        <li><span class="swatch level-none"></span>No severity</li>
+      </ul>
+      <p class="hint">The color is the severity that the source gives. It is not the level of a person. The map uses no tiles from another server.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="incidents-h">
+      <h2 id="incidents-h">Live incidents</h2>
+      <p class="hint">The highest severity is first. Select an incident to show it on the map and to read its texts.</p>
+      <div id="incidents"></div>
+      <div id="unshaped"></div>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="./src/public-feed.ts"></script>
+</body>
+</html>

@@ -10,6 +10,7 @@ import type { IndicatorBreadth } from "./breadth.ts";
 import type { IndicatorSurprise } from "./threat.ts";
 import {
   ASSESSED_LEVELS,
+  SEVERITY_ORDER,
   type AssessedLevel,
   type Assessment,
   type AssessPolicy,
@@ -191,9 +192,6 @@ export function mapPayload(input: MapPayloadInput): MapPayload {
   const drawn = mapView({ ...view, assessments });
   return { format: MAP_FORMAT, at, view: priors === undefined ? drawn : withShadow(drawn, live, priors), basemap, ...(breadth === undefined ? {} : { breadth }), ...(surprise === undefined ? {} : { surprise }) };
 }
-
-/** The severities, from the highest. The map and the history sort by this order. */
-export const SEVERITY_ORDER: readonly Severity[] = ["extreme", "severe", "moderate", "minor", "unknown"];
 
 /**
  * This function gives the rank of the size of a region code, from the smallest. An NWS forecast zone or fire zone

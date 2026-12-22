@@ -1487,7 +1487,7 @@ main.texts .record {
   white-space: pre;
 }
 
-/* The atlas: the topics above the map, and the button of an incident in the list. */
+/* The page of the public feed: the topics above the map, and the button of an incident in the list. */
 
 .topics {
   display: flex;
@@ -1502,16 +1502,16 @@ main.texts .record {
   font-weight: 600;
 }
 
-.atlas-card {
+.feed-card {
   cursor: default;
 }
 
-.atlas-card p {
+.feed-card p {
   margin: 0.25rem 0;
   overflow-wrap: anywhere;
 }
 
-.atlas-card .pick {
+.feed-card .pick {
   min-height: 2.25rem;
   padding: 0;
   border: 0;
@@ -1522,6 +1522,158 @@ main.texts .record {
   text-align: start;
 }
 
-.atlas-card .report-text {
+.feed-card .report-text {
   white-space: pre-line;
+}
+
+/* The atlas: the bars of the milestones, the calculation of a priority, the graph of the setup and the bars of the risk. */
+.atlas > .panel {
+  margin-bottom: 1rem;
+}
+
+.plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan h3 {
+  font-size: 0.95rem;
+}
+
+.plan p {
+  margin: 0.25rem 0 0;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.plan-bar,
+.risk-bar {
+  display: block;
+  width: 100%;
+  height: 0.625rem;
+  border-radius: 0.25rem;
+}
+
+.plan-done {
+  fill: var(--ok);
+  background: var(--ok);
+}
+
+.plan-progress {
+  fill: var(--digest);
+  background: var(--digest);
+}
+
+.plan-blocked {
+  fill: var(--urgent);
+  background: var(--urgent);
+}
+
+.plan-later {
+  fill: var(--line);
+  background: var(--line);
+}
+
+.risk-base {
+  fill: var(--line);
+}
+
+.risk-band {
+  fill: var(--urgent);
+}
+
+.atlas-cards {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.atlas-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-card .facts {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.atlas-card[aria-pressed="true"] {
+  border-color: var(--link);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.steps li {
+  margin: 0 0 0.75rem;
+}
+
+.steps h3 {
+  display: inline;
+  margin-right: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.steps p {
+  margin: 0.125rem 0 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.setup {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  height: auto;
+  margin: 0 auto;
+}
+
+.setup text {
+  fill: var(--ink);
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+.setup line {
+  stroke: var(--none);
+  stroke-width: 1.5;
+}
+
+.setup .setup-edge text {
+  fill: var(--quiet);
+  stroke: var(--page);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+.setup rect {
+  fill: var(--panel);
+  stroke: var(--none);
+}
+
+.setup .unread rect {
+  stroke-dasharray: 4 3;
+}
+
+.setup .setup-count {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.setup .setup-note {
+  fill: var(--quiet);
+  font-size: 10px;
 }

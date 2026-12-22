@@ -49,6 +49,9 @@ export type Operation = "alert" | "update" | "cancel";
 /** The CAP severity. */
 export type Severity = "extreme" | "severe" | "moderate" | "minor" | "unknown";
 
+/** The severities, from the highest. The map and the history sort by this order. */
+export const SEVERITY_ORDER: readonly Severity[] = ["extreme", "severe", "moderate", "minor", "unknown"];
+
 /** The CAP urgency. */
 export type Urgency = "immediate" | "expected" | "future" | "past" | "unknown";
 
@@ -2110,6 +2113,11 @@ export interface InterestEdge {
   readonly date?: string;
   /** False when the person turned the route off. The edge stays in the graph as a row, and the reach does not use it. */
   readonly on: boolean;
+  /**
+   * The test of the size of an event: the edge counts only for an incident of this severity or a higher one. An incident
+   * with the severity `unknown` does not pass it. When it is absent, the edge counts for each incident.
+   */
+  readonly atLeast?: Severity;
 }
 
 /**

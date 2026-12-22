@@ -307,6 +307,18 @@ export interface DrillEvent extends Envelope<"drill"> {
 }
 
 /**
+ * This copy starts a run of a drill on demand, at a call of the operator. The time of the event is the start of the run. The
+ * run has the same report, the same wait and the same verdict as a run of the schedule. The type is not `drill`. Thus the
+ * schedule does not count the run, and the next start of the schedule does not move. The event stays in its copy.
+ */
+export interface DrillDemandEvent extends Envelope<"drill-demand"> {
+  /** The id of the drill. */
+  readonly drill: string;
+  /** The id of the copy that starts the run. */
+  readonly copy: string;
+}
+
+/**
  * A source enters a mode (AL-73). A new source starts in the mode `observe`: its incidents start no escalation and no
  * digest entry below `life-safety`. It enters the mode `live` when its verdict passes. The id of the event is
  * `mode:<source>:<mode>`. Thus the log keeps one time for each mode, and a later event of the same mode changes nothing.
@@ -322,7 +334,10 @@ export interface ModeEvent extends Envelope<"mode"> {
 /** The mode of a source: `observe` holds its incidents below `life-safety`, and `live` sends them. */
 export type SourceMode = "observe" | "live";
 
-/** The reports of one fetch of another copy. It has no fetch record and no cursor: each copy has its own health and cursors. */
+/**
+ * The reports of one fetch of another copy. It has no fetch record and no cursor: each copy has its own health and cursors.
+ * It also carries the system reports that each copy needs (`sharedSystemReport`), from an event `system` of the other copy.
+ */
 export interface SharedFetchEvent extends Envelope<"fetch"> {
   readonly reports: readonly Report[];
 }
@@ -372,6 +387,8 @@ export interface FlipEvent extends Envelope<"flip"> {
   readonly up: boolean;
   /** The time of the flip, in milliseconds of the clock of Healthchecks.io. */
   readonly flipAt: Instant;
+  /** The start of the down span of a down flip that starts a span: the last ping before the flip. An old event has no such field. */
+  readonly spanStart?: Instant;
 }
 
 /**
@@ -414,6 +431,7 @@ export type RuntimeEvent =
   | ExchangeEvent
   | RetiredEvent
   | DrillEvent
+  | DrillDemandEvent
   | ModeEvent
   | LoopEvent
   | DarkEvent
@@ -446,6 +464,7 @@ export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
   "exchange",
   "retired",
   "drill",
+  "drill-demand",
   "mode",
   "loop",
   "dark",

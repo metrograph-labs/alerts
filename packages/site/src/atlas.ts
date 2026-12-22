@@ -1,53 +1,67 @@
 /**
- * The atlas page. It reads the public feed of the alert runtime on this computer every 30 seconds, and when the page
- * comes back into view. It draws each live incident on a globe or on the flat map, and in a list.
+ * The atlas: one page for the whole system. It shows the bars of the milestones and the public live incidents on a globe.
+ * It also shows the health of each source, the calculation of one priority, the setup as a graph and the risk.
  *
- * The page is a reader of the feed `alerts-feed/1`. It gets no person, no place and no level. Thus the colors tell the
- * severity of the source. The page keeps the feed between two reads. After a failed read, the page shows the kept feed
- * with its time, and the shared error view tells the failure.
+ * The build writes the bars of the milestones into the page. The other parts come from the alert runtime on this
+ * computer, on the origin of the page. The page names no person and no place, thus a person can show it to others.
  *
- * The page sends each request to the origin of the page only. Each request has the trace of its refresh, so the spans
- * of the runtime join it.
+ * The reads are the reads of the local page: the map first, and the other routes only after a good map. A failed read
+ * of the map shows the shared error view.
  */
 
-import { NO_FEEDS, type Category, type Feeds } from "@mark1russell7/alerts";
+import { NO_FEEDS, type Feeds, type HealthPayload, type InterestsPayload, type MapPayload } from "@mark1russell7/alerts";
 import { callTrace, type CallTrace } from "@mark1russell7/otel-ts/call-trace";
 import { errorView } from "@mark1russell7/otel-ts/error-view";
 import { byId, h, setupTheme } from "@mark1russell7/site-pages/chrome";
-import { atlasIncidents, atlasPayload, atlasSentence, CATEGORY_WORDS, categoryCounts, drawAtlasList, ofCategory, severityTitle, type AtlasIncident } from "./atlas-view.ts";
-import { FEED_PATH, readFeeds, WHOLE_FEED_EVERY_MS } from "./feed-read.ts";
+import { atlasFacts, drawPriority, drawRisk, drawSetup, prioritySteps, publicMap, riskPanel, setupGraph } from "./atlas-view.ts";
+import { levelChip, statusChip } from "./draw.ts";
+import { readFeeds } from "./feed-read.ts";
 import { loadGlobe } from "./globe-load.ts";
-import { readLine, READ_EVERY_MS } from "./map-read.ts";
-import { drawMapView, drawStatusLegend, drawUnshaped } from "./map-view.ts";
+import { readHealth } from "./health-read.ts";
+import { drawHealth, drawVerdicts, healthPanel, keepHealth, NO_HEALTH, type KeptHealth } from "./health-view.ts";
+import { WHOLE_READ_EVERY_MS } from "./history-read.ts";
+import { readInterests } from "./interests-read.ts";
+import { MAP_PATH, readLine, readMap, READ_EVERY_MS } from "./map-read.ts";
+import { drawMapView } from "./map-view.ts";
 import { readErrorOptions, readErrorRecord, reportAddress } from "./read-error.ts";
+import type { Get } from "./route-read.ts";
+import { timeForm, type TimeForm } from "./scrub.ts";
 
 setupTheme(byId<HTMLButtonElement>("theme"), "theme");
 
-const mapBox = byId("map");
-const list = byId("incidents");
-const legend = byId("legend");
-const unshaped = byId("unshaped");
 const problem = byId("problem");
 const line = byId("read");
-const sum = byId("sum");
-const topics = byId("topics");
+const mapBox = byId("map");
+const list = byId("incidents");
+const feedProblem = byId("feed-problem");
+const priority = byId("priority");
+const setup = byId("setup");
+const riskSum = byId("risk-sum");
+const riskBox = byId("risk");
+const healthSum = byId("health-sum");
+const healthBox = byId("health");
 
-/** The feed that the page keeps between two reads. */
-let kept: Feeds = NO_FEEDS;
-/** The live incidents of the kept feed. */
-let incidents: readonly AtlasIncident[] = [];
-/** The topic that the person selects, or undefined for each topic. */
-let topic: Category | undefined;
+/** The most incidents of the list. The map shows each one. */
+const MOST_CARDS = 12;
+
+let live: MapPayload | undefined;
+let picture: MapPayload | undefined;
+let feeds: Feeds = NO_FEEDS;
+let health: KeptHealth = NO_HEALTH;
+let interests: InterestsPayload | undefined;
 let selected: string | undefined;
 let lastGood: number | undefined;
-/** The time of the last read of the whole feed. */
 let wholeAt = -Infinity;
 let reading = false;
-/** The words of the failure that the error view shows, or undefined after a good read. */
 let shownProblem: string | undefined;
 
-const time = (at: number): string => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-const dayTime = (at: number): string => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const FORMS: Readonly<Record<TimeForm, Intl.DateTimeFormatOptions>> = {
+  time: { hour: "2-digit", minute: "2-digit" },
+  weekday: { weekday: "short", hour: "2-digit", minute: "2-digit" },
+  date: { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" },
+};
+const day = (at: number): string => new Date(at).toDateString();
+const clock = (at: number, present: number): string => new Date(at).toLocaleString(undefined, FORMS[timeForm(at, present, day)]);
 
 const globe = loadGlobe(
   { box: byId("globe"), tools: byId("globe-tools"), words: byId("words"), whole: byId<HTMLButtonElement>("whole") },
@@ -55,60 +69,61 @@ const globe = loadGlobe(
     selected = anchor;
     draw(false);
   },
-  { title: severityTitle },
+  {},
   () => {
     draw(false);
   },
 );
 
-/** This function selects an incident of the list or of the flat map. A second selection of the incident removes the selection. */
 function select(anchor: string): void {
-  // The new draw replaces the button, so the focus goes to the new button of the same incident.
+  // The selected incident keeps the focus after the new draw.
   const box = document.activeElement?.closest("#map, #incidents");
-  selected = selected === anchor ? undefined : anchor;
+  selected = anchor;
   draw(true);
   if (box instanceof HTMLElement) box.querySelector<HTMLElement | SVGElement>(`[data-anchor="${CSS.escape(anchor)}"]`)?.focus();
 }
 
-/** This function draws the buttons of the topics. A feed with one topic or none has no buttons. */
-function drawTopics(): void {
-  const counts = categoryCounts(incidents);
-  if (topic !== undefined && !counts.some(([category]) => category === topic)) topic = undefined;
-  topics.hidden = counts.length < 2;
-  const focused = topics.contains(document.activeElement) ? document.activeElement?.getAttribute("data-topic") : null;
-  const button = (category: Category | undefined, count: number): HTMLElement => {
-    const element = h(
-      "button",
-      { type: "button", "data-topic": category ?? "all", "aria-pressed": topic === category ? "true" : "false" },
-      `${category === undefined ? "All" : CATEGORY_WORDS[category]} ${String(count)}`,
-    );
-    element.addEventListener("click", () => {
-      topic = category;
-      drawTopics();
-      draw(false);
-    });
-    return element;
-  };
-  topics.replaceChildren(button(undefined, incidents.length), ...counts.map(([category, count]) => button(category, count)));
-  if (focused !== null && focused !== undefined) topics.querySelector<HTMLElement>(`[data-topic="${focused}"]`)?.focus();
-}
-
-/** This function draws the map and the list. With `move`, the camera of the globe goes to the selected incident. */
+/** This function draws the map, the list of the incidents and the calculation of the selected incident. The first incident is the default. */
 function draw(move: boolean): void {
-  if (lastGood === undefined) return;
-  const shown = ofCategory(incidents, topic);
-  if (selected !== undefined && !shown.some((incident) => incident.map.anchor === selected)) selected = undefined;
-  const payload = atlasPayload(kept.at, shown);
-  const onGlobe = globe.show(payload, selected, move);
+  if (picture === undefined) return;
+  const view = picture.view;
+  const shown = view.incidents.find((incident) => incident.anchor === selected) ?? view.incidents[0];
+  const chosen = shown?.anchor === selected ? selected : undefined;
+  const onGlobe = globe.show(picture, chosen, move);
   mapBox.hidden = onGlobe;
-  mapBox.replaceChildren(...(onGlobe ? [] : [drawMapView(payload.view, { title: severityTitle, ...(selected === undefined ? {} : { selected }), select })]));
-  drawStatusLegend(legend, payload.view);
-  list.replaceChildren(drawAtlasList(shown, selected, select, dayTime));
-  const codes = drawUnshaped(payload.view);
-  unshaped.replaceChildren(...(codes === null ? [] : [codes]));
+  mapBox.replaceChildren(...(onGlobe ? [] : [drawMapView(view, { ...(chosen === undefined ? {} : { selected: chosen }), select })]));
+  const cards = view.incidents.slice(0, MOST_CARDS).map((incident) => {
+    const card = h(
+      "button",
+      { type: "button", class: "incident-card atlas-card", "data-anchor": incident.anchor, "aria-pressed": incident === shown ? "true" : "false" },
+      h("strong", {}, incident.kind.label),
+      statusChip(incident.status),
+      levelChip(incident.level),
+      h("span", { class: "facts" }, atlasFacts(incident, (at) => clock(at, Date.now()))),
+    );
+    card.addEventListener("click", () => select(incident.anchor));
+    return card;
+  });
+  const more = view.incidents.length - cards.length;
+  list.replaceChildren(...cards, ...(view.incidents.length === 0 ? [h("p", { class: "empty" }, "No live public incident.")] : []), ...(more > 0 ? [h("p", { class: "hint" }, `The map also shows ${String(more)} more.`)] : []));
+  priority.replaceChildren(shown === undefined ? h("p", { class: "empty" }, "No live incident to calculate.") : h("div", {}, h("p", { class: "hint" }, `The incident: ${shown.kind.label}.`), drawPriority(prioritySteps(shown, feeds, picture.at ?? Date.now()))));
 }
 
-/** This function shows the error view of a failed read, or removes it after a good read. A failure with the same words keeps the view. */
+/** This function draws the parts of the present: the sources, the graph of the setup and the risk. */
+function drawParts(): void {
+  const at = Date.now();
+  const panel = healthPanel(health, at, clock);
+  healthSum.replaceChildren(...drawVerdicts(panel.verdicts, "p"));
+  healthBox.replaceChildren(...drawHealth(panel));
+  const payload: HealthPayload | undefined = health.payload;
+  setup.replaceChildren(drawSetup(setupGraph(live, payload, interests)));
+  if (live === undefined) return;
+  const risk = riskPanel(live, feeds);
+  riskSum.replaceChildren(...drawVerdicts([risk.verdict], "p"));
+  riskBox.replaceChildren(...drawRisk(risk));
+}
+
+/** This function shows the error view of a failed read of the map, or removes it after a good read. */
 function showProblem(text: string | undefined, call: CallTrace): void {
   problem.hidden = text === undefined;
   if (text === shownProblem) return;
@@ -117,7 +132,7 @@ function showProblem(text: string | undefined, call: CallTrace): void {
     problem.replaceChildren();
     return;
   }
-  const view = errorView(readErrorRecord({ text, path: FEED_PATH, page: location.pathname, from: call.context }), readErrorOptions(undefined));
+  const view = errorView(readErrorRecord({ text, path: MAP_PATH, page: location.pathname, from: call.context }), readErrorOptions(health.payload?.traceView));
   view.addEventListener("otel-error-retry", (event) => event.detail.waitUntil(refresh()));
   view.addEventListener("otel-error-report", (event) => {
     window.open(reportAddress(event.detail.record), "_blank", "noopener");
@@ -129,24 +144,30 @@ async function refresh(): Promise<void> {
   if (reading || document.hidden) return;
   reading = true;
   try {
-    // One trace for each refresh: each read sends its traceparent, so the runtime joins the trace, and a failed read has its id.
+    // One trace for each refresh, as on the local page: each read sends its traceparent, so the runtime joins the trace.
     const call = callTrace();
-    const get = (path: string): Promise<Response> => fetch(path, { cache: "no-store", credentials: "same-origin", headers: call.headers });
-    const now = Date.now();
-    const whole = now - wholeAt >= WHOLE_FEED_EVERY_MS;
-    const read = await readFeeds(get, kept, whole);
-    if (read.text === undefined) {
-      kept = read.kept;
+    const get: Get = (path) => fetch(path, { cache: "no-store", credentials: "same-origin", headers: call.headers });
+    const map = await readMap(get);
+    if (map.ok) {
       lastGood = Date.now();
-      if (whole) wholeAt = now;
-      incidents = atlasIncidents(kept);
-      const sentence = atlasSentence(incidents);
-      if (sum.textContent !== sentence) sum.textContent = sentence;
-      drawTopics();
+      live = map.payload;
+      const whole = lastGood - wholeAt >= WHOLE_READ_EVERY_MS;
+      const feed = await readFeeds(get, feeds, whole);
+      feeds = feed.kept;
+      if (whole && feed.text === undefined) wholeAt = lastGood;
+      feedProblem.textContent = feed.absent ? "This runtime gives no public feed. Thus the atlas shows no incident." : (feed.text ?? "");
+      feedProblem.hidden = feedProblem.textContent === "";
+      if (whole || interests === undefined) {
+        const read = await readInterests(get);
+        if (read.ok) interests = read.payload;
+      }
+      picture = publicMap(live, feeds);
       draw(false);
-    }
-    showProblem(read.text, call);
-    line.textContent = readLine(lastGood, read.text !== undefined, time);
+      health = keepHealth(health, await readHealth(get), Date.now());
+    } else health = keepHealth(health, undefined, Date.now());
+    showProblem(map.ok ? undefined : map.text, call);
+    line.textContent = readLine(lastGood, !map.ok, (at) => clock(at, Date.now()));
+    drawParts();
   } finally {
     reading = false;
   }

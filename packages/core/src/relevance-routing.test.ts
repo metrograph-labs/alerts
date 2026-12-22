@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { AssessPolicy, Assessment, ChannelDescriptor, ChannelId, Incident, InterestEdge, InterestGraph, Mute, NodeKey, PersonId, PersonWatch, PlaceId, Position, ReportId, WatchedPlace } from "./contracts.ts";
+import { SEVERITY_ORDER } from "./contracts.ts";
+import { TAXONOMY } from "./taxonomy.ts";
 import { DEFAULT_ASSESS_POLICY, assess } from "./assess.ts";
 import { personInterests } from "./config.ts";
-import { DEFAULT_RELEVANCE_POLICY } from "./relevance.ts";
+import { BASE_DEFAULTS } from "./interest-defaults.ts";
+import { DEFAULT_RELEVANCE_POLICY, graphForSize } from "./relevance.ts";
 import { assessPolicySchema, assessmentSchema, personWatchSchema } from "./schemas.ts";
 
 // The routing by the relevance (AL-35 step 5, `docs/RELEVANCE.md`). Each graph is made up. The place is a public point in
@@ -264,6 +267,60 @@ describe("the routing of a work topic (AL-35)", () => {
     expect(run(flaw("severe"), digest).level).toBe("digest");
     // A rule of another kind does not change the level.
     expect(run(flaw("moderate"), worker([{ kinds: ["met"], max: "digest" }])).level).toBe("notice");
+  });
+});
+
+describe("the routing of the base of each person", () => {
+  const world = (kind: string, severity: Incident["severity"]) => incident({ kind, severity, areas: far });
+  const human = (own?: InterestGraph, works: readonly string[] = [], rules: PersonWatch["rules"] = []) => personInterests({ watch: watcher(own, { rules }), defaults: { works, base: true } }).watch;
+
+  it("reaches the person with an event of the size of the table, wherever it occurs, up to the entry limit", () => {
+    const quake = run(world("geo.earthquake", "extreme"), human());
+    expect(quake.level).toBe("urgent");
+    expect(quake.places).toEqual([]);
+    expect(quake.reasons).toContainEqual(expect.objectContaining({ kind: "reach", reached: ["topic:geo.earthquake"], why: expect.objectContaining({ rule: "reach.topic.base" }) }));
+    expect(run(world("market.halt.marketwide", "severe"), human()).level).toBe("urgent");
+  });
+
+  it("gives no level to each kind and severity below the table, and to an unknown severity", () => {
+    const watch = human();
+    for (const kind of Object.keys(TAXONOMY)) {
+      const topic = Object.keys(BASE_DEFAULTS).find((code) => kind === code || kind.startsWith(`${code}.`));
+      for (const severity of SEVERITY_ORDER) {
+        const passes = topic !== undefined && severity !== "unknown" && SEVERITY_ORDER.indexOf(severity) <= SEVERITY_ORDER.indexOf(BASE_DEFAULTS[topic]!);
+        expect([kind, severity, assess(world(kind, severity), watch, places).level !== "none"]).toEqual([kind, severity, passes]);
+      }
+    }
+  });
+
+  it("stays off with no switch, and the places keep their routing with it", () => {
+    const none = personInterests({ watch: watcher(), defaults: {} }).watch;
+    expect(run(world("geo.earthquake", "extreme"), none).level).toBe("none");
+    for (const severity of SEVERITY_ORDER) expect(run(incident({ severity }), human()).level).toBe(run(incident({ severity }), none).level);
+  });
+
+  it("does not hide a wider topic of the person when the event does not pass the test of the base", () => {
+    const wide = graph([{ ...edge("mine", "topic:geo"), origin: "person" }]);
+    const small = run(world("geo.earthquake", "moderate"), human(wide));
+    expect(small.level).not.toBe("none");
+    expect(small.reasons).toContainEqual(expect.objectContaining({ kind: "reach", reached: ["topic:geo"] }));
+  });
+
+  it("lets the person turn a topic of the base off, or mute it", () => {
+    const off = graph([{ ...edge("mine", "topic:geo.earthquake", "person", 1, false), origin: "person" }]);
+    expect(run(world("geo.earthquake", "extreme"), human(off)).level).toBe("none");
+    const muted = graph([], [{ id: "m1", kinds: ["geo.earthquake"], date }]);
+    expect(run(world("geo.earthquake", "extreme"), human(muted)).muted?.effect).toBe("absent");
+    expect(run(world("geo.tsunami", "extreme"), human(muted)).muted).toBeUndefined();
+  });
+
+  it("gives one graph object for each severity, so the kept results of the relevance stay in use", () => {
+    const plain = graph([edge("e1", HOME)]);
+    expect(graphForSize(plain, "minor")).toBe(plain);
+    const base = human().interests!;
+    expect(graphForSize(base, "minor")).toBe(graphForSize(base, "minor"));
+    expect(graphForSize(base, "minor").edges.map((found) => found.from)).toEqual([HOME]);
+    expect(graphForSize(base, "extreme")).toBe(base);
   });
 });
 

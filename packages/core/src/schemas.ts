@@ -190,6 +190,7 @@ import type { TryChain } from "./chain.ts";
 import type { ChannelDownConfig, ChannelRun } from "./channel-down.ts";
 import type { SourceClearConfig } from "./system-reports.ts";
 import type { SendLimitConfig } from "./send-limit.ts";
+import type { StatusConfig } from "./status.ts";
 import type { ThrottleConfig } from "./throttle.ts";
 import type { InstalledPackage, SoftwareMatch, SoftwarePart, SoftwareStack } from "./software.ts";
 import type { EscalationEnd, Recipient } from "./delivery.ts";
@@ -1386,6 +1387,7 @@ export const interestEdgeSchema: z.ZodType<InterestEdge, InterestEdge> = schemaO
       source: z.string().min(1, "The source of a weight is a non-empty string.").exactOptional(),
       date: dayText.exactOptional(),
       on: z.boolean(),
+      atLeast: severitySchema.exactOptional(),
     })
     .refine((edge) => edge.from !== "person", "An edge does not start at the person.")
     .refine((edge) => edge.from !== edge.to, "An edge joins two different nodes.")
@@ -1642,6 +1644,7 @@ export const interestDefaultsConfigSchema: z.ZodType<InterestDefaultsConfig, Int
       works: z.array(z.string().min(1)).readonly().exactOptional(),
       services: z.array(nodeKeySchema).readonly().exactOptional(),
       delivery: z.boolean().exactOptional(),
+      base: z.boolean().exactOptional(),
     })
     .readonly(),
 );
@@ -1658,6 +1661,17 @@ export const holdingsConfigSchema: z.ZodType<HoldingsConfig, HoldingsConfig> = s
     .readonly(),
 );
 
+/** This schema checks the status messages of a person. `loadConfig` checks the zone, the time and the policy. */
+export const statusConfigSchema: z.ZodType<StatusConfig, StatusConfig> = schemaOf<StatusConfig>()(
+  z
+    .strictObject({
+      daily: z.strictObject({ zone: z.string(), time: z.string() }).readonly().exactOptional(),
+      changes: z.boolean().exactOptional(),
+      calm: durationSchema.exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks a person of the configuration: the watch, and the policies of the person when they are not the default. */
 export const personConfigSchema: z.ZodType<PersonConfig, PersonConfig> = schemaOf<PersonConfig>()(
   z
@@ -1667,6 +1681,7 @@ export const personConfigSchema: z.ZodType<PersonConfig, PersonConfig> = schemaO
       holdings: holdingsConfigSchema.exactOptional(),
       label: z.string().exactOptional(),
       policies: z.array(escalationPolicySchema).readonly().exactOptional(),
+      status: statusConfigSchema.exactOptional(),
     })
     .readonly(),
 );
