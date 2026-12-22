@@ -1,5 +1,5 @@
 /**
- * AL-131: the fake of the feeds in the lab of the capacity models. The script reads the classes `event` and `update` of the
+ * AL-131: the fake of the feeds in the lab of the capacity models. The script reads the classes `event`, `update` and `burst` of the
  * workload file. It serves the NWS alerts of the classes on `127.0.0.1` at the port. `src/fake-feeds.ts` tells the
  * answers.
  *
