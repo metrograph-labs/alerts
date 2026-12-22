@@ -19,6 +19,14 @@ import { mapObservation } from "./map.ts";
 import { pageProblems } from "./page.ts";
 
 export { descriptorOf } from "./descriptor.ts";
+export {
+  HETZNER_FEED_PATH,
+  HETZNER_STATUS_HOST,
+  hetznerLocations,
+  hetznerStopsHost,
+  readHetznerFeed,
+} from "./hetzner-feed.ts";
+export type { OpenReport, OpenReports } from "./hetzner-feed.ts";
 export { createStatusPageFetch, ENDED_STATUSES, incidentBody, pagePath, readIncidentList, readSummary, STATUS_FIELDS, SUMMARY_PATH, SUMMARY_TIMEOUT_MS } from "./fetch.ts";
 export type { StatusPageFetchInput, StatusPageFetchOptions, Summary } from "./fetch.ts";
 export {

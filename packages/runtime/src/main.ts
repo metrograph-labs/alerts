@@ -89,6 +89,7 @@ import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, runChancesChild } from "./chances-job.ts";
+import { KEPT_PAGES_FILE, KEPT_REPORTS_FILE, openKeptReports, parseKeptPages } from "./kept-reports.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
@@ -528,6 +529,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (readings.quarantined !== undefined) out.error(`The file ${READINGS_FILE} was broken. It is in quarantine, and the store of readings starts empty.`);
   // A broken file of the canary ages gives no ages: each age check keeps its hand limit until the ages fill again (AL-207).
   const canaryAges = openCanaryAges(join(home, CANARY_AGES_FILE), { onBad: (problem) => out.error(`The canary ages are not used: ${problem}.`) });
+  // The file kept-pages.json turns on the reads of the status pages with no history. A bad file stops only these reads.
+  const keptText = await readOptional(join(home, KEPT_PAGES_FILE)).catch((error: unknown) => void out.error(`The read of ${KEPT_PAGES_FILE} failed: ${errorMessage(error)}`));
+  const keptPages = keptText === undefined ? undefined : parseKeptPages(keptText);
+  if (keptPages?.ok === false) out.error(`${keptPages.reason} The runtime keeps no report of a status page.`);
+  const keptReports =
+    keptPages?.ok === true && keptPages.pages.length > 0
+      ? { pages: keptPages.pages, reports: openKeptReports(join(home, KEPT_REPORTS_FILE), (problem) => out.error(`The kept reports have a problem: ${problem}.`)) }
+      : undefined;
   // A bad copy of the transit catalog gives no feed. The next good read of the catalog replaces the file.
   const transit = openTransitCache(join(home, TRANSIT_FILE), (problem) => out.error(`The copy of the transit catalog is not used: ${problem}.`));
   // Only the profile daemon has a supervisor that starts the runtime again. Each other profile tells the person to start it again.
@@ -621,6 +630,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     shapes,
     readings,
     canaryAges,
+    ...(keptReports === undefined ? {} : { keptReports }),
     // The kind of the error only: its message can quote a value of a reading.
     onReadingsFault: (error, action) => out.error(`The store of readings failed (${action}): ${error instanceof Error ? error.name : typeof error}.`),
     ...(startStore === undefined ? {} : { startSnapshot: startStore }),

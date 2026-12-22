@@ -39,7 +39,8 @@
  * - The chance input is the low end of the interval of the chance that the part works. It is 1 minus the high end of
  *   the down share. Thus a short window with no outage does not give a chance of 1.
  *
- * A provider with no usable feed keeps the assumed inputs. `HISTORY_GAPS` names each such provider and the reason.
+ * A provider with no usable feed keeps the assumed inputs. `HISTORY_GAPS` names each such provider and the reason. The
+ * kept reports of a page (`kept-reports.ts`) close its gap after `MIN_WINDOW_DAYS` days of reads.
  *
  * A chance of a base can name the status page of a shared need, for example a push service (`StatusRef` of
  * `placement.ts`). `measureBase` reads the history of that page with the same method and the same pace. A page that
@@ -109,8 +110,11 @@ export interface HistorySource {
    * The history of Azure (`azure`) lists each widespread incident, thus each region of the offers gets a measure too.
    * The event file of AWS (`aws`) lists each event of each region, thus each region of the offers gets a measure.
    * The feed of Oracle (`oracle`) lists the incidents of each region, thus each region of the offers gets a measure.
+   * The kept reports (`kept`) are the reads of a page with no history (`kept-reports.ts`), and each region gets a measure.
    */
-  readonly kind: "statuspage" | "google" | "azure" | "aws" | "oracle";
+  readonly kind: "statuspage" | "google" | "azure" | "aws" | "oracle" | "kept";
+  /** The path of the list of incidents, for a page of the kind `kept`. Each other kind has one path (`FEED_PATHS`). */
+  readonly path?: string;
   /** This function gives the kind of one component of the page from its name. */
   readonly placeOf: (component: string) => ComponentPlace;
   /**
@@ -234,11 +238,11 @@ export const HISTORY_SOURCES: readonly HistorySource[] = [
 export const HISTORY_GAPS: readonly HistoryGap[] = [
   {
     provider: "vultr",
-    reason: "The file status.vultr.com/status.json gives only the open alerts on 2026-12-01, and its feeds gave a bot challenge (HTTP 403). It has no history (AL-280).",
+    reason: "The file status.vultr.com/status.json gives only the open alerts. Its page refuses automatic reads (HTTP 403), and the terms of service forbid a program that mines data. The runtime keeps no report of it without a permission.",
   },
   {
     provider: "hetzner",
-    reason: "The status page status.hetzner.com gave only its latest 15 incidents (17 days) and a feed of 18 items on 2026-12-01. It documents no archive (AL-280).",
+    reason: "The status page status.hetzner.com shows only its open and latest reports, and it documents no archive. The kept reports of the runtime (`kept-reports.ts`) give a measure after 30 days of reads.",
   },
 ];
 
@@ -578,14 +582,15 @@ const DOWN_RULE: Readonly<Record<HistorySource["kind"], string>> = {
   azure: "a post incident review of the network, the power or many services of a region",
   aws: "an event of the network or of many services of a region, or a degradation of EC2, EBS or VPC",
   oracle: "an incident of the network, the compute or many services",
+  kept: "a kept report of an unplanned failure of the network, the power, a data center or the cloud servers",
 };
 
 /** The path of the list of incidents of each kind of page. */
-const FEED_PATHS: Readonly<Record<HistorySource["kind"], string>> = { statuspage: HISTORY_PATH, google: INCIDENTS_PATH, azure: AZURE_HISTORY_PATH, aws: AWS_HISTORY_PATH, oracle: ORACLE_FEED_PATH };
+const FEED_PATHS: Readonly<Record<HistorySource["kind"], string>> = { statuspage: HISTORY_PATH, google: INCIDENTS_PATH, azure: AZURE_HISTORY_PATH, aws: AWS_HISTORY_PATH, oracle: ORACLE_FEED_PATH, kept: "" };
 
 /** This function gives the feed of a page: its host and the path of its list of incidents. */
 export function feedOf(source: HistorySource): string {
-  return `${source.host}${FEED_PATHS[source.kind]}`;
+  return `${source.host}${source.path ?? FEED_PATHS[source.kind]}`;
 }
 
 /** The feed of a history and the rule of its down time, for the text of a measure. */
@@ -809,6 +814,7 @@ async function readAzureHistory(source: HistorySource, pace: Pace, transport: Tr
  * It does not throw for a failure of the page: it gives the problem. It throws only when the signal aborts.
  */
 export async function readPageHistory(source: HistorySource, pace: Pace, transport: Transport, signal?: AbortSignal, days: number = DEFAULT_WINDOW_DAYS): Promise<HistoryOutcome> {
+  if (source.kind === "kept") return { ok: false, problem: `The page ${source.host} has no history. Its kept reports give the measure.` };
   if (source.kind === "azure") return readAzureHistory(source, pace, transport, days, signal);
   if (source.kind === "aws") {
     const file = await getJson(source.host, AWS_HISTORY_PATH, "the event file", pace, transport, signal);
