@@ -2355,6 +2355,16 @@ A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the 
 
 A check-in with `drill: true` is a drill of the full path. Each reminder and each message to a contact starts with "This is a drill of the check-in service", and its title starts with "Drill:". The message to a contact asks for no action, in place of a call or help.
 
+A drill with `receipt: true` also asks each contact for an acknowledgment. The ledger then holds a proof that a person got the message:
+
+- The message of the miss has the level `life-safety`. On Pushover, that level repeats each minute and gives a receipt.
+- The message expires after 5 minutes (`CHECK_IN_RECEIPT_TIME`). Then its repeats stop.
+- The runtime reads the receipt each 30 seconds. An acknowledgment writes the event `acknowledgment` with the time of the contact.
+- The delivery event holds the time of the accepted send. An accepted send is no proof that a person got the message.
+- The acknowledgment of a contact does not end the cycle of the person. The message of the later check-in asks for nothing.
+- Only a drill can have the field. One contact or more must use a channel that gives an acknowledgment at `life-safety`.
+- Each copy that reads the configuration needs this version, because an older version refuses the field.
+
 The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-drill: a test check-in that the person misses on purpose, with a test contact who agreed.
 
 #### The runtime

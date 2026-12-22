@@ -1845,6 +1845,7 @@ export const checkInConfigSchema: z.ZodType<CheckInConfig, CheckInConfig> = sche
       zone: z.string().min(1),
       live: z.boolean().exactOptional(),
       drill: z.boolean().exactOptional(),
+      receipt: z.boolean().exactOptional(),
       schedule: checkInScheduleSchema.exactOptional(),
       ladder: checkInLadderSchema.exactOptional(),
       code: secretRefSchema.exactOptional(),

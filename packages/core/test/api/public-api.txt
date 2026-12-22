@@ -50,6 +50,7 @@ CHECK_IN_LINK_TITLE: build/index.d.ts#CHECK_IN_LINK_TITLE
 CHECK_IN_MACHINE: build/index.d.ts#CHECK_IN_MACHINE
 CHECK_IN_MOST: build/index.d.ts#CHECK_IN_MOST
 CHECK_IN_PRESS_TEXT: build/index.d.ts#CHECK_IN_PRESS_TEXT
+CHECK_IN_RECEIPT_TIME: build/index.d.ts#CHECK_IN_RECEIPT_TIME
 CHECK_IN_SYSTEM: build/index.d.ts#CHECK_IN_SYSTEM
 CHECK_IN_WORDS: build/index.d.ts#CHECK_IN_WORDS
 CLOCK_KIND: build/index.d.ts#CLOCK_KIND
@@ -1513,6 +1514,9 @@ export declare const CHECK_IN_MOST: Duration;
 ### build/index.d.ts#CHECK_IN_PRESS_TEXT
 export declare const CHECK_IN_PRESS_TEXT = "Press 1 to check in.";
 
+### build/index.d.ts#CHECK_IN_RECEIPT_TIME
+export declare const CHECK_IN_RECEIPT_TIME: Duration;
+
 ### build/index.d.ts#CHECK_IN_SYSTEM
 export declare const CHECK_IN_SYSTEM = "alerts.checkin";
 
@@ -1809,6 +1813,7 @@ export interface CheckInConfig {
   readonly zone: string;
   readonly live?: boolean;
   readonly drill?: boolean;
+  readonly receipt?: boolean;
   readonly schedule?: CheckInSchedule;
   readonly ladder?: Partial<CheckInLadder>;
   readonly code?: SecretRef;
@@ -1847,6 +1852,7 @@ export interface CheckInContactSend {
   readonly wait: Duration;
   readonly last: Instant;
   readonly at: Instant;
+  readonly expires?: Instant;
 }
 
 ### build/index.d.ts#CheckInContext

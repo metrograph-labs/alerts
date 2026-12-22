@@ -9,6 +9,7 @@ import {
   type ChannelId,
   type ChannelProcedures,
   type CheckInConfig,
+  type DeliveryStatus,
   type EscalationPolicy,
   type Incident,
   type Message,
@@ -68,9 +69,10 @@ const VIEW: RuntimeOptions["view"] = { places: [PLACE], kinds: ["met"], expectat
 interface Calls {
   readonly send: { readonly message: Message; readonly to: string }[];
   readonly cancel: Receipt[];
+  readonly status?: Receipt[];
 }
 
-function channel(id: ChannelId, now: () => number, calls: Calls, fail?: () => boolean): ChannelProcedures {
+function channel(id: ChannelId, now: () => number, calls: Calls, fail?: () => boolean, status?: () => DeliveryStatus): ChannelProcedures {
   return {
     describe: () => ({ id, title: id, dependsOn: [], uses: ["internet"], breaksThrough: false, repeats: false, ack: "none", maxTitle: 250, maxBody: 1024 }),
     send: async ({ message, address }) => {
@@ -78,7 +80,10 @@ function channel(id: ChannelId, now: () => number, calls: Calls, fail?: () => bo
       calls.send.push({ message, to: address["to"] ?? address["user"] ?? "" });
       return { ok: true, receipt: { receipt: `${id}-${String(calls.send.length)}` }, accepted: now() };
     },
-    status: async () => ({ state: "delivered", at: now() }),
+    status: async (target) => {
+      calls.status?.push(target.receipt);
+      return status?.() ?? { state: "delivered", at: now() };
+    },
     cancel: async (target) => {
       if ("receipt" in target) calls.cancel.push(target.receipt);
     },
@@ -90,6 +95,8 @@ interface OpenOptions {
   readonly clock?: ReturnType<typeof fakeWallClock>;
   readonly config?: CheckInConfig;
   readonly fail?: () => boolean;
+  /** The status of each message on the channel of the contacts. */
+  readonly status?: () => DeliveryStatus;
   /** The id of the copy. The default is `COPY`. */
   readonly copy?: string;
   /** The rank of the copy and the wait of one rank. */
@@ -102,8 +109,8 @@ interface OpenOptions {
 function open(options: OpenOptions = {}) {
   const clock = options.clock ?? fakeWallClock(T0);
   const log = options.log ?? openRuntimeLog(":memory:");
-  const calls: Calls = { send: [], cancel: [] };
-  const channels = [channel(PUSH, () => clock.now(), calls, options.fail), channel(MAIL, () => clock.now(), calls, options.fail)];
+  const calls = { send: [], cancel: [], status: [] } satisfies Calls as Required<Calls>;
+  const channels = [channel(PUSH, () => clock.now(), calls, options.fail), channel(MAIL, () => clock.now(), calls, options.fail, options.status)];
   const runtime = openRuntime({
     log,
     clock,
@@ -280,6 +287,77 @@ describe("the check-ins in the passes of the runtime (AL-68)", () => {
     await again.runtime.pass();
     expect(again.calls.send.length).toBe(1);
     expect(again.calls.cancel.length).toBe(1);
+    log.close();
+  });
+
+  it("reads the receipt of the message to a contact in a drill, and writes the acknowledgment one time", async () => {
+    let status: DeliveryStatus = { state: "accepted", at: DUE };
+    const { clock, log, runtime, calls } = open({ config: { ...CONFIG, drill: true, receipt: true }, status: () => status });
+    await runtime.pass();
+    await clock.advance(DUE - T0);
+    await runtime.pass();
+    await clock.advance(15 * MINUTE);
+    const told = await runtime.pass();
+    const at = DUE + 15 * MINUTE;
+    expect(calls.send.at(-1)?.message).toMatchObject({ title: "Drill: Missed check-in", level: "life-safety", expires: at + 5 * MINUTE });
+    // The first read is 30 seconds after the send. Before it, the step reads nothing.
+    expect(calls.status).toEqual([]);
+    expect(told.wakeAt).toBeLessThanOrEqual(at + 30_000);
+    await clock.advance(30_000);
+    expect((await runtime.pass()).checkIns?.acknowledged).toEqual([]);
+    expect(calls.status).toEqual([{ receipt: "mail-2" }]);
+    // The contact acknowledges. The next read writes the time of the acknowledgment.
+    status = { state: "acknowledged", at: at + 40_000 };
+    await clock.advance(30_000);
+    const pass = await runtime.pass();
+    const delivery = runtime.state().merge.deliveries.find((entry) => entry.channel === MAIL);
+    const acknowledgment = { incident: delivery?.incident, level: "life-safety", person: "checkin:daily:contact-a", at: at + 40_000, via: MAIL };
+    expect(pass.checkIns?.acknowledged).toEqual([acknowledgment]);
+    expect([...log.read()].flatMap((event) => (event.type === "acknowledgment" ? [event.acknowledgment] : []))).toEqual([acknowledgment]);
+    // No later read goes, also after a restart. The acknowledgment of a contact does not end the cycle of the person.
+    await clock.advance(MINUTE);
+    const later = await runtime.pass();
+    expect(later.checkIns?.plans[0]?.plan.state).toBe("told");
+    const again = open({ log, clock, config: { ...CONFIG, drill: true, receipt: true }, status: () => status });
+    await again.runtime.pass();
+    expect([calls.status.length, again.calls.status.length, again.calls.send.length]).toEqual([2, 0, 0]);
+    log.close();
+  });
+
+  it("ends the reads of a receipt that expired, and tells a read that failed", async () => {
+    let status = (): DeliveryStatus => {
+      throw new Error("The fake status failed.");
+    };
+    const { clock, log, runtime, calls } = open({ config: { ...CONFIG, drill: true, receipt: true }, status: () => status() });
+    await runtime.pass();
+    await clock.advance(DUE - T0);
+    await runtime.pass();
+    await clock.advance(15 * MINUTE);
+    await runtime.pass();
+    await clock.advance(30_000);
+    const failed = await runtime.pass();
+    expect(failed.checkIns?.failures).toEqual([{ key: expect.stringContaining("status:") as string, channel: MAIL, message: "The status threw: The fake status failed." }]);
+    status = () => ({ state: "expired", at: clock.now(), reason: "The repeats stopped." });
+    for (let pass = 0; pass < 4; pass += 1) {
+      await clock.advance(30_000);
+      await runtime.pass();
+    }
+    expect(calls.status.length).toBe(2);
+    expect([...log.read()].some((event) => event.type === "acknowledgment")).toBe(false);
+    log.close();
+  });
+
+  it("reads no receipt with no field receipt", async () => {
+    const { clock, log, runtime, calls } = open({ config: { ...CONFIG, drill: true } });
+    await runtime.pass();
+    await clock.advance(DUE - T0);
+    await runtime.pass();
+    await clock.advance(15 * MINUTE);
+    await runtime.pass();
+    await clock.advance(MINUTE);
+    await runtime.pass();
+    expect(calls.send.length).toBe(2);
+    expect(calls.status).toEqual([]);
     log.close();
   });
 
