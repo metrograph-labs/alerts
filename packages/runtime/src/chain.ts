@@ -200,8 +200,8 @@ export function chainPaths(chain: Chain, incidents: readonly Incident[]): ChainP
 }
 
 /**
- * This function gives the line of the configuration check about the alert chain: the count of the independent paths of each
- * function with no part down. The line names each function by its place in the layer of risks, because the output of the
+ * This function gives the line of the configuration check about the alert chain. It has the count of the independent paths
+ * of each function with no part down. The line names each function by its place in the layer of risks. Thus the output of the
  * check holds no value of the configuration. A configuration with no stack, or with no count, gives `undefined`.
  */
 export function chainPathsLine(config: ChainConfig | undefined): string | undefined {
