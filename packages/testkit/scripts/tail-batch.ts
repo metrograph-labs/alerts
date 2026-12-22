@@ -39,10 +39,17 @@ export function readRuns(api: Api, repo: string, self: string, now: number): rea
     .filter((run) => run.id !== self);
 }
 
-/** This function reads the result of the tail gate in a run. */
-export function readTail(api: Api, repo: string, run: string): TailResult {
-  const text = api("--paginate", `repos/${repo}/actions/runs/${run}/jobs?per_page=100`, "--jq", '.jobs[] | select(.name == "start-gate-tail / gate") | .conclusion // ""').trim();
-  return text === "success" || text === "failure" ? text : "none";
+/** The facts of the jobs of a run: the result of the tail gate, and if the run has a job of the start gate. */
+export interface RunJobs {
+  readonly tail: TailResult;
+  readonly start: boolean;
+}
+
+/** This function reads the jobs of a run. A skipped job of the start gate has the name `start-gate`, and a job that runs has a longer name. */
+export function readJobs(api: Api, repo: string, run: string): RunJobs {
+  const rows = rowsOf(api("--paginate", `repos/${repo}/actions/runs/${run}/jobs?per_page=100`, "--jq", '.jobs[] | [.name, (.conclusion // "")] | @tsv'));
+  const tail = rows.find(([name]) => name === "start-gate-tail / gate")?.[1];
+  return { tail: tail === "success" || tail === "failure" ? tail : "none", start: rows.some(([name = "", result]) => name.startsWith("start-gate / ") && result !== "skipped") };
 }
 
 /** This function reads the commits and the files between two commits. A moved file gives its old name too. */
@@ -90,13 +97,13 @@ export function planRun(env: Env, api: Api, now: number): Plan {
   const commit = env["COMMIT"] ?? "";
   if (event === "workflow_dispatch" && commit !== "") return planCommit({ commit, good: env["GOOD"] ?? "", bad: env["BAD"] ?? "" });
   if (need(env, "GITHUB_REF") !== "refs/heads/main") return planBranch();
-  const known = new Map<string, TailResult>();
-  const tailOf = (run: MainRun): TailResult => {
-    const result = known.get(run.id) ?? readTail(api, repo, run.id);
-    known.set(run.id, result);
-    return result;
+  const known = new Map<string, RunJobs>();
+  const jobsOf = (run: MainRun): RunJobs => {
+    const jobs = known.get(run.id) ?? readJobs(api, repo, run.id);
+    known.set(run.id, jobs);
+    return jobs;
   };
-  const facts = { now, runs: readRuns(api, repo, need(env, "GITHUB_RUN_ID"), now), tailOf };
+  const facts = { now, runs: readRuns(api, repo, need(env, "GITHUB_RUN_ID"), now), tailOf: (run: MainRun) => jobsOf(run).tail, startOf: (run: MainRun) => jobsOf(run).start };
   if (event === "schedule" || event === "workflow_dispatch") return planNight(event, facts);
   if (event !== "push") throw new RangeError(`The event ${event} has no plan.`);
   return planPush({
@@ -119,7 +126,7 @@ function planOrNight(env: Env, api: Api, now: number, print: Print): Plan {
     const night = env["GITHUB_EVENT_NAME"] === "schedule" || (env["GITHUB_EVENT_NAME"] === "workflow_dispatch" && (env["COMMIT"] ?? "") === "");
     if (!night) throw error;
     print("::warning title=Night run::The read of the last runs failed. The base of the tail gate is the commit of the limits.\n");
-    return planNight("workflow_dispatch", { now, runs: [], tailOf: () => "none" });
+    return planNight("workflow_dispatch", { now, runs: [], tailOf: () => "none", startOf: () => false });
   }
 }
 

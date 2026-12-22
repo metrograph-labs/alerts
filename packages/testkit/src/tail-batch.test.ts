@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { main, pullOf, type Api, type Env } from "../scripts/tail-batch.ts";
-import { BATCH_EVERY, FILES_MAX, firstParents, halve, HALVE_TITLE, nightSlot, planCommit, planNight, planPush, RELEASE_FILE, type CommitInputs, type MainRun, type PushFacts, type TailResult, type WindowCommit } from "./tail-batch.ts";
+import { main, pullOf, readJobs, type Api, type Env } from "../scripts/tail-batch.ts";
+import { BATCH_EVERY, FILES_MAX, firstParents, halve, HALVE_TITLE, NIGHT_GRACE, nightSlot, planCommit, planNight, planPush, RELEASE_FILE, type CommitInputs, type MainRun, type PushFacts, type TailResult, type WindowCommit } from "./tail-batch.ts";
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 11, 21, 17, 0);
@@ -20,11 +20,15 @@ const line = (from: number, to: number): readonly WindowCommit[] =>
     { sha: sha(at), parent: sha(at - 1), subject: `Merge pull request #${String(at)} from owner/branch` },
   ]);
 
-const push = (over: Partial<PushFacts> = {}): PushFacts => ({
+/** The green night run of the day of `NOW`. */
+const NIGHT = run("night", { event: "schedule", created: Date.UTC(2026, 11, 21, 7, 35), sha: sha(0) });
+
+const push = ({ runs = [run("last")], tailOf = tails({ last: "success" }), ...over }: Partial<PushFacts> = {}): PushFacts => ({
   now: NOW,
   head: sha(4),
-  runs: [run("last")],
-  tailOf: tails({ last: "success" }),
+  runs: [...runs, NIGHT],
+  tailOf: (each) => (each === NIGHT ? "success" : tailOf(each)),
+  startOf: () => false,
   paths: [STATE],
   windowOf: () => ({ commits: line(1, 4), files: [STATE] }),
   accepted: () => false,
@@ -69,12 +73,13 @@ describe("the plan of a push to main", () => {
   });
 
   it("measures nothing during a night run", () => {
-    const runs = [run("night", { event: "schedule", status: "in_progress", conclusion: "", created: NOW - HOUR }), run("last")];
-    expect(planPush(push({ runs }))).toMatchObject({ tail: false, reason: "The run night measures main now." });
+    const runs = [run("late", { event: "schedule", status: "in_progress", conclusion: "", created: NOW - HOUR }), run("last")];
+    expect(planPush(push({ runs }))).toMatchObject({ tail: false, reason: "The run late measures main now." });
   });
 
   it("halves no window when no run measured the tail", () => {
-    expect(planPush(push({ runs: [] }))).toMatchObject({ tail: true, base: "", good: "", bad: "" });
+    // The night run of 08:00 is not due yet, thus a push with no run before it is a batch.
+    expect(planPush({ ...push(), runs: [], now: Date.UTC(2026, 11, 21, 8, 0) })).toMatchObject({ start: false, tail: true, base: "", good: "", bad: "" });
   });
 
   it("gives the merges of main to the read of the labels, not the commits of the branches", () => {
@@ -89,22 +94,22 @@ describe("the plan of a night run", () => {
   const green = run("green", { event: "schedule", created: NOW - 27 * HOUR, sha: sha(7) });
 
   it("gives a run that a person or a tool starts on main the bases of a night run", () => {
-    expect(planNight("workflow_dispatch", { now: NOW, runs: [green], tailOf: tails({ green: "success" }) })).toMatchObject({ start: true, tail: true, night: true, base: sha(7) });
+    expect(planNight("workflow_dispatch", { now: NOW, runs: [green], tailOf: tails({ green: "success" }), startOf: () => false })).toMatchObject({ start: true, tail: true, night: true, base: sha(7) });
   });
 
   it("takes a green run of that kind as the next base", () => {
     const dispatched = run("dispatched", { event: "workflow_dispatch", created: NOW - 24 * HOUR, sha: sha(8) });
-    expect(planNight("workflow_dispatch", { now: NOW, runs: [green, dispatched], tailOf: tails({ green: "success", dispatched: "success" }) }).base).toBe(sha(8));
+    expect(planNight("workflow_dispatch", { now: NOW, runs: [green, dispatched], tailOf: tails({ green: "success", dispatched: "success" }), startOf: () => false }).base).toBe(sha(8));
   });
 
   it("does not take a red night, a push or a night that measured nothing as the base", () => {
     const later = [run("red", { event: "schedule", conclusion: "failure", sha: sha(8) }), run("push", { sha: sha(9) }), run("empty", { event: "schedule", sha: sha(10) })].map((each) => ({ ...each, created: NOW - 24 * HOUR }));
-    expect(planNight("workflow_dispatch", { now: NOW, runs: [...later, green], tailOf: tails({ red: "failure", push: "success", green: "success" }) }).base).toBe(sha(7));
+    expect(planNight("workflow_dispatch", { now: NOW, runs: [...later, green], tailOf: tails({ red: "failure", push: "success", green: "success" }), startOf: () => false }).base).toBe(sha(7));
   });
 
   it("measures main one time when the late schedule comes after a different night run of the same day", () => {
     const done = run("done", { event: "workflow_dispatch", created: Date.UTC(2026, 11, 21, 8, 49), sha: sha(8) });
-    const plan = (over: Partial<MainRun>, tail: TailResult) => planNight("schedule", { now: NOW, runs: [{ ...done, ...over }, green], tailOf: tails({ done: tail, green: "success" }) });
+    const plan = (over: Partial<MainRun>, tail: TailResult) => planNight("schedule", { now: NOW, runs: [{ ...done, ...over }, green], tailOf: tails({ done: tail, green: "success" }), startOf: () => false });
     expect(plan({}, "success")).toMatchObject({ start: false, tail: false, reason: "The run done is the night run of this day." });
     expect(plan({ status: "in_progress", conclusion: "" }, "none").start).toBe(false);
     // A red night gets a second run, and a run of the day before is not the run of this day.
@@ -115,6 +120,52 @@ describe("the plan of a night run", () => {
   it("gives a run after midnight the night time of the day before", () => {
     expect(nightSlot(Date.UTC(2026, 11, 2, 4, 56))).toBe(Date.UTC(2026, 11, 1, 7, 35));
     expect(nightSlot(Date.UTC(2026, 11, 2, 7, 35))).toBe(Date.UTC(2026, 11, 2, 7, 35));
+  });
+});
+
+describe("a push of a day with no night run", () => {
+  const SLOT = Date.UTC(2026, 11, 21, 7, 35);
+  const green = run("green", { event: "schedule", created: SLOT - 24 * HOUR, sha: sha(7) });
+  const facts = (over: Partial<PushFacts> = {}): PushFacts => ({ ...push(), runs: [green], tailOf: tails({ green: "success" }), windowOf: () => ({ commits: [], files: ["docs/a.md"] }), ...over });
+
+  it("is the night run: both gates, with the head of the last green night as the base and no halving", () => {
+    expect(planPush(facts())).toEqual({ start: true, tail: true, night: true, base: sha(7), good: "", bad: "", accept: false, reason: "The time table started no night run: this push is the night run. The base is the head of the green night run green." });
+  });
+
+  it("gives the time table its grace, and not one moment more", () => {
+    const at = (now: number) => planPush(facts({ now })).night;
+    expect(at(SLOT + NIGHT_GRACE - 1)).toBe(false);
+    expect(at(SLOT + NIGHT_GRACE)).toBe(true);
+    // A push before the night time of its day belongs to the night of the day before.
+    expect(at(SLOT - 1)).toBe(false);
+  });
+
+  it("is the night run one time: the next push finds it, also while it runs or when it is red", () => {
+    const first = run("first", { created: SLOT + 3 * HOUR, sha: sha(3) });
+    const next = (over: Partial<MainRun>, tail: TailResult) => planPush(facts({ runs: [{ ...first, ...over }, green], tailOf: tails({ first: tail, green: "success" }), startOf: (each) => each.id === "first" })).night;
+    expect(next({}, "success")).toBe(false);
+    expect(next({ conclusion: "failure" }, "failure")).toBe(false);
+    expect(next({ status: "in_progress", conclusion: "" }, "none")).toBe(false);
+    // A cancelled night measured nothing.
+    expect(next({ conclusion: "cancelled" }, "none")).toBe(true);
+  });
+
+  it("does not take a batch of the tail gate as the night run", () => {
+    const batch = run("batch", { created: SLOT + HOUR, sha: sha(3) });
+    expect(planPush(facts({ runs: [batch, green], tailOf: tails({ batch: "success", green: "success" }) }))).toMatchObject({ night: true, base: sha(7) });
+  });
+
+  it("stops the late run of the time table, and is the base of the next night when it is green", () => {
+    const first = run("first", { created: SLOT + 3 * HOUR, sha: sha(3) });
+    const own = { runs: [first, green], tailOf: tails({ first: "success", green: "success" }), startOf: (each: MainRun) => each.id === "first" };
+    expect(planNight("schedule", { now: NOW, ...own })).toMatchObject({ start: false, tail: false, reason: "The run first is the night run of this day." });
+    expect(planNight("schedule", { now: NOW + 24 * HOUR, ...own })).toMatchObject({ start: true, base: sha(3) });
+  });
+
+  it("reads no jobs of a push when the time table ran", () => {
+    const read: string[] = [];
+    planPush(push({ runs: [run("last"), run("old", { created: SLOT - HOUR })], startOf: (each) => (read.push(each.id), false) }));
+    expect(read.filter((id) => id === "old")).toEqual([]);
   });
 });
 
@@ -176,7 +227,7 @@ describe("the script", () => {
     calls.push([...args]);
     const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
     if (path.endsWith("/runs")) return [["9", "push", "in_progress", "", new Date(NOW).toISOString(), sha(4), "x"], ["5", "schedule", "completed", "success", new Date(NOW - 3 * HOUR).toISOString(), sha(1), "Start gate"]].map((row) => row.join("\t")).join("\n");
-    if (path.includes("/jobs")) return "success\n";
+    if (path.includes("/jobs")) return "changes\tsuccess\nstart-gate / gate\tsuccess\nstart-gate-tail / gate\tsuccess\n";
     if (path.includes("/compare/")) return [...line(1, 4).map((each) => ["commit", each.sha, each.parent, each.subject]), ["file", "packages/runtime/src/new.ts", STATE]].map((row) => row.join("\t")).join("\n");
     if (path.endsWith("/issues/3/labels")) return "start-change\n";
     return "";
@@ -187,6 +238,21 @@ describe("the script", () => {
     expect(code).toBe(0);
     expect(output).toBe(`start=false\ntail=true\nnight=false\nbase=${sha(1)}\ngood=${sha(1)}\nbad=${sha(4)}\naccept=true\n`);
     expect(summary).toBe("A batch of 3 merges since the run 5.\n");
+  });
+
+  it("reads the jobs of a run: a skipped start gate is no night run", () => {
+    const jobs = (text: string) => readJobs(() => text, "owner/repo", "5");
+    expect(jobs("changes\tsuccess\nstart-gate\tskipped\nstart-gate-tail / plan\tsuccess\nstart-gate-tail / gate\tfailure\n")).toEqual({ tail: "failure", start: false });
+    expect(jobs("start-gate / plan\tsuccess\nstart-gate / gate\t\nstart-gate-tail / gate\t\n")).toEqual({ tail: "none", start: true });
+  });
+
+  it("makes a push the night run of a day that the time table left out", () => {
+    const api: Api = (...args) => {
+      const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
+      if (path.endsWith("/runs")) return ["5", "schedule", "completed", "success", new Date(NOW - 33 * HOUR).toISOString(), sha(1), "Start gate"].join("\t");
+      return "start-gate / gate\tsuccess\nstart-gate-tail / gate\tsuccess\n";
+    };
+    expect(outputOf({ GITHUB_EVENT_NAME: "push" }, api).output).toBe(`start=true\ntail=true\nnight=true\nbase=${sha(1)}\ngood=\nbad=\naccept=false\n`);
   });
 
   it("starts a night run also when the read of the runs fails, and stops a batch", () => {

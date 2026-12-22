@@ -12,6 +12,9 @@
  * GitHub drops and delays the time of the night run. Then a tool or a person starts the workflow on `main`. That run is
  * a night run too: it takes the same bases. When the late night run comes after it, the late run measures nothing.
  *
+ * A push needs no time table and no person. When a day has no night run `NIGHT_GRACE` after its night time, the next push
+ * to `main` is the night run of that day. A day with no push has no new commit to measure.
+ *
  * This file has no import: the workflow starts it with no install. The calls of GitHub are in `scripts/tail-batch.ts`.
  */
 
@@ -23,6 +26,12 @@ export const BATCH_EVERY: number = 2 * HOUR;
 
 /** The time of day of the night run in UTC. The test of the workflow holds it equal to the `cron` line. */
 export const NIGHT_AT: { readonly hour: number; readonly minute: number } = { hour: 7, minute: 35 };
+
+/**
+ * The time that a push gives the night run to start. GitHub starts a late time table within approximately 2 hours, or not
+ * at all. After this time, a push is the night run.
+ */
+export const NIGHT_GRACE: number = 2 * HOUR;
 
 /** The file that each release changes. */
 export const RELEASE_FILE = "packages/core/CHANGELOG.md";
@@ -97,6 +106,24 @@ export interface MainFacts {
   readonly now: number;
   readonly runs: readonly MainRun[];
   readonly tailOf: (run: MainRun) => TailResult;
+  /** This function tells if a run has a job of the start gate that is not skipped. A push has one only as a night run. */
+  readonly startOf: (run: MainRun) => boolean;
+}
+
+/**
+ * This function finds the newest night run that passes a test. It tests the runs of the time table and of a dispatch first,
+ * because a push needs a read of its jobs. It reads only the pushes after the run that it found.
+ */
+function findNight(facts: MainFacts, runs: readonly MainRun[], test: (run: MainRun) => boolean): MainRun | undefined {
+  const own = runs.find((run) => (run.event === "schedule" || run.event === "workflow_dispatch") && test(run));
+  return runs.find((run) => run.event === "push" && run.created > (own?.created ?? -Infinity) && facts.startOf(run) && test(run)) ?? own;
+}
+
+/** This function gives the plan of a night run: the two gates. The base of the tail gate is the head of the last green night. */
+function nightPlan(facts: MainFacts, runs: readonly MainRun[], why = ""): Plan {
+  const green = findNight(facts, runs, (run) => run.status === "completed" && facts.tailOf(run) === "success");
+  const base = green === undefined ? "No green night run: the base is the commit of the limits." : `The base is the head of the green night run ${green.id}.`;
+  return { ...NOTHING, start: true, tail: true, night: true, base: green?.sha ?? "", reason: `${why}${base}` };
 }
 
 /**
@@ -104,14 +131,13 @@ export interface MainFacts {
  * A run of the time table measures nothing when a different night run since the last night time passed or still runs.
  */
 export function planNight(event: "schedule" | "workflow_dispatch", facts: MainFacts): Plan {
-  const nights = newestFirst(facts.runs).filter((run) => run.event === "schedule" || run.event === "workflow_dispatch");
+  const runs = newestFirst(facts.runs);
   if (event === "schedule") {
     const slot = nightSlot(facts.now);
-    const done = nights.find((run) => run.created >= slot && (run.status !== "completed" || (run.conclusion === "success" && facts.tailOf(run) === "success")));
+    const done = findNight(facts, runs, (run) => run.created >= slot && (run.status !== "completed" || (run.conclusion === "success" && facts.tailOf(run) === "success")));
     if (done !== undefined) return { ...NOTHING, reason: `The run ${done.id} is the night run of this day.` };
   }
-  const green = nights.find((run) => run.status === "completed" && facts.tailOf(run) === "success");
-  return { ...NOTHING, start: true, tail: true, night: true, base: green?.sha ?? "", reason: green === undefined ? "No green night run: the base is the commit of the limits." : `The base is the head of the green night run ${green.id}.` };
+  return nightPlan(facts, runs);
 }
 
 /** The facts that only a batch reads. */
@@ -124,11 +150,22 @@ export interface PushFacts extends MainFacts {
   readonly accepted: (merges: readonly WindowCommit[]) => boolean;
 }
 
-/** This function plans the run of a push to `main`. */
+/**
+ * This function tells if the time table left out the night run of this day. It gives a run `NIGHT_GRACE` to start. A red
+ * night is a night run too, thus a push does not measure it again. A night that a person cancelled measured nothing.
+ */
+function nightIsMissing(facts: MainFacts, runs: readonly MainRun[]): boolean {
+  const slot = nightSlot(facts.now);
+  if (facts.now - slot < NIGHT_GRACE) return false;
+  return findNight(facts, runs, (run) => run.created >= slot && (run.status !== "completed" || facts.tailOf(run) !== "none")) === undefined;
+}
+
+/** This function plans the run of a push to `main`: the night run that the time table left out, a batch, or nothing. */
 export function planPush(facts: PushFacts): Plan {
   const runs = newestFirst(facts.runs);
   const running = runs.find((run) => run.event !== "push" && run.status !== "completed" && facts.now - run.created < BATCH_EVERY);
   if (running !== undefined) return { ...NOTHING, reason: `The run ${running.id} measures main now.` };
+  if (nightIsMissing(facts, runs)) return nightPlan(facts, runs, "The time table started no night run: this push is the night run. ");
   const last = runs.find((run) => run.status === "completed" && facts.tailOf(run) !== "none");
   if (last === undefined) return { ...NOTHING, tail: true, reason: "No run measured the tail: the base is the commit of the limits." };
   const { commits, files } = facts.windowOf(last.sha, facts.head);
