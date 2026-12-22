@@ -163,7 +163,7 @@ describe("seedHome with a tail", { timeout: 60_000 }, () => {
 
 describe("capacity-app.json", () => {
   const app = JSON.parse(readFileSync(join(ROOT, "capacity-app.json"), "utf8")) as {
-    readonly variables: readonly { readonly id: string; readonly kind: string }[];
+    readonly variables: readonly { readonly id: string; readonly kind: string; readonly max: number }[];
     readonly start: Readonly<Record<"seed" | "run", { readonly argv: readonly string[]; readonly cwd: string; readonly ready?: { readonly text: string }; readonly lines?: readonly { readonly kind: string; readonly ev: string; readonly title: string }[] }>>;
     readonly metrics: readonly { readonly id: string }[];
   };
@@ -204,6 +204,16 @@ describe("capacity-app.json", () => {
   it("names each instrument of the live metrics of the runtime in one series (AL-132)", () => {
     const sorted = (ids: readonly string[]): readonly string[] => [...ids].sort();
     expect(sorted(app.metrics.map((series) => series.id))).toEqual(sorted(Object.values(RUNTIME_METRICS)));
+  });
+
+  // The laws of the lab ended at 1000 incidents. A place in a wide storm area can have more.
+  it("lets the lab open up to 3000 incidents, and the seed writes each one", { timeout: 60_000 }, async () => {
+    const max = app.variables.find((each) => each.id === "incidents")?.max ?? 0;
+    expect(max).toBe(3000);
+    const home = join(dir, "incidents-max");
+    const result = await seedHome(home, { log: 300_000, seed: "incidents-max", files: FILES, levels: { incidents: max } });
+    expect(result.open).toBe(max);
+    expect(readSeedRecord(home).levels.incidents).toBe(max);
   });
 
   it("has a level variable for each level of a home, in the order of the arguments of the seed script", () => {
