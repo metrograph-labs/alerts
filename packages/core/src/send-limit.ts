@@ -142,7 +142,7 @@ export function eventAge(incident: Pick<Incident, "urgency" | "onset">, now: Ins
   return Math.max(0, now - incident.onset);
 }
 
-/** The most persons of one record of a hold. Thus a record stays under about 32 KB in the log, and a hold of more persons has more records. */
+/** The most persons of one record of a hold. Thus a record stays under approximately 32 KB in the log, and a hold of more persons has more records. */
 export const HOLD_PERSONS = 1_000;
 
 /** This function gives the key of the incident, the level and the episode of a hold. The persons with one key can be in one record. */

@@ -43,8 +43,10 @@ CERTAINTY_ORDER: build/index.d.ts#CERTAINTY_ORDER
 CHAIN_MACHINE: build/index.d.ts#CHAIN_MACHINE
 CHANNEL_KIND: build/index.d.ts#CHANNEL_KIND
 CHANNEL_SUBJECT: build/index.d.ts#CHANNEL_SUBJECT
+CHECK_IN_CODE_TEXT: build/index.d.ts#CHECK_IN_CODE_TEXT
 CHECK_IN_EVENTS: build/index.d.ts#CHECK_IN_EVENTS
 CHECK_IN_ID: build/index.d.ts#CHECK_IN_ID
+CHECK_IN_KEYPAD_CODE: build/index.d.ts#CHECK_IN_KEYPAD_CODE
 CHECK_IN_LEAST: build/index.d.ts#CHECK_IN_LEAST
 CHECK_IN_LINK_TITLE: build/index.d.ts#CHECK_IN_LINK_TITLE
 CHECK_IN_MACHINE: build/index.d.ts#CHECK_IN_MACHINE
@@ -1483,6 +1485,9 @@ export declare const CHANNEL_KIND = "system.channel";
 ### build/index.d.ts#CHANNEL_SUBJECT
 export declare const CHANNEL_SUBJECT = "alerts.channel";
 
+### build/index.d.ts#CHECK_IN_CODE_TEXT
+export declare const CHECK_IN_CODE_TEXT = "Enter your code and press the hash key to check in.";
+
 ### build/index.d.ts#CHECK_IN_EVENTS
 export declare const CHECK_IN_EVENTS: {
   readonly due: "timer.due";
@@ -1496,6 +1501,9 @@ export declare const CHECK_IN_EVENTS: {
 
 ### build/index.d.ts#CHECK_IN_ID
 export declare const CHECK_IN_ID: RegExp;
+
+### build/index.d.ts#CHECK_IN_KEYPAD_CODE
+export declare const CHECK_IN_KEYPAD_CODE: RegExp;
 
 ### build/index.d.ts#CHECK_IN_LEAST
 export declare const CHECK_IN_LEAST: Duration;
@@ -1811,6 +1819,7 @@ export interface CheckInConfig {
   readonly schedule?: CheckInSchedule;
   readonly ladder?: Partial<CheckInLadder>;
   readonly code?: SecretRef;
+  readonly keypad?: boolean;
   readonly contacts: readonly CheckInContactConfig[];
   readonly duress?: CheckInDuress;
 }
@@ -3982,6 +3991,7 @@ export interface MessagePress {
     readonly system: string;
     readonly id: string;
   };
+  readonly code?: true;
 }
 
 ### build/index.d.ts#MissRecord

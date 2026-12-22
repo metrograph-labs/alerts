@@ -22,6 +22,9 @@ export const CALL_REPEATS = 2;
  */
 export const CALL_LAST_SENTENCE = "To stop the calls, acknowledge the alert in the app.";
 
+/** The most digits of a code in a call. Twilio ends the code at the hash key, or 5 seconds after the last digit. */
+export const CALL_CODE_DIGITS = 10;
+
 /** The options of the map of a message to a call. */
 export interface TwilioCallMapOptions {
   /** The Twilio number that calls, in E.164 form. The private configuration gives it at run time. */
@@ -29,10 +32,10 @@ export interface TwilioCallMapOptions {
   /** The time that the call rings before it is not answered. Without it, Twilio uses 60 seconds. */
   readonly ringMs?: number | undefined;
   /**
-   * This function gives the address that gets the key 1 of a message with a press, or undefined (AL-273). Without the
-   * function or without an address, the call says its text with no wait for a key.
+   * This function gives the address that gets the key 1 of a message with a press, or undefined (AL-273). Its second value
+   * tells that the call asks for a code. Without the function or without an address, the call says its text with no wait for a key.
    */
-  readonly press?: ((about: MessagePress["about"]) => string | undefined) | undefined;
+  readonly press?: ((about: MessagePress["about"], code: boolean) => string | undefined) | undefined;
 }
 
 /** The reason that the channel does not make a call. */
@@ -80,6 +83,7 @@ export function spokenTextOf(message: Message): string {
  * - The call says its text `CALL_REPEATS` times, and its machine detection tells a person from a machine.
  * - A message with a press and an address of the press gets a call that asks for the key 1 (AL-273). Twilio sends the key to
  *   that address. A key during the text also counts. With no key, the call ends after the text.
+ * - A press with `code` gets a call that takes 10 digits or fewer. The hash key ends the code.
  */
 export function twilioCallOf(message: Message, address: Address, at: Instant, options: TwilioCallMapOptions): TwilioCall | Refusal {
   if (message.quiet) return { refused: "A call has no silent mode, thus a quiet message gets no call.", kind: "quiet" };
@@ -87,13 +91,13 @@ export function twilioCallOf(message: Message, address: Address, at: Instant, op
   const problems = addressProblems(address, twilioCallDescriptor());
   const to = address["to"];
   if (problems.length > 0 || to === undefined) return { refused: problems.join(" ") };
-  const action = message.press === undefined ? undefined : options.press?.(message.press.about);
+  const action = message.press === undefined ? undefined : options.press?.(message.press.about, message.press.code === true);
   let twiml: string;
   try {
     twiml =
       message.press === undefined || action === undefined
         ? twilioSayTwiml(spokenTextOf(message), CALL_REPEATS)
-        : twilioGatherTwiml(`${spokenTextOf(message)} ${sentence(message.press.text)}`, { action, digits: 1, repeats: CALL_REPEATS });
+        : twilioGatherTwiml(`${spokenTextOf(message)} ${sentence(message.press.text)}`, { action, digits: message.press.code === true ? CALL_CODE_DIGITS : 1, repeats: CALL_REPEATS });
   } catch (error) {
     return { refused: `The text of the call breaks a rule of TwiML: ${errorMessage(error)}` };
   }

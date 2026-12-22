@@ -15,7 +15,7 @@ import type { Machine, Transition } from "@mark1russell7/algebra";
 import { localTime, nextBoundary } from "@mark1russell7/algebra/clock";
 import type { AddressValue, SecretRef } from "./secret-ref.ts";
 import { LEVELS } from "./contracts.ts";
-import type { ChannelDescriptor, ChannelId, Delivery, Duration, EscalationPolicy, Instant, Level, Message, PersonId, QuietWindow, ReportId } from "./contracts.ts";
+import type { ChannelDescriptor, ChannelId, Delivery, Duration, EscalationPolicy, Instant, Level, Message, MessagePress, PersonId, QuietWindow, ReportId } from "./contracts.ts";
 import { policyFor } from "./delivery.ts";
 import type { DrillConfig } from "./drill.ts";
 import { escalate, inQuietWindow, type EscalationPlan, type EscalationSend } from "./escalation.ts";
@@ -128,6 +128,11 @@ export interface CheckInConfig {
   readonly ladder?: Partial<CheckInLadder>;
   /** The secret that holds the usual code. With a duress code, each check-in asks for a code, thus the two look the same. */
   readonly code?: SecretRef;
+  /**
+   * True: a reminder call asks for the code by the keys of the phone. The default is false: a check-in with a code asks for
+   * no key, and the person uses the link. The code then goes through the provider of the call, thus each code is 4 to 10 digits.
+   */
+  readonly keypad?: boolean;
   readonly contacts: readonly CheckInContactConfig[];
   readonly duress?: CheckInDuress;
 }
@@ -736,6 +741,7 @@ export const CHECK_IN_ID: RegExp = /^[a-z0-9][a-z0-9-]{0,31}$/u;
  * - Each contact has a unique id and a known channel. A record of an agreement has a good form.
  * - A live check-in has one contact or more with an agreement. A contact with no agreement is not a problem: it gets nothing.
  * - A duress check-in needs the usual code too, thus the two look the same. The duress list names known contacts.
+ * - A check-in with `keypad` needs the usual code.
  */
 export function checkInProblems(config: CheckInConfig, context: CheckInContext): string[] {
   const problems: string[] = [];
@@ -768,6 +774,7 @@ export function checkInProblems(config: CheckInConfig, context: CheckInContext):
   if (config.live === true && !config.contacts.some((contact) => contact.agreed !== undefined && consentProblems(contact.agreed).length === 0)) {
     problems.push(`${name} is live, and no contact has an agreement. A missed check-in tells nobody.`);
   }
+  if (config.keypad === true && config.code === undefined) problems.push(`${name} asks for a code by the keys of the phone, and it has no usual code.`);
   if (config.duress !== undefined) {
     if (config.code === undefined) problems.push(`${name} has a duress code and no usual code. The two check-ins then look different.`);
     else if (config.code.secret === config.duress.code.secret) problems.push(`${name} has the same secret for the usual code and the duress code.`);
@@ -806,12 +813,26 @@ export const CHECK_IN_LINK_TITLE = "Check in";
 /** The text of a reminder call that asks for the key 1 (AL-273). */
 export const CHECK_IN_PRESS_TEXT = "Press 1 to check in.";
 
+/** The text of a reminder call that asks for the code of the check-in. It is the same for the usual code and the duress code. */
+export const CHECK_IN_CODE_TEXT = "Enter your code and press the hash key to check in.";
+
+/** The form of a code that a person enters by the keys of the phone: 4 to 10 digits. */
+export const CHECK_IN_KEYPAD_CODE: RegExp = /^\d{4,10}$/u;
+
+// The press of a reminder: the key 1, the code by the keys, or none for a check-in with a code and no `keypad`.
+function pressOf(config: CheckInConfig): { press?: MessagePress } {
+  const about = { system: CHECK_IN_SYSTEM, id: config.id };
+  if (config.code === undefined && config.duress === undefined) return { press: { text: CHECK_IN_PRESS_TEXT, about } };
+  return config.keypad === true ? { press: { text: CHECK_IN_CODE_TEXT, about, code: true } } : {};
+}
+
 /**
  * This function gives the message of a reminder send to the person. The text tells the due time and the end of the cancel
  * window. With `link`, the message holds the check-in link, thus the person checks in from the reminder (AL-273).
  *
  * A check-in with no code and no duress code also gets the press of the key 1 (AL-273). A call channel with keys asks for it.
- * A check-in with a code gets no press, because one key does not tell the usual code from the duress code.
+ * A check-in with a code gets no press, because one key does not tell the usual code from the duress code. With `keypad`,
+ * its press asks for the code.
  */
 export function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "cycle" | "tellAt">, send: EscalationSend, link?: string): Message {
   const due = plan.cycle.due ?? send.due;
@@ -825,7 +846,7 @@ export function reminderMessage(config: CheckInConfig, plan: Pick<CheckInPlan, "
     title: config.drill === true ? "Drill: check in now" : "Check in now",
     body: `${drill}Your check-in was due at ${timeText(due, config.zone)}.${cause}${tell} Check in to stop the reminders.${link === undefined ? "" : " Open the link to check in."}`,
     ...(link === undefined ? {} : { url: link, urlTitle: CHECK_IN_LINK_TITLE }),
-    ...(config.code === undefined && config.duress === undefined ? { press: { text: CHECK_IN_PRESS_TEXT, about: { system: CHECK_IN_SYSTEM, id: config.id } } } : {}),
+    ...pressOf(config),
     incident: send.incident,
     quiet: send.quiet,
   };

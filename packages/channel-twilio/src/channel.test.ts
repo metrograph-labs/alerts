@@ -96,6 +96,17 @@ describe("the map of a message to a call", () => {
     }
   });
 
+  it("asks for a code of 10 digits or fewer for a press with a code", () => {
+    const about = { system: "alerts.checkin", id: "daily" };
+    const asked: unknown[] = [];
+    const call = twilioCallOf(message("urgent", { press: { text: "Enter your code", about, code: true } }), ADDRESS, AT, { from: FROM, press: (...subject) => (asked.push(subject), "https://functions.example.net/checkin?code=1") });
+    if ("refused" in call) throw new Error(call.refused);
+    expect(asked).toEqual([[about, true]]);
+    expect(call.twiml).toContain(`<Gather input="dtmf" numDigits="10"`);
+    // Twilio ends the code at the hash key, its default. An attribute with another key breaks the text of the call.
+    expect(call.twiml).not.toMatch(/finishOnKey="[^#]*"/u);
+  });
+
   it("refuses a quiet message, a message that expired and an address that the core refuses, with no value in the reason", () => {
     expect(twilioCallOf(message("notice", { quiet: true }), ADDRESS, AT, { from: FROM })).toEqual({ refused: "A call has no silent mode, thus a quiet message gets no call.", kind: "quiet" });
     expect(twilioCallOf(message("notice", { expires: AT }), ADDRESS, AT, { from: FROM })).toEqual({ refused: "The message expired before the send.", kind: "expired" });

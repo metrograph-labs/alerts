@@ -2432,7 +2432,8 @@ Each call has a span `alerts.ack`, and the histogram `rpc.server.call.duration` 
 Each reminder call of a check-in can ask for the key 1 (AL-273). The Function of the press writes each press to Twilio Sync. The copy reads it (AL-278).
 
 - A reminder gets the field `press` of `Message`: the text `Press 1 to check in.` and the check-in that it is about.
-- A check-in with a code or a duress code gets no press. The person checks in with the link. AL-276 adds codes by the keypad.
+- A check-in with a code or a duress code gets no press. The person checks in with the link.
+- With `keypad: true`, the reminder call of such a check-in asks for the code. See "The code by the keys of the phone".
 - The Twilio call channel asks for one key only when its option `press` gives an address. Without it, the call has no `<Gather>`.
 - The address is the protected Function `/checkin` of the service of the outage call. Twilio signs each request to it.
 - The address holds only the id of the check-in and the id of the copy. It holds no token.
@@ -2470,6 +2471,21 @@ The security gain:
 - Thus a leak of the variables of the Twilio service gives no token of a copy. Before AL-278, each copy deployed its token to Twilio.
 - The servers of Twilio do not need a route to the copy. A copy behind a proxy of only the private network gets each press.
 - The old variables `CHECKIN_URL_<COPY>` and `CHECKIN_TOKEN_<COPY>` stay on Twilio, because a deploy removes no variable. Remove them by hand.
+
+#### The code by the keys of the phone
+
+A check-in with a code can take it by the keys of the phone. The field `keypad` of the check-in turns it on. The default is off.
+
+- The call says `Enter your code and press the hash key to check in.` The text is the same with a duress code and without one.
+- Each code is 4 to 10 digits. The configuration check refuses another code. It names the secret, not the code.
+- The address of the press has `code=1`. The Function takes 1 to 10 digits and writes them to the field `code` of the item.
+- The Function does not know the code. After each code the call says the same text: the code is received.
+- The copy checks the code with the check of the check-in page. The usual code is a tap, and the duress code is a duress tap.
+- The log line of the copy is the same for the two codes. A code that is not correct does not close the window of the reads.
+- No log line, health field, note or reply holds a digit of a code.
+
+The risk: the code goes through Twilio. The Sync item holds it for 1 hour, and the record of the call can keep the digits. A person
+who reads the Twilio account can then find a duress code. Leave `keypad` off when that is not acceptable. The link of the push message sends no code to Twilio.
 
 #### The fault cases
 

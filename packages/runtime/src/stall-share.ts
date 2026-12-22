@@ -144,7 +144,7 @@ export const FIT_SHARES: readonly number[] = Array.from({ length: 20 }, (_, inde
 
 /** The options of `stallShareFit`. */
 export interface FitOptions {
-  /** The excuse that the supervisor uses now. The fit keeps its share when no other share has fewer false stops. */
+  /** The excuse of the supervisor. The fit keeps its share when no other share has fewer false stops. */
   readonly stall: AliveStall;
   /** The counted failures in sequence that stop the process. */
   readonly failures: number;
@@ -153,7 +153,7 @@ export interface FitOptions {
 }
 
 /**
- * This function fits the share of the stall excuse. The picked share has the fewest false stops. When the share of now has
+ * This function fits the share of the stall excuse. The picked share has the fewest false stops. When the share of the supervisor has
  * that count, the fit keeps it, because the log gives no proof for a change. Else the fit picks the highest share with that
  * count. A higher share excuses fewer failures, thus a process that hangs stops sooner.
  */

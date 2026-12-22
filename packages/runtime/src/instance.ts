@@ -1570,15 +1570,15 @@ export function openInstance(options: InstanceOptions): Instance {
   // with the check-in and this copy. The Function writes the press to Twilio Sync, and the watch of the presses reads it.
   // Before a good deploy with the Sync service, a reminder call asks for no key. The build of such a call opens the window of the watch.
   let outage: OutageDeployWorker | undefined;
-  const presses = pressWatchOf(options, config.checkIns, copy.id, () => outage?.syncService(), (checkIn) => runtime.checkIn(checkIn, TWILIO_CHANNEL, false));
+  const presses = pressWatchOf(options, config.checkIns, copy.id, () => outage?.syncService(), (checkIn, duress) => runtime.checkIn(checkIn, TWILIO_CHANNEL, duress));
   const press =
     presses === undefined
       ? undefined
-      : (about: MessagePress["about"]): string | undefined => {
+      : (about: MessagePress["about"], code: boolean): string | undefined => {
           const base = outage?.base();
           if (base === undefined || outage?.syncService() === undefined || about.system !== CHECK_IN_SYSTEM) return undefined;
           presses.opened(about.id, wall.now());
-          return checkInPressUrl(base, about.id, copy.id);
+          return checkInPressUrl(base, about.id, copy.id, code);
         };
   const twilio = twilioChannel(options, config.spend, options.config.optIn, press);
   const webhook = webhookChannel(options, () => wall.now());
@@ -2034,7 +2034,7 @@ function pressWatchOf(
   checkIns: readonly CheckInConfig[] | undefined,
   copy: string,
   service: () => string | undefined,
-  tap: (checkIn: string) => boolean,
+  tap: (checkIn: string, duress: boolean) => boolean,
 ): PressWatch | undefined {
   if (checkIns === undefined || checkIns.length === 0 || options.tell === undefined || options.config.config.outage === undefined) return undefined;
   const setup = twilioSetup(options.secret);
@@ -2048,7 +2048,7 @@ function pressWatchOf(
       if (sync === undefined) return { ok: false, message: "No good deploy of the outage call gave the Sync service of the presses." };
       return readCheckInPresses({ credentials, fetch, service: sync, copy, since }, signal);
     },
-    tap: (checkIn) => pressTap(checkIns, checkIn, tap),
+    tap: (checkIn, code) => pressTap(checkIns, { checkIn, ...(code === undefined ? {} : { code }) }, options.secret, tap),
     ...(log === undefined ? {} : { log }),
   });
 }
@@ -2081,7 +2081,7 @@ function webhookChannel(options: InstanceOptions, now: () => Instant): ChannelPr
  * This function makes the Twilio channels when the secrets have their keys. The function `instanceProblems` checked the keys before.
  * A spend entry gives one cap of the two channels and the watch of the balance. Its floor is in the currency of the account.
  */
-function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"]) => string | undefined): TwilioParts | undefined {
+function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"], code: boolean) => string | undefined): TwilioParts | undefined {
   const setup = twilioSetup(options.secret);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   const { credentials, from, textFrom } = setup.value;

@@ -36,6 +36,7 @@ describe("checkInPressUrl", () => {
   it("gives the base, the path, the check-in and the copy, with each value escaped", () => {
     expect(checkInPressUrl("https://functions.example.net", "daily", "slot-b")).toBe(`https://functions.example.net${CHECK_IN_PRESS_PATH}?checkin=daily&copy=slot-b`);
     expect(checkInPressUrl("https://functions.example.net", "a&b", "c d")).toBe(`https://functions.example.net${CHECK_IN_PRESS_PATH}?checkin=a%26b&copy=c+d`);
+    expect(checkInPressUrl("https://functions.example.net", "daily", "slot-b", true)).toBe(`https://functions.example.net${CHECK_IN_PRESS_PATH}?checkin=daily&copy=slot-b&code=1`);
   });
 });
 
@@ -68,6 +69,22 @@ describe("checkInPressFunction", () => {
       expect(reply.body).toContain(said(CHECK_IN_PRESS_TEXTS.key));
       expect(items).toEqual([]);
     }
+  });
+
+  it("writes the digits of a code, says that the code is received, and logs no digit", async () => {
+    const { ports, items, lines } = portsOf();
+    const reply = await checkInPressFunction(ports, { ...PRESS, code: "1", Digits: "4711" });
+    expect(reply.body).toContain(said(CHECK_IN_PRESS_TEXTS.code));
+    expect(items).toEqual([{ key: `slot-b.daily.${CALL}`, data: { checkIn: "daily", copy: "slot-b", at: "2026-01-02T03:04:05.000Z", code: "4711" }, ttl: 3_600 }]);
+    expect(reply.body + JSON.stringify(lines)).not.toContain("4711");
+    // The Function does not know the code, thus one digit is a code too. The copy refuses it.
+    for (const digits of ["", "12345678901", "12a4", undefined]) {
+      const other = portsOf();
+      expect((await checkInPressFunction(other.ports, { ...PRESS, code: "1", Digits: digits })).body).toContain(said(CHECK_IN_PRESS_TEXTS.key));
+      expect(other.items).toEqual([]);
+    }
+    // An address with no code takes only the key 1.
+    expect((await checkInPressFunction(portsOf().ports, { ...PRESS, Digits: "4711" })).body).toContain(said(CHECK_IN_PRESS_TEXTS.key));
   });
 
   it("says the text refused for a bad id or a bad call SID, and writes nothing", async () => {

@@ -884,7 +884,7 @@ export interface WhyLimit {
 }
 
 /**
- * The reply of a person to a message by the key 1 of the phone (AL-273). The subject tells what the key answers, for example
+ * The reply of a person to a message by the key 1 of the phone (AL-273), or by a code of digits. The subject tells what the key answers, for example
  * `{ system: "alerts.checkin", id: <the check-in> }`. The channel gives the key to the address of that subject.
  */
 export interface MessagePress {
@@ -892,6 +892,8 @@ export interface MessagePress {
   readonly text: string;
   /** The subject that the key answers. */
   readonly about: { readonly system: string; readonly id: string };
+  /** True: the person enters a code of 10 digits or fewer and ends it with the hash key. Without the field, the reply is the key 1. */
+  readonly code?: true;
 }
 
 /** One message to one person on one channel. */

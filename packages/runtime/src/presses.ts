@@ -10,8 +10,9 @@
  * - After a restart the watch has no window. The press of a call from before the restart does not count. The link of the push message still works.
  * - The health and the notes hold no key, no SID and no message of Twilio.
  */
-import type { CheckInState, Duration, Instant, ReadHealth } from "@mark1russell7/alerts";
+import type { CheckInConfig, CheckInState, Duration, Instant, ReadHealth, SecretLookup } from "@mark1russell7/alerts";
 import type { WallClock } from "@mark1russell7/algebra/clock";
+import { checkCode } from "./checkins.ts";
 import { readHealth, readSchedule, type ReadWatch } from "./schedule.ts";
 
 const SECOND = 1_000;
@@ -39,6 +40,8 @@ export interface PressEntry {
   readonly checkIn: string;
   readonly at: Instant;
   readonly expiresAt?: Instant;
+  /** The digits of a check-in that asks for its code. No log line and no health field holds them. */
+  readonly code?: string;
 }
 
 /** The answer of a reader of the presses: the presses of this copy, or the reason of the failure. A throw is a failure too. */
@@ -57,8 +60,8 @@ export interface PressPlan {
 export interface PressWatchOptions {
   /** This function reads the presses of this copy at the time `since` or later. It stops at the abort of the signal. */
   readonly read: (since: Instant, signal: AbortSignal) => Promise<PressReading>;
-  /** This function takes one press as a tap with no duress. It refuses a check-in with a code. */
-  readonly tap: (checkIn: string) => PressTap;
+  /** This function takes one press as a tap. The second value is the code of a press that has one. */
+  readonly tap: (checkIn: string, code: string | undefined) => PressTap;
   /** This function gets one line for each press that the watch took or refused. No line holds a key. */
   readonly log?: (line: string) => void;
   /** The time between two reads while a window is open. The default is `PRESS_READ_EVERY`. */
@@ -140,13 +143,14 @@ export function pressWatch(options: PressWatchOptions): PressWatch {
     const window = windows.get(press.checkIn);
     if (seen.has(press.key) || window === undefined || press.at < window.start - PRESS_SKEW) return false;
     seen.set(press.key, press.expiresAt ?? press.at + PRESS_KEEP);
-    const tapped = options.tap(press.checkIn);
+    const tapped = options.tap(press.checkIn, press.code);
     if (!tapped.ok) {
       options.log?.(`The press of the check-in ${press.checkIn} did not count: ${tapped.reason}`);
       return false;
     }
     windows.delete(press.checkIn);
-    options.log?.(`The press of the key 1 checked in the check-in ${press.checkIn}.`);
+    // The line is the same for the usual code and the duress code.
+    options.log?.(`The press of ${press.code === undefined ? "the key 1" : "a code"} checked in the check-in ${press.checkIn}.`);
     return true;
   };
 
@@ -230,19 +234,22 @@ export function pressNotes(watch: Pick<PressWatch, "failure"> | undefined): read
 }
 
 /** The part of a check-in of the configuration that the tap of a press reads. */
-export interface PressCheckIn {
-  readonly id: string;
-  readonly code?: unknown;
-  readonly duress?: unknown;
-}
+export type PressCheckIn = Pick<CheckInConfig, "id" | "code" | "duress" | "keypad">;
 
 /**
- * This function takes a press as a tap with no duress. It refuses a check-in that the configuration does not have. It also
- * refuses a check-in with a code or a duress code, because one key does not tell the two codes apart.
+ * This function takes a press as a tap. It refuses a check-in that the configuration does not have.
+ *
+ * - A check-in with no code takes the key 1 as a tap with no duress.
+ * - A check-in with a code or a duress code takes only a press with a code, and only with `keypad`. One key does not tell
+ *   the two codes apart. `checkCode` checks the code, as it does for the check-in page.
+ * - The answer is the same for the usual code and the duress code. No reason holds a code.
  */
-export function pressTap(checkIns: readonly PressCheckIn[], checkIn: string, tap: (checkIn: string) => boolean): PressTap {
+export function pressTap(checkIns: readonly PressCheckIn[], press: Pick<PressEntry, "checkIn" | "code">, secret: SecretLookup, tap: (checkIn: string, duress: boolean) => boolean): PressTap {
+  const { checkIn, code } = press;
   const config = checkIns.find((entry) => entry.id === checkIn);
   if (config === undefined) return { ok: false, reason: "The configuration has no such check-in." };
-  if (config.code !== undefined || config.duress !== undefined) return { ok: false, reason: "The check-in has a code. A press does not check it in." };
-  return tap(checkIn) ? { ok: true } : { ok: false, reason: "The runtime has no such check-in." };
+  if ((config.code !== undefined || config.duress !== undefined) && (config.keypad !== true || code === undefined)) return { ok: false, reason: "The check-in has a code. A press does not check it in." };
+  const checked = checkCode(config, code, secret);
+  if (checked === "refused") return { ok: false, reason: "The code is not correct." };
+  return tap(checkIn, checked === "duress") ? { ok: true } : { ok: false, reason: "The runtime has no such check-in." };
 }
