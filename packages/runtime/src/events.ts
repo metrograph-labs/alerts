@@ -190,6 +190,8 @@ export interface EscalationEndEvent extends Envelope<"escalation-end"> {
 /**
  * The send limit of the person held an escalation (`limitRoutes` of the core, AL-72). The escalation sends nothing in
  * its episode, and the next digest tells its incident. This event is not shared: each copy keeps its own holds.
+ * One event holds each person of the same incident, level, episode and time (`EscalationHold.others`). An older build reads
+ * only the first person of such an event, and its next step holds the others again.
  */
 export interface HoldEvent extends Envelope<"hold"> {
   readonly hold: EscalationHold;

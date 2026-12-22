@@ -9,6 +9,7 @@ import {
   PRIORS_FORMAT,
   WHY_LIMITS,
   messageKey,
+  personsOfHold,
   reportId,
   shadowScore,
   type ChannelDescriptor,
@@ -1686,6 +1687,28 @@ describe("the send limit in the passes of the runtime (AL-72)", () => {
     // The fold of the log gives the same holds.
     expect(runtime.state()).toEqual(rebuild(log.read(), runtime.config));
     expect(runtime.state().holds).toHaveLength(BURST - 2);
+    log.close();
+  });
+
+  it("writes one hold event for the persons of an incident, and a restart keeps the hold of each person", async () => {
+    const crowd = Array.from({ length: 5 }, (_, index): Recipient => {
+      const person = `person-${String(index)}` as PersonId;
+      return { ...reader, watch: { ...reader.watch, person } };
+    });
+    const { clock, log, runtime, sms } = openBurst({}, { sendLimits: LIMITS, recipients: crowd });
+    await runtime.pass();
+    expect(sms.send).toHaveLength(2 * crowd.length);
+    // The burst holds 18 incidents for each of the 5 persons: 18 events, not 90.
+    expect(holds(log)).toHaveLength(BURST - 2);
+    for (const hold of holds(log)) expect(personsOfHold(hold)).toEqual(crowd.map((item) => item.watch.person));
+    const again = openBurst({}, { sendLimits: LIMITS, recipients: crowd }, log, clock);
+    await clock.advance(MINUTE);
+    await again.runtime.pass();
+    await clock.advance(MINUTE);
+    await again.runtime.pass();
+    // After the restart, each person gets only the one notice of the send limit. No held alert goes.
+    expect([...sms.send, ...again.sms.send].slice(2 * crowd.length).map((message) => message.title)).toEqual(crowd.map(() => `The send limit holds ${BURST - 2} new alerts for you`));
+    expect(holds(log)).toHaveLength(BURST - 2);
     log.close();
   });
 

@@ -7,6 +7,7 @@ import { policyFor, type EscalationHold, type Recipient } from "./delivery.ts";
 import { planDigests, type DigestEntry, type DigestInput, type DigestPlan, type DigestSend } from "./digest.ts";
 import { dailyInstant, digestTimeOf, inQuietWindow, rankDelayOf, rankFloors } from "./escalation.ts";
 import { digestKey, messageKey } from "./ids.ts";
+import { groupHolds } from "./send-limit.ts";
 
 // AL-222: the digest reads the deliveries and the holds of each incident from an index. These tests compare the plans with
 // the plans of the code before the change.
@@ -129,6 +130,8 @@ describe("planDigests with the index of the deliveries (AL-222)", () => {
       const input = seededInput(seed);
       const plan = planDigests(input);
       expect(plan).toEqual(planDigestsBefore(input));
+      // One record for the persons of a hold gives the same plan.
+      expect(planDigests({ ...input, holds: groupHolds(input.holds ?? []) })).toEqual(plan);
       entries += plan.sends.reduce((sum, send) => sum + send.entries.length, 0);
     }
     // The states give digests with entries. Thus the comparison is not of empty plans only.

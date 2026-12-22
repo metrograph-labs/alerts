@@ -1426,6 +1426,7 @@ The core function `limitRoutes` applies the send limit of each person to the rou
 - A send in flight or a refused send keeps its place, because its due time is early.
 - A route with a send in flight, or with an open copy in the log, gets a place before each other new route. It does not get a hold, because the phone can already have its message.
 - A new escalation with no place gets a hold. The hold is an event `hold` of the log of the copy. It is not shared.
+- One event tells the hold of each person with the same incident, level, episode and time (`groupHolds`, `EscalationHold.others`). It has at most 1,000 persons (`HOLD_PERSONS`). Thus the events of a burst grow with its incidents, not with its incidents times the persons.
 - A held escalation sends nothing in its episode. Its cancels go. It has no exhaustion and no overdue send. The next digest tells its incident.
 - A person with a hold in the window gets one private notice of the kind `system.limit.held` (AL-81). Its address is the person, thus no other person gets it.
 - The person is the only fact of the notice. Thus a later hold in the window gives no new report. The line ends one window after the last hold.

@@ -9,7 +9,7 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import { isPrivate } from "./audience.ts";
 import { LEVELS } from "./contracts.ts";
 import type { CopyWatch, Delivery, Duration, Incident, Instant, Level, PersonId, Report, ReportId } from "./contracts.ts";
-import type { EscalationHold, Route } from "./delivery.ts";
+import { personsOfHold, type EscalationHold, type Route } from "./delivery.ts";
 import { messageKey } from "./ids.ts";
 import { copyStages } from "./system-reports.ts";
 import type { HeldAlert, HeldPerson } from "./system-inputs.ts";
@@ -102,13 +102,16 @@ export function heldPersons(holds: readonly EscalationHold[], reports: readonly 
   const persons = new Map<PersonId, EscalationHold[]>();
   for (const hold of holds) {
     if (hold.at > at || hold.at + window <= at || secret.has(hold.incident)) continue;
-    const list = persons.get(hold.person);
-    if (list === undefined) persons.set(hold.person, [hold]);
-    else list.push(hold);
+    for (const person of personsOfHold(hold)) {
+      const list = persons.get(person);
+      if (list === undefined) persons.set(person, [hold]);
+      else list.push(hold);
+    }
   }
   return [...persons.entries()].sort(([a], [b]) => compareCodeUnits(a, b)).map(([person, list]) => {
-    const first = Math.min(...list.map((hold) => hold.at));
-    const last = Math.max(...list.map((hold) => hold.at));
+    // A loop, not a spread: a long burst gives one argument for each hold, and the stack has a limit.
+    let [first, last] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+    for (const hold of list) [first, last] = [Math.min(first, hold.at), Math.max(last, hold.at)];
     return { person, first, last, until: last + window, count: list.length, alerts: heldAlerts(list, headlines) };
   });
 }
@@ -139,7 +142,70 @@ export function eventAge(incident: Pick<Incident, "urgency" | "onset">, now: Ins
   return Math.max(0, now - incident.onset);
 }
 
-/** This function gives the key of a hold: one hold for each escalation and episode. */
+/** The most persons of one record of a hold. Thus a record stays under about 32 KB in the log, and a hold of more persons has more records. */
+export const HOLD_PERSONS = 1_000;
+
+/** This function gives the key of the incident, the level and the episode of a hold. The persons with one key can be in one record. */
+const groupKey = (hold: Pick<EscalationHold, "incident" | "level" | "episode">): string => `${hold.incident}:${hold.level}:${String(hold.episode)}`;
+
+/**
+ * This function puts the holds of one time into one record for each incident, level and episode, with at most `HOLD_PERSONS`
+ * persons. The records are in the order of the first hold of each one, and the persons of a record are sorted. Thus the holds of a
+ * burst that reaches 1,000 persons are one record for each incident, not 1,000.
+ */
+export function groupHolds(holds: readonly EscalationHold[]): readonly EscalationHold[] {
+  const groups = Map.groupBy(holds, (hold) => `${groupKey(hold)}:${String(hold.at)}`);
+  if (groups.size === holds.length) return holds;
+  return [...groups.values()].flatMap((group) => {
+    const persons = [...new Set(group.flatMap(personsOfHold))].sort(compareCodeUnits);
+    const { incident, level, episode, at } = group[0]!;
+    return Array.from({ length: Math.ceil(persons.length / HOLD_PERSONS) }, (_, index): EscalationHold => {
+      const [person, ...others] = persons.slice(index * HOLD_PERSONS, (index + 1) * HOLD_PERSONS);
+      return { incident, level, person: person!, episode, at, ...(others.length === 0 ? {} : { others }) };
+    });
+  });
+}
+
+/** This function tells if a record of a hold has a person. Its other persons are sorted, thus the search halves the list at each step. */
+function holdHas(hold: EscalationHold, person: PersonId): boolean {
+  if (hold.person === person) return true;
+  const others = hold.others ?? [];
+  let [low, high] = [0, others.length];
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (compareCodeUnits(others[middle]!, person) < 0) low = middle + 1;
+    else high = middle;
+  }
+  return others[low] === person;
+}
+
+/**
+ * This function gives the reader of the holds of the log: the last hold of one person, or undefined. The index has one entry for
+ * each record, not one for each person. Thus it stays small when a burst holds many incidents for many persons.
+ */
+function holdReader(holds: readonly EscalationHold[]): (key: Pick<EscalationHold, "incident" | "level" | "person" | "episode">) => EscalationHold | undefined {
+  // An old log has one record for each person. Then the exact key of the person finds the record with no search of the list.
+  const alone = new Map<string, EscalationHold>();
+  const shared = new Map<string, EscalationHold[]>();
+  for (const hold of holds) {
+    if (hold.others === undefined) {
+      alone.set(holdKey(hold), hold);
+      continue;
+    }
+    const list = shared.get(groupKey(hold));
+    if (list === undefined) shared.set(groupKey(hold), [hold]);
+    else list.push(hold);
+  }
+  return ({ incident, level, person, episode }) => {
+    const single = alone.get(holdKey({ incident, level, person, episode }));
+    if (single !== undefined) return single;
+    const hold = shared.get(groupKey({ incident, level, episode }))?.findLast((item) => holdHas(item, person));
+    // A route has the hold of its own person only.
+    return hold === undefined ? undefined : { incident, level, person, episode, at: hold.at };
+  };
+}
+
+/** This function gives the key of a hold: one hold for each escalation and episode. A record of many persons has the key of its first person. */
 export function holdKey(hold: Pick<EscalationHold, "incident" | "level" | "person" | "episode">): string {
   return `${hold.incident}:${hold.level}:${hold.person}:${String(hold.episode)}`;
 }
@@ -173,7 +239,7 @@ export interface LimitInput {
 export interface LimitResult {
   /** The routes in the same order. A held route has no send in its plan, and it has the hold (`Route.held`). */
   readonly routes: readonly Route[];
-  /** The new holds at `now`, in the order of the routes. The runtime writes them to its log. */
+  /** The new holds at `now`, one record for each incident, level and episode (`groupHolds`), in the order of the routes. The runtime writes them to its log. */
   readonly holds: readonly EscalationHold[];
 }
 
@@ -207,7 +273,7 @@ export interface LimitResult {
 export function limitRoutes(input: LimitInput): LimitResult {
   const limits = input.limits ?? DEFAULT_SEND_LIMITS;
   const share = input.share !== undefined && input.share > 0 && input.share <= 1 ? input.share : 1;
-  const logged = new Map(input.holds.map((hold) => [holdKey(hold), hold]));
+  const logged = holdReader(input.holds);
   // The ids of the private reports: of the reports of the merge state, and of the incidents of the routes. A delivery holds
   // the anchor of its incident at the time of its send. The anchor is one of the reports, thus the set finds it also after
   // a change of the anchor.
@@ -235,7 +301,7 @@ export function limitRoutes(input: LimitInput): LimitResult {
   input.routes.forEach((entry, index) => {
     const level = entry.policy.level;
     if (!isLimitedLevel(level)) return;
-    const hold = logged.get(holdKey({ incident: entry.start.incident, level, person: entry.person, episode: entry.episode }));
+    const hold = logged({ incident: entry.start.incident, level, person: entry.person, episode: entry.episode });
     if (hold !== undefined) {
       held.set(index, hold);
       return;
@@ -244,7 +310,9 @@ export function limitRoutes(input: LimitInput): LimitResult {
     const group = groupOf(entry.person, level, isPrivate(entry.incident));
     const due = Math.min(...entry.plan.sends.map((send) => send.due));
     const started = input.started !== undefined && entry.plan.sends.some((send) => input.started?.has(messageKey(send)) === true);
-    fresh.set(group, [...(fresh.get(group) ?? []), { index, due, started }]);
+    const list = fresh.get(group);
+    if (list === undefined) fresh.set(group, [{ index, due, started }]);
+    else list.push({ index, due, started });
   });
   const added: { readonly index: number; readonly hold: EscalationHold }[] = [];
   for (const [group, entries] of fresh) {
@@ -272,6 +340,6 @@ export function limitRoutes(input: LimitInput): LimitResult {
       const hold = held.get(index);
       return hold === undefined ? entry : { ...entry, plan: { ...entry.plan, sends: [] }, held: hold };
     }),
-    holds: added.sort((a, b) => a.index - b.index).map(({ hold }) => hold),
+    holds: groupHolds(added.sort((a, b) => a.index - b.index).map(({ hold }) => hold)),
   };
 }
