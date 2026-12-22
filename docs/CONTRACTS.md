@@ -371,6 +371,8 @@ The default of `failAfter` is 2 fetches, the default of `staleAfter` is 3 interv
 
 An age check gives `age`, the age of the newest item, and `limit`, its hand limit (AL-207). The runtime keeps the last `CANARY_AGE_WINDOW` ages of each source. `liveCanaryLimit` gives the upper bound of the 0.99 quantile of the ages. The hand limit is its floor, and two times the hand limit is its ceiling. With fewer than 368 ages, the limit is the hand limit. The runtime judges each age check with this live limit before it writes the record.
 
+A gate holds the count of the canary failures of each source on recorded ages (`packages/runtime/src/canary-rate.test.ts`). It replays each record with the judge and the window of the runtime, and it fails when a source has more failures than the bound of its record. The script `packages/runtime/scripts/canary-rates.ts` prints the rate of each source from the file of the ages of a copy. With `--out`, it writes the records of the gate.
+
 The health is a pure fold. `observeFetch` adds one record, and `advanceHealth` moves the time. Each step gives the changes of state as transitions, and the time of its next timer in `wakeAt`. A replay of the transitions against the document finds each change that the document does not permit. Tests replay random records, and compare each state with a direct calculation from the records.
 
 A source that is down is a system report. The section [System reports](#system-reports) tells the rules.
