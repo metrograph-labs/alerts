@@ -140,8 +140,8 @@ function withoutEndSlashes(url: string): string {
  * - The abort of the signal of the caller throws its reason. It is not a failure of the source.
  *
  * With `options.limits`, the measured limit replaces the hand limit. A success and the end of the time limit give a
- * measured time. An abort of the caller, a fault of the network and an error answer give none, because they do not tell
- * the time of a good answer.
+ * measured time. An abort of the caller, a fault of the network and an error answer give none. They do not
+ * tell the time of a good answer.
  *
  * The message of each failure has no secret of `options.secrets`: `redactSecrets` of `@mark1russell7/text` removes them.
  */
