@@ -27,7 +27,7 @@ const { positionals, values } = parseArgs({
 const mode = positionals[0];
 const print = (text: string): void => void process.stdout.write(`${text}\n`);
 
-const numberOf = (name: string, value: string | undefined): number | undefined => {
+const numericOption = (name: string, value: string | undefined): number | undefined => {
   if (value === undefined) return undefined;
   const number = Number(value);
   if (value.trim() === "" || !Number.isFinite(number)) throw new RangeError(`The option --${name} is not a number.`);
@@ -84,12 +84,12 @@ async function main(): Promise<number> {
     return result.pass ? 0 : 1;
   }
   if (mode !== "listen") throw new RangeError("The mode is host, listen or judge.");
-  const frequency = numberOf("frequency", values.frequency);
-  const minutes = numberOf("minutes", values.minutes) ?? 90;
+  const frequency = numericOption("frequency", values.frequency);
+  const minutes = numericOption("minutes", values.minutes) ?? 90;
   if (frequency === undefined || values.out === undefined) throw new RangeError("The mode listen needs the options --frequency and --out.");
   if (minutes <= 0) throw new RangeError("The option --minutes must be more than 0.");
   if (!(await host())) return 2;
-  const [ppm, gain, device] = [numberOf("ppm", values.ppm), numberOf("gain", values.gain), numberOf("device", values.device)];
+  const [ppm, gain, device] = [numericOption("ppm", values.ppm), numericOption("gain", values.gain), numericOption("device", values.device)];
   const result = await listen({ frequency, ...(ppm === undefined ? {} : { ppm }), ...(gain === undefined ? {} : { gain }), ...(device === undefined ? {} : { device }) }, values.out, minutes);
   print(benchReport(result));
   return result.pass ? 0 : 1;
