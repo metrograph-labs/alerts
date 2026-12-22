@@ -25,10 +25,15 @@ export const RUNTIME_METRICS = {
   feeds: "alerts.feeds",
   persons: "alerts.persons",
   incidents: "alerts.incidents.open",
-  chainPaths: "alerts.chain.paths",
 } as const;
 
-/** The attribute of `alerts.chain.paths`: the id of the function in the stack. The stack has a small count of functions. */
+/**
+ * The name of the gauge of the independent paths. It is no load of the capacity models, thus it is not in `RUNTIME_METRICS`
+ * and not in `capacity-app.json`.
+ */
+export const CHAIN_PATHS_METRIC = "alerts.chain.paths";
+
+/** The attribute of `CHAIN_PATHS_METRIC`: the id of the function in the stack. The stack has a small count of functions. */
 export const CHAIN_FUNCTION = "alerts.chain.function";
 
 /** The levels of an instance at one time. */
@@ -61,7 +66,7 @@ export function runtimeMetrics(meter: Meter, levels: () => RuntimeLevels, chain:
   const feeds = meter.createObservableGauge(RUNTIME_METRICS.feeds, { unit: "{feed}", description: "The transit feeds of the start." });
   const persons = meter.createObservableGauge(RUNTIME_METRICS.persons, { unit: "{person}", description: "The persons of the configuration." });
   const incidents = meter.createObservableGauge(RUNTIME_METRICS.incidents, { unit: "{incident}", description: "The open incidents of the last pass that reach a person." });
-  const paths = meter.createObservableGauge(RUNTIME_METRICS.chainPaths, { unit: "{path}", description: "The smallest count of failures that stops a function of the alert chain." });
+  const paths = meter.createObservableGauge(CHAIN_PATHS_METRIC, { unit: "{path}", description: "The smallest count of failures that stops a function of the alert chain." });
   meter.addBatchObservableCallback(
     (result) => {
       const now = levels();
