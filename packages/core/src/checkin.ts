@@ -122,6 +122,11 @@ export interface CheckInConfig {
    * contact tells that it is a drill, and the message to a contact asks for no action (AL-68-drill).
    */
   readonly drill?: boolean;
+  /**
+   * True: the message to a contact asks for an acknowledgment. Only a drill can have it. The message has the level
+   * `life-safety`, and it expires after `CHECK_IN_RECEIPT_TIME`. Then the ledger gets the time of the acknowledgment.
+   */
+  readonly receipt?: boolean;
   /** The schedule. The default is `DEFAULT_CHECK_IN_SCHEDULE`. */
   readonly schedule?: CheckInSchedule;
   /** The times of the ladder. Each field that is absent keeps its default (`DEFAULT_CHECK_IN_LADDER`). */
@@ -260,6 +265,9 @@ export interface CheckInInput {
   readonly now: Instant;
 }
 
+/** The time to the expiry of a message that asks a contact for an acknowledgment in a drill: 5 minutes. Then its repeats stop. */
+export const CHECK_IN_RECEIPT_TIME: Duration = 5 * MINUTE;
+
 /** The kinds of a message to a contact: a missed check-in, a duress check-in, or the check-in after a missed one. */
 export type CheckInContactKind = "missed" | "duress" | "clear";
 
@@ -283,6 +291,8 @@ export interface CheckInContactSend {
   readonly last: Instant;
   /** The time of the event: the due time, the time of the duress check-in, or the time of the check-in after a miss. */
   readonly at: Instant;
+  /** The expiry of a message that asks for an acknowledgment. Only a drill with `receipt` has it. */
+  readonly expires?: Instant;
 }
 
 /** The current cycle of a plan. */
@@ -430,7 +440,7 @@ export function checkInPlan(input: CheckInInput): CheckInPlan {
       for (const told of input.deliveries.filter((delivery) => delivery.incident === ended.anchor && delivery.step === 0 && delivery.person !== config.person)) {
         const contact = config.contacts.find((entry) => contactPerson(config.id, entry.id) === told.person);
         if (contact === undefined) continue;
-        contacts.push(contactSend(input, contact, "clear", ended.anchor, told.level, 1, before, last.at));
+        contacts.push(contactSend(input, contact, "clear", ended.anchor, config.receipt === true ? "urgent" : told.level, 1, before, last.at));
       }
     }
   }
@@ -440,7 +450,7 @@ export function checkInPlan(input: CheckInInput): CheckInPlan {
 
   // The messages of the missed check-in. A contact can already have it from another copy.
   if (cycle.state === "told") {
-    for (const contact of config.contacts) contacts.push(contactSend(input, contact, "missed", cycle.anchor, cycle.level, 0, start, cycle.episodes.at(-1)?.due ?? start));
+    for (const contact of config.contacts) contacts.push(contactSend(input, contact, "missed", cycle.anchor, config.receipt === true ? "life-safety" : cycle.level, 0, start, cycle.episodes.at(-1)?.due ?? start));
   } else if (cycle.tellAt !== undefined && cycle.tellAt > now) wakes.push(cycle.tellAt);
 
   // The duress messages of each duress check-in. The cycle after it is a usual cycle.
@@ -671,7 +681,7 @@ function byTimeThenKey(deliveries: readonly Delivery[]): Delivery[] {
 function contactSend(input: CheckInInput, contact: CheckInContactConfig, kind: CheckInContactKind, incident: ReportId, level: Level, step: number, last: Instant, at: Instant): CheckInContactSend {
   const person = contactPerson(input.config.id, contact.id);
   const wait = nonNegative(input.rank) * Math.max(nonNegative(input.rankDelay), nonNegative(input.floors?.get(contact.channel)));
-  return { contact: contact.id, channel: contact.channel, kind, key: messageKey({ incident, level, person, step }), incident, level, person, step, wait, last, at };
+  return { contact: contact.id, channel: contact.channel, kind, key: messageKey({ incident, level, person, step }), incident, level, person, step, wait, last, at, ...(input.config.receipt === true && kind !== "clear" ? { expires: input.now + CHECK_IN_RECEIPT_TIME } : {}) };
 }
 
 /** This function tells if a contact has a valid agreement at the time `at`: a record with a good form, at or before `at`. */
@@ -724,6 +734,9 @@ export interface CheckInContext {
   readonly personChannels: ReadonlySet<string>;
 }
 
+// True for a channel that asks for an acknowledgment at the level `life-safety`. A channel with no `ackLevels` asks at each level.
+const asksAck = (channel: ChannelDescriptor): boolean => channel.ack !== "none" && (channel.ackLevels === undefined || channel.ackLevels.includes("life-safety"));
+
 /** The form of an id of a check-in or of a contact: 1 to 32 lowercase letters, digits and hyphens. */
 export const CHECK_IN_ID: RegExp = /^[a-z0-9][a-z0-9-]{0,31}$/u;
 
@@ -736,6 +749,7 @@ export const CHECK_IN_ID: RegExp = /^[a-z0-9][a-z0-9-]{0,31}$/u;
  * - Each contact has a unique id and a known channel. A record of an agreement has a good form.
  * - A live check-in has one contact or more with an agreement. A contact with no agreement is not a problem: it gets nothing.
  * - A duress check-in needs the usual code too, thus the two look the same. The duress list names known contacts.
+ * - Only a drill has `receipt`, and one of its contacts uses a channel that asks for an acknowledgment at `life-safety`.
  */
 export function checkInProblems(config: CheckInConfig, context: CheckInContext): string[] {
   const problems: string[] = [];
@@ -767,6 +781,12 @@ export function checkInProblems(config: CheckInConfig, context: CheckInContext):
   }
   if (config.live === true && !config.contacts.some((contact) => contact.agreed !== undefined && consentProblems(contact.agreed).length === 0)) {
     problems.push(`${name} is live, and no contact has an agreement. A missed check-in tells nobody.`);
+  }
+  if (config.receipt === true) {
+    if (config.drill !== true) problems.push(`${name} asks its contacts for an acknowledgment, and it is not a drill. Only a drill can have the field receipt.`);
+    if (!config.contacts.some((contact) => context.channels.some((channel) => channel.id === contact.channel && asksAck(channel)))) {
+      problems.push(`${name} asks its contacts for an acknowledgment, and no contact uses a channel that gives one.`);
+    }
   }
   if (config.duress !== undefined) {
     if (config.code === undefined) problems.push(`${name} has a duress code and no usual code. The two check-ins then look different.`);
@@ -840,7 +860,8 @@ export function contactMessage(config: CheckInConfig, send: CheckInContactSend):
   const at = timeText(send.at, config.zone);
   const sign = "This is an automatic message of a check-in service. You agreed to get it.";
   const drill = config.drill === true;
-  const none = "No action is needed.";
+  // Only a message that expires asks for an acknowledgment.
+  const none = send.expires === undefined ? "No action is needed." : "Acknowledge this message. No other action is needed.";
   const text: Record<CheckInContactKind, { readonly title: string; readonly body: string }> = {
     missed: { title: "Missed check-in", body: `${config.name} did not check in. The check-in was due at ${at}. The last check-in was at ${last}. ${drill ? none : `Try to call ${config.name}.`} ${sign}` },
     duress: { title: "Silent alarm", body: `${config.name} sent a silent alarm at ${at}. Do not reply to ${config.name} about this message. ${drill ? none : "Get help."} ${sign}` },
@@ -848,5 +869,5 @@ export function contactMessage(config: CheckInConfig, send: CheckInContactSend):
   };
   const { title, body } = text[send.kind];
   const marked = drill ? { title: `Drill: ${title}`, body: `${DRILL_TEXT}${body}` } : { title, body };
-  return { key: send.key, person: send.person, level: send.level, ...marked, incident: send.incident, quiet: false };
+  return { key: send.key, person: send.person, level: send.level, ...marked, incident: send.incident, quiet: false, ...(send.expires === undefined ? {} : { expires: send.expires }) };
 }

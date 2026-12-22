@@ -1679,9 +1679,9 @@ export const contactConfigSchema: z.ZodType<ContactConfig, ContactConfig> = sche
   z.strictObject({ person: personIdSchema, channel: channelIdSchema, address: z.record(z.string(), addressValueSchema).readonly() }).readonly(),
 );
 
-/** This schema checks the form of one record of the opt-in list. `loadConfig` checks the number, the time and the words. */
+/** This schema checks the form of one record of the opt-in list. `loadConfig` checks the value, the time and the words. */
 export const optInConfigSchema: z.ZodType<OptInConfig, OptInConfig> = schemaOf<OptInConfig>()(
-  z.strictObject({ number: addressValueSchema, at: z.string().min(1), way: z.enum(OPT_IN_WAYS), words: z.string().min(1) }).readonly(),
+  z.strictObject({ number: addressValueSchema.exactOptional(), email: addressValueSchema.exactOptional(), at: z.string().min(1), way: z.enum(OPT_IN_WAYS), words: z.string().min(1) }).readonly(),
 );
 
 /**
@@ -1861,6 +1861,7 @@ export const checkInConfigSchema: z.ZodType<CheckInConfig, CheckInConfig> = sche
       zone: z.string().min(1),
       live: z.boolean().exactOptional(),
       drill: z.boolean().exactOptional(),
+      receipt: z.boolean().exactOptional(),
       schedule: checkInScheduleSchema.exactOptional(),
       ladder: checkInLadderSchema.exactOptional(),
       code: secretRefSchema.exactOptional(),

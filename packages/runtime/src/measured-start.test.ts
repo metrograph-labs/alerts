@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPushoverKey } from "@mark1russell7/alerts-channel-pushover";
 import { envSecrets } from "./config.ts";
 import { HomeHeld } from "./home-lock.ts";
-import { instanceSenders, twilioSetup, webhookSetup } from "./instance.ts";
+import { emailSetup, instanceSenders, twilioSetup, webhookSetup } from "./instance.ts";
 import { openRuntimeLog } from "./log.ts";
 import { fakeBase, fakeUrl, keyFormsOf, longestPartWork, MEASURE_KEYS, MEASURE_NOW_HEADER, measureKeys, openMeasuredRuntime, type MeasuredRuntime, type SnapshotWriteTime } from "./measured-start.ts";
 import { START_SNAPSHOT_EVERY, START_SNAPSHOT_FLOOR } from "./start-snapshot.ts";
@@ -280,6 +280,24 @@ describe("openMeasuredRuntime", { timeout: 30_000 }, () => {
     expect(requests).not.toHaveBeenCalled();
   });
 
+  it("opens a configuration with an email contact from the names of its keys, and sends nothing", async () => {
+    const email = "email" as ChannelId;
+    const base = config("USER_KEY_1");
+    const mailing: AlertConfig = {
+      ...base,
+      contacts: [...base.contacts, { person, channel: email, address: { address: { secret: "MAIL_1" } } }],
+      optIn: [{ email: { secret: "MAIL_1" }, at: "2026-01-05T12:00:00Z", way: "written", words: "email-consent/1" }],
+      policies: base.policies.map((entry) => ({ ...entry, steps: [...entry.steps, { channel: email, at: 0 }] })),
+    };
+    writeFileSync(join(home, "config.json"), JSON.stringify(mailing));
+    const keyNames = ["PUSHOVER_APP_TOKEN", "USER_KEY_1", "MAIL_1", "EMAIL_SMTP_HOST", "EMAIL_SMTP_PORT", "EMAIL_SMTP_USER", "EMAIL_SMTP_PASSWORD"];
+    const measured = await openMeasuredRuntime(home, { keyNames });
+    opened.push(measured);
+    expect(measured.first.fetched.length).toBeGreaterThan(0);
+    await measured.pass();
+    expect(requests).not.toHaveBeenCalled();
+  });
+
   it("opens the home as the copy of the option copy, and the copy reads no source that it leaves (AL-160)", async () => {
     const left = ["gfz-hp30", "ndw"] as SourceId[];
     const leaving: CopySettings = { format: COPY_FORMAT, id: "lab", rank: 1, listen: { host: "127.0.0.1", port: 9 }, peers: [{ id: "peer", url: "http://127.0.0.1:9" }], leaveSources: left };
@@ -336,32 +354,52 @@ describe("the fake keys of a measure from the names of real keys (AL-176)", () =
       { person: "person-2", channel: "twilio-text", address: { to: { secret: "PHONE_2" } } },
       { person: "person-2", channel: "webhook", address: { url: { secret: "HOOK_URL" } } },
     ],
-    optIn: [{ number: { secret: "PHONE_3" } }, { number: "+99900000009" }],
+    optIn: [{ number: { secret: "PHONE_3" } }, { number: "+99900000009" }, { email: { secret: "MAIL_2" } }],
+    checkIns: [
+      {
+        contacts: [
+          { id: "contact-a", channel: "email", address: { address: { secret: "MAIL_1" } } },
+          { id: "contact-b", channel: call, address: { to: { secret: "PHONE_4" } } },
+          { id: "contact-c", channel: "pushover", address: { user: { secret: "USER_KEY_2" } } },
+        ],
+      },
+    ],
   };
 
-  it("gives the form of each key that an address or the opt-in list uses", () => {
-    expect(Object.fromEntries(keyFormsOf(document))).toEqual({ USER_KEY_1: "pushover", PHONE_1: "phone", PHONE_2: "phone", PHONE_3: "phone" });
+  it("gives the form of each key that an address, a check-in contact or the opt-in list uses", () => {
+    expect(Object.fromEntries(keyFormsOf(document))).toEqual({
+      USER_KEY_1: "pushover",
+      USER_KEY_2: "pushover",
+      PHONE_1: "phone",
+      PHONE_2: "phone",
+      PHONE_3: "phone",
+      PHONE_4: "phone",
+      MAIL_1: "email",
+      MAIL_2: "email",
+    });
     expect(keyFormsOf(undefined).size).toBe(0);
-    expect(keyFormsOf({ contacts: "not a list", optIn: [3] }).size).toBe(0);
+    expect(keyFormsOf({ contacts: "not a list", optIn: [3], checkIns: [3, { contacts: "not a list" }] }).size).toBe(0);
   });
 
-  it("gives keys that open the channels of the names: Pushover, the call, the text and the webhook", () => {
-    const names = ["PUSHOVER_APP_TOKEN", "TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_FROM", "TWILIO_TEXT_FROM", "WEBHOOK_SECRET"];
+  it("gives keys that open the channels of the names: Pushover, the call, the text, the webhook and the email", () => {
+    const names = ["PUSHOVER_APP_TOKEN", "TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_FROM", "TWILIO_TEXT_FROM", "WEBHOOK_SECRET", "EMAIL_SMTP_HOST", "EMAIL_SMTP_PORT", "EMAIL_SMTP_USER", "EMAIL_SMTP_PASSWORD"];
     const secret = envSecrets(measureKeys(names));
     expect(twilioSetup(secret).tag).toBe("ok");
     expect(webhookSetup(secret).tag).toBe("ok");
-    expect([...instanceSenders(secret)].sort()).toEqual([call, "pushover", "twilio-text", "webhook"].sort());
-    // With no keys of Twilio and of the webhook, only the Pushover channel opens.
+    expect(emailSetup(secret).tag).toBe("ok");
+    expect([...instanceSenders(secret)].sort()).toEqual([call, "email", "pushover", "twilio-text", "webhook"].sort());
+    // With no keys of Twilio, of the webhook and of the email, only the Pushover channel opens.
     expect(instanceSenders(envSecrets(measureKeys(["PUSHOVER_APP_TOKEN"])))).toEqual(["pushover"]);
   });
 
   it("gives each other key a value of its form, and two names two values", () => {
-    const names = ["USER_KEY_1", "PHONE_1", "PHONE_2", "PHONE_3", "PUSHOVER_USER_KEY", "HEALTHCHECKS_PING_URL", "OUTAGE_TOKEN", "NWWS_OI_USER_1", "PHONE_1"];
+    const names = ["MAIL_1", "MAIL_2", "USER_KEY_1", "PHONE_1", "PHONE_2", "PHONE_3", "PUSHOVER_USER_KEY", "HEALTHCHECKS_PING_URL", "OUTAGE_TOKEN", "NWWS_OI_USER_1", "PHONE_1"];
     const keys = measureKeys(names, keyFormsOf(document));
-    expect(Object.keys(keys)).toHaveLength(8);
-    expect(new Set(Object.values(keys)).size).toBe(8);
+    expect(Object.keys(keys)).toHaveLength(10);
+    expect(new Set(Object.values(keys)).size).toBe(10);
     for (const name of ["USER_KEY_1", "PUSHOVER_USER_KEY"]) expect(isPushoverKey(keys[name])).toBe(true);
     for (const name of ["PHONE_1", "PHONE_2", "PHONE_3"]) expect(keys[name]).toMatch(/^\+999[0-9]{8}$/u);
+    for (const name of ["MAIL_1", "MAIL_2"]) expect(keys[name]).toMatch(/^[a-z0-9-]+@example\.invalid$/u);
     expect(new URL(keys["HEALTHCHECKS_PING_URL"] ?? "").hostname).toBe("example.invalid");
     for (const name of ["OUTAGE_TOKEN", "NWWS_OI_USER_1"]) expect(keys[name]).toMatch(/^[A-Za-z0-9]{32}$/u);
   });

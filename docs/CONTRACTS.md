@@ -854,11 +854,13 @@ The Twilio text channel `twilio-text` sends one SMS message for each send (AL-56
 - A text goes only to a number with the opt-in. Each other send fails with the kind `consent`, and Twilio gets no request.
 - Twilio refuses a text to a number that replied STOP (Twilio error 21610). The channel then records the STOP and gives `consent`.
 
-The opt-in list of the texts is the field `optIn` of the private configuration (`opt-in.ts`). The list holds phone numbers, so the repository holds only its form and its checks:
+The opt-in list of the texts and the emails is the field `optIn` of the private configuration (`opt-in.ts`). The list holds phone numbers and email addresses, so the repository holds only its form and its checks:
 
-- A record has the number, the time of the yes in UTC with seconds, the way (`written` or `spoken`) and the version of the consent words.
-- The number is a phone number in E.164 form, or the name of a secret, as the address of a contact.
-- The opt-in page of the site gives the consent words of each version, `texts-consent/1` first.
+- A record has one value, the time of the yes in UTC with seconds, the way (`written` or `spoken`) and the version of the consent words.
+- The value is a `number` or an `email`, not the two. Each one is a value or the name of a secret, as the address of a contact.
+- `OPT_IN_KINDS` gives the kind of the value of each version of the consent words. `texts-consent/1` needs a phone number in E.164 form. `email-consent/1` needs an email address.
+- The opt-in page of the site gives the words of `texts-consent/1`. The words of `email-consent/1` are in the paragraph of the email channel below.
+- The key of an email address is in lower case (`optInKey`). Thus the case of an address does not change its opt-in.
 - An address field of a descriptor with `optIn` needs a record for each value. The address of `twilio-text` has it, and the address of a call does not.
 - `optedIn` folds the record of a number and its STOP and START replies. The last reply decides, and a STOP wins a tie.
 - A number with no record has no opt-in. A START reply does not add a number. A new yes is a record with a later time.
@@ -908,6 +910,22 @@ The webhook channel (`@mark1russell7/alerts-channel-webhook`, AL-55) sends each 
 - `status` gives `accepted`, because a receiver tells no state after its answer. `cancel` does nothing.
 - The User-Agent of each request is `alerts-runtime`. The receiver gets no contact of the configuration.
 - The channel has no probe, because each probe is a request to the receiver.
+
+The email channel (`@mark1russell7/alerts-channel-email`) sends each message as one plain-text email to the address of the person:
+
+- The builder and the send come from `@procedures/notify/email`. The transport is a parameter, for example `smtpTransport` of `@procedures/notify/email-smtp`.
+- The subject is the title. The text is the body, then the URL and the why line, each after an empty line.
+- The local part of the `Message-ID` is the delivery key. Thus the emails of two copies have one `Message-ID`.
+- Each email has the header `Auto-Submitted: auto-generated` (RFC 3834). Thus an automatic reply does not come back.
+- The address has one field, `address`, with the opt-in. An email goes only to an address with a record of `email-consent/1`. Each other send fails with the kind `consent`.
+- The words of `email-consent/1`: "Yes, send me alert emails from the alerts program at this address. The emails tell of severe weather, power outages, other hazards near the places that I watch, check-ins, and tests of the alert path. I can take back this yes at any time."
+- An email has no sound, no repeats and no acknowledgement. Thus the channel has no silent mode. `status` gives `accepted`, and `cancel` does nothing.
+- A refusal of the keys gives `auth`. A 4xx reply gives `rate-limited`, and a 5xx reply or an email that the builder refuses gives `refused`.
+- The runtime takes the SMTP keys from `secrets.env`: `EMAIL_SMTP_HOST`, `EMAIL_SMTP_USER` (the address of the sender), `EMAIL_SMTP_PASSWORD` and the optional `EMAIL_SMTP_PORT`.
+- The default port is 465, with TLS from the start. Another port uses STARTTLS. Some keys and not all, or a bad value, stop the start.
+- Without the keys, the instance has no sender on the channel. A step on the channel then stops the start.
+- Each send has a client span `smtp send` and a point of the histogram `alerts.email.send.duration`. A failed send also has `error.type`. The signals hold the host and the port, and no address, no text and no password.
+- The log keeps a delivery event for each email that the server accepts, as for each other channel.
 
 The sounder channel (`@mark1russell7/alerts-channel-sounder`, AL-41) makes a sound on a device in the home of the person:
 
@@ -2360,6 +2378,16 @@ The duress check-in is optional data. The person enters the duress code in place
 A drill tests the live path of a reminder (AL-43). `checkInDrillGaps` gives the reminder channels of a check-in with no drill of the person. A view shows the gaps. A gap is not a problem of the load.
 
 A check-in with `drill: true` is a drill of the full path. Each reminder and each message to a contact starts with "This is a drill of the check-in service", and its title starts with "Drill:". The message to a contact asks for no action, in place of a call or help.
+
+A drill with `receipt: true` also asks each contact for an acknowledgment. The ledger then holds a proof that a person got the message:
+
+- The message of the miss has the level `life-safety`. On Pushover, that level repeats each minute and gives a receipt.
+- The message expires after 5 minutes (`CHECK_IN_RECEIPT_TIME`). Then its repeats stop.
+- The runtime reads the receipt each 30 seconds. An acknowledgment writes the event `acknowledgment` with the time of the contact.
+- The delivery event holds the time of the accepted send. An accepted send is no proof that a person got the message.
+- The acknowledgment of a contact does not end the cycle of the person. The message of the later check-in asks for nothing.
+- Only a drill can have the field. One contact or more must use a channel that gives an acknowledgment at `life-safety`.
+- Each copy that reads the configuration needs this version, because an older version refuses the field.
 
 The test `checkins.test.ts` of the runtime runs the full path on the test clock of algebra, with fake channels. A drill of the full path on the live channels is the item AL-68-drill: a test check-in that the person misses on purpose, with a test contact who agreed.
 
