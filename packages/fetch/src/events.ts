@@ -6,7 +6,7 @@
  * The transport is a `Transport` of polite-crawler, so `createRequester` keeps the pace of the host and gives the failures.
  */
 
-import { sseEvents, type ServerSentEvent } from "@procedures/http";
+import type { ServerSentEvent } from "@procedures/http";
 import type { FetchLike, Transport } from "polite-crawler/api";
 
 export type { ServerSentEvent } from "@procedures/http";
@@ -64,12 +64,16 @@ export interface EventStream {
  * This function makes the transport of one read. A read that reaches a limit is a success. A stream that breaks after one event is
  * a success too, because the next read continues at the last id. A stream that breaks before its first event throws. The body of the
  * reply is empty for a stream. For an answer with a different status, it is the body of the answer.
+ *
+ * The first request loads `@procedures/http`, before it opens the stream. Thus a runtime that reads no stream does not hold
+ * the package in its memory, and an open stream does not wait for the load.
  */
 export function createEventStream(options: EventStreamOptions): EventStream {
   const { open, take, maxBytes, maxMs } = options;
   let state: StreamRead = { end: "none", events: 0, bytes: 0 };
 
   const transport: Transport = async (exchange, signal) => {
+    const { sseEvents } = await import("@procedures/http");
     const response = await open(exchange.url, { method: exchange.method, headers: { ...exchange.headers }, redirect: "manual", signal: signal ?? new AbortController().signal });
     const headers: Record<string, string> = {};
     response.headers.forEach((value, name) => (headers[name.toLowerCase()] = value));
