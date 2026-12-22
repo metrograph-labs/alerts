@@ -162,7 +162,7 @@ import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
-import { runtimeMetrics } from "./metrics.ts";
+import { runtimeMetrics, type RuntimeLevels } from "./metrics.ts";
 import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker } from "./outage.ts";
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type PeerMemory, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
@@ -1174,6 +1174,8 @@ export interface Instance {
   readonly strayLeaves: readonly string[];
   /** The route line of this copy, from the heap limit of its process (AL-249). The start writes one line when it has no measured point. */
   readonly routeLine: RouteLine;
+  /** This function gives the levels of the copy: the feeds of the start, the persons and the open incidents of the last pass. */
+  readonly levels: () => RuntimeLevels;
   /** This function gives the state of each quota of the channels. Each call reads the stores of the gates. */
   readonly quotas: () => readonly ChannelQuota[];
   /** The watches of the balances of the paid provider accounts. */
@@ -1706,14 +1708,8 @@ export function openInstance(options: InstanceOptions): Instance {
   // The time of the first pass of this start. The answer of the exchange tells that the copy is steady after `LOUD_STEADY` of passes (AL-108).
   let first: Pick<Pass, "at"> | undefined;
   // The live metrics (AL-132). Each collection reads the levels: the feeds of the start, the persons and the open incidents of the routes of the last pass.
-  const metrics =
-    options.meter === undefined
-      ? undefined
-      : runtimeMetrics(options.meter, () => ({
-          feeds: chosen.feeds.length,
-          persons: options.config.recipients.length,
-          incidents: latest?.open ?? 0,
-        }));
+  const levels = (): RuntimeLevels => ({ feeds: chosen.feeds.length, persons: options.config.recipients.length, incidents: latest?.open ?? 0 });
+  const metrics = options.meter === undefined ? undefined : runtimeMetrics(options.meter, levels);
   // The wall time of the last write of the snapshot of the start. A start that read a fresh snapshot counts from its start, thus
   // it writes no copy of the snapshot that it read at its first passes, when the other work of the start is due (AL-115). Before
   // the first write of a start with no snapshot or with an old snapshot, it is undefined.
@@ -1951,6 +1947,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(start === undefined ? {} : { zones: start.counts }),
     strayLeaves,
     routeLine: routes,
+    levels,
     quotas,
     balances,
     uses,

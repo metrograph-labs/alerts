@@ -10,19 +10,24 @@
  * - It finds each problem that stops the start: the form of a key, a missing key and a place that no regional source covers.
  * - It also finds each system subject that no person watches (AL-121). The start does not refuse it, but the check does.
  * - The exit code is 0 for a valid file, 1 for a file with problems and 2 for a wrong command.
+ * - It also tells the persons and the transit feeds that pass the scale line of this host. This warning does not change the
+ *   exit code, because the copy can start.
  * - It also tells if the inspector signal of the live supervisor and runtime is closed. This line does not change the exit code.
  *
  * The environment gives `ALERTS_HOME`, as for `main.ts`. The output holds no value of the file, no
  * value of a key and no path.
  */
-import { resolve } from "node:path";
-import { PART_NAME, watchProblems } from "@mark1russell7/alerts";
+import { availableParallelism, totalmem } from "node:os";
+import { join, resolve } from "node:path";
+import { localPlaces, PART_NAME, watchProblems } from "@mark1russell7/alerts";
 import { countOf } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
 import { alertsHome, checkConfig, configPath, fileSource, type PartSource } from "./config.ts";
 import { readCopySettings } from "./copy.ts";
 import { readSignals, signalText } from "./host.ts";
 import { daemonCheck } from "./instance.ts";
+import { scaleRead } from "./scale-line.ts";
+import { chooseFeeds, openTransitCache, TRANSIT_FILE } from "./transit.ts";
 
 // The output of this command for a person goes through one printer, which removes the shapes of tokens (no raw console).
 const print = createPrinter({ out: process.stdout, err: process.stderr });
@@ -53,7 +58,13 @@ if (parsed === undefined) {
   if (result.tag === "ok" && unread.length === 0) {
     const { places, people, contacts, policies } = result.value.config;
     const counts = [countOf(places.length, "place"), countOf(people.length, "person", "people"), countOf(contacts.length, "contact"), countOf(policies.length, "policy", "policies")];
+    // The feeds come from the copy of the transit catalog in the private folder. With no copy, the runtime reads no feed yet.
+    const catalog = openTransitCache(join(home, TRANSIT_FILE)).read();
+    const levels = { persons: result.value.recipients.length, ...(catalog === undefined ? {} : { feeds: chooseFeeds(catalog, localPlaces(result.value.config)).feeds.length }) };
+    const scale = scaleRead(levels, { cpu: availableParallelism(), memory: totalmem() });
     print.line(`The configuration is valid${part === undefined ? "" : ` with the new part ${part.name}`}: ${counts.join(", ")}.`);
+    print.line(scale.text);
+    for (const warning of scale.warnings) print.error(`Warning: ${warning}`);
   } else if (result.tag === "ok") {
     // The start accepts this file, but a writer does not write it: a report with no reader is a check that nobody reads.
     print.error(`The configuration starts, but it has ${countOf(unread.length, "problem")} of the watches:\n- ${unread.join("\n- ")}`);
