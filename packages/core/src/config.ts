@@ -15,7 +15,7 @@ import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./dr
 import { checkInProblems, type CheckInConfig } from "./checkin.ts";
 import { composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
-import { optInFields, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
+import { optInFields, optInKey, optInValue, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { AddressValue, SecretLookup } from "./secret-ref.ts";
 import { CHANNEL_SUBJECT, DRILL_SUBJECT, NO_SYSTEM_LINES, OPERATOR_SYSTEMS, REPORT_SYSTEMS, systemReports, type SourceClearConfig } from "./system-reports.ts";
 import type { TryChain } from "./chain.ts";
@@ -367,8 +367,9 @@ export interface AlertConfig {
   /** The drills of the live paths. Without them, the instance starts no drill. */
   readonly drills?: readonly DrillConfig[];
   /**
-   * The private opt-in list of the texts. A channel with an address field of `optIn` sends only to a phone on this
-   * list, and a STOP reply removes the number. The list holds phone numbers: keep it out of each public text.
+   * The private opt-in list of the texts and the emails. A channel with an address field of `optIn` sends only to a value
+   * on this list, and a STOP reply removes a number. The list holds phone numbers and email addresses: keep it out of
+   * each public text.
    */
   readonly optIn?: readonly OptInConfig[];
   /**
@@ -827,12 +828,12 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
   // Each value of an opt-in field needs a record. A channel of texts then sends only to a person who agreed.
   const { records: optIn, problems: optInFound } = resolveOptIn(config.optIn ?? [], secret);
   problems.push(...optInFound);
-  const listed = new Set(optIn.map((record) => record.number));
+  const listed = new Set(optIn.map(optInValue).filter((value) => value !== undefined));
   for (const channel of channels) {
     for (const field of optInFields(channel)) {
       for (const [person, ofPerson] of addresses) {
         const value = ofPerson.get(channel.id)?.[field.name];
-        if (value !== undefined && !listed.has(value)) problems.push(`The field ${field.name} of the contact of ${person} on ${channel.id} is not on the opt-in list. The channel sends nothing to it.`);
+        if (value !== undefined && !listed.has(optInKey(value))) problems.push(`The field ${field.name} of the contact of ${person} on ${channel.id} is not on the opt-in list. The channel sends nothing to it.`);
       }
     }
   }
@@ -930,7 +931,7 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
         for (const problem of addressProblems(address, channel)) problems.push(`The contact ${contact.id} of the check-in ${checkIn.id}: ${problem}`);
         for (const field of optInFields(channel)) {
           const value = address[field.name];
-          if (value !== undefined && !listed.has(value)) problems.push(`The field ${field.name} of the contact ${contact.id} of the check-in ${checkIn.id} is not on the opt-in list. The channel sends nothing to it.`);
+          if (value !== undefined && !listed.has(optInKey(value))) problems.push(`The field ${field.name} of the contact ${contact.id} of the check-in ${checkIn.id} is not on the opt-in list. The channel sends nothing to it.`);
         }
       }
       resolved.set(contact.id, address);

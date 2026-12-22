@@ -505,6 +505,19 @@ describe("check-ins in the configuration", () => {
     expect(none.tag === "ok" ? none.value.checkIns : none.error).toBeUndefined();
   });
 
+  it("needs an email record for a contact on a channel of emails, and no problem holds the address", () => {
+    const mails = channels.map((channel) => (channel.id === email ? { ...channel, address: [{ name: "address", required: true, pattern: "[^@]+@[^@]+", form: "an email address", optIn: true }] } : channel));
+    const mailed: CheckInConfig = { ...CONFIG, contacts: [{ id: "contact-m", channel: email, address: { address: "Contact-M@example.com" }, agreed: { at: "2025-11-01T12:00:00Z", way: "written", words: "check-in-contact/1" } }] };
+    const base = config([mailed]);
+    const off = loadConfig(base, mails, store).problems;
+    expect(off).toHaveLength(1);
+    expect(off[0]).toContain("opt-in list");
+    expect(off[0]?.toLowerCase()).not.toContain("contact-m@");
+    const listed = loadConfig({ ...base, optIn: [...(base.optIn ?? []), { email: "contact-m@example.com", at: "2025-11-01T12:00:00Z", way: "written", words: "email-consent/1" }] }, mails, store);
+    expect(listed.problems).toEqual([]);
+    expect(listed.checkIns?.get("daily")?.get("contact-m")).toEqual({ address: "Contact-M@example.com" });
+  });
+
   it("finds two check-ins with one id, a contact off the opt-in list, a bad address and a missing code", () => {
     const off: CheckInConfig = { ...CONFIG, contacts: [CONFIG.contacts[0]!, { id: "contact-b", channel: sms, address: { to: "+15555550199" } }] };
     expect(loadConfig(config([CONFIG, CONFIG]), channels, store).problems).toEqual(["Two check-ins have the id daily."]);
