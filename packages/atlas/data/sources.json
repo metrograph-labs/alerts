@@ -15232,15 +15232,15 @@
     "access": "api",
     "auth": "key",
     "terms": {
-      "url": null,
+      "url": "https://www.nps.gov/aboutus/disclaimer.htm",
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "Free key, sent in a header. Rate limits not on the page."
+      "redistribution": "allowed",
+      "note": "The guides page names the disclaimer as the terms of use. The material of the NPS is in the public domain with some limits, for example the Arrowhead symbol. Round 90: no page that the round read names automated reading. The start page tells the user to use the data in apps, maps and websites."
     },
     "cost": "free",
-    "delay": "unknown",
+    "delay": "The FAQ of 2017 says that the load of the data operates each 2 hours.",
     "history": "unknown",
-    "rateLimit": "unknown",
+    "rateLimit": "1,000 requests an hour for each key",
     "calibration": null,
     "coverage": "US national parks: alerts by park code (closures, dangers, fire restrictions).",
     "origins": [
@@ -15256,7 +15256,10 @@
     "reason": "Park closures and danger notices for trips and public lands.",
     "evidence": [
       "https://www.nps.gov/subjects/developer/get-started.htm",
-      "https://www.nps.gov/subjects/developer/api-documentation.htm"
+      "https://www.nps.gov/subjects/developer/api-documentation.htm",
+      "https://www.nps.gov/subjects/developer/guides.htm",
+      "https://www.nps.gov/subjects/developer/faqs.htm",
+      "https://www.nps.gov/aboutus/disclaimer.htm"
     ],
     "round": 1
   },
@@ -36322,5 +36325,284 @@
       "https://www.fortisalberta.com/robots.txt"
     ],
     "round": 88
+  },
+  {
+    "id": "swiss-hiking-trail-closures",
+    "name": "Federal Roads Office of Switzerland: the closures and diversions of the hiking trails (geo.admin.ch)",
+    "classes": [
+      "safety.public-lands-closure"
+    ],
+    "url": "https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2480000,1070000,2840000,1300000&sr=2056&layers=all:ch.astra.wanderland-sperrungen_umleitungen&tolerance=0&returnGeometry=false&lang=en&limit=200&offset=0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.geo.admin.ch/en/general-terms-of-use-fsdi",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The terms give free use of the machine-readable geodata. They tell a bot to avoid high query intensities and to use the download service for a whole dataset. The user can process and publish the data and must name the source."
+    },
+    "cost": "free",
+    "delay": "Unknown interval. On 2026-12-22 the legend of the layer had the data status 2026-12-21.",
+    "history": "None seen: the layer has the closures of this time.",
+    "rateLimit": "The terms page shows 40 requests a minute next to the hosts of geo.admin.ch. The round did not see the name of the service in that row.",
+    "calibration": null,
+    "coverage": "The hiking trails of Switzerland and Liechtenstein. On 2026-12-22 the layer had 1,040 features: 696 closed trails and 344 diversions. Trails only, not whole parks.",
+    "origins": [
+      "astra-trails"
+    ],
+    "path": [
+      "api3.geo.admin.ch",
+      "cdn:cloudfront"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Each feature has a type, a cause, a title, a text in 4 languages and a state of validation, and it needs no key. The duration is free text, so an adapter must read the dates from it. One closure can have more than one feature.",
+    "evidence": [
+      "https://opendata.swiss/en/dataset/sperrungen-umleitungen-wanderwege-und-wanderland",
+      "https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2480000,1070000,2840000,1300000&sr=2056&layers=all:ch.astra.wanderland-sperrungen_umleitungen&tolerance=0&returnGeometry=false&lang=en&limit=200&offset=0",
+      "https://www.geo.admin.ch/en/general-terms-of-use-fsdi",
+      "https://opendata.swiss/en/terms-of-use",
+      "https://api3.geo.admin.ch/robots.txt"
+    ],
+    "round": 90
+  },
+  {
+    "id": "michigan-dnr-trail-closures",
+    "name": "Michigan DNR: the temporary closures of the trails (ArcGIS layer)",
+    "classes": [
+      "safety.public-lands-closure"
+    ],
+    "url": "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=false&f=json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/MapServer/info/iteminfo?f=pjson",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset is a public record with no restriction on use, reproduction or distribution. The service is for public use, read only. The text asks the user to hold the state harmless, and it does not name automated reading."
+    },
+    "cost": "free",
+    "delay": "Unknown interval. On 2026-12-22 the newest edits were of 2026-12-21.",
+    "history": "None seen: the layer has the closures of this time. Each row has its times of creation and of the last edit.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Michigan, US: the trails of the DNR and of others. On 2026-12-22 the layer had 164 segments, with an open or closed status for nonmotor use, ORV and snowmobiles.",
+    "origins": [
+      "mi-dnr"
+    ],
+    "path": [
+      "gisagoegle.state.mi.us"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Each segment has a stable id, a status, a county and a public comment with the cause, and the layer needs no key. A closure has no end record: its segments leave the layer. Some rows tell of a restriction, not of a closure.",
+    "evidence": [
+      "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer?f=pjson",
+      "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=false&f=json",
+      "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/MapServer/info/iteminfo?f=pjson"
+    ],
+    "round": 90
+  },
+  {
+    "id": "alberta-parks-advisories",
+    "name": "Alberta Parks: the advisories of the provincial parks (web page)",
+    "classes": [
+      "safety.public-lands-closure",
+      "safety.wildlife"
+    ],
+    "url": "https://www.albertaparks.ca/advisories",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.alberta.ca/disclaimer",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The disclaimer permits a copy for non-commercial use with no change and with the name of the source. Commercial use needs a written permission. The part that the round read does not name automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The provincial parks of Alberta, Canada: bear and cougar warnings, closures and service notes. On 2026-12-22 the newest update was of 2026-12-21.",
+    "origins": [
+      "alberta-parks"
+    ],
+    "path": [
+      "www.albertaparks.ca",
+      "cdn:cloudflare"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page has live warnings, for example a cougar warning from 2026-11-09. It is one HTML page of 2.4 MB with no feed, and its terms do not clearly permit automated reading. A permission or a feed makes it the second source for wildlife.",
+    "evidence": [
+      "https://www.albertaparks.ca/advisories",
+      "https://www.alberta.ca/disclaimer",
+      "https://www.albertaparks.ca/robots.txt"
+    ],
+    "round": 90
+  },
+  {
+    "id": "nsw-national-parks-alerts",
+    "name": "NSW National Parks and Wildlife Service: the park alerts (JSON and RSS)",
+    "classes": [
+      "safety.public-lands-closure",
+      "fire.burn-ban"
+    ],
+    "url": "https://www.nationalparks.nsw.gov.au/api/AlertsJson/GetAlertListWithCounts/1",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nationalparks.nsw.gov.au/copyright-disclaimer",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The site is under CC BY 4.0. The page also asks for a permission to change the work and for a copy of a database. It does not name automated reading."
+    },
+    "cost": "free",
+    "delay": "On 2026-12-22 the newest review time was 2026-10-20, so the data had no change for 2 months. The cause is unknown.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The 380 parks of the list for New South Wales, Australia. On 2026-12-22 the list had 583 rows and 291 different ids: closed parks, closed areas, safety alerts and fire bans.",
+    "origins": [
+      "nsw-npws"
+    ],
+    "path": [
+      "www.nationalparks.nsw.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "Each alert has an id, a start, an end, a category and its park. But the JSON and the RSS feed had no change since 2026-10-20. A later round can plan the source when the review time moves.",
+    "evidence": [
+      "https://www.nationalparks.nsw.gov.au/alerts/alerts-list",
+      "https://www.nationalparks.nsw.gov.au/api/AlertsJson/GetAlertListWithCounts/1",
+      "https://www.nationalparks.nsw.gov.au/api/rssfeed/get",
+      "https://www.nationalparks.nsw.gov.au/copyright-disclaimer"
+    ],
+    "round": 90
+  },
+  {
+    "id": "parks-canada-bulletins",
+    "name": "Parks Canada: the important bulletins of the national parks (web page)",
+    "classes": [
+      "safety.public-lands-closure",
+      "safety.wildlife"
+    ],
+    "url": "https://parks.canada.ca/voyage-travel/securite-safety/bulletins",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.canada.ca/en/transparency/terms.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The terms of canada.ca forbid a commercial copy without a written permission. The parts that the round read do not name automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The list mixes new bulletins with standing orders from 2019.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The national parks of Canada. The list had a trail closure of 2026-11-09 and an area closure for wildlife in Banff of 2026-04-01.",
+    "origins": [
+      "parks-canada"
+    ],
+    "path": [
+      "parks.canada.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page gives a title and a date for each park, with no status and no end. It has no feed, and its terms do not clearly permit automated reading.",
+    "evidence": [
+      "https://parks.canada.ca/voyage-travel/securite-safety/bulletins",
+      "https://parks.canada.ca/termes-terms",
+      "https://www.canada.ca/en/transparency/terms.html"
+    ],
+    "round": 90
+  },
+  {
+    "id": "akita-kumadas",
+    "name": "Akita Prefecture: the reports of bears, boars and deer (Kumadas, CSV)",
+    "classes": [
+      "safety.wildlife"
+    ],
+    "url": "https://ckan.pref.akita.lg.jp/dataset/f801a10f-f076-47e4-b5a6-0bb5569639e0/resource/0678f9b3-4bf7-4212-9c0e-c0cb9b09b3cf/download/050008_kumadas.csv",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://ckan.pref.akita.lg.jp/dataset/050008_shizenhogoka_003",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset page gives CC BY 4.0. The robots.txt disallows /api/, permits the file and asks for 10 s between requests. The round did not read the terms of the site."
+    },
+    "cost": "free",
+    "delay": "A new file each month. The file of 2026-12-01 had a newest report of 2026-11-30.",
+    "history": "31,879 reports from 2022.",
+    "rateLimit": "The robots.txt asks for a crawl delay of 10 s.",
+    "calibration": null,
+    "coverage": "Akita Prefecture, Japan: each report has an id, a time, a species, a count and a point.",
+    "origins": [
+      "akita-prefecture"
+    ],
+    "path": [
+      "ckan.pref.akita.lg.jp"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The licence and the history are good, but a file each month is too slow for an alert. It can calibrate a source of bear reports.",
+    "evidence": [
+      "https://ckan.pref.akita.lg.jp/dataset/050008_shizenhogoka_003",
+      "https://ckan.pref.akita.lg.jp/robots.txt"
+    ],
+    "round": 90
+  },
+  {
+    "id": "nz-doc-alerts-api",
+    "name": "New Zealand Department of Conservation: the alerts of the DOC API",
+    "classes": [
+      "safety.public-lands-closure"
+    ],
+    "url": "https://api.doc.govt.nz/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://www.doc.govt.nz/our-work/maps-and-data/terms-and-conditions/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The general data terms name Creative Commons licences and tell the user to check each item. The round did not see the terms of the API."
+    },
+    "cost": "unknown",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The parks, tracks and huts of New Zealand.",
+    "origins": [
+      "nz-doc"
+    ],
+    "path": [
+      "api.doc.govt.nz"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The portal needs a login. The round saw no description of the alerts, no terms of a key and no rate limit.",
+    "evidence": [
+      "https://api.doc.govt.nz/",
+      "https://www.doc.govt.nz/our-work/maps-and-data/terms-and-conditions/"
+    ],
+    "round": 90
   }
 ]

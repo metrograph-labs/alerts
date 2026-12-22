@@ -5981,5 +5981,69 @@
       "members": 1757,
       "cause": "Round 89 records the gate of AL-195, which reads the terms of each source. Four planned sources go to risk. The gaps go from 39 to 41, and the dimensions from 11 to 10."
     }
+  },
+  {
+    "round": 90,
+    "date": "2026-12-22",
+    "by": "One research subagent for the class of the closures of public lands, and one session.",
+    "method": "Web search for live sources of closures of parks and trails, then a read of the terms, the robots.txt and one live answer of each candidate. The session read the two new planned layers and the pages of their terms again.",
+    "lists": [
+      "https://opendata.swiss/en/dataset/sperrungen-umleitungen-wanderwege-und-wanderland",
+      "https://api3.geo.admin.ch/rest/services/api/MapServer?searchText=sperrungen&lang=en",
+      "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer?f=pjson",
+      "https://maps.bouldercolorado.gov/arcgis2/rest/services/osmp?f=pjson",
+      "https://ckan.pref.akita.lg.jp/dataset/050008_shizenhogoka_003"
+    ],
+    "queries": [
+      "national parks alerts RSS feed API park closures open data licence Creative Commons",
+      "Queensland parks and forests park alerts RSS feed CAP open data",
+      "ArcGIS feature service trail closures parks open data city live closures API",
+      "NSW National Parks RSS feed \"Fires, floods, and park closures\" alerts feed URL nationalparks.nsw.gov.au/api/rssfeed",
+      "Department of Conservation New Zealand API alerts endpoint api.doc.govt.nz terms of use key Creative Commons",
+      "Parks Canada important bulletins RSS feed closures wildlife warning bear area closure open data",
+      "BLM OR \"Forest Service\" closure orders ArcGIS FeatureServer live temporary closure recreation sites status open data",
+      "shark sightings OR beach closure API open data JSON feed live government licence (Dorsal, SharkSmart, NYC beaches)",
+      "api.doc.govt.nz DOC API alerts \"x-api-key\" tracks huts campsites alerts data.govt.nz dataset",
+      "national park OR nature reserve warnings closures open data API JSON Europe: Luontoon.fi Metsähallitus, NatureScot, Naturvårdsverket, Miljødirektoratet, \"Open Government Licence\" trail closures feed",
+      "swisstopo hiking trail closures \"Wanderwege Sperrungen\" ASTRA WMS open data API geo.admin.ch",
+      "state parks alerts closures open data dataset current closures API socrata OR arcgis \"state park\" closures FeatureServer updated daily",
+      "wildlife warning feed bear sighting alerts open data government RSS OR GeoJSON OR API live (black bear, cougar, crocodile sightings) 2026",
+      "Alberta Parks advisories RSS feed bear warning closure albertaparks.ca advisories open government licence",
+      "Michigan DNR trails open data ArcGIS hub license terms of use \"DNR Trail Temporary Closures\" public domain disclaimer",
+      "クマ出没情報 オープンデータ CSV 2026 令和8年度 CC BY ヒグマ 出没 自治体"
+    ],
+    "notes": [
+      "The round chose the class of the closures of public lands, because a household meets it on a trip. The class shares sources with the class of dangerous wildlife.",
+      "Two new layers give live closures of trails with no key: Switzerland and Michigan. With bc-parks-advisories, the class has three sources with no risk, so its gap closes.",
+      "The three sources cover British Columbia, Switzerland and Michigan. The national parks of the US stay with nps-alerts-api, which is at risk.",
+      "The NPS pages that the round read do not name automated reading, for or against. The round did not open the sign-up form. Thus nps-alerts-api stays at risk.",
+      "The wildlife class stays a gap. The advisories of Alberta Parks and the bulletins of Parks Canada have live warnings, but they are web pages with unclear terms.",
+      "The JSON list of the NSW National Parks has the best fields of the round, but its newest review time was 2026-10-20.",
+      "The robots.txt of parks.qld.gov.au, apps.fs.usda.gov and www.sharksmart.nsw.gov.au gave 403, so the round did not read these hosts further.",
+      "The round did not add these: a layer of Oregon State Parks with 0 features, a layer of La Cañada Flintridge that needs a token, a layer of Boulder that gave an error, and the Camden Council dataset, whose robots.txt disallows its API.",
+      "Two robots faults of the round: it read one /api/ path of ckan.pref.akita.lg.jp and one path of ckan.opendata.swiss three times, and the robots.txt of each host disallows /api/. No record rests on these reads, and an adapter must not use these paths.",
+      "The round did not look at Parks Victoria and the BLM in detail. One search for the Nordic countries and the United Kingdom found nothing."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 40,
+      "cover": {
+        "adopted": 61,
+        "paths": 61,
+        "origins": 11
+      },
+      "total": {
+        "adopted": 177,
+        "paths": 175,
+        "origins": 96
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 34,
+      "dimensions": 10,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 90 adds two planned layers of trail closures with no risk. The class safety.public-lands-closure closes, so the gaps go from 41 to 40. The new plans are not adopted, so the layers do not change."
+    }
   }
 ]
