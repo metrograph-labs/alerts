@@ -41,6 +41,9 @@
  *   source with a key that another copy lacks. It also refuses to remove a key of the host, without `--drop`. A new host with
  *   no `copy.json` names its copy with `--copy`.
  * - `keys <source> --check` compares only the names of the keys, with no decrypt and no write. A gap gives the exit code 1.
+ * - `keys <source> --seal [--recipient <age>]... [--only <name>]...` puts `secrets.env` and `copy.json` of this host into the source.
+ *   It makes the source when there is none. It changes no file of the home folder. `--recipient` adds the age recipient of a host.
+ *   `--only` names a key that not each copy needs. A gap between the copies stops the command.
  *
  * A swap back to older code is a rollback. Do it only when the new code wrote no new kind of event to the log.
  * When the files of the supervisor change, the stage and the swap tell it. The supervisor takes them only at a restart
@@ -64,6 +67,7 @@ import { runCommand, type CommandResult } from "@procedures/shell/command";
 import { valueIn } from "@mark1russell7/quantity";
 import { nodeHostPorts, probeOnce, startService, stopService, type ServiceOutcome } from "@mark1russell7/service/host";
 import { errorMessage } from "@mark1russell7/text";
+import { countOf } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
 import { alertsHome, CONFIG_FILE, configPath, parseSecrets, PARTS_FOLDER, readText as readFileText, SECRETS_FILE } from "./config.ts";
 import { heldTexts, SYNC_HELD_FOLDER, syncPlan } from "./config-sync.ts";
@@ -144,13 +148,13 @@ import {
   type StartKeys,
   type SwapTarget,
 } from "./slots.ts";
-import { copyTexts, decryptSource, differenceText, keyDifference, keysOfCopy, parseEncryptedSource, parseKeysArgs, sourceGaps, type KeysArgs } from "./private-source.ts";
+import { copyTexts, decryptSource, differenceText, encryptSource, keyDifference, keysOfCopy, mergeCopy, parseEncryptedSource, parseKeysArgs, recipientsOf, sourceGaps, type KeysArgs, type PrivateSource } from "./private-source.ts";
 import { codeReport, deployEndProblem, readRunningCode } from "./running.ts";
 
 // The output of this command for a person goes through one printer, which removes the shapes of tokens (no raw console).
 const print = createPrinter({ out: process.stdout, err: process.stderr });
 
-const USAGE = "The command is: node src/deploy.ts status | adopt | stage <commit> [--page] | swap <a|b> <commit> | relink [a|b] | fold | deploy <commit> [--page] [--alone] | files <name> <source> [--alone] | files --held [--alone] | keys <source> [--copy <id>] [--check | [--drop] [--alone]]";
+const USAGE = "The command is: node src/deploy.ts status | adopt | stage <commit> [--page] | swap <a|b> <commit> | relink [a|b] | fold | deploy <commit> [--page] [--alone] | files <name> <source> [--alone] | files --held [--alone] | keys <source> [--copy <id>] [--check | --seal [--recipient <age>]... [--only <name>]... | [--drop] [--alone]]";
 
 const root = liveRoot(process.env, process.argv[1], join(fileURLToPath(new URL(".", import.meta.url)), ".."));
 const slots = await slotsOfCheckout(checkoutOf(root));
@@ -532,16 +536,49 @@ async function writeHeld(alone: boolean): Promise<void> {
   await rm(held, { recursive: true, force: true });
 }
 
+/** This function gives the id of the copy of this host and the text of its `copy.json`. It throws when `--copy` names another copy. */
+async function copyOfHost(args: KeysArgs): Promise<{ readonly copy: string; readonly text: string | undefined }> {
+  const settings = await readCopySettings(home);
+  if (settings.tag === "err") throw new Error(settings.error.join(" "));
+  const text = await readText(privatePath(home, COPY_FILE));
+  if (text !== undefined && args.copy !== undefined && args.copy !== settings.value.id) throw new Error(`The file ${COPY_FILE} of this host names another copy than --copy.`);
+  return { copy: args.copy ?? settings.value.id, text };
+}
+
+/**
+ * This function puts the keys and the settings of this host into the encrypted source, or makes the source. It decrypts an
+ * old source first, thus this host must be one of its recipients. The clear text goes to no file. The output has counts, and no value.
+ */
+async function sealKeys(args: KeysArgs, seal: NonNullable<KeysArgs["seal"]>): Promise<void> {
+  const { copy, text } = await copyOfHost(args);
+  const live = parseSecrets(await readFileText(() => readFile(join(home, SECRETS_FILE), "utf8")));
+  if (live.tag === "err") throw new Error(live.error.join("\n"));
+  const file = await readFileText(() => readFile(args.source, "utf8"));
+  // Only a file that is not there gives a new source. Each other failed read stops the command, thus it writes over no source.
+  if ("code" in file && file.code !== "ENOENT") throw new Error(`The read of the source of the private files failed (${file.code}).`);
+  let old: PrivateSource | undefined;
+  if ("text" in file) {
+    const read = await decryptSource(args.source);
+    if (read.tag === "err") throw new Error(read.error.join("\n"));
+    old = read.value;
+  }
+  const recipients = [...new Set([...("text" in file ? recipientsOf(file.text) : []), ...seal.recipients])];
+  if (recipients.length === 0) throw new Error("The source has no age recipient. Give the recipient of each host with --recipient.");
+  const merged = mergeCopy(old, { copy, keys: live.value, ...(text === undefined ? {} : { settings: JSON.parse(text) as Readonly<Record<string, unknown>> }) }, seal.only);
+  if (merged.tag === "err") throw new Error(merged.error.join("\n"));
+  const sealed = await encryptSource(merged.value, recipients, args.source);
+  if (sealed.tag === "err") throw new Error(sealed.error.join("\n"));
+  await writeFileAtomic(args.source, sealed.value);
+  const { shared, copies } = merged.value;
+  print.line(`The source has ${countOf(Object.keys(shared).length, "shared key")} and ${countOf(Object.keys(copies).length, "copy", "copies")}, for ${countOf(recipients.length, "recipient")}. The copy ${copy} has ${countOf(Object.keys(keysOfCopy(merged.value, copy) ?? {}).length, "key")}.`);
+}
+
 /**
  * This function compares the names of the keys of this host with the encrypted source, and throws for a gap. It decrypts nothing.
  * It gives the id of the copy and the difference. The output has counts and names, and no value.
  */
 async function compareKeys(args: KeysArgs): Promise<{ readonly copy: string; readonly absent: readonly string[]; readonly extra: readonly string[] }> {
-  const settings = await readCopySettings(home);
-  if (settings.tag === "err") throw new Error(settings.error.join(" "));
-  const hasFile = (await readText(privatePath(home, COPY_FILE))) !== undefined;
-  if (hasFile && args.copy !== undefined && args.copy !== settings.value.id) throw new Error(`The file ${COPY_FILE} of this host names another copy than --copy.`);
-  const copy = args.copy ?? settings.value.id;
+  const { copy } = await copyOfHost(args);
   const source = parseEncryptedSource(await readFile(args.source, "utf8"));
   if (source.tag === "err") throw new Error(source.error.join("\n"));
   const gaps = sourceGaps(source.value);
@@ -815,7 +852,7 @@ try {
   else if (command === "deploy" && deployArgs !== undefined) await locked(() => deploy(deployArgs));
   else if (command === "files" && filesArgs !== undefined) await locked(() => writeFiles(filesArgs));
   else if (command === "files" && heldArgs !== undefined) await locked(() => writeHeld(heldArgs.alone));
-  else if (command === "keys" && keysArgs !== undefined) await (keysArgs.check ? checkKeys(keysArgs) : locked(() => writeKeys(keysArgs)));
+  else if (command === "keys" && keysArgs !== undefined) await (keysArgs.seal !== undefined ? sealKeys(keysArgs, keysArgs.seal) : keysArgs.check ? checkKeys(keysArgs) : locked(() => writeKeys(keysArgs)));
   else {
     print.error(USAGE);
     code = 2;

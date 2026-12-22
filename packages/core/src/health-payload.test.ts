@@ -172,6 +172,12 @@ describe("healthPayload", () => {
     expect(payload.balances[0]?.stages).toEqual(["low"]);
   });
 
+  it("gives the address of the trace view only when its input has one", () => {
+    const traceView = "https://traces.example/trace/{traceId}";
+    expect("traceView" in payload).toBe(false);
+    expect(healthPayloadSchema.parse(healthPayload({ ...input, traceView })).traceView).toBe(traceView);
+  });
+
   it("gives each channel with the down flag of its run under the policy", () => {
     // The default policy opens a line after 3 failed calls over 60 s or more: the run of the push channel is too short.
     expect(DEFAULT_CHANNEL_DOWN).toEqual({ failures: 3, span: 60_000 });

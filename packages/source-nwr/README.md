@@ -44,10 +44,25 @@ receiver.start();
 - After a stop, the receiver starts again after a backoff: 5 seconds, then twice as long each time, to at most 5 minutes. A run of 10 minutes or more starts the backoff again from 5 seconds.
 - The option `start` replaces the start of the programs. A test gives a fake process with no real program.
 
+## How the runtime uses it
+
+A copy of the system turns on the source with the field `weatherRadio` of its file `copy.json`. The runtime then starts the receiver at the first fetch, and it stops the receiver at its end. The section "The weather radio of a copy" of `docs/CONTRACTS.md` tells the fields.
+
 ## The tests
 
 The unit tests use fake processes and the test clock of `@mark1russell7/algebra/clock`. They need no dongle and no decoder.
 
 The test helper `src/same-audio.test-helpers.ts` makes the SAME audio of a message as 16-bit mono PCM, with seeded noise. The repository has no WAV file. The job `nwr-decode` of `gates.yml` makes the audio of a weekly test, decodes it with the real `multimon-ng`, and gives the lines to the source. Then it starts the receiver with the real decoder and a script in the place of `rtl_fm`.
 
-The dongle is not bought yet. The bench test with the real dongle and a real transmitter waits for it (AL-192).
+The dongle is not bought yet. The bench test with the real dongle and a real transmitter waits for it.
+
+## The bench test with a real dongle
+
+The script `scripts/bench.ts` does the bench test on the host of the dongle. It uses the receiver of the runtime, thus a pass proves the full path from the antenna to the source. A transmitter sends its test one time each week, frequently on Wednesday near noon. Start the script before that time.
+
+1. Do `node scripts/bench.ts host`. It tells which of the two programs the host does not have.
+2. Do `node scripts/bench.ts listen --frequency 162550000 --out bench.jsonl --minutes 180`, with the channel of the nearest transmitter. For a negative frequency error, write `--ppm=-12`.
+3. The script writes each line of the decoder to the record file. It stops at the first test, and then its exit code is 0.
+4. The report gives the counties of the test. Put them in the field `coverage` of the weather radio of the copy.
+
+A failed bench tells its cause: no line, no header, parts of headers only, or a wrong clock of the host. The command `node scripts/bench.ts judge --lines bench.jsonl` judges a record again with no dongle.

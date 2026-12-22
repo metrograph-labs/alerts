@@ -2,7 +2,7 @@ import { callTrace } from "@mark1russell7/otel-ts/call-trace";
 import { ERROR_RECORD_FORMAT } from "@mark1russell7/otel-ts/error";
 import { describe, expect, it } from "vitest";
 import { NO_ANSWER_TEXT } from "./map-read.ts";
-import { READ_ERROR_NAME, READ_ERROR_SUMMARY, readErrorRecord, REPORT_ADDRESS, reportAddress } from "./read-error.ts";
+import { READ_ERROR_NAME, READ_ERROR_SUMMARY, readErrorOptions, readErrorRecord, REPORT_ADDRESS, reportAddress } from "./read-error.ts";
 
 const at = new Date("2026-11-25T12:00:00.000Z");
 
@@ -33,6 +33,14 @@ describe("the error record of a failed read", () => {
 
   it("has no trace id with no call trace and no SDK", () => {
     expect(readErrorRecord({ text: NO_ANSWER_TEXT, path: "/map", page: "/" }).traceId).toBeUndefined();
+  });
+});
+
+describe("the options of the error view", () => {
+  it("have the trace link only with the address of a trace view", () => {
+    const traceView = "http://127.0.0.1:9/trace/{traceId}";
+    expect(readErrorOptions(traceView)).toEqual({ retry: true, report: "Report", summary: READ_ERROR_SUMMARY, traceUrl: traceView });
+    expect("traceUrl" in readErrorOptions(undefined)).toBe(false);
   });
 });
 

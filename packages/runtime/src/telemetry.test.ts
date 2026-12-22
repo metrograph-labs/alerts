@@ -12,7 +12,7 @@ import { createLoop, type LoopTimes } from "./loop.ts";
 import { outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
-import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
+import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, TRACE_VIEW_VARIABLE, traceViewOf, UPTIME_FLIP_EVENT, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
 
 const SECOND = 1000;
 const T0 = Date.UTC(2026, 3, 1, 18);
@@ -140,6 +140,33 @@ describe("the context of the traces of the runtime", () => {
 
   it("gives the version of the runtime package", async () => {
     expect(await runtimeVersion()).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+/);
+  });
+});
+
+describe("the trace view of the runtime", () => {
+  const ENDPOINT = { OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:9" };
+  const VIEW = "http://127.0.0.1:9/trace/{traceId}";
+
+  it("gives the address of a copy that exports its spans", () => {
+    expect(traceViewOf({ ...ENDPOINT, [TRACE_VIEW_VARIABLE]: VIEW })).toEqual({ address: VIEW });
+  });
+
+  it("gives no address with no variable, no endpoint or no export of the spans", () => {
+    expect(traceViewOf(ENDPOINT)).toEqual({});
+    expect(traceViewOf({ [TRACE_VIEW_VARIABLE]: VIEW })).toEqual({});
+    expect(traceViewOf({ ...ENDPOINT, OTEL_TRACES_EXPORTER: "none", [TRACE_VIEW_VARIABLE]: VIEW })).toEqual({});
+  });
+
+  it.each([
+    ["no {traceId}", "http://127.0.0.1:9/trace"],
+    ["a scheme that a browser runs", "javascript:alert('{traceId}')"],
+    ["no scheme", "traces.example/{traceId}"],
+    ["a user part", "https://name:word@traces.example/{traceId}"],
+  ])("gives a problem for an address with %s, and the problem does not quote it", (_name, template) => {
+    const view = traceViewOf({ ...ENDPOINT, [TRACE_VIEW_VARIABLE]: template });
+    expect(view.address).toBeUndefined();
+    expect(view.problem).toContain(TRACE_VIEW_VARIABLE);
+    expect(view.problem).not.toContain(template);
   });
 });
 

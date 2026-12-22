@@ -4,3 +4,4 @@
  */
 export * from "./atlas.ts";
 export * from "./read.ts";
+export * from "./robots.ts";

@@ -15,6 +15,7 @@
 <header class="top">
   <a class="brand" href="./local.html">alerts</a>
   <nav aria-label="Page">
+    <a href="./atlas.html">Atlas</a>
     <button id="theme" class="theme" type="button" aria-label="Change the theme"><span aria-hidden="true">◐</span></button>
   </nav>
 </header>
@@ -85,6 +86,15 @@
       </div>
       <div id="differences" class="health-rows"></div>
       <p class="hint">The shadow score is the probability of an event times its deaths and its injuries, from public measures. It does not set a level yet. This panel lists each pair where the table gives the higher level to the incident with clearly less expected harm. The score is of the present.</p>
+    </section>
+
+    <section class="panel plan-panel" aria-labelledby="plans-h">
+      <h2 id="plans-h">Alert plans</h2>
+      <div id="plan-sum" class="verdicts" aria-live="polite">
+        <p class="verdict waiting" data-tone="quiet"><span>Reading the plans.</span></p>
+      </div>
+      <div id="plans" class="health-rows"></div>
+      <p class="hint">Each level has its steps, and the next step goes out until the person acknowledges. A channel rule removes a step only from a test or a report of the system itself. A rule does not change the steps of a real warning.</p>
     </section>
 
     <section class="panel interest-panel" aria-labelledby="interests-h">

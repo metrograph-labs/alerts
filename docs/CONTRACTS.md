@@ -373,6 +373,8 @@ An age check gives `age`, the age of the newest item, and `limit`, its hand limi
 
 A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds each time with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
 
+A gate holds the count of the canary failures of each source on recorded ages (`packages/runtime/src/canary-rate.test.ts`). It replays each record with the judge and the window of the runtime, and it fails when a source has more failures than the bound of its record. The script `packages/runtime/scripts/canary-rates.ts` prints the rate of each source from the file of the ages of a copy. With `--out`, it writes the records of the gate.
+
 The health is a pure fold. `observeFetch` adds one record, and `advanceHealth` moves the time. Each step gives the changes of state as transitions, and the time of its next timer in `wakeAt`. A replay of the transitions against the document finds each change that the document does not permit. Tests replay random records, and compare each state with a direct calculation from the records.
 
 A source that is down is a system report. The section [System reports](#system-reports) tells the rules.
@@ -1023,6 +1025,7 @@ Each copy loads the same configuration: `config.json` and the parts. The sync of
 - `leaveChannels`: the ids of the channels that this copy leaves to the other copies (AL-55). The section "The channels that a copy leaves" tells the rules.
 - `sounder`: the sounder channel of this copy (AL-41). The section "The sounder of a copy" tells the rules.
 - `mesh`: the mesh channel of this copy (AL-41-wire). The section "The mesh link of a copy" tells the rules.
+- `weatherRadio`: the weather radio of this copy. The section "The weather radio of a copy" tells the rules.
 - `drift`: the drift checks of the host of this copy (AL-139). The section "System reports" tells their lines.
 - `phoneIntake`: the origin that a phone opens for the intake of this copy (AL-273). The section "The check-in link of a reminder" tells the rules.
 - The same origin gives the link of the section "The acknowledgment link of a life-safety message".
@@ -1036,6 +1039,8 @@ The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spa
 - It sets only the variables with the prefix `OTEL_`. A variable of the environment keeps its value.
 - The runtime does not set a variable with no `OTEL_` prefix, and the log tells its name. Thus the file changes no port and no key.
 - With no endpoint, the runtime loads no exporter, and no span leaves the process. A missing file is not a problem.
+- The variable `OTEL_TRACE_VIEW_URL` gives the address of the view of one trace, with `{traceId}` in it. The health gives this address to the local page.
+- With the address, the error view of a failed read has a link to the trace of that read. The runtime refuses an address with a user part.
 - The reload hook does not watch the file. A change needs a restart of the runtime.
 
 ### The channels that a copy leaves
@@ -1077,6 +1082,18 @@ The home node of the mesh channel is on the computer of one copy. Only that copy
 - The runtime starts each program with no shell. A problem names the field and no argument, because an argument can be a private path.
 - A copy with no field `mesh` names the channel `mesh` in `leaveChannels`. Without it, a step on the channel stops the start of that copy.
 - A copy with the field `mesh` does not leave the channel.
+
+### The weather radio of a copy
+
+An SDR dongle and its antenna are on the host of one copy. Thus the field `weatherRadio` of `copy.json` turns on the source of the weather radio on that copy:
+
+- `frequency`: the channel of the transmitter in hertz, for example `162550000`. A frequency that is not one of the 7 channels stops the start.
+- `coverage`: the SAME codes of the counties that the transmitter serves, with 6 digits each.
+- `ppm`, `gain` and `device`: the frequency error of the dongle, its gain and its index. The defaults are 0, an automatic gain and the first dongle.
+- The first fetch starts `rtl_fm` and `multimon-ng` with no shell. The stop of the runtime stops them.
+- When a program stops or is not on the host, each fetch fails. The health of the source tells the reason. The receiver starts again after its backoff.
+- A copy with no field has no such source, and it loads no code of the receiver. The other copies get the reports by the exchange.
+- An older runtime refuses the field. Add the field only after each copy has the code that reads it.
 
 ### The rank wait
 
@@ -1959,6 +1976,8 @@ The runtime with the profile `daemon` writes `host/logs/runtime-memory.json` one
 | `blocks.others` | The count of the blocks of the other phases. |
 | `blocks.longest` | The 5 longest blocks, each with its phase, its size `ms` and its start `at`. |
 
+`node scripts/block-counts.ts` of `packages/runtime` reads this file one time on the host. It gives the count and the rate of the blocks of each phase since the good start. It also gives a verdict for the steps before the view. The exit code is 0 for a run of 2 h or longer with no block there, 1 for a block there, and 3 for no verdict.
+
 The counts and the longest blocks start at the good start, when the watch of the event loop starts. The file only shows the memory. It changes no setting of the runtime.
 
 ### The deploy of new code (AL-89)
@@ -2011,6 +2030,10 @@ One encrypted source gives the keys and the settings of each copy (`private-sour
 - `deploy.ts keys <source>` starts `sops` with no shell and writes `secrets.env` and `copy.json` with the steps of `deploy.ts files`. The decrypted text goes to no other file.
 - The write refuses to remove a key of the host. The flag `--drop` permits it. A new host with no `copy.json` names its copy with `--copy <id>`.
 - SOPS finds the age key of the host by its own rules, for example with the variable `SOPS_AGE_KEY_FILE`. The host needs the program `sops`.
+- `deploy.ts keys <source> --seal --recipient <age>` puts `secrets.env` and `copy.json` of the host into the source. It makes the source when there is none, and it changes no file of the home folder.
+- The seal needs `sops` 3.10 or later, because the clear text goes only to its standard input. The recipients of the source stay, and `--recipient` adds one.
+- A key with the same value in each copy goes to `shared`. `--only <name>` marks a key that not each copy needs. A gap between the copies stops the seal, and the source stays as it is.
+- A second host cannot read a source that is not encrypted for it. Thus the first seal gives the recipient of each host.
 
 The two slots keep each start on the code of one commit:
 
@@ -2924,6 +2947,15 @@ The feed is the history with no person and no place. The route reads the query `
 
 The feed drops each incident with a report of the system (`SYSTEM_SOURCE`). These reports tell the state of the copies, the channels and the accounts.
 
+The first reader is the atlas page (`atlas.html` of the site). The API serves it next to the local page, on the loopback address.
+
+- The page reads `GET /feed` on its own origin every 30 seconds, and it keeps the feed with `addFeed`. Every 10 minutes it reads the whole feed. Only that read drops an incident that the runtime retired.
+- It shows the live incidents on the globe or on the flat map, and in a list. The buttons above the map keep one category.
+- The color is the severity that the source gives. The feed has no level, thus the atlas shows none.
+- After a failed read, the page keeps the last feed with its time, and it shows the shared error view.
+
+A reader that keeps the feed in a storage uses `syncFeed` of the package `feed-store`. Its option `whole` reads the whole feed. Use it at intervals, for the same reason.
+
 ### The history
 
 The function `historyPayload` gives the `HistoryPayload` of the route `GET /history`. A time scrubber of a page replays how each incident grew. `historyPayloadSchema` checks the payload. The runtime gives the route on the loopback address only.
@@ -2991,6 +3023,9 @@ Each entry has these fields:
 - `mutes`: the mutes of the graph.
 - `labels`: the label of each node of the rows, from the places, the labels of the graph and the taxonomy.
 - `problem`: the problem of the join, when the load refused the defaults. Then the rows are of the graph that the person keeps.
+- `plan`: the plan of the person (`personPlan`). It is absent when the caller gives no recipients.
+
+The plan has the policies of the person and a list of cases. Each case is one kind, one subject and one level, and it has the steps that the channel rules remove. The functions `policyFor` and `ruleSteps` make each case, as they do for a real incident. A rule changes only the statuses `system`, `test` and `exercise`. The plan holds no address. The panel Alert plans of the local page shows it.
 
 The configuration does not change in a process. Thus the runtime makes the payload one time, at its start.
 

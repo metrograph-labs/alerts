@@ -140,6 +140,7 @@ CopySounderDevice: build/index.d.ts#CopySounderDevice
 CopyStage: build/index.d.ts#CopyStage
 CopyTime: build/index.d.ts#CopyTime
 CopyWatch: build/index.d.ts#CopyWatch
+CopyWeatherRadio: build/index.d.ts#CopyWeatherRadio
 CorrelationKey: build/index.d.ts#CorrelationKey
 Coverage: build/index.d.ts#Coverage
 CoverageCandidates: build/index.d.ts#CoverageCandidates
@@ -488,6 +489,7 @@ PassedFetch: build/index.d.ts#PassedFetch
 PersonConfig: build/index.d.ts#PersonConfig
 PersonId: build/index.d.ts#PersonId
 PersonInterests: build/index.d.ts#PersonInterests
+PersonPlan: build/index.d.ts#PersonPlan
 PersonPrior: build/index.d.ts#PersonPrior
 PersonWatch: build/index.d.ts#PersonWatch
 PlaceBreadth: build/index.d.ts#PlaceBreadth
@@ -546,6 +548,7 @@ RiskSpan: build/index.d.ts#RiskSpan
 Route: build/index.d.ts#Route
 RouteInput: build/index.d.ts#RouteInput
 RouteLoad: build/index.d.ts#RouteLoad
+RuledCase: build/index.d.ts#RuledCase
 RuledPolicy: build/index.d.ts#RuledPolicy
 SEND_LIMIT_MAX_WINDOW: build/index.d.ts#SEND_LIMIT_MAX_WINDOW
 SEND_LIMIT_MIN_WINDOW: build/index.d.ts#SEND_LIMIT_MIN_WINDOW
@@ -795,6 +798,7 @@ copyStageSchema: build/index.d.ts#copyStageSchema
 copyStages: build/index.d.ts#copyStages
 copyUnreadAt: build/index.d.ts#copyUnreadAt
 copyUnsteadyAt: build/index.d.ts#copyUnsteadyAt
+copyWeatherRadioSchema: build/index.d.ts#copyWeatherRadioSchema
 correlationKeySchema: build/index.d.ts#correlationKeySchema
 coverage: build/index.d.ts#coverage
 coverageCandidates: build/index.d.ts#coverageCandidates
@@ -1040,6 +1044,8 @@ passPlaces: build/index.d.ts#passPlaces
 personConfigSchema: build/index.d.ts#personConfigSchema
 personIdSchema: build/index.d.ts#personIdSchema
 personInterests: build/index.d.ts#personInterests
+personPlan: build/index.d.ts#personPlan
+personPlanSchema: build/index.d.ts#personPlanSchema
 personPriorSchema: build/index.d.ts#personPriorSchema
 personWatchSchema: build/index.d.ts#personWatchSchema
 placeCodesWithContaining: build/index.d.ts#placeCodesWithContaining
@@ -1115,6 +1121,7 @@ retire: build/index.d.ts#retire
 retirements: build/index.d.ts#retirements
 route: build/index.d.ts#route
 ruleSteps: build/index.d.ts#ruleSteps
+ruledCaseSchema: build/index.d.ts#ruledCaseSchema
 runOpens: build/index.d.ts#runOpens
 scheduleProblems: build/index.d.ts#scheduleProblems
 schemaOf: build/index.d.ts#schemaOf
@@ -2083,6 +2090,7 @@ export interface CopySettings {
   readonly mesh?: CopyMesh;
   readonly news?: CopyNews;
   readonly attention?: CopyAttention;
+  readonly weatherRadio?: CopyWeatherRadio;
   readonly drift?: DriftConfig;
   readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
@@ -2129,6 +2137,15 @@ export interface CopyWatch {
   };
   readonly memoryLowSince?: Instant;
   readonly billing?: CopyBilling;
+}
+
+### build/index.d.ts#CopyWeatherRadio
+export interface CopyWeatherRadio {
+  readonly frequency: number;
+  readonly coverage: readonly string[];
+  readonly ppm?: number;
+  readonly gain?: number;
+  readonly device?: number;
 }
 
 ### build/index.d.ts#CorrelationKey
@@ -3081,6 +3098,7 @@ export interface HealthPayload {
   readonly reads: readonly ReadHealth[];
   readonly channels: readonly ChannelHealth[];
   readonly lastHold?: LastHold;
+  readonly traceView?: string;
 }
 
 ### build/index.d.ts#HealthPayloadInput
@@ -3099,6 +3117,7 @@ export interface HealthPayloadInput {
   readonly secrets?: readonly Secret[];
   readonly longDownAfter?: Duration;
   readonly lastHold?: LastHold;
+  readonly traceView?: string;
 }
 
 ### build/index.d.ts#HealthSource
@@ -3387,6 +3406,7 @@ export interface InterestsPerson {
   readonly mutes: readonly Mute[];
   readonly labels: Readonly<Record<string, string>>;
   readonly problem?: string;
+  readonly plan?: PersonPlan;
 }
 
 ### build/index.d.ts#JOINT_KIND
@@ -4434,6 +4454,12 @@ export interface PersonInterests {
   readonly problem?: string;
 }
 
+### build/index.d.ts#PersonPlan
+export interface PersonPlan {
+  readonly policies: readonly EscalationPolicy[];
+  readonly cases: readonly RuledCase[];
+}
+
 ### build/index.d.ts#PersonPrior
 export interface PersonPrior {
   readonly deaths: Estimate;
@@ -4856,6 +4882,15 @@ export interface RouteInput {
 export interface RouteLoad {
   readonly routes: number;
   readonly limit: number;
+}
+
+### build/index.d.ts#RuledCase
+export interface RuledCase {
+  readonly kind: string;
+  readonly about?: SubjectWatch;
+  readonly level: Level;
+  readonly policy: number;
+  readonly dropped: readonly number[];
 }
 
 ### build/index.d.ts#RuledPolicy
@@ -6008,6 +6043,9 @@ export declare function copyUnreadAt(watch: CopyWatch): Instant;
 ### build/index.d.ts#copyUnsteadyAt
 export declare function copyUnsteadyAt(watch: CopyWatch): Instant | undefined;
 
+### build/index.d.ts#copyWeatherRadioSchema
+export declare const copyWeatherRadioSchema: z.ZodType<CopyWeatherRadio, CopyWeatherRadio>;
+
 ### build/index.d.ts#correlationKeySchema
 export declare const correlationKeySchema: z.ZodType<CorrelationKey, CorrelationKey>;
 
@@ -6377,7 +6415,7 @@ export declare const interestGraphSchema: z.ZodType<InterestGraph, InterestGraph
 export declare const interestRowSchema: z.ZodType<InterestRow, InterestRow>;
 
 ### build/index.d.ts#interestsPayload
-export declare function interestsPayload(config: AlertConfig, channels?: readonly ChannelDescriptor[], lookup?: ContactLookup): InterestsPayload;
+export declare function interestsPayload(config: AlertConfig, channels?: readonly ChannelDescriptor[], lookup?: ContactLookup, recipients?: readonly Recipient[]): InterestsPayload;
 
 ### build/index.d.ts#interestsPayloadSchema
 export declare const interestsPayloadSchema: z.ZodType<InterestsPayload, InterestsPayload>;
@@ -6759,6 +6797,12 @@ export declare const personIdSchema: z.ZodType<PersonId, PersonId>;
 ### build/index.d.ts#personInterests
 export declare function personInterests(entry: PersonConfig, channels?: readonly ChannelDescriptor[]): PersonInterests;
 
+### build/index.d.ts#personPlan
+export declare function personPlan(recipient: Pick<Recipient, "policies" | "channelRules">): PersonPlan;
+
+### build/index.d.ts#personPlanSchema
+export declare const personPlanSchema: z.ZodType<PersonPlan, PersonPlan>;
+
 ### build/index.d.ts#personPriorSchema
 export declare const personPriorSchema: z.ZodType<PersonPrior, PersonPrior>;
 
@@ -6983,6 +7027,9 @@ export declare function route(input: RouteInput): Route[];
 
 ### build/index.d.ts#ruleSteps
 export declare function ruleSteps(policy: EscalationPolicy, rules: readonly ChannelRule[] | undefined, incident: Pick<Incident, "status" | "kind" | "about">): RuledPolicy;
+
+### build/index.d.ts#ruledCaseSchema
+export declare const ruledCaseSchema: z.ZodType<RuledCase, RuledCase>;
 
 ### build/index.d.ts#runOpens
 export declare function runOpens(run: ChannelRun, policy: ChannelDownPolicy): boolean;

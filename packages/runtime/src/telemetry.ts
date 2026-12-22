@@ -69,6 +69,28 @@ export async function runtimeExport(env: NodeJS.ProcessEnv = process.env): Promi
   };
 }
 
+/** The variable of the address of the view of one trace, for example the address of the sink with `{traceId}` in it. */
+export const TRACE_VIEW_VARIABLE = "OTEL_TRACE_VIEW_URL";
+
+/** The view of the traces of this copy: its address, no view, or the problem of the value of the variable. */
+export type TraceView = { readonly address?: string; readonly problem?: undefined } | { readonly address?: undefined; readonly problem: string };
+
+/**
+ * This function reads the address of the view of one trace from `OTEL_TRACE_VIEW_URL`. The local page uses it for the trace
+ * link of a failed read. A copy that exports no spans has no view, because the view has no trace of that copy. The address is
+ * a template with `{traceId}`, with the scheme `http:` or `https:` and with no user part, because the page shows it.
+ */
+export function traceViewOf(env: NodeJS.ProcessEnv = process.env): TraceView {
+  const template = env[TRACE_VIEW_VARIABLE];
+  if (!template || !env["OTEL_EXPORTER_OTLP_ENDPOINT"] || env["OTEL_TRACES_EXPORTER"] === "none") return {};
+  // The problem does not quote the value, because an address with a user part can hold a password.
+  if (!template.includes("{traceId}")) return { problem: `${TRACE_VIEW_VARIABLE} has no {traceId}. The page gives no trace link.` };
+  const address = URL.parse(template);
+  if (address === null || (address.protocol !== "http:" && address.protocol !== "https:")) return { problem: `${TRACE_VIEW_VARIABLE} is not an http or https address. The page gives no trace link.` };
+  if (address.username !== "" || address.password !== "") return { problem: `${TRACE_VIEW_VARIABLE} has a user part. The page gives no trace link.` };
+  return { address: template };
+}
+
 /** The name of the event of a flip of a check in the log export (AL-262). The sink keeps the last flip of each check. */
 export const UPTIME_FLIP_EVENT = "alerts.uptime.flip";
 

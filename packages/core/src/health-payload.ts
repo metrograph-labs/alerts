@@ -183,6 +183,8 @@ export interface HealthPayload {
   readonly channels: readonly ChannelHealth[];
   /** The last hold of the runtime before its start. A copy with no hold so far has none. */
   readonly lastHold?: LastHold;
+  /** The address of the view of one trace, a template with `{traceId}`. It is absent when this copy exports no spans or has no view. */
+  readonly traceView?: string;
 }
 
 /** These are the inputs of the payload of the health route. */
@@ -215,6 +217,8 @@ export interface HealthPayloadInput {
   readonly longDownAfter?: Duration;
   /** The last hold of the runtime before its start. The default is no hold. */
   readonly lastHold?: LastHold;
+  /** The address of the view of one trace, a template with `{traceId}`. The default is no view. */
+  readonly traceView?: string;
 }
 
 /**
@@ -274,5 +278,6 @@ export function healthPayload(input: HealthPayloadInput): HealthPayload {
     reads: input.reads,
     channels: (input.channels ?? []).map((snapshot) => ({ ...snapshot, down: snapshot.run !== undefined && runOpens(snapshot.run, policy) })),
     ...(input.lastHold === undefined ? {} : { lastHold: input.lastHold }),
+    ...(input.traceView === undefined ? {} : { traceView: input.traceView }),
   };
 }

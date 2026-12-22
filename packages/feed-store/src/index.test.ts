@@ -110,6 +110,20 @@ describe("syncFeed", () => {
     expect(await loadFeeds(storage)).toEqual(after.feeds);
   });
 
+  it("removes an incident that left the copy, only with a sync of the whole feed", async () => {
+    const storage = new InMemoryStorage<FeedRecord>();
+    await syncFeed(storage, copy([first, flood, wind]).read);
+    // The copy retired the flood. A read of the changes cannot tell it.
+    const changes = await syncFeed(storage, copy([first, wind]).read);
+    expect(changes.feeds.incidents).toHaveLength(3);
+    const source = copy([first, wind]);
+    const whole = await syncFeed(storage, source.read, { whole: true });
+    expect(source.asked).toEqual([null]);
+    expect(whole.feeds.incidents).toHaveLength(2);
+    expect(await storage.has(`incident ${flood.id}`)).toBe(false);
+    expect(await loadFeeds(storage)).toEqual(whole.feeds);
+  });
+
   it("changes no record when the read fails or is not a feed", async () => {
     const storage = new InMemoryStorage<FeedRecord>();
     const kept = await syncFeed(storage, copy([first]).read);
