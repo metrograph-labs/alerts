@@ -318,15 +318,23 @@ export function onlyPlanPins(diff: string): boolean {
   return removed > 0 && removed * 2 === lines.length && lines.every((line) => /^.\s*(?:- )?uses: [\w./-]+\/actions\/(?:changes|gate-summary)@[0-9a-f]{40}(?: # .*)?$/.test(line));
 }
 
-/** This function gives the reason of each gate that a change starts. Each other gate gets undefined. */
-export function planOf(root: string, changed: readonly string[], lock: (npm: Inputs["npm"]) => string | undefined, gates: readonly Gate[] = GATES): ReadonlyMap<string, string | undefined> {
-  const inputs = gates.map((gate): Inputs | string => {
+/** This function gives the inputs of each gate, in the order of the gates. A gate whose walk fails gets the cause. */
+export const inputsOfEach = (root: string, gates: readonly Gate[] = GATES): readonly (Inputs | string)[] =>
+  gates.map((gate) => {
     try {
       return inputsOf(root, gate);
     } catch (error) {
       return `the walk failed: ${String(error)}`;
     }
   });
+
+/** This function gives the reason of each gate that a change starts. Each other gate gets undefined. The inputs are the result of `inputsOfEach` for the same gates. */
+export function planOf(
+  inputs: readonly (Inputs | string)[],
+  changed: readonly string[],
+  lock: (npm: Inputs["npm"]) => string | undefined,
+  gates: readonly Gate[] = GATES,
+): ReadonlyMap<string, string | undefined> {
   const every = changed.find((path) => PLAN.includes(path)) ?? changed.find((path) => !KNOWN.some((known) => known.test(path)));
   return new Map(
     gates.map((gate, at) => {

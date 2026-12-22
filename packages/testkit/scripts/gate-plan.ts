@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { GATES, inputsOf, LOCK, lockReason, manifestChanges, onlyPlanPins, planOf, type LockReader } from "../src/gate-plan.ts";
+import { GATES, inputsOf, inputsOfEach, LOCK, lockReason, manifestChanges, onlyPlanPins, planOf, type LockReader } from "../src/gate-plan.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -47,7 +47,7 @@ export function changedPaths(call: Git, base: string, head: string): readonly st
 export function planBetween(call: Git, root: string, base: string, head: string, reader: LockReader | undefined, only?: readonly string[]): ReadonlyMap<string, string | undefined> {
   const gates = GATES.filter(({ id }) => only === undefined || only.includes(id));
   if (base === "") return new Map(gates.map(({ id }) => [id, "the run has no base commit"]));
-  return planOf(root, changedPaths(call, base, head), (npm) => lockReason(reader, call("show", `${base}:${LOCK}`), call("show", `${head}:${LOCK}`), npm), gates);
+  return planOf(inputsOfEach(root, gates), changedPaths(call, base, head), (npm) => lockReason(reader, call("show", `${base}:${LOCK}`), call("show", `${head}:${LOCK}`), npm), gates);
 }
 
 /** This function starts the script. */

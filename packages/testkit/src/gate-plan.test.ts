@@ -2,13 +2,16 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { changedPaths, planBetween } from "../scripts/gate-plan.ts";
-import { closureOf, GATES, GATES_FILE, importsOf, LOCK, lockReason, manifestChanges, onlyPlanPins, opaqueImports, planOf, programsOf, type Gate, type LockReader } from "./gate-plan.ts";
+import { closureOf, GATES, GATES_FILE, importsOf, inputsOfEach, LOCK, lockReason, manifestChanges, onlyPlanPins, opaqueImports, planOf, programsOf, type Gate, type LockReader } from "./gate-plan.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const ALL = GATES.map(({ id }) => id);
 
+/** The walk reads each module of the gates, so the tests start it one time. */
+const INPUTS = inputsOfEach(ROOT);
+
 /** This function gives the gates that a change starts. The lock file changes no package of a gate. */
-const startedBy = (...changed: readonly string[]): readonly string[] => [...planOf(ROOT, changed, () => undefined)].flatMap(([id, reason]) => (reason === undefined ? [] : [id]));
+const startedBy = (...changed: readonly string[]): readonly string[] => [...planOf(INPUTS, changed, () => undefined)].flatMap(([id, reason]) => (reason === undefined ? [] : [id]));
 
 describe("the plan of the gates", () => {
   it("starts no gate for a document, a test, the site, another workflow and a source that no gate fakes", () => {
@@ -45,7 +48,7 @@ describe("the plan of the gates", () => {
 
   it("starts a gate whose walk fails, and leaves the other gates", () => {
     const broken: Gate = { id: "broken", workflow: GATES_FILE, jobs: ["no-such-job"] };
-    const plan = planOf(ROOT, ["README.md"], () => undefined, [broken, ...GATES]);
+    const plan = planOf([...inputsOfEach(ROOT, [broken]), ...INPUTS], ["README.md"], () => undefined, [broken, ...GATES]);
     expect(plan.get("broken")).toContain("no job no-such-job");
     expect([...plan].filter(([, reason]) => reason !== undefined)).toHaveLength(1);
   });
