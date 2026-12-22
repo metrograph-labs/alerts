@@ -39,7 +39,7 @@ import type {
 import { ASSESSED_LEVELS, SUBJECT_SYSTEMS, SYSTEM_SOURCE } from "./contracts.ts";
 import { hasKind } from "./kind-prefix.ts";
 import type { MapShape } from "./map-shape.ts";
-import { DEFAULT_ENTRY_MAX, DEFAULT_RELEVANCE_POLICY, canReach, relevance, topicEntry } from "./relevance.ts";
+import { DEFAULT_ENTRY_MAX, DEFAULT_RELEVANCE_POLICY, canReach, graphForSize, relevance, topicEntry } from "./relevance.ts";
 import { shadowScore } from "./score.ts";
 import { SOFTWARE_PART_SYSTEM, softwareMatches, versRangeCheck, type SoftwareMatch, type SoftwareStack } from "./software.ts";
 import { isShape, shapeDistanceKm } from "./shapes.ts";
@@ -250,6 +250,13 @@ export const REDUNDANCY_KIND = "system.redundancy";
 export const PLACE_KIND = "system.place";
 
 /**
+ * The prefix of the kinds of the status messages of the core (`status.ts`). `system.status.daily` is the status of each day
+ * for a person, and `system.status.level` tells a change of the threat level of a place. Each such report is private. An
+ * adapter does not map a message to this prefix.
+ */
+export const STATUS_KIND = "system.status";
+
+/**
  * The prefix of the kinds of the messages of the operator (AL-92). The intake of the runtime maps each message to
  * `system.tell.<class>` with the status `system`. Each such message is private: its addresses name its persons.
  */
@@ -325,7 +332,7 @@ export const DEFAULT_ASSESS_POLICY: AssessPolicy = {
     { id: "system-escalation", kinds: [ESCALATION_KIND], statuses: ["system"], ...LOUD_SYSTEM_TABLE },
     // A message of the operator reaches only the persons of its addresses (AL-92). An urgent `needs-you` reaches `urgent`.
     { id: "system-tell", kinds: [TELL_KIND], statuses: ["system"], ...TELL_TABLE },
-    { id: "system", kinds: [HEALTH_KIND, COVERAGE_KIND, QUOTA_KIND, BALANCE_KIND, CLOCK_KIND, LOG_KIND, COPY_KIND, LOOP_KIND, DRILL_KIND, CHANNEL_KIND, STORE_KIND, LIMIT_KIND, USE_KIND, JOINT_KIND, DRIFT_KIND, REDUNDANCY_KIND, PLACE_KIND], statuses: ["system"], ...SYSTEM_TABLE },
+    { id: "system", kinds: [HEALTH_KIND, COVERAGE_KIND, QUOTA_KIND, BALANCE_KIND, CLOCK_KIND, LOG_KIND, COPY_KIND, LOOP_KIND, DRILL_KIND, CHANNEL_KIND, STORE_KIND, LIMIT_KIND, USE_KIND, JOINT_KIND, DRIFT_KIND, REDUNDANCY_KIND, PLACE_KIND, STATUS_KIND], statuses: ["system"], ...SYSTEM_TABLE },
     // The service alerts of public transit and the programs at airports are context. Their counts are indicator readings.
     { id: "context", kinds: CONTEXT_KINDS, ...CONTEXT_TABLE },
   ],
@@ -982,14 +989,15 @@ const FULL_HIT = { value: 1, low: 1, high: 1 } as const;
 function planOf(
   incident: Incident,
   person: PersonWatch,
-  graph: InterestGraph,
+  interests: InterestGraph,
   matches: readonly PlaceMatch[],
   byId: ReadonlyMap<PlaceId, WatchedPlace>,
   levelAt: (place: PlaceId) => AssessedLevel,
   policy: RelevancePolicy,
   at: Instant | undefined,
 ): RelevancePlan {
-  if (graph.person !== person.person) throw new RangeError("The interest graph is of another person.");
+  if (interests.person !== person.person) throw new RangeError("The interest graph is of another person.");
+  const graph = graphForSize(interests, incident.severity);
   const mandatory = matches
     .filter((match) => {
       const rule = person.mandatory?.find((candidate) => candidate.place === match.place);

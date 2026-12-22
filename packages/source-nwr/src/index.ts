@@ -20,6 +20,7 @@ export { nwrDescriptor } from "./descriptor.ts";
 export { createLineFeed, type DecoderFeed, type FeedLine, type FeedRead, type LineFeed } from "./feed.ts";
 export { createNwrFetch, type NwrFetchOptions, observationOf } from "./fetch.ts";
 export { type DecoderLine, readDecoderLine } from "./lines.ts";
+export { NWR_FREQUENCIES, tunerArgs, type TunerOptions } from "./programs.ts";
 export { areasOf, CONTENT_TYPE, mapObservation, ORIGIN_OF, SOURCE_ID, statusOf } from "./map.ts";
 
 /** The options of the source. */

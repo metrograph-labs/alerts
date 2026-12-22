@@ -17,6 +17,7 @@
  * - With check-ins, the listener of the intake also takes the procedure `alerts.checkin` (AL-68) with the token of the intake.
  * - The token of the check-in links (AL-273) gets only the procedure `alerts.checkin`.
  * - With acknowledgment links, the listener also takes the procedure `alerts.ack`. The token of these links gets only that procedure.
+ * - With drills, the listener also takes the procedure `alerts.drill.start`. Only the token of the operator gets it.
  * - The face of the intake permits the phone origin of the links in its browser checks. A proxy takes that origin to the listener.
  */
 import { timingSafeEqual } from "node:crypto";
@@ -28,6 +29,7 @@ import { ACK_PAGE_FACE, ackPageFace } from "./ack-page.ts";
 import { apiProcedures, isApiRequest, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, type ApiOptions } from "./api.ts";
 import type { ConfigFiles } from "./config-sync.ts";
 import { EXCHANGE_LIMIT } from "./copy.ts";
+import { DRILL_START_KEY, drillProcedures, type DrillIntake } from "./drill-intake.ts";
 import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
 import type { EntriesSource } from "./peers.ts";
 import { CHECK_IN_KEY, checkInProcedures, type CheckInIntake } from "./checkin-intake.ts";
@@ -79,6 +81,11 @@ export interface TellPart {
   readonly ack?: AckIntake;
   /** The token of the acknowledgment links: the text of the file `ack.token`. It gets only the procedure `alerts.ack`. */
   readonly ackToken?: string;
+  /**
+   * The intake of the starts of a drill on demand. With it, the face of the intake also takes the procedure
+   * `alerts.drill.start`. Only `token` gets it: no token of a link or of a producer starts a drill.
+   */
+  readonly drill?: DrillIntake;
   /**
    * The phone origin of the intake (AL-273): the field `phoneIntake` of `copy.json`. The page of a link posts from
    * this origin through a proxy. Thus the face of the intake permits this origin and its host name in the browser checks.
@@ -146,7 +153,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   if (ackToken !== undefined && (ackToken === tell?.token || ackToken === report?.token || ackToken === linkToken)) throw new Error("The token of the acknowledgment links is the token of another part. Each one needs its own token file.");
   // The pages of the links come first on their listener. Each one takes only its own path, and the face of the intake gets each other request.
   const linkPages = [...(tell?.checkIn === undefined ? [] : [CHECK_IN_PAGE_FACE]), ...(tell?.ack === undefined ? [] : [ACK_PAGE_FACE])];
-  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY]), ...(tell?.ack === undefined ? [] : [ACK_KEY])];
+  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY]), ...(tell?.ack === undefined ? [] : [ACK_KEY]), ...(tell?.drill === undefined ? [] : [DRILL_START_KEY])];
   const exchangeKeys = exchange?.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY];
   const faces: Face[] = [
     ...(exchange === undefined
@@ -200,6 +207,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
     ...(tell === undefined ? [] : tellProcedures(tell.intake, tell.position)),
     ...(tell?.checkIn === undefined ? [] : checkInProcedures(tell.checkIn)),
     ...(tell?.ack === undefined ? [] : ackProcedures(tell.ack)),
+    ...(tell?.drill === undefined ? [] : drillProcedures(tell.drill)),
     ...(report === undefined ? [] : reportProcedures(report.intake)),
     ...routes,
   ];

@@ -2,13 +2,18 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const atlas = readFileSync(new URL("../atlas.html", import.meta.url), "utf8");
+const feed = readFileSync(new URL("../public-feed.html", import.meta.url), "utf8");
 const local = readFileSync(new URL("../local.html", import.meta.url), "utf8");
 const SOURCES = readdirSync(new URL("./", import.meta.url)).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
 const read = (name: string): string => readFileSync(new URL(name, import.meta.url), "utf8");
 const code = SOURCES.map(read).join("\n");
-// The local page reads the map from the runtime on this computer. Only its entry calls fetch.
+// The local page reads the map from the runtime on this computer. In its files, only its entry calls fetch.
 const LOCAL_ENTRY = "local.ts";
-const demoCode = SOURCES.filter((name) => name !== LOCAL_ENTRY)
+// The atlas and the page of the public feed read the same runtime, with a fetch in their entries too.
+const ATLAS_ENTRY = "atlas.ts";
+const FEED_ENTRY = "public-feed.ts";
+const demoCode = SOURCES.filter((name) => name !== LOCAL_ENTRY && name !== ATLAS_ENTRY && name !== FEED_ENTRY)
   .map(read)
   .join("\n");
 
@@ -64,7 +69,7 @@ describe("the local page", () => {
   const entry = read(LOCAL_ENTRY);
 
   it("has each part of the page, and asks the search engines not to list it", () => {
-    const ids = ["theme", "read", "brief", "problem", "globe", "map", "time", "past", "past-text", "now", "time-problem", "globe-tools", "words", "whole", "incidents", "unshaped", "sources-h", "health-past", "health-sum", "health-problem", "health", "health-hint", "indicators-h", "indicator-sum", "indicators", "score-h", "score-sum", "differences", "interests-h", "interest-sum", "interests"];
+    const ids = ["theme", "read", "brief", "problem", "globe", "map", "time", "past", "past-text", "now", "time-problem", "globe-tools", "words", "whole", "incidents", "unshaped", "sources-h", "health-past", "health-sum", "health-problem", "health", "health-hint", "indicators-h", "indicator-sum", "indicators", "score-h", "score-sum", "differences", "plans-h", "plan-sum", "plans", "interests-h", "interest-sum", "interests"];
     for (const id of ids) expect(local).toContain(`id="${id}"`);
     // The link at the top goes to the panel of the sources on the same page.
     expect(local).toContain('<a id="brief" href="#sources-h">');
@@ -79,12 +84,12 @@ describe("the local page", () => {
     expect(entry).toContain("readMap(get)");
     expect(entry).toContain("readHistories(get, ");
     expect(entry).toContain("readHealth(get)");
-    for (const text of [entry, read("map-read.ts"), read("history-read.ts"), read("health-read.ts"), read("health-view.ts"), read("health-look.ts"), read("indicators-view.ts"), read("score-view.ts"), read("scrub.ts"), read("map-view.ts"), read("globe-view.ts"), read("globe-stage.ts"), read("globe-load.ts"), local]) expect(text).not.toMatch(/https?:|\/\/[a-z0-9.-]+[.:]/i);
+    for (const text of [entry, read("route-read.ts"), read("map-read.ts"), read("history-read.ts"), read("health-read.ts"), read("health-view.ts"), read("health-look.ts"), read("indicators-view.ts"), read("score-view.ts"), read("plans-view.ts"), read("scrub.ts"), read("map-view.ts"), read("globe-view.ts"), read("globe-stage.ts"), read("globe-load.ts"), local]) expect(text).not.toMatch(/https?:|\/\/[a-z0-9.-]+[.:]/i);
     for (const call of ["XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "import("]) expect(entry).not.toContain(call);
   });
 
   it("has no inline script and no inline style, because the runtime serves each page with a policy that refuses them", () => {
-    for (const html of [page, local]) {
+    for (const html of [page, local, atlas, feed]) {
       const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script[^>]*>/gi)];
       expect(scripts.length).toBeGreaterThan(0);
       for (const [, attributes, body] of scripts) {
@@ -96,7 +101,61 @@ describe("the local page", () => {
       expect(html).not.toContain("theme.js");
     }
     // The plugin and the theme button of each page use one key.
-    expect(readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8")).toContain('plugins: [themeFile("theme")]');
-    for (const name of ["index.ts", LOCAL_ENTRY]) expect(read(name)).toContain('setupTheme(byId<HTMLButtonElement>("theme"), "theme");');
+    expect(readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8")).toContain('plugins: [themeFile("theme"), ');
+    for (const name of ["index.ts", LOCAL_ENTRY, ATLAS_ENTRY, FEED_ENTRY]) expect(read(name)).toContain('setupTheme(byId<HTMLButtonElement>("theme"), "theme");');
+  });
+});
+
+describe("the atlas", () => {
+  const entry = read(ATLAS_ENTRY);
+
+  it("has each part that its code asks for, and asks the search engines not to list it", () => {
+    const ids = [...entry.matchAll(/byId(?:<\w+>)?\("([a-z-]+)"\)/g)].map((match) => match[1]!);
+    expect(ids.length).toBeGreaterThan(12);
+    for (const id of ids) expect(atlas).toContain(`id="${id}"`);
+    expect(atlas).toContain('<meta name="robots" content="noindex">');
+    expect(atlas).toContain('<script type="module" src="./src/atlas.ts"></script>');
+  });
+
+  it("calls fetch once, with the path of a reader, and names no URL with a host", () => {
+    expect(entry.split("fetch(")).toHaveLength(2);
+    for (const reader of ["readMap(get)", "readFeeds(get, ", "readHealth(get)", "readInterests(get)"]) expect(entry).toContain(reader);
+    for (const text of [entry, read("atlas-view.ts"), read("feed-read.ts"), atlas]) expect(text).not.toMatch(/https?:|\/\/[a-z0-9.-]+[.:]/i);
+    for (const call of ["XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "import("]) expect(entry).not.toContain(call);
+  });
+
+  it("gives the globe and the list only the public map, not the map with the places", () => {
+    expect(entry).toContain("picture = publicMap(live, feeds);");
+    expect(entry).toContain("globe.show(picture, ");
+    expect(entry).not.toMatch(/drawMapView\(live|globe\.show\(live|live\.view/);
+  });
+
+  it("has a link from the local page and to it", () => {
+    expect(local).toContain('<a href="./atlas.html">Atlas</a>');
+    expect(atlas).toContain('<a href="./local.html">Live map</a>');
+  });
+});
+
+describe("the page of the public feed", () => {
+  const entry = read(FEED_ENTRY);
+
+  it("has each part of the page, asks the search engines not to list it, and has a link to and from the live map", () => {
+    for (const id of ["theme", "read", "sum", "problem", "topics", "globe", "map", "globe-tools", "words", "whole", "legend", "incidents", "unshaped"]) expect(feed).toContain(`id="${id}"`);
+    expect(feed).toContain('<meta name="robots" content="noindex">');
+    expect(feed).toContain('<script type="module" src="./src/public-feed.ts"></script>');
+    expect(feed).toContain('<a href="./local.html">');
+    expect(local).toContain('<a href="./public-feed.html">');
+  });
+
+  it("calls fetch once, with the path of the reader of the feed, and names no URL with a host", () => {
+    expect(entry.split("fetch(")).toHaveLength(2);
+    expect(entry).toContain("const get = (path: string): Promise<Response> => fetch(path, {");
+    expect(entry).toContain("readFeeds(get, ");
+    for (const text of [entry, read("feed-read.ts"), feed]) expect(text).not.toMatch(/https?:|\/\/[a-z0-9.-]+[.:]/i);
+    for (const call of ["XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "import("]) expect(entry).not.toContain(call);
+  });
+
+  it("reads no route with a person or a place", () => {
+    for (const route of ["readMap", "readHistories", "readHealth", "readInterests"]) expect(entry).not.toContain(route);
   });
 });

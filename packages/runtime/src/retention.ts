@@ -34,7 +34,7 @@ import {
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { envelope, frameTag, type RetiredEvent } from "./events.ts";
 import { observingSources } from "./observe.ts";
-import type { RuntimeState } from "./state-shape.ts";
+import { lastDrillStart, type RuntimeState } from "./state-shape.ts";
 
 /**
  * The default time after the last change of a dormant incident before it retires (AL-304): one day. Each route of the
@@ -150,20 +150,21 @@ function neededReports(state: RuntimeState, expectations: readonly Expectation[]
 const DRILL_RUN = `${DRILL_KIND}.run`;
 
 /**
- * This function gives the run reports of the last start of each drill: the filter of `drillRunOf`, with no copy and no
- * config. The verdict of a run reads its acknowledgment from the incident of the report. A retirement of the incident turns
- * a passed run into a failed run, and the failure calls (AL-187). The next start of the drill replaces the run.
+ * This function gives the run reports of the last start of each drill, on its schedule or on demand. The filter is that of
+ * `drillRunOf`, with no copy and no config. The verdict of a run reads its acknowledgment from the incident of the report. A
+ * retirement of the incident turns a passed run into a failed run, and the failure calls (AL-187). The next start of the drill
+ * replaces the run.
  */
-export function drillPins(state: Pick<RuntimeState, "drills" | "merge">): ReadonlySet<ReportId> {
+export function drillPins(state: Pick<RuntimeState, "drills" | "demands" | "merge">): ReadonlySet<ReportId> {
   const pins = new Set<ReportId>();
-  if (Object.keys(state.drills).length > 0) for (const report of state.merge.reports) if (lastRun(state, report)) pins.add(report.id);
+  if (Object.keys(state.drills).length > 0 || state.demands !== undefined) for (const report of state.merge.reports) if (lastRun(state, report)) pins.add(report.id);
   return pins;
 }
 
 // The report is a run of the last start of its drill (AL-187).
-function lastRun(state: Pick<RuntimeState, "drills">, report: Report): boolean {
+function lastRun(state: Pick<RuntimeState, "drills" | "demands">, report: Report): boolean {
   if (report.kind.code !== DRILL_RUN || report.onset === undefined) return false;
-  const start = state.drills[report.parameters["drill"]?.[0] ?? ""];
+  const start = lastDrillStart(state, report.parameters["drill"]?.[0] ?? "");
   return start !== undefined && report.onset >= start;
 }
 

@@ -9,7 +9,7 @@ import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { runCommand, type CommandOptions, type CommandResult } from "@procedures/shell/command";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
-import { copyTexts, decryptSource, differenceText, keyDifference, keysOfCopy, parseDecryptedSource, parseEncryptedSource, parseKeysArgs, PRIVATE_SOURCE_FORMAT, secretsText, sourceGaps, type CopySource, type PrivateSource } from "./private-source.ts";
+import { copyTexts, decryptSource, differenceText, encryptSource, keyDifference, keysOfCopy, mergeCopy, parseDecryptedSource, parseEncryptedSource, parseKeysArgs, PRIVATE_SOURCE_FORMAT, recipientsOf, secretsText, sourceGaps, type CopySource, type PrivateSource } from "./private-source.ts";
 import { startTelemetry } from "./telemetry.ts";
 
 const MAIL = { EMAIL_SMTP_HOST: "made-up-host", EMAIL_SMTP_PASS: "made-up-pass", EMAIL_SMTP_USER: "made-up-user" };
@@ -130,11 +130,75 @@ describe("the difference to a host", () => {
   });
 });
 
+describe("mergeCopy", () => {
+  it("makes a source from the first copy, and moves a key with one value in each copy to the shared part", () => {
+    const first = mergeCopy(undefined, { copy: "home", keys: { COPY_TOKEN: "t", EIA_API_KEY: "a", PING_URL: "p", OLD_KEY: "" }, settings: { id: "home" } }, ["PING_URL"]);
+    if (first.tag === "err") throw new Error(first.error.join(" "));
+    expect(first.value).toEqual(source({ home: { keys: { COPY_TOKEN: "t", EIA_API_KEY: "a" }, only: { PING_URL: "p" }, settings: { id: "home" } } }, {}));
+    expect(mergeCopy(first.value, { copy: "cloud", keys: { COPY_TOKEN: "t", EIA_API_KEY: "b" } })).toEqual({
+      tag: "ok",
+      value: source({ cloud: { keys: { EIA_API_KEY: "b" } }, home: { keys: { EIA_API_KEY: "a" }, only: { PING_URL: "p" }, settings: { id: "home" } } }, { COPY_TOKEN: "t" }),
+    });
+  });
+
+  it("stops at a key that one copy lacks, and at a name of --only that no copy has, with no value", () => {
+    expect(mergeCopy(TWO, { copy: "copy-c", keys: { EIA_API_KEY: "made-up-c" } })).toEqual({ tag: "err", error: ["The copy copy-c has no key COPY_TOKEN, but the copy copy-a has it."] });
+    expect(mergeCopy(TWO, { copy: "copy-c", keys: { EIA_API_KEY: "made-up-c" } }, ["COPY_TOKEN"]).tag).toBe("ok");
+    expect(mergeCopy(TWO, { copy: "copy-a", keys: { EIA_API_KEY: "x", COPY_TOKEN: "y" } }, ["NO_KEY"])).toEqual({ tag: "err", error: ["No copy has the key NO_KEY of --only."] });
+  });
+
+  it("gives each copy its own keys back, for each set of copies and in each order", () => {
+    const keys = fc.record({ A_KEY: fc.constantFrom("1", "2"), B_KEY: fc.constantFrom("1", "2"), C_KEY: fc.constantFrom("1", "2") });
+    fc.assert(
+      fc.property(fc.array(fc.tuple(fc.constantFrom("a", "b", "c"), keys), { minLength: 1, maxLength: 6 }), (parts) => {
+        let merged: PrivateSource | undefined;
+        for (const [copy, own] of parts) {
+          const next = mergeCopy(merged, { copy, keys: own });
+          if (next.tag === "err") throw new Error(next.error.join(" "));
+          merged = next.value;
+        }
+        for (const [copy, own] of new Map(parts)) expect(keysOfCopy(merged ?? source({}), copy)).toEqual(own);
+      }),
+      { seed: 277, numRuns: 200 },
+    );
+  });
+});
+
+describe("encryptSource", () => {
+  const answer = (stdout: string, calls: CommandOptions[] = []) => (_program: string, options: CommandOptions = {}): Promise<CommandResult> => {
+    calls.push(options);
+    return Promise.resolve({ exitCode: 0, stdout, stderr: "", success: true, duration: 1 });
+  };
+
+  it("gives the clear text only to the standard input", async () => {
+    const calls: CommandOptions[] = [];
+    expect(await encryptSource(TWO, ["age1aa", "age1bb"], "s.json", { run: answer(encrypted(TWO), calls) })).toEqual({ tag: "ok", value: encrypted(TWO) });
+    expect(calls[0]?.args).toEqual(["encrypt", "--input-type", "json", "--output-type", "json", "--filename-override", "s.json", "--age", "age1aa,age1bb"]);
+    expect(JSON.parse(String(calls[0]?.input))).toEqual(TWO);
+  });
+
+  it("refuses an output in the clear or with other names, with no value in the problem", async () => {
+    const less = source({ "copy-a": TWO.copies["copy-a"] ?? {} });
+    for (const text of [JSON.stringify(TWO), encrypted(less), "made-up-pass"]) {
+      const sealed = await encryptSource(TWO, ["age1aa"], "s.json", { run: answer(text) });
+      expect(sealed.tag).toBe("err");
+      expect(JSON.stringify(sealed)).not.toContain("made-up");
+    }
+  });
+
+  it("reads the recipients of the metadata", () => {
+    expect(recipientsOf(JSON.stringify({ sops: { age: [{ recipient: "age1aa", enc: "x" }, { enc: "y" }] } }))).toEqual(["age1aa"]);
+    for (const text of ["", "{}", '{"sops":{"age":null}}']) expect(recipientsOf(text)).toEqual([]);
+  });
+});
+
 describe("parseKeysArgs", () => {
   it("reads the arguments, and refuses bad arguments", () => {
     expect(parseKeysArgs(["s.json"])).toEqual({ source: "s.json", check: false, drop: false, alone: false });
     expect(parseKeysArgs(["s.json", "--copy", "home", "--drop", "--alone"])).toEqual({ source: "s.json", copy: "home", check: false, drop: true, alone: true });
     expect(parseKeysArgs(["s.json", "--check"])?.check).toBe(true);
+    expect(parseKeysArgs(["s.json", "--seal", "--recipient", "age1aa", "--recipient", "age1bb", "--only", "PING_URL"])?.seal).toEqual({ recipients: ["age1aa", "age1bb"], only: ["PING_URL"] });
+    for (const bad of [["a", "--seal", "--check"], ["a", "--seal", "--drop"], ["a", "--recipient", "age1aa"], ["a", "--seal", "--recipient", "AGE-SECRET-KEY-1"], ["a", "--seal", "--only", "x"]]) expect(parseKeysArgs(bad)).toBeUndefined();
     for (const bad of [[], ["--check"], ["a", "b"], ["a", "--check", "--drop"], ["a", "--what"], ["a", "--copy"]]) expect(parseKeysArgs(bad)).toBeUndefined();
   });
 });
@@ -212,4 +276,51 @@ describe.skipIf(process.platform === "win32")("deploy.ts keys", () => {
     expect(refused.stderr).toContain("The write removes 1 keys of the host.");
     expect(readFileSync(join(more.home, "secrets.env"), "utf8")).toContain("OLD_KEY=made-up-old");
   }, 60_000);
+
+  // This fake of sops encrypts each value with a text that holds the value in base64. Its decrypt reads that text back.
+  const FAKE = `#!${process.execPath}
+const { readFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+const each = (value, turn) => typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([name, field]) => [name, each(field, turn)])) : turn(value);
+if (args[0] === "encrypt") {
+  const age = args[args.indexOf("--age") + 1].split(",").map((recipient) => ({ recipient }));
+  const hidden = each(JSON.parse(readFileSync(0, "utf8")), (value) => "ENC[" + Buffer.from(JSON.stringify(value)).toString("base64") + "]");
+  process.stdout.write(JSON.stringify({ ...hidden, sops: { age } }));
+} else {
+  const { sops, ...fields } = JSON.parse(readFileSync(args.at(-1), "utf8"));
+  process.stdout.write(JSON.stringify(each(fields, (value) => JSON.parse(Buffer.from(value.slice(4, -1), "base64").toString()))));
+}
+`;
+
+  it("seals the private files of two hosts into one source, and the check of each host passes", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "alerts-private-source-"));
+    folders.push(folder);
+    const file = join(folder, "source.json");
+    writeFileSync(join(folder, "sops"), FAKE);
+    chmodSync(join(folder, "sops"), 0o755);
+    const host = (copy: string, secrets: string) => {
+      const home = join(folder, copy);
+      mkdirSync(home);
+      writeFileSync(join(home, "secrets.env"), secrets);
+      writeFileSync(join(home, "copy.json"), JSON.stringify({ format: "alerts-copy/1", id: copy, rank: 0 }));
+      const env = { ALERTS_HOME: home, PATH: `${folder}${delimiter}${process.env["PATH"] ?? ""}` };
+      return (...flags: readonly string[]): Promise<CommandResult> => runCommand(process.execPath, { args: [DEPLOY, "keys", file, ...flags], env, timeout: 30_000 });
+    };
+    const a = host("copy-a", "COPY_TOKEN=made-up-token\nEIA_API_KEY=made-up-a\nPING_URL=made-up-ping\n");
+    const b = host("copy-b", "COPY_TOKEN=made-up-token\n");
+    const none = await a("--seal");
+    expect([none.exitCode, none.stderr]).toEqual([1, "The source has no age recipient. Give the recipient of each host with --recipient.\n"]);
+    const first = await a("--seal", "--recipient", "age1aa", "--recipient", "age1bb", "--only", "PING_URL");
+    expect(first.stdout).toBe("The source has 0 shared keys and 1 copy, for 2 recipients. The copy copy-a has 3 keys.\n");
+    const before = readFileSync(file, "utf8");
+    const gap = await b("--seal");
+    expect([gap.exitCode, gap.stderr]).toEqual([1, "The copy copy-b has no key EIA_API_KEY, but the copy copy-a has it.\n"]);
+    expect(readFileSync(file, "utf8")).toBe(before);
+    writeFileSync(join(folder, "copy-b", "secrets.env"), "COPY_TOKEN=made-up-token\nEIA_API_KEY=made-up-b\n");
+    const second = await b("--seal");
+    expect(second.stdout).toBe("The source has 1 shared key and 2 copies, for 2 recipients. The copy copy-b has 2 keys.\n");
+    expect(recipientsOf(readFileSync(file, "utf8"))).toEqual(["age1aa", "age1bb"]);
+    expect(readFileSync(file, "utf8")).not.toContain("made-up");
+    for (const check of [await a("--check"), await b("--check")]) expect([check.exitCode, check.stderr]).toEqual([0, ""]);
+  }, 120_000);
 });

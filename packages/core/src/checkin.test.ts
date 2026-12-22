@@ -3,6 +3,7 @@ import { fakeClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
 import {
   agreedAt,
+  CHECK_IN_CODE_TEXT,
   CHECK_IN_LINK_TITLE,
   CHECK_IN_PRESS_TEXT,
   CHECK_IN_RECEIPT_TIME,
@@ -248,6 +249,12 @@ describe("checkInPlan: the ladder", () => {
     expect(pressed.press).toEqual({ text: CHECK_IN_PRESS_TEXT, about: { system: CHECK_IN_SYSTEM, id: CONFIG.id } });
     expect(messageSchema.safeParse(pressed).success).toBe(true);
     expect(pressed.key).toBe(reminderMessage(CONFIG, due, due.reminders[0]!).key);
+    // With `keypad`, the press asks for the code. The text is the same with a duress code and without one.
+    const coded = reminderMessage({ ...CONFIG, keypad: true }, due, due.reminders[0]!);
+    expect(coded.press).toEqual({ text: CHECK_IN_CODE_TEXT, about: { system: CHECK_IN_SYSTEM, id: CONFIG.id }, code: true });
+    expect(messageSchema.safeParse(coded).success).toBe(true);
+    expect(reminderMessage({ ...CONFIG, keypad: true, duress: { code: { secret: "CHECKIN_DURESS" } } }, due, due.reminders[0]!)).toEqual(coded);
+    expect(checkInConfigSchema.safeParse({ ...CONFIG, keypad: true }).success).toBe(true);
     expect(checkInConfigSchema.safeParse(drill).success).toBe(true);
     expect(checkInConfigSchema.safeParse({ ...CONFIG, drill: "yes" }).success).toBe(false);
   });
@@ -483,6 +490,8 @@ describe("checkInProblems", () => {
     expect(checkInProblems({ ...CONFIG, live: true, contacts: [CONFIG.contacts[1]!] }, context)).toHaveLength(1);
     const { code: _code, ...noCode } = CONFIG;
     expect(checkInProblems({ ...noCode, duress: { code: { secret: "CHECKIN_DURESS" } } }, context)).toHaveLength(1);
+    expect(checkInProblems({ ...noCode, keypad: true }, context)).toEqual([`The check-in ${CONFIG.id} asks for a code by the keys of the phone, and it has no usual code.`]);
+    expect(checkInProblems({ ...CONFIG, keypad: true }, context)).toEqual([]);
     expect(checkInProblems({ ...CONFIG, duress: { code: { secret: "CHECKIN_CODE" } } }, context)).toHaveLength(1);
     expect(checkInProblems({ ...CONFIG, duress: { code: { secret: "CHECKIN_DURESS" }, contacts: ["contact-z"] } }, context)).toHaveLength(1);
     expect(checkInProblems({ ...CONFIG, duress: { code: { secret: "CHECKIN_DURESS" }, contacts: [] } }, context)).toHaveLength(1);
@@ -557,6 +566,13 @@ describe("check-ins in the configuration", () => {
     expect(loadConfig(config([bad]), channels, store).problems.length).toBeGreaterThan(0);
     const problems = loadConfig(config([{ ...CONFIG, code: { secret: "NO_SUCH" } }]), channels, store).problems;
     expect(problems).toEqual(["The check-in daily names the secret NO_SUCH for a code, and the secret store has no value for it."]);
+    // A code for the keys of the phone has 4 to 10 digits. The problem names the secret, not the code.
+    const keypad: CheckInConfig = { ...CONFIG, keypad: true };
+    expect(loadConfig(config([keypad]), channels, store).problems).toEqual(["The check-in daily asks for its code by the keys of the phone, and the secret CHECKIN_CODE is not 4 to 10 digits."]);
+    for (const [code, count] of [["123", 1], ["1234", 0], ["1234567890", 0], ["12345678901", 1]] as const) {
+      expect(loadConfig(config([keypad]), channels, (name) => (name === "CHECKIN_CODE" ? code : store(name))).problems).toHaveLength(count);
+    }
+    expect(loadConfig(config([{ ...keypad, code: { secret: "NO_SUCH" } }]), channels, store).problems).toHaveLength(1);
     // A problem names ids and no address.
     for (const problem of loadConfig(config([bad, off]), channels, store).problems) expect(problem).not.toContain("+1555");
   });

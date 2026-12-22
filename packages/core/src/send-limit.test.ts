@@ -1,10 +1,10 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import type { ChannelDescriptor, ChannelId, CopyWatch, Delivery, EscalationPolicy, Incident, Level, PersonId, PlaceId, ReportId, WatchedPlace } from "./contracts.ts";
-import { exhaustions, route, type EscalationEnd, type EscalationHold, type EscalationStart, type Recipient, type Route } from "./delivery.ts";
+import { exhaustions, personsOfHold, route, type EscalationEnd, type EscalationHold, type EscalationStart, type Recipient, type Route } from "./delivery.ts";
 import { planDigests } from "./digest.ts";
 import { messageKey } from "./ids.ts";
-import { DEFAULT_SEND_LIMITS, eventAge, heldPersons, holdKey, isLimitedLevel, limitRoutes, limitShare, sendLimitProblems, sendLimitsOf, type SendLimits } from "./send-limit.ts";
+import { DEFAULT_SEND_LIMITS, eventAge, groupHolds, heldPersons, HOLD_PERSONS, holdKey, isLimitedLevel, limitRoutes, limitShare, sendLimitProblems, sendLimitsOf, type SendLimits } from "./send-limit.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const MINUTE = 60_000;
@@ -195,7 +195,8 @@ describe("limitRoutes", () => {
 
   it("gives the same holds for each order of the routes", () => {
     const routes = Array.from({ length: 30 }, (_, index) => entry(index % 15, { level: index % 2 === 0 ? "notice" : "urgent", due: T0 + (index % 7) * MINUTE, who: index < 15 ? person : other }));
-    const key = (holds: readonly EscalationHold[]): string[] => holds.map((hold) => holdKey(hold)).sort();
+    // A record of two persons gives one key for each person.
+    const key = (holds: readonly EscalationHold[]): string[] => holds.flatMap((hold) => personsOfHold(hold).map((who) => holdKey({ ...hold, person: who }))).sort();
     const expected = key(limitRoutes({ routes, deliveries: [], holds: [], limits: LIMITS, now: T0 }).holds);
     expect(expected.length).toBeGreaterThan(0);
     for (const seed of SEEDS) {
@@ -203,6 +204,64 @@ describe("limitRoutes", () => {
       const shuffled = routes.map((item) => ({ item, at: rng.next() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
       expect(key(limitRoutes({ routes: shuffled, deliveries: [], holds: [], limits: LIMITS, now: T0 }).holds), `seed ${String(seed)}`).toEqual(expected);
     }
+  });
+
+  describe("one record for the persons of a hold", () => {
+    const crowd = (count: number): PersonId[] => Array.from({ length: count }, (_, index) => `person-${String(index).padStart(5, "0")}` as PersonId);
+    // Each person watches each incident: the routes of a burst.
+    const burst = (incidents: number, persons: readonly PersonId[]): Route[] => Array.from({ length: incidents }, (_, index) => persons.map((who) => entry(index, { who, due: T0 + index }))).flat();
+
+    it("gives as many records for 200 persons as for one person", () => {
+      const persons = crowd(200);
+      const one = limitRoutes({ routes: burst(12, persons.slice(0, 1)), deliveries: [], holds: [], limits: LIMITS, now: T0 + HOUR });
+      const many = limitRoutes({ routes: burst(12, persons), deliveries: [], holds: [], limits: LIMITS, now: T0 + HOUR });
+      expect(one.holds).toHaveLength(9);
+      expect(many.holds).toHaveLength(9);
+      for (const hold of many.holds) expect(personsOfHold(hold)).toEqual(persons);
+      // Each route has the hold of its own person, with no list of the other persons.
+      for (const item of many.routes) if (item.held !== undefined) expect(item.held).toEqual({ incident: item.start.incident, level: "notice", person: item.person, episode: 0, at: T0 + HOUR });
+    });
+
+    it("holds each person of a record of the log, and gives no second hold", () => {
+      const persons = crowd(30);
+      const routes = burst(8, persons);
+      const first = limitRoutes({ routes, deliveries: [], holds: [], limits: LIMITS, now: T0 });
+      // The log keeps the records as JSON.
+      const logged = JSON.parse(JSON.stringify(first.holds)) as EscalationHold[];
+      const second = limitRoutes({ routes, deliveries: [], holds: logged, limits: LIMITS, now: T0 + MINUTE });
+      expect(second.holds).toEqual([]);
+      expect(heldOf(second.routes)).toEqual(heldOf(first.routes));
+      expect(second.routes).toEqual(first.routes);
+      // A person that is not in the record has no hold.
+      const late = limitRoutes({ routes: [entry(7, { who: "person-zz" as PersonId })], deliveries: [], holds: logged, limits: LIMITS, now: T0 + MINUTE });
+      expect(late.routes[0]!.held).toBeUndefined();
+    });
+
+    it("gives the same plans and the same notices for the records and for one record for each person", () => {
+      const persons = crowd(12);
+      for (const seed of SEEDS) {
+        const rng = random(seed);
+        const single: EscalationHold[] = Array.from({ length: 150 }, () => ({ incident: idOf(Math.floor(rng.next() * 6)), level: rng.next() < 0.5 ? "notice" : "urgent", person: persons[Math.floor(rng.next() * persons.length)]!, episode: Math.floor(rng.next() * 2), at: T0 + Math.floor(rng.next() * 3) * MINUTE }));
+        // The log has one hold for each escalation.
+        const holds = [...new Map(single.map((hold) => [holdKey(hold), hold])).values()];
+        const grouped = groupHolds(holds);
+        expect(grouped.length).toBeLessThan(holds.length);
+        const now = T0 + 5 * MINUTE;
+        const reports = Array.from({ length: 6 }, (_, index) => ({ id: idOf(index), headline: `Alert ${String(index)}` }));
+        expect(heldPersons(grouped, reports, HOUR, now), `seed ${String(seed)}`).toEqual(heldPersons(holds, reports, HOUR, now));
+        const routes = [0, 1].flatMap((episode) => Array.from({ length: 6 }, (_, index) => persons.map((who) => entry(index, { who, episode }))).flat());
+        expect(limitRoutes({ routes, deliveries: [], holds: grouped, limits: LIMITS, now }), `seed ${String(seed)}`).toEqual(limitRoutes({ routes, deliveries: [], holds, limits: LIMITS, now }));
+      }
+    });
+
+    it("puts at most HOLD_PERSONS persons in one record", () => {
+      const persons = crowd(HOLD_PERSONS * 2 + 1);
+      const records = groupHolds(persons.map((who) => ({ incident: idOf(1), level: "notice", person: who, episode: 0, at: T0 })));
+      expect(records.map((hold) => personsOfHold(hold).length)).toEqual([HOLD_PERSONS, HOLD_PERSONS, 1]);
+      expect(records.flatMap(personsOfHold)).toEqual(persons);
+      // The first person is in the key, thus each record has its own key.
+      expect(new Set(records.map(holdKey)).size).toBe(3);
+    });
   });
 
   it("gives a place first to a route with a started send, and never holds it, also past the limit", () => {

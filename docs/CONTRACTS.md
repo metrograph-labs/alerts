@@ -373,6 +373,8 @@ An age check gives `age`, the age of the newest item, and `limit`, its hand limi
 
 A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds each time with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
 
+A gate holds the count of the canary failures of each source on recorded ages (`packages/runtime/src/canary-rate.test.ts`). It replays each record with the judge and the window of the runtime, and it fails when a source has more failures than the bound of its record. The script `packages/runtime/scripts/canary-rates.ts` prints the rate of each source from the file of the ages of a copy. With `--out`, it writes the records of the gate.
+
 The health is a pure fold. `observeFetch` adds one record, and `advanceHealth` moves the time. Each step gives the changes of state as transitions, and the time of its next timer in `wakeAt`. A replay of the transitions against the document finds each change that the document does not permit. Tests replay random records, and compare each state with a direct calculation from the records.
 
 A source that is down is a system report. The section [System reports](#system-reports) tells the rules.
@@ -556,6 +558,7 @@ A redundancy report (AL-90) tells that a function of the alert chain lost a path
 - The facts of a line are the function, the stage and the points. A new down part that leaves the same points gives no update.
 - A function with its full redundancy ends each line. A snapshot with no list keeps each open line of a function.
 - A person gets the redundancy reports only when the person watches `{ system: "alerts.function" }`.
+- The gauge `alerts.chain.paths` gives the count of the independent paths of each function: the smallest count of failures that stops it. A part that each path needs makes the count 1, and a stopped function has the count 0.
 
 A clock report has no area. Its subject is `{ system: "alerts.clock", id: "wall" }`. Its kind is `system.clock.step`, with the severity `minor` and the urgency `past`. Thus it gets `digest` at most:
 
@@ -1023,6 +1026,7 @@ Each copy loads the same configuration: `config.json` and the parts. The sync of
 - `leaveChannels`: the ids of the channels that this copy leaves to the other copies (AL-55). The section "The channels that a copy leaves" tells the rules.
 - `sounder`: the sounder channel of this copy (AL-41). The section "The sounder of a copy" tells the rules.
 - `mesh`: the mesh channel of this copy (AL-41-wire). The section "The mesh link of a copy" tells the rules.
+- `weatherRadio`: the weather radio of this copy. The section "The weather radio of a copy" tells the rules.
 - `drift`: the drift checks of the host of this copy (AL-139). The section "System reports" tells their lines.
 - `phoneIntake`: the origin that a phone opens for the intake of this copy (AL-273). The section "The check-in link of a reminder" tells the rules.
 - The same origin gives the link of the section "The acknowledgment link of a life-safety message".
@@ -1031,11 +1035,15 @@ Without `copy.json`, the runtime is the only copy. It has rank 0 and no exchange
 
 The runtime reads `copy.json` at its start, and the reload hook watches it with `config.json` and `secrets.env`. A change that passes the check restarts the runtime. A file with problems gives way to the last good set of the private files, and a problem holds no address and no URL.
 
-The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spans of one copy, for example `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL`. The runtime reads it at its start, before the context of the traces:
+The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spans, the metrics and the log records of one copy, for example `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL`. The runtime reads it at its start, before the context of the traces:
 
 - It sets only the variables with the prefix `OTEL_`. A variable of the environment keeps its value.
 - The runtime does not set a variable with no `OTEL_` prefix, and the log tells its name. Thus the file changes no port and no key.
 - With no endpoint, the runtime loads no exporter, and no span leaves the process. A missing file is not a problem.
+- The variable `OTEL_TRACE_VIEW_URL` gives the address of the view of one trace, with `{traceId}` in it. The health gives this address to the local page.
+- With the address, the error view of a failed read has a link to the trace of that read. The runtime refuses an address with a user part.
+- With an endpoint, each line of the output of the runtime also goes to the log export, as the event `alerts.output.line`. The record has the level, the text and the trace of the pass. The lines before the start of the export are in the log file only.
+- `OTEL_LOGS_EXPORTER=none` stops the export of the log records. The log file keeps each line.
 - The reload hook does not watch the file. A change needs a restart of the runtime.
 
 ### The channels that a copy leaves
@@ -1078,6 +1086,18 @@ The home node of the mesh channel is on the computer of one copy. Only that copy
 - A copy with no field `mesh` names the channel `mesh` in `leaveChannels`. Without it, a step on the channel stops the start of that copy.
 - A copy with the field `mesh` does not leave the channel.
 
+### The weather radio of a copy
+
+An SDR dongle and its antenna are on the host of one copy. Thus the field `weatherRadio` of `copy.json` turns on the source of the weather radio on that copy:
+
+- `frequency`: the channel of the transmitter in hertz, for example `162550000`. A frequency that is not one of the 7 channels stops the start.
+- `coverage`: the SAME codes of the counties that the transmitter serves, with 6 digits each.
+- `ppm`, `gain` and `device`: the frequency error of the dongle, its gain and its index. The defaults are 0, an automatic gain and the first dongle.
+- The first fetch starts `rtl_fm` and `multimon-ng` with no shell. The stop of the runtime stops them.
+- When a program stops or is not on the host, each fetch fails. The health of the source tells the reason. The receiver starts again after its backoff.
+- A copy with no field has no such source, and it loads no code of the receiver. The other copies get the reports by the exchange.
+- An older runtime refuses the field. Add the field only after each copy has the code that reads it.
+
 ### The rank wait
 
 A copy waits `rank × RANK_DELAY` before each send: the knob `rank_wait` of the escalation. `RANK_DELAY` is 30 seconds, the sum of four times:
@@ -1118,12 +1138,14 @@ Each copy reads the log of each other copy, and adds the shared events to its ow
 The shared events are the parts of the merge state and of the delivery ledger:
 
 - the reports of each `fetch` event, with no fetch record and no cursor
+- the status messages and the missed starts of the drills of an event `system`, as the reports of a `fetch` event (`sharedSystemReport`)
 - the events `delivery`, with no copy id, because a copy id names the tries of a send in one copy
 - the events `ended`, `back`, `acknowledgment`, `cancelled` and `escalation-end`
 
 The other events stay in their copy, because each copy has its own sources, health and channels:
 
-- the events `started`, `observation`, `system`, `escalation`, `clock`, `recovered` and `drill`
+- each other report of an event `system`
+- the events `started`, `observation`, `escalation`, `clock`, `recovered` and `drill`
 - the events of the tries of a send: `attempt`, `settled` and `refused`
 - the event `calls`: the calls of the channels in one pass, for the measure of a shared channel (AL-147)
 
@@ -1455,6 +1477,7 @@ The core function `limitRoutes` applies the send limit of each person to the rou
 - A send in flight or a refused send keeps its place, because its due time is early.
 - A route with a send in flight, or with an open copy in the log, gets a place before each other new route. It does not get a hold, because the phone can already have its message.
 - A new escalation with no place gets a hold. The hold is an event `hold` of the log of the copy. It is not shared.
+- One event tells the hold of each person with the same incident, level, episode and time (`groupHolds`, `EscalationHold.others`). It has at most 1,000 persons (`HOLD_PERSONS`). Thus the events of a burst grow with its incidents, not with its incidents times the persons.
 - A held escalation sends nothing in its episode. Its cancels go. It has no exhaustion and no overdue send. The next digest tells its incident.
 - A person with a hold in the window gets one private notice of the kind `system.limit.held` (AL-81). Its address is the person, thus no other person gets it.
 - The person is the only fact of the notice. Thus a later hold in the window gives no new report. The line ends one window after the last hold.
@@ -1606,6 +1629,27 @@ The record of a digest:
 - Each step of a person sends one digest for each digest time, across the copies. A digest delivery of the step at or after the digest time keeps the step quiet.
 - Thus the entries that only one copy knows, for example its own system reports, wait for the next digest. A night entry of that kind gets no second message.
 - The title gives the count of the entries. The body has one line for each entry, after its level when that level is not `digest`.
+
+## The status messages
+
+A person can get two status messages. The field `status` of the person in the configuration turns them on. Without it, the person gets none.
+
+- `daily`: the local time and the zone of the status of each day. The status tells the threat level of each place, the sources that are down, the other copies and the open alerts.
+- `changes: true`: one message at each change of the threat level of a place. The threat level is the highest level of the live real incidents at the place for the person.
+- `calm`: the time that a place stays below its level before the fall gives a message. The default is 30 minutes (`DEFAULT_STATUS_CALM`). A rise gives its message at once.
+
+The rules of `statusStep`:
+
+- Each message is a private system report of the kind `system.status.daily` or `system.status.level`. It reaches the level `notice` at most. Thus the policy `notice` of the person gives its channels, and the quiet window applies.
+- An alert of the level `digest` changes no threat level. It is in the daily status only.
+- An alert that ends and starts again in the calm time gives no message. A place falls to the highest level of its calm time.
+- Only one copy starts a message (`reportsShared`). The exchange gives the status messages to the other copies, thus a handover or a restart sends no message again.
+- Each copy has the message in its merge state. Thus another copy sends it when the first copy stops before its send. The ledger keeps one send of each message.
+- A runtime that was down at the daily time sends the status when it comes back.
+- The message of a place with no alert ends after 24 hours (`STATUS_CLEAR_HOLD`).
+- A level of `none` tells only that the system has no open alert at the place. The daily status also tells the sources that are down.
+
+The counter `alerts.status.messages` counts the messages that a copy started. Its attributes are the type and the new level, and it names no person and no place.
 
 ## Levels and the first night rule
 
@@ -1959,6 +2003,8 @@ The runtime with the profile `daemon` writes `host/logs/runtime-memory.json` one
 | `blocks.others` | The count of the blocks of the other phases. |
 | `blocks.longest` | The 5 longest blocks, each with its phase, its size `ms` and its start `at`. |
 
+`node scripts/block-counts.ts` of `packages/runtime` reads this file one time on the host. It gives the count and the rate of the blocks of each phase since the good start. It also gives a verdict for the steps before the view. The exit code is 0 for a run of 2 h or longer with no block there, 1 for a block there, and 3 for no verdict.
+
 The counts and the longest blocks start at the good start, when the watch of the event loop starts. The file only shows the memory. It changes no setting of the runtime.
 
 ### The deploy of new code (AL-89)
@@ -2011,6 +2057,10 @@ One encrypted source gives the keys and the settings of each copy (`private-sour
 - `deploy.ts keys <source>` starts `sops` with no shell and writes `secrets.env` and `copy.json` with the steps of `deploy.ts files`. The decrypted text goes to no other file.
 - The write refuses to remove a key of the host. The flag `--drop` permits it. A new host with no `copy.json` names its copy with `--copy <id>`.
 - SOPS finds the age key of the host by its own rules, for example with the variable `SOPS_AGE_KEY_FILE`. The host needs the program `sops`.
+- `deploy.ts keys <source> --seal --recipient <age>` puts `secrets.env` and `copy.json` of the host into the source. It makes the source when there is none, and it changes no file of the home folder.
+- The seal needs `sops` 3.10 or later, because the clear text goes only to its standard input. The recipients of the source stay, and `--recipient` adds one.
+- A key with the same value in each copy goes to `shared`. `--only <name>` marks a key that not each copy needs. A gap between the copies stops the seal, and the source stays as it is.
+- A second host cannot read a source that is not encrypted for it. Thus the first seal gives the recipient of each host.
 
 The two slots keep each start on the code of one commit:
 
@@ -2268,7 +2318,35 @@ A copy that stops for the full window of a start tells nothing in that time. Thu
 - A copy that answers after the end of the window with no starts gives the reason `no-read`, not a pass. A copy of an older build gives no starts.
 - The open line keeps its due start in its facts. Thus a restart of this copy does not end the line or move the start.
 - The time of the miss is a timer of the view (`drillWatchAt`).
-- When the stopped copy comes back, it also reports its own `missed` line. System reports are not shared, thus the person gets two notices of one miss.
+- The exchange gives the missed starts to each copy (`sharedSystemReport`). The first copy that tells of a missed start gives the only notice of it (`drillMissesTold`).
+- When the stopped copy comes back, it reads each other copy before its first view, for one time limit or less. Thus it sees the notice of the watch, and it opens no `missed` line.
+- When the copy comes back before the grace of the watch, it opens its `missed` line, and the watch opens none.
+- With an older build in one copy, the person gets the two notices, as before. A copy that reads no other copy also gives its own notice.
+
+The operator can also start one run of a drill at once. The procedure `alerts.drill.start` takes `{ drill }`, the id of a drill of the configuration:
+
+- It is on the listener of the intake of the operator: `POST /tell/alerts.drill/start`. The function `drillStartCall` of the runtime calls it.
+- Only the token of `tell.token` gets it. The tokens of the links and of the reports get a refusal.
+- The call writes the event `drill-demand`, and it starts the next pass. That pass makes the report of the run and sends it.
+- The run has the report, the receipts, the wait `ackWithin`, the verdict and the lines of a run of the schedule.
+- The window of the starts and the time `every` are rules of the schedule. They do not refuse a call.
+- The schedule counts only its own starts (`RuntimeState.drills`). Thus a run on demand does not move the next start of the schedule.
+- A run on demand after a missed start ends the line `missed`, because the run tests the path.
+- The exchange gives only the starts of the schedule. Thus a run on demand does not hide a missed start from the other copies.
+
+A success gives `{ ok: true, at, until }`: the start of the run and the end of its wait. A refusal writes nothing, and it gives a reason:
+
+- `invalid`: the input is not the id of one drill.
+- `unknown`: this copy starts no drill with this id.
+- `running`: the last run waits for its acknowledgment, or its line is open. Two runs that wait together hide a verdict.
+- `quiet`: the start is in the quiet window of the person, or that window opens in the time `ackWithin` (`drillInQuiet`).
+- `scheduled`: the schedule starts a run in the time `ackWithin`. That run hides the verdict of the run on demand.
+
+Each call has a span and a log record with the name `alerts.drill.start`. The histogram `rpc.server.call.duration` counts it:
+
+- The attribute `alerts.drill.outcome` tells the result, and `error.type` tells an error.
+- The span and the log record have the id of the drill in `alerts.drill.id`, only for a drill that this copy starts.
+- The log of the program gets one line with the outcome. No signal holds a token or a person.
 
 The next steps are these:
 
@@ -2483,7 +2561,8 @@ Each call has a span `alerts.ack`, and the histogram `rpc.server.call.duration` 
 Each reminder call of a check-in can ask for the key 1 (AL-273). The Function of the press writes each press to Twilio Sync. The copy reads it (AL-278).
 
 - A reminder gets the field `press` of `Message`: the text `Press 1 to check in.` and the check-in that it is about.
-- A check-in with a code or a duress code gets no press. The person checks in with the link. AL-276 adds codes by the keypad.
+- A check-in with a code or a duress code gets no press. The person checks in with the link.
+- With `keypad: true`, the reminder call of such a check-in asks for the code. See "The code by the keys of the phone".
 - The Twilio call channel asks for one key only when its option `press` gives an address. Without it, the call has no `<Gather>`.
 - The address is the protected Function `/checkin` of the service of the outage call. Twilio signs each request to it.
 - The address holds only the id of the check-in and the id of the copy. It holds no token.
@@ -2522,6 +2601,21 @@ The security gain:
 - The servers of Twilio do not need a route to the copy. A copy behind a proxy of only the private network gets each press.
 - The old variables `CHECKIN_URL_<COPY>` and `CHECKIN_TOKEN_<COPY>` stay on Twilio, because a deploy removes no variable. Remove them by hand.
 
+#### The code by the keys of the phone
+
+A check-in with a code can take it by the keys of the phone. The field `keypad` of the check-in turns it on. The default is off.
+
+- The call says `Enter your code and press the hash key to check in.` The text is the same with a duress code and without one.
+- Each code is 4 to 10 digits. The configuration check refuses another code. It names the secret, not the code.
+- The address of the press has `code=1`. The Function takes 1 to 10 digits and writes them to the field `code` of the item.
+- The Function does not know the code. After each code the call says the same text: the code is received.
+- The copy checks the code with the check of the check-in page. The usual code is a tap, and the duress code is a duress tap.
+- The log line of the copy is the same for the two codes. A code that is not correct does not close the window of the reads.
+- No log line, health field, note or reply holds a digit of a code.
+
+The risk: the code goes through Twilio. The Sync item holds it for 1 hour, and the record of the call can keep the digits. A person
+who reads the Twilio account can then find a duress code. Leave `keypad` off when that is not acceptable. The link of the push message sends no code to Twilio.
+
 #### The fault cases
 
 The tests of `checkin.test.ts` cover these cases:
@@ -2556,7 +2650,7 @@ The contracts carry only ids: `PersonId` and `PlaceId`. The runtime gets people,
 The core gives the format of the private configuration, `AlertConfig` (`alerts-config/1`). The repository holds no configuration. Each copy of the system loads the same configuration.
 
 - `places`: the id, a label, a position, the region codes and the buffer of each place. The field `sharePosition` names the sources that get the position.
-- `people`: the `PersonWatch` of each person, a label, and the escalation policies of the person. The field `defaults` gives the inputs of the default layers of the interest graph (`docs/RELEVANCE.md`).
+- `people`: the `PersonWatch` of each person, a label, and the escalation policies of the person. The field `defaults` gives the inputs of the default layers of the interest graph (`docs/RELEVANCE.md`). The field `status` turns on the status messages.
 - `contacts`: the address of a person on a channel. A value of an address is a text, or a reference `{ secret: "NAME" }` to a key of the secret store.
 - `policies`: the escalation policies of each person with no policies of their own.
 - `spend`: the money rules of each paid provider account. An entry has the monthly cap and its reserve in US dollars, the floors of the balance and the time zone of the month.
@@ -2871,6 +2965,19 @@ The API also serves the built local page (`packages/site/dist`) on the same addr
 - The page is stale when a source file of a package is newer than `local.html`. The source files are `PAGE_SOURCES`.
 - An install with `--prod` has no `vite`, thus a copy on that install serves no page. The warning does not change the exit code of `status`.
 
+#### The atlas
+
+The page `atlas.html` shows the whole system on one page. The runtime serves it next to `local.html`. It names no person and no place, thus a person can show it to others.
+
+- The milestones: one bar for each milestone of [`ROADMAP.md`](ROADMAP.md). The plugin `milestonesFile` counts the items at the build and writes the bars into the page. A status that the plugin does not know stops the build.
+- The live public incidents: a globe, and a flat map in a browser with no WebGL 2. `publicMap` keeps only the incidents of the feed (`GET /feed`). Thus a private report and a report of the system are not on the page. It also removes each place and the basemap.
+- The calculation of one priority (`prioritySteps`): the reports, the merge, the facts, the standard table, the level of the copy and the shadow score.
+- The setup (`setupGraph`): the counts of the sources, the watched kinds, the copies, the places, the channels and the people. A part with no read has no count.
+- The risk of the present (`riskPanel`): the band of the CAP certainty for each kind with a live incident at a watched place. The page holds each security chance, because the area of such an alert is much larger than the reach of one event.
+- The sources: the health panel of the local page.
+
+The map comes first in each refresh, and the other routes only after a good map. Each read of a refresh sends one `traceparent`. A failed read of the map shows the shared error view. The public site also has the page, with the bars and the error view only.
+
 ### The health route
 
 The route `GET /health` of the runtime gives the `HealthPayload` of `healthPayload`. The page reads it on its own origin, next to the map. `healthPayloadSchema` checks it.
@@ -2923,6 +3030,15 @@ The feed is the history with no person and no place. The route reads the query `
 - `at`, `since`, `next` and `regions`: the fields of the history.
 
 The feed drops each incident with a report of the system (`SYSTEM_SOURCE`). These reports tell the state of the copies, the channels and the accounts.
+
+The first reader is the page of the public feed (`public-feed.html` of the site). The API serves it next to the local page, on the loopback address. The page reads no other route.
+
+- The page reads `GET /feed` on its own origin every 30 seconds, and it keeps the feed with `addFeed`. Every 10 minutes it reads the whole feed. Only that read drops an incident that the runtime retired.
+- It shows the live incidents on the globe or on the flat map, and in a list. The buttons above the map keep one category.
+- The color is the severity that the source gives. The feed has no level, thus the page shows none. The atlas (`atlas.html`) also reads the feed. It gets the level of each incident from `GET /map`.
+- After a failed read, the page keeps the last feed with its time, and it shows the shared error view.
+
+A reader that keeps the feed in a storage uses `syncFeed` of the package `feed-store`. Its option `whole` reads the whole feed. Use it at intervals, for the same reason.
 
 ### The history
 
@@ -2991,6 +3107,9 @@ Each entry has these fields:
 - `mutes`: the mutes of the graph.
 - `labels`: the label of each node of the rows, from the places, the labels of the graph and the taxonomy.
 - `problem`: the problem of the join, when the load refused the defaults. Then the rows are of the graph that the person keeps.
+- `plan`: the plan of the person (`personPlan`). It is absent when the caller gives no recipients.
+
+The plan has the policies of the person and a list of cases. Each case is one kind, one subject and one level, and it has the steps that the channel rules remove. The functions `policyFor` and `ruleSteps` make each case, as they do for a real incident. A rule changes only the statuses `system`, `test` and `exercise`. The plan holds no address. The panel Alert plans of the local page shows it.
 
 The configuration does not change in a process. Thus the runtime makes the payload one time, at its start.
 

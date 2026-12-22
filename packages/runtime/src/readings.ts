@@ -6,9 +6,10 @@
  * A broken file goes into quarantine, and the store starts empty. A source does not give its old readings again. Thus
  * each series then has no read until its history has enough values again.
  */
-import type { DatabaseSync, SQLOutputValue, StatementSync } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { checkWith, DEFAULT_BASELINE, readingSchema, type BucketReads, type Duration, type Instant, type Reading, type SignalUnit, type SourceId } from "@mark1russell7/alerts";
 import { migrate, openDatabase, openOrQuarantine, setAutocheckpoint, transaction, type Migration } from "@mark1russell7/sqlite";
+import { sqliteTrace } from "@mark1russell7/sqlite/otel";
 import { type AutoCheckpointing } from "./checkpoint-worker.ts";
 
 /** The name of the file of the store in the home folder of the instance. */
@@ -136,6 +137,21 @@ function readingOf(body: unknown): Reading | undefined {
   return checked.tag === "ok" ? checked.value : undefined;
 }
 
+// The statements of the store that are not in `SERIES_STATEMENTS`.
+const STATEMENTS = {
+  put: `INSERT INTO readings (source, measure, series, version, at, observation, body) VALUES ($source, $measure, $series, $version, $at, $observation, $body)
+     ON CONFLICT DO NOTHING`,
+  read: "SELECT body FROM readings WHERE source = $source AND measure = $measure AND series = $series AND at >= $since ORDER BY at, observation, version",
+  drop: "DELETE FROM readings WHERE at < $before",
+  total: "SELECT count(*) AS n FROM readings",
+  putUnit: "INSERT INTO unit_reads (bucket, unit, signal) VALUES ($bucket, $unit, $signal) ON CONFLICT DO NOTHING",
+  readUnits: "SELECT bucket, unit, signal FROM unit_reads WHERE bucket >= $since ORDER BY bucket, unit",
+  dropUnits: "DELETE FROM unit_reads WHERE bucket < $before",
+} as const;
+
+/** The name of the store in its SQLite spans: the attribute `db.namespace`. It is a name and not a path, because a path can hold a user name. */
+const READINGS_NAMESPACE = "readings";
+
 /**
  * This function opens the store in a SQLite file, and makes its folder. A file that does not open goes into quarantine,
  * and the store starts empty. The file is in WAL mode with `synchronous` at `NORMAL`. Thus a crash can lose the last
@@ -143,7 +159,7 @@ function readingOf(body: unknown): Reading | undefined {
  */
 export function openReadingStore(path: string): FileReadingStore {
   const open = (file: string): DatabaseSync => {
-    const db = openDatabase(file, { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true });
+    const db = openDatabase(file, { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true, trace: sqliteTrace({ namespace: READINGS_NAMESPACE }) });
     try {
       migrate(db, MIGRATIONS);
       // A newer part keeps its table. A read of the units that then fails goes to the hook of the faults, not to quarantine.
@@ -155,27 +171,15 @@ export function openReadingStore(path: string): FileReadingStore {
     }
   };
   const { value: db, quarantined } = openOrQuarantine(path, open);
-  const put = db.prepare(
-    `INSERT INTO readings (source, measure, series, version, at, observation, body) VALUES ($source, $measure, $series, $version, $at, $observation, $body)
-     ON CONFLICT DO NOTHING`,
-  );
-  const read = db.prepare("SELECT body FROM readings WHERE source = $source AND measure = $measure AND series = $series AND at >= $since ORDER BY at, observation, version");
-  const firstRef = db.prepare(SERIES_STATEMENTS.firstRef);
-  const nextRef = db.prepare(SERIES_STATEMENTS.nextRef);
-  const firstVersion = db.prepare(SERIES_STATEMENTS.firstVersion);
-  const nextVersion = db.prepare(SERIES_STATEMENTS.nextVersion);
-  const scans: Readonly<Record<ScanOrder, StatementSync>> = { forward: db.prepare(SERIES_STATEMENTS.forward), back: db.prepare(SERIES_STATEMENTS.back) };
+  // Each call prepares its statements. The store keeps no statement from its open, thus a store that opened before the
+  // telemetry started also gives a span for each statement.
   const refOfRow = (row: Record<string, SQLOutputValue> | undefined): SeriesRef | undefined =>
     row === undefined ? undefined : { source: String(row["source"]) as SourceId, measure: String(row["measure"]), series: String(row["series"]) };
-  const drop = db.prepare("DELETE FROM readings WHERE at < $before");
-  const total = db.prepare("SELECT count(*) AS n FROM readings");
-  const putUnit = db.prepare("INSERT INTO unit_reads (bucket, unit, signal) VALUES ($bucket, $unit, $signal) ON CONFLICT DO NOTHING");
-  const readUnits = db.prepare("SELECT bucket, unit, signal FROM unit_reads WHERE bucket >= $since ORDER BY bucket, unit");
-  const dropUnits = db.prepare("DELETE FROM unit_reads WHERE bucket < $before");
   return {
     quarantined: quarantined?.folder,
     add: (readings) =>
       transaction(db, () => {
+        const put = db.prepare(STATEMENTS.put);
         let added = 0;
         for (const reading of readings) {
           const { source, measure, series, at, observation } = reading;
@@ -185,34 +189,39 @@ export function openReadingStore(path: string): FileReadingStore {
         return added;
       }),
     series: (ref, since) =>
-      read.all({ source: ref.source, measure: ref.measure, series: ref.series, since }).flatMap((row) => readingOf(row["body"]) ?? []),
+      db.prepare(STATEMENTS.read).all({ source: ref.source, measure: ref.measure, series: ref.series, since }).flatMap((row) => readingOf(row["body"]) ?? []),
     refs: () => {
       // A skip scan: each next series is one seek after the key of the series before it.
       const refs: SeriesRef[] = [];
+      const firstRef = db.prepare(SERIES_STATEMENTS.firstRef);
+      const nextRef = db.prepare(SERIES_STATEMENTS.nextRef);
       for (let ref = refOfRow(firstRef.get()); ref !== undefined; ref = refOfRow(nextRef.get({ ...ref }))) refs.push(ref);
       return refs;
     },
     versions: (ref) => {
       const key = { source: ref.source, measure: ref.measure, series: ref.series };
       const versions: string[] = [];
+      const firstVersion = db.prepare(SERIES_STATEMENTS.firstVersion);
+      const nextVersion = db.prepare(SERIES_STATEMENTS.nextVersion);
       for (let row = firstVersion.get(key); row !== undefined; row = nextVersion.get({ ...key, version: versions.at(-1)! })) versions.push(String(row["version"]));
       return versions;
     },
     scan: function* (ref, version, from, to, order) {
-      for (const row of scans[order].iterate({ source: ref.source, measure: ref.measure, series: ref.series, version, from, to })) {
+      for (const row of db.prepare(SERIES_STATEMENTS[order]).iterate({ source: ref.source, measure: ref.measure, series: ref.series, version, from, to })) {
         const reading = readingOf(row["body"]);
         if (reading !== undefined) yield reading;
       }
     },
     addUnitReads: (reads) =>
       transaction(db, () => {
+        const putUnit = db.prepare(STATEMENTS.putUnit);
         let added = 0;
         for (const { unit, signal } of reads.units) added += Number(putUnit.run({ bucket: reads.bucket, unit, signal: signal ? 1 : 0 }).changes);
         return added;
       }),
     unitReads: (since) => {
       const buckets: { bucket: Instant; units: SignalUnit[] }[] = [];
-      for (const row of readUnits.all({ since })) {
+      for (const row of db.prepare(STATEMENTS.readUnits).all({ since })) {
         const bucket = Number(row["bucket"]);
         if (buckets.at(-1)?.bucket !== bucket) buckets.push({ bucket, units: [] });
         buckets.at(-1)?.units.push({ unit: String(row["unit"]), signal: Number(row["signal"]) !== 0 });
@@ -221,10 +230,10 @@ export function openReadingStore(path: string): FileReadingStore {
     },
     prune: (before) =>
       transaction(db, () => {
-        dropUnits.run({ before });
-        return Number(drop.run({ before }).changes);
+        db.prepare(STATEMENTS.dropUnits).run({ before });
+        return Number(db.prepare(STATEMENTS.drop).run({ before }).changes);
       }),
-    count: () => Number(total.get()?.["n"] ?? 0),
+    count: () => Number(db.prepare(STATEMENTS.total).get()?.["n"] ?? 0),
     // The worker of checkpoints turns the automatic checkpoint of this connection off (AL-222).
     autoCheckpoint: (pages) => setAutocheckpoint(db, pages),
     close: () => db.close(),

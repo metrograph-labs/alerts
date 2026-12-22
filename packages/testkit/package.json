@@ -36,7 +36,7 @@
     "@mark1russell7/rigor-proxy": "^0.3.2",
     "@mark1russell7/rigor-testkit": "^0.1.20",
     "@mark1russell7/service": "^0.13.2",
-    "@mark1russell7/sqlite": "^0.8.0",
+    "@mark1russell7/sqlite": "^0.9.0",
     "@mark1russell7/text": "^0.0.18",
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@procedures/json": "^0.68.0",
@@ -45,11 +45,14 @@
     "polite-crawler": "^0.8.1"
   },
   "devDependencies": {
+    "@mark1russell7/boundaries": "^0.4.0",
     "@mark1russell7/cue": "^2.0.0",
     "@mark1russell7/rigor-bench": "^0.3.2",
     "@mark1russell7/rigor-statistics": "^0.2.30",
+    "@swc/core": "^1.15.0",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
+    "dependency-cruiser": "^18.7.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   }

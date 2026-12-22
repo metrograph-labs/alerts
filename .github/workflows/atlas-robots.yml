@@ -1,0 +1,39 @@
+# The robots check of the planned sources. Each week, one job reads the robots.txt of each host that has a planned source
+# in packages/atlas/data/sources.json, one time for each host. The job fails when a rule forbids the path of a source.
+# Then a person gives the source a different path or a different decision. A host with no answer does not stop the job.
+# The job sends requests to outside servers, so it operates in CI only, and not on a pull request.
+name: Atlas robots
+
+on:
+  schedule:
+    - cron: "49 5 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-robots-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  robots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - name: Check the robots.txt of each planned source
+        working-directory: packages/atlas
+        run: node scripts/check-robots.ts

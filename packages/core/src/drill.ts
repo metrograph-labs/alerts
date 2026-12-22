@@ -97,6 +97,17 @@ export function drillVerdict(drill: DrillConfig, run: DrillRun, at: Instant): Dr
 }
 
 /**
+ * This function tells if a run that starts at the time `at` reaches the quiet window of the person. The run reaches it when
+ * `at` is in the quiet window, or when that window opens before the end of the time of the acknowledgment. Such a run can
+ * wake the person. Thus no run starts then, on its schedule or on demand.
+ */
+export function drillInQuiet(drill: DrillConfig, at: Instant, quiet: QuietWindow): boolean {
+  if (inQuietWindow(quiet, at)) return true;
+  const opening = nextBoundary(at, quiet);
+  return opening !== undefined && opening.at < at + drill.ackWithin;
+}
+
+/**
  * This function gives the next start of a drill at the time `at` or later. A timer can wait for it. The start is in the
  * window of the drill, and it is `every` or more after the last start. The time of the acknowledgment from the start
  * ends before the next quiet window of the person. Thus a drill does not wake the person in the quiet window.
@@ -108,15 +119,9 @@ export function nextDrillAt(drill: DrillConfig, runs: readonly DrillRun[], at: I
   const last = lastRun(runs, drill.id);
   let time = last === undefined ? at : Math.max(at, last.at + drill.every);
   for (let step = 0; step < SEARCH_LIMIT; step += 1) {
-    const window = !inWindow(time, drill.window) ? drill.window : quiet !== undefined && inQuietWindow(quiet, time) ? quiet : undefined;
-    if (window === undefined) {
-      if (!Number.isFinite(time)) return undefined;
-      // The next quiet window opens in the time of the acknowledgment: the search goes on from that opening.
-      const opening = quiet === undefined ? undefined : nextBoundary(time, quiet);
-      if (opening === undefined || opening.at >= time + drill.ackWithin) return time;
-      time = opening.at;
-      continue;
-    }
+    // The next quiet window can open in the time of the acknowledgment. Then the search goes on from that opening.
+    const window = !inWindow(time, drill.window) ? drill.window : quiet !== undefined && drillInQuiet(drill, time, quiet) ? quiet : undefined;
+    if (window === undefined) return Number.isFinite(time) ? time : undefined;
     const boundary = nextBoundary(time, window);
     if (boundary === undefined) return undefined;
     time = boundary.at;

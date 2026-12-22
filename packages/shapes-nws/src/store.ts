@@ -9,6 +9,7 @@ import { stateCode, stateOfUgc } from "@mark1russell7/alerts-format-nws";
 import { NWS_BASE_URL } from "@mark1russell7/alerts-source-nws-api";
 import type { Answer, Condition, Conditions, Pace, Transport } from "polite-crawler/api";
 import type { ShapeCache } from "./cache.ts";
+import { compactShapes } from "./compact.ts";
 import { dropsOf, listKey, plan, taskId, zoneKey, type CachedList, type CachedZone, type Plan, type ShapeState, type Task, type Wanted } from "./plan.ts";
 import { BASEMAP_KINDS, ZONE_KINDS, codeOfZone, compareCodes, listPath, readList, readZone, zoneOfCode, zonePath, type ZoneKey, type ZoneKind } from "./zones.ts";
 
@@ -168,6 +169,7 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
   const state: ShapeState = { lists, zones };
   // The shapes of the zones in use. The store reads the shapes of a zone from the cache at its first use, and then it keeps
   // them. Thus a lookup gives the same array until the record changes. The keeper of the instance uses that identity.
+  // The store keeps them in the compact form (`compactShapes`): the points were 62 MiB of a 199 MiB heap in small arrays.
   // The store does not drop the shapes of a zone that is not in use: the view of the map reads each of them at each request
   // (AL-176). A copy with no request of the map reads only the zones of its places.
   const outlines = new Map<string, readonly MapShape[]>();
@@ -182,8 +184,9 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
       zones.delete(id);
       return undefined;
     }
-    outlines.set(id, read);
-    return read;
+    const compact = compactShapes(read);
+    outlines.set(id, compact);
+    return compact;
   };
   // The waits after failures, in memory only. A restart asks again at once.
   const taskRetry = new Map<string, Instant>();
@@ -277,7 +280,7 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
     const { shapes, ...head } = zone;
     zones.set(zoneKey(zone), head);
     // A zone in use gets its new shapes. The shapes of a zone that is not in use stay in the cache.
-    if (outlines.has(zoneKey(zone))) outlines.set(zoneKey(zone), shapes);
+    if (outlines.has(zoneKey(zone))) outlines.set(zoneKey(zone), shapes === outlines.get(zoneKey(zone)) ? shapes : compactShapes(shapes));
     return { ok: true, problems: [] };
   };
 

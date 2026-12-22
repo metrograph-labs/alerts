@@ -61,6 +61,7 @@ import {
   type Position,
   type PositionFix,
   type RegionCode,
+  statusWatches,
   type StalePlace,
   type WatchedPlace,
   type MapPayload,
@@ -111,6 +112,7 @@ import { createIpawsSource, IPAWS_DESCRIPTOR, WEA_EXPECTATION } from "@mark1russ
 import { createShapeStore, type ShapeCache, type ShapeStore } from "@mark1russell7/alerts-shapes-nws";
 import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type NwwsAccount, type OpenSession } from "@mark1russell7/alerts-source-nwws";
+import type { StartProgram } from "@mark1russell7/alerts-source-nwr/receiver";
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
 import { createRansomSource, RANSOM_PROVIDERS, ransomDescriptor, type RansomFetchOptions } from "@mark1russell7/alerts-source-ransomware";
 import { createNoticeSource, NOTICE_PROVIDERS, noticeDescriptor, type NoticeFetchOptions } from "@mark1russell7/alerts-source-breach-notices";
@@ -156,7 +158,7 @@ import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWa
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
 import { keptReportsWatch, type KeptPage, type KeptReports } from "./kept-reports.ts";
-import { chainProblems, chainWatch, readChain } from "./chain.ts";
+import { chainPaths, chainProblems, chainWatch, readChain, type ChainPaths } from "./chain.ts";
 import { balanceWatch, SPEND_UNIT, spendEntryOf, spendGates, spendQuota, spendUnits, spendWatch, type BalanceWatch, type SpendGates, type SpendWatch } from "./balance.ts";
 import { spendUseReads } from "./spend-use.ts";
 import { replyWatch, type ReplyWatch } from "./replies.ts";
@@ -173,7 +175,7 @@ import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
-import { runtimeMetrics } from "./metrics.ts";
+import { runtimeMetrics, type RuntimeLevels } from "./metrics.ts";
 import { measuredLimits, type RequestTimes } from "./request-times.ts";
 import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker } from "./outage.ts";
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type PeerMemory, type TakeNote } from "./peers.ts";
@@ -189,6 +191,7 @@ import { fixReads, type PositionIntake } from "./position-intake.ts";
 import { reportSource, type ReportIntake } from "./report-intake.ts";
 import { tellSource, type TellIntake } from "./tell-intake.ts";
 import { DELAY_LIMITS, nextFetch } from "./view.ts";
+import { weatherRadioProblems, weatherRadioSource } from "./weather-radio.ts";
 
 /** The name of the secret that holds the API token of the Pushover application. */
 export const PUSHOVER_TOKEN = "PUSHOVER_APP_TOKEN";
@@ -872,6 +875,7 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  * - a place that no regional source covers. A source with the coverage `global` covers each place, with no code.
  * - an outage call with no keys of Twilio, no token `OUTAGE_TOKEN` or a bad list
  * - a setting of an unknown expectation, or a `since` after the time `at`
+ * - a frequency or a setting of the weather radio of the copy that its tuner refuses
  * - each problem of `limitProblems`.
  * - each problem of `chainProblems`: a stack of the alert chain with a fault (AL-90).
  *
@@ -947,6 +951,7 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...copySounderProblems(copy),
     ...copyMeshProblems(copy),
     ...copyNewsProblems(copy, newsModels),
+    ...weatherRadioProblems(copy),
     ...senderProblems,
     ...spendProblems,
     ...placeProblems,
@@ -1036,6 +1041,8 @@ export interface InstanceOptions {
   readonly secretValues?: readonly string[];
   /** The last hold of the runtime before this start, from the record of the supervisor. The health route tells it. */
   readonly lastHold?: LastHold;
+  /** The address of the view of one trace (`traceViewOf`). The health gives it to the local page. The default is no view. */
+  readonly traceView?: string;
   readonly log: RuntimeLog;
   /** The monotonic clock of the service. The loop and the pace of the sources use it. */
   readonly clock: Clock;
@@ -1056,6 +1063,11 @@ export interface InstanceOptions {
    * stream. The instance opens a stream only on a copy with the field `attention`.
    */
   readonly streamOpen?: FetchLike;
+  /**
+   * The function that starts the two programs of the weather radio of the copy. The default starts the real programs. A test
+   * gives a fake process. The instance has the source only when the copy has the field `weatherRadio`.
+   */
+  readonly radioStart?: StartProgram;
   /**
    * The intake of the messages of the operator (AL-92, `tell-intake.ts`). With it, the instance has the source `tell`.
    * Its fetch folds the messages of the intake into the lines of the reports of the merge state.
@@ -1330,6 +1342,8 @@ export interface Instance {
   readonly strayLeaves: readonly string[];
   /** The route line of this copy, from the heap limit of its process (AL-249). The start writes one line when it has no measured point. */
   readonly routeLine: RouteLine;
+  /** This function gives the levels of the copy: the feeds of the start, the persons and the open incidents of the last pass. */
+  readonly levels: () => RuntimeLevels;
   /** This function gives the state of each quota of the channels. Each call reads the stores of the gates. */
   readonly quotas: () => readonly ChannelQuota[];
   /** The watches of the balances of the paid provider accounts. */
@@ -1406,7 +1420,7 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "keptReports" | "requestTimes" | "meter" | "newsAsk" | "spendStore" | "streamOpen">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "radioStart" | "tell" | "report" | "keptReports" | "requestTimes" | "meter" | "newsAsk" | "spendStore" | "streamOpen">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
@@ -1506,6 +1520,8 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     account.tag === "ok" && account.value !== undefined
       ? createNwwsSource({ account: account.value, clock: wall, ...(options.nwwsOpen === undefined ? {} : { open: options.nwwsOpen }) })
       : undefined;
+  // The source of the weather radio sends no request, thus it has no pace. Its first fetch starts the receiver of the host.
+  const radio = weatherRadioSource(copy, { clock: wall, ...(options.radioStart === undefined ? {} : { start: options.radioStart }) });
   // The source of the messages of the operator reads the merge state of the runtime at each fetch. The first fetch is after the start.
   const intake = options.tell === undefined ? undefined : tellSource(options.tell, reports, () => wall.now());
   // The source of the reports of local producers (AL-242). Its fetch only reads the buffer of its intake.
@@ -1513,7 +1529,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   // A copy does not read a source that it leaves to the other copies (AL-160). The exchange gives it their reports. The
   // pace keeps a place for each made source, thus a left source only gives one more free place.
   const leftSources = new Set<string>(copy.leaveSources ?? []);
-  const made = [...polled, ...(stream === undefined ? [] : [stream]), ...(intake === undefined ? [] : [intake]), ...(produced === undefined ? [] : [produced])];
+  const made = [...polled, ...(stream === undefined ? [] : [stream]), ...(radio === undefined ? [] : [radio]), ...(intake === undefined ? [] : [intake]), ...(produced === undefined ? [] : [produced])];
   const sources: readonly SourceProcedures[] = made.filter((source) => !leftSources.has(source.describe().id));
 
   const descriptors = sources.map((source) => source.describe());
@@ -1578,6 +1594,7 @@ function instanceFoldContext(options: SourceBuildOptions, clock: Clock, wall: Wa
  *   anomalies of Cloudflare Radar are sources when the secrets have its token (`CLOUDFLARE_RADAR_KEY`). Each status page that one of the
  *   persons can get is a source (`pagesFor`). The feed of Google Cloud, AWS or Azure is a source when one of the persons
  *   can get its reports (`watchReads`). The stack of the alert chain reads the pages and the feeds of its subjects too (`chainWatch`). Each transit feed of the copy of the catalog whose box meets a place is a source.
+ * - The weather radio is a source when the copy has the field `weatherRadio` (`weatherRadioSource`).
  * - Each source gets the codes of the places. It gets the position of a place only when the place shares it with that
  *   source. The USGS, EMSC, the centers, the SWPC, GFZ, BoM, Energy-Charts, EIA-930, CISA KEV, GDELT, Radar, Google Cloud, AWS, Azure
  *   and the status pages ask for no place. RansomLook, Ransomfeed and the lists of data breach notices ask for no place too. GDELT keeps only the events near the places on the machine of the instance. FIRMS asks for the whole Earth, and the instance keeps only the hotspots near the places (AL-229). The transit feeds also ask for no place.
@@ -1605,8 +1622,10 @@ export function openInstance(options: InstanceOptions): Instance {
   const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy, options.newsAsk !== undefined);
   if (problems.length > 0) throw new Error(`The instance does not start. The configuration has these problems:\n- ${problems.join("\n- ")}`);
   const token = options.secret(PUSHOVER_TOKEN) ?? "";
-  // The configuration does not change in a process. Thus the rows of the interests are the same at each read.
-  const interests = interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) });
+  // The configuration does not change in a process. Thus the rows of the interests are the same at each read. The first read
+  // makes them: they hold the rows and the plan of each person, and a copy that no page reads keeps no memory for them.
+  let interestsRead: InterestsPayload | undefined;
+  const interests = (): InterestsPayload => (interestsRead ??= interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) }, recipients));
 
   // Each step of synchronous work outside a pass has a name too (AL-222). With no scope, the step runs with no name.
   const within: PhaseScope = options.phase ?? ((_, work) => work());
@@ -1737,15 +1756,15 @@ export function openInstance(options: InstanceOptions): Instance {
   // with the check-in and this copy. The Function writes the press to Twilio Sync, and the watch of the presses reads it.
   // Before a good deploy with the Sync service, a reminder call asks for no key. The build of such a call opens the window of the watch.
   let outage: OutageDeployWorker | undefined;
-  const presses = pressWatchOf(options, config.checkIns, copy.id, () => outage?.syncService(), (checkIn) => runtime.checkIn(checkIn, TWILIO_CHANNEL, false));
+  const presses = pressWatchOf(options, config.checkIns, copy.id, () => outage?.syncService(), (checkIn, duress) => runtime.checkIn(checkIn, TWILIO_CHANNEL, duress));
   const press =
     presses === undefined
       ? undefined
-      : (about: MessagePress["about"]): string | undefined => {
+      : (about: MessagePress["about"], code: boolean): string | undefined => {
           const base = outage?.base();
           if (base === undefined || outage?.syncService() === undefined || about.system !== CHECK_IN_SYSTEM) return undefined;
           presses.opened(about.id, wall.now());
-          return checkInPressUrl(base, about.id, copy.id);
+          return checkInPressUrl(base, about.id, copy.id, code);
         };
   const twilio = twilioChannel(options, config.spend, options.config.optIn, press);
   const webhook = webhookChannel(options, () => wall.now());
@@ -1878,14 +1897,7 @@ export function openInstance(options: InstanceOptions): Instance {
   // The time of the first pass of this start. The answer of the exchange tells that the copy is steady after `LOUD_STEADY` of passes (AL-108).
   let first: Pick<Pass, "at"> | undefined;
   // The live metrics (AL-132). Each collection reads the levels: the feeds of the start, the persons and the open incidents of the routes of the last pass.
-  const metrics =
-    options.meter === undefined
-      ? undefined
-      : runtimeMetrics(options.meter, () => ({
-          feeds: chosen.feeds.length,
-          persons: options.config.recipients.length,
-          incidents: latest?.open ?? 0,
-        }));
+  const levels = (): RuntimeLevels => ({ feeds: chosen.feeds.length, persons: options.config.recipients.length, incidents: latest?.open ?? 0 });
   // The wall time of the last write of the snapshot of the start. A start that read a fresh snapshot counts from its start, thus
   // it writes no copy of the snapshot that it read at its first passes, when the other work of the start is due (AL-115). Before
   // the first write of a start with no snapshot or with an old snapshot, it is undefined.
@@ -1896,6 +1908,9 @@ export function openInstance(options: InstanceOptions): Instance {
   // The stack of the alert chain (AL-90). `instanceProblems` refuses a stack with a fault, thus a read that fails gives no chain.
   const chainRead = config.chain === undefined ? undefined : readChain(config.chain);
   const chain = chainRead?.ok === true ? chainRead.chain : undefined;
+  // Before the first pass, the live incidents are not known, thus the count of the paths has no reading.
+  const paths = (): readonly ChainPaths[] => (chain === undefined || latest === undefined ? [] : chainPaths(chain, latest.view.incidents));
+  const metrics = options.meter === undefined ? undefined : runtimeMetrics(options.meter, levels, paths);
   // The route line of this copy comes from the heap limit of its process, not from the memory of the host (AL-249).
   const routes = routeLine(options.heapLimit ?? processHeapLimit());
   const runtime: Runtime = openRuntime({
@@ -1913,6 +1928,9 @@ export function openInstance(options: InstanceOptions): Instance {
       ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }),
       ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }),
       ...(chain === undefined ? {} : { chain }),
+      // The status messages of the persons. The list is also present with no person, thus a status that leaves the configuration ends its lines.
+      statuses: statusWatches(config, recipients),
+      ...(assess === undefined ? {} : { assess }),
     },
     ...(passAt === undefined ? {} : { places: passAt }),
     ...(staleAt === undefined ? {} : { stale: staleAt }),
@@ -2063,6 +2081,7 @@ export function openInstance(options: InstanceOptions): Instance {
       channelDown: channelDownPolicy(runtime.config.channelDown),
       secrets: options.secretValues ?? [],
       ...(options.lastHold === undefined ? {} : { lastHold: options.lastHold }),
+      ...(options.traceView === undefined ? {} : { traceView: options.traceView }),
       }),
     );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.
@@ -2124,6 +2143,7 @@ export function openInstance(options: InstanceOptions): Instance {
     ...(start === undefined ? {} : { zones: start.counts }),
     strayLeaves,
     routeLine: routes,
+    levels,
     quotas,
     balances,
     uses,
@@ -2138,7 +2158,7 @@ export function openInstance(options: InstanceOptions): Instance {
     health,
     history,
     feed,
-    interests: () => interests,
+    interests,
     ...(outage === undefined ? {} : { outage }),
     ...(mesh === undefined ? {} : { mesh: mesh.worker }),
     ...(copies === undefined ? {} : { copies }),
@@ -2210,7 +2230,7 @@ function pressWatchOf(
   checkIns: readonly CheckInConfig[] | undefined,
   copy: string,
   service: () => string | undefined,
-  tap: (checkIn: string) => boolean,
+  tap: (checkIn: string, duress: boolean) => boolean,
 ): PressWatch | undefined {
   if (checkIns === undefined || checkIns.length === 0 || options.tell === undefined || options.config.config.outage === undefined) return undefined;
   const setup = twilioSetup(options.secret);
@@ -2224,7 +2244,7 @@ function pressWatchOf(
       if (sync === undefined) return { ok: false, message: "No good deploy of the outage call gave the Sync service of the presses." };
       return readCheckInPresses({ credentials, fetch, service: sync, copy, since }, signal);
     },
-    tap: (checkIn) => pressTap(checkIns, checkIn, tap),
+    tap: (checkIn, code) => pressTap(checkIns, { checkIn, ...(code === undefined ? {} : { code }) }, options.secret, tap),
     ...(log === undefined ? {} : { log }),
   });
 }
@@ -2273,7 +2293,7 @@ function emailChannel(options: InstanceOptions, records: readonly OptInRecord[],
  * This function makes the Twilio channels when the secrets have their keys. The function `instanceProblems` checked the keys before.
  * A spend entry gives one cap of the two channels and the watch of the balance. Its floor is in the currency of the account.
  */
-function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"]) => string | undefined): TwilioParts | undefined {
+function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"], code: boolean) => string | undefined): TwilioParts | undefined {
   const setup = twilioSetup(options.secret);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   const { credentials, from, textFrom } = setup.value;

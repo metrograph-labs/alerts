@@ -16,11 +16,13 @@
  *   `@mark1russell7/otel-ts/node/env`). The runtime reads only its `OTEL_*` variables, and a variable of the environment stays.
  * - Each flip of the shared check and each up share goes to the log export as an event (AL-262, `emitUptime`). The first check of
  *   this copy gives the same events, with the id of the copy as the check (AL-303).
+ * - Each line of the output goes to the log export too, with its level and its trace (`exportedLogger` of `output.ts`).
  */
 import { readFile } from "node:fs/promises";
 import { startNodeContext, type NodeContext, type NodeContextOptions } from "@mark1russell7/otel-ts/node/context";
 import { withRuntimeMetrics, type StoppableTelemetry } from "@mark1russell7/otel-ts/node/env";
-import { logs, SeverityNumber, type Logger, type LogRecord } from "@opentelemetry/api";
+import { STATUS_KIND, type Instant, type Report } from "@mark1russell7/alerts";
+import { logs, metrics, SeverityNumber, type Logger, type LogRecord, type Meter } from "@opentelemetry/api";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
 
 /** The name of the service in the resource of each span, and the name of the tracer of the runtime. */
@@ -69,6 +71,28 @@ export async function runtimeExport(env: NodeJS.ProcessEnv = process.env): Promi
   };
 }
 
+/** The variable of the address of the view of one trace, for example the address of the sink with `{traceId}` in it. */
+export const TRACE_VIEW_VARIABLE = "OTEL_TRACE_VIEW_URL";
+
+/** The view of the traces of this copy: its address, no view, or the problem of the value of the variable. */
+export type TraceView = { readonly address?: string; readonly problem?: undefined } | { readonly address?: undefined; readonly problem: string };
+
+/**
+ * This function reads the address of the view of one trace from `OTEL_TRACE_VIEW_URL`. The local page uses it for the trace
+ * link of a failed read. A copy that exports no spans has no view, because the view has no trace of that copy. The address is
+ * a template with `{traceId}`, with the scheme `http:` or `https:` and with no user part, because the page shows it.
+ */
+export function traceViewOf(env: NodeJS.ProcessEnv = process.env): TraceView {
+  const template = env[TRACE_VIEW_VARIABLE];
+  if (!template || !env["OTEL_EXPORTER_OTLP_ENDPOINT"] || env["OTEL_TRACES_EXPORTER"] === "none") return {};
+  // The problem does not quote the value, because an address with a user part can hold a password.
+  if (!template.includes("{traceId}")) return { problem: `${TRACE_VIEW_VARIABLE} has no {traceId}. The page gives no trace link.` };
+  const address = URL.parse(template);
+  if (address === null || (address.protocol !== "http:" && address.protocol !== "https:")) return { problem: `${TRACE_VIEW_VARIABLE} is not an http or https address. The page gives no trace link.` };
+  if (address.username !== "" || address.password !== "") return { problem: `${TRACE_VIEW_VARIABLE} has a user part. The page gives no trace link.` };
+  return { address: template };
+}
+
 /** The name of the event of a flip of a check in the log export (AL-262). The sink keeps the last flip of each check. */
 export const UPTIME_FLIP_EVENT = "alerts.uptime.flip";
 
@@ -78,6 +102,13 @@ export const UPTIME_FLIP_EVENT = "alerts.uptime.flip";
  */
 export const UPTIME_WINDOW_START_MARK = "window-start";
 
+/**
+ * The mark of the flip record that gives the state of a check at the time of a read (AL-319). The runtime sends a flip only one
+ * time, thus the sink can lose one, for example a flip before the start of the export. With this record at each read, a lost
+ * flip gives a wrong state in the sink only until the next read.
+ */
+export const UPTIME_READ_MARK = "read";
+
 /** The name of the event of the up share of a check in one window, in the log export (AL-262). */
 export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
 
@@ -85,6 +116,10 @@ export const UPTIME_WINDOW_EVENT = "alerts.uptime.window";
  * This function gives the log records of the up time events of one read (AL-262). A flip gives one record at the time of the
  * flip. A down flip has the severity `WARN`. The up shares give one record for each window, at the time of the write. An up
  * time event with the state at the window start also gives a flip record at that start, with the mark `window-start` (AL-297).
+ * An up time event with the state at the read gives a flip record at the time of that state, with the mark `read` (AL-319).
+ *
+ * A down flip that starts a down span gives its record at the start of the span: the last ping before the flip. Thus the sink
+ * measures the down time of the runtime. The attribute `alerts.uptime.flip_at_ms` of each flip record holds the time of the flip.
  */
 export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): readonly LogRecord[] {
   return events.flatMap((event): LogRecord[] => {
@@ -93,11 +128,11 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
       return [
         {
           eventName: UPTIME_FLIP_EVENT,
-          timestamp: event.flipAt,
+          timestamp: event.spanStart ?? event.flipAt,
           severityNumber: event.up ? SeverityNumber.INFO : SeverityNumber.WARN,
           severityText: event.up ? "INFO" : "WARN",
           body: `The check ${event.check} went ${state}.`,
-          attributes: { "alerts.check": event.check, "alerts.uptime.state": state },
+          attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.flip_at_ms": event.flipAt },
         },
       ];
     }
@@ -116,18 +151,23 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
         "alerts.uptime.limit_ms": event.limit,
       },
     }));
-    const start = event.windowStart;
-    if (start === undefined) return windows;
-    const state = start.up ? "up" : "down";
-    const mark: LogRecord = {
-      eventName: UPTIME_FLIP_EVENT,
-      timestamp: start.at,
-      severityNumber: SeverityNumber.INFO,
-      severityText: "INFO",
-      body: `The check ${event.check} was ${state} at the start of the window.`,
-      attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.mark": UPTIME_WINDOW_START_MARK },
+    const mark = (at: Instant, up: boolean, kind: string, when: string): LogRecord => {
+      const state = up ? "up" : "down";
+      return {
+        eventName: UPTIME_FLIP_EVENT,
+        timestamp: at,
+        severityNumber: SeverityNumber.INFO,
+        severityText: "INFO",
+        body: `The check ${event.check} was ${state} ${when}.`,
+        attributes: { "alerts.check": event.check, "alerts.uptime.state": state, "alerts.uptime.mark": kind },
+      };
     };
-    return [mark, ...windows];
+    const { windowStart: start, readState: read } = event;
+    return [
+      ...(start === undefined ? [] : [mark(start.at, start.up, UPTIME_WINDOW_START_MARK, "at the start of the window")]),
+      ...(read === undefined ? [] : [mark(read.at, read.up, UPTIME_READ_MARK, "at the read")]),
+      ...windows,
+    ];
   });
 }
 
@@ -137,6 +177,23 @@ export function uptimeLogRecords(events: readonly (FlipEvent | UptimeEvent)[]): 
  */
 export function emitUptime(events: readonly (FlipEvent | UptimeEvent)[], logger: Logger = logs.getLogger(SERVICE_NAME)): void {
   for (const record of uptimeLogRecords(events)) logger.emit(record);
+}
+
+/** The name of the counter of the status messages that this copy started. */
+export const STATUS_MESSAGES_METRIC = "alerts.status.messages";
+
+/**
+ * This function counts the new status messages of a pass (`statusStep`). The attribute `alerts.status.type` is `daily` or
+ * `level`. The attribute `alerts.level` is the new threat level of a place. No attribute names a person or a place.
+ */
+export function countStatus(reports: readonly Report[], meter: Meter = metrics.getMeter(SERVICE_NAME)): void {
+  const started = reports.filter((report) => report.op === "alert" && report.kind.code.startsWith(`${STATUS_KIND}.`));
+  if (started.length === 0) return;
+  const messages = meter.createCounter(STATUS_MESSAGES_METRIC, { unit: "{message}", description: "The status messages that this copy started." });
+  for (const report of started) {
+    const [level] = report.parameters["level"] ?? [];
+    messages.add(1, { "alerts.status.type": report.kind.code.slice(STATUS_KIND.length + 1), ...(level === undefined ? {} : { "alerts.level": level }) });
+  }
 }
 
 /**

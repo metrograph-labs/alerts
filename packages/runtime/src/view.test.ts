@@ -1,7 +1,10 @@
-import { SHARED_HANDOVER, type ChannelId, type CopyWatch, type Expectation, type ProviderBalance, type SourceId } from "@mark1russell7/alerts";
+import { DEFAULT_STATUS_CALM, SHARED_HANDOVER, type ChannelId, type CopyWatch, type Expectation, type PersonId, type PlaceId, type ProviderBalance, type SourceId, type StatusWatch } from "@mark1russell7/alerts";
+import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { describe, expect, it } from "vitest";
-import { EMPTY_RUNTIME } from "./state.ts";
-import { DELAY_LIMITS, systemView, type ViewConfig } from "./view.ts";
+import { EMPTY_RUNTIME, fold } from "./state.ts";
+import { countStatus, STATUS_MESSAGES_METRIC } from "./telemetry.ts";
+import { DELAY_LIMITS, systemEvent, systemView, type ViewConfig } from "./view.ts";
 
 const EXPECT: Expectation = { id: "api-to-wea", from: "api" as SourceId, to: "wea" as SourceId, when: { statuses: ["actual"] } };
 const CONFIG: ViewConfig = { sources: [], places: [], kinds: [], expectations: [EXPECT], delay: DELAY_LIMITS };
@@ -41,5 +44,40 @@ describe("the facts of a shared account in two copies (AL-62)", () => {
   it("reports in each copy with no copy watches, as before", () => {
     expect(lows(systemView(EMPTY_RUNTIME, CONFIG, T0, { balances: [LOW] }))).toBe(1);
     expect(lows(systemView(EMPTY_RUNTIME, CONFIG, T0, { balances: [LOW], copy: "copy-b" }))).toBe(1);
+  });
+});
+
+describe("the status messages of a person", () => {
+  const DUE = Date.UTC(2026, 6, 1, 13);
+  const DAY = 24 * 3_600_000;
+  const status: StatusWatch = {
+    watch: { person: "person-1" as PersonId, places: ["place-1" as PlaceId], rules: [] },
+    status: { daily: { zone: "America/Chicago", time: "08:00" }, changes: true },
+    labels: new Map([["place-1" as PlaceId, "Home"]]),
+  };
+  const WITH: ViewConfig = { ...CONFIG, places: [{ id: "place-1" as PlaceId, codes: [{ system: "ugc", code: "KSC173" }], bufferKm: 5 }], statuses: [status] };
+  const statuses = (view: ReturnType<typeof systemView>) => view.step.reports.filter((report) => report.kind.code.startsWith("system.status."));
+
+  it("writes the status of the day to the log one time, wakes at the next one and gives the tracks to the next view", () => {
+    const view = systemView(EMPTY_RUNTIME, WITH, DUE);
+    expect(statuses(view).map((report) => [report.op, report.kind.code, report.onset])).toEqual([["alert", "system.status.daily", DUE]]);
+    expect(view.wakeAt).toBe(DUE + DAY);
+    expect([...(view.statusTracks ?? [])].map(([, track]) => track)).toEqual([{ level: "none" }]);
+    // The state after the event has the status, thus the next view gives none. This is also the state after a restart.
+    const state = fold(EMPTY_RUNTIME, systemEvent(view)!, WITH);
+    expect(statuses(systemView(state, WITH, DUE + DEFAULT_STATUS_CALM))).toEqual([]);
+    // A person who leaves the configuration gets the end of the line. A copy with no list keeps the line.
+    expect(statuses(systemView(state, { ...WITH, statuses: [] }, DUE + 1)).map((report) => report.op)).toEqual(["cancel"]);
+    expect(statuses(systemView(state, CONFIG, DUE + 1))).toEqual([]);
+  });
+
+  it("counts each new message with its type, and names no person and no place", async () => {
+    const reader = new PullMetricReader();
+    const meter = new MeterProvider({ readers: [reader] }).getMeter("test");
+    const view = systemView(EMPTY_RUNTIME, WITH, DUE);
+    countStatus(view.step.reports, meter);
+    countStatus(view.step.reports.map((report) => ({ ...report, op: "cancel" as const })), meter);
+    const readings = (await collectReadings(reader, DUE)).readings;
+    expect(readings.map((reading) => [reading.series, reading.value])).toEqual([[`${STATUS_MESSAGES_METRIC}{alerts.status.type="daily"}`, 1]]);
   });
 });

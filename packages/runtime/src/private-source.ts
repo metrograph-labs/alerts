@@ -11,7 +11,7 @@
  *
  * A problem names a copy, a field or a key. It holds no value. It also holds no output of SOPS, because that output can quote a value.
  */
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { SpanKind, SpanStatusCode, trace, type Tracer } from "@opentelemetry/api";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
@@ -26,13 +26,15 @@ import { SERVICE_NAME } from "./telemetry.ts";
 /** The value of the field `format` of the source. */
 export const PRIVATE_SOURCE_FORMAT = "private-source/1";
 
-/** The time limit of one start of SOPS. The decrypt of a small file with an age key needs no network. */
-export const DECRYPT_LIMIT_MS = 30_000;
+/** The time limit of one start of SOPS. The work on a small file with an age key needs no network. */
+export const SOPS_LIMIT_MS = 30_000;
 
 // The form of the name of a key, as each key of the instance has it.
 const KEY_NAME = /^[A-Z][A-Z0-9_]*$/u;
 // The form of a value that SOPS encrypted.
 const ENCRYPTED = /^ENC\[[^\]]+\]$/u;
+// The form of the public key of age.
+const RECIPIENT = /^age1[0-9a-z]+$/u;
 
 const keysSchema = z.record(z.string().regex(KEY_NAME), z.string().min(1));
 const sourceSchema = z.strictObject({
@@ -197,10 +199,79 @@ export function copyTexts(source: PrivateSource, copy: string): Result<CopyTexts
   return ok({ secrets: secrets.value, settings: text });
 }
 
-/** The parts of `decryptSource` that a test replaces. */
-export interface DecryptPorts {
+/** The private files of one copy, as its host has them. */
+export interface CopyPart {
+  readonly copy: string;
+  /** The keys of `secrets.env`. A key with an empty value counts as no key. */
+  readonly keys: Keys;
+  /** The content of `copy.json`. With no value, the source keeps the settings that it has. */
+  readonly settings?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * This function puts the private files of one copy into the source. It makes the source when there is none. It replaces the
+ * keys of the copy and keeps the values of each other copy.
+ *
+ * - A key with the same value in each of two or more copies goes to `shared`.
+ * - A name of `only` goes to the part `only` of each copy that has it. A key that the source has in `only` stays there.
+ * - Each other key goes to `keys`. Then a copy that lacks it is a gap, and the gaps stop this function.
+ */
+export function mergeCopy(source: PrivateSource | undefined, part: CopyPart, only: readonly string[] = []): Result<PrivateSource, readonly string[]> {
+  const old = source?.copies ?? {};
+  const live = Object.fromEntries(Object.entries(part.keys).filter(([, value]) => value !== ""));
+  const all = new Map<string, Keys>(source === undefined ? [] : Object.keys(old).map((id) => [id, keysOfCopy(source, id) ?? {}]));
+  all.set(part.copy, live);
+  const ids = [...all.keys()].sort(compareCodeUnits);
+  const names = [...new Set(ids.flatMap((id) => Object.keys(all.get(id) ?? {})))].sort(compareCodeUnits);
+  const unknown = only.filter((name) => !names.includes(name));
+  if (unknown.length > 0) return err(unknown.map((name) => `No copy has the key ${name} of --only.`));
+  const single = (id: string, name: string): boolean => only.includes(name) || Object.hasOwn(old[id]?.only ?? {}, name);
+  const shared = names.filter((name) => ids.length > 1 && ids.every((id) => !single(id, name) && Object.hasOwn(all.get(id) ?? {}, name) && all.get(id)?.[name] === all.get(part.copy)?.[name]));
+  const pick = (keys: Keys, want: (name: string) => boolean): Keys => Object.fromEntries(names.filter((name) => Object.hasOwn(keys, name) && want(name)).map((name) => [name, keys[name] ?? ""]));
+  const copies = ids.map((id): readonly [string, CopySource] => {
+    const own = all.get(id) ?? {};
+    const settings = id === part.copy && part.settings !== undefined ? part.settings : old[id]?.settings;
+    const alone = pick(own, (name) => single(id, name));
+    return [id, { keys: pick(own, (name) => !shared.includes(name) && !single(id, name)), ...(Object.keys(alone).length === 0 ? {} : { only: alone }), ...(settings === undefined ? {} : { settings }) }];
+  });
+  const merged: PrivateSource = { format: PRIVATE_SOURCE_FORMAT, shared: pick(live, (name) => shared.includes(name)), copies: Object.fromEntries(copies) };
+  const gaps = sourceGaps(merged);
+  return gaps.length > 0 ? err(gaps) : ok(merged);
+}
+
+/** This function gives the age recipients in the metadata of the encrypted source. SOPS keeps these public keys in the clear. */
+export function recipientsOf(text: string): readonly string[] {
+  const json = parseJson(text);
+  const metadata = json.tag === "ok" && isRecord(json.value) ? json.value["sops"] : undefined;
+  const age = isRecord(metadata) ? metadata["age"] : undefined;
+  return Array.isArray(age) ? age.flatMap((each: unknown) => (isRecord(each) && typeof each["recipient"] === "string" ? [each["recipient"]] : [])) : [];
+}
+
+/** The parts of `decryptSource` and `encryptSource` that a test replaces. */
+export interface SopsPorts {
   readonly run?: typeof runCommand;
   readonly tracer?: Tracer;
+}
+
+// One start of SOPS with its span. A problem gives the exit code or the time-out, and it gives no output of SOPS.
+async function runSops<T>(call: { readonly args: readonly string[]; readonly input?: string; readonly advice: string }, read: (text: string) => Result<T, readonly string[]>, { run = runCommand, tracer = trace.getTracer(SERVICE_NAME) }: SopsPorts): Promise<Result<T, readonly string[]>> {
+  const span = tracer.startSpan("sops", { kind: SpanKind.CLIENT, attributes: { "process.executable.name": "sops" } });
+  const fail = (type: string, problem: string): Result<T, readonly string[]> => {
+    span.setAttribute("error.type", type);
+    span.setStatus({ code: SpanStatusCode.ERROR, message: problem });
+    return err([problem]);
+  };
+  try {
+    const result = await run("sops", { args: [...call.args], timeout: SOPS_LIMIT_MS, ...(call.input === undefined ? {} : { input: call.input }) });
+    if (result.error !== undefined) return fail("start", "The program sops did not start. Install it on the host.");
+    if (result.timedOut === true) return fail("timeout", `The program sops gave no answer in ${String(SOPS_LIMIT_MS / 1000)} s.`);
+    span.setAttribute("process.exit.code", result.exitCode);
+    if (!result.success) return fail(String(result.exitCode), `The program sops failed with the code ${String(result.exitCode)}. ${call.advice}`);
+    const value = read(result.stdout);
+    return value.tag === "ok" ? value : (fail("format", value.error.join(" ")), value);
+  } finally {
+    span.end();
+  }
 }
 
 /**
@@ -210,24 +281,30 @@ export interface DecryptPorts {
  * - A failure gives the exit code or the time-out. It gives no output of SOPS.
  * - The span has the name of the program and its exit code. It has no path and no argument.
  */
-export async function decryptSource(path: string, { run = runCommand, tracer = trace.getTracer(SERVICE_NAME) }: DecryptPorts = {}): Promise<Result<PrivateSource, readonly string[]>> {
-  const span = tracer.startSpan("sops", { kind: SpanKind.CLIENT, attributes: { "process.executable.name": "sops" } });
-  const fail = (type: string, problem: string): Result<PrivateSource, readonly string[]> => {
-    span.setAttribute("error.type", type);
-    span.setStatus({ code: SpanStatusCode.ERROR, message: problem });
-    return err([problem]);
+export function decryptSource(path: string, ports: SopsPorts = {}): Promise<Result<PrivateSource, readonly string[]>> {
+  return runSops({ args: ["--decrypt", "--input-type", "json", "--output-type", "json", path], advice: "Look at the age key of this host." }, parseDecryptedSource, ports);
+}
+
+/**
+ * This function encrypts the source for the age recipients and gives the encrypted text. The clear text goes to the standard
+ * input of `sops`. It goes to no file and to no argument. SOPS reads that input from version 3.10 on.
+ *
+ * The name of the file only selects the rules of SOPS. The function refuses an output with a value in the clear or with other names.
+ */
+export function encryptSource(source: PrivateSource, recipients: readonly string[], file: string, ports: SopsPorts = {}): Promise<Result<string, readonly string[]>> {
+  const args = ["encrypt", "--input-type", "json", "--output-type", "json", "--filename-override", file, "--age", recipients.join(",")];
+  const read = (text: string): Result<string, readonly string[]> => {
+    const parsed = parseEncryptedSource(text);
+    if (parsed.tag === "err") return parsed;
+    const same = isDeepStrictEqual(namesOf(parsed.value), namesOf(source));
+    return same ? ok(text) : err(["The program sops gave a source with other names. The command writes nothing."]);
   };
-  try {
-    const result = await run("sops", { args: ["--decrypt", "--input-type", "json", "--output-type", "json", path], timeout: DECRYPT_LIMIT_MS });
-    if (result.error !== undefined) return fail("start", "The program sops did not start. Install it on the host.");
-    if (result.timedOut === true) return fail("timeout", `The program sops gave no answer in ${String(DECRYPT_LIMIT_MS / 1000)} s.`);
-    span.setAttribute("process.exit.code", result.exitCode);
-    if (!result.success) return fail(String(result.exitCode), `The program sops failed with the code ${String(result.exitCode)}. Look at the age key of this host.`);
-    const source = parseDecryptedSource(result.stdout);
-    return source.tag === "ok" ? source : (fail("format", source.error.join(" ")), source);
-  } finally {
-    span.end();
-  }
+  return runSops({ args, input: JSON.stringify(source, null, 2), advice: "Look at the recipients. The version of sops must be 3.10 or later." }, read, ports);
+}
+
+// The names of the keys of each part, with no value.
+function namesOf({ shared, copies }: PrivateSource): unknown {
+  return [Object.keys(shared), Object.entries(copies).map(([id, { keys = {}, only = {}, settings }]) => [id, Object.keys(keys), Object.keys(only), settings === undefined])];
 }
 
 /** The arguments of `deploy.ts keys`. */
@@ -241,17 +318,31 @@ export interface KeysArgs {
   /** With this value, the write can remove a key that the source does not have. */
   readonly drop: boolean;
   readonly alone: boolean;
+  /** With this value, the command puts the private files of this host into the source, and it writes no file of the home folder. */
+  readonly seal?: {
+    /** The new age recipients. The recipients of the source stay. */
+    readonly recipients: readonly string[];
+    /** The names of the keys that not each copy needs. */
+    readonly only: readonly string[];
+  };
 }
 
-/** This function reads the arguments `<source> [--copy <id>] [--check | [--drop] [--alone]]` of `deploy.ts keys`, or gives undefined for bad arguments. */
+/**
+ * This function reads the arguments of `deploy.ts keys`, or gives undefined for bad arguments. They are
+ * `<source> [--copy <id>] [--check | --seal [--recipient <age>]... [--only <name>]... | [--drop] [--alone]]`.
+ */
 export function parseKeysArgs(args: readonly string[]): KeysArgs | undefined {
   const flag = { type: "boolean", default: false } as const;
+  const many = { type: "string", multiple: true, default: [] as string[] } as const;
   try {
-    const { values, positionals } = parseArgs({ args: [...args], allowPositionals: true, options: { copy: { type: "string" }, check: flag, drop: flag, alone: flag } });
+    const { values, positionals } = parseArgs({ args: [...args], allowPositionals: true, options: { copy: { type: "string" }, check: flag, drop: flag, alone: flag, seal: flag, recipient: many, only: many } });
     const [source, ...rest] = positionals;
     if (source === undefined || source === "" || rest.length > 0 || values.copy === "") return undefined;
-    if (values.check && (values.drop || values.alone)) return undefined;
-    return { source, ...(values.copy === undefined ? {} : { copy: values.copy }), check: values.check, drop: values.drop, alone: values.alone };
+    const { check, drop, alone, seal, recipient: recipients, only } = values;
+    if ((check || seal) && (drop || alone)) return undefined;
+    if (seal ? check : recipients.length + only.length > 0) return undefined;
+    if (!recipients.every((each) => RECIPIENT.test(each)) || !only.every((each) => KEY_NAME.test(each))) return undefined;
+    return { source, ...(values.copy === undefined ? {} : { copy: values.copy }), check, drop, alone, ...(seal ? { seal: { recipients, only } } : {}) };
   } catch {
     // The parser throws for an unknown flag or for a flag with no value.
     return undefined;

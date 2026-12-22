@@ -38,6 +38,11 @@
 # it gives only the blocks over 100 ms (LONG_MS of the script). Thus the limit is that floor, 100 ms, above the measured
 # worst plus its spread. A whole read took at most 171 ms of wall time, with each step under 100 ms.
 # A block over the limit with less work is a stall of the runner: the run is no read and fails.
+# A second step of the job measures the steps of a pass before the view (scripts/view-steps.ts). On 2026-12-04 they held the
+# loop of a small host for up to 3 s, and the liveness probe has a time-out of 2000 ms. The fixture has the outlines of a live
+# copy (30 MB) in the states of a place, and 2000 blocks of the last hour. STEP_LIMIT_MS is the most work of the thread in one
+# run of a step. The code before the cut had 208 ms in one step, and the code after it had 42 ms, in one run of each on the
+# same computer. The limit of 100 ms is between them. Most of the 42 ms is the write of 2000 new blocks in the first pass.
 #
 # Measure merge (AL-87). Each run times the add of one report and of one delivery against the full rebuild, at 1,000,
 # 10,000 and 100,000 reports. Each child is a fresh process, and an A/A pair gives the noise. Five runs give the spread.
@@ -159,7 +164,10 @@ jobs:
             packages/runtime/src/**
             packages/core/src/history.ts
             packages/core/src/merge.ts
+            packages/shapes-nws/src/**
             packages/testkit/scripts/start-blocks.ts
+            packages/testkit/scripts/view-steps.ts
+            packages/testkit/src/view-steps.ts
             packages/testkit/src/seed-*.ts
             pnpm-lock.yaml
             .github/workflows/gates.yml
@@ -282,6 +290,15 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/blocks" "$RUNNER_TEMP/seed"
           node scripts/start-blocks.ts "$RUNNER_TEMP/seed" "$SIZE" "$PASSES" | tee "$GITHUB_WORKSPACE/blocks/records.jsonl"
+      - name: Measure the steps before the view
+        working-directory: packages/testkit
+        env:
+          # The most work of the thread in one run of a step before the view, or in one read of an outline, in ms. The script
+          # exits with 1 above it, and with 1 when a step has no record.
+          STEP_LIMIT_MS: "100"
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/blocks" "$RUNNER_TEMP/seed"
+          node scripts/view-steps.ts "$RUNNER_TEMP/seed" | tee "$GITHUB_WORKSPACE/blocks/view-steps.jsonl"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

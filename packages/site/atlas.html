@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<!-- The runtime on this computer serves the route /map, not this static site. Thus the site check accepts its 404 and checks the error view. -->
+<meta name="site-check-other-paths" content="^/map$">
+<title>alerts: the atlas</title>
+<meta name="description" content="The whole alert system on one page: the milestones, the live public incidents, the health of each source, the calculation of a priority, the setup and the risk now.">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./atlas.html">alerts</a>
+  <nav aria-label="Page">
+    <a href="./local.html">Live map</a>
+    <a href="./public-feed.html">Public feed</a>
+    <button id="theme" class="theme" type="button" aria-label="Change the theme"><span aria-hidden="true">◐</span></button>
+  </nav>
+</header>
+
+<main class="local atlas">
+  <div class="local-head">
+    <h1>The atlas</h1>
+    <p id="read" class="read" aria-live="polite">Reading the runtime.</p>
+  </div>
+  <p class="hint">This page names no person and no place. The live parts come from the runtime on this computer.</p>
+
+  <section class="panel" aria-labelledby="plan-h">
+    <h2 id="plan-h">Milestones</h2>
+    <!-- milestones -->
+    <ul class="legend" aria-label="The parts of a bar">
+      <li><span class="swatch plan-done"></span>Done</li>
+      <li><span class="swatch plan-progress"></span>In progress</li>
+      <li><span class="swatch plan-blocked"></span>Blocked</li>
+      <li><span class="swatch plan-later"></span>Later</li>
+    </ul>
+  </section>
+
+  <div id="problem" class="problem" hidden></div>
+
+  <div class="board">
+    <section class="panel map-panel" aria-labelledby="map-h">
+      <h2 id="map-h">Live public incidents</h2>
+      <p id="feed-problem" class="hint" role="status" hidden></p>
+      <div id="globe" class="globe-box" hidden></div>
+      <div id="map" class="map-box"></div>
+      <div id="globe-tools" class="globe-tools" hidden>
+        <p id="words" class="map-words"></p>
+        <button id="whole" type="button">Show all</button>
+        <p class="hint">Drag the map to move it. Select the map, then turn the wheel to go nearer or farther.</p>
+      </div>
+      <ul class="legend" aria-label="The parts of the map">
+        <li><span class="swatch level-life-safety"></span>Life-safety</li>
+        <li><span class="swatch level-urgent"></span>Urgent</li>
+        <li><span class="swatch level-notice"></span>Notice</li>
+        <li><span class="swatch level-digest"></span>Digest</li>
+        <li><span class="swatch level-none"></span>No person</li>
+      </ul>
+      <div id="incidents" class="atlas-cards"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="priority-h">
+      <h2 id="priority-h">How one priority comes</h2>
+      <p class="hint">Select an incident to see its calculation.</p>
+      <div id="priority"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="risk-h">
+      <h2 id="risk-h">The risk now</h2>
+      <div id="risk-sum" class="verdicts" aria-live="polite">
+        <p class="verdict waiting" data-tone="quiet"><span>Reading the incidents.</span></p>
+      </div>
+      <div id="risk" class="health-rows"></div>
+      <p class="hint">A chance is the CAP certainty of the alert. It is the chance in the area of the alert, not the chance at one place.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="setup-h">
+      <h2 id="setup-h">The setup</h2>
+      <div id="setup"></div>
+      <p class="hint">The graph has counts only. A route is an edge of the interest graph of a person.</p>
+    </section>
+
+    <section class="panel health-panel" aria-labelledby="sources-h">
+      <h2 id="sources-h">Sources</h2>
+      <div id="health-sum" class="verdicts" aria-live="polite">
+        <p class="verdict waiting" data-tone="quiet"><span>Reading the health of the sources.</span></p>
+      </div>
+      <div id="health" class="health-rows"></div>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="./src/atlas.ts"></script>
+</body>
+</html>

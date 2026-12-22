@@ -1,7 +1,7 @@
 /**
- * The shape of the state of the runtime: the types of the fold of the log, with no function.
+ * The shape of the state of the runtime: the types of the fold of the log. It also has the small reads that the fold needs.
  *
- * This module is a leaf of the runtime: it imports only types. `state.ts` has the fold, and it re-exports these types.
+ * This module is a leaf of the runtime: it imports no module of the fold. `state.ts` has the fold, and it re-exports these types.
  * Thus the retention and the modes of the sources read the state with no import cycle (AL-265).
  */
 import type {
@@ -131,6 +131,11 @@ export interface RuntimeState {
   /** The last start of each drill of this copy, by the id of the drill (AL-43). A later step of the wall clock moves them. */
   readonly drills: Readonly<Record<string, Instant>>;
   /**
+   * The last start on demand of each drill of this copy, by the id of the drill. A later step of the wall clock moves them. The
+   * schedule does not read them. A state with no such start has no record. Thus a snapshot of the old fold holds.
+   */
+  readonly demands?: Readonly<Record<string, Instant>>;
+  /**
    * The mode of each source with a mode event (AL-73): the start of its observe mode, and the time that it went live. A
    * source with no entry has no mode yet. The mode `live` stays: a later event `observe` does not change it.
    */
@@ -188,4 +193,14 @@ export interface OpenCopy {
   /** The delivery key of the send. */
   readonly key: string;
   readonly channel: ChannelId;
+}
+
+/**
+ * This function gives the last start of a drill in the state, on its schedule or on demand. It gives `undefined` before the
+ * first start. The verdict and the retirement read this start. The schedule reads only its own starts (`RuntimeState.drills`).
+ */
+export function lastDrillStart(state: Pick<RuntimeState, "drills" | "demands">, drill: string): Instant | undefined {
+  const planned = state.drills[drill];
+  const demanded = state.demands?.[drill];
+  return planned === undefined || demanded === undefined ? (planned ?? demanded) : Math.max(planned, demanded);
 }

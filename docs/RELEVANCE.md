@@ -106,7 +106,7 @@ Each edge has an `origin`. Each origin except `person` is one layer of the defau
 
 | Origin | Layer | Source |
 | --- | --- | --- |
-| `base` | The human base. | The same for each person: the places where the person lives and is, and life safety. |
+| `base` | The human base. | The same for each person: the large events that can move the economy, the public safety or the threat level of each place. |
 | `places` | The watched places. | The configuration of the person. |
 | `services` | The services of the person. | The services that the person names. |
 | `delivery` | The path of the alerts. | The services of the channels where the person has a contact. |
@@ -131,23 +131,27 @@ Each edge has an `origin`. Each origin except `person` is one layer of the defau
 - The order of the layers and of their edges has no effect.
 - The mutes and the labels come from the graph of the person.
 
-A default edge has the id `<origin>/<from>><to>`, so it has the same id at each build. Four layers have a function:
+A default edge has the id `<origin>/<from>><to>`, so it has the same id at each build. Five layers have a function:
 
 | Function | Layer | Edges |
 | --- | --- | --- |
 | `placesLayer(places)` | `places` | One edge from each watched place to the person, with the weight 1. |
 | `workLayer(works)` | `work` | One edge from each topic of each kind of work. The table `WORK_DEFAULTS` gives the topics. |
 | `servicesLayer(services)` | `services` | One edge from each entity that the person names, for example `domain:example.com`. |
+| `baseLayer()` | `base` | One edge from each topic of the table `BASE_DEFAULTS`, with the smallest severity that counts. |
 | `deliveryLayer(channels)` | `delivery` | One edge from each service of the channels, with the weight 1. The source names the channels, for example `channel:push`. |
 
 - The table of the kinds of work gives topics, not chances. Thus each edge of `work` and `services` has `UNKNOWN_WEIGHT`, the full interval.
 - A topic edge reaches the person from each place on the Earth. Thus the table names only the topics that touch the work wherever they occur.
 - Each alert of the person goes through each service of a channel of the person. Thus an edge of `delivery` has the weight 1, as a watched place has.
 - A named service outranks the path of the alerts. Thus the weight that the person gives a service replaces the weight 1.
-- The layer `base` has no function yet. Without a test of the size of an event, a topic edge of the base routes each event of the world. The shadow score of AL-31 and the indicators of AL-59 give that test.
+- The layer `base` holds the few events that matter to each person wherever they occur. Each edge has a test of the size of the event (`atLeast`).
+- An edge with `atLeast` counts only for an incident of that severity or a higher one. The severity `unknown` does not pass the test.
+- An edge that does not pass its test is not in the graph of that incident (`graphForSize`). Thus it hides no wider topic of the person.
+- The table of the base names no weather. The places of the person cover the near weather.
 - The layers `data` and `measured` come from adapters, for example the service areas of the power utilities.
 
-The field `defaults` of a person in the private configuration gives the inputs of the layers: `works` (keys of `WORK_DEFAULTS`) and `services` (node keys of entities). The switch `delivery: false` turns the layer `delivery` off.
+The field `defaults` of a person in the private configuration gives the inputs of the layers: `works` (keys of `WORK_DEFAULTS`) and `services` (node keys of entities). The switch `delivery: false` turns the layer `delivery` off. The switch `base: true` turns the layer `base` on. It is off by default, because it adds alerts from each place on the Earth.
 
 - The load joins the layer `places`, the layers of the inputs, the layer `delivery` and `PersonWatch.interests`.
 - The layer `delivery` takes the field `services` of each `ChannelDescriptor` where the person has a contact. `contactChannels` finds these channels. The recipient gets the joined graph.

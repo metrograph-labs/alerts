@@ -12,9 +12,9 @@ import { assess, CHANNEL_KIND, DEFAULT_ASSESS_POLICY, DRILL_KIND, matchPlaces, m
 import type { ChannelDownConfig } from "./channel-down.ts";
 import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
-import { checkInProblems, type CheckInConfig } from "./checkin.ts";
+import { CHECK_IN_KEYPAD_CODE, checkInProblems, type CheckInConfig } from "./checkin.ts";
 import { watchWithHoldings, type HoldingsConfig } from "./holdings.ts";
-import { composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
+import { baseLayer, composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
 import { optInFields, optInKey, optInValue, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { AddressValue, SecretLookup } from "./secret-ref.ts";
@@ -24,6 +24,7 @@ import type { SoftwareStack } from "./software.ts";
 import type { Expectation } from "./lateness.ts";
 import { escalationProblems, rankDelayProblems, rankFloorProblems, type RankDelays } from "./escalation.ts";
 import { sendLimitProblems, type SendLimitConfig } from "./send-limit.ts";
+import { statusProblems, type StatusConfig, type StatusWatch } from "./status.ts";
 import { throttleProblems, type ThrottleConfig } from "./throttle.ts";
 import type { LinkPolicy } from "./link.ts";
 import { kindOfNode, placeNode, placeOfNode, type WhyLabels } from "./why.ts";
@@ -78,6 +79,11 @@ export interface InterestDefaultsConfig {
    * (`ChannelDescriptor.services`). The layer is on when the field is absent. The value `false` turns it off.
    */
   readonly delivery?: boolean;
+  /**
+   * The switch of the layer `base`: the few events that matter to each person wherever they occur (`baseLayer`). The
+   * layer is off when the field is absent, because it adds alerts from each place on the Earth. The value `true` turns it on.
+   */
+  readonly base?: boolean;
 }
 
 /** A person of the configuration. */
@@ -102,6 +108,8 @@ export interface PersonConfig {
    * configuration, the person gets only the steps on the channels of their contacts (`reachablePolicies`).
    */
   readonly policies?: readonly EscalationPolicy[];
+  /** The status messages of the person: the status of each day, and the changes of the threat level of a place. Without it, the person gets none. */
+  readonly status?: StatusConfig;
 }
 
 /** The address of one person on one channel. */
@@ -596,6 +604,23 @@ export interface CopyMesh {
 }
 
 /**
+ * The weather radio of a copy: the channel of the transmitter that the SDR dongle of its host hears, and the counties of
+ * that transmitter. The values tell the region of the host, thus they are private. Only `copy.json` holds them.
+ */
+export interface CopyWeatherRadio {
+  /** The frequency of the transmitter, in hertz, for example `162550000`. The source checks that it is a channel of the weather radio. */
+  readonly frequency: number;
+  /** The SAME codes of the counties that the transmitter serves: 6 digits each, for example `048201`. */
+  readonly coverage: readonly string[];
+  /** The frequency error of the dongle, in parts per million. The default is 0. */
+  readonly ppm?: number;
+  /** The gain of the dongle, in decibels. With no gain, the dongle sets its gain itself. */
+  readonly gain?: number;
+  /** The index of the dongle when the host has more than one. The default is the first dongle. */
+  readonly device?: number;
+}
+
+/**
  * The settings of one copy of the system: the file `copy.json`. Each copy has its own file. The configuration and the
  * secrets are the same in each copy. A runtime with no file is the only copy, `ONLY_COPY`.
  */
@@ -650,6 +675,11 @@ export interface CopySettings {
   readonly news?: CopyNews;
   /** The reader of the edits of Wikipedia of this copy. A copy with no field does not open the stream. */
   readonly attention?: CopyAttention;
+  /**
+   * The weather radio of this copy. A copy with the field reads the source of the weather radio, with a receiver on its host.
+   * A copy with no field has no such source. Each host has its own antenna, thus a mirror does not take the field.
+   */
+  readonly weatherRadio?: CopyWeatherRadio;
   /**
    * The drift checks of the host of this copy (AL-139). Without them, the copy starts no drift check. A command has the
    * paths and the programs of one host. Thus the checks are a setting of the copy, and a mirror does not take them.
@@ -804,6 +834,7 @@ export interface LoadedConfig {
  * - a run or a failure of a drill that sends nothing to its person: no policy of its level, or no step after the rules
  * - each problem of `drillProblems` for each drill
  * - two check-ins with one id, each problem of `checkInProblems`, and a contact address of a check-in that its channel refuses
+ * - a code of a check-in with `keypad` that is not 4 to 10 digits. The problem names the secret, not the code
  * - each problem of `recipientProblems` for each person.
  *
  * With `services`, the layer `delivery` of each person also takes the services of each contact of the person
@@ -928,7 +959,7 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
       policies: entry.policies ?? reachablePolicies(config.policies, addresses.get(entry.watch.person), channels),
       addresses: Object.fromEntries(addresses.get(entry.watch.person) ?? []),
     };
-    for (const problem of recipientProblems(recipient, channels)) problems.push(`The person ${entry.watch.person}: ${problem}`);
+    for (const problem of [...recipientProblems(recipient, channels), ...(entry.status === undefined ? [] : statusProblems(entry.status, recipient))]) problems.push(`The person ${entry.watch.person}: ${problem}`);
     return recipient;
   });
 
@@ -964,6 +995,10 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
     const recipient = recipientOf.get(checkIn.person);
     const personChannels = new Set<string>(addresses.get(checkIn.person)?.keys() ?? []);
     problems.push(...checkInProblems(checkIn, { channels, policies: recipient?.policies, personChannels }));
+    for (const code of checkIn.keypad === true ? [checkIn.code, checkIn.duress?.code] : []) {
+      const value = code === undefined ? undefined : secret(code.secret);
+      if (code !== undefined && value !== undefined && value !== "" && !CHECK_IN_KEYPAD_CODE.test(value)) problems.push(`The check-in ${checkIn.id} asks for its code by the keys of the phone, and the secret ${code.secret} is not 4 to 10 digits.`);
+    }
     const resolved = new Map<string, Address>();
     for (const contact of checkIn.contacts) {
       const { address, missing } = resolveAddress(contact, secret);
@@ -990,6 +1025,18 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
     return rules.length === 0 ? recipient : { ...recipient, channelRules: [...(recipient.channelRules ?? []), ...rules] };
   });
   return { recipients: ruled, problems, optIn, ...(config.checkIns === undefined ? {} : { checkIns }) };
+}
+
+/**
+ * This function gives the persons with status messages. The watch of each one is the watch of its recipient, with the
+ * default layers. The names of the places come from the configuration, because a watched place has no name.
+ */
+export function statusWatches(config: Pick<AlertConfig, "people" | "places">, recipients: readonly Recipient[]): StatusWatch[] {
+  const labels = new Map(config.places.map((place) => [place.id, place.label]));
+  return config.people.flatMap(({ watch: { person }, status }) => {
+    const watch = recipients.find((recipient) => recipient.watch.person === person)?.watch;
+    return status === undefined || watch === undefined ? [] : [{ watch, status, labels }];
+  });
 }
 
 /**
@@ -1078,7 +1125,7 @@ export function personInterests(entry: PersonConfig, channels: readonly ChannelD
   if (defaults === undefined || (own !== undefined && own.person !== watch.person)) return kept();
   try {
     const delivery = defaults.delivery === false ? [] : deliveryLayer(channels);
-    const layers = [placesLayer(watch.places), workLayer(defaults.works ?? []), servicesLayer(defaults.services ?? []), delivery];
+    const layers = [placesLayer(watch.places), workLayer(defaults.works ?? []), servicesLayer(defaults.services ?? []), delivery, defaults.base === true ? baseLayer() : []];
     const { graph, rows } = composeInterests(watch.person, layers, own);
     return { watch: { ...watch, interests: graph }, rows };
   } catch (error) {

@@ -21,6 +21,9 @@ export const MEMINFO_PATH = "/proc/meminfo";
 /** The path of the counts of the virtual memory of a Linux host. */
 export const VMSTAT_PATH = "/proc/vmstat";
 
+/** The path of the state of this process on a Linux host. It has the parts of the resident memory and the memory in swap. */
+export const STATUS_PATH = "/proc/self/status";
+
 /**
  * This function reads the numbers of the named fields from the text of a file of `/proc`. It reads the lines of
  * `/proc/meminfo` (`MemTotal:  1024 kB`) and of `/proc/vmstat` (`pswpin 10`). A value in kB becomes a value in bytes. A
@@ -114,3 +117,13 @@ export function statusKills(text: string | undefined): number | undefined {
     return undefined;
   }
 }
+
+/**
+ * The node flags of the runtime on a small host. With no limit, the half of the new space of V8 grows to 16 MiB or more.
+ * V8 keeps these pages in the heap. The script `packages/testkit/scripts/native-memory.ts` measured a limit of 8 MiB.
+ * The resident memory was 39 MB lower at the same CPU time, and it was lower in each of 6 rounds.
+ *
+ * The memory outside the heap did not change. The setting `MALLOC_ARENA_MAX=2` alone made it 19 MB lower. With this flag it
+ * gave no clear gain, thus the runtime does not set it.
+ */
+export const SMALL_HOST_FLAGS: readonly string[] = ["--max-semi-space-size=8"];

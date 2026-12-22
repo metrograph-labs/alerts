@@ -43,6 +43,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
+import { availableParallelism, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { getHeapStatistics } from "node:v8";
 import { performance } from "node:perf_hooks";
@@ -68,6 +69,7 @@ import { configFilesOf, configSync, SYNC_HELD_FOLDER } from "./config-sync.ts";
 import { alertsHome, CONFIG_FILE, ConfigRefused, configPath, envSecrets, PART_FILE_END, PARTS_FOLDER } from "./config.ts";
 import { pageFolder, pageWarning, readPageState } from "./api.ts";
 import { COPY_TOKEN_KEY } from "./copy.ts";
+import { createDrillIntake } from "./drill-intake.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
@@ -105,6 +107,7 @@ import { takeNoteText, type ExchangeRound, type PeerMemory } from "./peers.ts";
 import { loadPriors } from "./priors.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { routeLineText } from "./route-line.ts";
+import { scaleRead } from "./scale-line.ts";
 import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
 import { openRequestTimes, REQUEST_TIMES_FILE, SOURCE_TRANSPORT_LIMIT } from "./request-times.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
@@ -120,11 +123,12 @@ import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout 
 import { openStartSnapshots, SNAPSHOT_UPGRADES, sourcePartChanges, START_SNAPSHOT_FILE, START_SNAPSHOTS_FOLDER, startReadText, type ContextKeyParts } from "./start-snapshot.ts";
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
-import { outputOf, timedLogger } from "./output.ts";
-import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, startTelemetry } from "./telemetry.ts";
+import { exportedLogger, exportLogger, outputOf, timedLogger } from "./output.ts";
+import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, traceViewOf } from "./telemetry.ts";
 
 // Each line of the runtime starts with the time of the wall clock: the log file of the runtime has no other time (AL-120).
-const out = outputOf(timedLogger());
+// Each line also goes to the log export, when the settings of the export name an endpoint (`telemetry.ts`).
+const out = outputOf(exportedLogger(timedLogger(), exportLogger(SERVICE_NAME)));
 
 // The watch of long blocks (AL-119). Its worker writes a line to the error output during a block of 10 s or more. The
 // supervisor writes that output to the log file of the runtime, thus a liveness stop in a block has its cause on file.
@@ -236,6 +240,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const otelEnv = loadOtelEnv(join(home, OTEL_ENV_FILE));
   if (otelEnv.ignored.length > 0) out.error(`The file ${OTEL_ENV_FILE} has variables with no OTEL_ prefix. The runtime does not set them: ${otelEnv.ignored.join(", ")}.`);
   const telemetry = startTelemetry({ version: await runtimeVersion(), copy: copy.id, ...(await runtimeExport()) });
+  // The local page opens the trace of a failed read at this address.
+  const traceView = traceViewOf();
+  if (traceView.problem !== undefined) out.error(traceView.problem);
   const peers = copy.peers ?? [];
   if (peers.length > 0) out.log(`This runtime is the copy ${copy.id} with rank ${String(copy.rank)}. The other copies: ${peers.map((peer) => peer.id).join(", ")}.`);
   const keys = loaded.keys;
@@ -441,6 +448,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           instance.loop.wake();
         }),
     });
+    // The levels of the copy against the scale line of its host. The first pass is done, thus the open incidents have a count.
+    const scale = scaleRead(instance.levels(), { cpu: availableParallelism(), memory: totalmem(), heapLimit: instance.routeLine.heapLimit });
+    out.log(scale.text);
+    for (const warning of scale.warnings) out.warn(warning);
     // The deploy of the outage call waits for the good start and its steady wait (AL-112).
     instance.outage?.steady();
     void loaded.ready().then((notes) => {
@@ -477,6 +488,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
 
   blockWatch?.phase("start: open and fold of the log");
   // A broken log file goes into quarantine. The new file gets each event that the salvage reads, and a system report tells the loss.
+  // The log and the snapshots prepare their statements at their open. Thus they open after `startTelemetry`, and each statement gets its span.
   const logPath = join(home, "runtime.sqlite");
   const openedAt = wall.now();
   const { log, recovered, checked } = openCheckedRuntimeLog(logPath, { now: () => wall.now() });
@@ -627,6 +639,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     // The health route removes each value of secrets.env from the message of a failure (AL-182).
     secretValues: values,
     ...(lastHold === undefined ? {} : { lastHold }),
+    ...(traceView.address === undefined ? {} : { traceView: traceView.address }),
     log,
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,
@@ -743,6 +756,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const checkInConfigs = config.config.checkIns ?? [];
   const checkInIntake = tellIntake === undefined || checkInConfigs.length === 0 ? undefined : createCheckInIntake({ checkIns: checkInConfigs, secret, tap: (id, duress) => instance.runtime.checkIn(id, "ui", duress) });
   if (checkInConfigs.length > 0 && tellIntake === undefined) out.error("The configuration has check-ins, but no entry tell. This copy takes no check-in, and it runs no check-in.");
+  const drillConfigs = config.config.drills ?? [];
   // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
     tellIntake === undefined || tellConfig === undefined
@@ -757,6 +771,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           // The intake of the acknowledgment links writes to the log of this copy. The line of the log holds no key.
           ack: createAckIntake({ acknowledge: (key) => instance.runtime.acknowledge(key), onOutcome: (outcome) => out.log(`The intake of the acknowledgment links took a call: ${outcome}.`) }),
           ...(ackToken === undefined ? {} : { ackToken }),
+          // Only the token of the operator starts a run of a drill. The line of the log holds no drill and no person.
+          ...(drillConfigs.length === 0 ? {} : { drill: createDrillIntake({ start: (drill) => instance.runtime.startDrill(drill), onOutcome: (outcome) => out.log(`The intake of the drills took a call: ${outcome}.`) }) }),
           ...(copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
@@ -765,6 +781,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (tellPart !== undefined) out.log("The intake of the messages of the operator is on the loopback address.");
   if (tellPart?.report !== undefined) out.log("The intake of the reports of local producers is on the same listener, with its own token.");
   if (checkInIntake !== undefined) out.log(`The intake of the check-ins is on the same listener. It has ${countOf(checkInConfigs.length, "check-in")}.`);
+  if (tellPart?.drill !== undefined) out.log(`The intake of the starts of a drill is on the same listener. The configuration has ${countOf(drillConfigs.length, "drill")}.`);
   if (positionIntake !== undefined) out.log(`The intake of the fixes of the moving places is on the same listener. It has the last fixes of ${countOf(positionIntake.fixes().size, "place")}.`);
 
   // The built local page. The line tells the state of the page, and it holds no path.

@@ -2,6 +2,10 @@ import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import type { ChannelDescriptor, ChannelId, EdgeOrigin, Estimate, InterestEdge, InterestGraph, NodeKey, PersonId, PlaceId, RelevancePolicy, SubjectEntry } from "./contracts.ts";
 import {
+  BASE_DEFAULTS,
+  BASE_DEFAULTS_DATE,
+  BASE_SOURCE,
+  baseLayer,
   composeInterests,
   defaultEdgeId,
   deliveryLayer,
@@ -95,6 +99,24 @@ describe("the layers", () => {
     const { graph, rows } = composeInterests(PERSON, [servicesLayer(["domain:example.com"]), deliveryLayer([channelOf("push", ["domain:example.com"])])]);
     expect(graph.edges.map((edge) => edge.id)).toEqual(["services/domain:example.com>person"]);
     expect(rows.find((row) => row.edge.origin === "delivery")?.replacedBy).toBe("services/domain:example.com>person");
+  });
+
+  it("gives one edge with a size test from each topic of the base, and names only codes of the taxonomy", () => {
+    const layer = baseLayer();
+    expect(layer.map((edge) => edge.from)).toEqual(Object.keys(BASE_DEFAULTS).sort().map((topic) => `topic:${topic}`));
+    for (const edge of layer) {
+      expect(edge).toMatchObject({ to: "person", kind: "interest", origin: "base", weight: UNKNOWN_WEIGHT, source: BASE_SOURCE, date: BASE_DEFAULTS_DATE, on: true });
+      expect(["severe", "extreme"]).toContain(edge.atLeast);
+    }
+    expect(() => interestGraphSchema.parse(ownGraph(layer))).not.toThrow();
+    expect(() => baseLayer({ "geo.no-such-kind": "extreme" })).toThrow(RangeError);
+    // The severity unknown tests nothing, so each event of the world passes it.
+    expect(() => baseLayer({ "geo.earthquake": "unknown" })).toThrow(RangeError);
+  });
+
+  it("refuses two edges of the base with one id and two size tests", () => {
+    const [first] = baseLayer({ "geo.earthquake": "extreme" });
+    expect(() => composeInterests(PERSON, [[first!], [{ ...first!, atLeast: "minor" }]])).toThrow(RangeError);
   });
 
   it("refuses an unknown work, a topic that is not a code and a service that is not an entity", () => {
