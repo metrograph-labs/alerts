@@ -12,7 +12,6 @@
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 import { halve, planBranch, planCommit, planNight, planPush, type MainRun, type Plan, type TailResult, type Window, type WindowCommit } from "../src/tail-batch.ts";
 
 const DAY = 24 * 3_600_000;
@@ -160,4 +159,4 @@ export function main(mode: string | undefined, env: Env, api: Api = ghApi, now: 
   return 2;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv[2], process.env);
+if (import.meta.main) process.exitCode = main(process.argv[2], process.env);
