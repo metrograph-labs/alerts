@@ -9,7 +9,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import type { Transport } from "polite-crawler/api";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseChancesSettings, writeLiveChancesRead } from "./chances-job.ts";
-import { fetchTransmitterState, MIN_NWR_READS, nwrCount, nwrDue, NWR_HOST, nwrJob, NWR_KEEP, NWR_PATH, NWR_PERIOD, NWR_READS_FILE, nwrReadsText, NWR_RETRY, parseNwrReads, transmitterState, type NwrJobPorts, type NwrReads, type TransmitterRead } from "./nwr-outages.ts";
+import { fetchTransmitterState, MIN_NWR_READS, nwrCount, nwrDue, NWR_HOST, nwrJob, NWR_KEEP, NWR_PATH, NWR_PERIOD, NWR_SPAN, NWR_READS_FILE, nwrReadsText, NWR_RETRY, parseNwrReads, transmitterState, type NwrJobPorts, type NwrReads, type TransmitterRead } from "./nwr-outages.ts";
 import { startTelemetry } from "./telemetry.ts";
 
 const START = Date.parse("2026-11-01T00:00:00.000Z");
@@ -88,7 +88,7 @@ describe("fetchTransmitterState", () => {
     expect((await fetchTransmitterState(SIGN, pace(), () => Promise.reject(new Error("The network is down.")))).ok).toBe(false);
   });
 
-  it("gives each fetch a client span with its outcome, and no call sign", async () => {
+  it("gives each read a span with its outcome and one client span of the request, and no call sign", async () => {
     const capture = captureTelemetry({ sdk: "external" });
     const context = startTelemetry({ version: "0.0.0-test", copy: "copy-a", spanProcessors: [new SimpleSpanProcessor({ exporter: capture.spanExporter })], env: {} });
     const fetched = (transport: Transport) => fetchTransmitterState(SIGN, pace(), transport);
@@ -98,12 +98,19 @@ describe("fetchTransmitterState", () => {
     await fetched(() => Promise.reject(new Error("The network is down.")));
     const spans = await capture.spans();
     await context.shutdown();
+    // The request ends before its read, so its span comes first.
     expect(spans.map((span) => [span.name, span.kind, span.attributes["http.response.status_code"], span.attributes["error.type"], span.status.code])).toEqual([
       ["GET", SpanKind.CLIENT, 200, undefined, SpanStatusCode.UNSET],
-      ["GET", SpanKind.CLIENT, 200, "bad-list", SpanStatusCode.ERROR],
+      [NWR_SPAN, SpanKind.INTERNAL, undefined, undefined, SpanStatusCode.UNSET],
+      ["GET", SpanKind.CLIENT, 200, undefined, SpanStatusCode.UNSET],
+      [NWR_SPAN, SpanKind.INTERNAL, undefined, "bad-list", SpanStatusCode.ERROR],
       ["GET", SpanKind.CLIENT, 404, "404", SpanStatusCode.ERROR],
-      ["GET", SpanKind.CLIENT, undefined, "ApiError", SpanStatusCode.ERROR],
+      [NWR_SPAN, SpanKind.INTERNAL, undefined, "404", SpanStatusCode.ERROR],
+      ["GET", SpanKind.CLIENT, undefined, "Error", SpanStatusCode.ERROR],
+      [NWR_SPAN, SpanKind.INTERNAL, undefined, "ApiError", SpanStatusCode.ERROR],
     ]);
+    const reads = spans.filter((span) => span.name === NWR_SPAN);
+    expect(spans.filter((span) => span.kind === SpanKind.CLIENT).map((span) => span.parentSpanContext?.spanId)).toEqual(reads.map((span) => span.spanContext().spanId));
     expect(JSON.stringify(spans.map((span) => [span.attributes, span.status]))).not.toContain(SIGN);
   });
 });
