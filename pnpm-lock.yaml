@@ -205,7 +205,7 @@ importers:
         version: 0.12.0
       '@mark1russell7/template-cli':
         specifier: ^0.1.7
-        version: 0.1.17
+        version: 0.1.18
       '@swc/core':
         specifier: ^1.15.0
         version: 1.16.22
@@ -356,7 +356,7 @@ importers:
         version: link:../core
       '@procedures/notify':
         specifier: ^0.69.8
-        version: 0.69.8(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.9)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))
+        version: 0.69.8
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.0.0
@@ -390,7 +390,7 @@ importers:
         version: 0.9.13(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/service':
         specifier: ^0.12.4
         version: 0.12.5(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
@@ -489,7 +489,7 @@ importers:
         version: 0.9.13(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.4
         version: 0.2.9
@@ -569,7 +569,7 @@ importers:
         version: 0.1.1
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/package-id':
         specifier: ^0.1.3
         version: 0.1.4(94e794da1c87f1ec0190d7ce14f0c687)
@@ -686,7 +686,7 @@ importers:
         version: link:../format-nws
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@nodable/entities':
         specifier: ^3.1.0
         version: 3.1.0
@@ -720,7 +720,7 @@ importers:
         version: link:../format-cap
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@nodable/entities':
         specifier: ^3.1.0
         version: 3.1.0
@@ -782,7 +782,7 @@ importers:
         version: link:../core
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
         version: 0.2.41
@@ -847,7 +847,7 @@ importers:
         version: link:../format-nws
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.8
         version: 0.2.41
@@ -1052,7 +1052,7 @@ importers:
         version: 0.6.15(@opentelemetry/api@1.10.0)(ws@8.23.1)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/otel-ts':
         specifier: ^0.12.6
         version: 0.12.6(5fe4a86e352b439f2be9e38a96993271)
@@ -1197,7 +1197,7 @@ importers:
         version: 0.5.29(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/sqlite':
         specifier: ^0.8.0
         version: 0.8.3(@opentelemetry/api@1.10.0)
@@ -1243,7 +1243,7 @@ importers:
         version: 0.5.29(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/otel-ts':
         specifier: ^0.16.9
         version: 0.16.9(6390db1a8d73611a8012d389fe13359c)
@@ -1297,7 +1297,7 @@ importers:
         version: link:../format-cap
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1337,7 +1337,7 @@ importers:
         version: link:../format-cap
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -1374,7 +1374,7 @@ importers:
         version: link:../space-weather
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1411,7 +1411,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.24
         version: 0.0.24
@@ -1488,7 +1488,7 @@ importers:
         version: link:../format-cap
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -1522,7 +1522,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1571,7 +1571,7 @@ importers:
         version: 0.5.29(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.21
         version: 0.2.41
@@ -1608,7 +1608,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/package-id':
         specifier: ^0.1.3
         version: 0.1.4(94e794da1c87f1ec0190d7ce14f0c687)
@@ -1648,7 +1648,7 @@ importers:
         version: 0.9.13(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1725,7 +1725,7 @@ importers:
         version: link:../quake
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1765,7 +1765,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1805,7 +1805,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1839,7 +1839,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -1876,7 +1876,7 @@ importers:
         version: link:../format-cap
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -1910,7 +1910,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1947,7 +1947,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1990,7 +1990,7 @@ importers:
         version: 0.5.29(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -2030,7 +2030,7 @@ importers:
         version: link:../space-weather
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -2073,7 +2073,7 @@ importers:
         version: 0.0.13
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.27
         version: 0.0.27
@@ -2211,7 +2211,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -2245,7 +2245,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -2285,7 +2285,7 @@ importers:
         version: 0.9.13(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -2325,7 +2325,7 @@ importers:
         version: 0.5.29(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.17
         version: 0.0.17
@@ -2365,7 +2365,7 @@ importers:
         version: link:../news-reader
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.4
         version: 0.2.9
@@ -2457,7 +2457,7 @@ importers:
         version: link:../format-nws
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -2546,7 +2546,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/package-id':
         specifier: ^0.1.3
         version: 0.1.4(94e794da1c87f1ec0190d7ce14f0c687)
@@ -2586,7 +2586,7 @@ importers:
         version: link:../format-cap
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.24
         version: 0.0.24
@@ -2623,7 +2623,7 @@ importers:
         version: link:../format-cap
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -2666,7 +2666,7 @@ importers:
         version: link:../space-weather
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -2749,7 +2749,7 @@ importers:
         version: 0.5.29(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -2786,7 +2786,7 @@ importers:
         version: link:../fetch
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/text':
         specifier: ^0.0.20
         version: 0.0.20
@@ -2887,7 +2887,7 @@ importers:
         version: 0.5.4(@opentelemetry/api@1.10.0)
       '@mark1russell7/optional':
         specifier: ^1.5.0
-        version: 1.7.0
+        version: 1.8.0
       '@mark1russell7/otel-ts':
         specifier: ^0.12.1
         version: 0.12.1(3e034f5a83742e1d1acac00ee689dbee)
@@ -3364,8 +3364,8 @@ packages:
     resolution: {integrity: sha512-5fGOiM99XQdqXQdctPiL2GRBPIc9ihuock0dfimJ9meCoLpnQGTOuOcZDATStBvM1EjuKYP9C1VutoSLNmL+CA==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/optional@1.7.0':
-    resolution: {integrity: sha512-HA4K5DP6Tbdgkz5yNl4aYnLSE5HwLwS1W5u9KV9vo6mzNF570pSs5jf/BaVq4uUl9aPcnzCjB4WKXjJgAjPuGQ==}
+  '@mark1russell7/optional@1.8.0':
+    resolution: {integrity: sha512-0Da4pHtDY0l48eC9C8vUMd4ZSEqL7bCmpsIhu1SDLDInuKulgKor8AvsoJUwsF/zd7ccXZeIBHtB8lLNBp82IQ==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/otel-ts@0.12.1':
@@ -3929,8 +3929,8 @@ packages:
     resolution: {integrity: sha512-kNqvd0MGQs8k+JaBPP78oeDiL1adHlqRRv2EsX8Faq7QYN7c+XIbAhyUGa+aRxcGrmj8HK9yqU0txBDZ6k7qsA==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/template-cli@0.1.17':
-    resolution: {integrity: sha512-x+JnPAEbf9Bo1mvSuduVQuICTq9DcdRd5MmOY/vDjqqhzz8fEEBhHa15Jza9SjfmC5mTDlMcPb7WaV/kKQ4UiA==}
+  '@mark1russell7/template-cli@0.1.18':
+    resolution: {integrity: sha512-dFltiepqFAoaK5gOKtUM6ACQV35q0DL5qRcmSyAkDlT256IqGtrKWMYb2abwvWw1LiBCAUuZA8qiRlhxJMOUqg==}
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -5929,7 +5929,7 @@ snapshots:
 
   '@mark1russell7/capacity@0.1.1(esbuild@0.28.2)(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
       '@mark1russell7/rigor-bench': 0.3.23(esbuild@0.28.2)
       '@mark1russell7/rigor-statistics': 0.2.41
@@ -5960,7 +5960,7 @@ snapshots:
   '@mark1russell7/collections@0.10.2(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/rigor-statistics': 0.1.29
     transitivePeerDependencies:
       - zod
@@ -5968,7 +5968,7 @@ snapshots:
   '@mark1russell7/collections@0.11.6(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/rigor-statistics': 0.2.41
     transitivePeerDependencies:
       - zod
@@ -5976,7 +5976,7 @@ snapshots:
   '@mark1russell7/collections@0.12.4(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.13(zod@4.6.7)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/rigor-statistics': 0.2.41
     transitivePeerDependencies:
       - zod
@@ -5984,7 +5984,7 @@ snapshots:
   '@mark1russell7/collections@0.12.6(94e794da1c87f1ec0190d7ce14f0c687)':
     dependencies:
       '@mark1russell7/algebra': 0.9.13(zod@4.6.7)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/otel-ts': 0.16.9(6390db1a8d73611a8012d389fe13359c)
       '@mark1russell7/rigor-statistics': 0.2.41
     transitivePeerDependencies:
@@ -6031,7 +6031,7 @@ snapshots:
   '@mark1russell7/geo@0.5.29(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.12.4(zod@4.6.7)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/predicates': 0.1.6
     transitivePeerDependencies:
       - zod
@@ -6107,7 +6107,7 @@ snapshots:
   '@mark1russell7/market@0.11.10':
     dependencies:
       '@mark1russell7/guidebook': 0.5.2
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/quantity': 0.5.3(zod@4.6.7)
       '@mark1russell7/strategy-search': 0.1.4
       '@mark1russell7/strategy-space': 0.1.2
@@ -6118,7 +6118,7 @@ snapshots:
   '@mark1russell7/market@0.12.4':
     dependencies:
       '@mark1russell7/guidebook': 0.5.2
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/quantity': 0.5.3(zod@4.6.7)
       '@mark1russell7/strategy-search': 0.1.4
       '@mark1russell7/strategy-space': 0.1.2
@@ -6126,7 +6126,7 @@ snapshots:
       '@mark1russell7/vex-domains': 0.19.1(zod@4.6.7)
       zod: 4.6.7
 
-  '@mark1russell7/optional@1.7.0': {}
+  '@mark1russell7/optional@1.8.0': {}
 
   '@mark1russell7/otel-ts@0.12.1(3e034f5a83742e1d1acac00ee689dbee)':
     dependencies:
@@ -6198,7 +6198,7 @@ snapshots:
   '@mark1russell7/package-id@0.1.4(94e794da1c87f1ec0190d7ce14f0c687)':
     dependencies:
       '@mark1russell7/collections': 0.12.6(94e794da1c87f1ec0190d7ce14f0c687)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/rigor-generators': 0.2.10
       yaml: 2.9.1
     transitivePeerDependencies:
@@ -6260,7 +6260,7 @@ snapshots:
 
   '@mark1russell7/rigor-chaos@0.4.0':
     dependencies:
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/rigor-statistics': 0.2.41
 
   '@mark1russell7/rigor-generators@0.1.19': {}
@@ -6408,7 +6408,7 @@ snapshots:
   '@mark1russell7/site-pages@0.9.9':
     dependencies:
       '@mark1russell7/files': 0.0.13
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/rigor-statistics': 0.2.41
       '@mark1russell7/text': 0.0.40
 
@@ -6469,7 +6469,7 @@ snapshots:
       '@mark1russell7/collections': 0.12.4(zod@4.6.7)
       zod: 4.6.7
 
-  '@mark1russell7/template-cli@0.1.17':
+  '@mark1russell7/template-cli@0.1.18':
     dependencies:
       '@clack/prompts': 1.9.0
 
@@ -6566,7 +6566,7 @@ snapshots:
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
       '@mark1russell7/layout-contract': 0.12.0(6390db1a8d73611a8012d389fe13359c)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
     optionalDependencies:
       three: 0.187.0
     transitivePeerDependencies:
@@ -6792,7 +6792,7 @@ snapshots:
       '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
       '@mark1russell7/collections': 0.10.2(zod@4.6.7)
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.12.6(5fe4a86e352b439f2be9e38a96993271))(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
       '@opentelemetry/api': 1.10.0
       '@types/ws': 8.18.2
@@ -6814,7 +6814,7 @@ snapshots:
       '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
       '@mark1russell7/collections': 0.10.2(zod@4.6.7)
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/service': 0.11.9(@mark1russell7/otel-ts@0.12.1(3e034f5a83742e1d1acac00ee689dbee))(@opentelemetry/api@1.10.0)(ws@8.23.1)(zod@4.6.7)
       '@opentelemetry/api': 1.10.0
       '@types/ws': 8.18.2
@@ -6985,7 +6985,7 @@ snapshots:
   '@procedures/geo@0.69.8(@opentelemetry/api@1.10.0)(ws@8.23.1)':
     dependencies:
       '@mark1russell7/geo': 0.5.29(zod@4.6.7)
-      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/optional': 1.8.0
       '@mark1russell7/rigor-statistics': 0.2.41
       '@procedures/client': 0.69.8
       '@procedures/compiler': 0.69.8
@@ -7097,6 +7097,23 @@ snapshots:
       - mongodb
       - pg
       - typescript-api
+      - utf-8-validate
+
+  '@procedures/notify@0.69.8':
+    dependencies:
+      '@mark1russell7/text': 0.0.6
+      '@procedures/client': 0.69.8
+      nodemailer: 10.6.2
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@mark1russell7/otel-ts'
+      - amqplib
+      - bufferutil
+      - express
+      - ioredis
+      - mongodb
+      - pg
       - utf-8-validate
 
   '@procedures/notify@0.69.8(@mark1russell7/otel-ts@0.12.1(3e034f5a83742e1d1acac00ee689dbee))(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.9)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(ltx@3.1.2))':
