@@ -38,6 +38,7 @@ import { readInterests } from "./interests-read.ts";
 import { drawInterests, interestPanel } from "./interests-view.ts";
 import { MAP_PATH, readLine, readMap, READ_EVERY_MS } from "./map-read.ts";
 import { drawIncidentList, drawMapView, drawStatusLegend, drawUnshaped } from "./map-view.ts";
+import { drawPlans, planPanel } from "./plans-view.ts";
 import { READ_ERROR_SUMMARY, readErrorRecord, reportAddress } from "./read-error.ts";
 import { differencePanel, drawDifferences } from "./score-view.ts";
 import { scrubKey, scrubLabels, scrubPayload, scrubRange, scrubText, scrubWords, timeForm, type ScrubRange, type TimeForm } from "./scrub.ts";
@@ -69,6 +70,8 @@ const scoreSum = byId("score-sum");
 const differenceBox = byId("differences");
 const interestSum = byId("interest-sum");
 const interestBox = byId("interests");
+const planSum = byId("plan-sum");
+const planBox = byId("plans");
 
 /** The live map: the last good read of the runtime. */
 let payload: MapPayload | undefined;
@@ -216,6 +219,10 @@ async function showInterests(get: (path: string) => Promise<Response>): Promise<
   interests = key;
   interestSum.replaceChildren(...drawVerdicts([panel.verdict], "p"));
   interestBox.replaceChildren(...drawInterests(panel));
+  // The payload of the interests also has the plan of each person.
+  const own = planPanel(read);
+  planSum.replaceChildren(...drawVerdicts([own.verdict], "p"));
+  planBox.replaceChildren(...drawPlans(own));
 }
 
 /** This function sets the map of the picture from the live map and the time of the scrubber. */

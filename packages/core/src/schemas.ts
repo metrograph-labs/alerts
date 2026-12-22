@@ -198,6 +198,7 @@ import type { RankDelays } from "./escalation.ts";
 import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
+import type { PersonPlan, RuledCase } from "./person-plan.ts";
 import { FEED_FORMAT, type FeedChange, type FeedIncident, type FeedPayload, type FeedReport } from "./feed.ts";
 import { HISTORY_FORMAT, type HistoryChange, type HistoryIncident, type HistoryPayload, type HistoryPlace, type HistoryRegion } from "./history.ts";
 import type { MapShape } from "./map.ts";
@@ -2441,6 +2442,24 @@ export const interestRowSchema: z.ZodType<InterestRow, InterestRow> = schemaOf<I
   z.strictObject({ edge: interestEdgeSchema, replacedBy: z.string().min(1).exactOptional() }).readonly(),
 );
 
+/** This schema checks one case of the plan of a person: the incidents whose policy loses steps by the channel rules. */
+export const ruledCaseSchema: z.ZodType<RuledCase, RuledCase> = schemaOf<RuledCase>()(
+  z
+    .strictObject({
+      kind: z.string().min(1),
+      about: subjectWatchSchema.exactOptional(),
+      level: levelSchema,
+      policy: z.int().min(0),
+      dropped: z.array(z.int().min(0)).min(1).readonly(),
+    })
+    .readonly(),
+);
+
+/** This schema checks the plan of a person: the policies, and the cases that lose steps. */
+export const personPlanSchema: z.ZodType<PersonPlan, PersonPlan> = schemaOf<PersonPlan>()(
+  z.strictObject({ policies: z.array(escalationPolicySchema).readonly(), cases: z.array(ruledCaseSchema).readonly() }).readonly(),
+);
+
 /** This schema checks the interests of one person in the answer of the interests route of the runtime. */
 export const interestsPersonSchema: z.ZodType<InterestsPerson, InterestsPerson> = schemaOf<InterestsPerson>()(
   z
@@ -2452,6 +2471,7 @@ export const interestsPersonSchema: z.ZodType<InterestsPerson, InterestsPerson> 
       mutes: z.array(muteSchema).readonly(),
       labels: z.record(z.string(), z.string()).readonly(),
       problem: z.string().exactOptional(),
+      plan: personPlanSchema.exactOptional(),
     })
     .readonly(),
 );

@@ -2642,6 +2642,16 @@ describe("the services of the contacts of the instance", () => {
     const unknown = open(store({ ...SECRETS, PHONE: "+15555550123" }), config).instance.interests().people[0]?.rows ?? [];
     expect(unknown.map((row) => row.edge.id).filter((id) => id.includes("provider-region:twilio"))).toEqual([]);
   });
+
+  it("gives the plan of the person in the interests, with the steps that the rules of the load remove", () => {
+    const { instance } = open(store(SECRETS), CONFIG);
+    const entry = instance.interests().people[0];
+    expect(entry?.plan?.policies.length).toBeGreaterThan(0);
+    // The load adds a rule for the report of each down channel. The report does not go out on the channel that is down.
+    const channel = entry?.plan?.policies[0]?.steps[0]?.channel;
+    expect(entry?.plan?.cases.filter(({ kind, about }) => kind === "system.channel.down" && about?.id === channel).length).toBeGreaterThan(0);
+    expect(JSON.stringify(entry?.plan)).not.toContain("address");
+  });
 });
 
 describe("the messages of the operator (AL-92)", () => {

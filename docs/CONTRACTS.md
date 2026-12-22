@@ -2950,6 +2950,9 @@ Each entry has these fields:
 - `mutes`: the mutes of the graph.
 - `labels`: the label of each node of the rows, from the places, the labels of the graph and the taxonomy.
 - `problem`: the problem of the join, when the load refused the defaults. Then the rows are of the graph that the person keeps.
+- `plan`: the plan of the person (`personPlan`). It is absent when the caller gives no recipients.
+
+The plan has the policies of the person and a list of cases. Each case is one kind, one subject and one level, and it has the steps that the channel rules remove. The functions `policyFor` and `ruleSteps` make each case, as they do for a real incident. A rule changes only the statuses `system`, `test` and `exercise`. The plan holds no address. The panel Alert plans of the local page shows it.
 
 The configuration does not change in a process. Thus the runtime makes the payload one time, at its start.
 
