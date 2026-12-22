@@ -334,7 +334,10 @@ export interface ModeEvent extends Envelope<"mode"> {
 /** The mode of a source: `observe` holds its incidents below `life-safety`, and `live` sends them. */
 export type SourceMode = "observe" | "live";
 
-/** The reports of one fetch of another copy. It has no fetch record and no cursor: each copy has its own health and cursors. */
+/**
+ * The reports of one fetch of another copy. It has no fetch record and no cursor: each copy has its own health and cursors.
+ * It also carries the system reports that each copy needs (`sharedSystemReport`), from an event `system` of the other copy.
+ */
 export interface SharedFetchEvent extends Envelope<"fetch"> {
   readonly reports: readonly Report[];
 }

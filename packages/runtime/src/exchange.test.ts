@@ -1,5 +1,5 @@
 import { fakeWallClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { COPY_SUBJECT, copyStages, MEMORY_LOW_LIMIT, join, lastRound, NO_SYSTEM_LINES, reportId, SYSTEM_SOURCE, systemReports, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PlaceId, type Reading, type Report, type ReportId, type SourceId, type SourceProcedures, type SystemLines, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
+import { COPY_SUBJECT, copyStages, MEMORY_LOW_LIMIT, join, lastRound, NO_SYSTEM_LINES, reportId, SYSTEM_SOURCE, systemReports, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PersonWatch, type PlaceId, type Reading, type Report, type ReportId, type SourceId, type SourceProcedures, type SystemLines, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { CLOCK_SKEW_LIMIT, COPY_MAX_AGE, EXCHANGE_LIMIT } from "./copy.ts";
@@ -468,6 +468,34 @@ describe("two runtimes", () => {
     expect(named).not.toContain("exchange: share of a page");
     expect(runtime.share(0).items.length).toBeGreaterThan(0);
     expect(named.at(-1)).toBe("exchange: share of a page");
+  });
+
+  it("send one status message of the day, because each copy gets the messages of the other copy", async () => {
+    const clock = fakeWallClock(T0);
+    const watch: PersonWatch = { person: "person-status" as PersonId, places: [], rules: [] };
+    const view: RuntimeOptions["view"] = { ...VIEW, statuses: [{ watch, status: { daily: { zone: "UTC", time: "00:00" } } }] };
+    const make = (copy: string): Runtime => openRuntime({ log: openRuntimeLog(":memory:"), clock, sources: [source(["w1"], clock)], watch: () => ({ places: [KANSAS], kinds: ["met"] }), view, run: `run-${copy}`, copy });
+    const statuses = (runtime: Runtime) => runtime.state().merge.reports.filter((one) => one.kind.code === "system.status.daily");
+    const a = make("a");
+    const b = make("b");
+    await a.pass();
+    expect(statuses(a)).toHaveLength(1);
+    // The other system reports of the copy stay in it. The reader takes the page with no problem.
+    const { page, take } = read(b, a, "a");
+    expect(take.problems).toEqual([]);
+    const sent = (page.items as readonly SharedItem[]).flatMap((item): readonly Report[] => (item.event.type === "fetch" ? item.event.reports : [])).filter((one) => one.source === SYSTEM_SOURCE);
+    expect(sent.map((one) => one.kind.code)).toEqual(["system.status.daily"]);
+    // Neither runtime has a watch of the other, thus each one can start a message. The copy b sees that the message of the day is out.
+    await b.pass();
+    expect(statuses(b)).toEqual(statuses(a));
+    expect(Object.keys(b.state().lines.open).filter((line) => line.startsWith("status/"))).toEqual([]);
+    // The end of the message goes out with the message of the next day.
+    clock.set(T0 + 24 * 60 * MINUTE);
+    await a.pass();
+    read(b, a, "a");
+    await b.pass();
+    expect(statuses(b)).toEqual(statuses(a));
+    expect(statuses(b).map((one) => one.op).sort()).toEqual(["alert", "alert", "cancel"]);
   });
 
   it("reach the same merge state after each copy reads the other", async () => {

@@ -1573,6 +1573,15 @@ export function statusName(notice: StatusNotice): string {
   return `${STATUS_LINE}${notice.type}/${encodeURIComponent(notice.person)}/${place}${String(notice.at)}`;
 }
 
+/**
+ * This function tells if a report of the system goes to the other copies of the system. Most system reports are facts of
+ * one copy, thus they stay in it. A status message is not such a fact: each copy can send it, and the person gets it one
+ * time. Thus each copy needs the messages that the other copies told (`statusStep`). A cancel has the key of its line, thus it goes too.
+ */
+export function sharedSystemReport(report: Pick<Report, "source" | "key">): boolean {
+  return report.source === SYSTEM_SOURCE && report.key.startsWith(STATUS_LINE);
+}
+
 function statusCondition(notice: StatusNotice): Condition {
   const code = `${STATUS_KIND}.${notice.type}`;
   const { person, at } = notice;

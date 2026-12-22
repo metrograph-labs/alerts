@@ -1120,12 +1120,14 @@ Each copy reads the log of each other copy, and adds the shared events to its ow
 The shared events are the parts of the merge state and of the delivery ledger:
 
 - the reports of each `fetch` event, with no fetch record and no cursor
+- the status messages of an event `system`, as the reports of a `fetch` event (`sharedSystemReport`)
 - the events `delivery`, with no copy id, because a copy id names the tries of a send in one copy
 - the events `ended`, `back`, `acknowledgment`, `cancelled` and `escalation-end`
 
 The other events stay in their copy, because each copy has its own sources, health and channels:
 
-- the events `started`, `observation`, `system`, `escalation`, `clock`, `recovered` and `drill`
+- each other report of an event `system`
+- the events `started`, `observation`, `escalation`, `clock`, `recovered` and `drill`
 - the events of the tries of a send: `attempt`, `settled` and `refused`
 - the event `calls`: the calls of the channels in one pass, for the measure of a shared channel (AL-147)
 
@@ -1622,7 +1624,8 @@ The rules of `statusStep`:
 - Each message is a private system report of the kind `system.status.daily` or `system.status.level`. It reaches the level `notice` at most. Thus the policy `notice` of the person gives its channels, and the quiet window applies.
 - An alert of the level `digest` changes no threat level. It is in the daily status only.
 - An alert that ends and starts again in the calm time gives no message. A place falls to the highest level of its calm time.
-- Only one copy starts a message (`reportsShared`). The shared log tells what each copy told, thus a handover or a restart sends no message again.
+- Only one copy starts a message (`reportsShared`). The exchange gives the status messages to the other copies, thus a handover or a restart sends no message again.
+- Each copy has the message in its merge state. Thus another copy sends it when the first copy stops before its send. The ledger keeps one send of each message.
 - A runtime that was down at the daily time sends the status when it comes back.
 - The message of a place with no alert ends after 24 hours (`STATUS_CLEAR_HOLD`).
 - A level of `none` tells only that the system has no open alert at the place. The daily status also tells the sources that are down.

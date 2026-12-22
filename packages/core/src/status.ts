@@ -8,8 +8,8 @@
  * - The threat level of a place is the highest level of the live real incidents at the place for the person.
  * - A rise gives its message at once. A fall gives its message only after the calm time below the level. Thus an incident
  *   that ends and starts again gives no message.
- * - Only one copy starts a message (`reportsShared`). The reports of the merge state tell what each copy told. Thus a
- *   handover between the copies and a restart send no message again.
+ * - Only one copy starts a message (`reportsShared`). The copies share these reports (`sharedSystemReport`). Thus the
+ *   reports of the merge state tell what each copy told, and a handover or a restart sends no message again.
  */
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { countOf } from "@mark1russell7/text/english";

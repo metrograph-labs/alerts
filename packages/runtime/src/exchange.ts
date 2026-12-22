@@ -5,7 +5,7 @@
  *
  * This module has no transport. The procedures host serves the pages, and a worker of each copy reads them.
  */
-import { acknowledgmentSchema, checkWith, copyIdSchema, deliverySchema, escalationEndSchema, reportSchema, type Instant } from "@mark1russell7/alerts";
+import { acknowledgmentSchema, checkWith, copyIdSchema, deliverySchema, escalationEndSchema, reportSchema, sharedSystemReport, type Instant } from "@mark1russell7/alerts";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
 import { envelope, type ExchangeEvent, type ImportEvent, type RuntimeEvent, type SharedEvent } from "./events.ts";
@@ -25,7 +25,7 @@ export const EXCHANGE_PAGE = 500;
 export const EXCHANGE_CHECKPOINT = 10_000;
 
 /** The types of the events that a page examines: the shared events, and the imports that a copy gives again. */
-export const SHARED_TYPES: readonly RuntimeEvent["type"][] = ["fetch", "ended", "back", "delivery", "acknowledgment", "cancelled", "escalation-end", "checkin", "import"];
+export const SHARED_TYPES: readonly RuntimeEvent["type"][] = ["fetch", "system", "ended", "back", "delivery", "acknowledgment", "cancelled", "escalation-end", "checkin", "import"];
 
 /** One shared event of a page, with the id of the copy that wrote it. */
 export interface SharedItem {
@@ -69,6 +69,11 @@ export function sharedItem(event: RuntimeEvent, copy: string): SharedItem | unde
   switch (event.type) {
     case "fetch":
       return event.reports.length === 0 ? undefined : { from: copy, event: { id: event.id, at: event.at, type: event.type, time: event.time, reports: event.reports } };
+    case "system": {
+      // Only the reports that each copy needs go out (`sharedSystemReport`). They go as reports of a fetch, thus an older build reads them too.
+      const reports = event.reports.filter(sharedSystemReport);
+      return reports.length === 0 ? undefined : { from: copy, event: { id: event.id, at: event.at, type: "fetch", time: event.time, reports } };
+    }
     case "delivery":
       return { from: copy, event: { id: event.id, at: event.at, type: event.type, time: event.time, delivery: event.delivery } };
     case "ended":
