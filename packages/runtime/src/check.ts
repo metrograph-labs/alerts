@@ -12,6 +12,8 @@
  * - The exit code is 0 for a valid file, 1 for a file with problems and 2 for a wrong command.
  * - It also tells the persons and the transit feeds that pass the scale line of this host. This warning does not change the
  *   exit code, because the copy can start.
+ * - It also tells the count of the independent paths of each function of the alert chain, with no part down. The line has the
+ *   place of the function in the layer of risks, and no name.
  * - It also tells if the inspector signal of the live supervisor and runtime is closed. This line does not change the exit code.
  *
  * The environment gives `ALERTS_HOME`, as for `main.ts`. The output holds no value of the file, no
@@ -22,6 +24,7 @@ import { join, resolve } from "node:path";
 import { localPlaces, PART_NAME, watchProblems } from "@mark1russell7/alerts";
 import { countOf } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
+import { chainPathsLine } from "./chain.ts";
 import { alertsHome, checkConfig, configPath, fileSource, type PartSource } from "./config.ts";
 import { readCopySettings } from "./copy.ts";
 import { readSignals, signalText } from "./host.ts";
@@ -64,6 +67,8 @@ if (parsed === undefined) {
     const scale = scaleRead(levels, { cpu: availableParallelism(), memory: totalmem() });
     print.line(`The configuration is valid${part === undefined ? "" : ` with the new part ${part.name}`}: ${counts.join(", ")}.`);
     print.line(scale.text);
+    const paths = chainPathsLine(result.value.config.chain);
+    if (paths !== undefined) print.line(paths);
     for (const warning of scale.warnings) print.error(`Warning: ${warning}`);
   } else if (result.tag === "ok") {
     // The start accepts this file, but a writer does not write it: a report with no reader is a check that nobody reads.

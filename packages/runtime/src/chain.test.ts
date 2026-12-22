@@ -2,7 +2,7 @@ import { reportId, type ChainConfig, type Incident, type ObservationId, type Rep
 import { describe, expect, it } from "vitest";
 import { pagesFor, STATUS_PAGES } from "@mark1russell7/alerts-source-statuspage";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
-import { chainOfJoined, chainProblems, chainStates, chainWatch, downParts, readChain, RISK_REPORT_SCHEMA, type Chain } from "./chain.ts";
+import { chainOfJoined, chainPaths, chainPathsLine, chainProblems, chainStates, chainWatch, downParts, readChain, RISK_REPORT_SCHEMA, type Chain } from "./chain.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { EMPTY_RUNTIME, fold } from "./state.ts";
 import { DELAY_LIMITS, systemView, type ViewConfig } from "./view.ts";
@@ -149,6 +149,33 @@ describe("the state of each function of the chain (AL-90)", () => {
     const app = incident([{ system: "domain", id: "status.push-app.example" }]);
     const [state] = chainStates(chainOf(), [TEXTS_DOWN, app]);
     expect(state).toMatchObject({ works: false, points: [], down: [{ id: "push-app" }, { id: "text-provider" }] });
+  });
+});
+
+describe("chainPaths", () => {
+  // The same chain with the power of the house for each path apart, thus its two paths share no part.
+  const parts = STACK.parts.map((part) => {
+    if (part.id === "push") return { ...part, needs: [{ any: ["push-app", "texts"] }] };
+    return part.id === "push-app" ? { ...part, needs: ["power"] } : part;
+  });
+  const APART: ChainConfig = { ...CONFIG, stack: { ...STACK, parts } };
+  const app = incident([{ system: "domain", id: "status.push-app.example" }]);
+
+  it("gives 1 when each path needs one part", () => {
+    expect(chainPaths(chainOf(), [])).toEqual([{ function: "push", paths: 1 }]);
+  });
+
+  it("gives the count of the paths that share no part, less the paths that are down", () => {
+    const chain = chainOf(APART);
+    expect(chainPaths(chain, [])).toEqual([{ function: "push", paths: 2 }]);
+    expect(chainPaths(chain, [TEXTS_DOWN])).toEqual([{ function: "push", paths: 1 }]);
+    expect(chainPaths(chain, [TEXTS_DOWN, app])).toEqual([{ function: "push", paths: 0 }]);
+  });
+
+  it("gives the line of the check with the place of each function and no value of the configuration", () => {
+    expect(chainPathsLine(APART)).toBe("The independent paths of the functions of the alert chain: function 1 has 2.");
+    expect(chainPathsLine(undefined)).toBeUndefined();
+    expect(chainPathsLine({ stack: {}, subjects: [] })).toBeUndefined();
   });
 });
 

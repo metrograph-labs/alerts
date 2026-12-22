@@ -175,3 +175,40 @@ export function chainStates(chain: Chain, incidents: readonly Incident[]): Redun
     return [{ function: ref(state.part), works: state.works, points: [...new Set(points)].map(ref), down: down.map(ref) }];
   });
 }
+
+/** The count of the independent paths of one function of the alert chain. */
+export interface ChainPaths {
+  /** The id of the function in the stack. */
+  readonly function: string;
+  /**
+   * The smallest count of failures that stops the function. A function with 3 paths that share no part has the count 3.
+   * A part that each path needs makes the count 1. A stopped function has the count 0.
+   */
+  readonly paths: number;
+}
+
+/**
+ * This function gives the count of the independent paths of each function of the chain with the down parts of the incidents.
+ * The count comes from the margin of `goalStates`, thus it has the same search and the same limit as the reports. A function
+ * gives no count when the search cannot read its state, or when no failure of other parts stops it. The function is pure.
+ */
+export function chainPaths(chain: Chain, incidents: readonly Incident[]): ChainPaths[] {
+  return goalStates(chain.layer, chain.stack, { down: downParts(chain, incidents) }).flatMap((state): ChainPaths[] => {
+    if (!state.read || !Number.isFinite(state.margin)) return [];
+    return [{ function: state.part, paths: state.works ? state.margin + 1 : 0 }];
+  });
+}
+
+/**
+ * This function gives the line of the configuration check about the alert chain: the count of the independent paths of each
+ * function with no part down. The line names each function by its place in the layer of risks, because the output of the
+ * check holds no value of the configuration. A configuration with no stack, or with no count, gives `undefined`.
+ */
+export function chainPathsLine(config: ChainConfig | undefined): string | undefined {
+  const read = config === undefined ? undefined : readChain(config);
+  if (read?.ok !== true) return undefined;
+  const counts = chainPaths(read.chain, []);
+  if (counts.length === 0) return undefined;
+  const place = (id: string): number => read.chain.layer.goals.findIndex((goal) => goal.part === id) + 1;
+  return `The independent paths of the functions of the alert chain: ${counts.map((entry) => `function ${place(entry.function)} has ${entry.paths}`).join(", ")}.`;
+}

@@ -554,6 +554,7 @@ A redundancy report (AL-90) tells that a function of the alert chain lost a path
 - The facts of a line are the function, the stage and the points. A new down part that leaves the same points gives no update.
 - A function with its full redundancy ends each line. A snapshot with no list keeps each open line of a function.
 - A person gets the redundancy reports only when the person watches `{ system: "alerts.function" }`.
+- The gauge `alerts.chain.paths` gives the count of the independent paths of each function: the smallest count of failures that stops it. A part that each path needs makes the count 1, and a stopped function has the count 0.
 
 A clock report has no area. Its subject is `{ system: "alerts.clock", id: "wall" }`. Its kind is `system.clock.step`, with the severity `minor` and the urgency `past`. Thus it gets `digest` at most:
 

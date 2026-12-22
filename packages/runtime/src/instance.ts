@@ -146,7 +146,7 @@ import { JOINT_CHECK, jointReader, jointWatch, type CopyCheck, type JointWatch }
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
-import { chainProblems, chainWatch, readChain } from "./chain.ts";
+import { chainPaths, chainProblems, chainWatch, readChain, type ChainPaths } from "./chain.ts";
 import { balanceWatch, SPEND_UNIT, spendEntryOf, spendGates, spendQuota, spendUnits, spendWatch, type BalanceWatch, type SpendGates, type SpendWatch } from "./balance.ts";
 import { spendUseReads } from "./spend-use.ts";
 import { replyWatch, type ReplyWatch } from "./replies.ts";
@@ -1709,7 +1709,6 @@ export function openInstance(options: InstanceOptions): Instance {
   let first: Pick<Pass, "at"> | undefined;
   // The live metrics (AL-132). Each collection reads the levels: the feeds of the start, the persons and the open incidents of the routes of the last pass.
   const levels = (): RuntimeLevels => ({ feeds: chosen.feeds.length, persons: options.config.recipients.length, incidents: latest?.open ?? 0 });
-  const metrics = options.meter === undefined ? undefined : runtimeMetrics(options.meter, levels);
   // The wall time of the last write of the snapshot of the start. A start that read a fresh snapshot counts from its start, thus
   // it writes no copy of the snapshot that it read at its first passes, when the other work of the start is due (AL-115). Before
   // the first write of a start with no snapshot or with an old snapshot, it is undefined.
@@ -1720,6 +1719,9 @@ export function openInstance(options: InstanceOptions): Instance {
   // The stack of the alert chain (AL-90). `instanceProblems` refuses a stack with a fault, thus a read that fails gives no chain.
   const chainRead = config.chain === undefined ? undefined : readChain(config.chain);
   const chain = chainRead?.ok === true ? chainRead.chain : undefined;
+  // Before the first pass, the live incidents are not known, thus the count of the paths has no reading.
+  const paths = (): readonly ChainPaths[] => (chain === undefined || latest === undefined ? [] : chainPaths(chain, latest.view.incidents));
+  const metrics = options.meter === undefined ? undefined : runtimeMetrics(options.meter, levels, paths);
   // The route line of this copy comes from the heap limit of its process, not from the memory of the host (AL-249).
   const routes = routeLine(options.heapLimit ?? processHeapLimit());
   const runtime: Runtime = openRuntime({
