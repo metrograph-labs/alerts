@@ -31,7 +31,7 @@ export const MILESTONES_MARK = "<!-- milestones -->";
 /** The name and the goal of the last bar: each item of the plan that no milestone names. */
 const REST = { name: "After v2", goal: "each other item of the plan" };
 
-const ROW = /^\| AL-(\d+) \|/;
+const ROW = /^\| [A-Z]+-(\d+) \|/;
 const HEAD = /^- \*\*(v\d+): (.+?)\.?\*\*$/;
 
 /**
@@ -46,9 +46,9 @@ export function planState(words: string): PlanState {
   throw new Error(`The plan has a status that the page does not know: "${words}".`);
 }
 
-/** This function gives the numbers of a list of items, for example `AL-1 to AL-3 and AL-7`. */
+/** This function gives the numbers of a list of items, for example `X-1 to X-3 and X-7`. */
 export function itemNumbers(text: string): number[] {
-  return [...text.matchAll(/AL-(\d+)(?: to AL-(\d+))?/g)].flatMap(([, from, to]) => {
+  return [...text.matchAll(/[A-Z]+-(\d+)(?: to [A-Z]+-(\d+))?/g)].flatMap(([, from, to]) => {
     const [low, high] = [Number(from), Number(to ?? from)];
     return Array.from({ length: Math.max(0, high - low + 1) }, (_, index) => low + index);
   });

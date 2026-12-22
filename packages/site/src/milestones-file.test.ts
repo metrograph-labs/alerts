@@ -6,17 +6,17 @@ const PLAN = new URL("../../../docs/ROADMAP.md", import.meta.url);
 const SMALL = `## Milestones
 
 - **v1: the first <goal>.**
-  - Items: AL-1 to AL-3 and AL-5.
+  - Items: X-1 to X-3 and X-5.
 - **v2: the second goal.**
-  - Items: AL-6 first, then AL-7.
+  - Items: X-6 first, then X-7.
 
 | ID | Item | Status | Summary |
 | --- | --- | --- | --- |
-| AL-1 | One | done | Text. |
-| AL-2 | A \\| pipe | done 2026-12-01 | Text. |
-| AL-3 | Three | blocked | Text. |
-| AL-6 | Six | in progress | Text. |
-| AL-9 | Nine | later | Text. |
+| X-1 | One | done | Text. |
+| X-2 | A \\| pipe | done 2026-12-01 | Text. |
+| X-3 | Three | blocked | Text. |
+| X-6 | Six | in progress | Text. |
+| X-9 | Nine | later | Text. |
 `;
 
 describe("the bars of the milestones", () => {
@@ -43,7 +43,7 @@ describe("the bars of the milestones", () => {
   });
 
   it("reads the lists and the ranges of the items", () => {
-    expect(itemNumbers("Items: AL-1 to AL-3, AL-7 and AL-9.")).toEqual([1, 2, 3, 7, 9]);
+    expect(itemNumbers("Items: X-1 to X-3, X-7 and X-9.")).toEqual([1, 2, 3, 7, 9]);
   });
 
   it("writes the counts as text, and escapes the words of the plan", () => {
