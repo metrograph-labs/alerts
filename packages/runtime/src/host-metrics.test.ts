@@ -5,6 +5,7 @@ import { blockTally } from "./block-watch.ts";
 import {
   HOST_AVAILABLE_MEASURE,
   HOST_FLOOR_EVERY,
+  HOST_FLOOR_HOLD,
   HOST_FLOOR_POINTS,
   HOST_FLOOR_QUANTILE,
   HOST_FLOOR_SPAN,
@@ -136,7 +137,7 @@ describe("the floor of the free memory of the host (AL-312)", () => {
 
   it("gives the low quantile minus the noise floor of the values, from the same functions of rigor-statistics", () => {
     const readings = series(AT - HOST_FLOOR_SPAN - STEP, wave);
-    const values = readings.map((one) => one.value);
+    const values = readings.filter((one) => one.at <= AT - HOST_FLOOR_HOLD).map((one) => one.value);
     const expected = quantile(values, HOST_FLOOR_QUANTILE) - noiseFloor(values);
     expect(expected).toBeGreaterThan(0);
     expect(hostMemoryFloor(readings, AT)).toBe(expected);
@@ -158,9 +159,19 @@ describe("the floor of the free memory of the host (AL-312)", () => {
     expect(hostMemoryFloor([...readings, ...extra], AT)).toBe(base);
   });
 
+  it("learns nothing from the readings of the last day, thus a low memory that lasts does not lower its own floor", () => {
+    const readings = series(AT - HOST_FLOOR_SPAN - STEP, wave);
+    const base = hostMemoryFloor(readings, AT);
+    const low = readings.map((one) => (one.at > AT - HOST_FLOOR_HOLD ? { ...one, value: 10 * MIB } : one));
+    expect(hostMemoryFloor(low, AT)).toBe(base);
+    // Low readings before the last day teach the floor.
+    const older = readings.map((one) => (one.at >= AT - HOST_FLOOR_HOLD - 100 * STEP ? { ...one, value: 10 * MIB } : one));
+    expect(hostMemoryFloor(older, AT)).toBeLessThan(base!);
+  });
+
   it("gives 0, not a negative floor, when the spread is larger than the low quantile", () => {
     const readings = series(AT - HOST_FLOOR_SPAN - STEP, (index) => (index % 2 === 0 ? 10 * MIB : 900 * MIB));
-    const values = readings.map((one) => one.value);
+    const values = readings.filter((one) => one.at <= AT - HOST_FLOOR_HOLD).map((one) => one.value);
     expect(quantile(values, HOST_FLOOR_QUANTILE) - noiseFloor(values)).toBeLessThan(0);
     expect(hostMemoryFloor(readings, AT)).toBe(0);
   });

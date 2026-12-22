@@ -651,7 +651,8 @@ A copy tells the free memory of its host to the other copies (AL-312). A small h
 
 - The answer of the exchange gives the last `MemAvailable` of the host and its floor (`memory`). A copy of an older build gives none.
 - The floor comes from the series `memory-available-bytes` of the copy in the store of the readings (`hostMemoryFloor`).
-- The floor is the 0.01 quantile of the last 8 days minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
+- The floor is the 0.01 quantile of the last 8 days without the last day, minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
+- The last day does not teach the floor (`HOST_FLOOR_HOLD`). Thus a low memory that lasts does not lower its floor and end its own warning. A new normal level teaches the floor after one day.
 - The copy calculates the floor again once an hour, not at each read.
 - The watch keeps the first read under the floor (`CopyWatch.memoryLowSince`). A read at or above the floor, or with no floor, ends it. A failed read keeps it.
 - The facts of the line are the copy and the stage. A new value of the free memory gives no update.
