@@ -217,7 +217,7 @@ export function discoveryPid(text: FileText): number | undefined {
 /**
  * The stall excuse of the liveness probe (AL-180). On a small Linux host, a swap-in or an IO wait stops each task for many
  * seconds. The runtime then does not answer, but it does not hang. A failure counts only when the host was in a full stall
- * for less than half of its span. At most 6 failures in sequence are excused, approximately 1 min. Then each failure counts.
+ * for less than half of its span. The script `scripts/stall-share.ts` fits that share from logs of the supervisor. At most 6 failures in sequence are excused, approximately 1 min. Then each failure counts.
  */
 export const LIVENESS_STALL: AliveStall = { share: 0.5, most: 6 };
 
@@ -227,6 +227,9 @@ export const LIVENESS_STALL: AliveStall = { share: 0.5, most: 6 };
  * Here, at most 30 failures in sequence are excused, approximately 5 min.
  */
 export const SMALL_HOST_STALL: AliveStall = { share: LIVENESS_STALL.share, most: 30 };
+
+/** The counted liveness failures in sequence that stop the runtime. */
+export const LIVENESS_FAILURES = 3;
 
 /** A host with less memory than this, in bytes, is a small host: it gets `SMALL_HOST_STALL` (AL-274). */
 export const SMALL_HOST_MEMORY: number = 2 * 1024 ** 3;
@@ -265,7 +268,7 @@ export function hostGroup(options: HostOptions): GroupSpec {
         env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon" },
         ipc: true,
         ready: runtimeReady(probePort, options.readyWithin),
-        alive: { probe: { kind: "http", url: `${probes}/liveness` }, interval: s(10), timeout: PROBE_TIMEOUT, failures: 3, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },
+        alive: { probe: { kind: "http", url: `${probes}/liveness` }, interval: s(10), timeout: PROBE_TIMEOUT, failures: LIVENESS_FAILURES, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },
         stop: { grace: RUNTIME_GRACE, message: STOP_MESSAGE },
         listen: { port, url: `http://127.0.0.1:${port}/` },
       },
