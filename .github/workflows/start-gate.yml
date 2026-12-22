@@ -45,7 +45,8 @@ on:
         default: ""
   # The nightly run measures main with both gates (ci-trigger-cut-1203). The start gate compares main with NIGHT_BASE,
   # and the tail gate with the head of the last green nightly run. Thus a change that the filter of a pull request
-  # does not select gets a measure within a day.
+  # does not select gets a measure within a day. When GitHub leaves out the schedule, the first push to main 2 hours or
+  # more after this time is the nightly run (tail-batch.ts).
   schedule:
     - cron: "35 7 * * *"
 
@@ -170,6 +171,7 @@ jobs:
             !packages/runtime/src/placement-plan.ts
             !packages/runtime/src/running.ts
             !packages/runtime/src/slots.ts
+            !packages/runtime/src/standby.ts
             !packages/runtime/src/supervise.ts
             !packages/runtime/src/swap-back.ts
             !packages/runtime/src/tell.ts
@@ -228,8 +230,8 @@ jobs:
 
   start-gate:
     needs: changes
-    # On a night run the match of the changes action is true, thus the start gate runs each night. A push and a run of one
-    # commit read no files: the match is false. A draft runs no gate.
+    # On a night run the match of the changes action is true, thus the start gate runs each night. A push that is a night
+    # run has that match too. Each other push and a run of one commit read no files: the match is false. A draft runs no gate.
     if: needs.changes.outputs.match == 'true' && !github.event.pull_request.draft
     uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
     with:
