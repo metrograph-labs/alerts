@@ -1,0 +1,155 @@
+{
+ "response": {
+  "total": "24",
+  "dateFormat": "YYYY-MM-DD",
+  "frequency": "daily",
+  "data": [
+   {
+    "period": "2026-12-18",
+    "series": "RWTC",
+    "value": "58.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-18",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-17",
+    "series": "RWTC",
+    "value": "58.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-17",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-16",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-16",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-15",
+    "series": "RWTC",
+    "value": null,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-15",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-14",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-14",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-11",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-11",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-10",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-10",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-09",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-09",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-08",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-08",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-07",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-07",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-04",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-04",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-03",
+    "series": "RWTC",
+    "value": "72.00",
+    "units": "$/BBL"
+   },
+   {
+    "period": "2026-12-03",
+    "series": "RBRTE",
+    "value": 75,
+    "units": "$/BBL"
+   }
+  ]
+ },
+ "request": {},
+ "apiVersion": "2.1.10"
+}

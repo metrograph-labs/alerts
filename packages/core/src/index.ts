@@ -53,6 +53,7 @@ export * from "./history-reader.ts";
 export * from "./map.ts";
 export * from "./map-wire.ts";
 export * from "./problems.ts";
+export * from "./holdings.ts";
 export * from "./interest-defaults.ts";
 export * from "./interests-payload.ts";
 export * from "./relevance.ts";

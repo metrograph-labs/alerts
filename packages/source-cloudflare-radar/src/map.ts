@@ -1,5 +1,5 @@
 /**
- * The map functions of Cloudflare Radar. The fetch gives one observation for each live record of a list. A record gives
+ * The map functions of the outages and the traffic anomalies, and the parts of a report that each list shares. The fetch gives one observation for each live record of a list. A record gives
  * one report.
  *
  * - An outage of the outage center gives a report of `infra.internet.outage`. An outage that an authority ordered gives
@@ -19,7 +19,7 @@
  * subjects are the networks (`asn`) and the cloud regions (`provider-region`) of the record.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Area, type Certainty, type CorrelationKey, type Instant, type MapResult, type Observation, type Report, type Severity, type Subject } from "@mark1russell7/alerts";
+import { categoryOf, kindLabel, Problems, reportId, type Area, type Certainty, type CorrelationKey, type Instant, type MapResult, type Observation, type Report, type Severity, type SourceId, type Subject } from "@mark1russell7/alerts";
 import { isRecord, numberOf, textOf, timeOf, type Fields } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 
@@ -96,25 +96,25 @@ export const CERTAINTY_OF_STATUS: Readonly<Record<string, Certainty>> = {
 export const HEADLINE_NAMES = 3;
 
 /** This function gives the text of a field, or the text of its finite number. The API gives some ids as numbers, for example an ASN. */
-function textOrNumberOf(fields: Fields, field: string): string | undefined {
+export function textOrNumberOf(fields: Fields, field: string): string | undefined {
   return textOf(fields, field) ?? numberOf(fields, field)?.toString();
 }
 
 /** This function gives the objects of a list field. A value that is not an object gives no entry. */
-function listOf(fields: Fields, field: string): readonly Fields[] {
+export function listOf(fields: Fields, field: string): readonly Fields[] {
   const value = fields[field];
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
 /** This function gives the texts of a list field. A number gives its text, and each other value gives no entry. */
-function textsOf(fields: Fields, field: string): readonly string[] {
+export function textsOf(fields: Fields, field: string): readonly string[] {
   const value = fields[field];
   if (!Array.isArray(value)) return [];
   return value.flatMap((each: unknown) => (typeof each === "number" && Number.isFinite(each) ? [String(each)] : typeof each === "string" && each.trim() !== "" ? [each.trim()] : []));
 }
 
 /** This function removes the second and each later copy of each value. */
-function unique<T>(values: readonly T[], keyOf: (value: T) => string): T[] {
+export function unique<T>(values: readonly T[], keyOf: (value: T) => string): T[] {
   const seen = new Set<string>();
   return values.filter((value) => {
     const key = keyOf(value);
@@ -128,7 +128,7 @@ function unique<T>(values: readonly T[], keyOf: (value: T) => string): T[] {
 const countryArea = (code: string): Area => ({ type: "code", system: COUNTRY_SYSTEM, code: code.toUpperCase() });
 
 /** One network of a record: its number, its name and the name of its country. The country is not an area of the report. */
-interface Network {
+export interface Network {
   readonly asn: string;
   readonly name?: string;
   readonly countryName?: string;
@@ -145,10 +145,10 @@ function networkOf(details: Fields): Network | undefined {
 }
 
 /** This function gives the subject of a network. */
-const networkSubject = (network: Network): Subject => ({ system: ASN_SYSTEM, id: network.asn, label: network.name === undefined ? `AS${network.asn}` : `${network.name} (AS${network.asn})` });
+export const networkSubject = (network: Network): Subject => ({ system: ASN_SYSTEM, id: network.asn, label: network.name === undefined ? `AS${network.asn}` : `${network.name} (AS${network.asn})` });
 
 /** This function gives the name of a network in a headline. */
-const networkName = (network: Network): string => (network.name === undefined ? `AS${network.asn}` : `${network.name} (AS${network.asn})`);
+export const networkName = (network: Network): string => (network.name === undefined ? `AS${network.asn}` : `${network.name} (AS${network.asn})`);
 
 /**
  * This function gives the subjects of the cloud origins of a record: the region of each origin and the domain of each
@@ -170,7 +170,7 @@ function originSubjects(origins: readonly { readonly origin: string; readonly na
 }
 
 /** This function gives the place of a headline: the first names, and the count of the others. */
-function placeOf(names: readonly string[]): string {
+export function placeOf(names: readonly string[]): string {
   if (names.length === 0) return "no place";
   const first = names.slice(0, HEADLINE_NAMES).join(", ");
   return names.length > HEADLINE_NAMES ? `${first} and ${names.length - HEADLINE_NAMES} more` : first;
@@ -201,9 +201,9 @@ function withValues(parameters: Readonly<Record<string, readonly string[]>>): Re
   return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }
 
-/** The facts of a report that the two lists give in the same form. */
-interface Common {
-  readonly source: typeof OUTAGES_SOURCE | typeof ANOMALIES_SOURCE;
+/** The facts of a report that each list gives in the same form. */
+export interface Common {
+  readonly source: SourceId;
   readonly key: string;
   readonly sent: Instant;
   readonly ends: Instant | undefined;
@@ -221,7 +221,7 @@ interface Common {
 }
 
 /** This function gives the report of the common facts. */
-function reportOf(observation: Observation, common: Common): Report {
+export function reportOf(observation: Observation, common: Common): Report {
   return {
     id: reportId({ source: common.source, key: common.key, sent: common.sent }),
     source: common.source,
@@ -254,10 +254,10 @@ function reportOf(observation: Observation, common: Common): Report {
 }
 
 /** The record of an observation, or the result of a body that is not one record. */
-type Parsed = { readonly ok: true; readonly record: Fields } | { readonly ok: false; readonly result: MapResult };
+export type Parsed = { readonly ok: true; readonly record: Fields } | { readonly ok: false; readonly result: MapResult };
 
 /** This function parses the body of an observation, or gives the fatal problem of a body that is not one record. */
-function recordOf(observation: Observation, idField: string, what: string): Parsed {
+export function parsedObservation(observation: Observation, idField: string, what: string): Parsed {
   let fields: unknown;
   try {
     fields = JSON.parse(observation.body);
@@ -274,7 +274,7 @@ function recordOf(observation: Observation, idField: string, what: string): Pars
 /** This function maps one observation of the outages. It does not throw. A body that it does not understand gives a fatal problem. */
 export function mapOutage(observation: Observation): MapResult {
   try {
-    const parsed = recordOf(observation, "id", "outage");
+    const parsed = parsedObservation(observation, "id", "outage");
     return parsed.ok ? outageResult(observation, parsed.record) : parsed.result;
   } catch (error) {
     return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
@@ -365,7 +365,7 @@ function outageResult(observation: Observation, record: Fields): MapResult {
 /** This function maps one observation of the traffic anomalies. It does not throw. A body that it does not understand gives a fatal problem. */
 export function mapAnomaly(observation: Observation): MapResult {
   try {
-    const parsed = recordOf(observation, "uuid", "traffic anomaly");
+    const parsed = parsedObservation(observation, "uuid", "traffic anomaly");
     return parsed.ok ? anomalyResult(observation, parsed.record) : parsed.result;
   } catch (error) {
     return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };

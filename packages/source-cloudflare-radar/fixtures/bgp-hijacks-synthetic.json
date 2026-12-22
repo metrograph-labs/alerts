@@ -1,0 +1,152 @@
+{
+ "success": true,
+ "errors": [],
+ "messages": [],
+ "result": {
+  "asn_info": [
+   {
+    "asn": 64512,
+    "org_name": "Example Transit",
+    "country_code": "XA"
+   },
+   {
+    "asn": 64513,
+    "org_name": "Example Bank",
+    "country_code": "XB"
+   },
+   {
+    "asn": 64514,
+    "org_name": "Example Carrier One",
+    "country_code": "XC"
+   },
+   {
+    "asn": 64515,
+    "org_name": "Example Carrier Two",
+    "country_code": "XD"
+   }
+  ],
+  "events": [
+   {
+    "id": 9001,
+    "event_type": 1,
+    "duration": 600,
+    "hijack_msgs_count": 40,
+    "hijacker_asn": 64512,
+    "hijacker_country": "XA",
+    "victim_asns": [
+     64513
+    ],
+    "victim_countries": [
+     "XB"
+    ],
+    "prefixes": [
+     "192.0.2.0/24"
+    ],
+    "peer_asns": [
+     64500,
+     64501
+    ],
+    "peer_ip_count": 2,
+    "confidence_score": 9,
+    "is_stale": false,
+    "on_going_count": 1,
+    "min_hijack_ts": "2026-12-22T09:01:55.952",
+    "max_hijack_ts": "2026-12-22T09:11:55.952",
+    "max_msg_ts": "2026-12-22T09:12:00",
+    "tags": [
+     {
+      "name": "irr_new_origin_invalid",
+      "score": 4
+     },
+     {
+      "name": "rpki_new_origin_invalid",
+      "score": 5
+     }
+    ]
+   },
+   {
+    "id": 9002,
+    "event_type": 1,
+    "duration": 600,
+    "hijack_msgs_count": 40,
+    "hijacker_asn": 64512,
+    "hijacker_country": "XA",
+    "victim_asns": [
+     64513
+    ],
+    "victim_countries": [
+     "XB"
+    ],
+    "prefixes": [
+     "192.0.2.0/24"
+    ],
+    "peer_asns": [
+     64500,
+     64501
+    ],
+    "peer_ip_count": 2,
+    "confidence_score": 9,
+    "is_stale": false,
+    "on_going_count": 0,
+    "min_hijack_ts": "2026-12-22T01:00:00",
+    "max_hijack_ts": "2026-12-22T01:20:00",
+    "max_msg_ts": "2026-12-22T01:20:00",
+    "tags": [
+     {
+      "name": "irr_new_origin_invalid",
+      "score": 4
+     },
+     {
+      "name": "rpki_new_origin_invalid",
+      "score": 5
+     }
+    ]
+   },
+   {
+    "id": 9003,
+    "event_type": 1,
+    "duration": 600,
+    "hijack_msgs_count": 40,
+    "hijacker_asn": 64512,
+    "hijacker_country": "XA",
+    "victim_asns": [
+     64513
+    ],
+    "victim_countries": [
+     "XB"
+    ],
+    "prefixes": [
+     "192.0.2.0/24"
+    ],
+    "peer_asns": [
+     64500,
+     64501
+    ],
+    "peer_ip_count": 2,
+    "confidence_score": 9,
+    "is_stale": true,
+    "on_going_count": 1,
+    "min_hijack_ts": "2026-12-22T09:01:55.952",
+    "max_hijack_ts": "2026-12-22T09:11:55.952",
+    "max_msg_ts": "2026-12-22T09:12:00",
+    "tags": [
+     {
+      "name": "irr_new_origin_invalid",
+      "score": 4
+     },
+     {
+      "name": "rpki_new_origin_invalid",
+      "score": 5
+     }
+    ]
+   }
+  ],
+  "total_monitors": 60
+ },
+ "result_info": {
+  "count": 3,
+  "page": 1,
+  "per_page": 100,
+  "total_count": 3
+ }
+}

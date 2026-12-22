@@ -51,12 +51,16 @@ import { SWPC_KINDS } from "@mark1russell7/alerts-source-swpc";
 import { USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
 import { CATALOG_URL, sourceIdOf, type CatalogCopy } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { KEV_KINDS } from "@mark1russell7/alerts-source-cisa-kev";
+import { FUEL_PROVIDER } from "@mark1russell7/alerts-source-market-prices";
 import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
+import type { Ask, AskRequest } from "@mark1russell7/alerts-news-reader";
+import { NEWS_DESCRIPTOR, NEWS_SPEND_KEY, newsSpendQuota, quotaSpendStore } from "@mark1russell7/alerts-source-news";
+import { WIKIMEDIA_DESCRIPTOR } from "@mark1russell7/alerts-source-wikimedia";
 import { CONFLICT_EVENTS_MEASURE, GDELT_DESCRIPTOR } from "@mark1russell7/alerts-source-gdelt";
 import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
 import { BOM_SWS_DESCRIPTOR, bomTimeText } from "@mark1russell7/alerts-source-bom-sws";
-import { ANOMALIES_DESCRIPTOR as RADAR_ANOMALIES, OUTAGES_DESCRIPTOR as RADAR_OUTAGES } from "@mark1russell7/alerts-source-cloudflare-radar";
+import { ATTACKS_L3_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, DNS_DESCRIPTOR, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, ANOMALIES_DESCRIPTOR as RADAR_ANOMALIES, OUTAGES_DESCRIPTOR as RADAR_OUTAGES } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { FIREBASE_DESCRIPTOR, GCP_DESCRIPTOR } from "@mark1russell7/alerts-source-gcp";
 import { descriptorOf as statusPageDescriptor, pagePath, STATUS_PAGES, type StatusPage } from "@mark1russell7/alerts-source-statuspage";
 import { ENERGY_CHARTS_MEASURES, SOURCE_ID as ENERGY_CHARTS_SOURCE, WINDOW_MINUTES } from "@mark1russell7/alerts-source-energy-charts";
@@ -70,7 +74,7 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
+import { checkWatches, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -385,11 +389,38 @@ function bomAnswer(url: URL): string {
 
 /**
  * The answer of Cloudflare Radar to the request of one list. The outages are the real answer of 2026-11-18, with one
- * outage of a platform that started before the time of the tests. The anomalies are an empty list in the form of the real answer.
+ * outage of a platform that started before the time of the tests. The anomalies and the route events are empty lists. The
+ * attacks and the DNS failures are the synthetic series of `source-cloudflare-radar`.
  */
 function radarAnswer(url: URL): string {
   if (url.pathname.endsWith("/annotations/outages")) return fixture("alerts-source-cloudflare-radar", "outages-20261118.json");
-  return JSON.stringify({ success: true, errors: [], result: { trafficAnomalies: [] } });
+  if (url.pathname.includes("/attacks/")) return fixture("alerts-source-cloudflare-radar", "attacks-l7-synthetic.json");
+  if (url.pathname.includes("/dns/")) return fixture("alerts-source-cloudflare-radar", "dns-synthetic.json");
+  return JSON.stringify({ success: true, errors: [], result: { trafficAnomalies: [], events: [] } });
+}
+
+/** The last 14 days before the time of the tests, as YYYY-MM-DD, with the oldest day first. */
+const PRICE_DAYS: readonly string[] = Array.from({ length: 14 }, (_, index) => new Date(T0 - (14 - index) * 24 * 60 * MINUTE).toISOString().slice(0, 10));
+
+/** The answers of the sources of the markets: prices with no move, and lists with no event of the past days. */
+function marketAnswer(url: URL): string | undefined {
+  switch (url.hostname) {
+    case "api.fdic.gov":
+      return JSON.stringify({ meta: { total: 1 }, data: [{ data: { NAME: "Sample Bank", CERT: 1, CITYST: "SAMPLE, TX", FAILDATE: "1/2/2020", RESTYPE: "FAILURE", ID: "1" }, score: 0 }], totals: { count: 1 } });
+    case "www.federalreserve.gov":
+      return `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>FRB</title><item><title>An old release</title><link>https://www.federalreserve.gov/a.htm</link><pubDate>Thu, 02 Jan 2020 16:00:00 GMT</pubDate></item></channel></rss>`;
+    case "api.frankfurter.dev":
+      return JSON.stringify(PRICE_DAYS.flatMap((date) => (url.searchParams.get("quotes") ?? "").split(",").map((quote) => ({ date, base: "USD", quote, rate: 1.5 }))));
+    case "cdn-api.cboe.com":
+      return ["DATE,OPEN,HIGH,LOW,CLOSE", ...PRICE_DAYS.map((day) => `${day.slice(5, 7)}/${day.slice(8)}/${day.slice(0, 4)},16.0,16.0,16.0,16.0`), ""].join("\n");
+    case "api.manifold.markets":
+      return JSON.stringify([{ id: "sample", question: "Is this a sample?", url: "https://manifold.markets/sample/a", probability: 0.5, createdTime: 1, uniqueBettorCount: 1 }]);
+    case "api.eia.gov":
+      if (!url.pathname.startsWith("/v2/petroleum/")) return undefined;
+      return JSON.stringify({ response: { data: PRICE_DAYS.flatMap((period) => url.searchParams.getAll("facets[series][]").map((series) => ({ period, series, value: "3.000" }))) } });
+    default:
+      return undefined;
+  }
 }
 
 /** The answer of Nasdaq Trader to the request of its trade halts feed: a feed with no halt, in the shape of the fixture of `source-nasdaq-halts`. */
@@ -437,6 +468,12 @@ const STATUS_HOSTS: ReadonlyMap<string, StatusPage> = new Map(STATUS_PAGES.map((
  *
  * Each exchange takes `delay` milliseconds of real time, as on a busy runner. With `Infinity`, no exchange ends.
  */
+/** The answer of the DOC API of GDELT: one synthetic article about a flash flood, 15 minutes before the time of the tests. */
+function newsAnswer(): string {
+  const seendate = new Date(T0 - 15 * MINUTE).toISOString().replace(/[-:]|\.\d{3}/gu, "");
+  return JSON.stringify({ articles: [{ url: "https://news.example/flood", url_mobile: "", title: "Breaking: flash flooding closes roads in a river valley town", seendate, socialimage: "", domain: "news.example", language: "English", sourcecountry: "Exampleland" }] });
+}
+
 /** The answer of the California attorney general to the request of its list: the header with no notice. */
 function californiaAnswer(): string {
   return '"Organization Name","Date(s) of Breach  (if known)","Reported Date"\r\n';
@@ -470,6 +507,8 @@ function network(delay = 0) {
     if (url.hostname === "api.cloudflare.com") return { status: 200, statusText: "OK", headers: { "content-type": "application/json;charset=UTF-8" }, body: radarAnswer(url) };
     if (url.hostname === "rssfeed.azure.status.microsoft") return { status: 200, statusText: "OK", headers: { "content-type": "text/xml; charset=utf-8" }, body: azureAnswer() };
     if (CERT_FEEDS.has(`${url.origin}${url.pathname}`)) return { status: 200, statusText: "OK", headers: { "content-type": "application/rss+xml" }, body: certAnswer() };
+    if (url.hostname === "api.gdeltproject.org") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: newsAnswer() };
+    if (url.hostname === "nominatim.openstreetmap.org") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: JSON.stringify([{ lat: "10.5", lon: "20.25", display_name: "A river valley town" }]) };
     if (url.hostname === "www.nasdaqtrader.com") return { status: 200, statusText: "OK", headers: { "content-type": "text/xml" }, body: haltsAnswer() };
     if (url.hostname === "www.cisa.gov") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: kevAnswer() };
     if (url.hostname === "api.energy-charts.info") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: energyChartsAnswer(url) };
@@ -483,6 +522,8 @@ function network(delay = 0) {
     if (url.hostname === "oag.ca.gov") return { status: 200, statusText: "OK", headers: { "content-type": "text/csv; charset=utf-8" }, body: californiaAnswer() };
     if (url.hostname === "data.wa.gov") return { status: 200, statusText: "OK", headers: { "content-type": "application/json;charset=utf-8" }, body: "[]" };
     if (CSAF_HOSTS.has(url.hostname)) return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: csafAnswer(url) };
+    const market = marketAnswer(url);
+    if (market !== undefined) return { status: 200, statusText: "OK", headers: {}, body: market };
     if (url.hostname === "api.eia.gov") return { status: 200, statusText: "OK", headers: { "content-type": "application/json" }, body: eiaAnswer(url) };
     if (url.hostname === "www.tsunami.gov") {
       const name = url.pathname.endsWith("/PHEBCAP.xml") ? "PHEBCAP-20261116T1134Z.xml" : "PAAQCAP-20261116T1134Z.xml";
@@ -657,7 +698,7 @@ describe("openInstance", () => {
   it("sends a recorded NWS warning for a watched county to the person on Pushover", async () => {
     const { instance, clock, net, server } = await open();
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts"]);
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"]);
     // A fetch that ran out of time names its cause here, before the checks of the send.
     expect(pass.view?.health.map((health) => [health.source, health.state])).toEqual([
       ["nws-api", "healthy"],
@@ -690,6 +731,11 @@ describe("openInstance", () => {
       ["california-ag-breach-list", "healthy"],
       ["washington-ag-breach-data", "healthy"],
       ["nasdaq-halts", "healthy"],
+      ["fdic-failures", "healthy"],
+      ["fed-rss", "healthy"],
+      ["ecb-exchange-rates", "healthy"],
+      ["cboe-vix", "healthy"],
+      ["manifold", "healthy"],
     ]);
     expect(server.calls).toHaveLength(1);
     const [call] = server.calls;
@@ -793,7 +839,7 @@ describe("openInstance", () => {
     const outside = { ...CONFIG.places[0]!, at: [LONGITUDE, 28.46] as const };
     const { instance, clock, server } = open(store(SECRETS), { ...CONFIG, places: [outside] });
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts"]);
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"]);
     expect(server.calls).toHaveLength(0);
     // The USGS and EMSC give earthquake incidents too, the tsunami centers give expired statements, the SWPC gives
     // space weather, and the CERT feeds give advisories. The order of the incidents is the order of their anchors.
@@ -842,6 +888,11 @@ describe("openInstance", () => {
       ["california-ag-breach-list", "healthy"],
       ["washington-ag-breach-data", "healthy"],
       ["nasdaq-halts", "healthy"],
+      ["fdic-failures", "healthy"],
+      ["fed-rss", "healthy"],
+      ["ecb-exchange-rates", "healthy"],
+      ["cboe-vix", "healthy"],
+      ["manifold", "healthy"],
     ]);
     expect(server.calls.map((call) => call.fields["title"])).toEqual([expect.stringContaining("Flood Warning")]);
   });
@@ -880,6 +931,11 @@ describe("openInstance", () => {
       ["california-ag-breach-list", "The fetch took longer than 5000 ms."],
       ["washington-ag-breach-data", "The fetch took longer than 5000 ms."],
       ["nasdaq-halts", "The fetch took longer than 5000 ms."],
+      ["fdic-failures", "The fetch took longer than 5000 ms."],
+      ["fed-rss", "The fetch took longer than 5000 ms."],
+      ["ecb-exchange-rates", "The fetch took longer than 5000 ms."],
+      ["cboe-vix", "The fetch took longer than 5000 ms."],
+      ["manifold", "The fetch took longer than 5000 ms."],
     ]);
   });
 
@@ -936,7 +992,7 @@ describe("openInstance", () => {
     const pass = await finish(clock, instance.runtime.pass());
     const pages = STATUS_PAGES.filter((page) => ["infra.saas.outage", "infra.cloud.outage", "infra.internet.dns-cdn"].includes(page.kind));
     expect(pages.length).toBeGreaterThan(20);
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "gcp-status", "firebase-status", "aws-health", "azure-status", ...pages.map((page) => page.id)]);
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold", "gcp-status", "firebase-status", "aws-health", "azure-status", ...pages.map((page) => page.id)]);
     for (const source of ["gcp-status", "firebase-status", "aws-health", "azure-status"]) expect(pass.view.health.find((health) => health.source === source)?.state, source).toBe("healthy");
     expect(pass.view.health.filter((health) => health.source.startsWith("statuspage-")).map((health) => [health.source, health.state])).toEqual(pages.map((page) => [page.id, "healthy"]));
     const asked = new Set(net.exchanges.map((exchange) => new URL(exchange.url)).filter((url) => STATUS_HOSTS.has(url.hostname)).map((url) => url.origin + url.pathname));
@@ -992,7 +1048,7 @@ describe("openInstance", () => {
     const { instance, clock } = open(store(SECRETS), push);
     const pass = await finish(clock, instance.runtime.pass());
     // The layer delivery adds the API of Pushover, because the person has a contact on Pushover.
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "firebase-status", "statuspage-pushover"]);
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold", "firebase-status", "statuspage-pushover"]);
     const clouds = pass.view.incidents.filter((incident) => incident.kind.code === "infra.cloud.outage");
     // The merge gives the subjects of an incident in the order of their canonical text.
     expect(clouds.map((incident) => incident.about.map((subject) => subject.id))).toEqual([["fcm.googleapis.com", "firebase.google.com"]]);
@@ -1002,7 +1058,7 @@ describe("openInstance", () => {
     const delivery: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, defaults: {} })) };
     const { instance, clock, net } = open(store(SECRETS), delivery);
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "statuspage-pushover"]);
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold", "statuspage-pushover"]);
     expect(net.exchanges.map((exchange) => exchange.url).filter((url) => STATUS_HOSTS.has(new URL(url).hostname))).toEqual(["https://status.pushover.net/rss"]);
     expect(pass.view.health.find((health) => health.source === "statuspage-pushover")?.state).toBe("healthy");
     const outages = pass.view.incidents.filter((incident) => incident.kind.code === "infra.saas.outage");
@@ -1027,7 +1083,7 @@ describe("openInstance", () => {
     const key = "bom-test-key-5d1f";
     const { instance, clock, net } = open(store({ ...SECRETS, [BOM_SWS_KEY]: key }));
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "bom-sws", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts"]);
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "bom-sws", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"]);
     expect(instance.runtime.config.sources.map((source) => source.id)).toContain(BOM_SWS_DESCRIPTOR.id);
     expect(pass.view.health.find((health) => health.source === BOM_SWS_DESCRIPTOR.id)?.state).toBe("healthy");
     const bom = net.exchanges.filter((exchange) => new URL(exchange.url).hostname === "sws-data.sws.bom.gov.au");
@@ -1050,11 +1106,11 @@ describe("openInstance", () => {
     try {
       const { instance, clock, net } = open(store({ ...SECRETS, [EIA_KEY]: key }), CONFIG, 0, TEST_FETCH_LIMIT, { readings });
       const pass = await finish(clock, instance.runtime.pass());
-      expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", EIA_930_DESCRIPTOR.id, "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts"]);
+      expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", EIA_930_DESCRIPTOR.id, FUEL_PROVIDER.descriptor.id, "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"]);
       expect(pass.view.health.find((health) => health.source === EIA_930_DESCRIPTOR.id)?.state).toBe("healthy");
-      // The first fetch reads the past hours and one day of history.
+      // The first fetch of EIA-930 reads the past hours and one day of history. The fetch of the fuel prices is two requests.
       const eia = net.exchanges.filter((exchange) => new URL(exchange.url).hostname === "api.eia.gov");
-      expect(eia).toHaveLength(2);
+      expect(eia).toHaveLength(4);
       for (const exchange of eia) expect(new URL(exchange.url).searchParams.get("api_key")).toBe(key);
       for (const exchange of eia) expect(JSON.stringify(exchange.headers)).not.toContain(key);
       for (const exchange of net.exchanges.filter((exchange) => !eia.includes(exchange))) expect(JSON.stringify(exchange)).not.toContain(key);
@@ -1072,14 +1128,17 @@ describe("openInstance", () => {
     }
   });
 
+  /** The ids of the sources of Radar, in the order of the fetches. */
+  const RADAR_IDS = [RADAR_OUTAGES, RADAR_ANOMALIES, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, ATTACKS_L3_DESCRIPTOR, DNS_DESCRIPTOR].map((descriptor) => descriptor.id);
+
   it("reads Cloudflare Radar only when the secrets have its token, and the token goes only into the header authorization", async () => {
     const token = "radar-test-token-7c2e";
     const { instance, clock, net } = open(store({ ...SECRETS, [CLOUDFLARE_RADAR_KEY]: token }));
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", RADAR_OUTAGES.id, RADAR_ANOMALIES.id]);
-    for (const descriptor of [RADAR_OUTAGES, RADAR_ANOMALIES]) expect(pass.view.health.find((health) => health.source === descriptor.id)?.state, descriptor.id).toBe("healthy");
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold", ...RADAR_IDS]);
+    for (const id of RADAR_IDS) expect(pass.view.health.find((health) => health.source === id)?.state, id).toBe("healthy");
     const radar = net.exchanges.filter((exchange) => new URL(exchange.url).hostname === "api.cloudflare.com");
-    expect(radar.map((exchange) => new URL(exchange.url).pathname)).toEqual(["/client/v4/radar/annotations/outages", "/client/v4/radar/traffic_anomalies"]);
+    expect(radar.map((exchange) => new URL(exchange.url).pathname)).toEqual(["annotations/outages", "traffic_anomalies", "bgp/hijacks/events", "bgp/leaks/events", "attacks/layer7/timeseries", "attacks/layer3/timeseries", "dns/timeseries_groups/RESPONSE_CODE"].map((path) => `/client/v4/radar/${path}`));
     for (const exchange of radar) expect(exchange.headers["authorization"]).toBe(`Bearer ${token}`);
     for (const exchange of radar) expect(exchange.url).not.toContain(token);
     for (const exchange of net.exchanges.filter((exchange) => !radar.includes(exchange))) expect(JSON.stringify(exchange)).not.toContain(token);
@@ -1088,9 +1147,92 @@ describe("openInstance", () => {
     for (const name of readdirSync(folder)) expect(readFileSync(join(folder, name)).includes(token), name).toBe(false);
   });
 
+  describe("the news reader of a copy", () => {
+    const NEWS_COPY = (news: NonNullable<CopySettings["news"]>): CopySettings => ({ ...ONLY_COPY, news });
+    const model = () => {
+      const calls: AskRequest[] = [];
+      const ask: Ask = async (request) => {
+        calls.push(request);
+        return { answer: { kind: "met.flood.flash", place: "a river valley town", probability: 0.9, reason: "roads closed by water" }, usage: { inputTokens: 1000, outputTokens: 100 } };
+      };
+      return { ask, calls };
+    };
+    const newsHosts = (net: ReturnType<typeof network>): string[] => net.exchanges.map((exchange) => new URL(exchange.url).hostname).filter((host) => host === "api.gdeltproject.org" || host === "nominatim.openstreetmap.org");
+
+    it("is no source of a copy with no field news", async () => {
+      const { instance, clock, net } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { newsAsk: model().ask, spendStore: memoryQuotaStore() });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).not.toContain(NEWS_DESCRIPTOR.id);
+      expect(newsHosts(net)).toEqual([]);
+    });
+
+    it("reads the news with the free rules and no model when the field has no cap", async () => {
+      const { ask, calls } = model();
+      const { instance, clock, net } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: NEWS_COPY({}), newsAsk: ask, spendStore: memoryQuotaStore() });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).toContain(NEWS_DESCRIPTOR.id);
+      expect(newsHosts(net)).toEqual(["api.gdeltproject.org"]);
+      expect(calls).toEqual([]);
+      expect(pass.view.health.find((health) => health.source === NEWS_DESCRIPTOR.id)?.state).toBe("healthy");
+    });
+
+    it("reads the news with the ladder under the cap, asks the geocoder one time, and counts the spend in the store", async () => {
+      const { ask, calls } = model();
+      const spendStore = memoryQuotaStore();
+      const { instance, clock, net } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: NEWS_COPY({ cap: 25, geocode: true }), newsAsk: ask, spendStore });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).toContain(NEWS_DESCRIPTOR.id);
+      expect(calls.map((call) => call.model)).toEqual(["claude-haiku-5-5"]);
+      expect(newsHosts(net)).toEqual(["api.gdeltproject.org", "nominatim.openstreetmap.org"]);
+      // 1000 input tokens at 0.10 and 100 output tokens at 0.50 for each million: 150 millionths of a dollar.
+      const spend = quotaSpendStore(quotaGate(newsSpendQuota(25), { key: NEWS_SPEND_KEY, store: spendStore, now: () => clock.now() }));
+      expect(spend.total(clock.now())).toBeCloseTo(0.00015, 9);
+      const report = instance.runtime.state().merge.reports.find((one) => one.source === NEWS_DESCRIPTOR.id);
+      expect(report?.kind.code).toBe("met.flood.flash");
+    });
+
+    it("does not start with a cap and no language model, or with a geocoder and no cap", () => {
+      const message = messageOf(() => open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: NEWS_COPY({ cap: 25 }), spendStore: memoryQuotaStore() }));
+      expect(message).toContain("The file copy.json: the field news has a cap, and this runtime has no language model.");
+      expect(copyNewsProblems(NEWS_COPY({ cap: 25 }), true)).toEqual([]);
+      expect(copyNewsProblems(NEWS_COPY({ geocode: true }), true)).toEqual([expect.stringContaining("the geocoder and no cap")]);
+      expect(copyNewsProblems(ONLY_COPY, false)).toEqual([]);
+      expect(() => newsFactory({ copy: NEWS_COPY({ cap: 25 }), newsAsk: model().ask }, () => T0)).toThrow("no store for its count");
+    });
+  });
+
+  describe("the reader of the edits of Wikipedia of a copy", () => {
+    const stream = () => {
+      const opened: string[] = [];
+      const streamOpen: NonNullable<InstanceOptions["streamOpen"]> = async (url) => {
+        opened.push(url);
+        const text = [T0 - 60_000, T0].map((at, index) => `id: ${String(index)}\ndata: ${JSON.stringify({ meta: { dt: new Date(at).toISOString() }, type: "edit", namespace: 0, bot: false, title: "A", user: "a", wiki: "enwiki", server_name: "en.wikipedia.org" })}\n\n`);
+        return new Response(text.join(""), { headers: { "content-type": "text/event-stream" } });
+      };
+      return { opened, streamOpen };
+    };
+
+    it("opens no stream on a copy with no field attention", async () => {
+      const { opened, streamOpen } = stream();
+      const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { streamOpen });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).not.toContain(WIKIMEDIA_DESCRIPTOR.id);
+      expect(opened).toEqual([]);
+    });
+
+    it("reads the stream on the copy with the field, and the source is healthy", async () => {
+      const { opened, streamOpen } = stream();
+      const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { streamOpen, copy: { ...ONLY_COPY, attention: { megabytesPerDay: 5000 } } });
+      const pass = await finish(clock, instance.runtime.pass());
+      expect(pass.fetched).toContain(WIKIMEDIA_DESCRIPTOR.id);
+      expect(opened).toEqual([expect.stringContaining("https://stream.wikimedia.org/v2/stream/recentchange?since=")]);
+      expect(pass.view.health.find((health) => health.source === WIKIMEDIA_DESCRIPTOR.id)?.state).toBe("healthy");
+    });
+  });
+
   it("keeps the times of the loop with each status page: each page has a longer interval than the shortest of the list", () => {
     const shortest = Math.min(...INSTANCE_SOURCES.map((source) => source.interval));
-    for (const descriptor of [GCP_DESCRIPTOR, FIREBASE_DESCRIPTOR, AWS_DESCRIPTOR, AZURE_DESCRIPTOR, BOM_SWS_DESCRIPTOR, EIA_930_DESCRIPTOR, RADAR_OUTAGES, RADAR_ANOMALIES]) {
+    for (const descriptor of [GCP_DESCRIPTOR, FIREBASE_DESCRIPTOR, AWS_DESCRIPTOR, AZURE_DESCRIPTOR, BOM_SWS_DESCRIPTOR, EIA_930_DESCRIPTOR, RADAR_OUTAGES, RADAR_ANOMALIES, HIJACKS_DESCRIPTOR]) {
       expect(descriptor.interval, descriptor.id).toBeGreaterThanOrEqual(shortest);
       expect(INSTANCE_FETCH_LIMIT(descriptor), descriptor.id).toBe(shortest);
     }
@@ -1104,7 +1246,7 @@ describe("openInstance", () => {
     const { instance, clock, net } = await open();
     await finish(clock, instance.runtime.pass());
     const hosts = new Set(net.exchanges.map((exchange) => new URL(exchange.url).hostname));
-    expect(hosts).toEqual(new Set(["api.weather.gov", "apps.fema.gov", "earthquake.usgs.gov", "www.seismicportal.eu", "www.tsunami.gov", "services.swpc.noaa.gov", "kp.gfz.de", "api.energy-charts.info", "nasstatus.faa.gov", "opendata.ndw.nu", "rata.digitraffic.fi", "www.cisa.gov", "raw.githubusercontent.com", "cert-portal.siemens.com", "psirt.abb.com", "www.cert.se", "cert.cyber.gouv.fr", "www.ncsc.gov.uk", "cert.gov.ua", "www.jpcert.or.jp", "osv-vulnerabilities.storage.googleapis.com", "api.github.com", "www.ransomlook.io", "feeds.ransomfeed.it", "oag.ca.gov", "data.wa.gov", "www.nasdaqtrader.com"]));
+    expect(hosts).toEqual(new Set(["api.weather.gov", "apps.fema.gov", "earthquake.usgs.gov", "www.seismicportal.eu", "www.tsunami.gov", "services.swpc.noaa.gov", "kp.gfz.de", "api.energy-charts.info", "nasstatus.faa.gov", "opendata.ndw.nu", "rata.digitraffic.fi", "www.cisa.gov", "raw.githubusercontent.com", "cert-portal.siemens.com", "psirt.abb.com", "www.cert.se", "cert.cyber.gouv.fr", "www.ncsc.gov.uk", "cert.gov.ua", "www.jpcert.or.jp", "osv-vulnerabilities.storage.googleapis.com", "api.github.com", "www.ransomlook.io", "feeds.ransomfeed.it", "oag.ca.gov", "data.wa.gov", "www.nasdaqtrader.com", "api.fdic.gov", "www.federalreserve.gov", "api.frankfurter.dev", "cdn-api.cboe.com", "api.manifold.markets"]));
     for (const exchange of net.exchanges) {
       expect(exchange.headers["user-agent"]).toBe(USER_AGENT_NAME);
       const text = JSON.stringify(exchange);
@@ -1129,7 +1271,7 @@ describe("openInstance", () => {
     // The refresh starts after the pass, and it starts no request that can end after the next fetch of a source.
     const next = Math.min(...instance.runtime.config.sources.map((source) => nextFetch(instance.runtime.state(), source)));
     expect(clock.now()).toBeLessThanOrEqual(next);
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts"]);
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"]);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0]?.ok).toBe(true);
     await instance.shapes.close();
@@ -1419,7 +1561,7 @@ describe("openInstance", () => {
   it("gives the loop the times of the sources and of the channel", async () => {
     const { instance } = await open();
     const intervals = instance.runtime.config.sources.map((source) => source.interval);
-    expect(instance.runtime.config.sources.map((source) => source.id)).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts"].map((id) => id as SourceId));
+    expect(instance.runtime.config.sources.map((source) => source.id)).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"].map((id) => id as SourceId));
     // The limit of a fetch is its interval, up to the shortest interval. Thus the 10 minutes of GFZ do not make the pass long.
     expect(instance.runtime.config.sources.map(INSTANCE_FETCH_LIMIT)).toEqual(intervals.map(() => 60_000));
     expect(instance.loop.times).toEqual({
@@ -2415,9 +2557,16 @@ describe("the check of the instance", () => {
     expect(events.map((event) => [event.id, event.mode, event.reason])).toEqual([[`mode:${HALTS_DESCRIPTOR.id}:observe`, "observe", "new source"]]);
   });
 
+  it("starts the sources of the banks, the central bank, the prices and the forecast markets in the observe mode", () => {
+    const added = ["fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"];
+    const earlier = INSTANCE_SOURCES.filter((descriptor) => !added.includes(descriptor.id));
+    const modes = Object.fromEntries(earlier.map((descriptor) => [descriptor.id, { live: T0 }]));
+    expect(modeEvents({ modes }, INSTANCE_SOURCES, T0 + 1).map((event) => event.id)).toEqual(added.map((id) => `mode:${id}:observe`));
+  });
+
   it("does not count a global source as the cover of a place", () => {
     const global = INSTANCE_SOURCES.filter((descriptor) => descriptor.coverage === "global");
-    expect(global.map((descriptor) => descriptor.id)).toEqual(["swpc", "gfz", "gfz-hp30", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts"]);
+    expect(global.map((descriptor) => descriptor.id)).toEqual(["swpc", "gfz", "gfz-hp30", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", "fdic-failures", "fed-rss", "ecb-exchange-rates", "cboe-vix", "manifold"]);
     expect(instanceProblems(parse(CONFIG, store(SECRETS)), store(SECRETS), global, 0)).toEqual([expect.stringContaining("No regional source covers the place place-1.")]);
   });
 
@@ -2841,7 +2990,7 @@ describe("the context key of an instance (AL-169)", () => {
     expect(withKey.mode).toBe(without.mode);
   });
 
-  it("names the new source of a key of secrets.env in the parts of the key (AL-244)", () => {
+  it("names each new source of a key of secrets.env in the parts of the key (AL-244)", () => {
     const parts = (secret: SecretLookup) => {
       const { clock, net } = open(secret);
       const parsed = parseConfig(JSON.stringify(CONFIG), INSTANCE_CHANNELS, secret);
@@ -2850,7 +2999,8 @@ describe("the context key of an instance (AL-169)", () => {
       return instanceContextKeyParts({ config: parsed.value, secret, transport: net.transport }, clock, wall);
     };
     const changes = partChanges(parts(store(SECRETS)), parts(store({ ...SECRETS, [EIA_KEY]: "a".repeat(40) })));
-    expect(changes).toHaveLength(1);
-    expect(changes[0]).toMatch(/^the new source /u);
+    // One key of EIA opens two sources: the electric demand and the fuel prices.
+    expect(changes).toHaveLength(2);
+    for (const change of changes) expect(change).toMatch(/^the new source /u);
   });
 });

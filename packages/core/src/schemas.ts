@@ -162,6 +162,8 @@ import {
   type CopyListen,
   type CopyPeer,
   type CopyMesh,
+  type CopyAttention,
+  type CopyNews,
   type CopySounder,
   type CopySounderDevice,
   type CopySettings,
@@ -195,6 +197,7 @@ import type { CheckInConfig, CheckInConsent, CheckInContactConfig, CheckInDuress
 import { OPT_IN_WAYS, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { RankDelays } from "./escalation.ts";
 import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, HOLD_TOKEN_LIMIT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LastHold, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
+import type { HoldingsConfig } from "./holdings.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
 import { FEED_FORMAT, type FeedChange, type FeedIncident, type FeedPayload, type FeedReport } from "./feed.ts";
@@ -1641,12 +1644,25 @@ export const interestDefaultsConfigSchema: z.ZodType<InterestDefaultsConfig, Int
     .readonly(),
 );
 
+/** This schema checks the holdings of a person. Each name is in the form of its system, so a wrong name does not go unseen. */
+export const holdingsConfigSchema: z.ZodType<HoldingsConfig, HoldingsConfig> = schemaOf<HoldingsConfig>()(
+  z
+    .strictObject({
+      securities: z.array(z.string().regex(/^[A-Z0-9][A-Z0-9.+=^$-]{0,14}$/)).readonly().exactOptional(),
+      banks: z.array(z.string().regex(/^[1-9][0-9]{0,6}$/)).readonly().exactOptional(),
+      currencies: z.array(z.string().regex(/^[A-Z]{3}$/)).readonly().exactOptional(),
+      prices: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).readonly().exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks a person of the configuration: the watch, and the policies of the person when they are not the default. */
 export const personConfigSchema: z.ZodType<PersonConfig, PersonConfig> = schemaOf<PersonConfig>()(
   z
     .strictObject({
       watch: personWatchSchema,
       defaults: interestDefaultsConfigSchema.exactOptional(),
+      holdings: holdingsConfigSchema.exactOptional(),
       label: z.string().exactOptional(),
       policies: z.array(escalationPolicySchema).readonly().exactOptional(),
     })
@@ -2073,6 +2089,21 @@ export const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh> = schemaOf<CopyMesh>(
     .readonly(),
 );
 
+/** This schema checks the news reader of a copy. A cap is above 0. A copy with no cap has no field `cap`. */
+export const copyNewsSchema: z.ZodType<CopyNews, CopyNews> = schemaOf<CopyNews>()(
+  z
+    .strictObject({
+      cap: z.number().positive("The monthly cap of the news reader is above 0.").exactOptional(),
+      geocode: z.boolean().exactOptional(),
+    })
+    .readonly(),
+);
+
+/** This schema checks the reader of the edits of Wikipedia of a copy. A volume below 100 MB is a sample that is too small for a burst. */
+export const copyAttentionSchema: z.ZodType<CopyAttention, CopyAttention> = schemaOf<CopyAttention>()(
+  z.strictObject({ megabytesPerDay: z.int().min(100, "The volume of the reader of the edits is 100 MB each day or more.") }).readonly(),
+);
+
 /** This schema checks the JSON of the settings of one copy, the file `copy.json`. Then `copyProblems` checks the ranks and the ids. */
 export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaOf<CopySettings>()(
   z
@@ -2095,6 +2126,8 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       leaveSources: z.array(sourceIdSchema).readonly().exactOptional(),
       sounder: copySounderSchema.exactOptional(),
       mesh: copyMeshSchema.exactOptional(),
+      news: copyNewsSchema.exactOptional(),
+      attention: copyAttentionSchema.exactOptional(),
       drift: driftConfigSchema.exactOptional(),
       memory: memoryConfigSchema.exactOptional(),
       phoneIntake: z

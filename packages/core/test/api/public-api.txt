@@ -122,6 +122,7 @@ ConfigPart: build/index.d.ts#ConfigPart
 ContactConfig: build/index.d.ts#ContactConfig
 ContactLookup: build/index.d.ts#ContactLookup
 ContactServices: build/index.d.ts#ContactServices
+CopyAttention: build/index.d.ts#CopyAttention
 CopyBilling: build/index.d.ts#CopyBilling
 CopyBillingConfig: build/index.d.ts#CopyBillingConfig
 CopyBillingState: build/index.d.ts#CopyBillingState
@@ -129,6 +130,7 @@ CopyHealth: build/index.d.ts#CopyHealth
 CopyListen: build/index.d.ts#CopyListen
 CopyMeasureOptions: build/index.d.ts#CopyMeasureOptions
 CopyMesh: build/index.d.ts#CopyMesh
+CopyNews: build/index.d.ts#CopyNews
 CopyPeer: build/index.d.ts#CopyPeer
 CopyRead: build/index.d.ts#CopyRead
 CopySettings: build/index.d.ts#CopySettings
@@ -268,6 +270,7 @@ HELD_SHOWN: build/index.d.ts#HELD_SHOWN
 HISTORY_BUCKET: build/index.d.ts#HISTORY_BUCKET
 HISTORY_FORMAT: build/index.d.ts#HISTORY_FORMAT
 HISTORY_STEP_ITEMS: build/index.d.ts#HISTORY_STEP_ITEMS
+HOLDING_SYSTEMS: build/index.d.ts#HOLDING_SYSTEMS
 HOLD_TOKEN_LIMIT: build/index.d.ts#HOLD_TOKEN_LIMIT
 HealthOptions: build/index.d.ts#HealthOptions
 HealthPayload: build/index.d.ts#HealthPayload
@@ -285,6 +288,7 @@ HistoryInput: build/index.d.ts#HistoryInput
 HistoryPayload: build/index.d.ts#HistoryPayload
 HistoryPlace: build/index.d.ts#HistoryPlace
 HistoryRegion: build/index.d.ts#HistoryRegion
+HoldingsConfig: build/index.d.ts#HoldingsConfig
 ID_SCHEME: build/index.d.ts#ID_SCHEME
 INCIDENT_SUBJECT: build/index.d.ts#INCIDENT_SUBJECT
 INDICATOR_AREA_KINDS: build/index.d.ts#INDICATOR_AREA_KINDS
@@ -768,6 +772,7 @@ contactConfigSchema: build/index.d.ts#contactConfigSchema
 contactMessage: build/index.d.ts#contactMessage
 contactPerson: build/index.d.ts#contactPerson
 contextSource: build/index.d.ts#contextSource
+copyAttentionSchema: build/index.d.ts#copyAttentionSchema
 copyBillingConfigSchema: build/index.d.ts#copyBillingConfigSchema
 copyDarkAt: build/index.d.ts#copyDarkAt
 copyHealthSchema: build/index.d.ts#copyHealthSchema
@@ -776,6 +781,7 @@ copyListenSchema: build/index.d.ts#copyListenSchema
 copyMeasure: build/index.d.ts#copyMeasure
 copyMemoryAt: build/index.d.ts#copyMemoryAt
 copyMeshSchema: build/index.d.ts#copyMeshSchema
+copyNewsSchema: build/index.d.ts#copyNewsSchema
 copyPeerSchema: build/index.d.ts#copyPeerSchema
 copyProblems: build/index.d.ts#copyProblems
 copyReadSchema: build/index.d.ts#copyReadSchema
@@ -886,6 +892,8 @@ historyTimes: build/index.d.ts#historyTimes
 historyView: build/index.d.ts#historyView
 holdKey: build/index.d.ts#holdKey
 holdPlaces: build/index.d.ts#holdPlaces
+holdingWatches: build/index.d.ts#holdingWatches
+holdingsConfigSchema: build/index.d.ts#holdingsConfigSchema
 hostSleeps: build/index.d.ts#hostSleeps
 inAudience: build/index.d.ts#inAudience
 inQuietWindow: build/index.d.ts#inQuietWindow
@@ -1193,6 +1201,7 @@ useUnreadAt: build/index.d.ts#useUnreadAt
 versRangeCheck: build/index.d.ts#versRangeCheck
 watchProblems: build/index.d.ts#watchProblems
 watchSchema: build/index.d.ts#watchSchema
+watchWithHoldings: build/index.d.ts#watchWithHoldings
 watchedDrillMiss: build/index.d.ts#watchedDrillMiss
 watchedDrillReportAt: build/index.d.ts#watchedDrillReportAt
 watchedPlaceSchema: build/index.d.ts#watchedPlaceSchema
@@ -1975,6 +1984,11 @@ export interface ContactLookup {
 ### build/index.d.ts#ContactServices
 export type ContactServices = (channel: ChannelId, address: Address) => readonly NodeKey[];
 
+### build/index.d.ts#CopyAttention
+export interface CopyAttention {
+  readonly megabytesPerDay: number;
+}
+
 ### build/index.d.ts#CopyBilling
 export interface CopyBilling {
   readonly state: CopyBillingState;
@@ -2022,6 +2036,12 @@ export interface CopyMesh {
   readonly levels?: readonly Level[];
 }
 
+### build/index.d.ts#CopyNews
+export interface CopyNews {
+  readonly cap?: number;
+  readonly geocode?: boolean;
+}
+
 ### build/index.d.ts#CopyPeer
 export interface CopyPeer {
   readonly id: string;
@@ -2051,6 +2071,8 @@ export interface CopySettings {
   readonly leaveSources?: readonly SourceId[];
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
+  readonly news?: CopyNews;
+  readonly attention?: CopyAttention;
   readonly drift?: DriftConfig;
   readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
@@ -3021,6 +3043,9 @@ export declare const HISTORY_FORMAT = "alerts-history/1";
 ### build/index.d.ts#HISTORY_STEP_ITEMS
 export declare const HISTORY_STEP_ITEMS = 2048;
 
+### build/index.d.ts#HOLDING_SYSTEMS
+export declare const HOLDING_SYSTEMS: Readonly<Record<keyof HoldingsConfig, string>>;
+
 ### build/index.d.ts#HOLD_TOKEN_LIMIT
 export declare const HOLD_TOKEN_LIMIT = 64;
 
@@ -3182,6 +3207,14 @@ export interface HistoryPlace {
 export interface HistoryRegion {
   readonly code: RegionCode;
   readonly shapes: readonly MapShape[];
+}
+
+### build/index.d.ts#HoldingsConfig
+export interface HoldingsConfig {
+  readonly securities?: readonly string[];
+  readonly banks?: readonly string[];
+  readonly currencies?: readonly string[];
+  readonly prices?: readonly string[];
 }
 
 ### build/index.d.ts#ID_SCHEME
@@ -4368,6 +4401,7 @@ export interface PassedFetch {
 export interface PersonConfig {
   readonly watch: PersonWatch;
   readonly defaults?: InterestDefaultsConfig;
+  readonly holdings?: HoldingsConfig;
   readonly label?: string;
   readonly policies?: readonly EscalationPolicy[];
 }
@@ -5896,6 +5930,9 @@ export declare function contactPerson(checkIn: string, contact: string): PersonI
 ### build/index.d.ts#contextSource
 export declare function contextSource(source: SourceDescriptor): boolean;
 
+### build/index.d.ts#copyAttentionSchema
+export declare const copyAttentionSchema: z.ZodType<CopyAttention, CopyAttention>;
+
 ### build/index.d.ts#copyBillingConfigSchema
 export declare const copyBillingConfigSchema: z.ZodType<CopyBillingConfig, CopyBillingConfig>;
 
@@ -5919,6 +5956,9 @@ export declare function copyMemoryAt(watch: CopyWatch): Instant | undefined;
 
 ### build/index.d.ts#copyMeshSchema
 export declare const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh>;
+
+### build/index.d.ts#copyNewsSchema
+export declare const copyNewsSchema: z.ZodType<CopyNews, CopyNews>;
 
 ### build/index.d.ts#copyPeerSchema
 export declare const copyPeerSchema: z.ZodType<CopyPeer, CopyPeer>;
@@ -6257,6 +6297,12 @@ export declare function holdKey(hold: Pick<EscalationHold, "incident" | "level" 
 
 ### build/index.d.ts#holdPlaces
 export declare function holdPlaces(holds: PlaceHolds, incidents: readonly Incident[], places: readonly WatchedPlace[], moving: (place: PlaceId) => boolean): PlaceHolds;
+
+### build/index.d.ts#holdingWatches
+export declare function holdingWatches(holdings: HoldingsConfig): SubjectWatch[];
+
+### build/index.d.ts#holdingsConfigSchema
+export declare const holdingsConfigSchema: z.ZodType<HoldingsConfig, HoldingsConfig>;
 
 ### build/index.d.ts#hostSleeps
 export declare function hostSleeps(steps: readonly ClockStep[], blocks: readonly LoopBlock[], period: Duration | undefined): DarkSpan[];
@@ -7186,6 +7232,9 @@ export declare function watchProblems(watches: readonly PersonWatch[]): string[]
 
 ### build/index.d.ts#watchSchema
 export declare const watchSchema: z.ZodType<Watch, Watch>;
+
+### build/index.d.ts#watchWithHoldings
+export declare function watchWithHoldings(watch: PersonWatch, holdings: HoldingsConfig | undefined): PersonWatch;
 
 ### build/index.d.ts#watchedDrillMiss
 export declare function watchedDrillMiss(watch: DrillWatch, copies: readonly CopyWatch[], at: Instant, held?: Instant, grace?: Duration): DrillWatchMiss | undefined;

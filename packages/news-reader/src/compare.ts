@@ -7,9 +7,11 @@ import type { Instant } from "@mark1russell7/alerts";
 import { wilson } from "@mark1russell7/rigor-statistics";
 
 import type { NewsItem } from "./item.ts";
-import { readWithModel, type Ladder, type ModelRung } from "./ladder.ts";
+import { createLadder, readWithModel, type Ladder, type ModelRung } from "./ladder.ts";
 import type { Ask } from "./port.ts";
-import type { Prices, SpendStore } from "./spend.ts";
+import { DEFAULT_KEEP_AT, DEFAULT_PRICES, DEFAULT_RUNGS } from "./rungs.ts";
+import { memorySpendStore, type Prices, type SpendStore } from "./spend.ts";
+import { DEFAULT_RULES, DEFAULT_TERMS } from "./terms.ts";
 
 /** A news item with its true label: the kind code of the event, or `null` for an item with no event. */
 export interface LabelledItem {
@@ -107,4 +109,34 @@ export function singleModelReader(options: SingleModelOptions): ComparedReader {
     const kind = step.status === "read" && step.reading.probability >= options.keepAt ? step.reading.kind : null;
     return { kind, cost: step.cost };
   };
+}
+
+/** The rung of the base line: the best model of the ladder at low effort, for each item. */
+export const BASE_LINE_RUNG: ModelRung = { name: "opus-low", model: "claude-opus-5-5", effort: "low", maxTokens: 2048 };
+
+/** The options of the comparison of the default ladder. */
+export interface DefaultComparisonOptions {
+  /** The port of the language models. */
+  readonly ask: Ask;
+  /** The items with their labels, for example `LABELLED_ITEMS`. */
+  readonly items: readonly LabelledItem[];
+  /** The cap of each of the two readers, in US dollars. The comparison costs two caps at most. */
+  readonly cap: number;
+  readonly now: () => Instant;
+  /** The kinds of the prompt. The default is the kinds of the default terms. */
+  readonly kinds?: readonly string[];
+}
+
+/**
+ * This function compares the default ladder with one model at low effort (`BASE_LINE_RUNG`) on the same items. Each reader
+ * has its own cap in memory. The first score is the score of the ladder.
+ */
+export function compareDefaultLadder(options: DefaultComparisonOptions): Promise<ReaderScore[]> {
+  const { ask, cap, now } = options;
+  const kinds = options.kinds ?? Object.keys(DEFAULT_TERMS);
+  const ladder = createLadder({ rules: DEFAULT_RULES, rungs: DEFAULT_RUNGS, kinds, keepAt: DEFAULT_KEEP_AT, cap, prices: DEFAULT_PRICES }, ask);
+  return compareReaders(options.items, {
+    ladder: ladderReader(ladder, { spend: memorySpendStore(), now }),
+    [BASE_LINE_RUNG.name]: singleModelReader({ ask, rung: BASE_LINE_RUNG, kinds, keepAt: DEFAULT_KEEP_AT, cap, prices: DEFAULT_PRICES, spend: memorySpendStore(), now }),
+  });
 }
