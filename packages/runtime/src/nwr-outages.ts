@@ -9,7 +9,8 @@
  *   `DEGRADED` still sends, thus it is a success too.
  * - A read that fails is not a trial, because it tells nothing of the transmitter. A list with no row, with no row of the
  *   call sign, or with a state that this module does not know also fails. Thus a change of the format gives no good read.
- * - Each fetch has a client span with its status code or with the type of its error. The span holds no call sign.
+ * - Each read has a span `nwr list read` with the type of its error. The request has its own client span, which
+ *   `polite-crawler` makes as a child. No span holds the call sign.
  * - The private file `<home>/nwr-outages.json` keeps the reads. The weekly read of the chances takes them from it.
  *
  * The start of the runtime loads this module, thus it imports no code of the placement.
@@ -17,12 +18,15 @@
 
 import { isRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
-import { SpanKind, SpanStatusCode, trace, type Tracer } from "@opentelemetry/api";
+import { SpanStatusCode, trace, type Span, type Tracer } from "@opentelemetry/api";
 import { send, statusLine, type Pace, type Transport } from "polite-crawler/api";
 import type { TimeWindow } from "./placement-chances.ts";
 import { SERVICE_NAME } from "./telemetry.ts";
 
 const DAY_MS = 86_400_000;
+
+/** The name of the span of one read of the list. */
+export const NWR_SPAN = "nwr list read";
 
 /** The private file of the reads of the outage list. */
 export const NWR_READS_FILE = "nwr-outages.json";
@@ -137,8 +141,11 @@ export function nwrCount(kept: NwrReads, window: TimeWindow): { readonly success
 
 /** This function fetches the outage list one time and gives the state of the transmitter. An abort of the signal rejects. */
 export async function fetchTransmitterState(callSign: string, pace: Pace, transport: Transport, signal?: AbortSignal, tracer: Tracer = trace.getTracer(SERVICE_NAME)): Promise<TransmitterRead> {
-  const attributes = { "http.request.method": "GET", "server.address": NWR_HOST, "url.path": NWR_PATH };
-  const span = tracer.startSpan("GET", { kind: SpanKind.CLIENT, attributes });
+  return tracer.startActiveSpan(NWR_SPAN, (span) => readList(callSign, pace, transport, signal, span));
+}
+
+/** This function makes the read in its span: the client span of the request is a child of it. */
+async function readList(callSign: string, pace: Pace, transport: Transport, signal: AbortSignal | undefined, span: Span): Promise<TransmitterRead> {
   const failed = (type: string, problem: string): TransmitterRead => {
     span.setAttribute("error.type", type);
     span.setStatus({ code: SpanStatusCode.ERROR, message: problem });
@@ -158,7 +165,6 @@ export async function fetchTransmitterState(callSign: string, pace: Pace, transp
       },
       signal,
     );
-    span.setAttribute("http.response.status_code", reply.status);
     if (reply.status !== 200) return failed(String(reply.status), `${what} gave ${statusLine(reply)}.`);
     const read = transmitterState(reply.body, callSign);
     return read.ok ? read : failed("bad-list", read.problem);
