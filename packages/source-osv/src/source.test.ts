@@ -308,7 +308,7 @@ describe("the fetch of the GitHub repository", () => {
     expect(JSON.stringify(bodies[0])).not.toMatch(/author|email|name/);
     expect(readGithubCursor(cursorOf(outcome))).toMatchObject({ offset: 0 });
     expect(readGithubCursor(cursorOf(outcome))!.base.startsWith(HEAD)).toBe(true);
-    expect(measured.count).toBe(sent.filter((exchange) => exchange.url.startsWith(API)).length);
+    expect(measured.count).toBe(sent.filter((exchange) => new URL(exchange.url).origin === API).length);
     expect(measured.count).toBeLessThan(sent.length);
   });
 
