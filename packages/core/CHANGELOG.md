@@ -1,5 +1,19 @@
 # @mark1russell7/alerts
 
+## 0.11.0
+
+### Minor Changes
+
+- 2258283: The health payload `alerts-health/7` adds the optional field `lastHold`: the token, the start and the end of the last hold of the runtime. The new exports are `LastHold`, `lastHoldSchema` and `HOLD_TOKEN_LIMIT`.
+- da291f0: The opt-in list takes email records: a record has a `number` or an `email`, and the consent words `email-consent/1` need an email address (`OPT_IN_KINDS`). `optInKey` and `optInValue` give the key of a value, with an email address in lower case. Breaking: the field `number` of `OptInRecord` and `OptInConfig` is optional now.
+
+### Patch Changes
+
+- 2f648a4: A check-in drill can ask its contacts for an acknowledgment. The new field `receipt` of `CheckInConfig` gives the message to a contact the level `life-safety` and an expiry after 5 minutes (`CHECK_IN_RECEIPT_TIME`). `checkInProblems` refuses the field on a check-in that is not a drill.
+- 2f3994a: A `CopySettings` has the new optional field `attention` (`CopyAttention`): the reader of the edits of Wikipedia of one copy, with the most megabytes of its stream in one day. The new schema `copyAttentionSchema` checks it. A copy with no field does not open the stream, as before.
+- cc6108a: A `CopySettings` has the new optional field `news` (`CopyNews`): the news reader of one copy, with its monthly cap in US dollars and its geocoder. The new schema `copyNewsSchema` checks it. A copy with no field reads no news, as before.
+- 6a2d1a4: A `PersonConfig` has the new optional field `holdings` (`HoldingsConfig`): the securities, the banks, the currencies and the price series of a person. The load adds each one to the watched subjects (`watchWithHoldings`), in the systems of `HOLDING_SYSTEMS`. The new schema `holdingsConfigSchema` checks the names. A person with no field keeps the same watch as before.
+
 ## 0.10.3
 
 ### Patch Changes
