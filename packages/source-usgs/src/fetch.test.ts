@@ -51,6 +51,8 @@ const feedRequests = (sent: readonly Exchange[]): Exchange[] => sent.filter((exc
 /** This function makes a fetch whose transport gives the replies in turn, and then the last reply again. */
 const fetchWith = (replies: readonly Reply[]) => {
   const sent: Exchange[] = [];
+  // The count of the requests that give a measured time. An optional request gives none.
+  const measured = { count: 0 };
   let index = 0;
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
@@ -60,8 +62,8 @@ const fetchWith = (replies: readonly Reply[]) => {
   };
   let time = START;
   const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  const fetch = createUsgsFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: `${BASE}/`, minIntervalMs: 0, timeoutMs: 1000 });
-  return { fetch, sent };
+  const fetch = createUsgsFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: `${BASE}/`, minIntervalMs: 0, timeoutMs: 1000, limits: { limit: (_source, hand) => hand, note: () => void (measured.count += 1) } });
+  return { fetch, sent, measured };
 };
 const failureOf = (outcome: FetchOutcome): unknown => (outcome.ok ? undefined : outcome.failure);
 
@@ -153,9 +155,11 @@ describe("readAnswer", () => {
 
 describe("createUsgsFetch", () => {
   it("asks for the whole feed with no place in the request", async () => {
-    const { fetch, sent } = fetchWith([json(FEED, 200, { "last-modified": LAST_MODIFIED })]);
+    const { fetch, sent, measured } = fetchWith([json(FEED, 200, { "last-modified": LAST_MODIFIED })]);
     const outcome = await fetch({ watch: WATCH });
     expect(feedRequests(sent)).toHaveLength(1);
+    expect(sent.length).toBeGreaterThan(1);
+    expect(measured.count).toBe(1);
     // Each other request reads the detail of a felt event, by its id. No request names a place of the watch.
     expect(sent.filter((exchange) => exchange.url !== URL_OF_FEED).every((exchange) => exchange.url.startsWith(`${BASE}/earthquakes/feed/v1.0/detail/`))).toBe(true);
     expect(sent[0]?.headers).toMatchObject({ accept: "application/geo+json, application/json", "user-agent": "alerts-tests" });

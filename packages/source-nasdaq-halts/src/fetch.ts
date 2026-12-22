@@ -5,7 +5,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { bodiesOf } from "./bodies.ts";
@@ -38,6 +38,8 @@ export interface HaltsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The observations of one answer, and the value `complete`. */
@@ -82,6 +84,7 @@ export function createHaltsFetch(options: HaltsFetchOptions): (signal?: FetchSig
     headers: { accept: "application/rss+xml, text/xml", "user-agent": options.userAgent },
     minIntervalMs: minIntervalOf(options),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    limits: options.limits,
   });
   const now = options.pace.now;
 

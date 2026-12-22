@@ -4,7 +4,7 @@
  */
 
 import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, problemDetail } from "@mark1russell7/alerts-fetch";
+import { createRequester, problemDetail, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isUgcCode, WEA_EVENT_CODES } from "@mark1russell7/alerts-format-nws";
 import { isRecord } from "@mark1russell7/optional/read";
 import { keptReplies, type Condition, type Pace, type Reply, type Transport } from "polite-crawler/api";
@@ -37,6 +37,8 @@ export interface NwsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
   /** True: each fetch also asks for the national WEA messages (`WEA_PATH`). The default is true. */
   readonly weaCopies?: boolean;
 }
@@ -181,6 +183,7 @@ export function createNwsFetch(options: NwsFetchOptions): (input: NwsFetchInput,
     headers: { accept: "application/geo+json", "user-agent": options.userAgent },
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    limits: options.limits,
     detail: problemDetail,
   });
   const now = options.pace.now;
@@ -189,8 +192,8 @@ export function createNwsFetch(options: NwsFetchOptions): (input: NwsFetchInput,
   // The last full answer of each URL, with its time of fetch and its latency. A 304 answer gives its read again.
   const lastAnswer = keptReplies<{ readonly fetched: Instant; readonly latency: number }>();
 
-  async function query(path: string, signal: FetchSignal | undefined): Promise<QueryResult> {
-    const requested = await requester.get({ path, what: `the alerts ${path}`, conditions }, signal);
+  async function query({ path, main }: Query, signal: FetchSignal | undefined): Promise<QueryResult> {
+    const requested = await requester.get({ path, what: `the alerts ${path}`, conditions, optional: !main }, signal);
     if (!requested.ok) return { ok: false, failure: requested.failure };
     const { url, answer, latency } = requested;
     if (answer.classified.outcome === "not-modified") {
@@ -220,8 +223,9 @@ export function createNwsFetch(options: NwsFetchOptions): (input: NwsFetchInput,
     // An alert in two answers is one observation: the first answer gives it
     const bodies = new Set<string>();
     let complete = true;
-    for (const { path, main } of queries) {
-      const result = await query(path, signal);
+    for (const one of queries) {
+      const { main } = one;
+      const result = await query(one, signal);
       if (!result.ok) {
         // The failure of a health query does not fail the fetch. The canary check, or the lateness check, then has less data.
         if (main) return { ok: false, failure: result.failure };

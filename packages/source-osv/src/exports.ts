@@ -67,6 +67,7 @@ export function createExportsFetch(provider: OsvProvider, feed: ExportsFeed, opt
       baseUrl: origin,
       headers: { accept: bytes === undefined ? "application/json" : "text/csv, text/plain;q=0.9", "user-agent": options.userAgent, ...(bytes === undefined ? {} : { range: `bytes=0-${String(bytes - 1)}` }) },
       timeoutMs: options.timeoutMs ?? OSV_TIMEOUT_MS,
+      limits: options.limits,
       ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     });
   const readers: readonly ListReader[] = [LIST_BYTES, LARGE_LIST_BYTES].map((bytes) => ({ requester: make(bytes), conditions: new Map(), last: keptReplies<{ readonly cut: boolean }>() }));
@@ -129,7 +130,7 @@ export function createExportsFetch(provider: OsvProvider, feed: ExportsFeed, opt
     let done = 0;
     let stopped = false;
     for (const { ecosystem, change } of pending.slice(0, RECORDS_PER_FETCH)) {
-      const file = await files.get({ path: `/${encodeURIComponent(ecosystem)}/${encodeURIComponent(change.id)}.json`, what: `the OSV record ${change.id}` }, signal);
+      const file = await files.get({ path: `/${encodeURIComponent(ecosystem)}/${encodeURIComponent(change.id)}.json`, what: `the OSV record ${change.id}`, optional: true }, signal);
       // Only a file that is not found is passed. A 403 or a 401 tells of a block of the host, not of one file.
       if (!file.ok && file.answer?.classified.outcome !== "not-found") {
         stopped = true;

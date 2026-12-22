@@ -7,7 +7,7 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits, type Requested } from "@mark1russell7/alerts-fetch";
 import { isRecord, readHttpTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -66,6 +66,8 @@ export interface RadarFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `RADAR_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -195,6 +197,7 @@ export function createRadarFetch(options: RadarFetchOptions): (input: RadarFetch
     baseUrl: options.baseUrl ?? RADAR_BASE,
     headers: { accept: "application/json", authorization: `Bearer ${options.token}`, "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? RADAR_TIMEOUT_MS,
+    limits: options.limits,
     detail: errorsDetail,
     secrets: [options.token],
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),

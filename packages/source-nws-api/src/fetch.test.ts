@@ -95,6 +95,8 @@ const inTurn = (...replies: Reply[]): (() => Promise<Reply>) => {
 /** This function makes a fetch whose transport gives one reply for each path. */
 const fetchWith = (replies: Record<string, Reply | ((exchange: Exchange, signal: AbortSignal | undefined) => Promise<Reply>)>, timeoutMs = 1000, baseUrl = BASE) => {
   const sent: Exchange[] = [];
+  // The count of the requests that give a measured time. An optional request gives none.
+  const measured = { count: 0 };
   const transport: Transport = async (exchange, signal) => {
     sent.push(exchange);
     const path = exchange.url.slice(BASE.length);
@@ -110,8 +112,9 @@ const fetchWith = (replies: Record<string, Reply | ((exchange: Exchange, signal:
     baseUrl,
     minIntervalMs: 0,
     timeoutMs,
+    limits: { limit: (_source, hand) => hand, note: () => void (measured.count += 1) },
   });
-  return { fetch, sent };
+  return { fetch, sent, measured };
 };
 
 const watch = { places: [TEXAS] };
@@ -121,8 +124,9 @@ const failureOf = (outcome: FetchOutcome): unknown => (outcome.ok ? undefined : 
 
 describe("createNwsFetch", () => {
   it("gives one observation for each alert, and the keepalive", async () => {
-    const { fetch, sent } = fetchWith({ [MAIN]: json(collection("nws-flw.json", "nws-faw.json"), 200, { etag: '"abc"' }), [CANARY_PATH]: canary });
+    const { fetch, sent, measured } = fetchWith({ [MAIN]: json(collection("nws-flw.json", "nws-faw.json"), 200, { etag: '"abc"' }), [CANARY_PATH]: canary });
     const outcome = await fetch({ watch });
+    expect([sent.length, measured.count]).toEqual([3, 1]);
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.complete).toBe(true);
