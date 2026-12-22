@@ -496,6 +496,7 @@ const SCHEMA_NAMES = [
   "historyPayloadSchema",
   "historyPlaceSchema",
   "historyRegionSchema",
+  "holdingsConfigSchema",
   "incidentLineSchema",
   "incidentSchema",
   "indicatorAreaKindSchema",

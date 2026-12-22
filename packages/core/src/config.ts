@@ -13,6 +13,7 @@ import type { ChannelDownConfig } from "./channel-down.ts";
 import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
 import { checkInProblems, type CheckInConfig } from "./checkin.ts";
+import { watchWithHoldings, type HoldingsConfig } from "./holdings.ts";
 import { composeInterests, deliveryLayer, placesLayer, servicesLayer, workLayer, type InterestRow } from "./interest-defaults.ts";
 import { incidents, normalize } from "./merge.ts";
 import { optInFields, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
@@ -88,6 +89,11 @@ export interface PersonConfig {
    * layer `places`, the other layers and the graph of the person. When it is absent, the watch stays as it is.
    */
   readonly defaults?: InterestDefaultsConfig;
+  /**
+   * The holdings of the person: securities, banks, currencies and price series. The load adds each one to the subjects of
+   * the watch (`watchWithHoldings`). The configuration holds only their names, and no amount.
+   */
+  readonly holdings?: HoldingsConfig;
   /** The name of the person for the UI. */
   readonly label?: string;
   /**
@@ -1050,7 +1056,8 @@ export interface PersonInterests {
  * A graph of another person also stays as it is: `relevanceProblems` reports it, and the places decide.
  */
 export function personInterests(entry: PersonConfig, channels: readonly ChannelDescriptor[] = []): PersonInterests {
-  const { watch, defaults } = entry;
+  const { defaults } = entry;
+  const watch = watchWithHoldings(entry.watch, entry.holdings);
   const own = watch.interests;
   const kept = (problem?: string): PersonInterests => ({ watch, rows: own?.edges.map((edge) => ({ edge })) ?? [], ...(problem === undefined ? {} : { problem }) });
   if (defaults === undefined || (own !== undefined && own.person !== watch.person)) return kept();

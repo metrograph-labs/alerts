@@ -6,6 +6,7 @@
  */
 
 export { acceptAny, admits, ANY_TYPE, takesAnyType } from "./accept.ts";
+export { DATA_GOV_KEY_ERRORS, dataGovFailure } from "./data-gov.ts";
 export { failureOf, MAX_DETAIL, problemDetail, type Detail } from "./failure.ts";
 export {
   createRequester,

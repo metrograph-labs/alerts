@@ -3031,15 +3031,18 @@
     "path": [
       "cdn-api.cboe.com"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "Free official VIX values, but only a daily close, so it can confirm a stress day and not alert within the day.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-market-prices",
+    "reason": "Free official values of the VIX, but only a daily close. The adapter gives a reading for each day, and a report for a close of 30 or above, or for a rise of 40% in 5 trading days.",
     "evidence": [
       "https://www.cboe.com/tradable_products/vix/vix_historical_data/"
     ],
-    "round": 1
+    "round": 91,
+    "dimensions": [
+      "financial-markets"
+    ]
   },
   {
     "id": "cbp-bwt",
@@ -7272,13 +7275,10 @@
     "name": "EIA Open Data API v2",
     "classes": [
       "market.price.fuel",
-      "market.price.commodity",
-      "infra.fuel.shortage"
+      "market.price.commodity"
     ],
     "dimensions": [
-      "power-supply",
-      "fuel-prices",
-      "gas-storage"
+      "fuel-prices"
     ],
     "url": "https://www.eia.gov/opendata/",
     "access": "api",
@@ -7302,18 +7302,65 @@
       "api.eia.gov",
       "provider:api-data-gov"
     ],
-    "subjectIds": null,
+    "subjectIds": [
+      "iso3166"
+    ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "Free public-domain fuel and energy prices by region, with one key. Context for grid stress and fuel prices, not alerts by itself.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-market-prices",
+    "reason": "Free public-domain fuel prices by region, with one key. The adapter reads the weekly retail prices of the country and its five petroleum districts, and the daily spot prices of two crude oils.",
     "evidence": [
       "https://www.eia.gov/opendata/",
       "https://www.eia.gov/about/copyrights_reuse.php",
       "https://www.eia.gov/electricity/930-content/about.html",
       "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia930.html"
     ],
-    "round": 14
+    "round": 91
+  },
+  {
+    "id": "eia-supply-api",
+    "name": "EIA Open Data API v2: supply and storage",
+    "classes": [
+      "infra.fuel.shortage"
+    ],
+    "dimensions": [
+      "power-supply",
+      "gas-storage"
+    ],
+    "url": "https://www.eia.gov/opendata/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://www.eia.gov/opendata/register.php",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms of the API permit a service that searches, shows or analyzes the data. Programs must limit their rate. The reuse policy asks for a credit with the date of the data."
+    },
+    "cost": "free",
+    "delay": "as each series (weekly for retail fuel prices)",
+    "history": "Full series history.",
+    "rateLimit": "The FAQ gives under approximately 9,000 requests each hour and 5 each second. Past it, the key stops for seconds to minutes.",
+    "calibration": "not applicable",
+    "coverage": "The series of stocks, refinery inputs and storage: petroleum stocks and supply (/petroleum), and natural gas storage (/natural-gas/stor). The prices are in the record eia-api.",
+    "origins": [
+      "eia"
+    ],
+    "path": [
+      "api.eia.gov",
+      "provider:api-data-gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Free public-domain series of the stocks of fuel, with the key that the instance already uses. A low stock is context for a shortage, not an alert by itself.",
+    "evidence": [
+      "https://www.eia.gov/opendata/",
+      "https://www.eia.gov/about/copyrights_reuse.php",
+      "https://www.eia.gov/electricity/930-content/about.html",
+      "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia930.html"
+    ],
+    "round": 91
   },
   {
     "id": "eia-wngsr-json",
@@ -8628,15 +8675,16 @@
     "path": [
       "api.fdic.gov"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A structured query path to the same failures, plus institution details to match a person's bank.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-fdic",
+    "reason": "The API gives each bank failure with its certificate number, its acquirer and its size, with no key. The adapter gives one report for each failure, with the certificate number as the subject.",
     "evidence": [
-      "https://api.fdic.gov/banks/docs/"
+      "https://api.fdic.gov/banks/docs/",
+      "https://api.fdic.gov/banks/failures"
     ],
-    "round": 1
+    "round": 91
   },
   {
     "id": "fdic-failed-bank-list",
@@ -8822,15 +8870,17 @@
     "path": [
       "www.federalreserve.gov"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "The monetary feed carries the FOMC decision at release time, with no key.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-fed-rss",
+    "reason": "The monetary feed carries the FOMC decision at release time, and the enforcement feed carries each action, with no key. The adapter reads these two feeds. A monetary release that does not name the FOMC gives no report.",
     "evidence": [
-      "https://www.federalreserve.gov/feeds/feeds.htm"
+      "https://www.federalreserve.gov/feeds/feeds.htm",
+      "https://www.federalreserve.gov/feeds/press_monetary.xml",
+      "https://www.federalreserve.gov/feeds/press_enforcement.xml"
     ],
-    "round": 1
+    "round": 91
   },
   {
     "id": "federal-register-api",
@@ -9291,11 +9341,11 @@
       "note": "The site says the blended rates are free to use, including commercially; queries to a single provider's endpoint follow that provider's terms. No quotas, but abuse is rate limited. Open source and self-hostable with Docker."
     },
     "cost": "free",
-    "delay": "updates through the day as each of 111 central banks and official sources publish (once or a few times a day)",
-    "history": "Historical and time-series queries (not checked).",
+    "delay": "The ECB publishes its rates at about 16:00 CET on each working day.",
+    "history": "The API gives the rates of each day from a start date (the parameter from).",
     "rateLimit": "No quotas; abuse is rate limited (no number).",
     "calibration": "not applicable",
-    "coverage": "Reference rates from 111 central banks and official sources, including the ECB. GET https://api.frankfurter.dev/v1/latest?base=USD returned rates dated 2026-11-13.",
+    "coverage": "Reference rates from 111 central banks and official sources, including the ECB. GET https://api.frankfurter.dev/v1/latest?base=USD returned rates dated 2026-11-13. GET https://api.frankfurter.dev/v2/rates with the parameter providers=ECB returned the rates of the ECB on 2026-12-22.",
     "origins": [
       "ecb"
     ],
@@ -9303,16 +9353,20 @@
       "api.frankfurter.dev",
       "www.ecb.europa.eu"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "Key-free, self-hostable FX reference rates with open terms; good for daily FX move checks.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-market-prices",
+    "reason": "One request with no key gives 90 days of the reference rates of the ECB for ten currencies. The adapter gives a reading for each day, and a report for a move of 3% in 5 working days.",
     "evidence": [
       "https://frankfurter.dev/",
-      "https://api.frankfurter.dev/v1/latest?base=USD"
+      "https://api.frankfurter.dev/v1/latest?base=USD",
+      "https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR&providers=ECB"
     ],
-    "round": 1
+    "round": 91,
+    "dimensions": [
+      "financial-markets"
+    ]
   },
   {
     "id": "frbservices-status",
@@ -13334,18 +13388,18 @@
     "path": [
       "api.manifold.markets"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "The terms allow API bots and reads need no key, but play money and a 0.174 Brier score make it a weak probability source; use it for new-topic discovery.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-manifold",
+    "reason": "The terms allow API bots and reads need no key, but play money and a 0.174 Brier score make it a weak probability source. The adapter gives each report the severity minor, and the certainty of a move is possible. The terms limit the content to personal use, so an instance must not publish it.",
     "evidence": [
       "https://docs.manifold.markets/api",
       "https://docs.manifold.markets/terms",
       "https://docs.manifold.markets/data",
       "https://manifold.markets/calibration"
     ],
-    "round": 1
+    "round": 91
   },
   {
     "id": "mastodon-streaming",

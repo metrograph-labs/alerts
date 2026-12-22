@@ -196,6 +196,7 @@ import type { CheckInConfig, CheckInConsent, CheckInContactConfig, CheckInDuress
 import { OPT_IN_WAYS, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { RankDelays } from "./escalation.ts";
 import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
+import type { HoldingsConfig } from "./holdings.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
 import { FEED_FORMAT, type FeedChange, type FeedIncident, type FeedPayload, type FeedReport } from "./feed.ts";
@@ -1642,12 +1643,25 @@ export const interestDefaultsConfigSchema: z.ZodType<InterestDefaultsConfig, Int
     .readonly(),
 );
 
+/** This schema checks the holdings of a person. Each name is in the form of its system, so a wrong name does not go unseen. */
+export const holdingsConfigSchema: z.ZodType<HoldingsConfig, HoldingsConfig> = schemaOf<HoldingsConfig>()(
+  z
+    .strictObject({
+      securities: z.array(z.string().regex(/^[A-Z0-9][A-Z0-9.+=^$-]{0,14}$/)).readonly().exactOptional(),
+      banks: z.array(z.string().regex(/^[1-9][0-9]{0,6}$/)).readonly().exactOptional(),
+      currencies: z.array(z.string().regex(/^[A-Z]{3}$/)).readonly().exactOptional(),
+      prices: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).readonly().exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks a person of the configuration: the watch, and the policies of the person when they are not the default. */
 export const personConfigSchema: z.ZodType<PersonConfig, PersonConfig> = schemaOf<PersonConfig>()(
   z
     .strictObject({
       watch: personWatchSchema,
       defaults: interestDefaultsConfigSchema.exactOptional(),
+      holdings: holdingsConfigSchema.exactOptional(),
       label: z.string().exactOptional(),
       policies: z.array(escalationPolicySchema).readonly().exactOptional(),
     })

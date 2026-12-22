@@ -1,0 +1,90 @@
+[
+ {
+  "id": "open-steady",
+  "creatorId": "sample",
+  "createdTime": 1794700800000,
+  "closeTime": 1801180800000,
+  "question": "Will the sample comet be visible in March?",
+  "slug": "open-steady",
+  "url": "https://manifold.markets/sample/open-steady",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.41,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": false,
+  "uniqueBettorCount": 120,
+  "lastBetTime": 1797937200000
+ },
+ {
+  "id": "open-new",
+  "creatorId": "sample",
+  "createdTime": 1797868800000,
+  "closeTime": 1801180800000,
+  "question": "Will the sample port open in 2027?",
+  "slug": "open-new",
+  "url": "https://manifold.markets/sample/open-new",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.55,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": false,
+  "uniqueBettorCount": 34,
+  "lastBetTime": 1797937200000
+ },
+ {
+  "id": "open-small",
+  "creatorId": "sample",
+  "createdTime": 1797904800000,
+  "closeTime": 1801180800000,
+  "question": "Will the sample club win?",
+  "slug": "open-small",
+  "url": "https://manifold.markets/sample/open-small",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.2,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": false,
+  "uniqueBettorCount": 4,
+  "lastBetTime": 1797937200000
+ },
+ {
+  "id": "open-few",
+  "creatorId": "sample",
+  "createdTime": 1796500800000,
+  "closeTime": 1801180800000,
+  "question": "Will the sample bridge close?",
+  "slug": "open-few",
+  "url": "https://manifold.markets/sample/open-few",
+  "pool": {
+   "YES": 1000,
+   "NO": 1000
+  },
+  "probability": 0.7,
+  "mechanism": "cpmm-1",
+  "outcomeType": "BINARY",
+  "token": "MANA",
+  "volume": 12000,
+  "volume24Hours": 900,
+  "isResolved": false,
+  "uniqueBettorCount": 22,
+  "lastBetTime": 1797937200000
+ }
+]

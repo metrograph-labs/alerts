@@ -17,7 +17,7 @@ import { numberOf, type Fields } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 
 import { BGP_KIND, HIJACKS_SOURCE, LEAKS_SOURCE, ROUTING_PAGE } from "./feed.ts";
-import { listOf, networkName, networkSubject, placeOf, recordOf, reportOf, textOrNumberOf, textsOf, unique, type Network } from "./map.ts";
+import { listOf, networkName, networkSubject, parsedObservation, placeOf, reportOf, textOrNumberOf, textsOf, unique, type Network } from "./map.ts";
 
 /** The time after the last message of a route event in which the event is live. */
 export const ROUTE_LIFE: Duration = 3_600_000;
@@ -81,7 +81,7 @@ function networksOf(record: Fields, asns: readonly string[]): readonly Network[]
 /** This function runs the map of one record. It does not throw. */
 function mapped(observation: Observation, what: string, result: (record: Fields) => MapResult): MapResult {
   try {
-    const parsed = recordOf(observation, "id", what);
+    const parsed = parsedObservation(observation, "id", what);
     return parsed.ok ? result(parsed.record) : parsed.result;
   } catch (error) {
     return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };

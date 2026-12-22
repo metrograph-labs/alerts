@@ -13,7 +13,7 @@
  */
 
 import { DEFAULT_BASELINE, observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, dataGovFailure } from "@mark1russell7/alerts-fetch";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Transport } from "polite-crawler/api";
 import { z } from "zod";
@@ -171,28 +171,6 @@ export function hoursOf(rows: readonly unknown[]): Hours {
   return { bodies, invalid: [...invalid] };
 }
 
-/**
- * The error codes of the API gateway `api.data.gov` for a key that it does not accept. The gateway gives each code with
- * the status 403.
- */
-export const KEY_ERROR_CODES: readonly string[] = ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED"];
-
-/**
- * This function gives the failure of a request. A 403 with a key error code (`KEY_ERROR_CODES`) is `auth`: the key is bad, and
- * a new try does not help. Each other failure stays as the requester gives it.
- */
-export function failureOfRequest(requested: Extract<Requested, { ok: false }>): FetchFailure {
-  const reply = requested.answer?.reply;
-  if (reply?.status !== 403) return requested.failure;
-  let code: unknown;
-  try {
-    code = (JSON.parse(reply.body) as { error?: { code?: unknown } } | null)?.error?.code;
-  } catch {
-    return requested.failure;
-  }
-  return typeof code === "string" && KEY_ERROR_CODES.includes(code) ? { kind: "auth", message: requested.failure.message } : requested.failure;
-}
-
 /** The result of the read of one window of hours. */
 type WindowRead = { readonly ok: true; readonly observations: readonly Observation[]; readonly complete: boolean } | { readonly ok: false; readonly failure: FetchFailure };
 
@@ -231,7 +209,7 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     let other: string | undefined;
     for (let pages = 0; pages < MAX_PAGES; pages += 1) {
       const requested = await requester.get({ path: `${queryPath(from, to, rows.length)}${key}`, what: `${what} (${span(from, to)})` }, signal);
-      if (!requested.ok) return { ok: false, failure: failureOfRequest(requested) };
+      if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
       const url = redactSecrets(requested.url, secrets);
       first ??= { url, status: requested.answer.reply.status };
       latency += requested.latency;

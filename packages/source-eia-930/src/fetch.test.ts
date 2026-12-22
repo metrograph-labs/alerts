@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { observationId, readingProblems, type Cursor, type FetchOutcome, type Instant, type PlaceId, type Watch } from "@mark1russell7/alerts";
+import { DATA_GOV_KEY_ERRORS } from "@mark1russell7/alerts-fetch";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import fc from "fast-check";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
@@ -7,7 +8,7 @@ import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { checkCanary } from "./check.ts";
 import { EIA_930_DESCRIPTOR } from "./descriptor.ts";
-import { BACKFILL_MS, coveredOf, createEia930Fetch, cursorOf, DATA_PATH, DATE_FORMAT, hoursOf, KEY_ERROR_CODES, LIVE_HOURS, MAX_PAGES, MAX_ROWS, PAGE_HOURS, queryPath, readPage } from "./fetch.ts";
+import { BACKFILL_MS, coveredOf, createEia930Fetch, cursorOf, DATA_PATH, DATE_FORMAT, hoursOf, LIVE_HOURS, MAX_PAGES, MAX_ROWS, PAGE_HOURS, queryPath, readPage } from "./fetch.ts";
 import { AGGREGATE_RESPONDENTS, API_UNIT, hourBody, HOUR_MS, mapObservation, periodText, SOURCE_ID } from "./map.ts";
 
 /** The real bytes of an answer for 10 respondents and 7 hours (`fixtures/README.md`). */
@@ -172,7 +173,7 @@ describe("createEia930Fetch", () => {
     // The real body of the answer to a bad key on 2026-11-18.
     const invalid = `{"error":{"code":"API_KEY_INVALID","message":"An invalid api_key was supplied. Get one at https://api.eia.gov:443"}}`;
     expect(await fetchWith([json(invalid, 403)], LIVE_AT).fetch({ watch: WATCH })).toMatchObject({ ok: false, failure: { kind: "auth" } });
-    for (const code of KEY_ERROR_CODES) {
+    for (const code of DATA_GOV_KEY_ERRORS) {
       const outcome = await fetchWith([json(JSON.stringify({ error: { code, message: "no" } }), 403)], LIVE_AT).fetch({ watch: WATCH });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: "auth" } });
     }

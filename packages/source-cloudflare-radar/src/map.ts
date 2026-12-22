@@ -257,7 +257,7 @@ export function reportOf(observation: Observation, common: Common): Report {
 export type Parsed = { readonly ok: true; readonly record: Fields } | { readonly ok: false; readonly result: MapResult };
 
 /** This function parses the body of an observation, or gives the fatal problem of a body that is not one record. */
-export function recordOf(observation: Observation, idField: string, what: string): Parsed {
+export function parsedObservation(observation: Observation, idField: string, what: string): Parsed {
   let fields: unknown;
   try {
     fields = JSON.parse(observation.body);
@@ -274,7 +274,7 @@ export function recordOf(observation: Observation, idField: string, what: string
 /** This function maps one observation of the outages. It does not throw. A body that it does not understand gives a fatal problem. */
 export function mapOutage(observation: Observation): MapResult {
   try {
-    const parsed = recordOf(observation, "id", "outage");
+    const parsed = parsedObservation(observation, "id", "outage");
     return parsed.ok ? outageResult(observation, parsed.record) : parsed.result;
   } catch (error) {
     return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
@@ -365,7 +365,7 @@ function outageResult(observation: Observation, record: Fields): MapResult {
 /** This function maps one observation of the traffic anomalies. It does not throw. A body that it does not understand gives a fatal problem. */
 export function mapAnomaly(observation: Observation): MapResult {
   try {
-    const parsed = recordOf(observation, "uuid", "traffic anomaly");
+    const parsed = parsedObservation(observation, "uuid", "traffic anomaly");
     return parsed.ok ? anomalyResult(observation, parsed.record) : parsed.result;
   } catch (error) {
     return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };

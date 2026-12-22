@@ -112,6 +112,10 @@ import { COPY_EXPECTATION, createNwwsSource, SOURCE_ID as NWWS_SOURCE, type Nwws
 import { createOsvSource, OSV_PROVIDERS, osvDescriptor, type OsvFetchOptions } from "@mark1russell7/alerts-source-osv";
 import { createRansomSource, RANSOM_PROVIDERS, ransomDescriptor, type RansomFetchOptions } from "@mark1russell7/alerts-source-ransomware";
 import { createNoticeSource, NOTICE_PROVIDERS, noticeDescriptor, type NoticeFetchOptions } from "@mark1russell7/alerts-source-breach-notices";
+import { createFdicSource, FDIC_DESCRIPTOR } from "@mark1russell7/alerts-source-fdic";
+import { createFedSource, FED_DESCRIPTOR } from "@mark1russell7/alerts-source-fed-rss";
+import { createManifoldSource, MANIFOLD_DESCRIPTOR } from "@mark1russell7/alerts-source-manifold";
+import { createFuelSource, createFxSource, createVixSource, FX_PROVIDER, VIX_PROVIDER, type OpenPriceOptions } from "@mark1russell7/alerts-source-market-prices";
 import { createNasdaqHaltsSource, HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { createGfzSource, createIndexSource, GFZ_DESCRIPTOR, HP30_DESCRIPTOR, HP30_INDEX, type GfzFetchOptions } from "@mark1russell7/alerts-source-gfz";
 import { createCatalogFetch, createGtfsSource, createStaticFetch, type CatalogCopy, type FeedPlaces, type GtfsFeed, type GtfsFetchOptions } from "@mark1russell7/alerts-source-gtfs-alerts";
@@ -564,7 +568,7 @@ const bomFactory =
 
 /**
  * The name of the key of `secrets.env` that holds the API key of EIA. With the key, the instance reads EIA-930: the hourly
- * demand of each balancing authority of the United States, with its day-ahead forecast.
+ * demand of each balancing authority of the United States, with its day-ahead forecast. It also reads the fuel prices of EIA.
  */
 export const EIA_KEY = "EIA_API_KEY";
 
@@ -576,6 +580,12 @@ const eiaFactory =
   (apiKey: string) =>
   (options: Omit<Eia930FetchOptions, "apiKey">): SourceProcedures =>
     createEia930Source({ ...options, apiKey });
+
+/** This function gives the factory of the source of the fuel prices of EIA. It uses the same key, with the same rule. */
+const fuelFactory =
+  (apiKey: string) =>
+  (options: OpenPriceOptions): SourceProcedures =>
+    createFuelSource({ ...options, apiKey });
 
 /**
  * The name of the key of `secrets.env` that holds the map key of NASA FIRMS. With the key, the instance reads the VIIRS
@@ -656,13 +666,18 @@ const PROVIDER_FEEDS = [
  * `finance` of `WORK_DEFAULTS` names the market-wide circuit breakers. A person gets the halt of one security when the
  * person names its symbol as a ticker subject or names its kind.
  *
+ * The other sources of the markets have no area too. A person gets their reports from the holdings of the configuration, or by the
+ * kind. The FDIC (`source-fdic`) gives the bank failures. The Federal Reserve Board (`source-fed-rss`) gives the releases of the FOMC and
+ * the enforcement actions. The prices (`source-market-prices`) are the exchange rates of the European Central Bank and the volatility
+ * index of Cboe. Manifold (`source-manifold`) gives the signals of its forecast markets.
+ *
  * The instance also reads the status pages that one of its persons can get (`pagesFor` of `source-statuspage`). They are
  * not in this list, because the persons choose them. The feeds of Google Cloud (`source-gcp`), AWS (`source-aws`)
  * and Azure (`source-azure`) have the same rule.
  *
- * BoM (`source-bom-sws`), EIA-930 (`source-eia-930`) and the sources of Cloudflare Radar (`source-cloudflare-radar`)
- * are sources only when the secrets have their keys. Thus they are not in the list. Each page, each feed, BoM, EIA-930
- * and Radar have a longer interval than the shortest interval of the list. Thus the times of the loop stay the same.
+ * BoM (`source-bom-sws`), EIA-930 (`source-eia-930`), the fuel prices of EIA (`source-market-prices`) and the sources of
+ * Cloudflare Radar (`source-cloudflare-radar`) are sources only when the secrets have their keys. Thus they are not in the
+ * list. Each page, each feed, BoM, EIA and Radar have a longer interval than the shortest interval of the list. Thus the times of the loop stay the same.
  *
  * The news reader (`source-news`) is a source only on the copy with the field `news`.
  */
@@ -686,6 +701,11 @@ export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   ...RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),
   ...NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
   HALTS_DESCRIPTOR,
+  FDIC_DESCRIPTOR,
+  FED_DESCRIPTOR,
+  FX_PROVIDER.descriptor,
+  VIX_PROVIDER.descriptor,
+  MANIFOLD_DESCRIPTOR,
 ];
 
 /**
@@ -1335,7 +1355,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   const feeds = PROVIDER_FEEDS.filter((feed) => watches.some((watch) => watchReads(watch, feed)));
   // BoM gives its data only with a key of an account. With no key, the instance does not read BoM.
   const bomKey = options.secret(BOM_SWS_KEY) ?? "";
-  // EIA gives its data only with a key. With no key, the instance does not read EIA-930.
+  // EIA gives its data only with a key. With no key, the instance does not read EIA-930 and the fuel prices.
   const eiaKey = options.secret(EIA_KEY) ?? "";
   // FIRMS gives its data only with a map key. Each request asks for the whole Earth, so it holds no place (AL-229).
   const firmsKey = readsFirms(options.config.config) ? (options.secret(FIRMS_KEY) ?? "") : "";
@@ -1363,7 +1383,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     createFaaSource,
     createNdwSource,
     createRailSource,
-    ...(eiaKey === "" ? [] : [eiaFactory(eiaKey)]),
+    ...(eiaKey === "" ? [] : [eiaFactory(eiaKey), fuelFactory(eiaKey)]),
     createKevSource,
     ...CSAF_PROVIDERS.map((provider) => (fetchOptions: CsafFetchOptions) => createCsafSource(provider, fetchOptions)),
     ...CERT_PROVIDERS.map((provider) => (fetchOptions: CertFetchOptions) => createCertSource(provider, fetchOptions)),
@@ -1371,6 +1391,11 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
     ...RANSOM_PROVIDERS.map((provider) => (fetchOptions: RansomFetchOptions) => createRansomSource(provider, fetchOptions)),
     ...NOTICE_PROVIDERS.map((provider) => (fetchOptions: NoticeFetchOptions) => createNoticeSource(provider, fetchOptions)),
     createNasdaqHaltsSource,
+    createFdicSource,
+    createFedSource,
+    createFxSource,
+    createVixSource,
+    createManifoldSource,
     ...(readsGdelt(options.config.config) ? [createGdeltSource] : []),
     ...(firmsKey === "" ? [] : [firmsFactory(firmsKey)]),
     ...(radarToken === "" ? [] : radarFactories(radarToken)),
