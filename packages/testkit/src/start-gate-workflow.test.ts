@@ -1,21 +1,21 @@
 /**
- * The filters of the start gate and the Measure fold workflows select each change of the path that they measure
+ * The inputs of the start gate and Measure fold hold each file of the path that they measure
  * (CAP-111, AL-222, ci-trigger-cut-1203).
  *
  * A pull request starts a gate only when it changes a file of the measured path. The start gate measures the start case
  * of `capacity-app.json`, and Measure fold measures the rebuild of a log. Each night both run on main against a fixed
- * base, thus a change that a filter leaves out gets a measure within a day. This test holds the filters. No file of a
- * filter imports a file that the filter leaves out. A change of only the lock file starts both gates.
+ * base, thus a change that the plan leaves out gets a measure within a day. The plan of `gate-plan.ts` reads the inputs
+ * from the imports. This test holds the plan: no input imports a file that the plan leaves out.
  *
  * The import check reads the import graph of dependency-cruiser, with the options of `@mark1russell7/boundaries`. These
- * are the parser and the resolver of the boundaries check of the repository. A type-only import does not count, because
- * it is not in the program that runs.
+ * are the parser and the resolver of the boundaries check of the repository, thus they do not share a fault with the walk
+ * of `gate-plan.ts`. A type-only import does not count, because it is not in the program that runs.
  *
- * The test also holds the cuts of AL-314: a draft runs no start gate and no fold measure, and one job `changes` reads
- * the files for each gate of a workflow. The workflow `gates.yml` holds four gates with one job `changes`.
+ * The test also holds the cuts of AL-314: a draft runs no timed gate, and one job `changes` plans the gates of a
+ * workflow. The workflow `gates.yml` holds four gates and calls Measure fold.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, posix } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultOptions } from "@mark1russell7/boundaries";
 import { matchesGlob } from "@mark1russell7/files";
@@ -23,6 +23,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { parseYaml } from "@procedures/json";
 import { cruise } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
+import { GATES as PLAN_GATES, inputsOf, LOCK } from "./gate-plan.ts";
 import { HALVE_TITLE, NIGHT_AT, RELEASE_FILE } from "./tail-batch.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -52,17 +53,6 @@ const stepOf = (workflow: unknown, id: string): Record<string, unknown> => {
   return step;
 };
 
-/** This function gives the patterns of a step of the action changes in the job changes of a workflow. */
-const patternsIn = (workflow: unknown, id: string): readonly string[] => {
-  const step = stepOf(workflow, id);
-  const paths = isRecord(step["with"]) ? step["with"]["paths"] : undefined;
-  if (typeof paths !== "string") throw new Error(`The step ${id} has no paths.`);
-  return paths.split("\n").map((line) => line.trim()).filter((line) => line !== "");
-};
-
-/** This function gives the patterns of a step of the job changes of the start gate workflow. */
-const patternsOf = (id: string): readonly string[] => patternsIn(START_WORKFLOW, id);
-
 /** This function gives the condition of a job of a workflow as a string. */
 const conditionOf = (workflow: unknown, job: string): string => String(recordIn(workflow, "jobs", job)["if"]);
 
@@ -80,13 +70,15 @@ const TAIL = ((): readonly string[] => {
   if (typeof paths !== "string") throw new Error("The step plan has no paths.");
   return paths.split("\n").map((line) => line.trim()).filter((line) => line !== "");
 })();
-const START = patternsOf("changes");
-const FOLD = ((): readonly string[] => {
-  const paths = recordIn(FOLD_WORKFLOW, "on", "pull_request")["paths"];
-  if (!Array.isArray(paths) || !paths.every((each) => typeof each === "string")) throw new Error("Measure fold has no list of paths.");
-  return paths;
-})();
 
+/** This function gives the files that start a gate. The lock file starts it when it changes a package of the gate. */
+const inputFiles = (id: string): readonly string[] => {
+  const gate = PLAN_GATES.find((each) => each.id === id);
+  if (gate === undefined) throw new Error(`The plan has no gate ${id}.`);
+  return inputsOf(ROOT, gate).files;
+};
+const START = inputFiles("start-gate");
+const FOLD = inputFiles("fold");
 /** This function gives the source files of a folder of the repository and its subfolders, with no tests. */
 const sourcesIn = (folder: string): readonly string[] => {
   if (!existsSync(join(ROOT, folder))) return [];
@@ -135,39 +127,6 @@ const relativeImportsOf = (file: string): readonly string[] =>
       return resolved;
     });
 
-/** This function gives the relative import closure of some files. */
-const closureOf = (entries: readonly string[]): readonly string[] => {
-  const seen = new Set<string>();
-  const stack = [...entries];
-  while (stack.length > 0) {
-    const file = stack.pop();
-    if (file === undefined || seen.has(file)) continue;
-    seen.add(file);
-    stack.push(...relativeImportsOf(file));
-  }
-  return [...seen].sort();
-};
-
-/** This function gives each script of the start case of `capacity-app.json`, as a repository path. */
-const caseScripts = (): readonly string[] => {
-  const scripts: string[] = [];
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const each of value) visit(each);
-      return;
-    }
-    if (!isRecord(value)) return;
-    const argv = value["argv"];
-    const cwd = value["cwd"];
-    if (Array.isArray(argv) && typeof cwd === "string") {
-      for (const arg of argv) if (typeof arg === "string" && arg.endsWith(".ts")) scripts.push(posix.normalize(posix.join(cwd, arg)));
-    }
-    for (const each of Object.values(value)) visit(each);
-  };
-  visit(JSON.parse(readFileSync(join(ROOT, "capacity-app.json"), "utf8")));
-  return scripts;
-};
-
 describe("the filter of the tail gate", () => {
   it("names only files that exist, thus a renamed file of the start path breaks this test", () => {
     for (const pattern of TAIL) expect(existsSync(join(ROOT, pattern)), pattern).toBe(true);
@@ -193,89 +152,65 @@ describe("the filter of the tail gate", () => {
     expect(existsSync(join(ROOT, RELEASE_FILE))).toBe(true);
   });
 
-  it("is a part of the filter of the start gate, thus a change that starts the tail gate also starts the start gate", () => {
-    for (const pattern of TAIL) expect(selects(START, pattern), pattern).toBe(true);
+  it("is a part of the inputs of the start gate, thus a change that starts the tail gate also starts the start gate", () => {
+    expect(TAIL.filter((file) => file !== LOCK && !START.includes(file))).toEqual([]);
   });
 });
 
-describe("the filter of the start gate", () => {
-  it("selects each file that the start can read: source, the fixture of the fake feeds, the lock file and the case of the app", () => {
-    for (const file of ["packages/runtime/src/instance.ts", "packages/source-nws-api/src/fetch.ts", "packages/source-nws-api/fixtures/nws-flw.json", "packages/testkit/src/seed-home.ts", "pnpm-lock.yaml", "capacity-app.json"]) {
-      expect(selects(START, file), file).toBe(true);
-    }
-  });
+/** This function gives each import of an input, inside its package, that is not an input. */
+const outsideOf = (inputs: readonly string[]): readonly string[] =>
+  inputs
+    .filter((file) => /^packages\/[\w-]+\/(?:src|scripts)\/.*\.ts$/.test(file))
+    .flatMap((file) => relativeImportsOf(file).filter((imported) => !imported.endsWith("/package.json") && !inputs.includes(imported)).map((imported) => `${file} imports ${imported}`));
 
-  it("selects each script of the start case of capacity-app.json", () => {
-    const scripts = caseScripts();
-    expect(scripts.length).toBeGreaterThanOrEqual(4);
-    for (const file of scripts) {
-      expect(existsSync(join(ROOT, file)), file).toBe(true);
-      expect(selects(START, file), file).toBe(true);
-    }
+describe("the inputs of the start gate", () => {
+  it("hold each file that the start can read: source, the fixture of the fake feeds, the case of the app and its scripts", () => {
+    expect(START).toEqual(
+      expect.arrayContaining([
+        "packages/runtime/src/instance.ts",
+        "packages/source-nws-api/src/fetch.ts",
+        "packages/source-gtfs-alerts/src/fetch.ts",
+        "packages/source-gdelt/src/fetch.ts",
+        "packages/channel-twilio/src/index.ts",
+        "packages/source-nws-api/fixtures/nws-flw.json",
+        "packages/core/src/data/priors.json",
+        "capacity-app.json",
+        ...["seed-home", "lab-runtime", "fake-feeds", "fake-channels"].map((name) => `packages/testkit/scripts/${name}.ts`),
+      ]),
+    );
   });
 
   // ci-trigger-cut-1203: the nightly run measures these files. A pull request that changes only them runs no start gate.
-  it("does not select a runtime file after the start, or a source or channel that the fakes of the case do not serve", () => {
-    for (const file of ["packages/runtime/src/deploy.ts", "packages/runtime/src/supervise.ts", "packages/runtime/src/main.ts", "packages/source-osv/src/index.ts", "packages/channel-email/src/index.ts"]) {
-      expect(selects(START, file), file).toBe(false);
+  it("do not hold a runtime file after the start, a source or channel that the fakes of the case do not serve, a document or a test", () => {
+    for (const file of ["packages/runtime/src/deploy.ts", "packages/runtime/src/supervise.ts", "packages/runtime/src/main.ts", "packages/source-osv/src/index.ts", "packages/channel-email/src/index.ts", "packages/core/README.md", "packages/runtime/src/instance.test.ts"]) {
+      expect(START, file).not.toContain(file);
     }
   });
 
-  it("names only files that exist, thus a renamed file breaks this test", () => {
-    for (const file of filesOf(START)) expect(existsSync(join(ROOT, file)), file).toBe(true);
-  });
-
-  it("selects each file that a selected file imports, thus no file of the start is out of the filter", () => {
-    const selected = allSources().filter((file) => selects(START, file));
-    expect(selected).toContain("packages/runtime/src/instance.ts");
-    for (const file of [...selected, ...caseScripts()]) {
-      for (const imported of relativeImportsOf(file)) expect(selects(START, imported), `${file} imports ${imported}`).toBe(true);
-    }
-  });
-
-  // On 2026-12-02 the gate took 3 runners for each push of a release pull request or a pull request of tests (AL-290).
-  it("does not select a document, a change log, a test or a report of an API", () => {
-    for (const file of ["packages/core/README.md", "packages/core/CHANGELOG.md", "packages/runtime/src/instance.test.ts", "packages/core/test/api/public-api.txt", "README.md", ".changeset/al290.md"]) {
-      expect(selects(START, file), file).toBe(false);
-    }
-  });
-
-  it("does not count a change of only the version of a package.json, thus the release pull request runs no gate jobs", () => {
-    const step = stepOf(START_WORKFLOW, "changes");
-    expect(isRecord(step["with"]) ? step["with"]["version-bumps"] : undefined).toBe("skip");
+  it("hold each file that an input imports, thus no file of the start is out of the plan", () => {
+    expect(outsideOf(START)).toEqual([]);
   });
 });
 
-describe("the filter of Measure fold", () => {
-  // The child of fold-pair.ts measures rebuild of state.ts on a log of openRuntimeLog of log.ts. The core is in the list.
-  const ENTRIES = ["packages/runtime/src/state.ts", "packages/runtime/src/log.ts", "packages/testkit/scripts/fold-profile.ts", "packages/testkit/scripts/fold-pair.ts"];
-
-  it("selects each file of the fold and the measure, the core and the lock file", () => {
-    for (const file of [...ENTRIES, "packages/testkit/src/seed-store.ts", "packages/testkit/src/cpu-profile.ts", "packages/core/src/merge.ts", "pnpm-lock.yaml"]) {
-      expect(selects(FOLD, file), file).toBe(true);
-    }
+describe("the inputs of Measure fold", () => {
+  it("hold each file of the fold and the measure, and the core", () => {
+    expect(FOLD).toEqual(expect.arrayContaining(["packages/runtime/src/state.ts", "packages/runtime/src/log.ts", "packages/testkit/scripts/fold-profile.ts", "packages/testkit/scripts/fold-pair.ts", "packages/testkit/src/seed-store.ts", "packages/testkit/src/cpu-profile.ts", "packages/core/src/merge.ts"]));
   });
 
-  it("does not select a runtime file outside the fold, a source or a test", () => {
-    for (const file of ["packages/runtime/src/deploy.ts", "packages/runtime/src/instance.ts", "packages/source-nws-api/src/fetch.ts", "packages/runtime/src/state.test.ts"]) {
-      expect(selects(FOLD, file), file).toBe(false);
-    }
+  it("do not hold a runtime file outside the fold, a source or a test", () => {
+    for (const file of ["packages/runtime/src/deploy.ts", "packages/runtime/src/instance.ts", "packages/source-nws-api/src/fetch.ts", "packages/runtime/src/state.test.ts"]) expect(FOLD, file).not.toContain(file);
   });
 
-  it("names only files that exist, thus a renamed file breaks this test", () => {
-    for (const file of filesOf(FOLD)) expect(existsSync(join(ROOT, file)), file).toBe(true);
-  });
-
-  it("selects each file that the fold and the measure import", () => {
-    const closure = closureOf(ENTRIES);
-    expect(closure.length).toBeGreaterThan(ENTRIES.length);
-    for (const file of closure) expect(selects(FOLD, file), file).toBe(true);
+  it("hold each file that an input imports", () => {
+    expect(outsideOf(FOLD)).toEqual([]);
   });
 
   // The parent seeds one log, and the base and the head rebuild the same log. Thus a package that only the seed imports
   // changes the work of both arms, not their ratio. The code of the child is the closure of state.ts and log.ts.
   it("give the child a closure that imports no package of the workspace other than the core", () => {
-    for (const file of closureOf(ENTRIES.slice(0, 2))) {
+    const child = FOLD.filter((file) => file.startsWith("packages/runtime/src/"));
+    expect(child).toContain("packages/runtime/src/log-check.ts");
+    for (const file of child) {
       for (const { specifier } of importsOf(file).filter((each) => each.specifier.startsWith("@mark1russell7/alerts"))) {
         expect(specifier === "@mark1russell7/alerts" || specifier.startsWith("@mark1russell7/alerts/"), `${file} imports ${specifier}`).toBe(true);
       }
@@ -284,11 +219,11 @@ describe("the filter of Measure fold", () => {
 });
 
 describe("the triggers of the two gates", () => {
-  // ci-trigger-cut-1203: a lock file change can change each dependency of the start and of the fold.
-  it("start both gates for a pull request that changes only the lock file", () => {
-    expect(selects(START, "pnpm-lock.yaml")).toBe(true);
-    expect(selects(TAIL, "pnpm-lock.yaml")).toBe(true);
-    expect(selects(FOLD, "pnpm-lock.yaml")).toBe(true);
+  it("plan the start gate of a pull request in its own workflow, and call Measure fold from the gates workflow", () => {
+    expect(String(stepOf(START_WORKFLOW, "changes")["run"])).toContain("gate-plan.ts HEAD^1");
+    expect(stepOf(START_WORKFLOW, "changes")["env"]).toEqual({ GATES: "start-gate" });
+    expect(recordIn(GATES_WORKFLOW, "jobs", "fold")["uses"]).toBe("./.github/workflows/measure-fold.yml");
+    expect(Object.keys(recordIn(FOLD_WORKFLOW, "on"))).toEqual(["workflow_call", "schedule", "workflow_dispatch"]);
   });
 
   it("run both gates each night on main against one fixed base, a full commit of a day that is not in the future", () => {
@@ -331,9 +266,9 @@ describe("the triggers of the two gates", () => {
     const tail = String(recordAt("jobs", "changes", "outputs")["tail"]);
     expect(tail).toContain("github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'tail-gate')");
     expect(stepOf(START_WORKFLOW, "plan")["if"]).toBe("github.event_name != 'pull_request'");
-    expect(stepOf(START_WORKFLOW, "changes")["if"]).toBe("steps.plan.outputs.start != 'false'");
-    // A skipped step gives no output, and the summary needs true or false.
-    expect(String(recordAt("jobs", "changes", "outputs")["match"])).toContain("steps.changes.outcome == 'skipped' && 'false'");
+    expect(stepOf(START_WORKFLOW, "changes")["if"]).toBe("github.event_name == 'pull_request'");
+    // The match is true or false for each event. A run of main measures the start when its plan says so.
+    expect(recordAt("jobs", "changes", "outputs")["match"]).toBe("${{ github.event_name == 'pull_request' && contains(steps.changes.outputs.gates, 'start-gate') || github.event_name != 'pull_request' && steps.plan.outputs.start != 'false' }}");
   });
 
   it("cancel only an old run of a pull request, and hold the pushes to main in one line", () => {
@@ -397,23 +332,34 @@ describe("the jobs of the start gate workflow", () => {
 });
 
 describe("the drafts (AL-314)", () => {
-  it("start the start gate and Measure fold again when a person marks a draft ready for review", () => {
-    for (const workflow of [START_WORKFLOW, FOLD_WORKFLOW]) {
+  const workflowOf = (name: string): unknown => parseYaml(readFileSync(join(ROOT, ".github/workflows", name), "utf8"));
+
+  it("start each gate and measure again when a person marks a draft ready for review", () => {
+    for (const workflow of [START_WORKFLOW, GATES_WORKFLOW, workflowOf("measure-snapshot.yml"), workflowOf("measure-start.yml")]) {
       expect(recordIn(workflow, "on", "pull_request")["types"]).toEqual(expect.arrayContaining(["opened", "synchronize", "reopened", "ready_for_review"]));
     }
   });
 
-  it("run no gate job of the start gate and no job of Measure fold on a draft", () => {
-    for (const job of ["start-gate", "start-gate-tail"]) expect(conditionOf(START_WORKFLOW, job), job).toContain("!github.event.pull_request.draft");
-    for (const job of ["measure", "pair", "pair-verdict"]) expect(conditionOf(FOLD_WORKFLOW, job), job).toContain("!github.event.pull_request.draft");
+  // A job that needs a skipped job does not start, unless its condition has a status function.
+  it("run no job on a draft", () => {
+    for (const workflow of [START_WORKFLOW, GATES_WORKFLOW, workflowOf("measure-snapshot.yml"), workflowOf("measure-start.yml")]) {
+      for (const [name, job] of Object.entries(recordIn(workflow, "jobs"))) {
+        if (!isRecord(job)) continue;
+        const condition = String(job["if"] ?? "");
+        const waits = job["needs"] !== undefined && !condition.includes("cancelled()");
+        // These jobs read an output of the job changes, which is empty on a draft.
+        const reads = condition.includes("contains(needs.changes.outputs.gates, ") || condition.includes("needs.changes.outputs.good != ''");
+        expect(condition.includes("!github.event.pull_request.draft") || waits || reads, name).toBe(true);
+      }
+    }
   });
 
-  // A skip is a pass for a required check. Thus Start gate OK fails on a draft that changes a file of the gate.
-  it("fail Start gate OK with the reason on a draft that changes a file of the gate", () => {
-    const steps = recordAt("jobs", "summary")["steps"];
-    const first = Array.isArray(steps) ? steps[0] : undefined;
-    expect(isRecord(first) ? String(first["if"]) : "").toBe("github.event.pull_request.draft && needs.changes.outputs.match == 'true'");
-    expect(isRecord(first) ? String(first["run"]) : "").toContain("exit 1");
+  // GitHub gives a skipped job the pass of a required check. The name of a skipped job is the text of its expression, thus
+  // the ruleset finds no check with the required name on a draft, and the draft cannot merge.
+  it("give a draft no check Start gate OK and no check Faults OK", () => {
+    expect(recordAt("jobs", "summary")["name"]).toBe("${{ github.event.pull_request.draft && 'The start gate waits for ready' || 'Start gate OK' }}");
+    expect(recordIn(GATES_WORKFLOW, "jobs", "faults-ok")["name"]).toBe("${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Faults OK' }}");
+    for (const job of [recordAt("jobs", "summary"), recordIn(GATES_WORKFLOW, "jobs", "faults-ok")]) expect(job["if"]).toBe("${{ !cancelled() && !github.event.pull_request.draft }}");
   });
 });
 
@@ -427,34 +373,34 @@ describe("the gates workflow (AL-314)", () => {
   };
   const jobs = recordIn(GATES_WORKFLOW, "jobs");
 
-  it("has one job changes with one output for each gate, and no other job of the action changes", () => {
-    expect(Object.keys(recordIn(GATES_WORKFLOW, "jobs", "changes", "outputs")).sort()).toEqual(Object.keys(GATES).sort());
-    for (const [job, record] of Object.entries(jobs)) {
-      if (job === "changes" || !isRecord(record)) continue;
-      expect(JSON.stringify(record["steps"] ?? []), job).not.toContain("/actions/changes@");
-    }
-    for (const gate of Object.keys(GATES)) {
-      expect(recordIn(GATES_WORKFLOW, "jobs", "changes", "outputs")[gate]).toBe(`${"${{"} steps.${gate}.outcome == 'skipped' && 'false' || steps.${gate}.outputs.match }}`);
-      expect(patternsIn(GATES_WORKFLOW, gate)).toContain(".github/workflows/gates.yml");
-    }
+  it("has one job changes with one plan for each gate, and names each gate that the plan can start", () => {
+    expect(recordIn(GATES_WORKFLOW, "jobs", "changes", "outputs")).toEqual({ gates: "${{ steps.plan.outputs.gates }}" });
+    expect(JSON.stringify(jobs)).not.toContain("/actions/changes@");
+    const env = stepOf(GATES_WORKFLOW, "plan")["env"];
+    const names = isRecord(env) ? String(env["GATES"]) : "";
+    expect(names).toContain("github.event_name == 'pull_request' && 'faults nwr blocks merge fold'");
+    // The start gate has its own workflow. A new gate of the plan needs a workflow that starts it.
+    expect(PLAN_GATES.map(({ id }) => id).sort()).toEqual([...Object.keys(GATES), "fold", "start-gate"].sort());
+    expect(conditionOf(GATES_WORKFLOW, "fold")).toBe("contains(needs.changes.outputs.gates, 'fold')");
   });
 
   it("keeps the name of each summary check, and gives each summary the output of its own gate", () => {
     const names = Object.values(jobs).filter(isRecord).map((record) => record["name"]).filter((name) => typeof name === "string" && name.endsWith(" OK"));
-    expect(names.sort()).toEqual(Object.values(GATES).map((gate) => gate.name).sort());
+    expect(names.sort()).toEqual(Object.values(GATES).map((gate) => gate.name).filter((name) => name !== "Faults OK").sort());
     for (const [gate, { summary, name, jobs: own }] of Object.entries(GATES)) {
       const record = recordIn(GATES_WORKFLOW, "jobs", summary);
-      expect(record["name"]).toBe(name);
-      expect(record["if"]).toBe("${{ !cancelled() }}");
+      // Faults OK runs for each pull request that is ready, thus a plan that fails blocks the merge.
+      expect(String(record["name"])).toContain(name);
+      expect(record["if"]).toBe(gate === "faults" ? "${{ !cancelled() && !github.event.pull_request.draft }}" : `${"${{"} !cancelled() && contains(needs.changes.outputs.gates, '${gate}') }}`);
       expect(record["needs"]).toEqual(["changes", ...own]);
       const steps = record["steps"];
       const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
       const needs = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["needs"]) : "";
-      expect(needs).toContain(`"match": "${"${{"} needs.changes.outputs.${gate} }}"`);
+      expect(needs).toContain(`"match": "${"${{"} contains(needs.changes.outputs.gates, '${gate}') }}"`);
       expect(needs).toContain(`"result": "${"${{"} needs.changes.result }}"`);
       for (const job of own) {
         expect(needs).toContain(`"${job}": ${"${{"} toJSON(needs.${job}) }}`);
-        expect(conditionOf(GATES_WORKFLOW, job)).toBe(`needs.changes.outputs.${gate} == 'true'`);
+        expect(conditionOf(GATES_WORKFLOW, job)).toBe(`contains(needs.changes.outputs.gates, '${gate}')`);
       }
     }
   });
@@ -466,26 +412,25 @@ describe("the gates workflow (AL-314)", () => {
       const step = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).includes("/gate-summary@")) : undefined;
       const template = isRecord(step) && isRecord(step["with"]) ? String(step["with"]["needs"]) : "";
       const filled = template.replace(/\$\{\{\s*([^}]+?)\s*\}\}/g, (_, expression: string) =>
-        expression === "needs.changes.result" ? "success" : expression.startsWith("needs.changes.outputs.") ? "false" : JSON.stringify({ result: "skipped", outputs: {} }, null, 2),
+        expression === "needs.changes.result" ? "success" : expression.startsWith("contains(needs.changes.outputs.gates, ") ? "false" : JSON.stringify({ result: "skipped", outputs: {} }, null, 2),
       );
       const parsed: unknown = JSON.parse(filled);
       expect(parsed, gate).toEqual({ changes: { result: "success", outputs: { match: "false" } }, ...Object.fromEntries(own.map((job) => [job, { result: "skipped", outputs: {} }])) });
     }
   });
 
-  it("starts Measure blocks and Measure merge on no push, and reads the files of a push for Faults and NWR decoder", () => {
-    for (const gate of ["blocks", "merge"]) expect(String(stepOf(GATES_WORKFLOW, gate)["if"])).toContain("github.event_name != 'push'");
-    for (const gate of ["faults", "nwr"]) {
-      const step = stepOf(GATES_WORKFLOW, gate);
-      expect(isRecord(step["with"]) ? step["with"]["push-files"] : undefined).toBe("true");
-      const push = recordIn(GATES_WORKFLOW, "on", "push")["paths"];
-      for (const pattern of patternsIn(GATES_WORKFLOW, gate)) expect(push, pattern).toContain(pattern);
-    }
+  it("starts only Faults and NWR decoder on a push, for each file of their inputs and for the lock file", () => {
+    const env = stepOf(GATES_WORKFLOW, "plan")["env"];
+    expect(isRecord(env) ? String(env["GATES"]) : "").toContain("github.event_name == 'push' && 'faults nwr' ||");
+    const push = recordIn(GATES_WORKFLOW, "on", "push")["paths"];
+    const patterns = Array.isArray(push) ? push.filter((each) => typeof each === "string") : [];
+    for (const file of [...inputFiles("faults"), ...inputFiles("nwr"), LOCK]) expect(selects(patterns, file), file).toBe(true);
   });
 
   it("lets a dispatch name each gate", () => {
     const options = recordIn(GATES_WORKFLOW, "on", "workflow_dispatch", "inputs", "gate")["options"];
     expect(options).toEqual(["all", ...Object.keys(GATES)]);
-    for (const gate of Object.keys(GATES)) expect(String(stepOf(GATES_WORKFLOW, gate)["if"])).toContain(`inputs.gate == '${gate}'`);
+    const env = stepOf(GATES_WORKFLOW, "plan")["env"];
+    expect(isRecord(env) ? String(env["GATES"]) : "").toContain(`inputs.gate == 'all' && '${Object.keys(GATES).join(" ")}' || inputs.gate }}`);
   });
 });

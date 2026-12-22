@@ -8,6 +8,8 @@ name: Measure snapshot
 on:
   # A pull request that changes the measure gets a run of the default sizes.
   pull_request:
+    # A draft runs no job. The run starts when a person marks the pull request ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - packages/testkit/scripts/start-snapshot-arms.ts
       - packages/runtime/src/start-snapshot.ts
@@ -35,6 +37,7 @@ defaults:
 
 jobs:
   measure:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -71,7 +74,7 @@ jobs:
 
   verdict:
     needs: measure
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

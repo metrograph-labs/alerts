@@ -17,9 +17,9 @@ name: Start gate
 # A halving run measures a middle commit of a window. The script reads this title and does not take it as a run of main.
 run-name: "${{ inputs.commit && format('Start gate: halve at {0}', inputs.commit) || '' }}"
 
-# This file is a gate with paths (CI.md): the job changes gives the match, and the job Start gate OK gives the result.
-# A draft pull request runs no gate job (AL-314). Start gate OK then fails with the reason, and the type ready_for_review
-# starts the gate when a person marks the pull request ready.
+# The job changes gives the match, and the job Start gate OK gives the result. A draft pull request starts no job (AL-314).
+# It has no check Start gate OK then, thus it cannot merge. The type ready_for_review starts the gate when a person marks
+# the pull request ready.
 on:
   pull_request:
     # The type labeled starts the gate again when a person adds the label start-change or tail-gate.
@@ -71,6 +71,7 @@ jobs:
   # One job reads the files for the two gates and gives the base of a nightly run (AL-314). Before AL-314 the jobs
   # changes, tail-changes and night-base each took a runner on each push of a pull request.
   changes:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -78,7 +79,8 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      match: ${{ steps.changes.outcome == 'skipped' && 'false' || steps.changes.outputs.match }}
+      # A run that is not of a pull request measures the start when the step plan says so.
+      match: ${{ github.event_name == 'pull_request' && contains(steps.changes.outputs.gates, 'start-gate') || github.event_name != 'pull_request' && steps.plan.outputs.start != 'false' }}
       tail: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'tail-gate') || steps.plan.outputs.tail || 'false' }}
       sha: ${{ steps.plan.outputs.base }}
       fixed: ${{ steps.fixed.outputs.sha }}
@@ -89,13 +91,15 @@ jobs:
       # The plan of a run that is not of a pull request. The nightly tail gate compares main with the head
       # of the last green nightly run of 7 days (AL-289). Thus a slow drift gives a Drift line, not a red night. With no
       # such run, the base is empty: the commit of the plan. A batch compares main with the last commit that a run measured.
+      #
+      # For a pull request, HEAD is the merge commit, and its first parent is the base. The plan reads the source of each
+      # package. Another run needs only the scripts of the testkit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name != 'pull_request'
         with:
           persist-credentials: false
-          sparse-checkout: packages/testkit
+          fetch-depth: 2
+          sparse-checkout: ${{ github.event_name != 'pull_request' && 'packages/testkit' || '' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: github.event_name != 'pull_request'
         with:
           node-version: 26
       # Each path names a file, thus a renamed file breaks the test start-gate-workflow.test.ts of the testkit, and does
@@ -129,88 +133,28 @@ jobs:
             .github/workflows/start-gate.yml
         run: node packages/testkit/scripts/tail-batch.ts plan
 
-      # A document, a test or a change of only the version of a package.json does not change the start (AL-290). Thus
-      # the release pull request, which changes versions and change logs, and a pull request of tests run no gate jobs.
-      #
-      # The filter takes the start path only (ci-trigger-cut-1203): the files that the start case of capacity-app.json
-      # runs. The runtime files after the ! lines are not in it: the deploy, the supervisor, the placement and the jobs
-      # after the start. Each other file of the runtime is in it, thus a new file gets the gate. Of the sources and the
-      # channels, only the ones that the fakes of the case serve are in it. The nightly run measures the others.
-      # The test start-gate-workflow.test.ts of the testkit holds the filter: no file of the filter imports a file that
-      # it leaves out. On the 150 merges before 12-03, the filter selects 85, and the filter before it 139.
-      - id: changes
-        if: steps.plan.outputs.start != 'false'
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/core/src/**
-            packages/core/package.json
-            packages/runtime/src/**
-            !packages/runtime/src/chances-job.ts
-            !packages/runtime/src/chances-read.ts
-            !packages/runtime/src/check.ts
-            !packages/runtime/src/config-sync.ts
-            !packages/runtime/src/coverage-file.ts
-            !packages/runtime/src/deploy.ts
-            !packages/runtime/src/gc-tally.ts
-            !packages/runtime/src/hold.ts
-            !packages/runtime/src/host.ts
-            !packages/runtime/src/install.ts
-            !packages/runtime/src/joint-window.ts
-            !packages/runtime/src/lag-file.ts
-            !packages/runtime/src/last-end.ts
-            !packages/runtime/src/live-read.ts
-            !packages/runtime/src/loop-deploy.ts
-            !packages/runtime/src/loop-notice.ts
-            !packages/runtime/src/main.ts
-            !packages/runtime/src/memory-status.ts
-            !packages/runtime/src/outage-bundles.ts
-            !packages/runtime/src/output.ts
-            !packages/runtime/src/placement.ts
-            !packages/runtime/src/placement-chances.ts
-            !packages/runtime/src/placement-plan.ts
-            !packages/runtime/src/running.ts
-            !packages/runtime/src/slots.ts
-            !packages/runtime/src/standby.ts
-            !packages/runtime/src/supervise.ts
-            !packages/runtime/src/swap-back.ts
-            !packages/runtime/src/tell.ts
-            packages/runtime/package.json
-            packages/feed-store/src/**
-            packages/fetch/src/**
-            packages/rates/src/**
-            packages/format-cap/src/**
-            packages/format-nws/src/**
-            packages/shapes-nws/src/**
-            packages/source-nws-api/src/**
-            packages/source-nws-api/fixtures/nws-flw.json
-            packages/source-gtfs-alerts/src/**
-            packages/source-gdelt/src/**
-            packages/channel-pushover/src/**
-            packages/channel-twilio/src/**
-            packages/testkit/scripts/lab-runtime.ts
-            packages/testkit/scripts/seed-home.ts
-            packages/testkit/scripts/fake-feeds.ts
-            packages/testkit/scripts/fake-channels.ts
-            packages/testkit/src/fake-channels.ts
-            packages/testkit/src/fake-feeds.ts
-            packages/testkit/src/fake-gdelt.ts
-            packages/testkit/src/fake-server.ts
-            packages/testkit/src/nws.ts
-            packages/testkit/src/seed-delivery.ts
-            packages/testkit/src/seed-files.ts
-            packages/testkit/src/seed-home.ts
-            packages/testkit/src/seed-parts.ts
-            packages/testkit/src/seed-store.ts
-            packages/testkit/src/seed-system.ts
-            packages/testkit/src/source-down.ts
-            !packages/**/*.md
-            !packages/**/*.test.ts
-            !packages/**/test/**
-            pnpm-lock.yaml
-            capacity-app.json
-            .github/workflows/start-gate.yml
-          version-bumps: skip
+      # The gate takes the start path only (ci-trigger-cut-1203): the files that the start case of capacity-app.json loads.
+      # packages/testkit/scripts/gate-plan.ts reads them from the imports of the scripts of the case, thus this file has no
+      # list of paths. Of the sources and the channels, only the ones that the fakes of the case serve count. The nightly run
+      # measures the others. A document, a test and a release start no gate (AL-290).
+      # A change of the lock file starts the gate only when it changes a package that the start case loads.
+      - name: Read the change of the lock file
+        id: base
+        if: github.event_name == 'pull_request'
+        run: if ! git diff --quiet HEAD^1 HEAD -- pnpm-lock.yaml; then echo "lock=true" >> "$GITHUB_OUTPUT"; fi
+      # The plan needs no installed package. Only a change of the lock file needs its reader. After a failed install, each gate
+      # that reads the lock file starts.
+      - name: Get the reader of the lock file
+        if: steps.base.outputs.lock == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lock" --no-save --no-audit --no-fund --ignore-scripts @mark1russell7/package-id@0.1.4 || echo "::warning::The job could not install the reader of the lock file."
+          echo "LOCK_READER=$RUNNER_TEMP/lock/node_modules/@mark1russell7/package-id/build/lockfile.js" >> "$GITHUB_ENV"
+      - name: Find out if an input of the start changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          GATES: start-gate
+        run: node packages/testkit/scripts/gate-plan.ts HEAD^1
 
       # The nightly start gate compares main with the fixed NIGHT_BASE (ci-trigger-cut-1203). Thus a slow drift adds up
       # against one commit, and a move of the base is a reviewed change.
@@ -230,8 +174,8 @@ jobs:
 
   start-gate:
     needs: changes
-    # On a night run the match of the changes action is true, thus the start gate runs each night. A push that is a night
-    # run has that match too. Each other push and a run of one commit read no files: the match is false. A draft runs no gate.
+    # On a night run the match is true, thus the start gate runs each night. A push that is a night run has that match too.
+    # For each other push and for a run of one commit, the match is false. A draft runs no gate.
     if: needs.changes.outputs.match == 'true' && !github.event.pull_request.draft
     uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
     with:
@@ -281,19 +225,14 @@ jobs:
         run: node packages/testkit/scripts/tail-batch.ts halve
 
   summary:
-    name: Start gate OK
-    if: ${{ !cancelled() }}
+    # A skip counts as a pass for a check with a name in the ruleset. With this expression, a draft has no check Start gate OK.
+    name: ${{ github.event.pull_request.draft && 'The start gate waits for ready' || 'Start gate OK' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     needs: [changes, start-gate, start-gate-tail, halve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
     steps:
-      # A skip of a gate job on a draft is not a pass. The step gives the reason.
-      - name: A draft runs no gate
-        if: github.event.pull_request.draft && needs.changes.outputs.match == 'true'
-        run: |
-          echo "::error::The pull request is a draft, thus the start gate did not run. Mark it ready for review: then the gate runs."
-          exit 1
       - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           needs: ${{ toJSON(needs) }}

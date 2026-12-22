@@ -1,10 +1,15 @@
 # The four gates with paths of the pipeline in one workflow (AL-314): Faults, NWR decoder, Measure blocks and Measure
-# merge. Each gate keeps its summary check "<Name> OK", thus the ruleset does not change. One job changes reads the
-# files of the pull request one time for the four gates. Before AL-314 each gate had a file and a job changes of its own,
-# thus each push of a pull request took four runners for the four reads.
+# merge. Each gate keeps its summary check "<Name> OK", thus the ruleset does not change. The workflow also calls
+# Measure fold, which has no summary check.
 #
-# This file is a gate with paths (CI.md). The job changes gives one output for each gate, and each summary job gives the
-# output of its gate to gate-summary as the output match of the job changes.
+# A draft starts no job here. The gates start when a person marks the pull request ready, and on each later push.
+#
+# One job changes plans the gates. packages/testkit/scripts/gate-plan.ts reads the inputs of each gate from the imports of
+# its programs, thus this file has no list of paths. A path that the plan does not know starts each gate.
+#
+# Faults OK runs for each pull request that is ready, and it fails when the plan fails. Each other summary runs only when
+# its gate starts. Its skip counts as a pass, and it takes no runner. On a draft, the check Faults OK is not there, thus
+# the ruleset does not let a draft or a pull request with no plan merge.
 #
 # Faults (AL-13). Each case puts a fault proxy between a source and a scripted server, and the gate of the case examines
 # the outcome of each fault. The records of the run are an artifact. The cases run in CI only: a cut and a time limit are
@@ -53,6 +58,7 @@ name: Gates
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   # A push to main runs Faults and NWR decoder when the push changes a file of the gate. Measure blocks and Measure merge
   # do not run on a push.
   push:
@@ -63,6 +69,9 @@ on:
       - packages/source-iem/**
       - packages/format-nws/**
       - packages/core/**
+      - packages/fetch/**
+      - packages/rates/**
+      - packages/shapes-nws/**
       - packages/runtime/**
       - packages/channel-pushover/**
       - packages/channel-twilio/**
@@ -114,76 +123,52 @@ defaults:
     shell: bash
 
 jobs:
-  # One output for each gate: "true" when the gate runs. A gate that the event does not start gets "false": a push for
-  # Measure blocks and Measure merge, and a dispatch for each gate that the input gate does not name.
+  # The output gates has the names of the gates that the run starts. A push starts only Faults and NWR decoder. A dispatch
+  # starts the gates that the input gate names.
   changes:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
     outputs:
-      faults: ${{ steps.faults.outcome == 'skipped' && 'false' || steps.faults.outputs.match }}
-      nwr: ${{ steps.nwr.outcome == 'skipped' && 'false' || steps.nwr.outputs.match }}
-      blocks: ${{ steps.blocks.outcome == 'skipped' && 'false' || steps.blocks.outputs.match }}
-      merge: ${{ steps.merge.outcome == 'skipped' && 'false' || steps.merge.outputs.match }}
+      gates: ${{ steps.plan.outputs.gates }}
     steps:
-      # A push run reads the files of its push (push-files), thus a push of only one gate starts only that gate.
-      - id: faults
-        if: github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'faults'
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      # HEAD is the merge commit of the pull request, and its first parent is the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          push-files: "true"
-          paths: |
-            packages/testkit/**
-            packages/source-nws-api/**
-            packages/source-iem/**
-            packages/format-nws/**
-            packages/core/**
-            packages/runtime/**
-            packages/channel-pushover/**
-            packages/channel-twilio/**
-            packages/source-ipaws/**
-            packages/format-cap/**
-            packages/source-nwws/**
-            pnpm-lock.yaml
-            .github/workflows/gates.yml
-      - id: nwr
-        if: github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'nwr'
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          push-files: "true"
-          paths: |
-            packages/source-nwr/**
-            .github/workflows/gates.yml
-      - id: blocks
-        if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'blocks')
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/runtime/src/**
-            packages/core/src/history.ts
-            packages/core/src/merge.ts
-            packages/shapes-nws/src/**
-            packages/testkit/scripts/start-blocks.ts
-            packages/testkit/scripts/view-steps.ts
-            packages/testkit/src/view-steps.ts
-            packages/testkit/src/seed-*.ts
-            pnpm-lock.yaml
-            .github/workflows/gates.yml
-      - id: merge
-        if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.gate == 'all' || inputs.gate == 'merge')
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/core/src/merge.ts
-            packages/testkit/scripts/merge-add.ts
-            pnpm-lock.yaml
-            .github/workflows/gates.yml
+          node-version: 26
+      # A push compares with the commit before it. With no base commit, the plan starts each gate of the event.
+      - name: Find the base commit
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          if [ "$EVENT" = pull_request ]; then base=$(git rev-parse HEAD^1); fi
+          if [ "$EVENT" = push ] && git fetch --quiet --depth=1 origin "$BEFORE"; then base=$BEFORE; fi
+          echo "commit=$base" >> "$GITHUB_OUTPUT"
+          if [ -n "$base" ] && ! git diff --quiet "$base" HEAD -- pnpm-lock.yaml; then echo "lock=true" >> "$GITHUB_OUTPUT"; fi
+      # The plan needs no installed package. Only a change of the lock file needs its reader. After a failed install, each gate
+      # that reads the lock file starts.
+      - name: Get the reader of the lock file
+        if: steps.base.outputs.lock == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lock" --no-save --no-audit --no-fund --ignore-scripts @mark1russell7/package-id@0.1.4 || echo "::warning::The job could not install the reader of the lock file."
+          echo "LOCK_READER=$RUNNER_TEMP/lock/node_modules/@mark1russell7/package-id/build/lockfile.js" >> "$GITHUB_ENV"
+      - name: Find the gates whose inputs change
+        id: plan
+        env:
+          BASE: ${{ steps.base.outputs.commit }}
+          GATES: ${{ github.event_name == 'pull_request' && 'faults nwr blocks merge fold' || github.event_name == 'push' && 'faults nwr' || inputs.gate == 'all' && 'faults nwr blocks merge' || inputs.gate }}
+        run: node packages/testkit/scripts/gate-plan.ts "$BASE"
 
   faults-cases:
     needs: changes
-    if: needs.changes.outputs.faults == 'true'
+    if: contains(needs.changes.outputs.gates, 'faults')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -210,7 +195,7 @@ jobs:
 
   nwr-decode:
     needs: changes
-    if: needs.changes.outputs.nwr == 'true'
+    if: contains(needs.changes.outputs.gates, 'nwr')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -256,7 +241,7 @@ jobs:
 
   blocks-measure:
     needs: changes
-    if: needs.changes.outputs.blocks == 'true'
+    if: contains(needs.changes.outputs.gates, 'blocks')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -309,7 +294,7 @@ jobs:
 
   merge-measure:
     needs: changes
-    if: needs.changes.outputs.merge == 'true'
+    if: contains(needs.changes.outputs.gates, 'merge')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -343,11 +328,20 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # The profile of the rebuild and its pair jobs. The file also has a nightly run and a dispatch of its own.
+  fold:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'fold')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/measure-fold.yml
+
   # Each summary job gives gate-summary the result of the job changes with the output of its own gate as the output match.
   # Thus a skip of a gate job passes only when the job changes found no file of that gate.
   faults-ok:
-    name: Faults OK
-    if: ${{ !cancelled() }}
+    # A skip counts as a pass for a check with a name in the ruleset. With this expression, a draft has no check Faults OK.
+    name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Faults OK' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     needs: [changes, faults-cases]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -356,12 +350,12 @@ jobs:
       - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           needs: >-
-            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.faults }}"}},
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ contains(needs.changes.outputs.gates, 'faults') }}"}},
             "faults-cases": ${{ toJSON(needs.faults-cases) }}}
 
   nwr-ok:
     name: NWR decoder OK
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'nwr') }}
     needs: [changes, nwr-decode]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -370,12 +364,12 @@ jobs:
       - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           needs: >-
-            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.nwr }}"}},
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ contains(needs.changes.outputs.gates, 'nwr') }}"}},
             "nwr-decode": ${{ toJSON(needs.nwr-decode) }}}
 
   blocks-ok:
     name: Measure blocks OK
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'blocks') }}
     needs: [changes, blocks-measure]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -384,13 +378,13 @@ jobs:
       - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           needs: >-
-            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.blocks }}"}},
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ contains(needs.changes.outputs.gates, 'blocks') }}"}},
             "blocks-measure": ${{ toJSON(needs.blocks-measure) }}}
 
-  # The verdict reads the five runs after the summary step passes. A skipped measure has no verdict.
+  # The verdict reads the five runs after the summary step passes.
   merge-ok:
     name: Measure merge OK
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'merge') }}
     needs: [changes, merge-measure]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -400,28 +394,22 @@ jobs:
       - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           needs: >-
-            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ needs.changes.outputs.merge }}"}},
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs": {"match": "${{ contains(needs.changes.outputs.gates, 'merge') }}"}},
             "merge-measure": ${{ toJSON(needs.merge-measure) }}}
-      - if: needs.changes.outputs.merge == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: needs.changes.outputs.merge == 'true'
-        uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
-      - if: needs.changes.outputs.merge == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - if: needs.changes.outputs.merge == 'true'
-        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
-      - if: needs.changes.outputs.merge == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: measure-merge-${{ github.run_id }}-${{ github.run_attempt }}-*
           path: merge/
       - name: Read the ratio of each add over the five runs
-        if: needs.changes.outputs.merge == 'true'
         working-directory: packages/testkit
         env:
           # The largest ratio of one add to one rebuild. Empty: the read only reports.
