@@ -6,6 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { MapShape } from "@mark1russell7/alerts";
 import { migrate, openDatabase, openOrQuarantine, transaction, type Migration } from "@mark1russell7/sqlite";
+import { sqliteTrace } from "@mark1russell7/sqlite/otel";
 import type { Condition } from "polite-crawler/api";
 import { listKey, zoneKey, type CachedList, type CachedZone, type ZoneHead } from "./plan.ts";
 import { ZONE_KINDS, type ZoneKey, type ZoneKind } from "./zones.ts";
@@ -127,14 +128,31 @@ const validators = (condition: Condition | undefined) => ({
   digest: condition?.digest ?? null,
 });
 
+// The statements of the writes and of the read of the shapes of one zone.
+const STATEMENTS = {
+  putList: `INSERT INTO lists (state, kind, fetched, ids, etag, last_modified, digest) VALUES ($state, $kind, $fetched, $ids, $etag, $last_modified, $digest)
+     ON CONFLICT (state, kind) DO UPDATE SET fetched = excluded.fetched, ids = excluded.ids, etag = excluded.etag, last_modified = excluded.last_modified, digest = excluded.digest`,
+  putZone: `INSERT INTO zones (kind, id, state, name, fetched, shapes, etag, last_modified, digest) VALUES ($kind, $id, $state, $name, $fetched, $shapes, $etag, $last_modified, $digest)
+     ON CONFLICT (kind, id) DO UPDATE SET state = excluded.state, name = excluded.name, fetched = excluded.fetched, shapes = excluded.shapes,
+       etag = excluded.etag, last_modified = excluded.last_modified, digest = excluded.digest`,
+  dropZone: "DELETE FROM zones WHERE kind = $kind AND id = $id",
+  getShapes: "SELECT shapes FROM zones WHERE kind = $kind AND id = $id",
+} as const;
+
+/** The name of the cache in its SQLite spans: the attribute `db.namespace`. It is a name and not a path, because a path can hold a user name. */
+const SHAPES_NAMESPACE = "shapes";
+
 /**
  * This function opens the cache in a SQLite file, and makes its folder. A file that does not open goes
  * into quarantine, and the cache starts empty. The file is in WAL mode with `synchronous` at `NORMAL`.
  * A crash can lose the last writes, and the next refresh gets them again.
+ *
+ * Each statement gets a span with the attribute `db.namespace` of `SHAPES_NAMESPACE`. Each call prepares its statements,
+ * thus a cache that opened before the telemetry started also gives a span for each statement.
  */
 export function openShapeCache(path: string): FileShapeCache {
   const open = (file: string): DatabaseSync => {
-    const db = openDatabase(file, { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true });
+    const db = openDatabase(file, { wal: true, synchronous: "NORMAL", busyTimeoutMs: 5000, makeFolder: true, trace: sqliteTrace({ namespace: SHAPES_NAMESPACE }) });
     try {
       migrate(db, MIGRATIONS);
       return db;
@@ -144,18 +162,7 @@ export function openShapeCache(path: string): FileShapeCache {
     }
   };
   const { value: db, quarantined } = openOrQuarantine(path, open);
-  const putList = db.prepare(
-    `INSERT INTO lists (state, kind, fetched, ids, etag, last_modified, digest) VALUES ($state, $kind, $fetched, $ids, $etag, $last_modified, $digest)
-     ON CONFLICT (state, kind) DO UPDATE SET fetched = excluded.fetched, ids = excluded.ids, etag = excluded.etag, last_modified = excluded.last_modified, digest = excluded.digest`,
-  );
-  const putZone = db.prepare(
-    `INSERT INTO zones (kind, id, state, name, fetched, shapes, etag, last_modified, digest) VALUES ($kind, $id, $state, $name, $fetched, $shapes, $etag, $last_modified, $digest)
-     ON CONFLICT (kind, id) DO UPDATE SET state = excluded.state, name = excluded.name, fetched = excluded.fetched, shapes = excluded.shapes,
-       etag = excluded.etag, last_modified = excluded.last_modified, digest = excluded.digest`,
-  );
-  const dropZone = db.prepare("DELETE FROM zones WHERE kind = $kind AND id = $id");
   let closed = false;
-  const getShapes = db.prepare("SELECT shapes FROM zones WHERE kind = $kind AND id = $id");
   return {
     quarantined: quarantined?.folder,
     load() {
@@ -168,18 +175,19 @@ export function openShapeCache(path: string): FileShapeCache {
     outline(key) {
       // A read after the close gives no shapes. Thus a late request of the map does not throw.
       if (closed) return undefined;
-      const row = getShapes.get({ kind: key.kind, id: key.id }) as Row | undefined;
+      const row = db.prepare(STATEMENTS.getShapes).get({ kind: key.kind, id: key.id }) as Row | undefined;
       const shapes = parseStored(row?.["shapes"]);
       return Array.isArray(shapes) ? (shapes as MapShape[]) : undefined;
     },
     putList(list, drops) {
       transaction(db, () => {
-        putList.run({ state: list.state, kind: list.kind, fetched: list.fetched, ids: JSON.stringify(list.ids), ...validators(list.condition) });
+        const dropZone = db.prepare(STATEMENTS.dropZone);
+        db.prepare(STATEMENTS.putList).run({ state: list.state, kind: list.kind, fetched: list.fetched, ids: JSON.stringify(list.ids), ...validators(list.condition) });
         for (const drop of drops) dropZone.run({ kind: drop.kind, id: drop.id });
       });
     },
     putZone(zone) {
-      putZone.run({ kind: zone.kind, id: zone.id, state: zone.state, name: zone.name, fetched: zone.fetched, shapes: JSON.stringify(zone.shapes), ...validators(zone.condition) });
+      db.prepare(STATEMENTS.putZone).run({ kind: zone.kind, id: zone.id, state: zone.state, name: zone.name, fetched: zone.fetched, shapes: JSON.stringify(zone.shapes), ...validators(zone.condition) });
     },
     close() {
       closed = true;

@@ -488,6 +488,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
 
   blockWatch?.phase("start: open and fold of the log");
   // A broken log file goes into quarantine. The new file gets each event that the salvage reads, and a system report tells the loss.
+  // The log and the snapshots prepare their statements at their open. Thus they open after `startTelemetry`, and each statement gets its span.
   const logPath = join(home, "runtime.sqlite");
   const openedAt = wall.now();
   const { log, recovered, checked } = openCheckedRuntimeLog(logPath, { now: () => wall.now() });
