@@ -8,7 +8,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
 import { readHttpTime } from "@mark1russell7/optional/read";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
@@ -33,6 +33,8 @@ export interface AwsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `FEED_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -114,6 +116,7 @@ export function createAwsFetch(options: AwsFetchOptions): (input: AwsFetchInput,
     baseUrl: AWS_BASE,
     headers: { accept: "application/rss+xml, application/xml;q=0.9", "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
+    limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;

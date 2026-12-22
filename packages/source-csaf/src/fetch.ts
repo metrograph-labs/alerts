@@ -8,7 +8,7 @@
  */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { readAdvisory } from "./document.ts";
@@ -41,6 +41,8 @@ export interface CsafFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `CSAF_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -98,6 +100,7 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
     baseUrl: origin,
     headers: { accept: acceptAny("application/json"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? CSAF_TIMEOUT_MS,
+    limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;
@@ -150,7 +153,7 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
         path = undefined;
       }
       if (path !== undefined) {
-        const document = await requester.get({ path, what: "the CSAF document of an advisory" }, signal);
+        const document = await requester.get({ path, what: "the CSAF document of an advisory", optional: true }, signal);
         // Only a document that is not found is passed. A 403 or a 401 tells of a block of the host, not of one document.
         if (!document.ok && document.answer?.classified.outcome !== "not-found") {
           stopped = true;

@@ -598,6 +598,9 @@ importers:
       '@mark1russell7/alerts':
         specifier: workspace:*
         version: link:../core
+      '@mark1russell7/rigor-statistics':
+        specifier: ^0.2.30
+        version: 0.2.41
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -614,6 +617,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -848,6 +854,9 @@ importers:
       '@mark1russell7/alerts-channel-webhook':
         specifier: workspace:*
         version: link:../channel-webhook
+      '@mark1russell7/alerts-fetch':
+        specifier: workspace:*
+        version: link:../fetch
       '@mark1russell7/alerts-format-nws':
         specifier: workspace:*
         version: link:../format-nws

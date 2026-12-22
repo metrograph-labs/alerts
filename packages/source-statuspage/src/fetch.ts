@@ -14,7 +14,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
@@ -50,6 +50,8 @@ export interface StatusPageFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `SUMMARY_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -179,6 +181,7 @@ export function createStatusPageFetch(options: StatusPageFetchOptions): (input: 
     baseUrl: page.base,
     headers: { accept: acceptAny(format.accept), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? SUMMARY_TIMEOUT_MS,
+    limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;

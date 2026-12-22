@@ -7,7 +7,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -31,6 +31,8 @@ export interface AzureFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `FEED_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -94,6 +96,7 @@ export function createAzureFetch(options: AzureFetchOptions): (input: AzureFetch
     baseUrl: AZURE_BASE,
     headers: { accept: "application/rss+xml, text/xml;q=0.9, application/xml;q=0.8", "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
+    limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;

@@ -1,0 +1,111 @@
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { SourceId } from "@mark1russell7/alerts";
+import { REQUEST_TIME_WINDOW, REQUEST_TIMES_NEEDED } from "@mark1russell7/alerts-fetch";
+import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { MeterProvider } from "@opentelemetry/sdk-metrics";
+import { afterEach, describe, expect, it } from "vitest";
+import { measuredLimits, openRequestTimes, REQUEST_DURATION_METRIC, REQUEST_LIMIT_METRIC, REQUEST_LIMIT_RESERVE, REQUEST_OUTCOME_ATTRIBUTE, REQUEST_SOURCE_ATTRIBUTE, REQUEST_TIMES_FILE, REQUEST_TIMES_FORMAT, SOURCE_TRANSPORT_LIMIT } from "./request-times.ts";
+import { VALUE_WINDOW_SAVE_EVERY } from "./value-window.ts";
+
+const SOURCE = "feed" as SourceId;
+const OTHER = "other" as SourceId;
+const T0 = Date.UTC(2026, 11, 22, 12, 0, 0);
+const HAND = 30_000;
+const FETCH_LIMIT = 60_000;
+
+const folders: string[] = [];
+const pathOf = (): string => {
+  const folder = mkdtempSync(join(tmpdir(), "alerts-request-times-"));
+  folders.push(folder);
+  return join(folder, REQUEST_TIMES_FILE);
+};
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+describe("the file of the request times", () => {
+  it("keeps the times and the requests with no answer across a start, in a file that only its user reads", () => {
+    const path = pathOf();
+    const times = openRequestTimes(path);
+    times.note(SOURCE, 1200, T0);
+    times.note(SOURCE, null, T0 + 1);
+    times.note(OTHER, 5, T0 + 2);
+    expect(() => statSync(path)).toThrow();
+    times.close();
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ format: REQUEST_TIMES_FORMAT, times: { [SOURCE]: [1200, null], [OTHER]: [5] } });
+    expect(openRequestTimes(path).times(SOURCE)).toEqual([1200, null]);
+  });
+
+  it("writes at the first note after the save time", () => {
+    const path = pathOf();
+    const times = openRequestTimes(path);
+    times.note(SOURCE, 1, T0);
+    times.note(SOURCE, 2, T0 + VALUE_WINDOW_SAVE_EVERY);
+    expect(openRequestTimes(path).times(SOURCE)).toEqual([1, 2]);
+  });
+
+  it("keeps the window of the limit, and ignores a value that is not a time", () => {
+    const times = openRequestTimes(undefined);
+    for (let index = 0; index < REQUEST_TIME_WINDOW + 5; index += 1) times.note(SOURCE, index, T0);
+    for (const bad of [Number.NaN, -1, Number.POSITIVE_INFINITY]) times.note(SOURCE, bad, T0);
+    expect(times.times(SOURCE)).toHaveLength(REQUEST_TIME_WINDOW);
+    expect([times.times(SOURCE)[0], times.times(SOURCE).at(-1)]).toEqual([5, REQUEST_TIME_WINDOW + 4]);
+  });
+
+  it("starts empty from a file of another format, and tells the problem", () => {
+    const path = pathOf();
+    const problems: string[] = [];
+    writeFileSync(path, JSON.stringify({ format: "alerts-canary-ages/1", ages: { [SOURCE]: [1] } }));
+    expect(openRequestTimes(path, { onBad: (problem) => problems.push(problem) }).times(SOURCE)).toEqual([]);
+    expect(problems).toEqual([`the file ${REQUEST_TIMES_FILE} is not a file of times`]);
+  });
+});
+
+describe("measuredLimits", () => {
+  const limitsWith = (count: number) => {
+    const store = openRequestTimes(undefined);
+    for (let index = 0; index < count; index += 1) store.note(SOURCE, null, T0);
+    const reader = new PullMetricReader();
+    const meter = new MeterProvider({ readers: [reader] }).getMeter("test");
+    return { store, reader, limits: measuredLimits(store, { now: () => T0, fetchLimit: FETCH_LIMIT, meter }) };
+  };
+
+  it("keeps the hand limit until the times are enough, then ends before the limit of the fetch", () => {
+    expect(limitsWith(REQUEST_TIMES_NEEDED - 1).limits.limit(SOURCE, HAND)).toBe(HAND);
+    const { limits } = limitsWith(REQUEST_TIMES_NEEDED);
+    expect(limits.limit(SOURCE, HAND)).toBe(FETCH_LIMIT - REQUEST_LIMIT_RESERVE);
+    expect(limits.limit(SOURCE, 10_000)).toBe(20_000);
+    expect(limits.limit(OTHER, HAND)).toBe(HAND);
+    // The transport does not cut the longest measured limit.
+    expect(SOURCE_TRANSPORT_LIMIT).toBeGreaterThan(FETCH_LIMIT);
+  });
+
+  it("notes an answer as its time and a timeout as no time", () => {
+    const { store, limits } = limitsWith(0);
+    limits.note(SOURCE, { ms: 700, answered: true });
+    limits.note(SOURCE, { ms: HAND, answered: false });
+    expect(store.times(SOURCE)).toEqual([700, null]);
+  });
+
+  it("records the time of each request with its outcome, and the limit in force, by source", async () => {
+    const { reader, limits } = limitsWith(REQUEST_TIMES_NEEDED);
+    limits.limit(SOURCE, HAND);
+    limits.limit(OTHER, HAND);
+    limits.note(SOURCE, { ms: 700, answered: true });
+    limits.note(SOURCE, { ms: 55_000, answered: false });
+    const { readings } = await collectReadings(reader, T0);
+    const feed = `${REQUEST_SOURCE_ATTRIBUTE}="${SOURCE}"`;
+    const outcome = (value: string): string => `{${REQUEST_OUTCOME_ATTRIBUTE}="${value}",${feed}}`;
+    expect(Object.fromEntries(readings.map((reading) => [reading.series, reading.value]))).toEqual({
+      [`${REQUEST_DURATION_METRIC}.count${outcome("answer")}`]: 1,
+      [`${REQUEST_DURATION_METRIC}.sum${outcome("answer")}`]: 0.7,
+      [`${REQUEST_DURATION_METRIC}.count${outcome("timeout")}`]: 1,
+      [`${REQUEST_DURATION_METRIC}.sum${outcome("timeout")}`]: 55,
+      [`${REQUEST_LIMIT_METRIC}{${feed}}`]: 55,
+      [`${REQUEST_LIMIT_METRIC}{${REQUEST_SOURCE_ATTRIBUTE}="${OTHER}"}`]: 30,
+    });
+  });
+});

@@ -165,6 +165,7 @@ import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics } from "./metrics.ts";
+import { measuredLimits, type RequestTimes } from "./request-times.ts";
 import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker } from "./outage.ts";
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type PeerMemory, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
@@ -1078,6 +1079,12 @@ export interface InstanceOptions {
   readonly canaryAges?: RuntimeOptions["canaryAges"];
   /** The status pages with no history that this copy reads and keeps, and their store. Without it, the instance reads none. */
   readonly keptReports?: { readonly pages: readonly KeptPage[]; readonly reports: KeptReports };
+  /**
+   * The measured times of the requests of each source. With them, a source with slow answers gets a longer time limit
+   * (`measuredLimits`). The entry gives the file `request-times.json` of the private folder, and the service closes it.
+   * Without it, each request keeps the limit of its source.
+   */
+  readonly requestTimes?: RequestTimes;
   /** The instance gives each fault of the store of the readings to this function. */
   readonly onReadingsFault?: RuntimeOptions["onReadingsFault"];
   /**
@@ -1256,7 +1263,7 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "keptReports">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "keptReports" | "requestTimes" | "meter">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
@@ -1335,7 +1342,9 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0) + (options.keptReports?.pages.length ?? 0));
   // One User-Agent for each request of the instance: the sources and the store of shapes.
   const agent = userAgent(options.config.config.contact);
-  const polled = factories.map((make) => make({ pace, transport: options.transport, userAgent: agent }));
+  // The limits of the requests from their measured times. They end before the limit of a fetch, which is one value for all sources.
+  const limits = options.requestTimes === undefined ? undefined : measuredLimits(options.requestTimes, { now: () => wall.now(), fetchLimit: Math.min(...INSTANCE_SOURCES.map(INSTANCE_FETCH_LIMIT)), meter: options.meter });
+  const polled = factories.map((make) => make({ pace, transport: options.transport, userAgent: agent, ...(limits === undefined ? {} : { limits }) }));
   // The stream of NWWS-OI sends no request over HTTP, thus it has no pace. Its first fetch opens its session.
   const copy = options.copy ?? ONLY_COPY;
   const account = nwwsSetup(options.secret, copy);

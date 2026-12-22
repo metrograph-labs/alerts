@@ -105,6 +105,7 @@ import { loadPriors } from "./priors.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { routeLineText } from "./route-line.ts";
 import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
+import { openRequestTimes, REQUEST_TIMES_FILE, SOURCE_TRANSPORT_LIMIT } from "./request-times.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
 import { shapeReport, zoneCodesText } from "./shapes.ts";
 import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./transit.ts";
@@ -559,6 +560,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     keptPages?.ok === true && keptPages.pages.length > 0
       ? { pages: keptPages.pages, reports: openKeptReports(join(home, KEPT_REPORTS_FILE), (problem) => out.error(`The kept reports have a problem: ${problem}.`)) }
       : undefined;
+  // A broken file of the request times gives no times: each request keeps the limit of its source until the times fill again.
+  const requestTimes = openRequestTimes(join(home, REQUEST_TIMES_FILE), { onBad: (problem) => out.error(`The request times are not used: ${problem}.`) });
   // A bad copy of the transit catalog gives no feed. The next good read of the catalog replaces the file.
   const transit = openTransitCache(join(home, TRANSIT_FILE), (problem) => out.error(`The copy of the transit catalog is not used: ${problem}.`));
   // Only the profile daemon has a supervisor that starts the runtime again. Each other profile tells the person to start it again.
@@ -627,7 +630,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,
     wall,
-    transport: namedAnswers(fetchTransport({ userAgent: agent })),
+    // Each source stops its own request. The limit of the transport is above each of them, thus it does not cut a measured limit.
+    transport: namedAnswers(fetchTransport({ userAgent: agent, timeoutMs: SOURCE_TRANSPORT_LIMIT })),
+    // The reads of the management API have no limit of their own. They keep the default limit of the transport.
+    checks: namedAnswers(fetchTransport({ userAgent: agent })),
     pushover: fetch,
     pushoverQuota,
     pushoverReserveNotices,
@@ -653,6 +659,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     readings,
     canaryAges,
     ...(keptReports === undefined ? {} : { keptReports }),
+    requestTimes,
     // The kind of the error only: its message can quote a value of a reading.
     onReadingsFault: (error, action) => out.error(`The store of readings failed (${action}): ${error instanceof Error ? error.name : typeof error}.`),
     ...(startStore === undefined ? {} : { startSnapshot: startStore }),
@@ -719,7 +726,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     const transitKeeper = instance.transit;
     const rows = await writeFold({
       runtime: instance.runtime,
-      closes: [() => store.close(), () => readings.close(), () => canaryAges.close(), () => quotas.close(), () => transitKeeper?.close(), () => instance.shapes.close(), () => log.close(), () => held.lock.release()],
+      closes: [() => store.close(), () => readings.close(), () => canaryAges.close(), () => requestTimes.close(), () => quotas.close(), () => transitKeeper?.close(), () => instance.shapes.close(), () => log.close(), () => held.lock.release()],
     });
     out.log(foldText(rows, instance.runtime.start.events));
     return undefined;
@@ -804,11 +811,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     loop: instance.loop,
     log,
     // The stop ends the worker of checkpoints and does not wait for it (AL-222). It also ends the observer of the garbage collection (AL-274).
+    // It writes the ages and the request times that came after the last save.
     logCheck: {
       close: () => {
         logStop.abort(new Error("The runtime stops."));
         void checkpoints?.stop();
         stopGc?.();
+        canaryAges.close();
+        requestTimes.close();
       },
     },
     shapes: instance.shapes,

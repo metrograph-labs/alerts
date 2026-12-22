@@ -7,7 +7,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { DAY_MS, NOTICE_LIFE_MS, type NoticeBody } from "./notice.ts";
@@ -42,6 +42,8 @@ export interface NoticeFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `LIST_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The notices of a list at a time: the recent notices, and the count of the older notices. */
@@ -88,6 +90,7 @@ export function createNoticeFetch(provider: NoticeProvider, options: NoticeFetch
     headers: { accept: acceptAny(provider.accept), "user-agent": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? LIST_TIMEOUT_MS,
+    limits: options.limits,
   });
   const now = options.pace.now;
   const conditions = new Map<string, Condition>();

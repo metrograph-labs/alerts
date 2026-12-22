@@ -11,7 +11,7 @@
 
 import { localTime } from "@mark1russell7/algebra/clock";
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -61,6 +61,8 @@ export interface RailFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -191,6 +193,7 @@ export function createRailFetch(options: RailFetchOptions): (input: RailFetchInp
     headers: { accept: "application/json", "content-type": "application/json", "user-agent": options.userAgent, "digitraffic-user": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
+    limits: options.limits,
   });
   const now = options.pace.now;
   const endpoint = `${requester.baseUrl}${GRAPHQL_PATH}`;

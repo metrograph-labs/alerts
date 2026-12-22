@@ -32,6 +32,7 @@ export * from "./metrics.ts";
 export * from "./outage.ts";
 export * from "./peers.ts";
 export * from "./procedures-host.ts";
+export * from "./request-times.ts";
 export * from "./replies.ts";
 export { RETIRE_EVERY, retention, retiredEvent, type RetentionOptions } from "./retention.ts";
 export { START_SNAPSHOT_EVERY, START_SNAPSHOT_FILE, START_SNAPSHOT_FLOOR, START_SNAPSHOT_KEEP, START_SNAPSHOTS_FOLDER } from "./start-snapshot.ts";

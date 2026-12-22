@@ -40,13 +40,15 @@ import { WEBHOOK_CHANNEL, WEBHOOK_EVENT, type WebhookFetch } from "@mark1russell
 import { MESH_CHANNEL, type LineReader, type LinkRunner } from "@mark1russell7/alerts-channel-mesh";
 import { SOUNDER_CHANNEL, type CommandRunner } from "@mark1russell7/alerts-channel-sounder";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
+import { REQUEST_TIMES_NEEDED } from "@mark1russell7/alerts-fetch";
 import { memoryCache, type ShapeCache } from "@mark1russell7/alerts-shapes-nws";
-import { CANARY_PATH, createNwsSource } from "@mark1russell7/alerts-source-nws-api";
+import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { fakeSessions, NWWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nwws";
 import { OSV_PROVIDERS } from "@mark1russell7/alerts-source-osv";
 import { RANSOM_PROVIDERS } from "@mark1russell7/alerts-source-ransomware";
 import { NOTICE_PROVIDERS } from "@mark1russell7/alerts-source-breach-notices";
 import { SWPC_KINDS } from "@mark1russell7/alerts-source-swpc";
+import { USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
 import { CATALOG_URL, sourceIdOf, type CatalogCopy } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { KEV_KINDS } from "@mark1russell7/alerts-source-cisa-kev";
 import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
@@ -62,9 +64,12 @@ import { AIRPORTS_DELAYED_MEASURE, AIRPORTS_HELD_MEASURE, FAA_DESCRIPTOR } from 
 import { CERT_PROVIDERS } from "@mark1russell7/alerts-source-cert-feeds";
 import { CSAF_PROVIDERS } from "@mark1russell7/alerts-source-csaf";
 import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd, periodText } from "@mark1russell7/alerts-source-eia-930";
+import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
 import { checkWatches, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, type Instance, type InstanceOptions, copyMeshProblems, meshLinkOptions } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
@@ -1391,6 +1396,24 @@ describe("openInstance", () => {
     await finish(clock, instance.runtime.pass());
     expect(net.exchanges.length).toBeGreaterThan(0);
     expect(new Set(net.exchanges.map((exchange) => exchange.headers["user-agent"]))).toEqual(new Set(["alerts-runtime (+mailto:operator@example.org)"]));
+  });
+
+  it("gives the time of the requests of each polled source to the store, and gives a slow source a longer limit", async () => {
+    const reader = new PullMetricReader();
+    const requestTimes = openRequestTimes(undefined);
+    const slow = [NWS_DESCRIPTOR.id, EIA_930_DESCRIPTOR.id];
+    for (const source of slow) for (let index = 0; index < REQUEST_TIMES_NEEDED; index += 1) requestTimes.note(source, null, T0);
+    const { instance, clock } = open(store({ ...SECRETS, [EIA_KEY]: "a".repeat(40) }), CONFIG, 0, TEST_FETCH_LIMIT, { requestTimes, meter: new MeterProvider({ readers: [reader] }).getMeter("test") });
+    const pass = await finish(clock, instance.runtime.pass());
+    const { readings } = await collectReadings(reader, T0);
+    const limits = new Map(readings.map((reading) => [reading.series, reading.value]));
+    const seriesOf = (source: SourceId): string => `${REQUEST_LIMIT_METRIC}{${REQUEST_SOURCE_ATTRIBUTE}="${source}"}`;
+    // The hand limit of the NWS is 15 s, and its ceiling is 30 s. EIA-930 stops at 55 s, before the limit of a fetch.
+    expect(limits.get(seriesOf(NWS_DESCRIPTOR.id))).toBe(30);
+    expect(limits.get(seriesOf(EIA_930_DESCRIPTOR.id))).toBe(55);
+    expect(limits.get(seriesOf(USGS_DESCRIPTOR.id))).toBe(15);
+    expect([...limits.keys()].filter((series) => series.startsWith(REQUEST_LIMIT_METRIC)).sort()).toEqual(pass.fetched.map(seriesOf).sort());
+    for (const source of slow) expect(requestTimes.times(source).length, source).toBeGreaterThan(REQUEST_TIMES_NEEDED);
   });
 
   it("gives the loop the times of the sources and of the channel", async () => {

@@ -49,6 +49,8 @@ type Rule = (exchange: Exchange) => Reply | undefined;
  */
 const hub = (feed: CapFeed = FEED, index: () => string = () => INDEX) => {
   const sent: Exchange[] = [];
+  // The count of the requests that give a measured time. An optional request gives none.
+  const measured = { count: 0 };
   const rules: Rule[] = [];
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
@@ -62,7 +64,7 @@ const hub = (feed: CapFeed = FEED, index: () => string = () => INDEX) => {
   };
   let time = START;
   const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  const fetch = createCapFeedFetch({ feed, pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", minIntervalMs: 0, timeoutMs: 1000 });
+  const fetch = createCapFeedFetch({ feed, pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", minIntervalMs: 0, timeoutMs: 1000, limits: { limit: (_source, hand) => hand, note: () => void (measured.count += 1) } });
   /** This function clears the list of sent exchanges, and gives the URLs that the fetch asked for. */
   const run = async (): Promise<{ outcome: FetchOutcome; asked: string[] }> => {
     sent.length = 0;
@@ -71,7 +73,7 @@ const hub = (feed: CapFeed = FEED, index: () => string = () => INDEX) => {
   };
   /** This function moves the clock, as the wait of the runtime between two fetches. */
   const advance = (ms: number): void => void (time += ms);
-  return { run, rules, sent, advance };
+  return { run, rules, sent, advance, measured };
 };
 
 const urlsOf = (outcome: FetchOutcome): (string | undefined)[] => (outcome.ok ? outcome.observations.map((observation) => observation.transport.url) : []);
@@ -83,9 +85,10 @@ const at = (url: string, reply: Reply): Rule => (exchange) => (exchange.url === 
 
 describe("createCapFeedFetch", () => {
   it("asks for the index and then for each message, and gives one observation of each whole message in the order of the index", async () => {
-    const { run, sent } = hub();
+    const { run, sent, measured } = hub();
     const { outcome, asked } = await run();
     expect(asked).toEqual([INDEX_URL, ...URLS]);
+    expect(measured.count).toBe(1);
     expect(sent[0]?.headers).toMatchObject({ "user-agent": "alerts-tests" });
     expect(sent[0]?.headers["accept"]).toContain("application/rss+xml");
     expect(sent[1]?.headers["accept"]).toContain("application/cap+xml");
