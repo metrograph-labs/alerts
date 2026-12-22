@@ -2028,6 +2028,10 @@ One encrypted source gives the keys and the settings of each copy (`private-sour
 - `deploy.ts keys <source>` starts `sops` with no shell and writes `secrets.env` and `copy.json` with the steps of `deploy.ts files`. The decrypted text goes to no other file.
 - The write refuses to remove a key of the host. The flag `--drop` permits it. A new host with no `copy.json` names its copy with `--copy <id>`.
 - SOPS finds the age key of the host by its own rules, for example with the variable `SOPS_AGE_KEY_FILE`. The host needs the program `sops`.
+- `deploy.ts keys <source> --seal --recipient <age>` puts `secrets.env` and `copy.json` of the host into the source. It makes the source when there is none, and it changes no file of the home folder.
+- The seal needs `sops` 3.10 or later, because the clear text goes only to its standard input. The recipients of the source stay, and `--recipient` adds one.
+- A key with the same value in each copy goes to `shared`. `--only <name>` marks a key that not each copy needs. A gap between the copies stops the seal, and the source stays as it is.
+- A second host cannot read a source that is not encrypted for it. Thus the first seal gives the recipient of each host.
 
 The two slots keep each start on the code of one commit:
 
