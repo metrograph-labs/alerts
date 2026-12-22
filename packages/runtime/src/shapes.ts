@@ -11,7 +11,7 @@ import { basemapToleranceKm, simplifyBasemapSteps, type AlertConfig, type Durati
 import { runSlices, type SliceOptions } from "@mark1russell7/service/slices";
 import { stateOfCode } from "@mark1russell7/alerts-format-nws";
 import { usStatesNear } from "@mark1russell7/geo";
-import { compareCodes, ZONE_KINDS, zoneCodesNear, zoneKindOf, type Refreshed, type ShapeCache, type ShapeStore, type Wanted, type ZoneKind } from "@mark1russell7/alerts-shapes-nws";
+import { compareCodes, ZONE_KINDS, zoneCodesNear, zoneKey, zoneOfCode, type Refreshed, type ShapeCache, type ShapeStore, type Wanted, type ZoneKind } from "@mark1russell7/alerts-shapes-nws";
 import { NWS_PROVIDER } from "@mark1russell7/alerts-source-nws-api";
 import { countOf, errorMessage } from "@mark1russell7/text";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
@@ -309,15 +309,13 @@ export function phasedCache(cache: ShapeCache, within: PhaseScope): ShapeCache {
   };
 }
 
-// The count of the entries of each family of the store in the watched states. A fire zone counts only with each outline of its state.
+// The count of the entries of each family of the store in the watched states. A fire zone counts only with each record of its state.
+// The store counts the heads of its records. A count of the outlines read each outline from the disk in one step of a pass.
 function countFamilies(store: ShapeStore, states: readonly string[]): Record<ZoneKind, number> {
   const entries: Record<ZoneKind, number> = { county: 0, forecast: 0, fire: 0 };
   for (const state of states) {
-    for (const region of store.basemap(state)) {
-      const kind = zoneKindOf(region.code.code);
-      if (kind !== undefined) entries[kind] += 1;
-    }
-    entries.fire += store.fireZones(state).length;
+    const counts = store.counts(state);
+    for (const kind of ZONE_KINDS) entries[kind] += counts[kind];
   }
   return entries;
 }
@@ -330,8 +328,6 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
   let incidents: readonly Incident[] = [];
   let running: Promise<void> | undefined;
   let closed = false;
-  // The counts of the families. Only a refresh changes the store, thus the keeper counts again after the end of each refresh.
-  let counts: Record<ZoneKind, number> | undefined;
   const report = (outcome: ShapeOutcome): void => {
     try {
       options.onShapes?.(outcome);
@@ -352,7 +348,7 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
   // The simplified shapes of the last basemap, by the key of the code, with the shapes of the record that they come from.
   let shown = new Map<string, { readonly raw: readonly MapShape[]; readonly simple: readonly MapShape[] }>();
   // The keys of the regions of the build in progress that have no current copy. The display gives them no shapes (AL-213).
-  let pending = new Set<string>();
+  let pending: (region: MapRegion) => boolean = () => false;
   let building: Promise<void> | undefined;
   let again = false;
   function* copyOf(raw: readonly MapRegion[], tolerance: number | undefined): Generator<undefined, BasemapCopy, undefined> {
@@ -425,6 +421,28 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
     }
   }
 
+  // This function gives the steps of the build of the wanted regions, or `undefined` when the last build has them all.
+  const stepsOfBuild = (shapeStore: ShapeStore): Generator<undefined, void, undefined> | undefined => {
+    const { own: ownList, other: otherList } = wantedLists(shapeStore);
+    if (watched !== undefined && others !== undefined && others.with === watched && sameRegions(watched.raw, ownList) && sameRegions(others.raw, otherList)) return undefined;
+    const keys = new Set<string>();
+    for (const region of [...ownList, ...otherList]) if (shown.get(codeKey(region.code))?.raw !== region.shapes) keys.add(codeKey(region.code));
+    pending = (region) => keys.has(codeKey(region.code));
+    return buildSteps(ownList, otherList);
+  };
+
+  // The steps of a build that first reads outlines from the cache, one in each step. The outlines of the states of a home are
+  // tens of MB of JSON text. One read of them all held the event loop of a small host for some seconds. The wanted regions
+  // come after the reads, thus their lists read nothing from the disk.
+  function* readSteps(shapeStore: ShapeStore, codes: readonly RegionCode[]): Generator<undefined, void, undefined> {
+    for (const code of codes) {
+      shapeStore.lookup(code);
+      yield;
+    }
+    const steps = stepsOfBuild(shapeStore);
+    if (steps !== undefined) yield* steps;
+  }
+
   // This function starts a build of the basemap when the wanted regions differ from the last build. One build runs at a time.
   // A change during a build starts one more build at its end.
   const build = (): void => {
@@ -433,12 +451,22 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
       again = true;
       return;
     }
-    const { own: ownList, other: otherList } = wantedLists(store);
-    if (watched !== undefined && others !== undefined && others.with === watched && sameRegions(watched.raw, ownList) && sameRegions(others.raw, otherList)) return;
-    const keys = new Set<string>();
-    for (const region of [...ownList, ...otherList]) if (shown.get(codeKey(region.code))?.raw !== region.shapes) keys.add(codeKey(region.code));
-    pending = keys;
-    const steps = buildSteps(ownList, otherList);
+    const codes = [...places.flatMap((place) => place.codes), ...liveCodes(incidents)];
+    const unread = store.unread({ states, codes });
+    let steps: Generator<undefined, void, undefined> | undefined;
+    if (unread.length === 0) steps = stepsOfBuild(store);
+    else {
+      // The regions of the build are not known before the end of the reads. Each region of a watched state, a place or a live
+      // incident is one of them.
+      const idOf = (code: RegionCode): string | undefined => {
+        const zone = zoneOfCode(code);
+        return zone === undefined ? undefined : zoneKey(zone);
+      };
+      const ids = new Set(codes.map(idOf));
+      pending = (region) => ids.has(idOf(region.code)) || (region.code.system === "ugc" && states.includes(stateOfCode(region.code) ?? ""));
+      steps = readSteps(store, unread);
+    }
+    if (steps === undefined) return;
     building = runSlices(options.steps === undefined ? steps : phasedSteps(options.steps, "shapes: step of the basemap build", steps), { ...options.slices, signal: stop.signal })
       .then(
         () => undefined,
@@ -447,7 +475,7 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
       )
       .finally(() => {
         building = undefined;
-        pending = new Set();
+        pending = () => false;
         if (again) {
           again = false;
           build();
@@ -465,7 +493,7 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
       const copy = key === undefined ? undefined : shown.get(key);
       if (copy !== undefined && copy.raw === shapes) return copy.simple;
       // A region of the build in progress gets its simplified shapes at the end of the build. Its full outlines are too large (AL-213).
-      return key !== undefined && pending.has(key) ? undefined : shapes;
+      return key !== undefined && region !== undefined && pending(region) ? undefined : shapes;
     },
     basemap() {
       if (store === undefined) return [];
@@ -474,7 +502,7 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
     },
     fill(since, within, sources) {
       if (store === undefined || states.length === 0) return [];
-      const entries = (counts ??= countFamilies(store, states));
+      const entries = countFamilies(store, states);
       return ZONE_KINDS.map((family) => ({ store: "shapes", family, entries: entries[family], since, within, sources }));
     },
     afterPass(live, until) {
@@ -488,7 +516,6 @@ export function keepShapes(options: ShapeKeeperOptions): ShapeKeeper {
       );
       running = work.finally(() => {
         running = undefined;
-        counts = undefined;
       });
     },
     idle: async () => {
