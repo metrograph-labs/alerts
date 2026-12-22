@@ -854,6 +854,9 @@ importers:
       '@mark1russell7/alerts-channel-webhook':
         specifier: workspace:*
         version: link:../channel-webhook
+      '@mark1russell7/alerts-fetch':
+        specifier: workspace:*
+        version: link:../fetch
       '@mark1russell7/alerts-format-nws':
         specifier: workspace:*
         version: link:../format-nws
