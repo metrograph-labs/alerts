@@ -24,6 +24,9 @@ Assessment: build/index.d.ts#Assessment
 Audience: build/index.d.ts#Audience
 BALANCE_KIND: build/index.d.ts#BALANCE_KIND
 BALANCE_STAGES: build/index.d.ts#BALANCE_STAGES
+BASE_DEFAULTS: build/index.d.ts#BASE_DEFAULTS
+BASE_DEFAULTS_DATE: build/index.d.ts#BASE_DEFAULTS_DATE
+BASE_SOURCE: build/index.d.ts#BASE_SOURCE
 BILLING_FIELD: build/index.d.ts#BILLING_FIELD
 BalanceHealth: build/index.d.ts#BalanceHealth
 BalanceRead: build/index.d.ts#BalanceRead
@@ -166,6 +169,7 @@ DEFAULT_RELEVANCE_POLICY: build/index.d.ts#DEFAULT_RELEVANCE_POLICY
 DEFAULT_SEND_LIMITS: build/index.d.ts#DEFAULT_SEND_LIMITS
 DEFAULT_SOURCE_CLEAR: build/index.d.ts#DEFAULT_SOURCE_CLEAR
 DEFAULT_STALE_INTERVALS: build/index.d.ts#DEFAULT_STALE_INTERVALS
+DEFAULT_STATUS_CALM: build/index.d.ts#DEFAULT_STATUS_CALM
 DEFAULT_TELL_DAILY_CAP: build/index.d.ts#DEFAULT_TELL_DAILY_CAP
 DEFAULT_THROTTLE: build/index.d.ts#DEFAULT_THROTTLE
 DIMENSIONS: build/index.d.ts#DIMENSIONS
@@ -207,6 +211,7 @@ DriftConfig: build/index.d.ts#DriftConfig
 DriftRead: build/index.d.ts#DriftRead
 DriftStage: build/index.d.ts#DriftStage
 DrillConfig: build/index.d.ts#DrillConfig
+DrillMissTold: build/index.d.ts#DrillMissTold
 DrillPath: build/index.d.ts#DrillPath
 DrillRun: build/index.d.ts#DrillRun
 DrillSnapshot: build/index.d.ts#DrillSnapshot
@@ -556,6 +561,10 @@ SOFTWARE_PART_SYSTEM: build/index.d.ts#SOFTWARE_PART_SYSTEM
 SOURCE_SUBJECT: build/index.d.ts#SOURCE_SUBJECT
 STATE_FIPS: build/index.d.ts#STATE_FIPS
 STATE_POSTAL: build/index.d.ts#STATE_POSTAL
+STATUS_ALERTS: build/index.d.ts#STATUS_ALERTS
+STATUS_CLEAR_HOLD: build/index.d.ts#STATUS_CLEAR_HOLD
+STATUS_KIND: build/index.d.ts#STATUS_KIND
+STATUS_SOURCES: build/index.d.ts#STATUS_SOURCES
 STORE_FILL_WINDOW: build/index.d.ts#STORE_FILL_WINDOW
 STORE_KIND: build/index.d.ts#STORE_KIND
 STORE_SUBJECT: build/index.d.ts#STORE_SUBJECT
@@ -607,6 +616,13 @@ SourceProcedures: build/index.d.ts#SourceProcedures
 SpendConfig: build/index.d.ts#SpendConfig
 StalePlace: build/index.d.ts#StalePlace
 Status: build/index.d.ts#Status
+StatusConfig: build/index.d.ts#StatusConfig
+StatusInput: build/index.d.ts#StatusInput
+type StatusNotice: build/index.d.ts#StatusNotice
+StatusStep: build/index.d.ts#StatusStep
+StatusTrack: build/index.d.ts#StatusTrack
+StatusTracks: build/index.d.ts#StatusTracks
+StatusWatch: build/index.d.ts#StatusWatch
 StoreBound: build/index.d.ts#StoreBound
 StoreFill: build/index.d.ts#StoreFill
 Subject: build/index.d.ts#Subject
@@ -714,6 +730,7 @@ balanceReadSchema: build/index.d.ts#balanceReadSchema
 balanceStageSchema: build/index.d.ts#balanceStageSchema
 balanceStages: build/index.d.ts#balanceStages
 balanceUnreadAt: build/index.d.ts#balanceUnreadAt
+baseLayer: build/index.d.ts#baseLayer
 basemapToleranceKm: build/index.d.ts#basemapToleranceKm
 blockCause: build/index.d.ts#blockCause
 blockCauseText: build/index.d.ts#blockCauseText
@@ -830,6 +847,7 @@ drillDue: build/index.d.ts#drillDue
 drillInCopy: build/index.d.ts#drillInCopy
 drillInQuiet: build/index.d.ts#drillInQuiet
 drillLine: build/index.d.ts#drillLine
+drillMissesTold: build/index.d.ts#drillMissesTold
 drillPathSchema: build/index.d.ts#drillPathSchema
 drillProblems: build/index.d.ts#drillProblems
 drillRules: build/index.d.ts#drillRules
@@ -872,6 +890,7 @@ fixAge: build/index.d.ts#fixAge
 fixProblems: build/index.d.ts#fixProblems
 foreignIncidents: build/index.d.ts#foreignIncidents
 gapGrade: build/index.d.ts#gapGrade
+graphForSize: build/index.d.ts#graphForSize
 graphLabels: build/index.d.ts#graphLabels
 hasKind: build/index.d.ts#hasKind
 health: build/index.d.ts#health
@@ -1142,6 +1161,7 @@ shadowScoreSchema: build/index.d.ts#shadowScoreSchema
 shapeAreaKm2: build/index.d.ts#shapeAreaKm2
 shapeDistanceKm: build/index.d.ts#shapeDistanceKm
 sharedHandoverAt: build/index.d.ts#sharedHandoverAt
+sharedSystemReport: build/index.d.ts#sharedSystemReport
 shiftDelivery: build/index.d.ts#shiftDelivery
 shiftEndMark: build/index.d.ts#shiftEndMark
 shiftEscalationEnd: build/index.d.ts#shiftEscalationEnd
@@ -1176,7 +1196,13 @@ spendConfigSchema: build/index.d.ts#spendConfigSchema
 staleMovingPlaces: build/index.d.ts#staleMovingPlaces
 staleTime: build/index.d.ts#staleTime
 startHealth: build/index.d.ts#startHealth
+statusConfigSchema: build/index.d.ts#statusConfigSchema
+statusLevelText: build/index.d.ts#statusLevelText
+statusName: build/index.d.ts#statusName
+statusProblems: build/index.d.ts#statusProblems
 statusSchema: build/index.d.ts#statusSchema
+statusStep: build/index.d.ts#statusStep
+statusWatches: build/index.d.ts#statusWatches
 stepSizeText: build/index.d.ts#stepSizeText
 storeEmptyAt: build/index.d.ts#storeEmptyAt
 subjectEntrySchema: build/index.d.ts#subjectEntrySchema
@@ -1419,6 +1445,15 @@ export declare const BALANCE_KIND = "system.balance";
 
 ### build/index.d.ts#BALANCE_STAGES
 export declare const BALANCE_STAGES: readonly BalanceStage[];
+
+### build/index.d.ts#BASE_DEFAULTS
+export declare const BASE_DEFAULTS: Readonly<Record<string, Severity>>;
+
+### build/index.d.ts#BASE_DEFAULTS_DATE
+export declare const BASE_DEFAULTS_DATE = "2026-12-22";
+
+### build/index.d.ts#BASE_SOURCE
+export declare const BASE_SOURCE = "base:each-person";
 
 ### build/index.d.ts#BILLING_FIELD
 export declare const BILLING_FIELD: RegExp;
@@ -2242,6 +2277,9 @@ export declare const DEFAULT_SOURCE_CLEAR: SourceClearPolicy;
 ### build/index.d.ts#DEFAULT_STALE_INTERVALS
 export declare const DEFAULT_STALE_INTERVALS = 3;
 
+### build/index.d.ts#DEFAULT_STATUS_CALM
+export declare const DEFAULT_STATUS_CALM: Duration;
+
 ### build/index.d.ts#DEFAULT_TELL_DAILY_CAP
 export declare const DEFAULT_TELL_DAILY_CAP = 20;
 
@@ -2607,6 +2645,14 @@ export interface DrillConfig {
   readonly window: TimeWindow;
   readonly ackWithin: Duration;
   readonly copies?: readonly string[];
+}
+
+### build/index.d.ts#DrillMissTold
+export interface DrillMissTold {
+  readonly drill: string;
+  readonly due: Instant;
+  readonly copy?: string;
+  readonly by: "copy" | "watch";
 }
 
 ### build/index.d.ts#DrillPath
@@ -3344,6 +3390,7 @@ export interface InterestDefaultsConfig {
   readonly works?: readonly string[];
   readonly services?: readonly NodeKey[];
   readonly delivery?: boolean;
+  readonly base?: boolean;
 }
 
 ### build/index.d.ts#InterestEdge
@@ -3357,6 +3404,7 @@ export interface InterestEdge {
   readonly source?: string;
   readonly date?: string;
   readonly on: boolean;
+  readonly atLeast?: Severity;
 }
 
 ### build/index.d.ts#InterestGraph
@@ -4424,6 +4472,7 @@ export interface PersonConfig {
   readonly holdings?: HoldingsConfig;
   readonly label?: string;
   readonly policies?: readonly EscalationPolicy[];
+  readonly status?: StatusConfig;
 }
 
 ### build/index.d.ts#PersonId
@@ -4894,6 +4943,18 @@ export declare const STATE_FIPS: Readonly<Record<string, string>>;
 ### build/index.d.ts#STATE_POSTAL
 export declare const STATE_POSTAL: Readonly<Record<string, string>>;
 
+### build/index.d.ts#STATUS_ALERTS
+export declare const STATUS_ALERTS = 5;
+
+### build/index.d.ts#STATUS_CLEAR_HOLD
+export declare const STATUS_CLEAR_HOLD: Duration;
+
+### build/index.d.ts#STATUS_KIND
+export declare const STATUS_KIND = "system.status";
+
+### build/index.d.ts#STATUS_SOURCES
+export declare const STATUS_SOURCES = 5;
+
 ### build/index.d.ts#STORE_FILL_WINDOW
 export declare const STORE_FILL_WINDOW: Duration;
 
@@ -5261,6 +5322,71 @@ export interface StalePlace {
 ### build/index.d.ts#Status
 export type Status = "actual" | "exercise" | "system" | "test" | "draft";
 
+### build/index.d.ts#StatusConfig
+export interface StatusConfig {
+  readonly daily?: DailyTime;
+  readonly changes?: boolean;
+  readonly calm?: Duration;
+}
+
+### build/index.d.ts#StatusInput
+export interface StatusInput {
+  readonly watches: readonly StatusWatch[];
+  readonly incidents: readonly Incident[];
+  readonly reports: readonly Report[];
+  readonly places: readonly WatchedPlace[];
+  readonly assess?: AssessPolicy | undefined;
+  readonly sources: readonly SourceDescriptor[];
+  readonly health: readonly SourceHealth[];
+  readonly lines: SystemLines;
+  readonly copy?: string | undefined;
+  readonly copies?: readonly CopyWatch[] | undefined;
+  readonly tracks?: StatusTracks | undefined;
+}
+
+### build/index.d.ts#StatusNotice
+type StatusNotice = {
+  readonly type: "daily";
+  readonly person: PersonId;
+  readonly at: Instant;
+  readonly headline: string;
+  readonly description: string;
+} | {
+  readonly type: "level";
+  readonly person: PersonId;
+  readonly place: PlaceId;
+  readonly label: string;
+  readonly level: AssessedLevel;
+  readonly from: AssessedLevel;
+  readonly at: Instant;
+};
+
+### build/index.d.ts#StatusStep
+export interface StatusStep {
+  readonly notices: readonly StatusNotice[];
+  readonly tracks: StatusTracks;
+  readonly wakeAt?: Instant;
+}
+
+### build/index.d.ts#StatusTrack
+export interface StatusTrack {
+  readonly level: AssessedLevel;
+  readonly below?: {
+    readonly since: Instant;
+    readonly level: AssessedLevel;
+  };
+}
+
+### build/index.d.ts#StatusTracks
+export type StatusTracks = ReadonlyMap<string, StatusTrack>;
+
+### build/index.d.ts#StatusWatch
+export interface StatusWatch {
+  readonly watch: PersonWatch;
+  readonly status: StatusConfig;
+  readonly labels?: ReadonlyMap<PlaceId, string>;
+}
+
 ### build/index.d.ts#StoreBound
 export interface StoreBound {
   readonly store: string;
@@ -5383,6 +5509,7 @@ export interface SystemSnapshot {
   readonly routes?: RouteLoad;
   readonly drills?: readonly DrillSnapshot[];
   readonly drillWatches?: readonly DrillWatch[];
+  readonly drillsTold?: readonly DrillMissTold[];
   readonly exhausted?: readonly Exhaustion[];
   readonly held?: readonly HeldPerson[];
   readonly channels?: readonly ChannelSnapshot[];
@@ -5391,6 +5518,7 @@ export interface SystemSnapshot {
   readonly sourceClear?: SourceClearConfig;
   readonly redundancy?: readonly RedundancyState[];
   readonly stale?: readonly StalePlace[];
+  readonly statuses?: readonly StatusNotice[];
 }
 
 ### build/index.d.ts#SystemStep
@@ -5767,6 +5895,9 @@ export declare function balanceStages(balance: ProviderBalance, at: Instant): Ba
 ### build/index.d.ts#balanceUnreadAt
 export declare function balanceUnreadAt(balance: ProviderBalance): Instant;
 
+### build/index.d.ts#baseLayer
+export declare function baseLayer(table?: Readonly<Record<string, Severity>>, date?: string): readonly InterestEdge[];
+
 ### build/index.d.ts#basemapToleranceKm
 export declare function basemapToleranceKm(regions: readonly MapRegion[]): number | undefined;
 
@@ -6115,6 +6246,9 @@ export declare function drillInQuiet(drill: DrillConfig, at: Instant, quiet: Qui
 ### build/index.d.ts#drillLine
 export declare function drillLine(copy: string, drill: string): string;
 
+### build/index.d.ts#drillMissesTold
+export declare function drillMissesTold(reports: readonly Report[]): DrillMissTold[];
+
 ### build/index.d.ts#drillPathSchema
 export declare const drillPathSchema: z.ZodType<DrillPath, DrillPath>;
 
@@ -6248,6 +6382,9 @@ export declare function gapGrade(entry: Coverage, threatened: boolean): {
   readonly severity: Severity;
   readonly urgency: Urgency;
 };
+
+### build/index.d.ts#graphForSize
+export declare function graphForSize(graph: InterestGraph, severity: Severity): InterestGraph;
 
 ### build/index.d.ts#graphLabels
 export declare function graphLabels(labels: WhyLabels, graph: Pick<InterestGraph, "labels"> | undefined): WhyLabels;
@@ -7067,6 +7204,9 @@ export declare function shapeDistanceKm(shape: MapShape, at: Position): number |
 ### build/index.d.ts#sharedHandoverAt
 export declare function sharedHandoverAt(copy: string | undefined, copies: readonly CopyWatch[] | undefined): Instant | undefined;
 
+### build/index.d.ts#sharedSystemReport
+export declare function sharedSystemReport(report: Pick<Report, "source" | "key">): boolean;
+
 ### build/index.d.ts#shiftDelivery
 export declare function shiftDelivery(delivery: Delivery, size: Duration): Delivery;
 
@@ -7169,8 +7309,26 @@ export declare function staleTime(latest: Reading, measure: MeasureDeclaration, 
 ### build/index.d.ts#startHealth
 export declare function startHealth(source: SourceId, at: Instant): HealthTrack;
 
+### build/index.d.ts#statusConfigSchema
+export declare const statusConfigSchema: z.ZodType<StatusConfig, StatusConfig>;
+
+### build/index.d.ts#statusLevelText
+export declare function statusLevelText(level: AssessedLevel): string;
+
+### build/index.d.ts#statusName
+export declare function statusName(notice: StatusNotice): string;
+
+### build/index.d.ts#statusProblems
+export declare function statusProblems(status: StatusConfig, recipient: Pick<Recipient, "policies" | "watch">): string[];
+
 ### build/index.d.ts#statusSchema
 export declare const statusSchema: z.ZodType<Status, Status>;
+
+### build/index.d.ts#statusStep
+export declare function statusStep(input: StatusInput, at: Instant): StatusStep;
+
+### build/index.d.ts#statusWatches
+export declare function statusWatches(config: Pick<AlertConfig, "people" | "places">, recipients: readonly Recipient[]): StatusWatch[];
 
 ### build/index.d.ts#stepSizeText
 export declare function stepSizeText(size: Duration): string;
