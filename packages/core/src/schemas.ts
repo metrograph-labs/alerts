@@ -194,7 +194,7 @@ import type { DrillConfig, DrillPath } from "./drill.ts";
 import type { CheckInConfig, CheckInConsent, CheckInContactConfig, CheckInDuress, CheckInLadder, CheckInSchedule } from "./checkin.ts";
 import { OPT_IN_WAYS, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { RankDelays } from "./escalation.ts";
-import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
+import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, HOLD_TOKEN_LIMIT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LastHold, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
 import { FEED_FORMAT, type FeedChange, type FeedIncident, type FeedPayload, type FeedReport } from "./feed.ts";
@@ -2265,6 +2265,11 @@ export const longDownSchema: z.ZodType<LongDown, LongDown> = schemaOf<LongDown>(
     .readonly(),
 );
 
+/** This schema checks the last hold of the runtime. */
+export const lastHoldSchema: z.ZodType<LastHold, LastHold> = schemaOf<LastHold>()(
+  z.strictObject({ token: z.string().min(1).max(HOLD_TOKEN_LIMIT), from: instantSchema, to: instantSchema, expired: z.boolean() }).readonly(),
+);
+
 /** This schema checks the answer of the health route of the runtime. */
 export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = schemaOf<HealthPayload>()(
   z
@@ -2281,6 +2286,7 @@ export const healthPayloadSchema: z.ZodType<HealthPayload, HealthPayload> = sche
       balances: z.array(balanceHealthSchema).readonly(),
       reads: z.array(readHealthSchema).readonly(),
       channels: z.array(channelHealthSchema).readonly(),
+      lastHold: lastHoldSchema.exactOptional(),
     })
     .readonly(),
 );

@@ -11,14 +11,18 @@
  *   call sign, or with a state that this module does not know also fails. Thus a change of the format gives no good read.
  * - Each fetch has a client span with its status code or with the type of its error. The span holds no call sign.
  * - The private file `<home>/nwr-outages.json` keeps the reads. The weekly read of the chances takes them from it.
+ *
+ * The start of the runtime loads this module, thus it imports no code of the placement.
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 import { SpanKind, SpanStatusCode, trace, type Tracer } from "@opentelemetry/api";
 import { send, statusLine, type Pace, type Transport } from "polite-crawler/api";
-import { DAY_MS, type TimeWindow } from "./placement-chances.ts";
+import type { TimeWindow } from "./placement-chances.ts";
 import { SERVICE_NAME } from "./telemetry.ts";
+
+const DAY_MS = 86_400_000;
 
 /** The private file of the reads of the outage list. */
 export const NWR_READS_FILE = "nwr-outages.json";

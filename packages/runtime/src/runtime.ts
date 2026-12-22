@@ -706,6 +706,9 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     }
   };
 
+  // The ids of the blocks of the last list that the log has. A question to the log for each of them, in each pass, is one read of
+  // the disk for each block. A host with many blocks then gets longer passes.
+  let loggedBlocks: ReadonlySet<string> = new Set();
   // A fault of the read of the blocks writes no block. The blocks of the log keep their line.
   const readBlocks = (): readonly LoopBlock[] => {
     if (options.blocks === undefined) return [];
@@ -892,7 +895,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         return { breadth, surprise };
       });
       await nextTurn();
-      const { drilled, quotas, stores, held, stale } = within("pass: steps before the view", () => {
+      const drilled = within("pass: steps before the view", () => {
         // Each due drill starts before the view. Thus the system fold of the view gives its run, and the delivery step sends it.
         const drills = options.drills ?? [];
         const started = drillStarts(state, drills, self, at);
@@ -901,16 +904,27 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         // Each source with no mode gets its mode before the view (AL-73). The first start seeds the modes, and a later new source observes.
         const modes = modeEvents(state, config.sources, at);
         if (modes.length > 0) conflicts.push(...append(modes));
-        // Each new block of the event loop goes into the log before the view (AL-88). A block that the log has changes nothing.
-        const blocks = readBlocks().map((block) => blockEvent(block, options.run)).filter((event) => !log.has(event.id));
-        if (blocks.length > 0) conflicts.push(...append(blocks));
-        const quotas = readQuotas();
-        const stores = readStores();
-        // The persons with a hold of the send limit (AL-81). With no delivery, no person has a hold, and each open line stays.
-        const held = dispatcher === undefined ? undefined : heldOf(at);
-        const stale = options.stale?.(at);
-        return { drilled, quotas, stores, held, stale };
+        return drilled;
       });
+      // On 2026-12-04 the steps before the view held the loop of a small host for up to 3 s. Thus the parts of the section
+      // have their own names, with a turn of the event loop between them.
+      await nextTurn();
+      within("before the view: blocks of the loop", () => {
+        // Each new block of the event loop goes into the log before the view (AL-88). A block that the log has changes nothing.
+        // The list has each block of the last hour, thus the log gets a question only about a block that is new in the list.
+        const listed = readBlocks().map((block) => blockEvent(block, options.run));
+        const blocks = listed.filter((event) => !loggedBlocks.has(event.id) && !log.has(event.id));
+        if (blocks.length > 0) conflicts.push(...append(blocks));
+        loggedBlocks = new Set(listed.map((event) => event.id));
+      });
+      await nextTurn();
+      const { quotas, stores } = within("before the view: quotas and stores", () => ({ quotas: readQuotas(), stores: readStores() }));
+      await nextTurn();
+      const { held, stale } = within("before the view: holds and old places", () => ({
+        // The persons with a hold of the send limit (AL-81). With no delivery, no person has a hold, and each open line stays.
+        held: dispatcher === undefined ? undefined : heldOf(at),
+        stale: options.stale?.(at),
+      }));
       await nextTurn();
       const view = within("pass: view of the state", () => systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }), memory: options.memory?.(at) ?? null }));
       folds = view.folds;

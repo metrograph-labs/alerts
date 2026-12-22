@@ -105,6 +105,11 @@ export const PASS_PHASES = [
   "delivery: send limits",
   "delivery: throttle",
   "api: feed",
+  // The parts of the steps before the view. On a small host that section held the loop for up to 3 s. A turn of the event
+  // loop comes between its parts.
+  "before the view: blocks of the loop",
+  "before the view: quotas and stores",
+  "before the view: holds and old places",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */

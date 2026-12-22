@@ -4324,5 +4324,47 @@
     "name": "www.fortisalberta.com",
     "kind": "host",
     "note": "The host of the site of FortisAlberta, the page of fortisalberta-psps-page."
+  },
+  {
+    "id": "api3.geo.admin.ch",
+    "name": "api3.geo.admin.ch",
+    "kind": "host",
+    "note": "The host of swiss-hiking-trail-closures."
+  },
+  {
+    "id": "gisagoegle.state.mi.us",
+    "name": "gisagoegle.state.mi.us",
+    "kind": "host",
+    "note": "The host of michigan-dnr-trail-closures."
+  },
+  {
+    "id": "www.albertaparks.ca",
+    "name": "www.albertaparks.ca",
+    "kind": "host",
+    "note": "The host of alberta-parks-advisories."
+  },
+  {
+    "id": "www.nationalparks.nsw.gov.au",
+    "name": "www.nationalparks.nsw.gov.au",
+    "kind": "host",
+    "note": "The host of nsw-national-parks-alerts."
+  },
+  {
+    "id": "parks.canada.ca",
+    "name": "parks.canada.ca",
+    "kind": "host",
+    "note": "The host of parks-canada-bulletins."
+  },
+  {
+    "id": "ckan.pref.akita.lg.jp",
+    "name": "ckan.pref.akita.lg.jp",
+    "kind": "host",
+    "note": "The host of akita-kumadas."
+  },
+  {
+    "id": "api.doc.govt.nz",
+    "name": "api.doc.govt.nz",
+    "kind": "host",
+    "note": "The host of nz-doc-alerts-api."
   }
 ]

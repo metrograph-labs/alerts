@@ -10,7 +10,8 @@
  * - The three `--assume-*` values are assumed chance inputs, from 0 to 1, for each provider, region and host. The script
  *   reads the incident history of the status page of each provider of `HISTORY_SOURCES` (`placement-chances.ts`). It
  *   gives a measured input to each provider and region with a history. Only the other fragments and the hosts get the
- *   assumed inputs. The output marks each input as measured or assumed.
+ *   assumed inputs. The output marks each input as measured or assumed. The kept reports of the private folder
+ *   (`kept-reports.ts`) measure a provider whose page has no history.
  * - Each row of the front names its shared fragments with an assumed input. A second front, `measured`, uses only the
  *   candidates with measured inputs.
  * - `--window-days` is the length of the window of the history, in days. The default is `DEFAULT_WINDOW_DAYS` (365).
@@ -78,6 +79,7 @@ import { fetchTransport } from "polite-crawler/api";
 import { HostScheduler, realClock } from "polite-crawler/politeness";
 import { createPrinter } from "@mark1russell7/text/print";
 import { alertsHome, configPath } from "./config.ts";
+import { KEPT_PAGES, KEPT_REPORTS_FILE, openKeptReports } from "./kept-reports.ts";
 import {
   DEFAULT_WINDOW_DAYS,
   ESTIMATES,
@@ -90,6 +92,7 @@ import {
   MEASURE_USER_AGENT,
   measureBase,
   measureBaseCalls,
+  measureKept,
   measureProvider,
   measureSite,
   readChannelCalls,
@@ -418,6 +421,16 @@ if (typeof parsed === "string") {
     const measured = outcome.ok ? measureProvider(source, outcome.history, readAt, parsed.windowDays, regionsOf(source.provider)) : { ok: false as const, reason: outcome.problem };
     if (measured.ok) measures.push(...measured.measures.map((measure) => estimated(measure, parsed.estimate)));
     else gaps.push({ provider: source.provider, reason: measured.reason });
+  }
+  // The kept reports of the private folder measure a page with no history. A measure closes the gap of its provider.
+  const kept = openKeptReports(join(home, KEPT_REPORTS_FILE), (problem) => print.error(`The kept reports are not used: ${problem}.`));
+  for (const page of KEPT_PAGES.filter((each) => providers.has(each.provider))) {
+    const measured = measureKept(page, kept.state(page.provider), parsed.windowDays, regionsOf(page.provider));
+    const at = gaps.findIndex((gap) => gap.provider === page.provider);
+    if (measured.ok) {
+      measures.push(...measured.measures.map((measure) => estimated(measure, parsed.estimate)));
+      if (at >= 0) gaps.splice(at, 1);
+    } else if (at >= 0) gaps[at] = { provider: page.provider, reason: `${gaps[at]!.reason} ${measured.reason}` };
   }
   const known = new Set([...HISTORY_SOURCES, ...HISTORY_GAPS].map((each) => each.provider));
   for (const provider of [...providers].filter((each) => !known.has(each)).sort()) gaps.push({ provider, reason: "No status page history of this provider is known." });

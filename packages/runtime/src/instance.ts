@@ -52,6 +52,7 @@ import {
   type Expectation,
   type ExpectationConfig,
   type HealthPayload,
+  type LastHold,
   type FeedPayload,
   type HistoryPayload,
   type InterestsPayload,
@@ -146,6 +147,7 @@ import { JOINT_CHECK, jointReader, jointWatch, type CopyCheck, type JointWatch }
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
+import { keptReportsWatch, type KeptPage, type KeptReports } from "./kept-reports.ts";
 import { chainProblems, chainWatch, readChain } from "./chain.ts";
 import { balanceWatch, SPEND_UNIT, spendEntryOf, spendGates, spendQuota, spendUnits, spendWatch, type BalanceWatch, type SpendGates, type SpendWatch } from "./balance.ts";
 import { spendUseReads } from "./spend-use.ts";
@@ -903,6 +905,8 @@ export interface InstanceOptions {
    * each source (AL-182). The default is none: then the route removes only the tokens of a known shape and the paths of URLs.
    */
   readonly secretValues?: readonly string[];
+  /** The last hold of the runtime before this start, from the record of the supervisor. The health route tells it. */
+  readonly lastHold?: LastHold;
   readonly log: RuntimeLog;
   /** The monotonic clock of the service. The loop and the pace of the sources use it. */
   readonly clock: Clock;
@@ -1072,6 +1076,8 @@ export interface InstanceOptions {
    * folder, and the service closes it. Without it, each age check keeps its hand limit.
    */
   readonly canaryAges?: RuntimeOptions["canaryAges"];
+  /** The status pages with no history that this copy reads and keeps, and their store. Without it, the instance reads none. */
+  readonly keptReports?: { readonly pages: readonly KeptPage[]; readonly reports: KeptReports };
   /** The instance gives each fault of the store of the readings to this function. */
   readonly onReadingsFault?: RuntimeOptions["onReadingsFault"];
   /**
@@ -1250,7 +1256,7 @@ export function readsFirms(config: AlertConfig): boolean {
 }
 
 /** The options of the build of the sources of an instance (AL-169). The key mode of the start builds the same sources. */
-export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report">;
+export type SourceBuildOptions = Pick<InstanceOptions, "config" | "secret" | "transport" | "transit" | "transitPlaces" | "staticTransport" | "transitLimit" | "copy" | "nwwsOpen" | "tell" | "report" | "keptReports">;
 
 /** The sources of an instance, and the parts of their build that the instance uses again (AL-169). */
 export interface InstanceSourceBuild {
@@ -1326,7 +1332,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   ];
   // The host of the transit catalog has a place of its own in the pace. Thus a read of the catalog does not stop a source.
   // The hosts of the static feeds have one place of their own too. The keeper reads one static feed at a time.
-  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0));
+  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0) + (options.keptReports?.pages.length ?? 0));
   // One User-Agent for each request of the instance: the sources and the store of shapes.
   const agent = userAgent(options.config.config.contact);
   const polled = factories.map((make) => make({ pace, transport: options.transport, userAgent: agent }));
@@ -1632,7 +1638,8 @@ export function openInstance(options: InstanceOptions): Instance {
     worker === undefined || billing === undefined ? worker : { watches: () => billing.watches(), shift: (size) => worker.shift(size), ready: () => worker.ready() };
   const replies = twilio?.replies;
   const spent = twilio?.spend;
-  const reads = [...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent]), ...(presses === undefined ? [] : [presses])];
+  const keptReads = (options.keptReports?.pages ?? []).map((page) => keptReportsWatch({ page, reports: options.keptReports!.reports, pace, transport: options.transport }));
+  const reads = [...keptReads, ...(replies === undefined ? [] : [replies]), ...(spent === undefined ? [] : [spent]), ...(presses === undefined ? [] : [presses])];
   // The text channel takes its units from the gates of the call channel. Thus the quota of the call channel counts the texts too.
   const channels = [
     pushover,
@@ -1890,6 +1897,7 @@ export function openInstance(options: InstanceOptions): Instance {
       channels: runtime.channels(),
       channelDown: channelDownPolicy(runtime.config.channelDown),
       secrets: options.secretValues ?? [],
+      ...(options.lastHold === undefined ? {} : { lastHold: options.lastHold }),
       }),
     );
   // The history reads the merge state at the time of the read, with the link rule of the view and the delivery.

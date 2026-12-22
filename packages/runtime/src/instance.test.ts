@@ -84,6 +84,7 @@ import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { modeEvents } from "./observe.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { partChanges } from "./slots.ts";
+import { KEPT_PAGES } from "./kept-reports.ts";
 
 // The Flood Warning was sent at 14:54 UTC on 2026-11-14, and it expires at 06:00 UTC on 2026-11-15.
 // The keepalive was sent at 22:44:55 UTC. Thus at T0 the warning is active, and the keepalive is recent.
@@ -710,6 +711,12 @@ describe("openInstance", () => {
     // The warning of the county reaches the person, thus the map shows a level above `none`.
     expect(after.view.incidents.length).toBeGreaterThan(0);
     expect(after.view.incidents.some((incident) => incident.level !== "none")).toBe(true);
+  });
+
+  it("names the last hold in the health, and no hold for a copy with none", () => {
+    const lastHold = { token: "d1", from: T0 - 90_000, to: T0 - 30_000, expired: false };
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { lastHold }).instance.health().lastHold).toEqual(lastHold);
+    expect("lastHold" in open().instance.health()).toBe(false);
   });
 
   it("gives the health of the last pass with the redacted message of each failure, and the quotas at the time of the read", async () => {
@@ -2108,6 +2115,13 @@ describe("the Twilio call channel of the instance", () => {
     const exchange = { call: async () => Promise.reject(new Error("The copy is down.")), configHash: "hash-1" };
     expect(open(store(SECRETS), { ...CONFIG, throttle: {} }, undefined, undefined, { copy: mirror, exchange, driftRunner }).instance.drift).toBeUndefined();
     expect(open(store(SECRETS), CONFIG, undefined, undefined, { copy: { ...mirror, drift }, exchange, driftRunner }).instance.drift).toBeDefined();
+  });
+
+  it("reads and keeps a status page with no history only when the entry gives its settings", () => {
+    const reports = { state: () => undefined, add: () => undefined };
+    const line = { what: "kept reports of status.hetzner.com", at: null, failed: false, next: null };
+    expect(open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { keptReports: { pages: KEPT_PAGES, reports } }).instance.health().reads).toContainEqual(line);
+    expect(open().instance.health().reads).not.toContainEqual(line);
   });
 
   it("makes the billing watch only for a peer with the field billing, and the watches of the copies carry its reads (AL-70)", () => {

@@ -1798,7 +1798,7 @@ The instance does not start when it finds one of these problems:
 - a watch of a limit of a provider with no reader, or a limit of GitHub with no value for the key of its token
 - a place that no regional source covers. Usually the place does not have a code of each level: the zone, the county, SAME, the state and the country. A source with the coverage `global`, for example the SWPC, covers each place with no code. Thus the check does not count it.
 
-The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
+The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks. The file `kept-pages.json` names the status pages with no history that the runtime reads, for example `{"pages": ["hetzner"]}`. The file `kept-reports.json` holds their reports. After 30 days of reads, they give a measured input of the placement. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
 
 Each runtime takes the lock `home.lock` of the folder at its start, before it reads or writes a file of the folder (AL-58). The lock is the instance lock of `@mark1russell7/service/host`:
 
@@ -1915,6 +1915,7 @@ The module `host.ts` gives the host of the live instance as data. A boot task st
 - On Windows, the boot task starts the supervisor in a headless console (`conhost.exe`). A stop of the task ends only that console. Then the input of the supervisor closes, and the supervisor stops the runtime and itself (AL-141).
 - The supervisor starts the runtime with the profile `daemon` on the ports 4750 and 4751. The runtime is ready when `/readiness` passes, in its startup budget plus one readiness interval.
 - The supervisor uses `/liveness` each 10 seconds. After 3 failures in sequence, it stops the runtime and starts it again. A stuck loop fails the liveness.
+- A failure across a standby of the host does not count, and a failure in the 60 seconds after the wake does not count (`standby.ts`). A closed lid can put a Windows host in a standby. On Windows, a probe that is more than 10 seconds late tells the standby. On the other platforms, a step of the wall clock past the monotonic clock tells it.
 - A stop goes as the message `shutdown` on the IPC channel, because a Windows process cannot catch a signal of its parent. Then the runtime drains its pass.
 - The stop grace is the sum of the caps of the phases of the runtime, plus 2 seconds. After the grace, the supervisor stops the process tree. The supervisor holds the grace in its phase `tear down dependencies`.
 - The host keeps its files in the folder `host` of `ALERTS_HOME`: the task file, the locks, the discovery files and the logs of the runtime.
@@ -2000,7 +2001,7 @@ The two slots keep each start on the code of one commit:
 The supervisor keeps the code of its own start:
 
 - The supervisor loads its own files only at its start. A swap and a restart of the runtime do not change them.
-- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts` and `host.ts`) and the version of `@mark1russell7/service`.
+- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts`, `host.ts`, `standby.ts` and `hold.ts`) and the version of `@mark1russell7/service`.
 - `host.ts` gives the ready spec, and `@mark1russell7/service` measures the window. Thus a change of the ready window is a change of the supervisor.
 - The supervisor measures each start of the runtime from its spawn to the first pass of `/readiness`. The file `host/runtime.ready.json` keeps the last 20 times (AL-84).
 - The window is 120 s until 5 ready starts. Then it is the worst time plus the worst minus the best, from 35 s to 10 minutes.
@@ -2626,7 +2627,7 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 
 The supervisor and `install.ts` take the folder of the package from the path of the command line (`entryRoot`), not from the URL of the module. Node resolves the links in the URL of a module, but not in the path of the command line. Thus each start of the runtime goes through the link, and takes the slot that the link names at that time.
 
-The supervisor loads its own files only at its own start. The stage and the swap tell when `supervise.ts`, `host.ts` or the version of `@mark1russell7/service` change. Such a change needs a restart of the boot task.
+The supervisor loads its own files only at its own start. The stage and the swap tell when a file of `SUPERVISOR_FILES` or the version of `@mark1russell7/service` changes. Such a change needs a restart of the boot task.
 
 The environment variable `PNPM` gives the program of pnpm. A path that ends in `.cjs` starts with Node. On Windows the variable is necessary, because Node cannot start `pnpm.cmd` with no shell.
 
@@ -2844,11 +2845,12 @@ The API also serves the built local page (`packages/site/dist`) on the same addr
 
 The route `GET /health` of the runtime gives the `HealthPayload` of `healthPayload`. The page reads it on its own origin, next to the map. `healthPayloadSchema` checks it.
 
-- `format`: `alerts-health/6` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
+- `format`: `alerts-health/7` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
 - The third format gives the list `floors` of each balance in place of one `floor` (AL-61).
 - The fourth format adds `channels` (AL-65). The schema refuses an unknown field, thus an added field breaks a reader too.
 - The fifth format adds the `message` of the last failure of each source (AL-182).
 - The sixth format adds `longDown` (AL-287).
+- The seventh format adds `lastHold`.
 - `at`: the time of the last pass, or `null` before the first pass. The sources, the lateness and the coverage come from that pass.
 - `now`: the time of the read. The stages of the copies and of the balances are at this time.
 - `sources`: the health of each source. The last failure keeps its time, its kind and its redacted message (`failureMessage`). The redaction removes each value of `secrets.env`, each token of a known shape (`SECRET_SHAPES`, `CONTEXT_SHAPES` of `@mark1russell7/text/redact`), the user part of each URL (`URL_USER_SHAPE`) and the path, the query and the fragment of each URL (`URL_PATH_SHAPE`), because they can hold a key or a place. The message keeps the scheme and the host, and at most `FAILURE_MESSAGE_LIMIT` (300) code units. A failure with an empty message has no `message`.
@@ -2857,6 +2859,7 @@ The route `GET /health` of the runtime gives the `HealthPayload` of `healthPaylo
 - `copies`, `quotas` and `balances`: each watch with its stages. The stages come from `copyStages`, `quotaStages` and `balanceStages`, thus the page and the system reports agree.
 - `reads`: each read on a schedule other than the balances, for example the replies of the texts and the spend of Twilio. Each read has the end of its last read that passed, a `failed` flag and the time of its next read. It holds no message and no value of the read.
 - `channels`: each channel of this copy at the time of the read (`Runtime.channels`). Each channel has its endpoints, the time of its last good call and its run of failed calls. The run keeps the kind of each failure, and not its message. The flag `down` is `runOpens` of the run under the policy `channelDown` of the configuration. A probe that passes gives a new time in `good` and ends the run.
+- `lastHold`: the last hold of the runtime before its start: its token, its start, its end, and a flag for an end at the time limit. The supervisor writes it into `host/runtime.hold.last.json`. The start of the runtime also writes it to the log. A copy with no hold so far has no `lastHold`.
 
 The coverage holds the ids of the places. Thus only the loopback address gives the route, as for the map.
 

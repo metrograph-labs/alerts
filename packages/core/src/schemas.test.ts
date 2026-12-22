@@ -513,6 +513,7 @@ const SCHEMA_NAMES = [
   "kindSchema",
   "lastBlockSchema",
   "lastEndReportSchema",
+  "lastHoldSchema",
   "latenessLimitSchema",
   "latenessSchema",
   "latenessStateSchema",

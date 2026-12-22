@@ -90,6 +90,7 @@ import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, parseChancesSettings, runChancesChild } from "./chances-job.ts";
 import { fetchTransmitterState, NWR_MAX_BYTES, NWR_READS_FILE, nwrJob } from "./nwr-outages.ts";
+import { KEPT_PAGES_FILE, KEPT_REPORTS_FILE, openKeptReports, parseKeptPages } from "./kept-reports.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
@@ -110,6 +111,7 @@ import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./tr
 import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE, TRANSIT_PLACES_SWITCH } from "./transit-places.ts";
 import { hostFolder, signalWarning } from "./host.ts";
 import { PLANNED_STOP_FILE, plannedStopText } from "./loop-notice.ts";
+import { lastHoldPath, lastHoldText, parseLastHold } from "./hold.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
@@ -184,6 +186,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       out.error(`The end of the log of the last run was not read: ${errorMessage(error)}`);
     }
   }
+  // The supervisor wrote the end of the last hold before it started this process. The log and the health route name the hold.
+  const lastHold = !fold && name === "daemon" ? parseLastHold(smallText(lastHoldPath(hostFolder(home)))) : undefined;
+  if (lastHold !== undefined) out.log(lastHoldText(lastHold));
   // The lock of the home folder comes before each read and each write of its files (AL-58). A second runtime on the folder
   // stops here. A start that stops after this line leaves a stale lock, and the next start removes it.
   const held = await holdHome(home, nodeHostPorts());
@@ -546,6 +551,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (readings.quarantined !== undefined) out.error(`The file ${READINGS_FILE} was broken. It is in quarantine, and the store of readings starts empty.`);
   // A broken file of the canary ages gives no ages: each age check keeps its hand limit until the ages fill again (AL-207).
   const canaryAges = openCanaryAges(join(home, CANARY_AGES_FILE), { onBad: (problem) => out.error(`The canary ages are not used: ${problem}.`) });
+  // The file kept-pages.json turns on the reads of the status pages with no history. A bad file stops only these reads.
+  const keptText = await readOptional(join(home, KEPT_PAGES_FILE)).catch((error: unknown) => void out.error(`The read of ${KEPT_PAGES_FILE} failed: ${errorMessage(error)}`));
+  const keptPages = keptText === undefined ? undefined : parseKeptPages(keptText);
+  if (keptPages?.ok === false) out.error(`${keptPages.reason} The runtime keeps no report of a status page.`);
+  const keptReports =
+    keptPages?.ok === true && keptPages.pages.length > 0
+      ? { pages: keptPages.pages, reports: openKeptReports(join(home, KEPT_REPORTS_FILE), (problem) => out.error(`The kept reports have a problem: ${problem}.`)) }
+      : undefined;
   // A bad copy of the transit catalog gives no feed. The next good read of the catalog replaces the file.
   const transit = openTransitCache(join(home, TRANSIT_FILE), (problem) => out.error(`The copy of the transit catalog is not used: ${problem}.`));
   // Only the profile daemon has a supervisor that starts the runtime again. Each other profile tells the person to start it again.
@@ -609,6 +622,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     secret,
     // The health route removes each value of secrets.env from the message of a failure (AL-182).
     secretValues: values,
+    ...(lastHold === undefined ? {} : { lastHold }),
     log,
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,
@@ -638,6 +652,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     shapes,
     readings,
     canaryAges,
+    ...(keptReports === undefined ? {} : { keptReports }),
     // The kind of the error only: its message can quote a value of a reading.
     onReadingsFault: (error, action) => out.error(`The store of readings failed (${action}): ${error instanceof Error ? error.name : typeof error}.`),
     ...(startStore === undefined ? {} : { startSnapshot: startStore }),

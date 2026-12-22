@@ -10,7 +10,7 @@ import { runtimeHost, type RuntimeHostOptions } from "./procedures-host.ts";
 
 export { API_PATHS, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, apiKeyOf, apiProcedures, isApiRequest, pageFolder, statusOf, type ApiOptions, type ApiPath, type StartStatus, type Status } from "./api.ts";
 export * from "./balance.ts";
-export { BLOCK_WATCH_LIMITS, startBlockWatch, type BlockPhase, type BlockWatch, type BlockWatchOptions } from "./block-watch.ts";
+export { BLOCK_WATCH_LIMITS, startBlockWatch, type BlockPhase, type BlockWatch, type BlockWatchOptions, type PhaseScope } from "./block-watch.ts";
 export * from "./channel-watch.ts";
 export * from "./config.ts";
 export * from "./copy-store.ts";

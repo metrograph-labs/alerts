@@ -18,7 +18,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { CopySettings } from "@mark1russell7/alerts";
+import type { CopySettings, LoopBlock } from "@mark1russell7/alerts";
 import { CHANNEL_ID as PUSHOVER_CHANNEL, PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
 import { CHANNEL_ID as TWILIO_CHANNEL, TEXT_CHANNEL_ID, type TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
@@ -31,6 +31,7 @@ import { fetchTransport, quotaGate, type Transport } from "polite-crawler/api";
 import { CONFIG_FILE, envSecrets, type FileText } from "./config.ts";
 import { writeFold } from "./fold-mode.ts";
 import { holdHome } from "./home-lock.ts";
+import type { PhaseScope } from "./block-watch.ts";
 import { instanceCheck, openInstance, PUSHOVER_TOKEN, TWILIO_KEYS, TWILIO_TEXT_FROM_KEY, WEBHOOK_SECRET_KEY, type Instance } from "./instance.ts";
 import { openCheckedRuntimeLog, type RuntimeLog } from "./log.ts";
 import { loadPriors } from "./priors.ts";
@@ -260,6 +261,10 @@ export interface MeasuredOptions {
    * a file `copy.json`. The start makes no exchange, thus the peers get no request. A lab gives `leaveSources` with a peer.
    */
   readonly copy?: CopySettings;
+  /** The option `phase` of `openInstance`: the scope of each named step of a pass. A measure takes the time of each step with it. */
+  readonly phase?: PhaseScope;
+  /** The option `loopBlocks` of `openInstance`: the blocks of the event loop of the last hour. Default: no block. */
+  readonly loopBlocks?: () => readonly LoopBlock[];
 }
 
 /** A runtime of a measured start. */
@@ -429,6 +434,8 @@ async function openMeasured(home: string, options: MeasuredOptions): Promise<Ope
       ...(options.snapshotFloor === undefined ? {} : { startSnapshotFloor: options.snapshotFloor }),
       ...(options.transitLimit === undefined ? {} : { transitLimit: options.transitLimit }),
       ...(options.meter === undefined ? {} : { meter: options.meter }),
+      ...(options.phase === undefined ? {} : { phase: options.phase }),
+      ...(options.loopBlocks === undefined ? {} : { loopBlocks: options.loopBlocks }),
       onStartSnapshotFault: (error) => report(`A write of the snapshot of the start failed: ${error instanceof Error ? error.name : typeof error}.`),
       onError: (error, failures) => report(`A pass failed (${String(failures)} in sequence): ${error instanceof Error ? error.name : typeof error}.`),
     });
