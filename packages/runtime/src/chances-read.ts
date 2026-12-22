@@ -8,6 +8,9 @@
  * - A provider of a channel (`provider:<provider>`) gets the measure of the calls of its channels (`measureChannel`), one
  *   trial for each hour with a call.
  * - A source (`source:<source>`) gets one trial for each fetch in the window. A fetch with no failure is a success.
+ * - With the parts of a joined stack, a person gets the parts `phone:<person>` and `person:<person>` from the
+ *   acknowledgments (`chances-reach.ts`), one trial for each episode.
+ * - The weather radio (`source:nwr`) gets one trial for each daily read of its outage list (`nwr-outages.ts`).
  *
  * The value `works` of each record is the low end of the 95% Wilson interval of the successes in the trials. The gate
  * calculates it again with the same function, thus the record and the gate agree. A record holds no private value.
@@ -17,16 +20,18 @@ import { CHANNEL_ID as PUSHOVER } from "@mark1russell7/alerts-channel-pushover";
 import { CHANNEL_ID as TWILIO_CALL, TEXT_CHANNEL_ID as TWILIO_TEXT } from "@mark1russell7/alerts-channel-twilio";
 import { wilson, Z95 } from "@mark1russell7/rigor-statistics";
 import { openDatabase } from "@mark1russell7/sqlite";
+import { MIN_REACH_TRIALS, reachCounts, readReachFacts, REACH_LIMIT } from "./chances-reach.ts";
+import { MIN_NWR_READS, nwrCount, type NwrReads } from "./nwr-outages.ts";
 import { DAY_MS, FETCH_GAP_MS, measureChannel, measureSite, readChannelCalls, readFetchTimes, readLogEnd, readLogStart, type ChanceMeasure, type TimeWindow } from "./placement-chances.ts";
 
 /** The schema of the file of the measured chances. */
 export const CHANCES_READ_SCHEMA = "chances-read/1";
 
-/** The unit of one trial: one hour of a copy or of a channel, one call, or one fetch of a source. */
+/** The unit of one trial: one hour of a copy or of a channel, one call (one episode of a person), or one fetch of a source. */
 export type ChanceUnit = "hour" | "call" | "fetch";
 
 /** The method of a measure. */
-export type ChanceMethod = "status-page" | "fetch-gaps" | "channel-calls" | "check-flips";
+export type ChanceMethod = "status-page" | "fetch-gaps" | "channel-calls" | "check-flips" | "outage-list";
 
 /** The measured chance of one part of the joined stack. */
 export interface MeasuredChance {
@@ -160,8 +165,17 @@ export const programPart = (copy: string): string => `program-${copy}`;
 /** The part id of a provider in the joined stack. */
 export const providerPart = (provider: string): string => `provider:${provider}`;
 
-/** The order of the kinds of parts in the file: the copies, the providers, the sources, the regions, then the rest. */
-const PART_ORDER: readonly string[] = ["program-", "provider:", "source:", "region:"];
+/** The part id of the phone of a person in the joined stack. */
+export const phonePart = (person: string): string => `phone:${person}`;
+
+/** The part id of a person in the joined stack. */
+export const personPart = (person: string): string => `person:${person}`;
+
+/** The source id of the weather radio in the joined stack. The runtime has no source with this id. */
+export const NWR_SOURCE = "nwr";
+
+/** The order of the kinds of parts in the file: the copies, the providers, the sources, the regions, the phones, the persons, then the rest. */
+const PART_ORDER: readonly string[] = ["program-", "provider:", "source:", "region:", "phone:", "person:"];
 
 const rankOf = (part: string): number => {
   const index = PART_ORDER.findIndex((prefix) => part.startsWith(prefix));
@@ -241,6 +255,8 @@ export interface LogChancesInput {
   readonly days: number;
   /** The ids of the parts of the joined stack. With no parts, the file keeps each record. */
   readonly parts?: ReadonlySet<string> | undefined;
+  /** The daily reads of the outage list of the weather radio. With no reads, the file has no record of it. */
+  readonly nwr?: NwrReads | undefined;
 }
 
 /** The result of `chancesFromLog`. */
@@ -257,6 +273,9 @@ export interface LogChances extends ChancesReadResult {
  * - The copy (`program-<copy>`) gets the measure of the fetch gaps of its log, one trial for each hour.
  * - Pushover and Twilio get the measure of the calls of their channels.
  * - Each source gets one trial for each fetch.
+ * - Each person of the joined stack gets one trial for each episode. With no joined stack, the file has no person,
+ *   because the id of a person is private.
+ * - The weather radio gets one trial for each daily read of its outage list.
  *
  * The window ends at the last event of the log and starts `days` days before. It starts at the first event of the log
  * when the log is shorter. The date of the file is the local date of the end of the window.
@@ -307,6 +326,32 @@ export function chancesFromLog(input: LogChancesInput): LogChances | undefined {
     chances.push(
       measuredChance({ part: sourcePart(count.source), successes: count.successes, trials: count.trials, unit: "fetch", window, method: "fetch-gaps", source: `the fetches of the source ${count.source} in the log of the copy ${copy}: a fetch with no failure is a success` }),
     );
+  }
+
+  // The persons and their phones: one trial for each episode. Only the parts of the joined stack get a record.
+  const wanted = [...(input.parts ?? [])].flatMap((part) => (part.startsWith("phone:") || part.startsWith("person:") ? [part] : []));
+  if (wanted.length === 0) skipped.push("phone and person: no joined stack names a person");
+  else {
+    const minutes = String(REACH_LIMIT / 60_000);
+    const counts = new Map(
+      reachCounts(readReachFacts(log), window).flatMap((count) => [
+        [phonePart(count.person), { ...count.phone, source: `the life-safety messages in the log of the copy ${copy}: a message is good when the person acknowledged it through the message in one day` }],
+        [personPart(count.person), { ...count.answer, source: `the acknowledged life-safety messages in the log of the copy ${copy}: an answer is good when it came in ${minutes} minutes` }],
+      ]),
+    );
+    for (const part of wanted) {
+      const count = counts.get(part);
+      if (count === undefined || count.trials < MIN_REACH_TRIALS) skipped.push(`${part}: ${String(count?.trials ?? 0)} trials, fewer than ${String(MIN_REACH_TRIALS)}`);
+      else chances.push(measuredChance({ part, successes: count.successes, trials: count.trials, unit: "call", window, method: "channel-calls", source: count.source }));
+    }
+  }
+
+  // The weather radio: one trial for each daily read of its outage list.
+  if (input.nwr !== undefined) {
+    const part = sourcePart(NWR_SOURCE);
+    const count = nwrCount(input.nwr, window);
+    if (count === undefined) skipped.push(`${part}: fewer than ${String(MIN_NWR_READS)} reads of the outage list`);
+    else chances.push(measuredChance({ part, ...count, unit: "fetch", window, method: "outage-list", source: "the daily reads of the NWR outage list: a read that does not list the transmitter as out of service is a success" }));
   }
 
   return { ...chancesRead({ date: localDate(end), reader: CHANCES_READER, chances, parts: input.parts }), window, skipped };

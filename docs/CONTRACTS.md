@@ -657,6 +657,14 @@ A copy tells the free memory of its host to the other copies (AL-312). A small h
 - The watch keeps the first read under the floor (`CopyWatch.memoryLowSince`). A read at or above the floor, or with no floor, ends it. A failed read keeps it.
 - The facts of the line are the copy and the stage. A new value of the free memory gives no update.
 
+A copy can write the measured chances of the parts of a joined stack one time in each week (`chances-job.ts`).
+
+- The private file `chances.json` turns the read on. Its fields are `joined` (the path of the stack), `days` (the window) and `nwr` (a call sign).
+- The file `chances-read.json` holds the low end of the 95% Wilson interval of each part, with its successes and its trials.
+- The parts `phone:<person>` and `person:<person>` come from the life-safety messages and their acknowledgments (`chances-reach.ts`). The file holds them only when the joined stack names the person.
+- A phone is good when an acknowledgment came through a message in one day. A person is good when that acknowledgment came in 10 minutes. Thus the product of the two chances is the share in time.
+- The part `source:nwr` comes from one read of the NWR outage list each day (`nwr-outages.ts`). A read that fails or that the parser does not know is no trial.
+
 A copy that deploys tells the other copies (AL-208). A copy that stages is up and steady, but it stops soon.
 
 - Each command of `deploy.ts` that takes the deploy lock writes the deploy mark `deploying.json` in the host folder. Its end is 1 hour after the take of the lock.
