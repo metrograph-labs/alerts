@@ -1607,6 +1607,26 @@ The record of a digest:
 - Thus the entries that only one copy knows, for example its own system reports, wait for the next digest. A night entry of that kind gets no second message.
 - The title gives the count of the entries. The body has one line for each entry, after its level when that level is not `digest`.
 
+## The status messages
+
+A person can get two status messages. The field `status` of the person in the configuration turns them on. Without it, the person gets none.
+
+- `daily`: the local time and the zone of the status of each day. The status tells the threat level of each place, the sources that are down, the other copies and the open alerts.
+- `changes: true`: one message at each change of the threat level of a place. The threat level is the highest level of the live real incidents at the place for the person.
+- `calm`: the time that a place stays below its level before the fall gives a message. The default is 30 minutes (`DEFAULT_STATUS_CALM`). A rise gives its message at once.
+
+The rules of `statusStep`:
+
+- Each message is a private system report of the kind `system.status.daily` or `system.status.level`. It reaches the level `notice` at most. Thus the policy `notice` of the person gives its channels, and the quiet window applies.
+- An alert of the level `digest` changes no threat level. It is in the daily status only.
+- An alert that ends and starts again in the calm time gives no message. A place falls to the highest level of its calm time.
+- Only one copy starts a message (`reportsShared`). The shared log tells what each copy told, thus a handover or a restart sends no message again.
+- A runtime that was down at the daily time sends the status when it comes back.
+- The message of a place with no alert ends after 24 hours (`STATUS_CLEAR_HOLD`).
+- A level of `none` tells only that the system has no open alert at the place. The daily status also tells the sources that are down.
+
+The counter `alerts.status.messages` counts the messages that a copy started. Its attributes are the type and the new level, and it names no person and no place.
+
 ## Levels and the first night rule
 
 | Level | What it does |
@@ -2581,7 +2601,7 @@ The contracts carry only ids: `PersonId` and `PlaceId`. The runtime gets people,
 The core gives the format of the private configuration, `AlertConfig` (`alerts-config/1`). The repository holds no configuration. Each copy of the system loads the same configuration.
 
 - `places`: the id, a label, a position, the region codes and the buffer of each place. The field `sharePosition` names the sources that get the position.
-- `people`: the `PersonWatch` of each person, a label, and the escalation policies of the person. The field `defaults` gives the inputs of the default layers of the interest graph (`docs/RELEVANCE.md`).
+- `people`: the `PersonWatch` of each person, a label, and the escalation policies of the person. The field `defaults` gives the inputs of the default layers of the interest graph (`docs/RELEVANCE.md`). The field `status` turns on the status messages.
 - `contacts`: the address of a person on a channel. A value of an address is a text, or a reference `{ secret: "NAME" }` to a key of the secret store.
 - `policies`: the escalation policies of each person with no policies of their own.
 - `spend`: the money rules of each paid provider account. An entry has the monthly cap and its reserve in US dollars, the floors of the balance and the time zone of the month.

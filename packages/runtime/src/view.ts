@@ -37,11 +37,13 @@ import {
   recentRecovery,
   recentStep,
   startHealth,
+  statusStep,
   coverageCandidates,
   storeEmptyAt,
   systemReports,
   threats,
   useUnreadAt,
+  type AssessPolicy,
   type Coverage,
   type CoverageCandidates,
   type ChannelDownConfig,
@@ -74,6 +76,8 @@ import {
   type Duration,
   type SourceClearConfig,
   type SourceHealth,
+  type StatusTracks,
+  type StatusWatch,
   type StoreBound,
   type StoreFill,
   type SystemStep,
@@ -111,6 +115,10 @@ export interface ViewConfig extends FoldContext {
   readonly sourceClear?: SourceClearConfig;
   /** The stack of the alert chain (AL-90). With it, each view gives the state of each function of the chain to the system reports. */
   readonly chain?: Chain;
+  /** The persons with status messages. Without them, the copy makes no status, and each open line of a status stays open. */
+  readonly statuses?: readonly StatusWatch[];
+  /** The assessment policy of the status messages. It is the policy of the delivery. */
+  readonly assess?: AssessPolicy;
 }
 
 /** The view of the system at one time. */
@@ -124,6 +132,8 @@ export interface SystemView {
   readonly candidates: readonly CoverageCandidates[];
   /** The step of the system reports. Its reports are new when the state of the system changed. */
   readonly step: SystemStep;
+  /** The tracks of the calm times of the status messages. The next view reads them. */
+  readonly statusTracks?: StatusTracks;
   /** The next time when a timer of the health, of the lateness or of an incident ends. */
   readonly wakeAt?: Instant;
   /** The folds of the lateness at `at`. The next view continues them. They change only the cost of the next view. The lateness stays the same. */
@@ -208,6 +218,8 @@ export interface SystemParts {
   readonly bounds?: readonly StoreBound[];
   /** The routes of the last delivery step, with their limit (AL-154). With no field, an open line of the routes stays open. */
   readonly routes?: RouteLoad;
+  /** The tracks of the last view (`SystemView.statusTracks`). With no tracks, each calm time starts again. */
+  readonly statusTracks?: StatusTracks;
   /** The stale moving places of this copy (AL-40). With no list, each open line of a moving place stays open. */
   readonly stale?: readonly StalePlace[];
   /**
@@ -238,18 +250,20 @@ export interface SystemParts {
  * - The stack of the alert chain gives the state of each function from the live incidents (AL-90).
  * - The stores are the fills of their families. The end of the window of a family with no entry is a timer too.
  * - The held persons are the holds of the send limit. The time when the last hold of a person leaves the window is a timer too.
+ * - The status messages read the incidents, the health and the copies of the view (`statusStep`). Their next time is a timer too.
  * - The folds are the folds of the last view (`latenessStep`). With no folds, each fold starts again. The view is the same.
  */
 export function systemView(state: RuntimeState, config: ViewConfig, at: Instant, parts: SystemParts = {}): SystemView {
-  const { quotas, balances, uses, joint, drift, copies, copy, folds, drills, drillWatches, exhausted, held, channels, observing, stores, bounds, routes, stale, integrity, memory } = parts;
+  const { quotas, balances, uses, joint, drift, copies, copy, folds, drills, drillWatches, exhausted, held, channels, observing, stores, bounds, routes, stale, statusTracks, integrity, memory } = parts;
   const steps = config.sources.map((source) => advanceHealth(state.health[source.id] ?? startHealth(source.id, state.start ?? at), at, source, config.health));
   const health = steps.map((step) => step.health);
   const found = incidents(state.merge, at, { link: linkRule(config.link ?? DEFAULT_LINK_POLICY) });
   const checks = carriages(state.merge, found, config.expectations);
   const { lateness: late, folds: next } = latenessStep(checks, config.expectations, at, ruleOf(config.delay), folds);
   const covered = coverage({ sources: config.sources, health, late: lateSources(late), places: config.places, kinds: config.kinds, containing: placeContaining }, config.coverage);
+  const status = config.statuses === undefined ? undefined : statusStep({ watches: config.statuses, incidents: found, reports: state.merge.reports, places: config.places, assess: config.assess, sources: config.sources, health, lines: state.lines, copy, copies, tracks: statusTracks }, at);
   // The gaps of a place that are not life-safety and have one grade are one line (AL-241). Thus a new source adds no line for each person.
-  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(integrity === undefined ? {} : { integrity }), ...(memory === undefined ? {} : { memory }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
+  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(status === undefined ? {} : { statuses: status.notices }), ...(integrity === undefined ? {} : { integrity }), ...(memory === undefined ? {} : { memory }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
   // An incident that expires changes the threats, thus its end is a timer too.
   const ends = found.flatMap((incident) => (incident.live && incident.expires !== undefined && incident.expires > at ? [incident.expires] : []));
   // The handover of the facts of a shared account is a timer too, because this copy then reports a low balance.
@@ -263,8 +277,8 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const darkEnd = darkEndAt(darkSpans({ gaps: state.gaps ?? [], steps: state.steps, blocks: state.blocks, period: pollPeriod(config.sources) }, at));
   // The end of the clear time of each source that is up with an open line is a timer too (AL-75).
   const cleared = sourceClearAt(step.lines, { sources: config.sources, health, ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }) }, at);
-  const wakeAt = earliest([...steps.map((entry) => entry.wakeAt), ...late.map((entry) => entry.wakeAt), ...ends, ...unread, ...cleared, ...blocked, stepped === undefined ? undefined : stepped.at + CLOCK_STEP_WINDOW, darkEnd, recovered === undefined ? undefined : recovered.at + LOG_RECOVERY_WINDOW]);
-  return { at, health, incidents: found, lateness: late, coverage: covered, candidates: candidatesOf(config), step, ...(wakeAt === undefined ? {} : { wakeAt }), folds: next };
+  const wakeAt = earliest([status?.wakeAt, ...steps.map((entry) => entry.wakeAt), ...late.map((entry) => entry.wakeAt), ...ends, ...unread, ...cleared, ...blocked, stepped === undefined ? undefined : stepped.at + CLOCK_STEP_WINDOW, darkEnd, recovered === undefined ? undefined : recovered.at + LOG_RECOVERY_WINDOW]);
+  return { at, health, incidents: found, lateness: late, coverage: covered, candidates: candidatesOf(config), step, ...(status === undefined ? {} : { statusTracks: status.tracks }), ...(wakeAt === undefined ? {} : { wakeAt }), folds: next };
 }
 
 // The timers of the memory watch (AL-285): the end of the hold of the low memory, and the end of the window of the latest stop.

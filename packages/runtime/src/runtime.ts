@@ -5,7 +5,7 @@
  * that it gets.
  */
 import { isFrameClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { bucketOf, channelDownPolicy, type ChannelId, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorUnits, knowsReport, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MemoryWatch, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
+import { bucketOf, channelDownPolicy, type ChannelId, DEFAULT_SEND_LIMITS, downChannels, fetchGap, heldPersons, lastRound, pollPeriod, indicatorUnits, knowsReport, limitShare, matchPlaces, observeConditions, ONLY_COPY, type PlaceId, type StalePlace, type StatusTracks, type StoreBound, type WatchedPlace, type ChannelQuota, type ChannelSnapshot, type CopyWatch, type DrillWatch, type Duration, type EntryTimes, type Exhaustion, type FetchOutcome, type HeldPerson, type Incident, type IndicatorBreadth, type IndicatorSurprise, type Instant, type LatenessFolds, type LoopBlock, type LogIntegrity, type MemoryWatch, type MergeState, type ObserveCondition, type Report, type ReportId, type SourceDescriptor, type SourceId, type StoreFill, type SourceProcedures, type Near, type Watch, type ZoneRegions, type JointDown, type DriftCheck } from "@mark1russell7/alerts";
 import type { ChunkOptions, FoldMark, FoldSnapshot } from "@mark1russell7/sqlite";
 import { errorMessage } from "@mark1russell7/text";
 import { setImmediate as nextTurn } from "node:timers/promises";
@@ -14,7 +14,7 @@ import type { BalanceWatch } from "./balance.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
 import { JOINT_CHECK, uptimeEvents, type CopyCheck, type JointWatch } from "./joint.ts";
-import { emitUptime } from "./telemetry.ts";
+import { countStatus, emitUptime } from "./telemetry.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
@@ -579,6 +579,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
 
   // The folds of the lateness of the last view, in memory only. A pass folds only the new checks. A restart folds each check again, with the same result.
   let folds: LatenessFolds | undefined;
+  // The calm times of the status messages, from one view to the next.
+  let statusTracks: StatusTracks | undefined;
   // The exhausted escalations of the last delivery step, in memory only (AL-21). A restart keeps each open line until its first delivery step.
   let exhausted: readonly Exhaustion[] | undefined;
   // The conditions of the observe mode of the last pass, in memory only (AL-73). A restart keeps each open line until its first pass.
@@ -931,10 +933,14 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         stale: options.stale?.(at),
       }));
       await nextTurn();
-      const view = within("pass: view of the state", () => systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }), memory: options.memory?.(at) ?? null }));
+      const view = within("pass: view of the state", () => systemView(state, places === config.places ? config : { ...config, places }, at, { ...(stale === undefined ? {} : { stale }), ...(statusTracks === undefined ? {} : { statusTracks }), drills: drilled.snapshots, ...(quotas === undefined ? {} : { quotas }), ...(stores === undefined ? {} : { stores }), bounds: readBounds(), ...(routed === undefined ? {} : { routes: { routes: routed, limit: routeLimit } }), balances: watches.flatMap((watch) => watch.balance() ?? []), uses: uses.flatMap((watch) => watch.use() ?? []), ...jointPart(options.joint), ...driftPart(options.drift), ...(options.copies === undefined ? {} : { copies: options.copies.watches(), copy: self, drillWatches: options.drillWatches ?? [] }), ...(folds === undefined ? {} : { folds }), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels: channels.snapshots() }), ...(observing === undefined ? {} : { observing }), ...(options.integrity === undefined ? {} : { integrity: options.integrity() }), memory: options.memory?.(at) ?? null }));
       folds = view.folds;
+      statusTracks = view.statusTracks;
       const event = systemEvent(view);
-      if (event !== undefined) conflicts.push(...append([event]));
+      if (event !== undefined) {
+        conflicts.push(...append([event]));
+        countStatus(event.reports);
+      }
       // The verdict of each source that observes. A source that passes goes live before the delivery step.
       await nextTurn();
       const observed = within("pass: observe step", () => observeStep(state, view.incidents, observeParts, at));

@@ -26,6 +26,7 @@ export * from "./clock-step.ts";
 export * from "./delivery.ts";
 export * from "./digest.ts";
 export * from "./send-limit.ts";
+export * from "./status.ts";
 export * from "./observe.ts";
 export * from "./throttle.ts";
 export * from "./drill.ts";

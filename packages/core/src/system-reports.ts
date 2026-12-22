@@ -10,7 +10,7 @@
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { countOf } from "@mark1russell7/text/english";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, CONTEXT_KINDS, COPY_KIND, COVERAGE_KIND, DRILL_KIND, ESCALATION_KIND, hasKind, HEALTH_KIND, DRIFT_KIND, JOINT_KIND, LIFE_SAFETY_KINDS, LIMIT_KIND, LOG_KIND, LOOP_KIND, matchPlaces, PERSON_SUBJECT, PLACE_KIND, QUOTA_KIND, REDUNDANCY_KIND, STORE_KIND, USE_KIND } from "./assess.ts";
+import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, CONTEXT_KINDS, COPY_KIND, COVERAGE_KIND, DRILL_KIND, ESCALATION_KIND, hasKind, HEALTH_KIND, DRIFT_KIND, JOINT_KIND, LIFE_SAFETY_KINDS, LIMIT_KIND, LOG_KIND, LOOP_KIND, matchPlaces, PERSON_SUBJECT, PLACE_KIND, QUOTA_KIND, REDUNDANCY_KIND, STATUS_KIND, STORE_KIND, USE_KIND } from "./assess.ts";
 import { isPrivate } from "./audience.ts";
 import type {
   Area,
@@ -59,7 +59,7 @@ import type { Exhaustion } from "./delivery.ts";
 import { drillVerdict, watchedDrillMiss, watchedDrillReportAt, type DrillConfig, type DrillRun, type DrillWatch, type DrillWatchMiss } from "./drill.ts";
 import { observationId, reportId } from "./ids.ts";
 import type { Lateness } from "./lateness.ts";
-import type { ClockStep, HeldPerson, LoopBlock, ObserveCondition } from "./system-inputs.ts";
+import type { ClockStep, HeldPerson, LoopBlock, ObserveCondition, StatusNotice } from "./system-inputs.ts";
 import { kindLabel } from "./taxonomy.ts";
 
 // These names are in a leaf module, so the other parts of the core use them with no import cycle (AL-265).
@@ -602,6 +602,11 @@ export interface SystemSnapshot {
    * list, each open line of a moving place stays open.
    */
   readonly stale?: readonly StalePlace[];
+  /**
+   * The open status messages of the persons (`statusStep`). Each one is a private condition for its person, and its first
+   * report has the text. With no list, each open line of a status stays open.
+   */
+  readonly statuses?: readonly StatusNotice[];
 }
 
 /**
@@ -868,6 +873,7 @@ export function gapGrade(entry: Coverage, threatened: boolean): { readonly sever
  * - Each exhausted escalation of a real warning. Only one copy reports it (`reportsShared`).
  * - Each person with a hold of the send limit in its window. The report is private. Only one copy reports it (`reportsShared`).
  * - Each down channel of the copy: a run that opens a line, or an open line with no good call since its onset.
+ * - Each open status message of a person (`statusStep`). The report is private.
  * - Each family of a store with no entry at the end of its window after the start, or with an open line and no entry.
  *
  * An open line with no condition in the snapshot ends with a cancel. Equal snapshots give no new report.
@@ -1017,6 +1023,7 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   }
   // A stale moving place is a fact of this copy: only this copy takes the fixes of the phone. A place with no person tells nobody.
   for (const entry of snapshot.stale ?? []) if (entry.persons.length > 0) conditions.set(placeName(snapshot.copy, entry.place), staleCondition(entry, snapshot.copy));
+  for (const notice of snapshot.statuses ?? []) conditions.set(statusName(notice), statusCondition(notice));
   const names = [...new Set([...Object.keys(lines.open), ...conditions.keys()])].sort(compareCodeUnits);
   // A new coverage line continues an open coverage line of the other mode with the same kind (AL-241).
   const moves = coverageMoves(lines, conditions);
@@ -1051,6 +1058,7 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     // Only the copy that reports the shared facts ends the line of the routes. Thus the other copy does not end it at each pass.
     if (condition === undefined && (snapshot.routes === undefined || !shared) && name === ROUTES_LINE) continue;
     if (condition === undefined && snapshot.redundancy === undefined && name.startsWith(REDUNDANCY_LINE)) continue;
+    if (condition === undefined && snapshot.statuses === undefined && name.startsWith(STATUS_LINE)) continue;
     // A copy ends only its own lines of the stale places. Each other copy watches the fixes of its own phones.
     if (condition === undefined && name.startsWith(PLACE_LINE) && (snapshot.stale === undefined || !name.startsWith(placePrefix(snapshot.copy)))) continue;
     const draft = condition === undefined ? (line === undefined ? undefined : cancelOf(line)) : condition;
@@ -1554,6 +1562,37 @@ function heldCondition(entry: HeldPerson): Condition {
     headline: heldHeadline(entry),
     description: heldText(entry),
     parameters: { person: [entry.person] },
+  };
+}
+
+const STATUS_LINE = "status/";
+
+/** This function gives the name of the line of a status message. The time is in the name, thus each message has its own line. */
+export function statusName(notice: StatusNotice): string {
+  const place = notice.type === "level" ? `${encodeURIComponent(notice.place)}/` : "";
+  return `${STATUS_LINE}${notice.type}/${encodeURIComponent(notice.person)}/${place}${String(notice.at)}`;
+}
+
+function statusCondition(notice: StatusNotice): Condition {
+  const code = `${STATUS_KIND}.${notice.type}`;
+  const { person, at } = notice;
+  // The table of the system reports gives the level `notice`. The report is private: only the person gets it.
+  const base = { kind: { code, label: kindLabel(code) }, severity: "moderate", urgency: "expected", response: ["none"], onset: at, areas: [], addresses: [person] } as const;
+  // The text is not a fact. Thus an open line gives no update.
+  if (notice.type === "daily") {
+    return { ...base, facts: { person, at }, about: [{ system: PERSON_SUBJECT, id: person, label: `Person ${person}` }], headline: notice.headline, description: notice.description, parameters: { person: [person] } };
+  }
+  const { place, label, level, from } = notice;
+  const clear = level === "none";
+  return {
+    ...base,
+    facts: { person, place, level, from, at },
+    about: [{ system: PLACE_SUBJECT, id: place, label }],
+    headline: clear ? `${label}: no alert at this time` : `${label}: the threat level is ${level}`,
+    description: clear
+      ? `The threat level before was ${from}. No alert of the level notice or higher is open at the place. An alert that the system does not get is not in this level.`
+      : `The threat level before was ${from === "none" ? "no alert" : from}. The level is the highest level of the open alerts at the place.`,
+    parameters: { person: [person], place: [place], level: [level], from: [from] },
   };
 }
 

@@ -24,6 +24,7 @@ import type { SoftwareStack } from "./software.ts";
 import type { Expectation } from "./lateness.ts";
 import { escalationProblems, rankDelayProblems, rankFloorProblems, type RankDelays } from "./escalation.ts";
 import { sendLimitProblems, type SendLimitConfig } from "./send-limit.ts";
+import { statusProblems, type StatusConfig, type StatusWatch } from "./status.ts";
 import { throttleProblems, type ThrottleConfig } from "./throttle.ts";
 import type { LinkPolicy } from "./link.ts";
 import { kindOfNode, placeNode, placeOfNode, type WhyLabels } from "./why.ts";
@@ -107,6 +108,8 @@ export interface PersonConfig {
    * configuration, the person gets only the steps on the channels of their contacts (`reachablePolicies`).
    */
   readonly policies?: readonly EscalationPolicy[];
+  /** The status messages of the person: the status of each day, and the changes of the threat level of a place. Without it, the person gets none. */
+  readonly status?: StatusConfig;
 }
 
 /** The address of one person on one channel. */
@@ -933,7 +936,7 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
       policies: entry.policies ?? reachablePolicies(config.policies, addresses.get(entry.watch.person), channels),
       addresses: Object.fromEntries(addresses.get(entry.watch.person) ?? []),
     };
-    for (const problem of recipientProblems(recipient, channels)) problems.push(`The person ${entry.watch.person}: ${problem}`);
+    for (const problem of [...recipientProblems(recipient, channels), ...(entry.status === undefined ? [] : statusProblems(entry.status, recipient))]) problems.push(`The person ${entry.watch.person}: ${problem}`);
     return recipient;
   });
 
@@ -995,6 +998,18 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
     return rules.length === 0 ? recipient : { ...recipient, channelRules: [...(recipient.channelRules ?? []), ...rules] };
   });
   return { recipients: ruled, problems, optIn, ...(config.checkIns === undefined ? {} : { checkIns }) };
+}
+
+/**
+ * This function gives the persons with status messages. The watch of each one is the watch of its recipient, with the
+ * default layers. The names of the places come from the configuration, because a watched place has no name.
+ */
+export function statusWatches(config: Pick<AlertConfig, "people" | "places">, recipients: readonly Recipient[]): StatusWatch[] {
+  const labels = new Map(config.places.map((place) => [place.id, place.label]));
+  return config.people.flatMap(({ watch: { person }, status }) => {
+    const watch = recipients.find((recipient) => recipient.watch.person === person)?.watch;
+    return status === undefined || watch === undefined ? [] : [{ watch, status, labels }];
+  });
 }
 
 /**

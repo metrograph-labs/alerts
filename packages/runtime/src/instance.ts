@@ -61,6 +61,7 @@ import {
   type Position,
   type PositionFix,
   type RegionCode,
+  statusWatches,
   type StalePlace,
   type WatchedPlace,
   type MapPayload,
@@ -1913,6 +1914,9 @@ export function openInstance(options: InstanceOptions): Instance {
       ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }),
       ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }),
       ...(chain === undefined ? {} : { chain }),
+      // The status messages of the persons. The list is also present with no person, thus a status that leaves the configuration ends its lines.
+      statuses: statusWatches(config, recipients),
+      ...(assess === undefined ? {} : { assess }),
     },
     ...(passAt === undefined ? {} : { places: passAt }),
     ...(staleAt === undefined ? {} : { stale: staleAt }),

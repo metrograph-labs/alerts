@@ -189,6 +189,7 @@ import type { TryChain } from "./chain.ts";
 import type { ChannelDownConfig, ChannelRun } from "./channel-down.ts";
 import type { SourceClearConfig } from "./system-reports.ts";
 import type { SendLimitConfig } from "./send-limit.ts";
+import type { StatusConfig } from "./status.ts";
 import type { ThrottleConfig } from "./throttle.ts";
 import type { InstalledPackage, SoftwareMatch, SoftwarePart, SoftwareStack } from "./software.ts";
 import type { EscalationEnd, Recipient } from "./delivery.ts";
@@ -1658,6 +1659,17 @@ export const holdingsConfigSchema: z.ZodType<HoldingsConfig, HoldingsConfig> = s
     .readonly(),
 );
 
+/** This schema checks the status messages of a person. `loadConfig` checks the zone, the time and the policy. */
+export const statusConfigSchema: z.ZodType<StatusConfig, StatusConfig> = schemaOf<StatusConfig>()(
+  z
+    .strictObject({
+      daily: z.strictObject({ zone: z.string(), time: z.string() }).readonly().exactOptional(),
+      changes: z.boolean().exactOptional(),
+      calm: durationSchema.exactOptional(),
+    })
+    .readonly(),
+);
+
 /** This schema checks a person of the configuration: the watch, and the policies of the person when they are not the default. */
 export const personConfigSchema: z.ZodType<PersonConfig, PersonConfig> = schemaOf<PersonConfig>()(
   z
@@ -1667,6 +1679,7 @@ export const personConfigSchema: z.ZodType<PersonConfig, PersonConfig> = schemaO
       holdings: holdingsConfigSchema.exactOptional(),
       label: z.string().exactOptional(),
       policies: z.array(escalationPolicySchema).readonly().exactOptional(),
+      status: statusConfigSchema.exactOptional(),
     })
     .readonly(),
 );

@@ -4,7 +4,7 @@
  * This module is a leaf: it imports only types of the contracts. The modules that make these records re-export them.
  * Thus the system reports read them with no import cycle (AL-265).
  */
-import type { Duration, Instant, Level, PersonId, ReportId, SourceId } from "./contracts.ts";
+import type { AssessedLevel, Duration, Instant, Level, PersonId, PlaceId, ReportId, SourceId } from "./contracts.ts";
 
 /** One step of the wall clock. */
 export interface ClockStep {
@@ -55,6 +55,30 @@ export interface HeldAlert {
   readonly level: Level;
   readonly headline: string;
 }
+
+/** One open status message of a person (`statusStep`). */
+export type StatusNotice =
+  | {
+      readonly type: "daily";
+      readonly person: PersonId;
+      /** The instant of the daily time. */
+      readonly at: Instant;
+      /** The texts of the first report. A later pass does not read them, because the line is open. */
+      readonly headline: string;
+      readonly description: string;
+    }
+  | {
+      readonly type: "level";
+      readonly person: PersonId;
+      readonly place: PlaceId;
+      /** The name of the place for the person. */
+      readonly label: string;
+      /** The level of the place, and the last level that a message told. */
+      readonly level: AssessedLevel;
+      readonly from: AssessedLevel;
+      /** The time of the change. */
+      readonly at: Instant;
+    };
 
 /** One condition of the observe mode, for the system reports. */
 export interface ObserveCondition {
