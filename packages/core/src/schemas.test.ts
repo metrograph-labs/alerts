@@ -1151,7 +1151,7 @@ describe("the private configuration", () => {
     fails(copyPeerSchema, { ...peer, billing: { argv: ["cloudctl"] } });
   });
 
-  it("reads the news reader of a copy, and refuses a cap that is not above 0 and an unknown field (AL-34)", () => {
+  it("reads the news reader of a copy, and refuses a cap that is not above 0 and an unknown field", () => {
     const base: CopySettings = { format: COPY_FORMAT, id: "home", rank: 0 };
     for (const news of [{}, { cap: 25 }, { cap: 0.5, geocode: true }, { geocode: false }]) expect(copySettingsSchema.parse({ ...base, news })).toEqual({ ...base, news });
     for (const news of [{ cap: 0 }, { cap: -1 }, { cap: "25" }, { cap: Number.POSITIVE_INFINITY }, { geocode: 1 }, { model: "x" }, null]) fails(copySettingsSchema, { ...base, news });

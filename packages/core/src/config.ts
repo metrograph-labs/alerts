@@ -538,7 +538,7 @@ export interface CopySounder {
 }
 
 /**
- * The news reader of a copy (AL-34). Only the copy with this field reads the news, and the exchange gives its reports to
+ * The news reader of a copy. Only the copy with this field reads the news, and the exchange gives its reports to
  * the other copies. Thus each article costs one read, and one computer at most asks the geocoder.
  */
 export interface CopyNews {
@@ -625,7 +625,7 @@ export interface CopySettings {
    */
   readonly mesh?: CopyMesh;
   /**
-   * The news reader of this copy (AL-34). A copy with no field reads no news. Only one copy has the field, because each
+   * The news reader of this copy. A copy with no field reads no news. Only one copy has the field, because each
    * read of an article can cost money.
    */
   readonly news?: CopyNews;

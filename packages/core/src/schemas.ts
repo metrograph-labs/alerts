@@ -2074,7 +2074,7 @@ export const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh> = schemaOf<CopyMesh>(
     .readonly(),
 );
 
-/** This schema checks the news reader of a copy (AL-34). A cap is above 0. A copy with no cap has no field `cap`. */
+/** This schema checks the news reader of a copy. A cap is above 0. A copy with no cap has no field `cap`. */
 export const copyNewsSchema: z.ZodType<CopyNews, CopyNews> = schemaOf<CopyNews>()(
   z
     .strictObject({

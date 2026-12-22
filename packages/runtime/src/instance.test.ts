@@ -56,7 +56,7 @@ import { CONFLICT_EVENTS_MEASURE, GDELT_DESCRIPTOR } from "@mark1russell7/alerts
 import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
 import { BOM_SWS_DESCRIPTOR, bomTimeText } from "@mark1russell7/alerts-source-bom-sws";
-import { ANOMALIES_DESCRIPTOR as RADAR_ANOMALIES, OUTAGES_DESCRIPTOR as RADAR_OUTAGES } from "@mark1russell7/alerts-source-cloudflare-radar";
+import { ATTACKS_L3_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, DNS_DESCRIPTOR, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, ANOMALIES_DESCRIPTOR as RADAR_ANOMALIES, OUTAGES_DESCRIPTOR as RADAR_OUTAGES } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { FIREBASE_DESCRIPTOR, GCP_DESCRIPTOR } from "@mark1russell7/alerts-source-gcp";
 import { descriptorOf as statusPageDescriptor, pagePath, STATUS_PAGES, type StatusPage } from "@mark1russell7/alerts-source-statuspage";
 import { ENERGY_CHARTS_MEASURES, SOURCE_ID as ENERGY_CHARTS_SOURCE, WINDOW_MINUTES } from "@mark1russell7/alerts-source-energy-charts";
@@ -381,11 +381,14 @@ function bomAnswer(url: URL): string {
 
 /**
  * The answer of Cloudflare Radar to the request of one list. The outages are the real answer of 2026-11-18, with one
- * outage of a platform that started before the time of the tests. The anomalies are an empty list in the form of the real answer.
+ * outage of a platform that started before the time of the tests. The anomalies and the route events are empty lists. The
+ * attacks and the DNS failures are the synthetic series of `source-cloudflare-radar`.
  */
 function radarAnswer(url: URL): string {
   if (url.pathname.endsWith("/annotations/outages")) return fixture("alerts-source-cloudflare-radar", "outages-20261118.json");
-  return JSON.stringify({ success: true, errors: [], result: { trafficAnomalies: [] } });
+  if (url.pathname.includes("/attacks/")) return fixture("alerts-source-cloudflare-radar", "attacks-l7-synthetic.json");
+  if (url.pathname.includes("/dns/")) return fixture("alerts-source-cloudflare-radar", "dns-synthetic.json");
+  return JSON.stringify({ success: true, errors: [], result: { trafficAnomalies: [], events: [] } });
 }
 
 /** The answer of Nasdaq Trader to the request of its trade halts feed: a feed with no halt, in the shape of the fixture of `source-nasdaq-halts`. */
@@ -1070,14 +1073,17 @@ describe("openInstance", () => {
     }
   });
 
+  /** The ids of the sources of Radar, in the order of the fetches. */
+  const RADAR_IDS = [RADAR_OUTAGES, RADAR_ANOMALIES, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, ATTACKS_L3_DESCRIPTOR, DNS_DESCRIPTOR].map((descriptor) => descriptor.id);
+
   it("reads Cloudflare Radar only when the secrets have its token, and the token goes only into the header authorization", async () => {
     const token = "radar-test-token-7c2e";
     const { instance, clock, net } = open(store({ ...SECRETS, [CLOUDFLARE_RADAR_KEY]: token }));
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", RADAR_OUTAGES.id, RADAR_ANOMALIES.id]);
-    for (const descriptor of [RADAR_OUTAGES, RADAR_ANOMALIES]) expect(pass.view.health.find((health) => health.source === descriptor.id)?.state, descriptor.id).toBe("healthy");
+    expect(pass.fetched).toEqual(["nws-api", "ipaws", "usgs", "emsc", "tsunami-ntwc", "tsunami-ptwc", "swpc", "gfz", "gfz-hp30", "energy-charts", "faa-nas-status", "ndw", "digitraffic-rail", "cisa-kev", "csaf-cisa-ics", "csaf-siemens", "csaf-abb", "cisa-advisories-rss", "cert-se-rss", "cert-fr-cti-rss", "ncsc-uk-rss", "cert-ua-rss", "jpcert-rss-en", "osv-export-malicious", "ossf-malicious-packages", "ransomlook-api", "ransomfeed-rss", "california-ag-breach-list", "washington-ag-breach-data", "nasdaq-halts", ...RADAR_IDS]);
+    for (const id of RADAR_IDS) expect(pass.view.health.find((health) => health.source === id)?.state, id).toBe("healthy");
     const radar = net.exchanges.filter((exchange) => new URL(exchange.url).hostname === "api.cloudflare.com");
-    expect(radar.map((exchange) => new URL(exchange.url).pathname)).toEqual(["/client/v4/radar/annotations/outages", "/client/v4/radar/traffic_anomalies"]);
+    expect(radar.map((exchange) => new URL(exchange.url).pathname)).toEqual(["annotations/outages", "traffic_anomalies", "bgp/hijacks/events", "bgp/leaks/events", "attacks/layer7/timeseries", "attacks/layer3/timeseries", "dns/timeseries_groups/RESPONSE_CODE"].map((path) => `/client/v4/radar/${path}`));
     for (const exchange of radar) expect(exchange.headers["authorization"]).toBe(`Bearer ${token}`);
     for (const exchange of radar) expect(exchange.url).not.toContain(token);
     for (const exchange of net.exchanges.filter((exchange) => !radar.includes(exchange))) expect(JSON.stringify(exchange)).not.toContain(token);
@@ -1086,7 +1092,7 @@ describe("openInstance", () => {
     for (const name of readdirSync(folder)) expect(readFileSync(join(folder, name)).includes(token), name).toBe(false);
   });
 
-  describe("the news reader of a copy (AL-34)", () => {
+  describe("the news reader of a copy", () => {
     const NEWS_COPY = (news: NonNullable<CopySettings["news"]>): CopySettings => ({ ...ONLY_COPY, news });
     const model = () => {
       const calls: AskRequest[] = [];
@@ -1142,7 +1148,7 @@ describe("openInstance", () => {
 
   it("keeps the times of the loop with each status page: each page has a longer interval than the shortest of the list", () => {
     const shortest = Math.min(...INSTANCE_SOURCES.map((source) => source.interval));
-    for (const descriptor of [GCP_DESCRIPTOR, FIREBASE_DESCRIPTOR, AWS_DESCRIPTOR, AZURE_DESCRIPTOR, BOM_SWS_DESCRIPTOR, EIA_930_DESCRIPTOR, RADAR_OUTAGES, RADAR_ANOMALIES]) {
+    for (const descriptor of [GCP_DESCRIPTOR, FIREBASE_DESCRIPTOR, AWS_DESCRIPTOR, AZURE_DESCRIPTOR, BOM_SWS_DESCRIPTOR, EIA_930_DESCRIPTOR, RADAR_OUTAGES, RADAR_ANOMALIES, HIJACKS_DESCRIPTOR]) {
       expect(descriptor.interval, descriptor.id).toBeGreaterThanOrEqual(shortest);
       expect(INSTANCE_FETCH_LIMIT(descriptor), descriptor.id).toBe(shortest);
     }

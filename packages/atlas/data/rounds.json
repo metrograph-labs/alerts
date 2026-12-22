@@ -5981,5 +5981,41 @@
       "members": 1757,
       "cause": "Round 89 records the gate of AL-195, which reads the terms of each source. Four planned sources go to risk. The gaps go from 39 to 41, and the dimensions from 11 to 10."
     }
+  },
+  {
+    "round": 90,
+    "date": "2026-12-22",
+    "by": "One session, for the lists of AL-130.",
+    "method": "No web search. The session read the public API reference of Cloudflare Radar for the lists of route events, attacks and DNS answers. It read no live answer, because it had no token.",
+    "lists": [
+      "The API reference of Cloudflare Radar: https://developers.cloudflare.com/api/resources/radar/"
+    ],
+    "queries": [],
+    "notes": [
+      "The planned record cloudflare-radar-bgp-attacks-dns joins the adopted record cloudflare-radar-api, because one adapter reads each list with one token.",
+      "The classes cyber.ddos, infra.internet.bgp and infra.internet.dns-cdn have an adopted source with no change of their origins.",
+      "The series of the attacks and the DNS answers are for the world. They tell of a burst, and they name no target."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 41,
+      "cover": {
+        "adopted": 61,
+        "paths": 61,
+        "origins": 11
+      },
+      "total": {
+        "adopted": 180,
+        "paths": 178,
+        "origins": 99
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 34,
+      "dimensions": 10,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 90 records the route events, the attacks and the DNS answers of Cloudflare Radar. One planned record joins its adopted record."
+    }
   }
 ]

@@ -127,7 +127,7 @@ import { createKevSource, KEV_DESCRIPTOR } from "@mark1russell7/alerts-source-ci
 import { CERT_PROVIDERS, certDescriptor, createCertSource, type CertFetchOptions } from "@mark1russell7/alerts-source-cert-feeds";
 import { createCsafSource, CSAF_PROVIDERS, csafDescriptor, type CsafFetchOptions } from "@mark1russell7/alerts-source-csaf";
 import { createGdeltSource, GDELT_DESCRIPTOR } from "@mark1russell7/alerts-source-gdelt";
-import { createRadarAnomaliesSource, createRadarOutagesSource, type RadarSourceOptions } from "@mark1russell7/alerts-source-cloudflare-radar";
+import { RADAR_SOURCES, type RadarSourceOptions } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { AWS_DOMAIN, AWS_KIND, createAwsSource } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DOMAIN, AZURE_KIND, createAzureSource } from "@mark1russell7/alerts-source-azure";
 import { createBomSwsSource, type BomSwsFetchOptions } from "@mark1russell7/alerts-source-bom-sws";
@@ -473,7 +473,7 @@ export function copyMeshProblems(copy: CopySettings): string[] {
 }
 
 /**
- * This function gives the problems of the field `news` of a copy (AL-34). A cap needs a model port, because the cap alone
+ * This function gives the problems of the field `news` of a copy. A cap needs a model port, because the cap alone
  * reads nothing. A geocoder needs a cap, because only a model names a place.
  *
  * @param models - true when the instance has the option `newsAsk`
@@ -487,11 +487,11 @@ export function copyNewsProblems(copy: CopySettings, models: boolean): string[] 
   ];
 }
 
-/** The parts of the news reader of a copy (AL-34): the model port and the store of the counts of the spend. */
+/** The parts of the news reader of a copy: the model port and the store of the counts of the spend. */
 export type NewsOptions = Pick<InstanceOptions, "copy" | "newsAsk" | "spendStore">;
 
 /**
- * This function gives the factory of the news source of a copy (AL-34), or `undefined` when the copy has no field `news`.
+ * This function gives the factory of the news source of a copy, or `undefined` when the copy has no field `news`.
  *
  * - With no cap, the free rules read each article. No request goes to a model or to the geocoder.
  * - With a cap, the ladder reads each article with the port `newsAsk`. The count of the spend is in `spendStore`, so
@@ -594,13 +594,14 @@ const firmsFactory =
 
 /**
  * The name of the key of `secrets.env` that holds the API token of Cloudflare Radar. With the token, the instance reads
- * the confirmed internet outages and the traffic anomalies of Radar.
+ * the lists of Radar. They are the confirmed internet outages, the traffic anomalies, the route hijacks, the route leaks, the
+ * attacks and the DNS failures.
  */
 export const CLOUDFLARE_RADAR_KEY = "CLOUDFLARE_RADAR_TOKEN";
 
-/** This function gives the factories of the two Radar sources with the token of the secrets. The token goes only into the header `authorization`. */
+/** This function gives the factories of the Radar sources with the token of the secrets. The token goes only into the header `authorization`. */
 const radarFactories = (token: string) =>
-  [createRadarOutagesSource, createRadarAnomaliesSource].map(
+  RADAR_SOURCES.map(
     (create) =>
       (options: Omit<RadarSourceOptions, "token">): SourceProcedures =>
         create({ ...options, token }),
@@ -659,11 +660,11 @@ const PROVIDER_FEEDS = [
  * not in this list, because the persons choose them. The feeds of Google Cloud (`source-gcp`), AWS (`source-aws`)
  * and Azure (`source-azure`) have the same rule.
  *
- * BoM (`source-bom-sws`), EIA-930 (`source-eia-930`) and the two sources of Cloudflare Radar (`source-cloudflare-radar`)
+ * BoM (`source-bom-sws`), EIA-930 (`source-eia-930`) and the sources of Cloudflare Radar (`source-cloudflare-radar`)
  * are sources only when the secrets have their keys. Thus they are not in the list. Each page, each feed, BoM, EIA-930
  * and Radar have a longer interval than the shortest interval of the list. Thus the times of the loop stay the same.
  *
- * The news reader (`source-news`) is a source only on the copy with the field `news` (AL-34).
+ * The news reader (`source-news`) is a source only on the copy with the field `news`.
  */
 export const INSTANCE_SOURCES: readonly SourceDescriptor[] = [
   NWS_DESCRIPTOR,
@@ -785,7 +786,7 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  * - an id in the field `leaveChannels` of the copy that is not a channel of `INSTANCE_CHANNELS`
  * - each problem of `copySounderProblems`: a bad field `sounder` of the copy (AL-41)
  * - each problem of `copyMeshProblems`: a bad field `mesh` of the copy (AL-41-wire)
- * - each problem of `copyNewsProblems`: a cap of the news reader with no language model (AL-34)
+ * - each problem of `copyNewsProblems`: a cap of the news reader with no language model
  * - a step of a policy on a channel with no sender, when the copy does not leave the channel to the other copies
  * - a step on a channel with a cost, when the configuration has no spend entry for its provider
  * - a place that no regional source covers. A source with the coverage `global` covers each place, with no code.
@@ -1045,7 +1046,7 @@ export interface InstanceOptions {
    */
   readonly spendStore?: QuotaStore;
   /**
-   * The port of the language models of the news reader (AL-34). The instance uses it only on a copy whose field `news` has a
+   * The port of the language models of the news reader. The instance uses it only on a copy whose field `news` has a
    * cap. Without it, such a copy does not start. Its count is in `spendStore`.
    */
   readonly newsAsk?: Ask;
@@ -1346,7 +1347,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   // The places of the transit feeds (AL-83). A record with another key of the places gives no places.
   const placeEntries = new Map(options.transitPlaces?.read() ?? []);
   const key = placesKey(localPlaces(options.config.config));
-  // The news reader reads only on the copy with the field `news` (AL-34).
+  // The news reader reads only on the copy with the field `news`.
   const news = newsFactory(options, () => wall.now());
   const factories = [
     createNwsSource,

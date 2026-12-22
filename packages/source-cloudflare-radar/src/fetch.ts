@@ -2,8 +2,9 @@
  * The fetch function of a list of Cloudflare Radar. Each fetch is one GET through polite-crawler. The request holds the
  * token in the header `authorization`, and no place.
  *
- * The source is a snapshot. The list of the last day holds each record whose time overlaps the day. The fetch gives one
- * body for each record with no end, or with an end after the time of the fetch. A record that ends leaves the list.
+ * Each source is a snapshot. The list of the last day holds each record whose time overlaps the day. The fetch gives one
+ * body for each record with no end, or with an end after the time of the fetch. A record that ends leaves the list. The
+ * route events have their own rule of the end (`bgp.ts`). A series gives one body for the whole series (`series.ts`).
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
@@ -11,7 +12,26 @@ import { createRequester, type Requested } from "@mark1russell7/alerts-fetch";
 import { isRecord, readHttpTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
 
-import { ANOMALIES_PATH, ANOMALIES_SOURCE, OUTAGES_PATH, OUTAGES_SOURCE, PAGE_LIMIT, RADAR_BASE } from "./feed.ts";
+import { hijackIsLive, leakIsLive, routeBody } from "./bgp.ts";
+import {
+  ANOMALIES_PATH,
+  ANOMALIES_SOURCE,
+  ATTACKS_L3_PATH,
+  ATTACKS_L3_SOURCE,
+  ATTACKS_L7_PATH,
+  ATTACKS_L7_SOURCE,
+  DNS_PATH,
+  DNS_SOURCE,
+  HIJACKS_PATH,
+  HIJACKS_SOURCE,
+  LEAKS_PATH,
+  LEAKS_SOURCE,
+  OUTAGES_PATH,
+  OUTAGES_SOURCE,
+  PAGE_LIMIT,
+  RADAR_BASE,
+} from "./feed.ts";
+import { FAILURE_FIELD, seriesBody, VOLUME_FIELD } from "./series.ts";
 
 /** The longest time of one request when the source gives none, in milliseconds. */
 export const RADAR_TIMEOUT_MS = 30_000;
@@ -25,8 +45,14 @@ export const RECORD_CONTENT_TYPE = "application/json";
  */
 export const AUTH_ERROR_CODES: readonly number[] = [9106, 10000];
 
-/** The two lists of Cloudflare Radar. */
-export type RadarList = "outages" | "anomalies";
+/** The lists of Cloudflare Radar with one record for each event. */
+export type RadarEventList = "outages" | "anomalies" | "hijacks" | "leaks";
+
+/** The lists of Cloudflare Radar with one series of values. */
+export type RadarSeriesList = "attacks-l7" | "attacks-l3" | "dns";
+
+/** The lists of Cloudflare Radar. */
+export type RadarList = RadarEventList | RadarSeriesList;
 
 /** The facts of one list. */
 export interface RadarListFacts {
@@ -34,19 +60,48 @@ export interface RadarListFacts {
   readonly source: SourceId;
   /** The path of the list of the last day. */
   readonly path: string;
-  /** The field of the list in the field `result` of an answer. */
-  readonly field: string;
-  /** The field of the id of a record. */
-  readonly id: string;
   /** The words of the list in a message of polite-crawler. */
   readonly what: string;
 }
 
-/** The facts of each list. */
-export const RADAR_LISTS: Readonly<Record<RadarList, RadarListFacts>> = {
-  outages: { source: OUTAGES_SOURCE, path: OUTAGES_PATH, field: "annotations", id: "id", what: "the outages of Cloudflare Radar" },
-  anomalies: { source: ANOMALIES_SOURCE, path: ANOMALIES_PATH, field: "trafficAnomalies", id: "uuid", what: "the traffic anomalies of Cloudflare Radar" },
+/** The facts of a list with one record for each event. */
+export interface RadarEventFacts extends RadarListFacts {
+  /** The field of the list in the field `result` of an answer. */
+  readonly field: string;
+  /** The field of the id of a record. */
+  readonly id: string;
+  /** This function tells if a record is live at a time. A record that is not live gives no body. */
+  readonly live: (record: Fields, now: Instant) => boolean;
+  /** This function gives the body of a record from the record and the whole answer. Absent: the record with no change. */
+  readonly body?: (record: Fields, result: Fields) => string;
+}
+
+/** The facts of a list with one series. */
+export interface RadarSeriesFacts extends RadarListFacts {
+  /** The field of the values in the series of an answer. */
+  readonly values: string;
+}
+
+/** The facts of each list with one record for each event. */
+export const RADAR_EVENT_LISTS: Readonly<Record<RadarEventList, RadarEventFacts>> = {
+  outages: { source: OUTAGES_SOURCE, path: OUTAGES_PATH, field: "annotations", id: "id", what: "the outages of Cloudflare Radar", live: isLive },
+  anomalies: { source: ANOMALIES_SOURCE, path: ANOMALIES_PATH, field: "trafficAnomalies", id: "uuid", what: "the traffic anomalies of Cloudflare Radar", live: isLive },
+  hijacks: { source: HIJACKS_SOURCE, path: HIJACKS_PATH, field: "events", id: "id", what: "the route hijacks of Cloudflare Radar", live: hijackIsLive, body: routeBody },
+  leaks: { source: LEAKS_SOURCE, path: LEAKS_PATH, field: "events", id: "id", what: "the route leaks of Cloudflare Radar", live: leakIsLive, body: routeBody },
 };
+
+/** The facts of each list with one series. */
+export const RADAR_SERIES_LISTS: Readonly<Record<RadarSeriesList, RadarSeriesFacts>> = {
+  "attacks-l7": { source: ATTACKS_L7_SOURCE, path: ATTACKS_L7_PATH, values: VOLUME_FIELD, what: "the attacks on the application layer of Cloudflare Radar" },
+  "attacks-l3": { source: ATTACKS_L3_SOURCE, path: ATTACKS_L3_PATH, values: VOLUME_FIELD, what: "the attacks on the network layers of Cloudflare Radar" },
+  dns: { source: DNS_SOURCE, path: DNS_PATH, values: FAILURE_FIELD, what: "the DNS response codes of Cloudflare Radar" },
+};
+
+/** The facts of each list. */
+export const RADAR_LISTS: Readonly<Record<RadarList, RadarListFacts>> = { ...RADAR_EVENT_LISTS, ...RADAR_SERIES_LISTS };
+
+/** This function tells if a list has one record for each event. */
+const isEventList = (list: RadarList): list is RadarEventList => Object.hasOwn(RADAR_EVENT_LISTS, list);
 
 /** The options of the fetch function of a list. */
 export interface RadarFetchOptions {
@@ -149,10 +204,9 @@ function idOf(record: Fields, field: string): string | undefined {
 
 /**
  * This function reads the records of one answer. The body of a live record is its JSON text with no change. Two records
- * with one id give one body, the first. An answer that is not a list of the API gives `undefined`.
+ * with one id give one body, the first. An answer that is not a list of the API gives `undefined`. A series gives one body.
  */
 export function readRecords(list: RadarList, body: string, now: Instant): Records | undefined {
-  const facts = RADAR_LISTS[list];
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -160,7 +214,13 @@ export function readRecords(list: RadarList, body: string, now: Instant): Record
     return undefined;
   }
   if (!isRecord(parsed) || parsed["success"] !== true || !isRecord(parsed["result"])) return undefined;
-  const records = parsed["result"][facts.field];
+  const result = parsed["result"];
+  if (!isEventList(list)) {
+    const series = seriesBody(result, RADAR_SERIES_LISTS[list].values);
+    return series === undefined ? undefined : { bodies: [series], complete: true };
+  }
+  const facts = RADAR_EVENT_LISTS[list];
+  const records = result[facts.field];
   if (!Array.isArray(records)) return undefined;
   const seen = new Set<string>();
   const bodies: string[] = [];
@@ -174,7 +234,7 @@ export function readRecords(list: RadarList, body: string, now: Instant): Record
     }
     if (seen.has(id)) continue;
     seen.add(id);
-    if (isLive(record, now)) bodies.push(JSON.stringify(record));
+    if (facts.live(record, now)) bodies.push(facts.body?.(record, result) ?? JSON.stringify(record));
   }
   return { bodies, complete };
 }

@@ -4921,10 +4921,14 @@
       "infra.internet.outage",
       "infra.internet.shutdown",
       "infra.cloud.outage",
-      "infra.power.grid-collapse"
+      "infra.power.grid-collapse",
+      "cyber.ddos",
+      "infra.internet.bgp",
+      "infra.internet.dns-cdn"
     ],
     "dimensions": [
-      "internet-connectivity"
+      "internet-connectivity",
+      "internet-routing"
     ],
     "url": "https://developers.cloudflare.com/api/operations/radar-get-annotations-outages",
     "access": "api",
@@ -4938,9 +4942,9 @@
     "cost": "free-tier",
     "delay": "unknown",
     "history": "unknown",
-    "rateLimit": "The header ratelimit-policy gave 1200 requests in each 300 seconds. The adapter asks for each of its two lists once each 10 minutes.",
+    "rateLimit": "The header ratelimit-policy gave 1200 requests in each 300 seconds. The adapter asks for each of its two lists of outages and each of its two lists of route events once each 10 minutes, and for each of its three series once each 30 minutes.",
     "calibration": null,
-    "coverage": "World: the verified outages of the outage center, and the traffic anomalies of countries, regions, networks and cloud regions.",
+    "coverage": "World: the verified outages of the outage center, the traffic anomalies of countries, regions, networks and cloud regions, the route hijacks and the route leaks, and one series of the world for the attacks of layer 7, the attacks of layer 3 and the codes of the DNS answers.",
     "origins": [
       "cloudflare"
     ],
@@ -4955,62 +4959,19 @@
     "risks": [],
     "decision": "adopt",
     "adapter": "@mark1russell7/alerts-source-cloudflare-radar",
-    "reason": "Verified internet outages and traffic anomalies of networks, regions and countries, with a free token. The runtime reads it only when the secrets have the token.",
+    "reason": "Verified internet outages, traffic anomalies, route events, bursts of attacks and bursts of DNS failures, with a free token. The runtime reads it only when the secrets have the token. No live answer of the lists of round 90 is read at this time.",
     "evidence": [
       "https://developers.cloudflare.com/radar/investigate/bgp-anomalies/",
       "https://developers.cloudflare.com/radar/",
       "https://developers.cloudflare.com/api/operations/radar-get-annotations-outages",
       "https://developers.cloudflare.com/api/resources/radar/subresources/traffic_anomalies/index.md",
       "https://blog.cloudflare.com/traffic-anomalies-notifications-radar/",
-      "https://developers.cloudflare.com/radar/get-started/first-request/"
+      "https://developers.cloudflare.com/radar/get-started/first-request/",
+      "https://developers.cloudflare.com/api/resources/radar/subresources/bgp/",
+      "https://developers.cloudflare.com/api/resources/radar/subresources/attacks/",
+      "https://developers.cloudflare.com/api/resources/radar/subresources/dns/"
     ],
-    "round": 21
-  },
-  {
-    "id": "cloudflare-radar-bgp-attacks-dns",
-    "name": "Cloudflare Radar API: BGP, attacks and DNS",
-    "classes": [
-      "cyber.ddos",
-      "infra.internet.bgp",
-      "infra.internet.dns-cdn"
-    ],
-    "dimensions": [
-      "internet-routing"
-    ],
-    "url": "https://developers.cloudflare.com/radar/investigate/bgp-anomalies/",
-    "access": "api",
-    "auth": "key",
-    "terms": {
-      "url": "https://developers.cloudflare.com/radar/",
-      "automated": "allowed",
-      "redistribution": "limited",
-      "note": "A token with the permission Account:Radar. A free account gives it, as the guide tells. The data of the API is under CC BY-NC 4.0: no commercial use."
-    },
-    "cost": "free-tier",
-    "delay": "unknown",
-    "history": "unknown",
-    "rateLimit": "The header ratelimit-policy gave 1200 requests in each 300 seconds. The token of the outage lists has the same limit.",
-    "calibration": null,
-    "coverage": "World: BGP origin hijacks and route leaks with confidence scores. The research did not verify the attack and DNS data.",
-    "origins": [
-      "cloudflare"
-    ],
-    "path": [
-      "api.cloudflare.com"
-    ],
-    "subjectIds": [
-      "asn",
-      "iso3166"
-    ],
-    "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "The adapter of cloudflare-radar-api reads only the outage center and the traffic anomalies. The same host and token give these lists, so AL-130 plans to read them in that adapter.",
-    "evidence": [
-      "https://developers.cloudflare.com/radar/investigate/bgp-anomalies/",
-      "https://developers.cloudflare.com/radar/"
-    ],
-    "round": 21
+    "round": 90
   },
   {
     "id": "cnnvd",

@@ -3,7 +3,7 @@ import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
 import { BOM_SWS_DESCRIPTOR } from "@mark1russell7/alerts-source-bom-sws";
 import { NOTICE_PROVIDERS, noticeDescriptor } from "@mark1russell7/alerts-source-breach-notices";
-import { ANOMALIES_DESCRIPTOR, OUTAGES_DESCRIPTOR } from "@mark1russell7/alerts-source-cloudflare-radar";
+import { ANOMALIES_DESCRIPTOR, ATTACKS_L3_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, DNS_DESCRIPTOR, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, OUTAGES_DESCRIPTOR } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { KEV_DESCRIPTOR } from "@mark1russell7/alerts-source-cisa-kev";
 import { CERT_PROVIDERS, certDescriptor } from "@mark1russell7/alerts-source-cert-feeds";
 import { CSAF_PROVIDERS, csafDescriptor } from "@mark1russell7/alerts-source-csaf";
@@ -36,7 +36,7 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-azure": [AZURE_DESCRIPTOR],
   "@mark1russell7/alerts-source-bom-sws": [BOM_SWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-breach-notices": NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
-  "@mark1russell7/alerts-source-cloudflare-radar": [OUTAGES_DESCRIPTOR, ANOMALIES_DESCRIPTOR],
+  "@mark1russell7/alerts-source-cloudflare-radar": [OUTAGES_DESCRIPTOR, ANOMALIES_DESCRIPTOR, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, ATTACKS_L3_DESCRIPTOR, DNS_DESCRIPTOR],
   "@mark1russell7/alerts-source-cisa-kev": [KEV_DESCRIPTOR],
   "@mark1russell7/alerts-source-eia-930": [EIA_930_DESCRIPTOR],
   "@mark1russell7/alerts-source-emsc": [EMSC_DESCRIPTOR],
