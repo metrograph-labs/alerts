@@ -111,6 +111,12 @@ export function runtimeReady(probePort: number = HOST_PORTS.probePort, within: Q
 /** This function gives the readiness probe of the runtime on its probe port. The supervisor and the install use it. */
 export const readinessProbe = (probePort: number = HOST_PORTS.probePort): { readonly kind: "http"; readonly url: string } => ({ kind: "http", url: `http://127.0.0.1:${probePort}/readiness` });
 
+/** This function gives the liveness probe of the runtime on its probe port. */
+export const livenessProbe = (probePort: number = HOST_PORTS.probePort): { readonly kind: "http"; readonly url: string } => ({ kind: "http", url: `http://127.0.0.1:${probePort}/liveness` });
+
+/** The time between two liveness probes of the runtime. */
+export const LIVENESS_INTERVAL: Quantity = s(10);
+
 /** The options of the host. */
 export interface HostOptions {
   /** The folder of the private files: `config.json`, `secrets.env` and the log. The host keeps its own files in the subfolder `host`. */
@@ -249,6 +255,7 @@ export const livenessStall = (memory: number): AliveStall => (memory < SMALL_HOS
  *   starts it again. One slow answer does not stop it.
  * - A failure in a full stall of the host does not count, up to `LIVENESS_STALL.most` in sequence (AL-180). On a small host
  *   (`options.memory`), the limit is `SMALL_HOST_STALL.most` (AL-274).
+ * - A failure across a standby of the host does not count. The ports of the supervisor hold this rule (`standby.ts`).
  * - The stop goes on the IPC channel, because a Windows process cannot catch a signal of its parent.
  * - The runtime starts with `nodeFlags()`. Thus a `SIGUSR1` does not open the inspector of a process that holds the keys.
  * - With `options.heap`, the runtime starts with that heap limit (AL-274).
@@ -257,7 +264,6 @@ export const livenessStall = (memory: number): AliveStall => (memory < SMALL_HOS
 export function hostGroup(options: HostOptions): GroupSpec {
   const port = options.port ?? HOST_PORTS.port;
   const probePort = options.probePort ?? HOST_PORTS.probePort;
-  const probes = `http://127.0.0.1:${probePort}`;
   const small = options.memory !== undefined && options.memory < SMALL_HOST_MEMORY;
   return {
     name: HOST_NAME,
@@ -271,7 +277,7 @@ export function hostGroup(options: HostOptions): GroupSpec {
         env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon" },
         ipc: true,
         ready: runtimeReady(probePort, options.readyWithin),
-        alive: { probe: { kind: "http", url: `${probes}/liveness` }, interval: s(10), timeout: PROBE_TIMEOUT, failures: LIVENESS_FAILURES, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },
+        alive: { probe: livenessProbe(probePort), interval: LIVENESS_INTERVAL, timeout: PROBE_TIMEOUT, failures: LIVENESS_FAILURES, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },
         stop: { grace: RUNTIME_GRACE, message: STOP_MESSAGE },
         listen: { port, url: `http://127.0.0.1:${port}/` },
       },

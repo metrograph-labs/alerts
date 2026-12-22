@@ -52,6 +52,7 @@ import { configHash, LOOP_BLOCK_LIMIT, type LastEndReport } from "@mark1russell7
 import { watchEventLoop } from "@mark1russell7/lag/node";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES } from "@mark1russell7/alerts-channel-pushover";
 import { OUTAGE_BUNDLE_FILE } from "@mark1russell7/alerts-channel-twilio";
+import { smtpTransport } from "@mark1russell7/alerts-channel-email";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
 import { loadOtelEnv } from "@mark1russell7/otel-ts/node/env";
@@ -86,10 +87,12 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
-import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, runChancesChild } from "./chances-job.ts";
+import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, parseChancesSettings, runChancesChild } from "./chances-job.ts";
+import { fetchTransmitterState, NWR_MAX_BYTES, NWR_READS_FILE, nwrJob } from "./nwr-outages.ts";
+import { KEPT_PAGES_FILE, KEPT_REPORTS_FILE, openKeptReports, parseKeptPages } from "./kept-reports.ts";
 import { blockLine, startLoopWatch, type LoopWatch } from "./loop-watch.ts";
 import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
@@ -105,12 +108,14 @@ import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { routeLineText } from "./route-line.ts";
 import { scaleRead } from "./scale-line.ts";
 import { CANARY_AGES_FILE, openCanaryAges } from "./canary-ages.ts";
+import { openRequestTimes, REQUEST_TIMES_FILE, SOURCE_TRANSPORT_LIMIT } from "./request-times.ts";
 import { GOOD_FILE, privateFiles, readStartTexts, reloadHook, startConfig, type CheckedStart, type CheckOf, type StartUse } from "./reload.ts";
 import { shapeReport, zoneCodesText } from "./shapes.ts";
 import { openTransitCache, TRANSIT_FILE, transitReport, transitText } from "./transit.ts";
 import { openTransitPlacesCache, placesReport, TRANSIT_PLACES_FILE, TRANSIT_PLACES_SWITCH } from "./transit-places.ts";
 import { hostFolder, signalWarning } from "./host.ts";
 import { PLANNED_STOP_FILE, plannedStopText } from "./loop-notice.ts";
+import { lastHoldPath, lastHoldText, parseLastHold } from "./hold.ts";
 import { lastEndOfTail, lastEndReport, lastEndText, programLogPath, readLogTail } from "./last-end.ts";
 import { recordRunningCode } from "./running.ts";
 import { checkoutOf, DEPLOY_MARK_FILE, deployMarkEnd, liveRoot, slotsOfCheckout } from "./slots.ts";
@@ -185,6 +190,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       out.error(`The end of the log of the last run was not read: ${errorMessage(error)}`);
     }
   }
+  // The supervisor wrote the end of the last hold before it started this process. The log and the health route name the hold.
+  const lastHold = !fold && name === "daemon" ? parseLastHold(smallText(lastHoldPath(hostFolder(home)))) : undefined;
+  if (lastHold !== undefined) out.log(lastHoldText(lastHold));
   // The lock of the home folder comes before each read and each write of its files (AL-58). A second runtime on the folder
   // stops here. A start that stops after this line leaves a stale lock, and the next start removes it.
   const held = await holdHome(home, nodeHostPorts());
@@ -457,6 +465,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       if (marked) void logCheck.step();
       // The weekly read of the chances starts a child process when it is due (AL-267). With no chances.json, it does nothing.
       if (marked) void chances.step();
+      // The daily read of the outage list of the weather radio. With no call sign in chances.json, it does nothing.
+      if (marked) void nwr.step();
       reload?.onPass();
     });
     // The use reads of the cap of Twilio go into the private folder when they change (AL-91).
@@ -509,6 +519,25 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     },
     { signal: logStop.signal },
   );
+  const nwrPath = join(home, NWR_READS_FILE);
+  const nwrPace = sourcePace(realClock, wall, 1);
+  const nwrTransport = namedAnswers(fetchTransport({ userAgent: agent, maxBytes: NWR_MAX_BYTES }));
+  const nwr = nwrJob(
+    {
+      now: () => wall.now(),
+      // The weekly read tells bad settings. Then this read is off.
+      callSign: async () => {
+        const text = await readOptional(join(home, CHANCES_SETTINGS_FILE));
+        const parsed = text === undefined ? undefined : parseChancesSettings(text);
+        return parsed?.ok === true ? parsed.settings.nwr : undefined;
+      },
+      read: () => readOptional(nwrPath),
+      write: (text) => writeFileAtomic(nwrPath, text, { mode: 0o600 }),
+      fetch: (callSign, signal) => fetchTransmitterState(callSign, nwrPace, nwrTransport, signal),
+      onError: (message) => out.error(message),
+    },
+    { signal: logStop.signal },
+  );
   if (recovered !== undefined) out.error(`The log file was broken. It is in the quarantine folder ${recovered.quarantine}. The new log kept ${String(recovered.added)} events and lost ${String(recovered.lost)}.`);
   // The snapshots of the start (AL-105), one for each key (AL-169). A salvaged log has a new key, and the clear frees the rows of the old log.
   const snapshot = openStartSnapshots(home, {
@@ -530,6 +559,16 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (readings.quarantined !== undefined) out.error(`The file ${READINGS_FILE} was broken. It is in quarantine, and the store of readings starts empty.`);
   // A broken file of the canary ages gives no ages: each age check keeps its hand limit until the ages fill again (AL-207).
   const canaryAges = openCanaryAges(join(home, CANARY_AGES_FILE), { onBad: (problem) => out.error(`The canary ages are not used: ${problem}.`) });
+  // The file kept-pages.json turns on the reads of the status pages with no history. A bad file stops only these reads.
+  const keptText = await readOptional(join(home, KEPT_PAGES_FILE)).catch((error: unknown) => void out.error(`The read of ${KEPT_PAGES_FILE} failed: ${errorMessage(error)}`));
+  const keptPages = keptText === undefined ? undefined : parseKeptPages(keptText);
+  if (keptPages?.ok === false) out.error(`${keptPages.reason} The runtime keeps no report of a status page.`);
+  const keptReports =
+    keptPages?.ok === true && keptPages.pages.length > 0
+      ? { pages: keptPages.pages, reports: openKeptReports(join(home, KEPT_REPORTS_FILE), (problem) => out.error(`The kept reports have a problem: ${problem}.`)) }
+      : undefined;
+  // A broken file of the request times gives no times: each request keeps the limit of its source until the times fill again.
+  const requestTimes = openRequestTimes(join(home, REQUEST_TIMES_FILE), { onBad: (problem) => out.error(`The request times are not used: ${problem}.`) });
   // A bad copy of the transit catalog gives no feed. The next good read of the catalog replaces the file.
   const transit = openTransitCache(join(home, TRANSIT_FILE), (problem) => out.error(`The copy of the transit catalog is not used: ${problem}.`));
   // Only the profile daemon has a supervisor that starts the runtime again. Each other profile tells the person to start it again.
@@ -593,17 +632,22 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     secret,
     // The health route removes each value of secrets.env from the message of a failure (AL-182).
     secretValues: values,
+    ...(lastHold === undefined ? {} : { lastHold }),
     log,
     ...(priors === undefined ? {} : { priors }),
     clock: realClock,
     wall,
-    transport: namedAnswers(fetchTransport({ userAgent: agent })),
+    // Each source stops its own request. The limit of the transport is above each of them, thus it does not cut a measured limit.
+    transport: namedAnswers(fetchTransport({ userAgent: agent, timeoutMs: SOURCE_TRANSPORT_LIMIT })),
+    // The reads of the management API have no limit of their own. They keep the default limit of the transport.
+    checks: namedAnswers(fetchTransport({ userAgent: agent })),
     pushover: fetch,
     pushoverQuota,
     pushoverReserveNotices,
     // The Twilio calls and the read of the balance. The cap of the spend counts in quotas.sqlite.
     twilio: fetch,
     webhook: fetch,
+    email: smtpTransport,
     // The stage of the slot writes the outage bundles to this file. A deploy reads it, thus it starts no esbuild (AL-112).
     outageBundles: fileBundleStore(OUTAGE_BUNDLE_FILE),
     ...(codeTime === undefined ? {} : { outageOrder: codeTime }),
@@ -622,6 +666,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     shapes,
     readings,
     canaryAges,
+    ...(keptReports === undefined ? {} : { keptReports }),
+    requestTimes,
     // The kind of the error only: its message can quote a value of a reading.
     onReadingsFault: (error, action) => out.error(`The store of readings failed (${action}): ${error instanceof Error ? error.name : typeof error}.`),
     ...(startStore === undefined ? {} : { startSnapshot: startStore }),
@@ -688,7 +734,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     const transitKeeper = instance.transit;
     const rows = await writeFold({
       runtime: instance.runtime,
-      closes: [() => store.close(), () => readings.close(), () => canaryAges.close(), () => quotas.close(), () => transitKeeper?.close(), () => instance.shapes.close(), () => log.close(), () => held.lock.release()],
+      closes: [() => store.close(), () => readings.close(), () => canaryAges.close(), () => requestTimes.close(), () => quotas.close(), () => transitKeeper?.close(), () => instance.shapes.close(), () => log.close(), () => held.lock.release()],
     });
     out.log(foldText(rows, instance.runtime.start.events));
     return undefined;
@@ -773,11 +819,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     loop: instance.loop,
     log,
     // The stop ends the worker of checkpoints and does not wait for it (AL-222). It also ends the observer of the garbage collection (AL-274).
+    // It writes the ages and the request times that came after the last save.
     logCheck: {
       close: () => {
         logStop.abort(new Error("The runtime stops."));
         void checkpoints?.stop();
         stopGc?.();
+        canaryAges.close();
+        requestTimes.close();
       },
     },
     shapes: instance.shapes,

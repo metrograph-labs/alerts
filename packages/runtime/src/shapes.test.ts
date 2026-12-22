@@ -1,6 +1,7 @@
 import { CONFIG_FORMAT, type AlertConfig, type Incident, type MapRegion, type PlaceConfig, type PlaceId, type Position, type RegionCode, type ReportId, type SourceDescriptor, type SourceId, type WatchedPlace } from "@mark1russell7/alerts";
-import type { Refreshed, RefreshInput, ShapeStore } from "@mark1russell7/alerts-shapes-nws";
+import { createShapeStore, memoryCache, zoneKindOf, type Refreshed, type RefreshInput, type ShapeStore } from "@mark1russell7/alerts-shapes-nws";
 import { NWS_DESCRIPTOR, NWS_PROVIDER } from "@mark1russell7/alerts-source-nws-api";
+import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { addZoneCodes, codesAtFix, keepShapes, liveCodes, placeCodesKey, refreshUntil, shapeReport, statesOf, wantedShapes, withZoneCodes, zoneCodesText, type ShapeKeeper, type ShapeOutcome } from "./shapes.ts";
 
@@ -77,6 +78,12 @@ function fakeStore(known: readonly string[], states: Readonly<Record<string, rea
     },
     basemap: (state) => states[state] ?? [],
     fireZones: () => [],
+    counts: (state) => {
+      const count = { county: 0, forecast: 0, fire: 0 };
+      for (const item of states[state] ?? []) count[zoneKindOf(item.code.code)!] += 1;
+      return count;
+    },
+    unread: () => [],
     nextDue: () => undefined,
     refresh: (input) => {
       calls.push(input);
@@ -534,6 +541,67 @@ describe("keepShapes", () => {
     expect(fake.calls).toHaveLength(1);
     await keeper.close();
     expect(order).toEqual(["cache", "closed"]);
+  });
+
+  describe("with a store that has its outlines only in the cache", () => {
+    const COUNT = 40;
+    const fetched = T0;
+    const never = async (): Promise<never> => {
+      throw new Error("The test sends no request.");
+    };
+    // A store at a new start: the heads are in memory, and each outline is in the cache. The test counts each read of an outline.
+    const cold = () => {
+      const zones = (["county", "forecast", "fire"] as const).flatMap((kind) =>
+        Array.from({ length: COUNT }, (_, index) => ({ kind, id: `KS${kind === "county" ? "C" : "Z"}${String(index + 1).padStart(3, "0")}`, state: "KS", name: `Zone ${String(index + 1)}`, fetched, shapes: [{ type: "polygon" as const, rings: [square(-100 + (index % 8), 30 + Math.floor(index / 8))] }] })),
+      );
+      const cache = memoryCache({ lists: (["county", "forecast", "fire"] as const).map((kind) => ({ state: "KS", kind, fetched, ids: zones.filter((zone) => zone.kind === kind).map((zone) => zone.id) })), zones });
+      const trace: string[] = [];
+      const store = createShapeStore({ pace: { scheduler: new HostScheduler({ now: () => T0, sleep: async () => undefined }, 1), now: () => T0 }, transport: never, userAgent: "alerts-tests", cache: { ...cache, outline: (key) => (trace.push("read"), cache.outline(key)) } });
+      return { store, trace };
+    };
+
+    it("counts the families of the store with no read of an outline", () => {
+      const { store, trace } = cold();
+      const keeper = keepShapes({ store, places: [KANSAS] });
+      expect(keeper.fill(T0, 1, []).map((fill) => [fill.family, fill.entries])).toEqual([["county", COUNT], ["forecast", COUNT], ["fire", COUNT]]);
+      expect(trace).toEqual([]);
+    });
+
+    it("reads the outlines before a build in slices, with a turn of the event loop between two reads", async () => {
+      const { store, trace } = cold();
+      const turn = (): Promise<void> => (trace.push("turn"), Promise.resolve());
+      const keeper = keepShapes({ store, places: [KANSAS], slices: { sliceMs: 0, turn } });
+      keeper.afterPass([], undefined);
+      // The step after the pass reads one outline at most. A region of the build has no shapes before the end of the build.
+      expect(trace.filter((entry) => entry === "read").length).toBeLessThanOrEqual(1);
+      expect(keeper.basemap()).toEqual([]);
+      expect(keeper.display({ system: "ugc", code: "KSC001" })).toBeUndefined();
+      await keeper.idle();
+      const reads = trace.flatMap((entry, at) => (entry === "read" ? [at] : []));
+      expect(reads).toHaveLength(3 * COUNT);
+      // The test itself reads the outline of its `display` and the build reads the others: no two reads of the build are in one turn.
+      expect(reads.filter((at, index) => index > 1 && trace[at - 1] !== "turn")).toEqual([]);
+      expect(keeper.basemap()).toHaveLength(2 * COUNT);
+      expect(keeper.display({ system: "ugc", code: "KSC001" })).toBeDefined();
+      await keeper.close();
+    });
+
+    it("reports a fault of the cache during the reads, and the keeper goes on", async () => {
+      const { store } = cold();
+      const outcomes: ShapeOutcome[] = [];
+      const broken: ShapeStore = {
+        ...store,
+        lookup: () => {
+          throw new Error("The disk does not answer.");
+        },
+      };
+      const keeper = keepShapes({ store: broken, places: [KANSAS], onShapes: (outcome) => outcomes.push(outcome) });
+      keeper.afterPass([], undefined);
+      await keeper.idle();
+      expect(outcomes).toMatchObject([{ ok: false, step: "basemap" }]);
+      expect(keeper.fill(T0, 1, [])).toHaveLength(3);
+      await keeper.close();
+    });
   });
 
   it("stops a build of the basemap at the close, with no report, and starts no build after the close (AL-213)", async () => {

@@ -1,6 +1,6 @@
 /**
  * One session of NWWS-OI: one XMPP connection that joins the room of NWWS-OI and gives each product of the room. This
- * module is the only one that imports `@xmpp/client`. The session does not reconnect: the supervisor decides each new
+ * module is the only one that loads `@xmpp/client`. The session does not reconnect: the supervisor decides each new
  * session. The session sends no login on a link with no TLS, because the mechanism PLAIN of SASL sends the password.
  */
 
@@ -13,7 +13,7 @@ import { once } from "node:events";
 import type { Cancel, WallClock } from "@mark1russell7/algebra/clock";
 import { errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
-import { client, xml, type XmlElement, type XmppClient } from "@xmpp/client";
+import type { XmlElement, XmppClient } from "@xmpp/client";
 import { PRODUCT_NAMESPACE } from "./product.ts";
 
 /** The XMPP service of NWWS-OI: the server and the port with STARTTLS. */
@@ -96,8 +96,32 @@ export function roomProduct(stanza: XmlElement, room: string): RoomProduct | und
   return { attributes: element.attrs, text: element.getText(), delayed: stanza.getChild("delay", DELAY) !== undefined };
 }
 
-/** This function opens one session of NWWS-OI on `@xmpp/client`. */
+/**
+ * This function opens one session of NWWS-OI on `@xmpp/client`. The first session loads the library, approximately 100
+ * modules and 1 MB of heap. Thus a copy with no account of NWWS-OI does not load it. A close before the end of the load
+ * opens no connection.
+ */
 export const openXmppSession: OpenSession = (options, handlers) => {
+  let closed = false;
+  let session: Session | undefined;
+  import("@xmpp/client")
+    .then((library) => {
+      if (!closed) session = startSession(library, options, handlers);
+    })
+    // A failed load and a throw of the library end the session. An unhandled rejection stops the process of the runtime.
+    .catch((error: unknown) => {
+      if (!closed) handlers.ended(redactSecrets(`the session did not start: ${errorMessage(error)}`, [options.username, options.password]), "network");
+    });
+  return {
+    close: async () => {
+      closed = true;
+      await session?.close();
+    },
+  };
+};
+
+// The session on the loaded library.
+function startSession({ client, xml }: typeof import("@xmpp/client"), options: SessionOptions, handlers: SessionHandlers): Session {
   const nickname = options.nickname;
   const xmpp: XmppClient = client({
     service: options.service,
@@ -174,7 +198,7 @@ export const openXmppSession: OpenSession = (options, handlers) => {
       await xmpp.stop().catch(() => undefined);
     },
   };
-};
+}
 
 // The part of a connection of `@xmpp/connection` 0.14.0 that `dropLateData` changes.
 interface DataHandler {

@@ -6,6 +6,7 @@ import {
   CHECK_IN_CODE_TEXT,
   CHECK_IN_LINK_TITLE,
   CHECK_IN_PRESS_TEXT,
+  CHECK_IN_RECEIPT_TIME,
   CHECK_IN_MACHINE,
   CHECK_IN_SYSTEM,
   checkInDrillGaps,
@@ -258,6 +259,27 @@ describe("checkInPlan: the ladder", () => {
     expect(checkInConfigSchema.safeParse({ ...CONFIG, drill: "yes" }).success).toBe(false);
   });
 
+  it("asks a contact for an acknowledgment in a drill with a receipt, and the message expires after 5 minutes", () => {
+    const drill: CheckInConfig = { ...CONFIG, drill: true, receipt: true };
+    const now = TELL - HOUR;
+    const facts = { checkIns: [tap(T0 - HOUR)], since: T0 - 2 * HOUR, deliveries: reminders(T0 - HOUR, DUE - HOUR), now };
+    const [send] = checkInPlan(input({ ...facts, config: drill })).contacts;
+    expect(send).toMatchObject({ kind: "missed", level: "life-safety", expires: now + CHECK_IN_RECEIPT_TIME });
+    const message = contactMessage(drill, send!);
+    expect(message).toMatchObject({ level: "life-safety", expires: now + 5 * MINUTE });
+    expect(message.title).toBe("Drill: Missed check-in");
+    expect(message.body).toContain("Acknowledge this message. No other action is needed.");
+    expect(messageSchema.safeParse(message).success).toBe(true);
+    // The message of the check-in after the miss asks for nothing, and it has the usual level.
+    const told: Delivery = { key: send!.key, incident: send!.incident, level: "life-safety", person: send!.person, channel: email, step: 0, at: now };
+    const after = checkInPlan(input({ ...facts, config: drill, checkIns: [tap(T0 - HOUR), tap(now + MINUTE)], deliveries: [...facts.deliveries, told], now: now + 2 * MINUTE })).contacts;
+    expect(after.map((entry) => [entry.kind, entry.level, entry.expires])).toEqual([["clear", "urgent", undefined]]);
+    // A drill with no receipt keeps the level of the cycle and has no expiry.
+    const usual = checkInPlan(input({ ...facts, config: { ...CONFIG, drill: true } })).contacts[0];
+    expect(usual).toMatchObject({ level: "urgent" });
+    expect(usual).not.toHaveProperty("expires");
+  });
+
   it("waits for the full cancel window after the first accepted reminder", () => {
     // Only the call reached the person, at 30 minutes after a retry. The window ends 15 minutes after it.
     const late = [{ ...reminders()[2]!, at: DUE + 30 * MINUTE }];
@@ -439,6 +461,15 @@ describe("checkInProblems", () => {
     expect(checkInProblems(CONFIG, context)).toEqual([]);
   });
 
+  it("takes the field receipt only on a drill with a contact on a channel that gives an acknowledgment", () => {
+    const receipts = (levels: ChannelDescriptor["ackLevels"]): CheckInContext => ({ ...context, channels: channels.map((channel) => (channel.id === email ? { ...channel, ack: "poll" as const, ...(levels === undefined ? {} : { ackLevels: levels }) } : channel)) });
+    const drill: CheckInConfig = { ...CONFIG, drill: true, receipt: true };
+    expect(checkInConfigSchema.safeParse(drill).success).toBe(true);
+    for (const levels of [undefined, ["life-safety"]] as const) expect(checkInProblems(drill, receipts(levels))).toEqual([]);
+    for (const none of [context, receipts(["notice"])]) expect(checkInProblems(drill, none)).toEqual(["The check-in daily asks its contacts for an acknowledgment, and no contact uses a channel that gives one."]);
+    expect(checkInProblems({ ...CONFIG, receipt: true }, receipts(undefined))).toEqual(["The check-in daily asks its contacts for an acknowledgment, and it is not a drill. Only a drill can have the field receipt."]);
+  });
+
   it("finds a bad zone, a bad schedule, a bad ladder, an unknown person and a missing reminder", () => {
     expect(checkInProblems({ ...CONFIG, zone: "Nowhere/Here" }, context)).toHaveLength(1);
     expect(scheduleProblems({ calm: 24 * HOUR, urgent: 30 * HOUR, "life-safety": MINUTE })).toHaveLength(2);
@@ -512,6 +543,19 @@ describe("check-ins in the configuration", () => {
     expect(parsed.tag === "ok" ? parsed.value.checkIns?.get("daily")?.get("contact-b") : parsed.error).toEqual({ to: "+15555550100" });
     const none = parseConfig(JSON.stringify({ ...config([]), checkIns: undefined }), channels, store);
     expect(none.tag === "ok" ? none.value.checkIns : none.error).toBeUndefined();
+  });
+
+  it("needs an email record for a contact on a channel of emails, and no problem holds the address", () => {
+    const mails = channels.map((channel) => (channel.id === email ? { ...channel, address: [{ name: "address", required: true, pattern: "[^@]+@[^@]+", form: "an email address", optIn: true }] } : channel));
+    const mailed: CheckInConfig = { ...CONFIG, contacts: [{ id: "contact-m", channel: email, address: { address: "Contact-M@example.com" }, agreed: { at: "2025-11-01T12:00:00Z", way: "written", words: "check-in-contact/1" } }] };
+    const base = config([mailed]);
+    const off = loadConfig(base, mails, store).problems;
+    expect(off).toHaveLength(1);
+    expect(off[0]).toContain("opt-in list");
+    expect(off[0]?.toLowerCase()).not.toContain("contact-m@");
+    const listed = loadConfig({ ...base, optIn: [...(base.optIn ?? []), { email: "contact-m@example.com", at: "2025-11-01T12:00:00Z", way: "written", words: "email-consent/1" }] }, mails, store);
+    expect(listed.problems).toEqual([]);
+    expect(listed.checkIns?.get("daily")?.get("contact-m")).toEqual({ address: "Contact-M@example.com" });
   });
 
   it("finds two check-ins with one id, a contact off the opt-in list, a bad address and a missing code", () => {

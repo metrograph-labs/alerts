@@ -38,13 +38,15 @@ const reply = (body: string, status = 200, headers: Record<string, string> = {})
 /** This function makes a fetch whose transport gives the reply of `answer` for each request. */
 const fetchWith = (provider: OsvProvider, answer: (exchange: Exchange) => Reply) => {
   const sent: Exchange[] = [];
+  // The count of the requests that give a measured time. An optional request gives none.
+  const measured = { count: 0 };
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
     return answer(exchange);
   };
   const clock = { now: () => NOW, sleep: async () => undefined };
-  const options = { pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: provider.feed.type === "exports" ? BUCKET : API, rawUrl: RAW, minIntervalMs: 0, timeoutMs: 1000 };
-  return { fetch: createOsvFetch(provider, options), source: createOsvSource(provider, options), sent };
+  const options = { pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", baseUrl: provider.feed.type === "exports" ? BUCKET : API, rawUrl: RAW, minIntervalMs: 0, timeoutMs: 1000, limits: { limit: (_source: unknown, hand: number) => hand, note: () => void (measured.count += 1) } };
+  return { fetch: createOsvFetch(provider, options), source: createOsvSource(provider, options), sent, measured };
 };
 const observationsOf = (outcome: FetchOutcome): readonly Observation[] => (outcome.ok ? outcome.observations : []);
 const bodiesOf = (outcome: FetchOutcome): readonly Record<string, unknown>[] => observationsOf(outcome).map((observation) => JSON.parse(observation.body) as Record<string, unknown>);
@@ -199,7 +201,7 @@ describe("the fetch of the exports", () => {
   it("reads only the changed MAL records after the cursor, and moves the cursor", async () => {
     const list = readChanges(LIST, true);
     const tenth = list.changes[9]!;
-    const { fetch, sent } = fetchWith(EXPORTS, bucket('"v1"'));
+    const { fetch, sent, measured } = fetchWith(EXPORTS, bucket('"v1"'));
     const outcome = await fetch({ watch: WATCH, cursor: { npm: positionText(tenth), PyPI: positionText(tenth) } }, undefined);
     expect(outcome.ok).toBe(true);
     const lists = sent.filter((exchange) => exchange.url.endsWith("/modified_id.csv"));
@@ -216,6 +218,8 @@ describe("the fetch of the exports", () => {
     // The bucket has one of the records. A record that it does not find gives no observation.
     expect(bodies.slice(1).map((body) => body["id"])).toEqual(["MAL-2026-20607"]);
     expect(readPosition(cursorOf(outcome)["npm"])).toEqual({ order: list.changes[0]!.order, id: list.changes[0]!.id });
+    expect(measured.count).toBe(sent.filter((exchange) => exchange.url.endsWith("/modified_id.csv")).length);
+    expect(measured.count).toBeLessThan(sent.length);
   });
 
   it("reads no record and no list text again when the lists did not change", async () => {
@@ -291,7 +295,7 @@ describe("the fetch of the GitHub repository", () => {
   });
 
   it("reads each new MAL file of the compare at the head commit, with one request to the API", async () => {
-    const { fetch, sent } = fetchWith(GITHUB, github);
+    const { fetch, sent, measured } = fetchWith(GITHUB, github);
     const outcome = await fetch({ watch: WATCH, cursor: { base: BASE } }, undefined);
     expect(sent.filter((exchange) => new URL(exchange.url).origin === API)).toHaveLength(1);
     expect(sent[0]!.url).toBe(`${API}/repos/ossf/malicious-packages/compare/${BASE}...main`);
@@ -304,6 +308,8 @@ describe("the fetch of the GitHub repository", () => {
     expect(JSON.stringify(bodies[0])).not.toMatch(/author|email|name/);
     expect(readGithubCursor(cursorOf(outcome))).toMatchObject({ offset: 0 });
     expect(readGithubCursor(cursorOf(outcome))!.base.startsWith(HEAD)).toBe(true);
+    expect(measured.count).toBe(sent.filter((exchange) => new URL(exchange.url).origin === API).length);
+    expect(measured.count).toBeLessThan(sent.length);
   });
 
   it("gives the files of the folders with a MAL id, in the order of their paths", () => {

@@ -9,7 +9,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { sourceIdOf, type FeedPlaces, type GtfsFeed } from "./feed.ts";
@@ -39,6 +39,8 @@ export interface GtfsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `FEED_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
   /**
    * This function gives the places of the feed at each map (AL-83). Thus a new read of the static feed needs no new start.
    * When it gives `undefined`, the map uses the field `places` of the feed.
@@ -116,6 +118,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
     // A server that gives its own type, for example `application/protocol-buffer`, refuses an Accept with no `*/*` by a 406 (AL-284).
     headers: { accept: acceptAny("application/x-protobuf, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
+    limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;

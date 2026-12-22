@@ -22,6 +22,8 @@ const json = (body: unknown, status = 200): Reply => ({ status, statusText: stat
 /** This function makes a fetch whose transport gives the reply of each method by the end of the URL. */
 const fetchWith = (replies: Partial<Record<Method, Reply | Error>>) => {
   const sent: Exchange[] = [];
+  // The count of the requests that give a measured time. An optional request gives none.
+  const measured = { count: 0 };
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
     const method = exchange.url.slice(exchange.url.lastIndexOf("/") + 1) as Method;
@@ -31,16 +33,17 @@ const fetchWith = (replies: Partial<Record<Method, Reply | Error>>) => {
   };
   let time = AT;
   const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  const fetch = createBomSwsFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", apiKey: KEY, baseUrl: `${BASE}/`, minIntervalMs: 0, timeoutMs: 1000 });
-  return { fetch: () => fetch({ watch: WATCH }), sent };
+  const fetch = createBomSwsFetch({ pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, userAgent: "alerts-tests", apiKey: KEY, baseUrl: `${BASE}/`, minIntervalMs: 0, timeoutMs: 1000, limits: { limit: (_source, hand) => hand, note: () => void (measured.count += 1) } });
+  return { fetch: () => fetch({ watch: WATCH }), sent, measured };
 };
 
 const observationsOf = (outcome: FetchOutcome) => (outcome.ok ? outcome.observations : []);
 
 describe("createBomSwsFetch", () => {
   it("sends a POST to each method with the key in its body, and gives one observation for each item", async () => {
-    const { fetch, sent } = fetchWith({ [METHODS.alert]: json({ data: [ALERT] }), [METHODS.kIndex]: json({ data: [K_INDEX] }) });
+    const { fetch, sent, measured } = fetchWith({ [METHODS.alert]: json({ data: [ALERT] }), [METHODS.kIndex]: json({ data: [K_INDEX] }) });
     const outcome = await fetch();
+    expect(measured.count).toBe(2);
     expect(sent.map((exchange) => [exchange.method, exchange.url])).toEqual([
       ["POST", `${BASE}/get-mag-alert`],
       ["POST", `${BASE}/get-mag-warning`],

@@ -7,7 +7,7 @@ import { checkCanary } from "./check.ts";
 import { memorySpendStore, type Ask } from "@mark1russell7/alerts-news-reader";
 import { HostScheduler } from "polite-crawler/politeness";
 
-import { createNewsFetch, cursorOf, MAX_LADDER_READS, MAX_SEEN, NEWS_QUERY, NEWS_THEMES, readCursor, RULES_ONLY_LIMIT } from "./fetch.ts";
+import { createNewsFetch, cursorOf, LADDER_READ_BUDGET_MS, MAX_LADDER_READS, MAX_SEEN, NEWS_QUERY, NEWS_THEMES, readCursor, RULES_ONLY_LIMIT } from "./fetch.ts";
 import { ANSWERS, ARTLIST, fakeAsk, fakeLadder, fetchWith, json, NOW } from "./fixtures.ts";
 import { mapObservation } from "./map.ts";
 
@@ -72,6 +72,31 @@ describe("the limit of the ladder reads", () => {
     const second = await harness.fetch();
     expect(second).toMatchObject({ ok: true, complete: true });
     expect(ask.calls).toHaveLength(MAX_LADDER_READS + 3);
+  });
+});
+
+describe("the time of the ladder reads", () => {
+  it("stops after the read budget, keeps the cursor of its reads, and the next fetch reads the rest", async () => {
+    // Each model call takes more than the budget. Thus one fetch reads one flagged article.
+    const late = { advance: (_ms: number): void => undefined };
+    const ask = fakeAsk((request) => {
+      late.advance(LADDER_READ_BUDGET_MS);
+      return ANSWERS(request);
+    });
+    const run = fetchWith(() => json(ARTLIST), fakeLadder(ask));
+    late.advance = run.advance;
+    const first = await run.fetch();
+    expect(first).toMatchObject({ ok: true, complete: false });
+    expect(ask.calls).toHaveLength(1);
+    const titles = new Set(ask.calls.map((call) => call.user));
+    for (let round = 0; round < 10; round += 1) {
+      const next = await run.fetch();
+      if (next.ok && next.complete) break;
+    }
+    for (const call of ask.calls) titles.add(call.user);
+    // Each article costs one call, and no article costs two.
+    expect(ask.calls.length).toBeGreaterThan(1);
+    expect(titles.size).toBe(ask.calls.length);
   });
 });
 

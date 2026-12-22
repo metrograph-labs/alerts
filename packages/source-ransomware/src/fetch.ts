@@ -7,7 +7,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { acceptAny, createRequester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { CLAIM_LIFE_MS, DAY_MS, type ClaimBody } from "./claim.ts";
@@ -39,6 +39,8 @@ export interface RansomFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is `FEED_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /**
@@ -72,6 +74,7 @@ export function createRansomFetch(provider: RansomProvider, options: RansomFetch
     headers: { accept: acceptAny(provider.accept), "user-agent": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
+    limits: options.limits,
   });
   const now = options.pace.now;
   const conditions = new Map<string, Condition>();

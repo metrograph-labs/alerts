@@ -3,7 +3,7 @@ import { AWS_DESCRIPTOR } from "@mark1russell7/alerts-source-aws";
 import { AZURE_DESCRIPTOR } from "@mark1russell7/alerts-source-azure";
 import { BOM_SWS_DESCRIPTOR } from "@mark1russell7/alerts-source-bom-sws";
 import { NOTICE_PROVIDERS, noticeDescriptor } from "@mark1russell7/alerts-source-breach-notices";
-import { ANOMALIES_DESCRIPTOR, OUTAGES_DESCRIPTOR } from "@mark1russell7/alerts-source-cloudflare-radar";
+import { ANOMALIES_DESCRIPTOR, ATTACKS_L3_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, DNS_DESCRIPTOR, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, OUTAGES_DESCRIPTOR } from "@mark1russell7/alerts-source-cloudflare-radar";
 import { KEV_DESCRIPTOR } from "@mark1russell7/alerts-source-cisa-kev";
 import { CERT_PROVIDERS, certDescriptor } from "@mark1russell7/alerts-source-cert-feeds";
 import { CSAF_PROVIDERS, csafDescriptor } from "@mark1russell7/alerts-source-csaf";
@@ -21,6 +21,11 @@ import { IEM_DESCRIPTOR } from "@mark1russell7/alerts-source-iem";
 import { IPAWS_DESCRIPTOR } from "@mark1russell7/alerts-source-ipaws";
 import { NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { NWWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nwws";
+import { FDIC_DESCRIPTOR } from "@mark1russell7/alerts-source-fdic";
+import { FED_DESCRIPTOR } from "@mark1russell7/alerts-source-fed-rss";
+import { MANIFOLD_DESCRIPTOR } from "@mark1russell7/alerts-source-manifold";
+import { WIKIMEDIA_DESCRIPTOR } from "@mark1russell7/alerts-source-wikimedia";
+import { FUEL_PROVIDER, FX_PROVIDER, VIX_PROVIDER } from "@mark1russell7/alerts-source-market-prices";
 import { HALTS_DESCRIPTOR } from "@mark1russell7/alerts-source-nasdaq-halts";
 import { OSV_PROVIDERS, osvDescriptor } from "@mark1russell7/alerts-source-osv";
 import { RANSOM_PROVIDERS, ransomDescriptor } from "@mark1russell7/alerts-source-ransomware";
@@ -36,7 +41,7 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-azure": [AZURE_DESCRIPTOR],
   "@mark1russell7/alerts-source-bom-sws": [BOM_SWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-breach-notices": NOTICE_PROVIDERS.map((provider) => noticeDescriptor(provider)),
-  "@mark1russell7/alerts-source-cloudflare-radar": [OUTAGES_DESCRIPTOR, ANOMALIES_DESCRIPTOR],
+  "@mark1russell7/alerts-source-cloudflare-radar": [OUTAGES_DESCRIPTOR, ANOMALIES_DESCRIPTOR, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, ATTACKS_L3_DESCRIPTOR, DNS_DESCRIPTOR],
   "@mark1russell7/alerts-source-cisa-kev": [KEV_DESCRIPTOR],
   "@mark1russell7/alerts-source-eia-930": [EIA_930_DESCRIPTOR],
   "@mark1russell7/alerts-source-emsc": [EMSC_DESCRIPTOR],
@@ -54,6 +59,11 @@ const DESCRIPTORS: Readonly<Record<string, readonly SourceDescriptor[]>> = {
   "@mark1russell7/alerts-source-ipaws": [IPAWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-nws-api": [NWS_DESCRIPTOR],
   "@mark1russell7/alerts-source-nwws": [NWWS_DESCRIPTOR],
+  "@mark1russell7/alerts-source-fdic": [FDIC_DESCRIPTOR],
+  "@mark1russell7/alerts-source-fed-rss": [FED_DESCRIPTOR],
+  "@mark1russell7/alerts-source-manifold": [MANIFOLD_DESCRIPTOR],
+  "@mark1russell7/alerts-source-wikimedia": [WIKIMEDIA_DESCRIPTOR],
+  "@mark1russell7/alerts-source-market-prices": [FX_PROVIDER.descriptor, VIX_PROVIDER.descriptor, FUEL_PROVIDER.descriptor],
   "@mark1russell7/alerts-source-nasdaq-halts": [HALTS_DESCRIPTOR],
   "@mark1russell7/alerts-source-osv": OSV_PROVIDERS.map((provider) => osvDescriptor(provider)),
   "@mark1russell7/alerts-source-ransomware": RANSOM_PROVIDERS.map((provider) => ransomDescriptor(provider)),

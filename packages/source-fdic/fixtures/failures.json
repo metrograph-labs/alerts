@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "total": 4120,
+    "parameters": {
+      "sort_by": "FAILDATE",
+      "sort_order": "DESC",
+      "limit": "60"
+    },
+    "index": {
+      "name": "failures_1766000000000",
+      "createTimestamp": "2026-12-21T09:00:00Z"
+    }
+  },
+  "data": [
+    {
+      "data": {
+        "ID": "9003",
+        "NAME": "SAMPLE RIVER BANK",
+        "CERT": 90001,
+        "CITY": "SPRINGFIELD",
+        "PSTALP": "IL",
+        "FAILDATE": "12/18/2026",
+        "RESTYPE": "FAILURE",
+        "RESTYPE1": "PA",
+        "BIDNAME": "EXAMPLE NATIONAL BANK",
+        "BIDCITY": "PEORIA",
+        "BIDSTATE": "IL",
+        "QBFASSET": 612340,
+        "QBFDEP": 540120
+      },
+      "score": 1
+    },
+    {
+      "data": {
+        "ID": "9002",
+        "NAME": "SAMPLE HILL SAVINGS",
+        "CERT": 90002,
+        "CITY": "SALEM",
+        "PSTALP": "OR",
+        "FAILDATE": "12/4/2026",
+        "RESTYPE": "FAILURE",
+        "RESTYPE1": "PO",
+        "BIDNAME": null,
+        "QBFASSET": 48200,
+        "QBFDEP": 45100
+      },
+      "score": 1
+    },
+    {
+      "data": {
+        "ID": "9001",
+        "NAME": "SAMPLE HARBOR BANK",
+        "CERT": 90003,
+        "CITY": "DOVER",
+        "PSTALP": "DE",
+        "FAILDATE": "12/1/2026",
+        "RESTYPE": "ASSISTANCE",
+        "RESTYPE1": "A/A",
+        "QBFASSET": 1200000,
+        "QBFDEP": 900000
+      },
+      "score": 1
+    },
+    {
+      "data": {
+        "ID": "9000",
+        "NAME": "SAMPLE OLD BANK",
+        "CERT": 90004,
+        "CITY": "AUSTIN",
+        "PSTALP": "TX",
+        "FAILDATE": "1/16/2026",
+        "RESTYPE": "FAILURE",
+        "RESTYPE1": "PA",
+        "BIDNAME": "EXAMPLE STATE BANK",
+        "QBFASSET": 99000,
+        "QBFDEP": 91000
+      },
+      "score": 1
+    }
+  ],
+  "totals": {
+    "count": 4120
+  }
+}

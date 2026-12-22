@@ -7,7 +7,7 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits, type Requested } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
@@ -49,6 +49,8 @@ export interface BomSwsFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -155,6 +157,7 @@ export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFe
     secrets,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    limits: options.limits,
   });
   const now = options.pace.now;
 
@@ -162,7 +165,7 @@ export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFe
     const observations: Observation[] = [];
     let complete = true;
     for (const [method, what] of FETCH_METHODS) {
-      const requested = await requester.get({ path: `/${method}`, what, body: requestBody(method, options.apiKey) }, signal);
+      const requested = await requester.get({ path: `/${method}`, what, body: requestBody(method, options.apiKey), optional: method === METHODS.kIndex }, signal);
       if (!requested.ok) {
         if (method === METHODS.kIndex) continue;
         return { ok: false, failure: failureOfRequest(requested) };

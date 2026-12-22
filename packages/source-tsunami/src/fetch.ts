@@ -8,7 +8,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { splitFeed } from "@mark1russell7/alerts-format-cap";
 import type { Condition, Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -33,6 +33,8 @@ export interface TsunamiFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -82,6 +84,7 @@ export function createTsunamiFetch(options: TsunamiFetchOptions): (input: Tsunam
     headers: { accept: "application/cap+xml, application/xml, text/xml", "user-agent": options.userAgent },
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    limits: options.limits,
   });
   const now = options.pace.now;
   const conditions = new Map<string, Condition>();

@@ -8,7 +8,7 @@
  */
 
 import { observationId, watchedStates, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { censusOf } from "./census.ts";
@@ -42,6 +42,8 @@ export interface FaaFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -100,6 +102,7 @@ export function createFaaFetch(options: FaaFetchOptions): (input: FaaFetchInput,
     headers: { accept: "application/xml", "user-agent": options.userAgent },
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    limits: options.limits,
   });
   const now = options.pace.now;
 

@@ -140,8 +140,14 @@ function hostGauges(meter: Meter, note: () => HostNote | undefined): void {
 /** The shortest history of the free memory that gives a floor: 7 days. A shorter history does not hold the weekly jobs of the host. */
 export const HOST_FLOOR_SPAN: Duration = 7 * 86_400_000;
 
-/** The history that the floor reads before its time: `HOST_FLOOR_SPAN` and one day. */
-export const HOST_FLOOR_WINDOW: Duration = HOST_FLOOR_SPAN + 86_400_000;
+/**
+ * The time before a reading can teach the floor: one day. A low memory that lasts gives low readings, and these readings
+ * must not lower the floor while the warning is open. A new normal level of the host teaches the floor after this time.
+ */
+export const HOST_FLOOR_HOLD: Duration = 86_400_000;
+
+/** The history that the floor reads before its time: `HOST_FLOOR_SPAN` and `HOST_FLOOR_HOLD`. */
+export const HOST_FLOOR_WINDOW: Duration = HOST_FLOOR_SPAN + HOST_FLOOR_HOLD;
 
 /** The fewest readings of the free memory that give a floor. A write each minute gives this count in less than one day. */
 export const HOST_FLOOR_POINTS = 1_000;
@@ -154,7 +160,7 @@ export const HOST_FLOOR_EVERY: Duration = 3_600_000;
 
 /**
  * This function gives the floor of the free memory of the host in bytes at the time `at`. The floor comes from the
- * readings of the measure `memory-available-bytes` of one copy in `HOST_FLOOR_WINDOW` before `at`.
+ * readings of the measure `memory-available-bytes` of one copy in `HOST_FLOOR_WINDOW` before `at`, without the readings of the last `HOST_FLOOR_HOLD`.
  *
  * - The floor is the `HOST_FLOOR_QUANTILE` quantile of the values minus their noise floor (2 standard deviations), and 0 or more.
  * - With fewer than `HOST_FLOOR_POINTS` values, or with no value `HOST_FLOOR_SPAN` or more before `at`, the function gives `undefined`.
@@ -164,7 +170,7 @@ export function hostMemoryFloor(readings: readonly Reading[], at: Instant): numb
   const values: number[] = [];
   let oldest = Infinity;
   for (const reading of readings) {
-    if (reading.measure !== HOST_AVAILABLE_MEASURE || reading.at > at || reading.at < at - HOST_FLOOR_WINDOW) continue;
+    if (reading.measure !== HOST_AVAILABLE_MEASURE || reading.at > at - HOST_FLOOR_HOLD || reading.at < at - HOST_FLOOR_WINDOW) continue;
     if (!(Number.isFinite(reading.value) && reading.value >= 0)) continue;
     values.push(reading.value);
     oldest = Math.min(oldest, reading.at);

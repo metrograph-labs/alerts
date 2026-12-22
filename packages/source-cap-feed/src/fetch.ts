@@ -8,7 +8,7 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type Requester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
 import { readCapIndex, splitFeed, type CapIndexEntry } from "@mark1russell7/alerts-format-cap";
 import type { Condition, Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -38,6 +38,8 @@ export interface CapFeedFetchOptions {
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
   readonly timeoutMs?: number;
+  /** The limits from the measured request times. With them, `timeoutMs` is the floor of the limit of each request. */
+  readonly limits?: RequestLimits;
 }
 
 /** The input of the fetch function, as the contract gives it. */
@@ -122,6 +124,7 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
       headers: { accept: acceptAny(ACCEPT), "user-agent": options.userAgent },
       ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
       ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+      limits: options.limits,
     });
     requesters.set(base, requester);
     return requester;
@@ -186,7 +189,7 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
       if (state.observation !== undefined || state.base === undefined || state.failures >= SET_ASIDE_AFTER) continue;
       asked += 1;
       const url = new URL(state.url);
-      const requested = await requesterOf(state.base).get({ path: `${url.pathname}${url.search}`, what: `a message of the CAP feed ${feed.title}` }, signal);
+      const requested = await requesterOf(state.base).get({ path: `${url.pathname}${url.search}`, what: `a message of the CAP feed ${feed.title}`, optional: true }, signal);
       if (!requested.ok) {
         failure = requested.failure;
         if (requested.failure.kind !== "refused") break;

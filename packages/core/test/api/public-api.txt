@@ -52,6 +52,7 @@ CHECK_IN_LINK_TITLE: build/index.d.ts#CHECK_IN_LINK_TITLE
 CHECK_IN_MACHINE: build/index.d.ts#CHECK_IN_MACHINE
 CHECK_IN_MOST: build/index.d.ts#CHECK_IN_MOST
 CHECK_IN_PRESS_TEXT: build/index.d.ts#CHECK_IN_PRESS_TEXT
+CHECK_IN_RECEIPT_TIME: build/index.d.ts#CHECK_IN_RECEIPT_TIME
 CHECK_IN_SYSTEM: build/index.d.ts#CHECK_IN_SYSTEM
 CHECK_IN_WORDS: build/index.d.ts#CHECK_IN_WORDS
 CLOCK_KIND: build/index.d.ts#CLOCK_KIND
@@ -124,6 +125,7 @@ ConfigPart: build/index.d.ts#ConfigPart
 ContactConfig: build/index.d.ts#ContactConfig
 ContactLookup: build/index.d.ts#ContactLookup
 ContactServices: build/index.d.ts#ContactServices
+CopyAttention: build/index.d.ts#CopyAttention
 CopyBilling: build/index.d.ts#CopyBilling
 CopyBillingConfig: build/index.d.ts#CopyBillingConfig
 CopyBillingState: build/index.d.ts#CopyBillingState
@@ -131,6 +133,7 @@ CopyHealth: build/index.d.ts#CopyHealth
 CopyListen: build/index.d.ts#CopyListen
 CopyMeasureOptions: build/index.d.ts#CopyMeasureOptions
 CopyMesh: build/index.d.ts#CopyMesh
+CopyNews: build/index.d.ts#CopyNews
 CopyPeer: build/index.d.ts#CopyPeer
 CopyRead: build/index.d.ts#CopyRead
 CopySettings: build/index.d.ts#CopySettings
@@ -270,7 +273,9 @@ HELD_SHOWN: build/index.d.ts#HELD_SHOWN
 HISTORY_BUCKET: build/index.d.ts#HISTORY_BUCKET
 HISTORY_FORMAT: build/index.d.ts#HISTORY_FORMAT
 HISTORY_STEP_ITEMS: build/index.d.ts#HISTORY_STEP_ITEMS
+HOLDING_SYSTEMS: build/index.d.ts#HOLDING_SYSTEMS
 HOLD_PERSONS: build/index.d.ts#HOLD_PERSONS
+HOLD_TOKEN_LIMIT: build/index.d.ts#HOLD_TOKEN_LIMIT
 HealthOptions: build/index.d.ts#HealthOptions
 HealthPayload: build/index.d.ts#HealthPayload
 HealthPayloadInput: build/index.d.ts#HealthPayloadInput
@@ -287,6 +292,7 @@ HistoryInput: build/index.d.ts#HistoryInput
 HistoryPayload: build/index.d.ts#HistoryPayload
 HistoryPlace: build/index.d.ts#HistoryPlace
 HistoryRegion: build/index.d.ts#HistoryRegion
+HoldingsConfig: build/index.d.ts#HoldingsConfig
 ID_SCHEME: build/index.d.ts#ID_SCHEME
 INCIDENT_SUBJECT: build/index.d.ts#INCIDENT_SUBJECT
 INDICATOR_AREA_KINDS: build/index.d.ts#INDICATOR_AREA_KINDS
@@ -341,6 +347,7 @@ LOOP_KIND: build/index.d.ts#LOOP_KIND
 LastBlock: build/index.d.ts#LastBlock
 LastEnd: build/index.d.ts#LastEnd
 LastEndReport: build/index.d.ts#LastEndReport
+LastHold: build/index.d.ts#LastHold
 LateOptions: build/index.d.ts#LateOptions
 Lateness: build/index.d.ts#Lateness
 LatenessFolds: build/index.d.ts#LatenessFolds
@@ -441,6 +448,7 @@ OBSERVE_DIGEST_PER_DAY: build/index.d.ts#OBSERVE_DIGEST_PER_DAY
 OBSERVE_WINDOW: build/index.d.ts#OBSERVE_WINDOW
 ONLY_COPY: build/index.d.ts#ONLY_COPY
 OPERATOR_SYSTEMS: build/index.d.ts#OPERATOR_SYSTEMS
+OPT_IN_KINDS: build/index.d.ts#OPT_IN_KINDS
 OPT_IN_WAYS: build/index.d.ts#OPT_IN_WAYS
 OPT_IN_WORDS: build/index.d.ts#OPT_IN_WORDS
 ORIGIN_RANK: build/index.d.ts#ORIGIN_RANK
@@ -460,6 +468,7 @@ ObservedPerson: build/index.d.ts#ObservedPerson
 Operation: build/index.d.ts#Operation
 OptInChange: build/index.d.ts#OptInChange
 OptInConfig: build/index.d.ts#OptInConfig
+OptInKind: build/index.d.ts#OptInKind
 OptInRecord: build/index.d.ts#OptInRecord
 OptInWay: build/index.d.ts#OptInWay
 Outage: build/index.d.ts#Outage
@@ -769,6 +778,7 @@ contactConfigSchema: build/index.d.ts#contactConfigSchema
 contactMessage: build/index.d.ts#contactMessage
 contactPerson: build/index.d.ts#contactPerson
 contextSource: build/index.d.ts#contextSource
+copyAttentionSchema: build/index.d.ts#copyAttentionSchema
 copyBillingConfigSchema: build/index.d.ts#copyBillingConfigSchema
 copyDarkAt: build/index.d.ts#copyDarkAt
 copyHealthSchema: build/index.d.ts#copyHealthSchema
@@ -777,6 +787,7 @@ copyListenSchema: build/index.d.ts#copyListenSchema
 copyMeasure: build/index.d.ts#copyMeasure
 copyMemoryAt: build/index.d.ts#copyMemoryAt
 copyMeshSchema: build/index.d.ts#copyMeshSchema
+copyNewsSchema: build/index.d.ts#copyNewsSchema
 copyPeerSchema: build/index.d.ts#copyPeerSchema
 copyProblems: build/index.d.ts#copyProblems
 copyReadSchema: build/index.d.ts#copyReadSchema
@@ -888,6 +899,8 @@ historyTimes: build/index.d.ts#historyTimes
 historyView: build/index.d.ts#historyView
 holdKey: build/index.d.ts#holdKey
 holdPlaces: build/index.d.ts#holdPlaces
+holdingWatches: build/index.d.ts#holdingWatches
+holdingsConfigSchema: build/index.d.ts#holdingsConfigSchema
 hostSleeps: build/index.d.ts#hostSleeps
 inAudience: build/index.d.ts#inAudience
 inQuietWindow: build/index.d.ts#inQuietWindow
@@ -932,6 +945,7 @@ knownKind: build/index.d.ts#knownKind
 knowsReport: build/index.d.ts#knowsReport
 lastBlockSchema: build/index.d.ts#lastBlockSchema
 lastEndReportSchema: build/index.d.ts#lastEndReportSchema
+lastHoldSchema: build/index.d.ts#lastHoldSchema
 lastRound: build/index.d.ts#lastRound
 lastRun: build/index.d.ts#lastRun
 lateRetirements: build/index.d.ts#lateRetirements
@@ -1008,8 +1022,10 @@ observeVerdict: build/index.d.ts#observeVerdict
 operationSchema: build/index.d.ts#operationSchema
 optInConfigSchema: build/index.d.ts#optInConfigSchema
 optInFields: build/index.d.ts#optInFields
+optInKey: build/index.d.ts#optInKey
 optInProblems: build/index.d.ts#optInProblems
 optInTime: build/index.d.ts#optInTime
+optInValue: build/index.d.ts#optInValue
 optedIn: build/index.d.ts#optedIn
 outageAudit: build/index.d.ts#outageAudit
 outageConfigSchema: build/index.d.ts#outageConfigSchema
@@ -1195,6 +1211,7 @@ useUnreadAt: build/index.d.ts#useUnreadAt
 versRangeCheck: build/index.d.ts#versRangeCheck
 watchProblems: build/index.d.ts#watchProblems
 watchSchema: build/index.d.ts#watchSchema
+watchWithHoldings: build/index.d.ts#watchWithHoldings
 watchedDrillMiss: build/index.d.ts#watchedDrillMiss
 watchedDrillReportAt: build/index.d.ts#watchedDrillReportAt
 watchedPlaceSchema: build/index.d.ts#watchedPlaceSchema
@@ -1520,6 +1537,9 @@ export declare const CHECK_IN_MOST: Duration;
 ### build/index.d.ts#CHECK_IN_PRESS_TEXT
 export declare const CHECK_IN_PRESS_TEXT = "Press 1 to check in.";
 
+### build/index.d.ts#CHECK_IN_RECEIPT_TIME
+export declare const CHECK_IN_RECEIPT_TIME: Duration;
+
 ### build/index.d.ts#CHECK_IN_SYSTEM
 export declare const CHECK_IN_SYSTEM = "alerts.checkin";
 
@@ -1816,6 +1836,7 @@ export interface CheckInConfig {
   readonly zone: string;
   readonly live?: boolean;
   readonly drill?: boolean;
+  readonly receipt?: boolean;
   readonly schedule?: CheckInSchedule;
   readonly ladder?: Partial<CheckInLadder>;
   readonly code?: SecretRef;
@@ -1855,6 +1876,7 @@ export interface CheckInContactSend {
   readonly wait: Duration;
   readonly last: Instant;
   readonly at: Instant;
+  readonly expires?: Instant;
 }
 
 ### build/index.d.ts#CheckInContext
@@ -1984,6 +2006,11 @@ export interface ContactLookup {
 ### build/index.d.ts#ContactServices
 export type ContactServices = (channel: ChannelId, address: Address) => readonly NodeKey[];
 
+### build/index.d.ts#CopyAttention
+export interface CopyAttention {
+  readonly megabytesPerDay: number;
+}
+
 ### build/index.d.ts#CopyBilling
 export interface CopyBilling {
   readonly state: CopyBillingState;
@@ -2031,6 +2058,12 @@ export interface CopyMesh {
   readonly levels?: readonly Level[];
 }
 
+### build/index.d.ts#CopyNews
+export interface CopyNews {
+  readonly cap?: number;
+  readonly geocode?: boolean;
+}
+
 ### build/index.d.ts#CopyPeer
 export interface CopyPeer {
   readonly id: string;
@@ -2060,6 +2093,8 @@ export interface CopySettings {
   readonly leaveSources?: readonly SourceId[];
   readonly sounder?: CopySounder;
   readonly mesh?: CopyMesh;
+  readonly news?: CopyNews;
+  readonly attention?: CopyAttention;
   readonly drift?: DriftConfig;
   readonly memory?: MemoryConfig;
   readonly phoneIntake?: string;
@@ -3011,7 +3046,7 @@ export declare const HEALTH_EVENTS: {
 };
 
 ### build/index.d.ts#HEALTH_FORMAT
-export declare const HEALTH_FORMAT = "alerts-health/6";
+export declare const HEALTH_FORMAT = "alerts-health/7";
 
 ### build/index.d.ts#HEALTH_KIND
 export declare const HEALTH_KIND = "system.health";
@@ -3031,8 +3066,14 @@ export declare const HISTORY_FORMAT = "alerts-history/1";
 ### build/index.d.ts#HISTORY_STEP_ITEMS
 export declare const HISTORY_STEP_ITEMS = 2048;
 
+### build/index.d.ts#HOLDING_SYSTEMS
+export declare const HOLDING_SYSTEMS: Readonly<Record<keyof HoldingsConfig, string>>;
+
 ### build/index.d.ts#HOLD_PERSONS
 export declare const HOLD_PERSONS = 1e3;
+
+### build/index.d.ts#HOLD_TOKEN_LIMIT
+export declare const HOLD_TOKEN_LIMIT = 64;
 
 ### build/index.d.ts#HealthOptions
 export interface HealthOptions {
@@ -3055,6 +3096,7 @@ export interface HealthPayload {
   readonly balances: readonly BalanceHealth[];
   readonly reads: readonly ReadHealth[];
   readonly channels: readonly ChannelHealth[];
+  readonly lastHold?: LastHold;
 }
 
 ### build/index.d.ts#HealthPayloadInput
@@ -3072,6 +3114,7 @@ export interface HealthPayloadInput {
   readonly channelDown?: ChannelDownPolicy;
   readonly secrets?: readonly Secret[];
   readonly longDownAfter?: Duration;
+  readonly lastHold?: LastHold;
 }
 
 ### build/index.d.ts#HealthSource
@@ -3190,6 +3233,14 @@ export interface HistoryPlace {
 export interface HistoryRegion {
   readonly code: RegionCode;
   readonly shapes: readonly MapShape[];
+}
+
+### build/index.d.ts#HoldingsConfig
+export interface HoldingsConfig {
+  readonly securities?: readonly string[];
+  readonly banks?: readonly string[];
+  readonly currencies?: readonly string[];
+  readonly prices?: readonly string[];
 }
 
 ### build/index.d.ts#ID_SCHEME
@@ -3488,6 +3539,14 @@ export interface LastEnd {
 ### build/index.d.ts#LastEndReport
 export interface LastEndReport extends LastEnd {
   readonly startedAt: Instant;
+}
+
+### build/index.d.ts#LastHold
+export interface LastHold {
+  readonly token: string;
+  readonly from: Instant;
+  readonly to: Instant;
+  readonly expired: boolean;
 }
 
 ### build/index.d.ts#LateOptions
@@ -4116,6 +4175,9 @@ export declare const ONLY_COPY: CopySettings;
 ### build/index.d.ts#OPERATOR_SYSTEMS
 export declare const OPERATOR_SYSTEMS: readonly string[];
 
+### build/index.d.ts#OPT_IN_KINDS
+export declare const OPT_IN_KINDS: Readonly<Record<string, OptInKind>>;
+
 ### build/index.d.ts#OPT_IN_WAYS
 export declare const OPT_IN_WAYS: readonly ["written", "spoken"];
 
@@ -4254,15 +4316,20 @@ export interface OptInChange {
 
 ### build/index.d.ts#OptInConfig
 export interface OptInConfig {
-  readonly number: AddressValue;
+  readonly number?: AddressValue;
+  readonly email?: AddressValue;
   readonly at: string;
   readonly way: OptInWay;
   readonly words: string;
 }
 
+### build/index.d.ts#OptInKind
+export type OptInKind = "number" | "email";
+
 ### build/index.d.ts#OptInRecord
 export interface OptInRecord {
-  readonly number: string;
+  readonly number?: string;
+  readonly email?: string;
   readonly at: string;
   readonly way: OptInWay;
   readonly words: string;
@@ -4369,6 +4436,7 @@ export interface PassedFetch {
 export interface PersonConfig {
   readonly watch: PersonWatch;
   readonly defaults?: InterestDefaultsConfig;
+  readonly holdings?: HoldingsConfig;
   readonly label?: string;
   readonly policies?: readonly EscalationPolicy[];
 }
@@ -5897,6 +5965,9 @@ export declare function contactPerson(checkIn: string, contact: string): PersonI
 ### build/index.d.ts#contextSource
 export declare function contextSource(source: SourceDescriptor): boolean;
 
+### build/index.d.ts#copyAttentionSchema
+export declare const copyAttentionSchema: z.ZodType<CopyAttention, CopyAttention>;
+
 ### build/index.d.ts#copyBillingConfigSchema
 export declare const copyBillingConfigSchema: z.ZodType<CopyBillingConfig, CopyBillingConfig>;
 
@@ -5920,6 +5991,9 @@ export declare function copyMemoryAt(watch: CopyWatch): Instant | undefined;
 
 ### build/index.d.ts#copyMeshSchema
 export declare const copyMeshSchema: z.ZodType<CopyMesh, CopyMesh>;
+
+### build/index.d.ts#copyNewsSchema
+export declare const copyNewsSchema: z.ZodType<CopyNews, CopyNews>;
 
 ### build/index.d.ts#copyPeerSchema
 export declare const copyPeerSchema: z.ZodType<CopyPeer, CopyPeer>;
@@ -6262,6 +6336,12 @@ export declare function holdKey(hold: Pick<EscalationHold, "incident" | "level" 
 ### build/index.d.ts#holdPlaces
 export declare function holdPlaces(holds: PlaceHolds, incidents: readonly Incident[], places: readonly WatchedPlace[], moving: (place: PlaceId) => boolean): PlaceHolds;
 
+### build/index.d.ts#holdingWatches
+export declare function holdingWatches(holdings: HoldingsConfig): SubjectWatch[];
+
+### build/index.d.ts#holdingsConfigSchema
+export declare const holdingsConfigSchema: z.ZodType<HoldingsConfig, HoldingsConfig>;
+
 ### build/index.d.ts#hostSleeps
 export declare function hostSleeps(steps: readonly ClockStep[], blocks: readonly LoopBlock[], period: Duration | undefined): DarkSpan[];
 
@@ -6393,6 +6473,9 @@ export declare const lastBlockSchema: z.ZodType<LastBlock, LastBlock>;
 
 ### build/index.d.ts#lastEndReportSchema
 export declare const lastEndReportSchema: z.ZodType<LastEndReport, LastEndReport>;
+
+### build/index.d.ts#lastHoldSchema
+export declare const lastHoldSchema: z.ZodType<LastHold, LastHold>;
 
 ### build/index.d.ts#lastRound
 export declare function lastRound(fetched: Readonly<Record<string, Instant>>): Instant | undefined;
@@ -6630,14 +6713,20 @@ export declare const optInConfigSchema: z.ZodType<OptInConfig, OptInConfig>;
 ### build/index.d.ts#optInFields
 export declare function optInFields(channel: Pick<ChannelDescriptor, "address">): readonly AddressField[];
 
+### build/index.d.ts#optInKey
+export declare function optInKey(value: string): string;
+
 ### build/index.d.ts#optInProblems
 export declare function optInProblems(records: readonly (OptInRecord | undefined)[]): string[];
 
 ### build/index.d.ts#optInTime
 export declare function optInTime(record: Pick<OptInRecord, "at">): Instant | undefined;
 
+### build/index.d.ts#optInValue
+export declare function optInValue(record: Pick<OptInRecord, "number" | "email">): string | undefined;
+
 ### build/index.d.ts#optedIn
-export declare function optedIn(records: readonly OptInRecord[], changes: readonly OptInChange[], number: string, at: Instant): boolean;
+export declare function optedIn(records: readonly OptInRecord[], changes: readonly OptInChange[], value: string, at: Instant): boolean;
 
 ### build/index.d.ts#outageAudit
 export declare function outageAudit(outages: readonly Outage[], chains: ReadonlyMap<PersonId, TryChain>, records: readonly TryRecord[], within: Duration): OutageReach[];
@@ -7190,6 +7279,9 @@ export declare function watchProblems(watches: readonly PersonWatch[]): string[]
 
 ### build/index.d.ts#watchSchema
 export declare const watchSchema: z.ZodType<Watch, Watch>;
+
+### build/index.d.ts#watchWithHoldings
+export declare function watchWithHoldings(watch: PersonWatch, holdings: HoldingsConfig | undefined): PersonWatch;
 
 ### build/index.d.ts#watchedDrillMiss
 export declare function watchedDrillMiss(watch: DrillWatch, copies: readonly CopyWatch[], at: Instant, held?: Instant, grace?: Duration): DrillWatchMiss | undefined;

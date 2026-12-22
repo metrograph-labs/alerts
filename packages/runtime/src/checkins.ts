@@ -11,22 +11,28 @@
  *   other copies (`checkInTrack`). Thus a tap on one copy ends the cycle on each copy.
  * - A copy with a rank above 0 waits its rank before each send (`rank`, `rankDelay` and `floors`). In that wait, the
  *   delivery of the copy of rank 0 comes by the exchange, thus the ledger has it and no second send goes.
+ * - A drill with `receipt` asks each contact for an acknowledgment. The step reads the receipt of each such message, and it
+ *   writes the acknowledgment to the log (`CHECK_IN_RECEIPT_POLL`).
  * - A dry plan (`live` is not true) sends nothing and cancels nothing. The step gives the plan to the view only.
  * - The check of a code compares the hashes of the two texts in a constant time. A tap with the duress code gives the same answer.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { WallClock } from "@mark1russell7/algebra/clock";
 import {
+  acknowledgmentOf,
   checkInPlan,
   contactMessage,
+  contactPerson,
   darkSpans,
   reminderMessage,
+  type Acknowledgment,
   type Address,
   type ChannelId,
   type ChannelProcedures,
   type CheckInConfig,
   type CheckInPlan,
   type Delivery,
+  type DeliveryStatus,
   type DownSpan,
   type Duration,
   type Instant,
@@ -46,6 +52,15 @@ import { earliest } from "./view.ts";
 
 /** The wait before a new try of a failed send or cancel of a check-in, when the channel gives no wait. */
 export const CHECK_IN_RETRY: Duration = 5 * 60_000;
+
+/** The time between two reads of the receipt of a message to a contact. */
+export const CHECK_IN_RECEIPT_POLL: Duration = 30_000;
+
+/**
+ * The time from a delivery to the last read of its receipt. It is longer than the repeats of a message (`CHECK_IN_RECEIPT_TIME`).
+ * Thus a restart does not read an old receipt again.
+ */
+export const CHECK_IN_RECEIPT_READS: Duration = 15 * 60_000;
 
 /** The options of the check-ins of a runtime. With no check-in in the configuration, the runtime has no such options. */
 export interface CheckInOptions {
@@ -113,6 +128,8 @@ export interface CheckInStep {
   readonly sent: readonly Delivery[];
   /** The delivery keys that the step cancelled. */
   readonly cancelled: readonly string[];
+  /** The acknowledgments of the contacts that the step wrote. Only a drill with `receipt` has them. */
+  readonly acknowledged: readonly Acknowledgment[];
   readonly failures: readonly CheckInFailure[];
   /** The ids of the events that the log has with another content. */
   readonly conflicts: readonly string[];
@@ -218,6 +235,9 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
   const flying = new Set<string>();
   const retryAt = new Map<string, Instant>();
   const landed: Delivery[] = [];
+  // The time of the last read of each receipt, and the keys of the receipts that ended.
+  const readAt = new Map<string, Instant>();
+  const settled = new Set<string>();
   let copies = 0;
 
   const deliveryEvent = (delivery: Delivery, time: Instant): RuntimeEvent => ({ ...envelope("delivery", `delivery:${delivery.key}`, time), delivery });
@@ -244,11 +264,30 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
     return [...reminders, ...contacts];
   };
 
+  // The deliveries of a drill whose receipt is open: a contact has the message, and the ledger has no acknowledgment of it.
+  const openReceipts = (config: CheckInConfig, at: Instant): Delivery[] => {
+    if (config.receipt !== true || config.live !== true) return [];
+    const persons = new Set<string>(config.contacts.map((contact) => contactPerson(config.id, contact.id)));
+    const { deliveries, acks } = context.state().merge;
+    return deliveries.filter(
+      (delivery) =>
+        delivery.receipt !== undefined &&
+        delivery.level === "life-safety" &&
+        persons.has(delivery.person) &&
+        at - delivery.at <= CHECK_IN_RECEIPT_READS &&
+        !left.has(delivery.channel) &&
+        !settled.has(delivery.key) &&
+        !acks.some((ack) => ack.person === delivery.person && ack.incident === delivery.incident && ack.at >= delivery.at),
+    );
+  };
+  const nextRead = (delivery: Delivery): Instant => (readAt.get(delivery.key) ?? delivery.at) + CHECK_IN_RECEIPT_POLL;
+
   return {
     async step(at, routes) {
       const conflicts: string[] = [];
       const sent: Delivery[] = [];
       const cancelled: string[] = [];
+      const acknowledged: Acknowledgment[] = [];
       const failures: CheckInFailure[] = [];
       const plans: CheckInView[] = [];
       const fail = (key: string, channel: ChannelId, message: string, wait?: Duration): void => {
@@ -345,6 +384,34 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
             })(),
           );
         }
+        for (const delivery of openReceipts(config, at)) {
+          const { key, receipt } = delivery;
+          const channel = byId.get(delivery.channel);
+          if (nextRead(delivery) > at || receipt === undefined || channel === undefined) continue;
+          readAt.set(key, at);
+          work.push(
+            (async () => {
+              const read = await limited<{ readonly ok: true; readonly status: DeliveryStatus } | { readonly ok: false; readonly message: string }>(
+                channel.status({ receipt }).then((status) => ({ ok: true, status })),
+                options.callLimit,
+                clock,
+                () => ({ ok: false, message: `The status took longer than ${String(options.callLimit)} ms.` }),
+                (error) => ({ ok: false, message: `The status threw: ${errorMessage(error)}` }),
+              );
+              if (!read.ok) {
+                // The next read is after the usual time, thus the failure needs no other wait.
+                failures.push({ key: `status:${key}`, channel: delivery.channel, message: read.message });
+                return;
+              }
+              const acknowledgment = acknowledgmentOf(delivery, read.status);
+              if (acknowledgment !== undefined) {
+                conflicts.push(...context.append([{ ...envelope("acknowledgment", `ack:${key}`, clock.now()), acknowledgment }]));
+                acknowledged.push(acknowledgment);
+              }
+              if (acknowledgment !== undefined || read.status.state === "expired") settled.add(key);
+            })(),
+          );
+        }
         const done = cancelledKeys(context.state());
         for (const delivery of plan.cancels) {
           const { key } = delivery;
@@ -381,8 +448,9 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
       const thrown = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       if (thrown !== undefined) throw thrown.reason;
       const later = [...retryAt.values()].filter((time) => time > at);
-      const wakeAt = earliest([...plans.map((view) => view.plan.wakeAt).filter((time) => time !== undefined && time > at), ...later]);
-      return { plans, sent, cancelled, failures, conflicts, ...(wakeAt === undefined ? {} : { wakeAt }) };
+      const reads = options.checkIns.flatMap((config) => openReceipts(config, at)).map(nextRead).filter((time) => time > at);
+      const wakeAt = earliest([...reads, ...plans.map((view) => view.plan.wakeAt).filter((time) => time !== undefined && time > at), ...later]);
+      return { plans, sent, cancelled, acknowledged, failures, conflicts, ...(wakeAt === undefined ? {} : { wakeAt }) };
     },
   };
 }

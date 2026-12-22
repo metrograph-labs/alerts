@@ -3031,15 +3031,18 @@
     "path": [
       "cdn-api.cboe.com"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "Free official VIX values, but only a daily close, so it can confirm a stress day and not alert within the day.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-market-prices",
+    "reason": "Free official values of the VIX, but only a daily close. The adapter gives a reading for each day, and a report for a close of 30 or above, or for a rise of 40% in 5 trading days.",
     "evidence": [
       "https://www.cboe.com/tradable_products/vix/vix_historical_data/"
     ],
-    "round": 1
+    "round": 92,
+    "dimensions": [
+      "financial-markets"
+    ]
   },
   {
     "id": "cbp-bwt",
@@ -4921,10 +4924,14 @@
       "infra.internet.outage",
       "infra.internet.shutdown",
       "infra.cloud.outage",
-      "infra.power.grid-collapse"
+      "infra.power.grid-collapse",
+      "cyber.ddos",
+      "infra.internet.bgp",
+      "infra.internet.dns-cdn"
     ],
     "dimensions": [
-      "internet-connectivity"
+      "internet-connectivity",
+      "internet-routing"
     ],
     "url": "https://developers.cloudflare.com/api/operations/radar-get-annotations-outages",
     "access": "api",
@@ -4938,9 +4945,9 @@
     "cost": "free-tier",
     "delay": "unknown",
     "history": "unknown",
-    "rateLimit": "The header ratelimit-policy gave 1200 requests in each 300 seconds. The adapter asks for each of its two lists once each 10 minutes.",
+    "rateLimit": "The header ratelimit-policy gave 1200 requests in each 300 seconds. The adapter asks for each of its two lists of outages and each of its two lists of route events once each 10 minutes, and for each of its three series once each 30 minutes.",
     "calibration": null,
-    "coverage": "World: the verified outages of the outage center, and the traffic anomalies of countries, regions, networks and cloud regions.",
+    "coverage": "World: the verified outages of the outage center, the traffic anomalies of countries, regions, networks and cloud regions, the route hijacks and the route leaks, and one series of the world for the attacks of layer 7, the attacks of layer 3 and the codes of the DNS answers.",
     "origins": [
       "cloudflare"
     ],
@@ -4955,62 +4962,19 @@
     "risks": [],
     "decision": "adopt",
     "adapter": "@mark1russell7/alerts-source-cloudflare-radar",
-    "reason": "Verified internet outages and traffic anomalies of networks, regions and countries, with a free token. The runtime reads it only when the secrets have the token.",
+    "reason": "Verified internet outages, traffic anomalies, route events, bursts of attacks and bursts of DNS failures, with a free token. The runtime reads it only when the secrets have the token. No live answer of the lists of round 90 is read at this time.",
     "evidence": [
       "https://developers.cloudflare.com/radar/investigate/bgp-anomalies/",
       "https://developers.cloudflare.com/radar/",
       "https://developers.cloudflare.com/api/operations/radar-get-annotations-outages",
       "https://developers.cloudflare.com/api/resources/radar/subresources/traffic_anomalies/index.md",
       "https://blog.cloudflare.com/traffic-anomalies-notifications-radar/",
-      "https://developers.cloudflare.com/radar/get-started/first-request/"
+      "https://developers.cloudflare.com/radar/get-started/first-request/",
+      "https://developers.cloudflare.com/api/resources/radar/subresources/bgp/",
+      "https://developers.cloudflare.com/api/resources/radar/subresources/attacks/",
+      "https://developers.cloudflare.com/api/resources/radar/subresources/dns/"
     ],
-    "round": 21
-  },
-  {
-    "id": "cloudflare-radar-bgp-attacks-dns",
-    "name": "Cloudflare Radar API: BGP, attacks and DNS",
-    "classes": [
-      "cyber.ddos",
-      "infra.internet.bgp",
-      "infra.internet.dns-cdn"
-    ],
-    "dimensions": [
-      "internet-routing"
-    ],
-    "url": "https://developers.cloudflare.com/radar/investigate/bgp-anomalies/",
-    "access": "api",
-    "auth": "key",
-    "terms": {
-      "url": "https://developers.cloudflare.com/radar/",
-      "automated": "allowed",
-      "redistribution": "limited",
-      "note": "A token with the permission Account:Radar. A free account gives it, as the guide tells. The data of the API is under CC BY-NC 4.0: no commercial use."
-    },
-    "cost": "free-tier",
-    "delay": "unknown",
-    "history": "unknown",
-    "rateLimit": "The header ratelimit-policy gave 1200 requests in each 300 seconds. The token of the outage lists has the same limit.",
-    "calibration": null,
-    "coverage": "World: BGP origin hijacks and route leaks with confidence scores. The research did not verify the attack and DNS data.",
-    "origins": [
-      "cloudflare"
-    ],
-    "path": [
-      "api.cloudflare.com"
-    ],
-    "subjectIds": [
-      "asn",
-      "iso3166"
-    ],
-    "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "The adapter of cloudflare-radar-api reads only the outage center and the traffic anomalies. The same host and token give these lists, so AL-130 plans to read them in that adapter.",
-    "evidence": [
-      "https://developers.cloudflare.com/radar/investigate/bgp-anomalies/",
-      "https://developers.cloudflare.com/radar/"
-    ],
-    "round": 21
+    "round": 91
   },
   {
     "id": "cnnvd",
@@ -7311,13 +7275,10 @@
     "name": "EIA Open Data API v2",
     "classes": [
       "market.price.fuel",
-      "market.price.commodity",
-      "infra.fuel.shortage"
+      "market.price.commodity"
     ],
     "dimensions": [
-      "power-supply",
-      "fuel-prices",
-      "gas-storage"
+      "fuel-prices"
     ],
     "url": "https://www.eia.gov/opendata/",
     "access": "api",
@@ -7341,18 +7302,65 @@
       "api.eia.gov",
       "provider:api-data-gov"
     ],
-    "subjectIds": null,
+    "subjectIds": [
+      "iso3166"
+    ],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "Free public-domain fuel and energy prices by region, with one key. Context for grid stress and fuel prices, not alerts by itself.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-market-prices",
+    "reason": "Free public-domain fuel prices by region, with one key. The adapter reads the weekly retail prices of the country and its five petroleum districts, and the daily spot prices of two crude oils.",
     "evidence": [
       "https://www.eia.gov/opendata/",
       "https://www.eia.gov/about/copyrights_reuse.php",
       "https://www.eia.gov/electricity/930-content/about.html",
       "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia930.html"
     ],
-    "round": 14
+    "round": 92
+  },
+  {
+    "id": "eia-supply-api",
+    "name": "EIA Open Data API v2: supply and storage",
+    "classes": [
+      "infra.fuel.shortage"
+    ],
+    "dimensions": [
+      "power-supply",
+      "gas-storage"
+    ],
+    "url": "https://www.eia.gov/opendata/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://www.eia.gov/opendata/register.php",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms of the API permit a service that searches, shows or analyzes the data. Programs must limit their rate. The reuse policy asks for a credit with the date of the data."
+    },
+    "cost": "free",
+    "delay": "as each series (weekly for retail fuel prices)",
+    "history": "Full series history.",
+    "rateLimit": "The FAQ gives under approximately 9,000 requests each hour and 5 each second. Past it, the key stops for seconds to minutes.",
+    "calibration": "not applicable",
+    "coverage": "The series of stocks, refinery inputs and storage: petroleum stocks and supply (/petroleum), and natural gas storage (/natural-gas/stor). The prices are in the record eia-api.",
+    "origins": [
+      "eia"
+    ],
+    "path": [
+      "api.eia.gov",
+      "provider:api-data-gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Free public-domain series of the stocks of fuel, with the key that the instance already uses. A low stock is context for a shortage, not an alert by itself.",
+    "evidence": [
+      "https://www.eia.gov/opendata/",
+      "https://www.eia.gov/about/copyrights_reuse.php",
+      "https://www.eia.gov/electricity/930-content/about.html",
+      "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia930.html"
+    ],
+    "round": 92
   },
   {
     "id": "eia-wngsr-json",
@@ -8667,15 +8675,16 @@
     "path": [
       "api.fdic.gov"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A structured query path to the same failures, plus institution details to match a person's bank.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-fdic",
+    "reason": "The API gives each bank failure with its certificate number, its acquirer and its size, with no key. The adapter gives one report for each failure, with the certificate number as the subject.",
     "evidence": [
-      "https://api.fdic.gov/banks/docs/"
+      "https://api.fdic.gov/banks/docs/",
+      "https://api.fdic.gov/banks/failures"
     ],
-    "round": 1
+    "round": 92
   },
   {
     "id": "fdic-failed-bank-list",
@@ -8861,15 +8870,17 @@
     "path": [
       "www.federalreserve.gov"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "The monetary feed carries the FOMC decision at release time, with no key.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-fed-rss",
+    "reason": "The monetary feed carries the FOMC decision at release time, and the enforcement feed carries each action, with no key. The adapter reads these two feeds. A monetary release that does not name the FOMC gives no report.",
     "evidence": [
-      "https://www.federalreserve.gov/feeds/feeds.htm"
+      "https://www.federalreserve.gov/feeds/feeds.htm",
+      "https://www.federalreserve.gov/feeds/press_monetary.xml",
+      "https://www.federalreserve.gov/feeds/press_enforcement.xml"
     ],
-    "round": 1
+    "round": 92
   },
   {
     "id": "federal-register-api",
@@ -9330,11 +9341,11 @@
       "note": "The site says the blended rates are free to use, including commercially; queries to a single provider's endpoint follow that provider's terms. No quotas, but abuse is rate limited. Open source and self-hostable with Docker."
     },
     "cost": "free",
-    "delay": "updates through the day as each of 111 central banks and official sources publish (once or a few times a day)",
-    "history": "Historical and time-series queries (not checked).",
+    "delay": "The ECB publishes its rates at about 16:00 CET on each working day.",
+    "history": "The API gives the rates of each day from a start date (the parameter from).",
     "rateLimit": "No quotas; abuse is rate limited (no number).",
     "calibration": "not applicable",
-    "coverage": "Reference rates from 111 central banks and official sources, including the ECB. GET https://api.frankfurter.dev/v1/latest?base=USD returned rates dated 2026-11-13.",
+    "coverage": "Reference rates from 111 central banks and official sources, including the ECB. GET https://api.frankfurter.dev/v1/latest?base=USD returned rates dated 2026-11-13. GET https://api.frankfurter.dev/v2/rates with the parameter providers=ECB returned the rates of the ECB on 2026-12-22.",
     "origins": [
       "ecb"
     ],
@@ -9342,16 +9353,20 @@
       "api.frankfurter.dev",
       "www.ecb.europa.eu"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "Key-free, self-hostable FX reference rates with open terms; good for daily FX move checks.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-market-prices",
+    "reason": "One request with no key gives 90 days of the reference rates of the ECB for ten currencies. The adapter gives a reading for each day, and a report for a move of 3% in 5 working days.",
     "evidence": [
       "https://frankfurter.dev/",
-      "https://api.frankfurter.dev/v1/latest?base=USD"
+      "https://api.frankfurter.dev/v1/latest?base=USD",
+      "https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR&providers=ECB"
     ],
-    "round": 1
+    "round": 92,
+    "dimensions": [
+      "financial-markets"
+    ]
   },
   {
     "id": "frbservices-status",
@@ -13373,18 +13388,18 @@
     "path": [
       "api.manifold.markets"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "The terms allow API bots and reads need no key, but play money and a 0.174 Brier score make it a weak probability source; use it for new-topic discovery.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-manifold",
+    "reason": "The terms allow API bots and reads need no key, but play money and a 0.174 Brier score make it a weak probability source. The adapter gives each report the severity minor, and the certainty of a move is possible. The terms limit the content to personal use, so an instance must not publish it.",
     "evidence": [
       "https://docs.manifold.markets/api",
       "https://docs.manifold.markets/terms",
       "https://docs.manifold.markets/data",
       "https://manifold.markets/calibration"
     ],
-    "round": 1
+    "round": 92
   },
   {
     "id": "mastodon-streaming",
@@ -15232,15 +15247,15 @@
     "access": "api",
     "auth": "key",
     "terms": {
-      "url": null,
+      "url": "https://www.nps.gov/aboutus/disclaimer.htm",
       "automated": "unclear",
-      "redistribution": "unclear",
-      "note": "Free key, sent in a header. Rate limits not on the page."
+      "redistribution": "allowed",
+      "note": "The guides page names the disclaimer as the terms of use. The material of the NPS is in the public domain with some limits, for example the Arrowhead symbol. Round 90: no page that the round read names automated reading. The start page tells the user to use the data in apps, maps and websites."
     },
     "cost": "free",
-    "delay": "unknown",
+    "delay": "The FAQ of 2017 says that the load of the data operates each 2 hours.",
     "history": "unknown",
-    "rateLimit": "unknown",
+    "rateLimit": "1,000 requests an hour for each key",
     "calibration": null,
     "coverage": "US national parks: alerts by park code (closures, dangers, fire restrictions).",
     "origins": [
@@ -15256,7 +15271,10 @@
     "reason": "Park closures and danger notices for trips and public lands.",
     "evidence": [
       "https://www.nps.gov/subjects/developer/get-started.htm",
-      "https://www.nps.gov/subjects/developer/api-documentation.htm"
+      "https://www.nps.gov/subjects/developer/api-documentation.htm",
+      "https://www.nps.gov/subjects/developer/guides.htm",
+      "https://www.nps.gov/subjects/developer/faqs.htm",
+      "https://www.nps.gov/aboutus/disclaimer.htm"
     ],
     "round": 1
   },
@@ -23402,11 +23420,11 @@
       "url": "https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams_HTTP_Service",
       "automated": "limited",
       "redistribution": "unclear",
-      "note": "The service is for small-scale tools. Connections close after 15 minutes. Filter on the client."
+      "note": "The service is for small-scale tools. Connections close after 15 minutes. Filter on the client. The adapter opens one connection at a time and reads it for 10 seconds at most."
     },
     "cost": "free",
     "delay": "unknown (seconds in practice: not measured)",
-    "history": "yes (short)",
+    "history": "The stream keeps 7 to 31 days of events. A client continues at an event id or at a time.",
     "rateLimit": "unknown",
     "calibration": null,
     "coverage": "worldwide, every Wikimedia project",
@@ -23414,17 +23432,23 @@
       "wikimedia-foundation"
     ],
     "path": [
-      "unknown"
+      "stream.wikimedia.org",
+      "www.wikidata.org",
+      "wikimedia.org",
+      "provider:wikimedia"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "A live world stream of edits with no key, and up to 31 days of replay for a baseline. Edit bursts about a place or a hazard show public attention.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-wikimedia",
+    "reason": "A live world stream of edits with no key. The adapter keeps the human edits of articles, joins the languages of one subject with Wikidata, and compares the rate with the edit metrics of the two months before. It gives a reading for each burst, and no report. It is off until a copy states its volume.",
     "evidence": [
-      "https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams_HTTP_Service"
+      "https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams_HTTP_Service",
+      "https://schema.wikimedia.org/repositories/primary/jsonschema/mediawiki/recentchange/latest",
+      "https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities",
+      "https://wikimedia.org/api/rest_v1/metrics/edits/per-page/en.wikipedia/Earthquake/user/daily/20261001/20261130"
     ],
-    "round": 10
+    "round": 93
   },
   {
     "id": "wikimedia-pageviews",
@@ -36322,5 +36346,284 @@
       "https://www.fortisalberta.com/robots.txt"
     ],
     "round": 88
+  },
+  {
+    "id": "swiss-hiking-trail-closures",
+    "name": "Federal Roads Office of Switzerland: the closures and diversions of the hiking trails (geo.admin.ch)",
+    "classes": [
+      "safety.public-lands-closure"
+    ],
+    "url": "https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2480000,1070000,2840000,1300000&sr=2056&layers=all:ch.astra.wanderland-sperrungen_umleitungen&tolerance=0&returnGeometry=false&lang=en&limit=200&offset=0",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.geo.admin.ch/en/general-terms-of-use-fsdi",
+      "automated": "limited",
+      "redistribution": "allowed",
+      "note": "The terms give free use of the machine-readable geodata. They tell a bot to avoid high query intensities and to use the download service for a whole dataset. The user can process and publish the data and must name the source."
+    },
+    "cost": "free",
+    "delay": "Unknown interval. On 2026-12-22 the legend of the layer had the data status 2026-12-21.",
+    "history": "None seen: the layer has the closures of this time.",
+    "rateLimit": "The terms page shows 40 requests a minute next to the hosts of geo.admin.ch. The round did not see the name of the service in that row.",
+    "calibration": null,
+    "coverage": "The hiking trails of Switzerland and Liechtenstein. On 2026-12-22 the layer had 1,040 features: 696 closed trails and 344 diversions. Trails only, not whole parks.",
+    "origins": [
+      "astra-trails"
+    ],
+    "path": [
+      "api3.geo.admin.ch",
+      "cdn:cloudfront"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Each feature has a type, a cause, a title, a text in 4 languages and a state of validation, and it needs no key. The duration is free text, so an adapter must read the dates from it. One closure can have more than one feature.",
+    "evidence": [
+      "https://opendata.swiss/en/dataset/sperrungen-umleitungen-wanderwege-und-wanderland",
+      "https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2480000,1070000,2840000,1300000&sr=2056&layers=all:ch.astra.wanderland-sperrungen_umleitungen&tolerance=0&returnGeometry=false&lang=en&limit=200&offset=0",
+      "https://www.geo.admin.ch/en/general-terms-of-use-fsdi",
+      "https://opendata.swiss/en/terms-of-use",
+      "https://api3.geo.admin.ch/robots.txt"
+    ],
+    "round": 90
+  },
+  {
+    "id": "michigan-dnr-trail-closures",
+    "name": "Michigan DNR: the temporary closures of the trails (ArcGIS layer)",
+    "classes": [
+      "safety.public-lands-closure"
+    ],
+    "url": "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=false&f=json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/MapServer/info/iteminfo?f=pjson",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset is a public record with no restriction on use, reproduction or distribution. The service is for public use, read only. The text asks the user to hold the state harmless, and it does not name automated reading."
+    },
+    "cost": "free",
+    "delay": "Unknown interval. On 2026-12-22 the newest edits were of 2026-12-21.",
+    "history": "None seen: the layer has the closures of this time. Each row has its times of creation and of the last edit.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Michigan, US: the trails of the DNR and of others. On 2026-12-22 the layer had 164 segments, with an open or closed status for nonmotor use, ORV and snowmobiles.",
+    "origins": [
+      "mi-dnr"
+    ],
+    "path": [
+      "gisagoegle.state.mi.us"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "Each segment has a stable id, a status, a county and a public comment with the cause, and the layer needs no key. A closure has no end record: its segments leave the layer. Some rows tell of a restriction, not of a closure.",
+    "evidence": [
+      "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer?f=pjson",
+      "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=false&f=json",
+      "https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/MapServer/info/iteminfo?f=pjson"
+    ],
+    "round": 90
+  },
+  {
+    "id": "alberta-parks-advisories",
+    "name": "Alberta Parks: the advisories of the provincial parks (web page)",
+    "classes": [
+      "safety.public-lands-closure",
+      "safety.wildlife"
+    ],
+    "url": "https://www.albertaparks.ca/advisories",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.alberta.ca/disclaimer",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The disclaimer permits a copy for non-commercial use with no change and with the name of the source. Commercial use needs a written permission. The part that the round read does not name automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The provincial parks of Alberta, Canada: bear and cougar warnings, closures and service notes. On 2026-12-22 the newest update was of 2026-12-21.",
+    "origins": [
+      "alberta-parks"
+    ],
+    "path": [
+      "www.albertaparks.ca",
+      "cdn:cloudflare"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page has live warnings, for example a cougar warning from 2026-11-09. It is one HTML page of 2.4 MB with no feed, and its terms do not clearly permit automated reading. A permission or a feed makes it the second source for wildlife.",
+    "evidence": [
+      "https://www.albertaparks.ca/advisories",
+      "https://www.alberta.ca/disclaimer",
+      "https://www.albertaparks.ca/robots.txt"
+    ],
+    "round": 90
+  },
+  {
+    "id": "nsw-national-parks-alerts",
+    "name": "NSW National Parks and Wildlife Service: the park alerts (JSON and RSS)",
+    "classes": [
+      "safety.public-lands-closure",
+      "fire.burn-ban"
+    ],
+    "url": "https://www.nationalparks.nsw.gov.au/api/AlertsJson/GetAlertListWithCounts/1",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.nationalparks.nsw.gov.au/copyright-disclaimer",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The site is under CC BY 4.0. The page also asks for a permission to change the work and for a copy of a database. It does not name automated reading."
+    },
+    "cost": "free",
+    "delay": "On 2026-12-22 the newest review time was 2026-10-20, so the data had no change for 2 months. The cause is unknown.",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The 380 parks of the list for New South Wales, Australia. On 2026-12-22 the list had 583 rows and 291 different ids: closed parks, closed areas, safety alerts and fire bans.",
+    "origins": [
+      "nsw-npws"
+    ],
+    "path": [
+      "www.nationalparks.nsw.gov.au"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "Each alert has an id, a start, an end, a category and its park. But the JSON and the RSS feed had no change since 2026-10-20. A later round can plan the source when the review time moves.",
+    "evidence": [
+      "https://www.nationalparks.nsw.gov.au/alerts/alerts-list",
+      "https://www.nationalparks.nsw.gov.au/api/AlertsJson/GetAlertListWithCounts/1",
+      "https://www.nationalparks.nsw.gov.au/api/rssfeed/get",
+      "https://www.nationalparks.nsw.gov.au/copyright-disclaimer"
+    ],
+    "round": 90
+  },
+  {
+    "id": "parks-canada-bulletins",
+    "name": "Parks Canada: the important bulletins of the national parks (web page)",
+    "classes": [
+      "safety.public-lands-closure",
+      "safety.wildlife"
+    ],
+    "url": "https://parks.canada.ca/voyage-travel/securite-safety/bulletins",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.canada.ca/en/transparency/terms.html",
+      "automated": "unclear",
+      "redistribution": "limited",
+      "note": "The terms of canada.ca forbid a commercial copy without a written permission. The parts that the round read do not name automated reading."
+    },
+    "cost": "free",
+    "delay": "unknown",
+    "history": "The list mixes new bulletins with standing orders from 2019.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The national parks of Canada. The list had a trail closure of 2026-11-09 and an area closure for wildlife in Banff of 2026-04-01.",
+    "origins": [
+      "parks-canada"
+    ],
+    "path": [
+      "parks.canada.ca"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The page gives a title and a date for each park, with no status and no end. It has no feed, and its terms do not clearly permit automated reading.",
+    "evidence": [
+      "https://parks.canada.ca/voyage-travel/securite-safety/bulletins",
+      "https://parks.canada.ca/termes-terms",
+      "https://www.canada.ca/en/transparency/terms.html"
+    ],
+    "round": 90
+  },
+  {
+    "id": "akita-kumadas",
+    "name": "Akita Prefecture: the reports of bears, boars and deer (Kumadas, CSV)",
+    "classes": [
+      "safety.wildlife"
+    ],
+    "url": "https://ckan.pref.akita.lg.jp/dataset/f801a10f-f076-47e4-b5a6-0bb5569639e0/resource/0678f9b3-4bf7-4212-9c0e-c0cb9b09b3cf/download/050008_kumadas.csv",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://ckan.pref.akita.lg.jp/dataset/050008_shizenhogoka_003",
+      "automated": "unclear",
+      "redistribution": "allowed",
+      "note": "The dataset page gives CC BY 4.0. The robots.txt disallows /api/, permits the file and asks for 10 s between requests. The round did not read the terms of the site."
+    },
+    "cost": "free",
+    "delay": "A new file each month. The file of 2026-12-01 had a newest report of 2026-11-30.",
+    "history": "31,879 reports from 2022.",
+    "rateLimit": "The robots.txt asks for a crawl delay of 10 s.",
+    "calibration": null,
+    "coverage": "Akita Prefecture, Japan: each report has an id, a time, a species, a count and a point.",
+    "origins": [
+      "akita-prefecture"
+    ],
+    "path": [
+      "ckan.pref.akita.lg.jp"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The licence and the history are good, but a file each month is too slow for an alert. It can calibrate a source of bear reports.",
+    "evidence": [
+      "https://ckan.pref.akita.lg.jp/dataset/050008_shizenhogoka_003",
+      "https://ckan.pref.akita.lg.jp/robots.txt"
+    ],
+    "round": 90
+  },
+  {
+    "id": "nz-doc-alerts-api",
+    "name": "New Zealand Department of Conservation: the alerts of the DOC API",
+    "classes": [
+      "safety.public-lands-closure"
+    ],
+    "url": "https://api.doc.govt.nz/",
+    "access": "api",
+    "auth": "key",
+    "terms": {
+      "url": "https://www.doc.govt.nz/our-work/maps-and-data/terms-and-conditions/",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The general data terms name Creative Commons licences and tell the user to check each item. The round did not see the terms of the API."
+    },
+    "cost": "unknown",
+    "delay": "unknown",
+    "history": "unknown",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "The parks, tracks and huts of New Zealand.",
+    "origins": [
+      "nz-doc"
+    ],
+    "path": [
+      "api.doc.govt.nz"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The portal needs a login. The round saw no description of the alerts, no terms of a key and no rate limit.",
+    "evidence": [
+      "https://api.doc.govt.nz/",
+      "https://www.doc.govt.nz/our-work/maps-and-data/terms-and-conditions/"
+    ],
+    "round": 90
   }
 ]

@@ -5,7 +5,7 @@ import { fakeWallClock, type WallClock } from "@mark1russell7/algebra/clock";
 import { reportId, type CanaryResult, type ChannelId, type ChannelProcedures, type ChannelQuota, type Expectation, LOOP_BLOCK_WINDOW, type LoopBlock, type FetchOutcome, type FetchSignal, type MeasureDeclaration, type Observation, type ObservationId, type PersonId, type PlaceId, type Reading, type Report, type SourceDescriptor, type SourceId, type SourceProcedures, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { openFoldSnapshot, type FoldSnapshot } from "@mark1russell7/sqlite";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PhaseScope } from "./block-watch.ts";
 import { balanceWatch, type BalanceReading } from "./balance.ts";
 import { openCanaryAges } from "./canary-ages.ts";
@@ -710,6 +710,9 @@ describe("one pass of the runtime", () => {
       "pass: fetch and fold of a source",
       "pass: indicator reads",
       "pass: steps before the view",
+      "before the view: blocks of the loop",
+      "before the view: quotas and stores",
+      "before the view: holds and old places",
       "pass: view of the state",
       "pass: observe step",
       "pass: delivery step",
@@ -745,6 +748,9 @@ describe("one pass of the runtime", () => {
     expect(named).toEqual([
       "pass: indicator reads",
       "pass: steps before the view",
+      "before the view: blocks of the loop",
+      "before the view: quotas and stores",
+      "before the view: holds and old places",
       "pass: view of the state",
       "pass: observe step",
       "pass: delivery step",
@@ -789,6 +795,26 @@ describe("one pass of the runtime", () => {
     await clock.advance(LOOP_BLOCK_WINDOW);
     expect(loopReports(await runtime.pass())).toEqual(["cancel"]);
     expect(rebuild(log.read(), { sources: [] }).blocks).toEqual(runtime.state().blocks);
+    log.close();
+  });
+
+  // On 2026-12-04 the steps before the view held the loop of a small host for up to 3 s. A question to the log is one read of
+  // the disk, thus a list of the blocks of an hour gave as many reads in each pass.
+  it("asks the log one time about each block of the event loop, not in each pass", async () => {
+    let blocks: readonly LoopBlock[] = [];
+    const { clock, runtime, log } = open([], { blocks: () => blocks });
+    const has = vi.spyOn(log, "has");
+    const asked = () => has.mock.calls.map(([id]) => id).filter((id) => id.startsWith("loop:"));
+    blocks = Array.from({ length: 20 }, (_, index) => ({ at: clock.now() - 60_000 + index, size: 300 }));
+    await runtime.pass();
+    expect(asked()).toHaveLength(20);
+    await runtime.pass();
+    expect(asked()).toHaveLength(20);
+    // A new block gets its own question, and the log gets the block.
+    blocks = [...blocks, { at: clock.now(), size: 400 }];
+    await runtime.pass();
+    expect(asked()).toHaveLength(21);
+    expect([...log.read(["loop"])]).toHaveLength(21);
     log.close();
   });
 

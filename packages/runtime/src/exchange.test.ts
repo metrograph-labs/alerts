@@ -1,12 +1,14 @@
 import { fakeWallClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { COPY_SUBJECT, copyStages, MEMORY_LOW_LIMIT, join, lastRound, reportId, SYSTEM_SOURCE, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PlaceId, type Report, type ReportId, type SourceId, type SourceProcedures, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
+import { COPY_SUBJECT, copyStages, MEMORY_LOW_LIMIT, join, lastRound, NO_SYSTEM_LINES, reportId, SYSTEM_SOURCE, systemReports, type ChannelId, type CopyPeer, type Delivery, type Observation, type ObservationId, type PersonId, type PlaceId, type Reading, type Report, type ReportId, type SourceId, type SourceProcedures, type SystemLines, type WatchedPlace, type LastEndReport } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { CLOCK_SKEW_LIMIT, COPY_MAX_AGE, EXCHANGE_LIMIT } from "./copy.ts";
 import { EXCHANGE_CHECKPOINT, EXCHANGE_FORMAT, EXCHANGE_PAGE, importOf, importPage, itemProblem, parsePage, sharedItem, sharePage, type ExchangePage, type ImportInput, type ReceivedPage, type SharedItem } from "./exchange.ts";
+import { HOST_AVAILABLE_MEASURE, HOST_FLOOR_WINDOW, HOST_SOURCE, hostFloorCache } from "./host-metrics.ts";
 import { LOUD_STEADY, steadyPasses } from "./instance.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { exchangeWorker, parseEntries, serveEntries, TAKE_NOTE_ITEMS, takeNoteText, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type ExchangeWorkerOptions, type PeerMemory, type TakeNote } from "./peers.ts";
+import { openReadingStore } from "./readings.ts";
 import { openRuntime, type CopyChecks, type Pass, type Runtime, type RuntimeOptions } from "./runtime.ts";
 import { EMPTY_RUNTIME, fold, rebuild, type FoldContext, type RuntimeState } from "./state.ts";
 
@@ -998,6 +1000,49 @@ describe("two runtimes", () => {
       expect((await bad.round()).problems).toEqual([]);
       expect(bad.watches()[0]).not.toHaveProperty("memory");
       expect(bad.watches()[0]!.read).toBeDefined();
+    });
+
+    it("warns of the low memory of the other host from its stored readings, and warns until the memory is good again", async () => {
+      // Made-up sizes: 400 MiB with a small daily wave is normal, and 100 MiB is low.
+      const MIB = 1024 * 1024;
+      const clock = fakeWallClock(T0);
+      const a = open("a", [], clock);
+      const b = open("b", [], clock);
+      const store = openReadingStore(":memory:");
+      const note = (at: number, value: number): Reading => ({ source: HOST_SOURCE, measure: HOST_AVAILABLE_MEASURE, series: "b", at, value, area: { type: "world" }, observation: `obs-${String(at)}` as ObservationId });
+      const good = (at: number): number => (400 + 20 * Math.sin(at / 86_400_000)) * MIB;
+      const history: Reading[] = [];
+      for (let at = T0 - HOST_FLOOR_WINDOW; at < T0; at += 5 * MINUTE) history.push(note(at, good(at)));
+      store.add(history);
+      const floor = hostFloorCache({ store, copy: "b", now: () => clock.now() });
+      let available = good(T0);
+      const call: ExchangeCall = async (_peer, input) => {
+        const limit = floor();
+        return wire(serveEntries({ runtime: b.runtime, clock, configHash: HASH, memory: () => ({ available, ...(limit === undefined ? {} : { floor: limit }) }) }, input));
+      };
+      const worker = workerOf(a.runtime, call, clock);
+      let lines: SystemLines = NO_SYSTEM_LINES;
+      // One round tells the reports of the copy for one step of 5 minutes with one value of the free memory.
+      const step = async (value: number): Promise<readonly string[]> => {
+        available = value;
+        store.add([note(clock.now(), value)]);
+        await worker.round();
+        const next = systemReports(lines, { sources: [], health: [], coverage: [], threats: [], copies: worker.watches() }, clock.now());
+        lines = next.lines;
+        await clock.advance(5 * MINUTE);
+        return next.reports.filter((one) => one.kind.code === "system.copy.memory").map((one) => one.kind.code);
+      };
+      expect(await step(good(clock.now()))).toEqual([]);
+      // The first low read starts the span, and the read after the limit gives the one alert.
+      expect(await step(100 * MIB)).toEqual([]);
+      expect(await step(100 * MIB)).toEqual(["system.copy.memory"]);
+      // The memory stays low for 12 hours: the low readings do not teach the floor, thus the line stays open.
+      for (let index = 0; index < 144; index += 1) expect(await step(100 * MIB)).toEqual([]);
+      expect(Object.keys(lines.open)).toEqual(["copy/b/memory"]);
+      // The first good read ends the line.
+      expect(await step(good(clock.now()))).toEqual(["system.copy.memory"]);
+      expect(Object.keys(lines.open)).toEqual([]);
+      store.close();
     });
 
     it("checks the free memory of an answer (AL-312)", () => {

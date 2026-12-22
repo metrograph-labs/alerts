@@ -18,6 +18,9 @@ export const SPEND_UNITS = 1_000_000;
 /** The name of the quota of the spend of the news reader in the store of the quotas. */
 export const NEWS_SPEND_QUOTA = "news-reader spend";
 
+/** The key of the quota of the spend of the news reader in the store of the quotas. */
+export const NEWS_SPEND_KEY = "news:spend";
+
 /** This function gives the units of a cost in the currency of the cap, rounded up. */
 export function newsSpendUnits(cost: number): number {
   return Math.ceil(Math.round(cost * SPEND_UNITS * 1000) / 1000);

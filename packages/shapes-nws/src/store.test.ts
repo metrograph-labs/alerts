@@ -133,6 +133,38 @@ describe("the store of the shapes", () => {
     expect(codes(store)).toHaveLength(6);
   });
 
+  it("counts the zones of a state and names the unread outlines with no read of an outline", async () => {
+    const cache = memoryCache();
+    const first = setup(kansas(), { cache });
+    await first.store.refresh({ wanted: { ...KANSAS, codes: [{ system: "ugc", code: "TXC167" }] }, until: FAR });
+    // A new store on the same cache is the store of a new start. It counts each read of an outline.
+    const reads: string[] = [];
+    const counted: ShapeCache = { ...cache, outline: (key) => (reads.push(`${key.kind}:${key.id}`), cache.outline(key)) };
+    const { store } = setup(kansas(), { cache: counted });
+    expect(store.counts("ks")).toEqual({ county: 3, forecast: 3, fire: 2 });
+    expect(store.counts("XX")).toEqual({ county: 0, forecast: 0, fire: 0 });
+    // A SAME code and its UGC code name one zone. A code with no record has no outline to read.
+    const wanted = { states: ["KS", "XX"], codes: [{ system: "same", code: "020173" }, { system: "ugc", code: "TXC167" }, { system: "ugc", code: "TXC029" }, { system: "state", code: "KS" }] satisfies RegionCode[] };
+    const unread = store.unread(wanted);
+    expect(unread.map((code) => `${code.system}:${code.code}`)).toEqual(["ugc:KSC015", "ugc:KSC079", "ugc:KSC173", "ugc:KSZ069", "ugc:KSZ070", "ugc:KSZ083", "ugc-fire:KSZ083", "ugc-fire:KSZ084", "ugc:TXC167"]);
+    expect(reads).toEqual([]);
+    // A lookup of each code reads each outline one time. Then the basemap and the fire zones read nothing.
+    for (const code of unread) expect(store.lookup(code)).toBeDefined();
+    expect(reads).toHaveLength(9);
+    expect(store.unread(wanted)).toEqual([]);
+    expect(store.basemap("KS")).toHaveLength(6);
+    expect(store.fireZones("KS")).toHaveLength(2);
+    expect(reads).toHaveLength(9);
+  });
+
+  it("counts no fire zone of a state until it has the record of each fire zone of the list", async () => {
+    const routes = kansas();
+    delete routes["/zones/fire/KSZ084"];
+    const { store } = setup(routes);
+    await store.refresh({ wanted: KANSAS, until: FAR });
+    expect(store.counts("KS")).toEqual({ county: 3, forecast: 3, fire: 0 });
+  });
+
   it("gets the zones of the wanted codes first, also in a state that is not wanted", async () => {
     const { store, sent } = setup(kansas());
     const wanted = { states: ["KS"], codes: [{ system: "ugc", code: "TXC167" }] satisfies RegionCode[] };

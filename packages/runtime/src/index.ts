@@ -10,7 +10,7 @@ import { runtimeHost, type RuntimeHostOptions } from "./procedures-host.ts";
 
 export { API_PATHS, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, apiKeyOf, apiProcedures, isApiRequest, pageFolder, statusOf, type ApiOptions, type ApiPath, type StartStatus, type Status } from "./api.ts";
 export * from "./balance.ts";
-export { BLOCK_WATCH_LIMITS, startBlockWatch, type BlockPhase, type BlockWatch, type BlockWatchOptions } from "./block-watch.ts";
+export { BLOCK_WATCH_LIMITS, startBlockWatch, type BlockPhase, type BlockWatch, type BlockWatchOptions, type PhaseScope } from "./block-watch.ts";
 export * from "./channel-watch.ts";
 export * from "./config.ts";
 export * from "./copy-store.ts";
@@ -34,6 +34,7 @@ export * from "./outage.ts";
 export * from "./peers.ts";
 export * from "./procedures-host.ts";
 export { emitUptime, runtimeExport, startTelemetry } from "./telemetry.ts";
+export * from "./request-times.ts";
 export * from "./replies.ts";
 export { RETIRE_EVERY, retention, retiredEvent, type RetentionOptions } from "./retention.ts";
 export { START_SNAPSHOT_EVERY, START_SNAPSHOT_FILE, START_SNAPSHOT_FLOOR, START_SNAPSHOT_KEEP, START_SNAPSHOTS_FOLDER } from "./start-snapshot.ts";
