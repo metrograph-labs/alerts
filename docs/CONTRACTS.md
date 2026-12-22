@@ -1976,6 +1976,8 @@ The runtime with the profile `daemon` writes `host/logs/runtime-memory.json` one
 | `blocks.others` | The count of the blocks of the other phases. |
 | `blocks.longest` | The 5 longest blocks, each with its phase, its size `ms` and its start `at`. |
 
+`node scripts/block-counts.ts` of `packages/runtime` reads this file one time on the host. It gives the count and the rate of the blocks of each phase since the good start. It also gives a verdict for the steps before the view. The exit code is 0 for a run of 2 h or longer with no block there, 1 for a block there, and 3 for no verdict.
+
 The counts and the longest blocks start at the good start, when the watch of the event loop starts. The file only shows the memory. It changes no setting of the runtime.
 
 ### The deploy of new code (AL-89)
