@@ -1,7 +1,13 @@
 // The carrier network of Twilio that takes a call or a text to a phone (AL-35, `docs/CONTRACTS.md`).
 
+import { createRequire } from "node:module";
 import type { Address, NodeKey } from "@mark1russell7/alerts";
-import { parsePhoneNumberFromString, type PhoneNumber } from "libphonenumber-js/max";
+import type { PhoneNumber } from "libphonenumber-js/max";
+
+// The first parse loads the library with the number rules of each country, approximately 2 MB of heap. Thus a copy with
+// no Twilio keys does not load it. The parse is synchronous, so the load uses `require`. Node keeps the module after the first load.
+const load = createRequire(import.meta.url);
+const phoneLibrary = (): typeof import("libphonenumber-js/max") => load("libphonenumber-js/max") as typeof import("libphonenumber-js/max");
 
 /** The regions of the carrier network of Twilio. The status page of Twilio has one component for each region and product. */
 export type TwilioRegion = "north-america" | "latin-america" | "apac" | "europe" | "middle-east-africa";
@@ -54,6 +60,8 @@ export function twilioRegion(country: string): TwilioRegion | undefined {
 // The parse of a phone number in E.164 form. The parse does not throw, but this function also catches a throw.
 function parsed(phone: string | undefined): PhoneNumber | undefined {
   if (phone === undefined) return undefined;
+  // The load is out of the `try`: a missing library is a fault of the install, and it is not a number with no country.
+  const { parsePhoneNumberFromString } = phoneLibrary();
   try {
     return parsePhoneNumberFromString(phone);
   } catch {
