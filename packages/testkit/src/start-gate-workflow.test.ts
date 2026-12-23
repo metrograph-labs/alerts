@@ -23,7 +23,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { parseYaml } from "@procedures/json";
 import { cruise } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
-import { GATES as PLAN_GATES, inputsOf, LOCK } from "./gate-plan.ts";
+import { GATES as PLAN_GATES, inputsOf, LOCK, NOT_REQUIRED } from "./gate-plan.ts";
 import { HALVE_TITLE, NIGHT_AT, RELEASE_FILE } from "./tail-batch.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -220,8 +220,10 @@ describe("the inputs of Measure fold", () => {
 
 describe("the triggers of the two gates", () => {
   it("plan the start gate of a pull request in its own workflow, and call Measure fold from the gates workflow", () => {
-    expect(String(stepOf(START_WORKFLOW, "changes")["run"])).toContain("gate-plan.ts HEAD^1");
-    expect(stepOf(START_WORKFLOW, "changes")["env"]).toEqual({ GATES: "start-gate" });
+    expect(String(stepOf(START_WORKFLOW, "changes")["run"])).toContain('gate-plan.ts "$BASE"');
+    // The base of a pull request is the first parent of its merge commit.
+    expect(String(stepOf(START_WORKFLOW, "base")["run"])).toContain('if [ -z "$GROUP_BASE" ]; then base=$(git rev-parse HEAD^1)');
+    expect(stepOf(START_WORKFLOW, "changes")["env"]).toEqual({ BASE: "${{ steps.base.outputs.commit }}", GATES: "start-gate", GH_TOKEN: "${{ github.token }}" });
     expect(recordIn(GATES_WORKFLOW, "jobs", "fold")["uses"]).toBe("./.github/workflows/measure-fold.yml");
     expect(Object.keys(recordIn(FOLD_WORKFLOW, "on"))).toEqual(["workflow_call", "schedule", "workflow_dispatch"]);
   });
@@ -266,9 +268,9 @@ describe("the triggers of the two gates", () => {
     const tail = String(recordAt("jobs", "changes", "outputs")["tail"]);
     expect(tail).toContain("github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'tail-gate')");
     expect(stepOf(START_WORKFLOW, "plan")["if"]).toBe("github.event_name != 'pull_request'");
-    expect(stepOf(START_WORKFLOW, "changes")["if"]).toBe("github.event_name == 'pull_request'");
+    expect(stepOf(START_WORKFLOW, "changes")["if"]).toBe("github.event_name == 'pull_request' || github.event_name == 'merge_group'");
     // The match is true or false for each event. A run of main measures the start when its plan says so.
-    expect(recordAt("jobs", "changes", "outputs")["match"]).toBe("${{ github.event_name == 'pull_request' && contains(steps.changes.outputs.gates, 'start-gate') || github.event_name != 'pull_request' && steps.plan.outputs.start != 'false' }}");
+    expect(recordAt("jobs", "changes", "outputs")["match"]).toBe("${{ contains(steps.changes.outputs.gates, 'start-gate') || github.event_name != 'pull_request' && github.event_name != 'merge_group' && steps.plan.outputs.start != 'false' }}");
   });
 
   it("cancel only an old run of a pull request, and hold the pushes to main in one line", () => {
@@ -360,6 +362,43 @@ describe("the drafts (AL-314)", () => {
     expect(recordAt("jobs", "summary")["name"]).toBe("${{ github.event.pull_request.draft && 'The start gate waits for ready' || 'Start gate OK' }}");
     expect(recordIn(GATES_WORKFLOW, "jobs", "faults-ok")["name"]).toBe("${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Faults OK' }}");
     for (const job of [recordAt("jobs", "summary"), recordIn(GATES_WORKFLOW, "jobs", "faults-ok")]) expect(job["if"]).toBe("${{ !cancelled() && !github.event.pull_request.draft }}");
+  });
+});
+
+describe("the merge queue", () => {
+  const FOLDER = join(ROOT, ".github/workflows");
+  const triggersOf = (file: string): Record<string, unknown> => recordIn(parseYaml(readFileSync(join(FOLDER, file), "utf8")), "on");
+
+  // A required check that no run of the merge group gives holds the queue until its time limit.
+  it("starts each workflow with a check of the ruleset on a merge group, with no filter", () => {
+    const required = readdirSync(FOLDER).filter((file) => /^\s+name: .*\b(?:OK\b|'[\w ]+ OK')|reusable-rigs\.yml@/m.test(readFileSync(join(FOLDER, file), "utf8")));
+    expect(required.sort()).toEqual(["ci.yml", "gates.yml", "rigs.yml", "security.yml", "start-gate.yml"]);
+    for (const file of required) {
+      const triggers = triggersOf(file);
+      expect(Object.keys(triggers), file).toEqual(expect.arrayContaining(["pull_request", "merge_group"]));
+      expect(triggers["merge_group"], file).toBeNull();
+    }
+  });
+
+  it("compares a merge group with its base, and starts each gate that has a check of the ruleset", () => {
+    const env = recordIn(stepOf(GATES_WORKFLOW, "plan"), "env");
+    const group = /github\.event_name == 'merge_group' && '([^']+)'/.exec(String(env["GATES"]))?.[1]?.split(" ");
+    expect(group).toEqual(PLAN_GATES.map(({ id }) => id).filter((id) => id !== "start-gate" && !NOT_REQUIRED.includes(id)));
+    expect(recordIn(stepOf(GATES_WORKFLOW, "base"), "env")["BEFORE"]).toBe("${{ github.event.merge_group.base_sha || github.event.before }}");
+    expect(recordIn(stepOf(START_WORKFLOW, "base"), "env")["GROUP_BASE"]).toBe("${{ github.event.merge_group.base_sha }}");
+    expect(String(recordAt("jobs", "start-gate", "with")["base"])).toContain("github.event.pull_request.base.sha || github.event.merge_group.base_sha ||");
+  });
+
+  it("reads the source of the group for the plan, and the labels of its pull requests for the accept", () => {
+    const steps = recordAt("jobs", "changes")["steps"];
+    const checkout = Array.isArray(steps) ? steps.find((each) => isRecord(each) && String(each["uses"]).startsWith("actions/checkout@")) : undefined;
+    expect(String(recordIn(checkout, "with")["sparse-checkout"])).toBe("${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'packages/testkit' || '' }}");
+    expect(recordIn(stepOf(START_WORKFLOW, "plan"), "env")["GROUP_BASE"]).toBe("${{ github.event.merge_group.base_sha }}");
+    expect(recordAt("jobs", "start-gate", "with")["accept"]).toBe("${{ contains(github.event.pull_request.labels.*.name, 'start-change') || github.event_name == 'merge_group' && needs.changes.outputs.accept == 'true' }}");
+  });
+
+  it("gives the plan the token that reads the rules of the branch", () => {
+    for (const [workflow, step] of [[GATES_WORKFLOW, "plan"], [START_WORKFLOW, "changes"]] as const) expect(recordIn(stepOf(workflow, step), "env")["GH_TOKEN"]).toBe("${{ github.token }}");
   });
 });
 

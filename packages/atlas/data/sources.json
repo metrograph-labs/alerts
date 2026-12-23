@@ -5968,17 +5968,17 @@
     "classes": [
       "market.crypto.hack"
     ],
-    "url": "https://api-docs.defillama.com/llms-pro.txt",
+    "url": "https://api.llama.fi/hacks",
     "access": "api",
-    "auth": "paid",
+    "auth": "none",
     "terms": {
       "url": "https://defillama.com/terms",
       "automated": "limited",
       "redistribution": "forbidden",
-      "note": "Same terms as defillama-stablecoins. /api/hacks is in the Pro list only."
+      "note": "The terms permit personal and non-commercial use. They forbid a robot on the site, an access to an API other than the official public API, and a new publication of the data with no permission. They do not say if /hacks is a part of the public API. The documentation has /api/hacks in the Pro list only."
     },
-    "cost": "paid",
-    "delay": "unknown",
+    "cost": "free",
+    "delay": "The read of 2026-12-23 had an event with the date 2026-12-22.",
     "history": "All hacks on the dashboard.",
     "rateLimit": "unknown",
     "calibration": "not applicable",
@@ -5987,18 +5987,19 @@
       "defillama"
     ],
     "path": [
-      "unknown"
+      "api.llama.fi"
     ],
     "subjectIds": null,
     "risks": [],
     "decision": "later",
     "adapter": null,
-    "reason": "Paid only, and a hack touches a person only if they hold the asset.",
+    "reason": "Round 94 found that api.llama.fi/hacks answers with no key, so the first reason (paid only) was wrong. The terms forbid a new publication of the data, and they do not name this path as public. It waits for a permission.",
     "evidence": [
+      "https://api.llama.fi/hacks",
       "https://api-docs.defillama.com/llms-pro.txt",
       "https://defillama.com/terms"
     ],
-    "round": 1
+    "round": 94
   },
   {
     "id": "defillama-stablecoins",
@@ -36625,5 +36626,240 @@
       "https://www.doc.govt.nz/our-work/maps-and-data/terms-and-conditions/"
     ],
     "round": 90
+  },
+  {
+    "id": "frbny-effr-target-range",
+    "name": "FRBNY: the effective federal funds rate with the target range of the FOMC (Markets Data API)",
+    "classes": [
+      "market.release.fomc"
+    ],
+    "url": "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/5.json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.newyorkfed.org/privacy/termsofuse",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The terms of use permit access through an automated process, if the access does not disable or damage the website. They permit a copy in any format with the source identifiers. A use of the reference rates needs the notice of the terms. The API host has no robots.txt (404)."
+    },
+    "cost": "free",
+    "delay": "One business day or more: the rate of a business day comes at approximately 09:00 Eastern Time of the next business day.",
+    "history": "The path takes the count of the last rows. The start of the history was not read.",
+    "rateLimit": "unknown",
+    "calibration": "not applicable (official record)",
+    "coverage": "The United States: one row for each business day, with the fields targetRateFrom and targetRateTo of the target range, the rate, its percentiles and the volume. The read of 2026-12-23 had the range 4.00 to 4.25 in each of the 5 rows.",
+    "origins": [
+      "frbny"
+    ],
+    "path": [
+      "markets.newyorkfed.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "A change of the target range between two rows confirms a decision of the FOMC from a second publisher, with no key. It is late, so the feed of the Board stays the first report. A decision with no change of the range gives no signal here.",
+    "evidence": [
+      "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/5.json",
+      "https://www.newyorkfed.org/markets/reference-rates/effr",
+      "https://www.newyorkfed.org/privacy/termsofuse",
+      "https://www.newyorkfed.org/robots.txt"
+    ],
+    "round": 94
+  },
+  {
+    "id": "web3-going-great-atom",
+    "name": "Web3 is Going Just Great: the Atom feed of crypto failures, hacks and scams",
+    "classes": [
+      "market.crypto.hack"
+    ],
+    "url": "https://www.web3isgoinggreat.com/feed.xml",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.web3isgoinggreat.com/attribution",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The robots.txt disallows nothing. The attribution page gives the text under CC BY 3.0, but the rights element of the feed names CC BY-SA 3.0. A copy that obeys the two licenses names the author and keeps the same license. The author asks for no use in NFTs or in crypto projects."
+    },
+    "cost": "free",
+    "delay": "Some hours to one day or more after the event: one person writes each entry.",
+    "history": "The read of 2026-12-23 had its newest entry on 2026-12-06. The site keeps the older entries as pages.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: the large failures that the author selects. The feed has no tag for each entry. The tag \"Hack or scam\" is on the pages only.",
+    "origins": [
+      "web3-going-great"
+    ],
+    "path": [
+      "www.web3isgoinggreat.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The only free feed of crypto hacks that this atlas found with an open license. It is slow and selected by hand, so it gives a report and no first warning. An adapter must find the hacks by the words of the title.",
+    "evidence": [
+      "https://www.web3isgoinggreat.com/feed.xml",
+      "https://www.web3isgoinggreat.com/about",
+      "https://www.web3isgoinggreat.com/attribution",
+      "https://www.web3isgoinggreat.com/robots.txt"
+    ],
+    "round": 94
+  },
+  {
+    "id": "slowmist-hacked",
+    "name": "SlowMist Hacked: the list of blockchain hacks",
+    "classes": [
+      "market.crypto.hack"
+    ],
+    "url": "https://hacked.slowmist.io/",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page shows no terms of use. The robots.txt gives 404."
+    },
+    "cost": "free",
+    "delay": "The read of 2026-12-23 had 4 events with the date 2026-12-22.",
+    "history": "2467 events on 124 pages.",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "World: each event has its date, its target, a description and the loss.",
+    "origins": [
+      "slowmist"
+    ],
+    "path": [
+      "hacked.slowmist.io"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The list is current, but the page has no feed, no API and no terms. A reader waits for a permission of SlowMist.",
+    "evidence": [
+      "https://hacked.slowmist.io/"
+    ],
+    "round": 94
+  },
+  {
+    "id": "xetra-newsboard-rss",
+    "name": "Deutsche Boerse: the Xetra and Frankfurt newsboard (RSS)",
+    "classes": [
+      "market.halt.security"
+    ],
+    "url": "https://www.cashmarket.deutsche-boerse.com/cash-en/Stay-Informed/newsroom/Xetra-Frankfurt-Newsboard/4091644!rss",
+    "access": "feed",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.cashmarket.deutsche-boerse.com/cash-en/disclaimer",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The disclaimer page has no sentence on automated access, on copies or on the feed. The robots.txt of the host has no rule for a user agent."
+    },
+    "cost": "free",
+    "delay": "As published: the items of 2026-12-23 have their time to the second.",
+    "history": "The feed holds the newest items. The page has a search.",
+    "rateLimit": "unknown",
+    "calibration": "not applicable (official record)",
+    "coverage": "Germany: the suspensions and the resumptions of instruments in Xetra and in Frankfurt, by ISIN, with changes of listings and corporate actions. The page says that an incident of the trading system also comes as a newsboard message. No such message was in the read items.",
+    "origins": [
+      "deutsche-boerse"
+    ],
+    "path": [
+      "www.cashmarket.deutsche-boerse.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "A second publisher of halts with a feed and no key, but its terms say nothing on a copy. It covers German venues only. It waits for a user with a holding there and for clear terms.",
+    "evidence": [
+      "https://www.cashmarket.deutsche-boerse.com/cash-en/Stay-Informed/newsroom/Xetra-Frankfurt-Newsboard",
+      "https://www.cashmarket.deutsche-boerse.com/cash-en/Stay-Informed/newsroom/Xetra-Frankfurt-Newsboard/4091644!rss",
+      "https://www.cashmarket.deutsche-boerse.com/cash-en/disclaimer",
+      "https://www.cashmarket.deutsche-boerse.com/robots.txt"
+    ],
+    "round": 94
+  },
+  {
+    "id": "eurex-production-newsboard",
+    "name": "Eurex: the production newsboard",
+    "classes": [
+      "market.exchange.outage"
+    ],
+    "url": "https://www.eurex.com/ex-en/trade/production-newsboard",
+    "access": "page",
+    "auth": "none",
+    "terms": {
+      "url": null,
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The terms were not read. The robots.txt permits the path of the newsboard by name and asks for a crawl delay of 30 seconds."
+    },
+    "cost": "free",
+    "delay": "As published, to the minute.",
+    "history": "3980 results on the page.",
+    "rateLimit": "A crawl delay of 30 seconds in the robots.txt.",
+    "calibration": "not applicable (official record)",
+    "coverage": "The derivatives exchange Eurex: contract adjustments, emergency messages and issues of a partition of the trading system, in one list.",
+    "origins": [
+      "deutsche-boerse"
+    ],
+    "path": [
+      "www.eurex.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "It is a second publisher of exchange problems, but the page names no feed, and its newest items are contract adjustments. The terms need a read before a reader of the page.",
+    "evidence": [
+      "https://www.eurex.com/ex-en/trade/production-newsboard",
+      "https://www.eurex.com/robots.txt"
+    ],
+    "round": 94
+  },
+  {
+    "id": "usgs-comcat-explosions",
+    "name": "USGS: the seismic events of the type explosion (FDSN event service)",
+    "classes": [
+      "cbrne.explosion"
+    ],
+    "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&eventtype=explosion",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "automated": "allowed",
+      "redistribution": "allowed",
+      "note": "The same terms as usgs-comcat-geojson. The API page asks automated applications to use the GeoJSON feeds where it is possible."
+    },
+    "cost": "free",
+    "delay": "The newest 5 events of the read of 2026-12-23 had their last update 29 minutes to 19 hours after the event, each with the status reviewed.",
+    "history": "The catalog has no limit on the time range for a query of 1000 events or fewer.",
+    "rateLimit": "20000 events for each query.",
+    "calibration": null,
+    "coverage": "20 or more events of the type explosion from 2026-11-20 to 2026-12-23. The newest 5 are small events of one network in Washington and near Princeton in Canada. From 2024 the type accidental explosion has 1 event, and the types industrial explosion, building collapse and collapse have 0.",
+    "origins": [
+      "usgs"
+    ],
+    "path": [
+      "earthquake.usgs.gov",
+      "cdn:cloudfront"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The type explosion does not tell a work blast from an accident, and it comes after the review of a person. The type accidental explosion is almost empty. Thus a reader gives false reports and no warning.",
+    "evidence": [
+      "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&eventtype=explosion&starttime=2026-11-20&limit=20&orderby=time",
+      "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&eventtype=accidental%20explosion&starttime=2024-01-01&limit=20",
+      "https://earthquake.usgs.gov/fdsnws/event/1/"
+    ],
+    "round": 94
   }
 ]

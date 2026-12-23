@@ -59,6 +59,9 @@ name: Gates
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # The merge queue runs the four gates with a summary check on the merge result, one time for each merge. When main has a
+  # merge queue, a pull request starts only Measure fold here (CI.md, "The merge queue").
+  merge_group:
   # A push to main runs Faults and NWR decoder when the push changes a file of the gate. Measure blocks and Measure merge
   # do not run on a push.
   push:
@@ -140,16 +143,17 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      # A push compares with the commit before it. With no base commit, the plan starts each gate of the event.
+      # A push compares with the commit before it, and a merge group with its base. With no base commit, the plan starts each
+      # gate of the event.
       - name: Find the base commit
         id: base
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ github.event.merge_group.base_sha || github.event.before }}
         run: |
           base=""
           if [ "$EVENT" = pull_request ]; then base=$(git rev-parse HEAD^1); fi
-          if [ "$EVENT" = push ] && git fetch --quiet --depth=1 origin "$BEFORE"; then base=$BEFORE; fi
+          if [ "$EVENT" != pull_request ] && [ -n "$BEFORE" ] && git fetch --quiet --depth=1 origin "$BEFORE"; then base=$BEFORE; fi
           echo "commit=$base" >> "$GITHUB_OUTPUT"
           if [ -n "$base" ] && ! git diff --quiet "$base" HEAD -- pnpm-lock.yaml; then echo "lock=true" >> "$GITHUB_OUTPUT"; fi
       # The plan needs no installed package. Only a change of the lock file needs its reader. After a failed install, each gate
@@ -163,7 +167,8 @@ jobs:
         id: plan
         env:
           BASE: ${{ steps.base.outputs.commit }}
-          GATES: ${{ github.event_name == 'pull_request' && 'faults nwr blocks merge fold' || github.event_name == 'push' && 'faults nwr' || inputs.gate == 'all' && 'faults nwr blocks merge' || inputs.gate }}
+          GH_TOKEN: ${{ github.token }}
+          GATES: ${{ github.event_name == 'pull_request' && 'faults nwr blocks merge fold' || github.event_name == 'merge_group' && 'faults nwr blocks merge' || github.event_name == 'push' && 'faults nwr' || inputs.gate == 'all' && 'faults nwr blocks merge' || inputs.gate }}
         run: node packages/testkit/scripts/gate-plan.ts "$BASE"
 
   faults-cases:

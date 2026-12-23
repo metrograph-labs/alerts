@@ -258,6 +258,19 @@ In this repository, a draft pull request starts only the fast checks: `ci.yml`, 
 - Each other summary job runs only when its gate starts. A skipped job passes a check of the ruleset, and it takes no runner.
 - To start one gate by hand, start `gates.yml` with `workflow_dispatch`. Set its input `gate` to `faults`, `nwr`, `blocks` or `merge`.
 
+### The merge queue
+
+The workflows of this repository are ready for a merge queue of GitHub on `main`. At this time, the ruleset has no queue. An owner of the repository adds it: the rule "Require merge queue" in the ruleset of `main`.
+
+- Each workflow with a check of the ruleset starts on `merge_group`: `ci.yml`, `security.yml`, `rigs.yml`, `gates.yml` and `start-gate.yml`.
+- A merge group is the merge result of one or more pull requests. The timed gates compare it with the base of the group.
+- When `main` has a merge queue, a push to a pull request starts no timed gate of the ruleset. The queue starts them one time, on the merge result. `gate-plan.ts` reads the rules of the branch in each run, thus no file changes with the setting.
+- When the read of the rules fails, the pull request starts its gates.
+- "Measure fold" has no check in the ruleset, thus the queue does not wait for it. A pull request starts it as before.
+- A merge group has no labels. The start gate accepts a change of the start when a pull request of the group has the label `start-change`.
+- A red gate takes the pull request out of the queue. To measure a branch before that, start the workflow with `workflow_dispatch`.
+- The merge command stays `gh pr merge <number> --auto`. With a queue, the command adds the pull request to the queue, and the queue sets the merge method.
+
 ### The tail gate of alerts
 
 The tail gate of `start-gate.yml` takes 5 runners for approximately 25 minutes. Thus it runs on `main`, not on each pull request. The script `packages/testkit/scripts/tail-batch.ts` plans each run:

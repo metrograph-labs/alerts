@@ -3966,5 +3966,23 @@
     "name": "The Department of Conservation of New Zealand",
     "issues": null,
     "note": "The record of nz-doc-alerts-api names this issuer."
+  },
+  {
+    "id": "web3-going-great",
+    "name": "Web3 is Going Just Great",
+    "issues": null,
+    "note": "The record of web3-going-great-atom names this issuer."
+  },
+  {
+    "id": "slowmist",
+    "name": "SlowMist",
+    "issues": null,
+    "note": "The record of slowmist-hacked names this issuer."
+  },
+  {
+    "id": "deutsche-boerse",
+    "name": "Deutsche Boerse, with Xetra and Eurex",
+    "issues": null,
+    "note": "The records of xetra-newsboard-rss and eurex-production-newsboard name this issuer."
   }
 ]

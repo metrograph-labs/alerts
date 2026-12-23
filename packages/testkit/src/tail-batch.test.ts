@@ -240,6 +240,14 @@ describe("the script", () => {
     expect(summary).toBe("A batch of 3 merges since the run 5.\n");
   });
 
+  it("gives a merge group only the accept of its pull requests, from their labels", () => {
+    const group = { GITHUB_EVENT_NAME: "merge_group", GITHUB_REF: "refs/heads/gh-readonly-queue/main/pr-4", GROUP_BASE: sha(1) };
+    expect(outputOf(group, answers()).output).toBe("start=false\ntail=false\nnight=false\nbase=\ngood=\nbad=\naccept=true\n");
+    const other: Api = (...args) => (args.some((arg) => arg.endsWith("/labels")) ? "bug\n" : answers()(...args));
+    expect(outputOf(group, other).output).toContain("accept=false\n");
+    expect(() => outputOf({ ...group, GROUP_BASE: "" }, answers())).toThrow(RangeError);
+  });
+
   it("reads the jobs of a run: a skipped start gate is no night run", () => {
     const jobs = (text: string) => readJobs(() => text, "owner/repo", "5");
     expect(jobs("changes\tsuccess\nstart-gate\tskipped\nstart-gate-tail / plan\tsuccess\nstart-gate-tail / gate\tfailure\n")).toEqual({ tail: "failure", start: false });

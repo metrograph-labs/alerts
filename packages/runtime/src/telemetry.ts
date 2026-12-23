@@ -87,10 +87,33 @@ export function traceViewOf(env: NodeJS.ProcessEnv = process.env): TraceView {
   if (!template || !env["OTEL_EXPORTER_OTLP_ENDPOINT"] || env["OTEL_TRACES_EXPORTER"] === "none") return {};
   // The problem does not quote the value, because an address with a user part can hold a password.
   if (!template.includes("{traceId}")) return { problem: `${TRACE_VIEW_VARIABLE} has no {traceId}. The page gives no trace link.` };
-  const address = URL.parse(template);
-  if (address === null || (address.protocol !== "http:" && address.protocol !== "https:")) return { problem: `${TRACE_VIEW_VARIABLE} is not an http or https address. The page gives no trace link.` };
-  if (address.username !== "" || address.password !== "") return { problem: `${TRACE_VIEW_VARIABLE} has a user part. The page gives no trace link.` };
-  return { address: template };
+  const problem = addressProblem(template);
+  return problem === undefined ? { address: template } : { problem: `${TRACE_VIEW_VARIABLE} ${problem}. The page gives no trace link.` };
+}
+
+// The problem of an address of a setting, or `undefined`. The text does not quote the address.
+function addressProblem(text: string): string | undefined {
+  const address = URL.parse(text);
+  if (address === null || (address.protocol !== "http:" && address.protocol !== "https:")) return "is not an http or https address";
+  return address.username !== "" || address.password !== "" ? "has a user part" : undefined;
+}
+
+/** The variable of the address of the metric store that gets the metrics of the export, for example `http://127.0.0.1:4328`. */
+export const METRIC_QUERY_VARIABLE = "OTEL_METRIC_QUERY_URL";
+
+/** The metric store of this copy: its address, no store, or the problem of the value of the variable. */
+export type MetricQuery = TraceView;
+
+/**
+ * This function reads the address of the metric store from `OTEL_METRIC_QUERY_URL`. With an address, the history of the
+ * memory of the host is only in that store. A copy that exports no metrics has no store, because the store then has no gauge of
+ * that copy. An address with a user part, a query or a fragment is a problem.
+ */
+export function metricQueryOf(env: NodeJS.ProcessEnv = process.env): MetricQuery {
+  const address = env[METRIC_QUERY_VARIABLE];
+  if (!address || !env["OTEL_EXPORTER_OTLP_ENDPOINT"] || env["OTEL_METRICS_EXPORTER"] === "none") return {};
+  const problem = addressProblem(address) ?? (/[?#]/u.test(address) ? "has a query or a fragment" : undefined);
+  return problem === undefined ? { address } : { problem: `${METRIC_QUERY_VARIABLE} ${problem}. The store of the readings keeps the memory of the host.` };
 }
 
 /** The name of the event of a flip of a check in the log export (AL-262). The sink keeps the last flip of each check. */

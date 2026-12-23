@@ -156,6 +156,12 @@ describe("the host of the instance", () => {
     }
   });
 
+  it("limits the malloc arenas of the runtime only on a small host", () => {
+    const variables = (memory?: number): unknown => hostGroup({ ...OPTIONS, ...(memory === undefined ? {} : { memory }) }).programs[0]?.env;
+    expect(variables(SMALL_HOST_MEMORY - 1)).toEqual({ ...(variables() as object), MALLOC_ARENA_MAX: "1" });
+    for (const memory of [undefined, SMALL_HOST_MEMORY]) expect(variables(memory)).not.toHaveProperty("MALLOC_ARENA_MAX");
+  });
+
   it("gives the readiness probe the time of the liveness probe, thus a slow first pass does not stop a start (AL-159)", () => {
     const program = hostGroup(OPTIONS).programs[0];
     expect(program?.ready?.timeout).toEqual(PROBE_TIMEOUT);

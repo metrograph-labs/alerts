@@ -5,6 +5,8 @@ name: Rigs
 
 on:
   pull_request:
+  # The merge queue runs the check on the merge result (CI.md, "The merge queue").
+  merge_group:
   workflow_dispatch:
 
 permissions: {}

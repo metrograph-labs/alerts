@@ -42,7 +42,7 @@
       "CAP 1.2: CBRNE",
       "EM-DAT: Technological > Industrial > Explosion"
     ],
-    "gap": "No live structured source. News and local alerts report these first. Round 66: seattle-fire-911 is a plan, with the explosion types of the fire dispatches of one city. It is the only live source. Its latest explosion dispatch was on 2024-06-28.",
+    "gap": "No live structured source. News and local alerts report these first. Round 66: seattle-fire-911 is a plan, with the explosion types of the fire dispatches of one city. It is the only live source. Its latest explosion dispatch was on 2024-06-28. Round 94: usgs-comcat-explosions is later, because the type explosion holds work blasts and comes after a review.",
     "round": 1
   },
   {
@@ -1550,7 +1550,7 @@
       "UNDRR-ISC HIPs 2025: TL Building/Bridge/Tunnel failure",
       "EM-DAT: Technological > Miscellaneous > Collapse"
     ],
-    "gap": "No structured source exists. News and social media report these first. Round 66: the VicEmergency feed has the category Rescue Structure Collapse, but its terms forbid a copy to the public. Thus vicemergency-events is later.",
+    "gap": "No structured source exists. News and social media report these first. Round 66: the VicEmergency feed has the category Rescue Structure Collapse, but its terms forbid a copy to the public. Thus vicemergency-events is later. Round 94: the USGS catalog has 0 events of the types collapse and building collapse from 2024 to 2026-12-23.",
     "round": 1
   },
   {
@@ -1809,7 +1809,7 @@
     "references": [
       "https://api-docs.defillama.com/llms-pro.txt"
     ],
-    "gap": "Only the paid DefiLlama hacks API; no free source found.",
+    "gap": "Round 94: web3-going-great-atom is a plan, with an open license, and it is the only live source. defillama-hacks answers with no key, but its terms forbid a new publication. slowmist-hacked has no feed and no terms.",
     "round": 1
   },
   {
@@ -1853,7 +1853,7 @@
     "references": [
       "https://www.nasdaqtrader.com/Trader.aspx?id=MarketSystemStatus"
     ],
-    "gap": "Only the Nasdaq status page is usable; the NYSE status page has no feed and is barred by the ICE terms.",
+    "gap": "Only the Nasdaq status page is usable; the NYSE status page has no feed and is barred by the ICE terms. Round 94: the two status pages of Cboe give 404. eurex-production-newsboard has emergency messages, but no feed, so it is later.",
     "round": 1
   },
   {
@@ -1899,7 +1899,7 @@
     "references": [
       "https://www.nasdaqtrader.com/Trader.aspx?id=TradeHaltCodes"
     ],
-    "gap": "Only the Nasdaq halt RSS is usable; the NYSE file is barred by the ICE terms. NYSE-listed coverage of the Nasdaq feed was not checked.",
+    "gap": "Only the Nasdaq halt RSS is usable; the NYSE file is barred by the ICE terms. NYSE-listed coverage of the Nasdaq feed was not checked. Round 94: xetra-newsboard-rss is a second publisher for German venues, and it is later, because its terms say nothing on a copy. The pages of the Canadian regulator CIRO refuse an automated read (403).",
     "round": 1
   },
   {
@@ -2216,7 +2216,7 @@
       "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
       "Owner request"
     ],
-    "gap": "Round 1 found 1 adopted or planned source with no risk: fed-rss. fed-fomc-calendar is later: see the reason of each.",
+    "gap": null,
     "round": 1
   },
   {

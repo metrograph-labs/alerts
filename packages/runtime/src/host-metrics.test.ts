@@ -20,6 +20,7 @@ import {
   hostMemoryFloor,
   hostMetrics,
   hostReadings,
+  keepHostHistory,
 } from "./host-metrics.ts";
 import { MEMINFO_PATH, memoryStatusReader, VMSTAT_PATH } from "./memory-status.ts";
 import { READING_RETENTION } from "./readings.ts";
@@ -110,15 +111,17 @@ describe("the readings of the metrics of the host memory (AL-312)", () => {
     const reader = new PullMetricReader();
     const metrics = hostMetrics("home", new MeterProvider({ readers: [reader] }).getMeter("export"));
     const sent = async (at: number): Promise<[string, number][]> => (await collectReadings(reader, at)).readings.map((reading) => [reading.series, reading.value]);
+    // Each series of the export names the copy.
+    const own = (name: string): string => `${name}{alerts.copy="home"}`;
     expect(await sent(AT)).toEqual([]);
     metrics.note({ MemAvailable: 200, swapInPages: 5, swapOutPages: 7 }, AT);
-    expect(await sent(AT)).toEqual([[HOST_METRICS.available, 200]]);
+    expect(await sent(AT)).toEqual([[own(HOST_METRICS.available), 200]]);
     // An export between two notes gives the last note again. The readings of the store do not depend on it.
-    expect(await sent(AT + 30_000)).toEqual([[HOST_METRICS.available, 200]]);
+    expect(await sent(AT + 30_000)).toEqual([[own(HOST_METRICS.available), 200]]);
     expect(await metrics.collect()).toHaveLength(1);
     metrics.note({ MemAvailable: 100, swapInPages: 120, swapOutPages: 60 }, AT + 60_000);
     expect(await metrics.collect()).toHaveLength(3);
-    expect(await sent(AT + 60_000)).toEqual([[HOST_METRICS.available, 100], [HOST_METRICS.swapIn, 2], [HOST_METRICS.swapOut, 1]]);
+    expect(await sent(AT + 60_000)).toEqual([[own(HOST_METRICS.available), 100], [own(HOST_METRICS.swapIn), 2], [own(HOST_METRICS.swapOut), 1]]);
   });
 
   it("puts the gauges on the global meter provider by default", async () => {
@@ -127,11 +130,24 @@ describe("the readings of the metrics of the host memory (AL-312)", () => {
     try {
       const metrics = hostMetrics("home");
       metrics.note({ MemAvailable: 300 }, AT);
-      expect(await capture.metricPoints()).toMatchObject([{ name: HOST_METRICS.available }]);
+      // The id of the copy keeps two copies apart in one sink.
+      expect(await capture.metricPoints()).toMatchObject([{ name: HOST_METRICS.available, attributes: { "alerts.copy": "home" } }]);
     } finally {
       remove();
       await capture.shutdown();
     }
+  });
+
+  it("puts the readings into the store only when no metric store keeps the history", async () => {
+    const kept: Reading[] = [];
+    const store = { add: (readings: readonly Reading[]) => void kept.push(...readings) };
+    const metrics = hostMetrics("home");
+    metrics.note({ MemAvailable: 300 }, AT);
+    await keepHostHistory(metrics, store as never, true);
+    expect(kept).toEqual([]);
+    metrics.note({ MemAvailable: 200 }, AT + 60_000);
+    await keepHostHistory(metrics, store as never, false);
+    expect(kept.map((reading) => reading.value)).toEqual([200]);
   });
 
   it("gives no reading on a host with no /proc", async () => {

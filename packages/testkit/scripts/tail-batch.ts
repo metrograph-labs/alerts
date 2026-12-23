@@ -12,7 +12,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { halve, planBranch, planCommit, planNight, planPush, type MainRun, type Plan, type TailResult, type Window, type WindowCommit } from "../src/tail-batch.ts";
+import { firstParents, halve, planBranch, planCommit, planGroup, planNight, planPush, type MainRun, type Plan, type TailResult, type Window, type WindowCommit } from "../src/tail-batch.ts";
 
 const DAY = 24 * 3_600_000;
 
@@ -96,6 +96,10 @@ export function planRun(env: Env, api: Api, now: number): Plan {
   const repo = need(env, "GITHUB_REPOSITORY");
   const commit = env["COMMIT"] ?? "";
   if (event === "workflow_dispatch" && commit !== "") return planCommit({ commit, good: env["GOOD"] ?? "", bad: env["BAD"] ?? "" });
+  if (event === "merge_group") {
+    const [base, head] = [need(env, "GROUP_BASE"), need(env, "GITHUB_SHA")];
+    return planGroup(readAccepted(api, repo, firstParents(readWindow(api, repo, base, head).commits, base, head)));
+  }
   if (need(env, "GITHUB_REF") !== "refs/heads/main") return planBranch();
   const known = new Map<string, RunJobs>();
   const jobsOf = (run: MainRun): RunJobs => {

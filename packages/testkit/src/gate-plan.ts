@@ -72,6 +72,20 @@ export const GATES: readonly Gate[] = [
   { id: "start-gate", workflow: ".github/workflows/start-gate.yml", files: ["capacity-app.json"], packages: [...FEED, "source-gtfs-alerts", "source-gdelt"] },
 ];
 
+/**
+ * The gates with no check in the ruleset of `main`. The merge queue does not wait for them, thus a pull request starts them
+ * also when `main` has a merge queue.
+ */
+export const NOT_REQUIRED: readonly string[] = ["fold"];
+
+/**
+ * This function tells if a list of the rules of a branch has a merge queue. The list is the answer of the GitHub API
+ * `/rules/branches/{branch}`.
+ */
+export function hasMergeQueue(rules: unknown): boolean {
+  return Array.isArray(rules) && rules.some((rule: unknown) => typeof rule === "object" && rule !== null && "type" in rule && rule.type === "merge_queue");
+}
+
 /** The files that decide the plan. A change of one of them starts each gate. */
 export const PLAN: readonly string[] = [`${TESTKIT}/src/gate-plan.ts`, `${TESTKIT}/scripts/gate-plan.ts`];
 

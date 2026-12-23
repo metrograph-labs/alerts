@@ -7,6 +7,8 @@
  *   sends nothing.
  * - The same gauges are also on the global meter provider. With the export of the metrics (`runtimeExport`), they go to the
  *   sink of the telemetry. Without the export, they cost nothing.
+ * - With an address of that sink (`metricQueryOf`), the store of the readings does not get the series (`keepHostHistory`).
+ *   Then the floor comes from the sink (`host-sink.ts`).
  * - The values come from the read of `/proc` of each write of the memory status file (the hook `onHost`).
  * - A `PullMetricReader` of `@mark1russell7/otel-ts/pull` collects the gauges after each write.
  * - The function `hostReadings` maps each metric reading to an indicator reading. The store of the readings keeps them.
@@ -17,7 +19,7 @@
 import { observationId, type Duration, type Instant, type Reading, type SourceId } from "@mark1russell7/alerts";
 import { collectReadings, PullMetricReader, type MetricReading } from "@mark1russell7/otel-ts/pull";
 import { noiseFloor, quantile } from "@mark1russell7/rigor-statistics";
-import { metrics, type Meter } from "@opentelemetry/api";
+import { metrics, type Attributes, type Meter } from "@opentelemetry/api";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import type { HostMemory } from "./memory-status.ts";
 import type { ReadingStore } from "./readings.ts";
@@ -79,19 +81,32 @@ export interface HostMetrics {
   last(): { readonly host: HostMemory; readonly at: Instant } | undefined;
 }
 
+/** The attribute of the gauges of the export with the id of the copy. Two copies can send their gauges to one sink. */
+export const HOST_COPY_ATTRIBUTE = "alerts.copy";
+
+/**
+ * This function puts the readings of the last note into the store of the readings. With `sink`, the export keeps the history of
+ * the host, thus the store gets nothing.
+ */
+export async function keepHostHistory(host: Pick<HostMetrics, "collect">, store: Pick<ReadingStore, "add">, sink: boolean): Promise<void> {
+  if (sink) return;
+  const added = await host.collect();
+  if (added.length > 0) store.add(added);
+}
+
 /**
  * This function makes the gauges of the memory of the host of the copy `copy` on a meter provider with a pull reader.
  * A rate of swap needs two notes. Thus the first note gives no rate.
  *
  * The same gauges are on `shared`, the meter of the export. The default is the meter of the global provider. Its points
- * have the time of the export, and they hold the last note until the next one.
+ * have the time of the export, and they hold the last note until the next one. They have the attribute `HOST_COPY_ATTRIBUTE`.
  */
 export function hostMetrics(copy: string, shared: Meter = metrics.getMeter(HOST_METER)): HostMetrics {
   const reader = new PullMetricReader();
   let last: HostNote | undefined;
   let fresh = false;
   hostGauges(new MeterProvider({ readers: [reader] }).getMeter(HOST_METER), () => last);
-  hostGauges(shared, () => last);
+  hostGauges(shared, () => last, { [HOST_COPY_ATTRIBUTE]: copy });
   return {
     note(host, at) {
       const seconds = last === undefined || at <= last.at ? undefined : (at - last.at) / 1000;
@@ -119,7 +134,7 @@ interface HostNote {
 }
 
 // The three gauges on one meter. Each collection of the meter reads the last note.
-function hostGauges(meter: Meter, note: () => HostNote | undefined): void {
+function hostGauges(meter: Meter, note: () => HostNote | undefined, attributes: Attributes = {}): void {
   const available = meter.createObservableGauge(HOST_METRICS.available, { unit: "By", description: "The field MemAvailable of the host." });
   const swapIn = meter.createObservableGauge(HOST_METRICS.swapIn, { unit: "{page}/s", description: "The pages of swap in of each second since the last write." });
   const swapOut = meter.createObservableGauge(HOST_METRICS.swapOut, { unit: "{page}/s", description: "The pages of swap out of each second since the last write." });
@@ -128,10 +143,10 @@ function hostGauges(meter: Meter, note: () => HostNote | undefined): void {
       const last = note();
       if (last === undefined) return;
       const { host, seconds } = last;
-      if (host.MemAvailable !== undefined) result.observe(available, host.MemAvailable);
+      if (host.MemAvailable !== undefined) result.observe(available, host.MemAvailable, attributes);
       if (seconds === undefined) return;
-      if (host.swapInPages !== undefined) result.observe(swapIn, host.swapInPages / seconds);
-      if (host.swapOutPages !== undefined) result.observe(swapOut, host.swapOutPages / seconds);
+      if (host.swapInPages !== undefined) result.observe(swapIn, host.swapInPages / seconds, attributes);
+      if (host.swapOutPages !== undefined) result.observe(swapOut, host.swapOutPages / seconds, attributes);
     },
     [available, swapIn, swapOut],
   );

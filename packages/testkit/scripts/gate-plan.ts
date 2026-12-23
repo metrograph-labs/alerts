@@ -7,13 +7,17 @@
  *   `gates` of the step, and a table with the reason of each gate. With no `base`, each gate starts.
  * - `node packages/testkit/scripts/gate-plan.ts --list` writes the inputs of each gate.
  *
+ * On a pull request, the script reads the rules of the base branch. When the branch has a merge queue, the queue starts the
+ * gates of the ruleset on the merge result, and the pull request starts only the gates of `NOT_REQUIRED`. When the read
+ * fails, the pull request starts each gate as before.
+ *
  * The variable `GATES` names the gates that the event can start. The variable `LOCK_READER` names the file of
  * `@mark1russell7/package-id/lockfile`.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { GATES, inputsOf, inputsOfEach, LOCK, lockReason, manifestChanges, onlyPlanPins, planOf, type LockReader } from "../src/gate-plan.ts";
+import { GATES, hasMergeQueue, inputsOf, inputsOfEach, LOCK, lockReason, manifestChanges, NOT_REQUIRED, onlyPlanPins, planOf, type LockReader } from "../src/gate-plan.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -50,6 +54,24 @@ export function planBetween(call: Git, root: string, base: string, head: string,
   return planOf(inputsOfEach(root, gates), changedPaths(call, base, head), (npm) => lockReason(reader, call("show", `${base}:${LOCK}`), call("show", `${head}:${LOCK}`), npm), gates);
 }
 
+/** A call of `gh api` with its path. It gives the text of the answer. */
+export type Api = (path: string) => string;
+
+const ghApi: Api = (path) => execFileSync("gh", ["api", path], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+/** This function gives the gates that wait for the merge queue, from the event and the rules of the base branch. */
+export function queuedGates(env: Readonly<Record<string, string | undefined>>, api: Api): readonly string[] {
+  const { GITHUB_EVENT_NAME: event, GITHUB_REPOSITORY: repo = "", GITHUB_BASE_REF: branch = "" } = env;
+  if (event !== "pull_request") return [];
+  try {
+    if (!hasMergeQueue(JSON.parse(api(`repos/${repo}/rules/branches/${encodeURIComponent(branch)}?per_page=100`)))) return [];
+  } catch {
+    process.stdout.write("::warning::The read of the rules of the branch failed. The pull request starts its gates.\n");
+    return [];
+  }
+  return GATES.map(({ id }) => id).filter((id) => !NOT_REQUIRED.includes(id));
+}
+
 /** This function starts the script. */
 async function main(args: readonly string[], env: Readonly<Record<string, string | undefined>>): Promise<void> {
   if (args.includes("--list")) {
@@ -58,7 +80,10 @@ async function main(args: readonly string[], env: Readonly<Record<string, string
   }
   const file = env["LOCK_READER"];
   const reader = file !== undefined && existsSync(file) ? ((await import(pathToFileURL(file).href)) as LockReader) : undefined;
-  const plan = [...planBetween(git, ROOT, args[0] ?? "", args[1] ?? "HEAD", reader, env["GATES"]?.split(" "))];
+  const queued = queuedGates(env, ghApi);
+  const own = (env["GATES"]?.split(" ") ?? GATES.map(({ id }) => id)).filter((id) => !queued.includes(id));
+  if (queued.length > 0) process.stdout.write("The merge queue starts the gates of the ruleset on the merge result.\n");
+  const plan = [...planBetween(git, ROOT, args[0] ?? "", args[1] ?? "HEAD", reader, own)];
   const table = ["| Gate | Starts | Reason |", "| --- | --- | --- |", ...plan.map(([id, reason]) => `| ${id} | ${reason === undefined ? "no" : "yes"} | ${reason ?? "No input changed."} |`)].join("\n");
   process.stdout.write(`${table}\n`);
   if (env["GITHUB_STEP_SUMMARY"]) appendFileSync(env["GITHUB_STEP_SUMMARY"], `${table}\n`);
