@@ -80,6 +80,32 @@ describe("the reader of a drift check", () => {
   });
 });
 
+describe("the checks of the drift watch that are not commands", () => {
+  const source = (name: string, changes: number) => ({ name, read: async () => ({ ok: true as const, changes, steps: [] }) });
+
+  it("reads a source after the commands, with the same schedule and health", async () => {
+    const clock = fakeWallClock(T0);
+    const runner = scripted({ "check-host": [{ exitCode: 0, stdout: "" }] });
+    const watch = driftWatch({ commands: [SETUP], sources: [source("one-more", 2)], run: runner.run });
+    await watch.check(clock);
+    await watch.settled();
+    expect(watch.drift()).toEqual([
+      { name: "host-a", maxAge: DRIFT_MAX_AGE, since: T0, read: { changes: 0, steps: [], at: T0 } },
+      { name: "one-more", maxAge: DRIFT_MAX_AGE, since: T0, read: { changes: 2, steps: [], at: T0 } },
+    ]);
+    expect(watch.health()[1]).toEqual({ what: "drift of one-more", at: T0, failed: false, next: T0 + DRIFT_EVERY });
+  });
+
+  it("uses the command when a source has the same name", async () => {
+    const clock = fakeWallClock(T0);
+    const runner = scripted({ "check-host": [{ exitCode: 0, stdout: "" }] });
+    const watch = driftWatch({ commands: [SETUP], sources: [source("host-a", 2)], run: runner.run });
+    await watch.check(clock);
+    await watch.settled();
+    expect(watch.drift()?.map((check) => [check.name, check.read?.changes])).toEqual([["host-a", 0]]);
+  });
+});
+
 describe("the drift watch", () => {
   it("reads each check at the first check, then once in each day, and gives the checks as data of the core", async () => {
     const clock = fakeWallClock(T0);

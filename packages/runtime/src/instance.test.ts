@@ -77,7 +77,7 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
+import { checkWatches, firstCheckGroup, pingHold, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -2358,6 +2358,11 @@ describe("the Twilio call channel of the instance", () => {
     expect(open(store(SECRETS), CONFIG, undefined, undefined, { copy: { ...mirror, drift }, exchange, driftRunner }).instance.drift).toBeDefined();
   });
 
+  it("makes the drift watch with the commit of the stage too, for the age of the code", () => {
+    const { instance } = open(store(SECRETS), CONFIG, undefined, undefined, { codeCommit: "0123456789abcdef0123456789abcdef01234567" });
+    expect(instance.health().reads).toContainEqual({ what: "drift of commits-behind-main", at: null, failed: false, next: null });
+  });
+
   it("reads and keeps a status page with no history only when the entry gives its settings", () => {
     const reports = { state: () => undefined, add: () => undefined };
     const line = { what: "kept reports of status.hetzner.com", at: null, failed: false, next: null };
@@ -2565,6 +2570,33 @@ describe("the keys of the status check", () => {
     expect(Object.keys(checkWatches(lookup({ [CHECKS_KEY]: KEY, CLOUD_PING_URL: URL_OF_CHECK }), cloud, clock, wall))).toEqual(["copyCheck"]);
     // A copy with the id of the shared check gets no watch of its own: its events then mix with the events of the shared check.
     expect(Object.keys(checkWatches(lookup({ [CHECKS_KEY]: KEY, [LOUD_PING_URL_KEY]: loud, CLOUD_PING_URL: URL_OF_CHECK }), { ...cloud, id: "joint" }, clock, wall))).toEqual(["joint"]);
+  });
+
+  it("makes the group of the repeated ends only with another copy, the watch of the first check and the loud check", () => {
+    const clock = fakeClock(T0);
+    const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
+    const cloud = { ...ONLY_COPY, id: "cloud", pingKey: "CLOUD_PING_URL" };
+    const lookup = (values: Record<string, string>) => (key: string) => values[key];
+    const transport = (() => Promise.reject(new Error("no fetch"))) as unknown as InstanceOptions["transport"];
+    const values = { [CHECKS_KEY]: KEY, [LOUD_PING_URL_KEY]: `${URL_OF_CHECK}-loud`, CLOUD_PING_URL: URL_OF_CHECK };
+    const { copyCheck } = checkWatches({ secret: lookup(values), transport }, cloud, clock, wall);
+    const copies = { watches: () => [] };
+    expect(firstCheckGroup(lookup(values), copyCheck, copies)).toBeDefined();
+    expect(firstCheckGroup(lookup({ ...values, [LOUD_PING_URL_KEY]: "" }), copyCheck, copies)).toBeUndefined();
+    expect(firstCheckGroup(lookup(values), undefined, copies)).toBeUndefined();
+    expect(firstCheckGroup(lookup(values), copyCheck, undefined)).toBeUndefined();
+    // The instance of a copy with an exchange has the group. The only copy has none, thus it pings as before.
+    const keys = { ...SECRETS, [CHECKS_KEY]: KEY, [LOUD_PING_URL_KEY]: `${URL_OF_CHECK}-loud`, [pingKeyOf(CLOUD)]: URL_OF_CHECK };
+    const exchange = { call: async () => Promise.reject(new Error("The copy is down.")), configHash: "hash-1" };
+    expect(open(store(keys), CONFIG, undefined, undefined, { copy: CLOUD, exchange }).instance.endGroup).toBeDefined();
+    expect(open(store({ ...keys, [PING_URL_KEY]: URL_OF_CHECK })).instance.endGroup).toBeUndefined();
+  });
+
+  it("gives the hold of the group of the repeated ends to the first check only, and never to the loud check", () => {
+    const [first, loud] = pingTargets((key) => ({ [PING_URL_KEY]: URL_OF_CHECK, [LOUD_PING_URL_KEY]: `${URL_OF_CHECK}-loud` })[key]);
+    expect(pingHold(first!, () => () => true).hold?.(T0, 0)).toBe(true);
+    expect(pingHold(first!, () => undefined).hold?.(T0, 0)).toBe(false);
+    expect(pingHold(loud!, () => () => true)).toEqual({});
   });
 
   it("gives the checks of the heartbeat: the check with each ping, then the loud check with only the success pings, and none for a missing or empty key", () => {
