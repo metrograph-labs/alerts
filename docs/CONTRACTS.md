@@ -544,6 +544,9 @@ A drift report (AL-139) tells that a copy host does not agree with its code, or 
 - A check with no read keeps its open line `changed`. Thus a restart sends nothing. A snapshot with no field `drift` keeps each open line.
 - The value `null` of `drift` tells that the copy has no drift check. Then each open line ends. A check that leaves `copy.json` ends its lines.
 - Each copy reports the stages of its own checks, `changed` and `unread`. Give a different name to the check of each host.
+- A copy that runs a stage with a commit has one more check, `commits-behind-main` (`code-age.ts`), also with no field `drift`. It tells a copy whose code is old.
+- That check counts the commits of `main` after the commit of the copy, with the public compare of the GitHub API and no key. Below 100 commits it gives no change.
+- Its change names the highest level that the count reached: 100, 200, 400 or 800 commits. Thus a new commit in the same level gives no new notice.
 - A message of a failed read names the check. It holds no argument and no output. The health route shows each read as `drift of <name>`.
 - A person gets the drift reports only when the person watches `{ system: "alerts.copy" }`.
 
@@ -1243,6 +1246,19 @@ A set that changes the snapshot key of the live start, or adds or changes a sour
 - After a start, a copy sends its first success to the loud check 5 minutes after its first pass (`LOUD_STEADY`). A start that stops before then sends no success to it.
 - On 2026-11-21, the starts of a copy with too little memory stopped after 3 minutes of passes or less. Each of their success pings ended the down, and the next down called again: 6 rounds of calls in 11 hours.
 - Thus a stop and a start of the only copy must end in the period plus the grace of the loud check, less `LOUD_STEADY`.
+
+The repeated ends of one copy are one incident of its first check (`repeated-ends.ts`):
+
+- Without the group, the first pass of each start sent a success to the first check. Thus the check went up, and the next end told the owner again.
+- A start that finds its first check down holds its success pings to that check. The check stays down, thus a later end makes no second message or call.
+- The other copy tells each later end with the stages `unread`, `unsteady` and `dark` of the copy report. Each stage gets `notice` at most.
+- The incident ends when the copy runs for 1 hour with no end (`END_GROUP`). Then the first check gets its success. An end after that is a new incident.
+- The group holds only while another copy is steady (`steadyCopy`). That copy answers, it is not dark, and its run is 70 minutes or longer (`STEADY_RUN`).
+- When the steady copy stops its answers, the group ends at the first pass after `COPY_MAX_AGE`. The first check then gets its success, and the next end calls at once.
+- Two copies never hold at the same time, because a copy in a group has a run shorter than `STEADY_RUN`.
+- The group does not change the loud check, the first check of the other copy or a `/fail`. It does not change the delivery or the escalation of an alert.
+- The group needs `HEALTHCHECKS_API_KEY`, `HEALTHCHECKS_LOUD_PING_URL` and an exchange. Without one of them, or with no read of the check, each success goes as before.
+- The first check stays down for up to 1 hour of good passes. Thus its up share in the events of the up time is lower than the true share of the copy.
 
 ### The quotas and the caps
 
@@ -2112,6 +2128,7 @@ The runtime cannot tell the person that it stopped. A check of Healthchecks.io t
 - The heartbeat has one hook for each check. A slow ping to one check does not hold the other. Without the key, nothing changes.
 - The first check gets each ping. The loud check gets only the success pings (the option `successOnly` of the hook). After a fail, the first success pings the loud check at once.
 - The first success ping to the loud check waits for `LOUD_STEADY` after the first pass (the option `steadyAfter` of the hook). The wait counts on the monotonic clock.
+- The first check holds its success pings in a group of repeated ends (the option `hold` of the hook). The section "The checks of the copies" tells the rules. A fault of the hold holds nothing.
 - The loud check has a longer grace than the first check. Thus a short stop, for example a reboot, does not make a phone call.
 - `install.ts status` also reads the loud check, when `secrets.env` has its key. The loud check needs the gap plus `LOUD_STEADY`.
 - `heartbeatGap` gives the longest time between two success pings. It adds the period of the pings, two pass limits, the longest wait of the loop and the ping limit. Each failed pass adds a pass limit and a wait. The check lets one failed pass go.

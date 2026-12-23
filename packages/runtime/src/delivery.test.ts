@@ -38,7 +38,8 @@ import {
 import { describe, expect, it } from "vitest";
 import { createDispatcher, type DeliveryOptions } from "./delivery.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
-import { heldOf, holdStep } from "./heartbeat.ts";
+import { heartbeat, heldOf, holdStep } from "./heartbeat.ts";
+import { pingHold } from "./instance.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { openRuntime, type RuntimeOptions } from "./runtime.ts";
 import { EMPTY_RUNTIME, rebuild, REFUSAL_LIMIT, refusalStreak, refusalWait } from "./state.ts";
@@ -363,6 +364,44 @@ describe("the delivery step of a pass", () => {
     // The next pass is the first poll of the receipt.
     expect(pass.wakeAt).toBe(T0 + 30 * SECOND);
     log.close();
+  });
+
+  it("sends and escalates a warning at the same times in a group of the repeated ends of the copy", async () => {
+    // The group holds only the success ping of the first check. It gets no part of the delivery.
+    const timesOf = async (held: boolean) => {
+      const { clock, runtime, log, pushover, sms } = open();
+      const pings: string[] = [];
+      const beat = heartbeat({
+        url: "https://hc-ping.com/00000000-0000-4000-8000-000000000000",
+        clock,
+        userAgent: "alerts-runtime (test)",
+        ...pingHold({ successOnly: false }, () => () => held),
+        fetch: async (url) => {
+          pings.push(url);
+          return { status: 200 };
+        },
+        onError: () => undefined,
+      });
+      const sent: [ChannelId, number, number][] = [];
+      while (clock.now() <= T0 + 10 * MINUTE) {
+        const pass = await runtime.pass();
+        beat(pass);
+        for (const delivery of pass.delivery?.sent ?? []) sent.push([delivery.channel, delivery.step, clock.now() - T0]);
+        await clock.advance(15 * SECOND);
+      }
+      log.close();
+      return { sent, pings: pings.length, levels: [...pushover.send, ...sms.send].map((message) => message.level) };
+    };
+    const held = await timesOf(true);
+    const free = await timesOf(false);
+    expect(held.pings).toBe(0);
+    expect(free.pings).toBeGreaterThan(5);
+    expect(held.sent).toEqual(free.sent);
+    expect(held.levels).toEqual(free.levels);
+    // The first step goes in the first pass, and the chain goes on with no confirmation.
+    expect(held.sent[0]).toEqual([PUSHOVER, 0, 0]);
+    expect(held.sent.length).toBeGreaterThan(1);
+    expect(held.levels[0]).toBe("life-safety");
   });
 
   it("gives a wake after the step when a due poll waits for the retry of its failed status, and polls at the retry (AL-75)", async () => {

@@ -88,7 +88,7 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingKeyOf, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingHold, pingKeyOf, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, parseChancesSettings, runChancesChild } from "./chances-job.ts";
@@ -202,6 +202,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The record of the code of this start (AL-167). The probes of a deploy do not tell the slot that runs.
   // Its commit time is the order of the outage deploy (AL-295).
   let codeTime: number | undefined;
+  let codeCommit: string | undefined;
   if (!fold) {
     const checkout = checkoutOf(liveRoot(process.env, process.argv[1], join(fileURLToPath(new URL(".", import.meta.url)), "..")));
     const record = await recordRunningCode(await slotsOfCheckout(checkout), checkout, hostFolder(home), process.pid, new Date()).catch((error: unknown) => {
@@ -209,6 +210,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       return undefined;
     });
     codeTime = record?.time;
+    codeCommit = record?.commit;
   }
 
   // The start checks config.json with the keys of secrets.env and the settings of copy.json. Files with problems, or files
@@ -313,6 +315,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       // tell the person, and one time for each outage.
       successOnly: target.successOnly,
       steadyAfter: target.steadyAfter,
+      // The repeated ends of this copy are one incident of its first check. The loud check has no such hold.
+      ...pingHold(target, () => instance.endGroup),
       onError: (message) => out.error(redactSecrets(target.key === LOUD_PING_URL_KEY ? `The loud check: ${message}` : message, values)),
     }),
   );
@@ -658,6 +662,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     // The stage of the slot writes the outage bundles to this file. A deploy reads it, thus it starts no esbuild (AL-112).
     outageBundles: fileBundleStore(OUTAGE_BUNDLE_FILE),
     ...(codeTime === undefined ? {} : { outageOrder: codeTime }),
+    ...(codeCommit === undefined ? {} : { codeCommit }),
     spendStore: quotas,
     run: randomUUID(),
     copy,

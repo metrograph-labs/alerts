@@ -154,7 +154,10 @@ import type { Meter } from "@opentelemetry/api";
 import type { UseRead } from "@mark1russell7/stack-spend";
 import { limitProblems, limitWatches, type LimitWatch } from "./use.ts";
 import { JOINT_CHECK, jointReader, jointWatch, type CopyCheck, type JointWatch } from "./joint.ts";
+import { codeAge } from "./code-age.ts";
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
+import type { HeartbeatOptions } from "./heartbeat.ts";
+import { endGroup, type EndGroup } from "./repeated-ends.ts";
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
 import { keptReportsWatch, type KeptPage, type KeptReports } from "./kept-reports.ts";
@@ -253,6 +256,14 @@ export function pingTargets(secret: (key: string) => string | undefined, copy: C
     const loud = key === LOUD_PING_URL_KEY;
     return url === "" ? [] : [{ key, url, successOnly: loud, steadyAfter: loud ? LOUD_STEADY : 0 }];
   });
+}
+
+/**
+ * This function gives the option `hold` of the heartbeat of a check. The first check of a copy holds with the group of its
+ * repeated ends (`repeated-ends.ts`). The loud check has no hold, because only that check tells a loss of all the copies.
+ */
+export function pingHold(target: Pick<PingTarget, "successOnly">, group: () => EndGroup | undefined): Pick<HeartbeatOptions, "hold"> {
+  return target.successOnly ? {} : { hold: (at, ran) => group()?.(at, ran) ?? false };
 }
 
 /**
@@ -1127,6 +1138,11 @@ export interface InstanceOptions {
    */
   readonly driftRunner?: DriftRunner;
   /**
+   * The commit of the stage that this copy runs. With it, the drift watch also counts the commits of `main` after that commit
+   * (`code-age.ts`). Without it, the copy has no such check.
+   */
+  readonly codeCommit?: string;
+  /**
    * The runner of the billing reads of the hosts of the other copies (AL-70). The default is `commandRunner` of `drift.ts`.
    * A test gives a fake. The instance starts a read only for a peer with the field `billing`, when the copy is down.
    */
@@ -1352,7 +1368,12 @@ export interface Instance {
   readonly uses: readonly LimitWatch[];
   /** The watch of the joint down time of the copies (AL-148), when the secrets have `CHECKS_KEY` and `LOUD_PING_URL_KEY`. */
   readonly joint?: JointWatch;
-  /** The drift watch of the host of this copy (AL-139), when `copy.json` has the field `drift`. */
+  /**
+   * The group of the repeated ends of this copy, for the hook of its first check (`repeated-ends.ts`). It exists only with
+   * another copy, the key of the management API and the loud check. The loud check then still tells a loss of all the copies.
+   */
+  readonly endGroup?: EndGroup;
+  /** The drift watch of this copy (AL-139), when `copy.json` has the field `drift` or the copy runs a stage with a commit. */
   readonly drift?: DriftWatch;
   /** The billing watch of the hosts of the other copies (AL-70), when a peer of `copy.json` has the field `billing`. */
   readonly billing?: BillingWatch;
@@ -1799,7 +1820,12 @@ export function openInstance(options: InstanceOptions): Instance {
   const uses = limitWatches(config.limits ?? [], options.secret, options.github);
   const { joint, copyCheck } = checkWatches(options, copy, clock, wall);
   // The drift checks are a setting of the copy (copy.json), not of the configuration: a mirror takes the configuration of another host.
-  const drift = copy.drift === undefined ? undefined : driftWatch({ commands: copy.drift.commands, ...(options.driftRunner === undefined ? {} : { run: options.driftRunner }) });
+  // The age of the code is a check of each copy that runs a stage with a commit.
+  const ages = options.codeCommit === undefined ? [] : [codeAge({ commit: options.codeCommit, transport: options.transport, pace: sourcePace(clock, wall, 1), userAgent: USER_AGENT_NAME })];
+  const drift =
+    copy.drift === undefined && ages.length === 0
+      ? undefined
+      : driftWatch({ commands: copy.drift?.commands ?? [], sources: ages, ...(options.driftRunner === undefined ? {} : { run: options.driftRunner }) });
   // The memory watch is a setting of the copy too: each host has its own memory (AL-285).
   const memorySettings = options.hostMemory === undefined ? undefined : memoryWatchSettings(copy.memory, options.hostMemory.linux);
   const memory =
@@ -1819,6 +1845,7 @@ export function openInstance(options: InstanceOptions): Instance {
   // The watches of the copies in the view have the billing reads. The worker keeps its own times and its ready state.
   const copyChecks: CopyChecks | undefined =
     worker === undefined || billing === undefined ? worker : { watches: () => billing.watches(), shift: (size) => worker.shift(size), ready: () => worker.ready() };
+  const group = firstCheckGroup(options.secret, copyCheck, worker);
   const replies = twilio?.replies;
   const spent = twilio?.spend;
   const keptReads = (options.keptReports?.pages ?? []).map((page) => keptReportsWatch({ page, reports: options.keptReports!.reports, pace, transport: options.transport }));
@@ -2148,6 +2175,7 @@ export function openInstance(options: InstanceOptions): Instance {
     balances,
     uses,
     ...(joint === undefined ? {} : { joint }),
+    ...(group === undefined ? {} : { endGroup: group }),
     ...(drift === undefined ? {} : { drift }),
     ...(billing === undefined ? {} : { billing }),
     ...(replies === undefined ? {} : { replies }),
@@ -2184,6 +2212,15 @@ export function checkWatches(options: Pick<InstanceOptions, "secret" | "checks" 
     ...(loud === "" ? {} : { joint: jointWatch({ read: reader(loud) }) }),
     ...(own === "" ? {} : { copyCheck: { check: copy.id, watch: jointWatch({ read: reader(own), what: `up time of the copy ${copy.id}` }) } }),
   };
+}
+
+/**
+ * This function gives the group of the repeated ends of a copy (`repeated-ends.ts`). It needs the watch of the first check
+ * and another copy. It also needs the loud check, because only that check tells a loss of all the copies during a group.
+ */
+export function firstCheckGroup(secret: SecretLookup, copyCheck: CopyCheck | undefined, copies: Pick<CopyChecks, "watches"> | undefined): EndGroup | undefined {
+  if (copyCheck === undefined || copies === undefined || (secret(LOUD_PING_URL_KEY) ?? "") === "") return undefined;
+  return endGroup({ check: copyCheck.watch, copies: () => copies.watches() });
 }
 
 /** This function gives the use reads of the cap at the time of each call. */
