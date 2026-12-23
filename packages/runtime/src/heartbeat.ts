@@ -10,6 +10,9 @@
  * down, and one outage gives one down. The first check of a copy holds its success pings while the repeated ends of
  * the copy are one incident (`hold`, `repeated-ends.ts`).
  *
+ * The shared check answers one question: can this copy tell the person? Thus its hook does not count the channels that
+ * reach only a machine (`machineChannels`). The first check of the copy still gets the fail of each channel.
+ *
  * The ping URL and the key of the management API are secrets. No ping body and no error text holds
  * them. A ping body holds no place and no person.
  */
@@ -135,16 +138,20 @@ function hold(held: Record<string, HeldFail>, channel: string, kind: string, ret
   held[channel] = { kinds: [...new Set([...(before?.kinds ?? []), kind])].sort(), until: Math.max(before?.until ?? retryAt, retryAt) };
 }
 
+const NO_CHANNELS: ReadonlySet<string> = new Set();
+
 /**
  * This function gives the ping of a pass. A refused channel gives `fail`, with the channel and the
  * kind. A channel with overdue sends gives `fail` too, with the count and the age of the oldest. An overdue
  * send needs no refusal: a reset or a server error that lasts also stops the delivery. Else the ping
  * is `success`, with the state of each source. No text of a failure goes into the body, because it can
- * quote a request.
+ * quote a request. A channel of `machines` gives no fail. Each other channel counts as a channel of a person.
  */
-export function pingOf(pass: PassSummary, held: HeartbeatState["held"] = holdStep({}, pass)): Ping {
-  const refused = Object.entries(held).sort(([a], [b]) => compareCodeUnits(a, b));
-  const overdue = [...(pass.delivery?.overdue ?? [])].sort((a, b) => compareCodeUnits(a.channel, b.channel));
+export function pingOf(pass: PassSummary, held: HeartbeatState["held"] = holdStep({}, pass), machines: ReadonlySet<string> = NO_CHANNELS): Ping {
+  const refused = Object.entries(held)
+    .filter(([channel]) => !machines.has(channel))
+    .sort(([a], [b]) => compareCodeUnits(a, b));
+  const overdue = (pass.delivery?.overdue ?? []).filter((entry) => !machines.has(entry.channel)).sort((a, b) => compareCodeUnits(a.channel, b.channel));
   if (refused.length > 0 || overdue.length > 0) {
     const lines = [
       ...refused.flatMap(([channel, hold]) => hold.kinds.map((kind) => `The channel ${channel} gave the kind ${kind} to a send.`)),
@@ -158,12 +165,13 @@ export function pingOf(pass: PassSummary, held: HeartbeatState["held"] = holdSte
 /**
  * This function adds one pass to the state of the heartbeat. A ping goes in four cases: no ping went
  * before, the kind changes, `every` passed after the last ping, or the wall clock stepped back. While
- * `busy` is true, a ping is in flight. Then no ping goes, and only the fails change.
+ * `busy` is true, a ping is in flight. Then no ping goes, and only the fails change. The state keeps the fail of a
+ * channel of `machines` too, and the ping does not count it (`pingOf`).
  */
-export function heartbeatStep(state: HeartbeatState, pass: PassSummary, every: Duration, busy = false): { readonly state: HeartbeatState; readonly ping?: Ping } {
+export function heartbeatStep(state: HeartbeatState, pass: PassSummary, every: Duration, busy = false, machines: ReadonlySet<string> = NO_CHANNELS): { readonly state: HeartbeatState; readonly ping?: Ping } {
   const moved = pass.stepped === undefined ? state : shiftHeartbeat(state, pass.stepped);
   const held = holdStep(moved.held, pass);
-  const ping = pingOf(pass, held);
+  const ping = pingOf(pass, held, machines);
   const last = moved.last;
   const due = !busy && (last === undefined || last.kind !== ping.kind || pass.at - last.at >= every || pass.at < last.at);
   return due ? { state: { held, last: { at: pass.at, kind: ping.kind } }, ping } : { state: { ...moved, held } };
@@ -236,6 +244,12 @@ export interface HeartbeatOptions {
    */
   readonly successOnly?: boolean;
   /**
+   * The channels that reach only a machine. A refused or an overdue send on them does not give a fail. The hook of the
+   * check that the copies share gets them, because that check asks if a copy can tell the person. The default is none:
+   * each channel counts as a channel of a person.
+   */
+  readonly machineChannels?: readonly string[];
+  /**
    * The hook sends no success ping before this time passed after its first pass. The wait counts on the monotonic clock
    * of the passes. A start that stops in this time thus sends no success. The default is 0: no wait.
    */
@@ -274,6 +288,7 @@ export function heartbeat(options: HeartbeatOptions): (pass: PassSummary) => voi
   const every = options.every ?? HEARTBEAT_EVERY;
   const limit = options.limit ?? HEARTBEAT_LIMIT;
   const steadyAfter = options.steadyAfter ?? 0;
+  const machines: ReadonlySet<string> = new Set(options.machineChannels);
   let state = HEARTBEAT_START;
   let started = false;
   // The time of the first pass. A step of the wall clock moves it, as it moves the times of the state.
@@ -314,7 +329,7 @@ export function heartbeat(options: HeartbeatOptions): (pass: PassSummary) => voi
     }
     const ran = pass.at - firstAt;
     const held = holds(pass.at, ran);
-    const step = heartbeatStep(state, pass, every, flight);
+    const step = heartbeatStep(state, pass, every, flight, machines);
     state = step.state;
     if (step.ping === undefined) return;
     // The state keeps the fail, thus the next pass with success pings at once: the kind changed.

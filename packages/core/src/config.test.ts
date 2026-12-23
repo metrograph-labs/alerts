@@ -390,6 +390,25 @@ describe("loadConfig", () => {
     ]);
   });
 
+  it("checks the reach of each channel: its name, a channel that shows a person, and a contact on a channel of a person", () => {
+    const plain: ChannelDescriptor = { ...channel("hook" as ChannelId), breaksThrough: false };
+    const all = [...CHANNELS, plain];
+    const hook: ContactConfig = { person: p1, channel: plain.id, address: { url: "https://hooks.example.test/x" } };
+    const problems = (channelReach: AlertConfig["channelReach"], more: Partial<AlertConfig> = {}, channels = all) => loadConfig(config({ contacts: [...contacts(p1), hook], ...more, channelReach: channelReach! }), channels, store).problems;
+    expect(problems({ hook: "machine", pushover: "person" })).toEqual([]);
+    // Each name is a plain key, also the name of a field of an object.
+    expect(problems({ ["constructor" as string]: "machine" })).toEqual(["The field channelReach names the channel constructor, and the instance has no such channel."]);
+    const wrong = "The field channelReach gives the channel hook the reach machine, and the channel reaches a person.";
+    const facts: Partial<ChannelDescriptor>[] = [{ breaksThrough: true }, { repeats: true }, { ack: "poll" }, { exclusive: true }, { address: [{ name: "url", required: true, pattern: ".+", form: "a URL", optIn: true }] }];
+    for (const fact of facts) expect(problems({ hook: "machine" }, {}, [...CHANNELS, { ...plain, ...fact }])).toContain(wrong);
+    expect(problems({ hook: "person" }, {}, [...CHANNELS, { ...plain, repeats: true }])).toEqual([]);
+    expect(problems({ hook: "machine" }, { contacts: [hook] })).toContain("The field channelReach leaves no contact on a channel of a person.");
+    expect(problems({}, { contacts: [hook] })).not.toContain("The field channelReach leaves no contact on a channel of a person.");
+    // The schema refuses a reach that is not a word of the list. A wrong word is not a machine channel in silence.
+    expect(alertConfigSchema.safeParse(config({ channelReach: { hook: "machine" } })).success).toBe(true);
+    expect(alertConfigSchema.safeParse({ ...config(), channelReach: { hook: "machines" } }).success).toBe(false);
+  });
+
   it("checks each watch of a limit: one for each id, and a monthly limit for the account of a user (AL-111)", () => {
     const limit = { id: "github:example/actions", provider: "provider:github", title: "GitHub Actions", accountKind: "organization", account: "example", products: ["actions"] } as const;
     const user = { ...limit, id: "github:someone/actions", accountKind: "user", account: "someone" } as const;

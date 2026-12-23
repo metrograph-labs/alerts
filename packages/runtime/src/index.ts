@@ -23,7 +23,7 @@ export * from "./exchange.ts";
 export * from "./exchange-http.ts";
 export * from "./heartbeat.ts";
 export { procFields, SMALL_HOST_FLAGS, STATUS_PATH } from "./host-memory.ts";
-export { DELIVERY_TIMES, pingHold, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace } from "./instance.ts";
+export { DELIVERY_TIMES, pingHold, pingReach, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace } from "./instance.ts";
 export * from "./canary-ages.ts";
 export * from "./fetch.ts";
 export * from "./limit.ts";

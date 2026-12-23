@@ -77,9 +77,9 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, firstCheckGroup, pingHold, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
+import { checkWatches, firstCheckGroup, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
-import { heartbeatGap } from "./heartbeat.ts";
+import { heartbeat, heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
 import { configFilesOf } from "./config-sync.ts";
 import { createPositionIntake } from "./position-intake.ts";
@@ -1959,6 +1959,84 @@ describe("the webhook channel of the instance (AL-55)", () => {
     expect(url.origin + url.pathname).toBe("https://intake.example.net/ack");
     expect(Object.fromEntries(new URLSearchParams(url.hash.slice(1)))).toEqual({ token, key: linked!["tags"]!.split(",")[0], title: linked!["title"] });
     for (const more of [{ copy }, { ackToken: token }]) expect((await emergencies(more))[0]).not.toHaveProperty("url_title");
+  });
+
+  describe("while the receiver takes no request", () => {
+    const MACHINE = { channelReach: { [WEBHOOK_CHANNEL]: "machine" } } as const;
+    const URL_OF_CHECK = "https://hc-ping.com/00000000-0000-4000-8000-000000000000";
+    const checks: Readonly<Record<string, string>> = { [PING_URL_KEY]: URL_OF_CHECK, [LOUD_PING_URL_KEY]: `${URL_OF_CHECK}-loud` };
+
+    /**
+     * This function runs passes of an instance, one in each minute, and gives the pings of each check in the last pass. The
+     * last pass is after the time that makes a send overdue.
+     */
+    async function stuck(config: AlertConfig, webhook: number, push?: Partial<InstanceOptions>) {
+      const fetch: WebhookFetch = async () => ({ status: webhook, text: async () => "", headers: { get: () => null } });
+      const { instance, clock } = open(store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET }), config, 0, TEST_FETCH_LIMIT, { webhook: fetch, ...push });
+      const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
+      let last: { first?: string; loud?: string } = {};
+      const beats = pingTargets((key) => checks[key]).map((target) =>
+        heartbeat({
+          url: target.url,
+          clock: wall,
+          userAgent: "alerts-runtime (test)",
+          successOnly: target.successOnly,
+          ...pingReach(target, config),
+          fetch: async (url) => {
+            last[target.successOnly ? "loud" : "first"] = url;
+            return { status: 200 };
+          },
+          onError: (message) => {
+            throw new Error(message);
+          },
+        }),
+      );
+      for (let pass = 0; pass < 4; pass += 1) {
+        last = {};
+        const done = await finish(clock, instance.runtime.pass());
+        for (const beat of beats) beat(done);
+        await clock.advance(MINUTE);
+      }
+      return { instance, last };
+    }
+
+    it.each([401, 500])("keeps the loud check up and fails the first check, with the machine channel as data (status %i)", async (status) => {
+      const { instance, last } = await stuck({ ...hooked(), ...MACHINE }, status);
+      expect(last).toEqual({ first: `${URL_OF_CHECK}/fail`, loud: `${URL_OF_CHECK}-loud` });
+      // The health tells the stuck sends, also with `down` false. The text holds no address, no person and no message.
+      const health = instance.health();
+      expect(healthPayloadSchema.safeParse(JSON.parse(JSON.stringify(health))).success).toBe(true);
+      const [push, hook] = [pushover, WEBHOOK_CHANNEL].map((id) => health.channels.find((entry) => entry.channel === id));
+      expect(push).toMatchObject({ reach: "person" });
+      expect(push).not.toHaveProperty("overdue");
+      expect(hook).toMatchObject({ reach: "machine", overdue: { sends: 1 } });
+      expect(hook?.overdue?.text).toMatch(/^1 send is overdue\. The oldest is \d+ minutes after its due time\.$/u);
+    });
+
+    it("stops the success pings with no stated reach", async () => {
+      const { instance, last } = await stuck(hooked(), 401);
+      expect(last).toEqual({ first: `${URL_OF_CHECK}/fail` });
+      expect(instance.health().channels.find((entry) => entry.channel === WEBHOOK_CHANNEL)).toMatchObject({ reach: "person" });
+    });
+
+    it("stops the success pings while the push channel is stuck, also with the machine channel as data", async () => {
+      const { last } = await stuck({ ...hooked(), ...MACHINE }, 204, { pushover: async () => ({ status: 500, text: async () => "", headers: { get: () => null } }) });
+      expect(last).toEqual({ first: `${URL_OF_CHECK}/fail` });
+    });
+
+    it("gives the machine channels to the loud check only, and gives none for a config with no reach", () => {
+      const [first, loud] = pingTargets((key) => checks[key]);
+      const config = { channelReach: { [WEBHOOK_CHANNEL]: "machine", [pushover]: "person" } } as const;
+      expect(pingReach(first!, config)).toEqual({});
+      expect(pingReach(loud!, config)).toEqual({ machineChannels: [WEBHOOK_CHANNEL] });
+      expect(pingReach(loud!, {})).toEqual({ machineChannels: [] });
+    });
+
+    it("does not start with a push channel as a machine channel, or with a name that is no channel", () => {
+      const start = (channelReach: AlertConfig["channelReach"]) => messageOf(() => open(store(SECRETS), { ...hooked(false), channelReach: channelReach! }));
+      expect(start({ [pushover]: "machine" })).toContain("The field channelReach gives the channel pushover the reach machine, and the channel reaches a person.");
+      expect(start({ "web-hook": "machine" })).toContain("The field channelReach names the channel web-hook, and the instance has no such channel.");
+    });
   });
 
   it("does not start with the key and no fetch of the channel", () => {

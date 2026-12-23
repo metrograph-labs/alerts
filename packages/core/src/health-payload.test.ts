@@ -181,9 +181,25 @@ describe("healthPayload", () => {
   it("gives each channel with the down flag of its run under the policy", () => {
     // The default policy opens a line after 3 failed calls over 60 s or more: the run of the push channel is too short.
     expect(DEFAULT_CHANNEL_DOWN).toEqual({ failures: 3, span: 60_000 });
-    expect(payload.channels).toEqual(channels.map((channel, index) => ({ ...channel, down: index === 0 })));
+    expect(payload.channels).toEqual(channels.map((channel, index) => ({ ...channel, down: index === 0, reach: "person" })));
     expect(healthPayload({ ...input, channelDown: { failures: 3, span: 30_000 } }).channels.map((entry) => entry.down)).toEqual([true, true, false]);
     expect(healthPayload({ ...input, channelDown: { failures: 4, span: 0 } }).channels.map((entry) => entry.down)).toEqual([false, false, false]);
+  });
+
+  it("tells the overdue sends of a channel with the age of the oldest, also when its down flag is false", () => {
+    const hook = { copy: "copy-a", channel: "webhook" as ChannelId, title: "Webhook" };
+    const told = (age: number, sends = 1) =>
+      healthPayload({ ...input, channels: [hook], channelReach: { webhook: "machine" }, overdue: [{ channel: hook.channel, sends, since: NOW - age }] }).channels[0];
+    const HOUR = 3_600_000;
+    expect(told(39 * HOUR + 20 * 60_000, 2)).toEqual({ ...hook, down: false, reach: "machine", overdue: { sends: 2, since: NOW - 39 * HOUR - 20 * 60_000, text: "2 sends are overdue. The oldest is 39 hours after its due time." } });
+    expect(told(3 * 60_000)?.overdue?.text).toBe("1 send is overdue. The oldest is 3 minutes after its due time.");
+    // A step of the clock can put the due time after the read.
+    expect(told(-HOUR)?.overdue?.text).toBe("1 send is overdue. The oldest is 0 hours after its due time.");
+    // The overdue sends of one channel are not on another channel.
+    const other = healthPayload({ ...input, channels: [hook], overdue: [{ channel: "push" as ChannelId, sends: 1, since: NOW }] });
+    expect(other.channels).toEqual([{ ...hook, down: false, reach: "person" }]);
+    const full = healthPayload({ ...input, channels: [hook], overdue: [{ channel: hook.channel, sends: 1, since: NOW - HOUR }] });
+    expect(healthPayloadSchema.safeParse(JSON.parse(JSON.stringify(full))).success).toBe(true);
   });
 
   it("passes its schema after a JSON round trip, and holds no secret of a failure", () => {

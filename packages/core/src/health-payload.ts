@@ -5,6 +5,7 @@
 
 import type {
   BalanceStage,
+  ChannelId,
   ChannelQuota,
   CopyRead,
   CopyStage,
@@ -19,6 +20,8 @@ import type {
   SourceId,
 } from "./contracts.ts";
 import { DEFAULT_CHANNEL_DOWN, runOpens, type ChannelDownPolicy, type ChannelSnapshot } from "./channel-down.ts";
+import { channelReach, type ChannelReach, type ChannelReachConfig } from "./channel-reach.ts";
+import { durationText } from "./duration-text.ts";
 import type { Lateness } from "./lateness.ts";
 import { balanceStages, copyStages, DOWN_STATES, quotaStages } from "./system-reports.ts";
 import { CONTEXT_SHAPES, redactSecrets, redactSecretShapes, SECRET_SHAPES, type Secret, type SecretShape } from "@mark1russell7/text/redact";
@@ -26,9 +29,12 @@ import { CONTEXT_SHAPES, redactSecrets, redactSecretShapes, SECRET_SHAPES, type 
 /**
  * The name of the format of the health payload. A change that breaks a reader gets a new name. The fifth format adds the
  * message of the last failure of a source (AL-182). The sixth format adds the sources that are down for a long time (AL-287).
- * The seventh format adds the last hold of the runtime.
+ * The seventh format adds the last hold of the runtime. The eighth format adds the reach and the overdue sends of a channel.
  */
-export const HEALTH_FORMAT = "alerts-health/7";
+export const HEALTH_FORMAT = "alerts-health/8";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 /** The longest token of a hold. A deploy makes the token. */
 export const HOLD_TOKEN_LIMIT = 64;
@@ -144,6 +150,16 @@ export interface ReadHealth {
   readonly next: Instant | null;
 }
 
+/** The overdue sends of one channel: each is due, and it has no delivery a long time after its due time. */
+export interface ChannelOverdue {
+  /** The count of the overdue sends on the channel. */
+  readonly sends: number;
+  /** The due time of the oldest overdue send. */
+  readonly since: Instant;
+  /** The count and the age of the oldest in plain words. The text holds no message, no person and no place. */
+  readonly text: string;
+}
+
 /**
  * The health of one channel of this copy (AL-65): its endpoints, its last good call and its run of failed calls. The run
  * holds the kind of each failure, and not its message. Thus a passed probe shows as a new time in `good`.
@@ -151,6 +167,13 @@ export interface ReadHealth {
 export interface ChannelHealth extends ChannelSnapshot {
   /** This value is true when the run opens a line under the policy of the down channels (`runOpens`). */
   readonly down: boolean;
+  /** The reach of the channel in the configuration: a person, or only a machine. */
+  readonly reach: ChannelReach;
+  /**
+   * The overdue sends of the channel at the last pass. A channel with none has no such field. A stuck channel can have
+   * overdue sends with `down` false, because some kinds of a failure do not count in the run.
+   */
+  readonly overdue?: ChannelOverdue;
 }
 
 /** The health of the balance of one provider account: the balance, and its stages at the time of the read. */
@@ -211,6 +234,10 @@ export interface HealthPayloadInput {
   readonly channels?: readonly ChannelSnapshot[];
   /** The policy of the down channels. The default is `DEFAULT_CHANNEL_DOWN`. */
   readonly channelDown?: ChannelDownPolicy;
+  /** The reach of the channels in the configuration. A channel with no entry is a channel of a person. */
+  readonly channelReach?: ChannelReachConfig;
+  /** The overdue sends of each channel at the last pass. The default is none. */
+  readonly overdue?: readonly { readonly channel: ChannelId; readonly sends: number; readonly since: Instant }[];
   /** The secrets that the message of each failure must not hold, for example each value of `secrets.env`. The default is none. */
   readonly secrets?: readonly Secret[];
   /** The time with no good fetch after which a down source is in `longDown`. The default is `LONG_DOWN_AFTER`. */
@@ -256,13 +283,29 @@ export function sourceHealthView(health: SourceHealth, secrets: readonly Secret[
   return { ...rest, lastFailure: { at: lastFailure.at, kind: lastFailure.failure.kind, ...(message === undefined ? {} : { message }) } };
 }
 
+/** This function gives the text of the overdue sends. The age is in full hours, or in full minutes below 1 hour. */
+function overdueText(sends: number, age: Duration): string {
+  const unit = age < HOUR ? MINUTE : HOUR;
+  return `${String(sends)} ${sends === 1 ? "send is" : "sends are"} overdue. The oldest is ${durationText(Math.max(0, Math.floor(age / unit)) * unit)} after its due time.`;
+}
+
+/** This function gives the health of one channel: its down flag under the policy, its reach and its overdue sends. */
+function channelHealth(snapshot: ChannelSnapshot, input: HealthPayloadInput): ChannelHealth {
+  const overdue = input.overdue?.find((entry) => entry.channel === snapshot.channel);
+  return {
+    ...snapshot,
+    down: snapshot.run !== undefined && runOpens(snapshot.run, input.channelDown ?? DEFAULT_CHANNEL_DOWN),
+    reach: channelReach(input.channelReach, snapshot.channel),
+    ...(overdue === undefined ? {} : { overdue: { sends: overdue.sends, since: overdue.since, text: overdueText(overdue.sends, input.now - overdue.since) } }),
+  };
+}
+
 /**
  * This function gives the payload of the health route. It keeps the order of each list of its input. The core gives the
  * stages, thus the page and the system reports agree on each stage.
  */
 export function healthPayload(input: HealthPayloadInput): HealthPayload {
   const { at, now } = input;
-  const policy = input.channelDown ?? DEFAULT_CHANNEL_DOWN;
   const views = input.sources.map((health) => sourceHealthView(health, input.secrets ?? []));
   return {
     format: HEALTH_FORMAT,
@@ -276,7 +319,7 @@ export function healthPayload(input: HealthPayloadInput): HealthPayload {
     quotas: input.quotas.map((quota) => ({ quota, stages: quotaStages(quota) })),
     balances: input.balances.map((balance) => ({ balance, stages: balanceStages(balance, now) })),
     reads: input.reads,
-    channels: (input.channels ?? []).map((snapshot) => ({ ...snapshot, down: snapshot.run !== undefined && runOpens(snapshot.run, policy) })),
+    channels: (input.channels ?? []).map((snapshot) => channelHealth(snapshot, input)),
     ...(input.lastHold === undefined ? {} : { lastHold: input.lastHold }),
     ...(input.traceView === undefined ? {} : { traceView: input.traceView }),
   };

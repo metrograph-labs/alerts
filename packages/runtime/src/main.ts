@@ -88,7 +88,7 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingHold, pingKeyOf, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingHold, pingKeyOf, pingReach, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, parseChancesSettings, runChancesChild } from "./chances-job.ts";
@@ -317,6 +317,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
       steadyAfter: target.steadyAfter,
       // The repeated ends of this copy are one incident of its first check. The loud check has no such hold.
       ...pingHold(target, () => instance.endGroup),
+      // The loud check does not count a stuck channel that reaches only a machine. The first check gets each fail.
+      ...pingReach(target, config.config),
       onError: (message) => out.error(redactSecrets(target.key === LOUD_PING_URL_KEY ? `The loud check: ${message}` : message, values)),
     }),
   );

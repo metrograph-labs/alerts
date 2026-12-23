@@ -13,6 +13,7 @@ import {
   expectationProblems,
   foreignIncidents,
   healthPayload,
+  machineChannels,
   feedSteps,
   historySteps,
   interestsPayload,
@@ -264,6 +265,15 @@ export function pingTargets(secret: (key: string) => string | undefined, copy: C
  */
 export function pingHold(target: Pick<PingTarget, "successOnly">, group: () => EndGroup | undefined): Pick<HeartbeatOptions, "hold"> {
   return target.successOnly ? {} : { hold: (at, ran) => group()?.(at, ran) ?? false };
+}
+
+/**
+ * This function gives the option `machineChannels` of the heartbeat of a check, from the reach of the channels in the
+ * configuration. The loud check asks if the copy can tell the person, thus a stuck channel of a machine does not stop its
+ * success pings. The first check of a copy gets the fail of each channel, thus it has no such option.
+ */
+export function pingReach(target: Pick<PingTarget, "successOnly">, config: Pick<AlertConfig, "channelReach">): Pick<HeartbeatOptions, "machineChannels"> {
+  return target.successOnly ? { machineChannels: machineChannels(config.channelReach) } : {};
 }
 
 /**
@@ -2106,6 +2116,9 @@ export function openInstance(options: InstanceOptions): Instance {
       ],
       channels: runtime.channels(),
       channelDown: channelDownPolicy(runtime.config.channelDown),
+      // The reach and the overdue sends of the last pass show a stuck channel whose failures open no run.
+      ...(config.channelReach === undefined ? {} : { channelReach: config.channelReach }),
+      overdue: latest?.delivery?.overdue ?? [],
       secrets: options.secretValues ?? [],
       ...(options.lastHold === undefined ? {} : { lastHold: options.lastHold }),
       ...(options.traceView === undefined ? {} : { traceView: options.traceView }),

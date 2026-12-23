@@ -909,6 +909,7 @@ The webhook channel (`@mark1russell7/alerts-channel-webhook`, AL-55) sends each 
 - The address has one field, `url`: an `https:` URL, or an `http:` URL of the loopback host.
 - The load of the configuration refuses a plain URL to another host, because the body holds the alert.
 - The receiver is a program. Thus the channel has no silent mode, no repeats and no acknowledgement. The body tells if the message is quiet.
+- When no person reads the messages of the receiver, give the channel the reach `machine` in `channelReach`. A stuck receiver then does not stop the success pings to the loud check.
 - The channel follows no redirect. A status of 2xx is a send. 401 and 403 give `auth`.
 - 429, 502 and 504 give `rate-limited`, with a wait of 5 seconds or more. Each other status of 5xx gives `server`.
 - 410, a redirect and each other status give `refused`. A fault of the network gives `network`, and the time limit of 10 seconds gives `timeout`.
@@ -1242,6 +1243,9 @@ A set that changes the snapshot key of the live start, or adds or changes a sour
 - The copies share the loud check, and each copy sends it only the success pings. Thus the outage call comes only when no copy pings it in its grace: no copy can tell the person.
 - A fail of one copy goes only to its own first check. A fail comes from a channel that refuses, or from an overdue send of the joined ledger. While another copy sends success, the loud check stays up. Thus a fault of one copy makes no call (AL-100).
 - One outage gives one call. The loud check goes down one time, and Healthchecks.io calls one time for each down. The first success of a copy ends the outage.
+- The loud check answers one question: can this copy tell the person? A stuck channel of a person stops the success pings of the copy.
+- A stuck channel that reaches only a machine does not stop them. The first check of the copy still gets that fail.
+- The field `channelReach` of the configuration gives the reach of each channel as data. A channel with no entry counts as a channel of a person.
 - A fail of the only copy also stops its success pings. Thus the loud check calls after its period and grace, not at once. The first check tells the owner at once.
 - After a start, a copy sends its first success to the loud check 5 minutes after its first pass (`LOUD_STEADY`). A start that stops before then sends no success to it.
 - On 2026-11-21, the starts of a copy with too little memory stopped after 3 minutes of passes or less. Each of their success pings ended the down, and the next down called again: 6 rounds of calls in 11 hours.
@@ -2127,6 +2131,19 @@ The runtime cannot tell the person that it stopped. A check of Healthchecks.io t
 - The optional key `HEALTHCHECKS_LOUD_PING_URL` gives a second check: the loud check. Its integration makes a phone call to the person, and it shares no channel with the instance.
 - The heartbeat has one hook for each check. A slow ping to one check does not hold the other. Without the key, nothing changes.
 - The first check gets each ping. The loud check gets only the success pings (the option `successOnly` of the hook). After a fail, the first success pings the loud check at once.
+- The hook of the loud check does not count a refused or an overdue send on a channel that reaches only a machine (the option `machineChannels` of the hook).
+- `pingReach` gives that option to the loud check only, from the field `channelReach` of the configuration. Thus the first check gets the fail of each channel.
+
+The field `channelReach` of `config.json` gives the reach of a channel by its id, for example `{ "webhook": "machine" }`:
+
+- The reach is `person` or `machine`. A channel with no entry is a channel of a person. Thus a configuration with no such field operates as before.
+- The load refuses a name that is no channel of the instance.
+- The load refuses the reach `machine` for a channel whose facts show a person (`showsPerson`). Such a channel sounds through silent mode, repeats, takes an acknowledgement, holds one call at a time or needs an opt-in.
+- The load refuses a machine channel when no contact is on a channel of a person. The loud check then has nothing to tell.
+- Add the field only after each copy has the code. An older runtime refuses an unknown field of `config.json`.
+
+The other rules of the two checks:
+
 - The first success ping to the loud check waits for `LOUD_STEADY` after the first pass (the option `steadyAfter` of the hook). The wait counts on the monotonic clock.
 - The first check holds its success pings in a group of repeated ends (the option `hold` of the hook). The section "The checks of the copies" tells the rules. A fault of the hold holds nothing.
 - The loud check has a longer grace than the first check. Thus a short stop, for example a reboot, does not make a phone call.
@@ -2999,12 +3016,13 @@ The map comes first in each refresh, and the other routes only after a good map.
 
 The route `GET /health` of the runtime gives the `HealthPayload` of `healthPayload`. The page reads it on its own origin, next to the map. `healthPayloadSchema` checks it.
 
-- `format`: `alerts-health/7` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
+- `format`: `alerts-health/8` (`HEALTH_FORMAT`). A change that breaks a reader gets a new name. The second format added `reads`.
 - The third format gives the list `floors` of each balance in place of one `floor` (AL-61).
 - The fourth format adds `channels` (AL-65). The schema refuses an unknown field, thus an added field breaks a reader too.
 - The fifth format adds the `message` of the last failure of each source (AL-182).
 - The sixth format adds `longDown` (AL-287).
 - The seventh format adds `lastHold`.
+- The eighth format adds the `reach` and the `overdue` sends of each channel.
 - `at`: the time of the last pass, or `null` before the first pass. The sources, the lateness and the coverage come from that pass.
 - `now`: the time of the read. The stages of the copies and of the balances are at this time.
 - `sources`: the health of each source. The last failure keeps its time, its kind and its redacted message (`failureMessage`). The redaction removes each value of `secrets.env`, each token of a known shape (`SECRET_SHAPES`, `CONTEXT_SHAPES` of `@mark1russell7/text/redact`), the user part of each URL (`URL_USER_SHAPE`) and the path, the query and the fragment of each URL (`URL_PATH_SHAPE`), because they can hold a key or a place. The message keeps the scheme and the host, and at most `FAILURE_MESSAGE_LIMIT` (300) code units. A failure with an empty message has no `message`.
@@ -3013,6 +3031,10 @@ The route `GET /health` of the runtime gives the `HealthPayload` of `healthPaylo
 - `copies`, `quotas` and `balances`: each watch with its stages. The stages come from `copyStages`, `quotaStages` and `balanceStages`, thus the page and the system reports agree.
 - `reads`: each read on a schedule other than the balances, for example the replies of the texts and the spend of Twilio. Each read has the end of its last read that passed, a `failed` flag and the time of its next read. It holds no message and no value of the read.
 - `channels`: each channel of this copy at the time of the read (`Runtime.channels`). Each channel has its endpoints, the time of its last good call and its run of failed calls. The run keeps the kind of each failure, and not its message. The flag `down` is `runOpens` of the run under the policy `channelDown` of the configuration. A probe that passes gives a new time in `good` and ends the run.
+- The `reach` of a channel is `person` or `machine`, from the field `channelReach` of the configuration.
+- The field `overdue` of a channel tells its overdue sends at the last pass: their count, the due time of the oldest and a `text`.
+- An example of the text is `2 sends are overdue. The oldest is 39 hours after its due time.` It holds no message, no person and no place.
+- A stuck channel can have overdue sends with `down` false, because the kinds `refused` and `rate-limited` do not count in the run. The panel "Sources" shows such a channel with a warning.
 - `lastHold`: the last hold of the runtime before its start: its token, its start, its end, and a flag for an end at the time limit. The supervisor writes it into `host/runtime.hold.last.json`. The start of the runtime also writes it to the log. A copy with no hold so far has no `lastHold`.
 
 The coverage holds the ids of the places. Thus only the loopback address gives the route, as for the map.
