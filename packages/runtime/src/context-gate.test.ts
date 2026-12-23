@@ -19,14 +19,18 @@
  *   copy drops the context of the outgoing call, and it must fail.
  * - The call that leaves has no baggage, no trace header and no id, in its headers and in its text.
  *
+ * Two sources send no HTTP request. The first fetch of NWWS-OI opens an XMPP session, and the first fetch of the weather radio
+ * starts the tuner and the decoder. Their edge is the function that opens the session, and the function that starts a program.
+ *
  * The report of each key goes to the summary of the CI job (`GITHUB_STEP_SUMMARY`), also when the gate fails.
  */
 import { randomBytes } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
-import { HISTORY_FORMAT, type ChannelProcedures, type CopyPeer, type Message, type PersonId, type ReportId, type SourceId } from "@mark1russell7/alerts";
+import { HISTORY_FORMAT, ONLY_COPY, type ChannelProcedures, type CopyPeer, type Message, type PersonId, type ReportId, type SourceId, type SourceProcedures } from "@mark1russell7/alerts";
 import { createEmailChannel } from "@mark1russell7/alerts-channel-email";
 import { commandLink, decodeFrame, meshChannel, meshReceiver } from "@mark1russell7/alerts-channel-mesh";
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
@@ -34,6 +38,8 @@ import { commandSounder, createSounderChannel } from "@mark1russell7/alerts-chan
 import { createTwilioCallChannel, createTwilioTextChannel } from "@mark1russell7/alerts-channel-twilio";
 import { createWebhookChannel, parseWebhookSecrets } from "@mark1russell7/alerts-channel-webhook";
 import { createRequester } from "@mark1russell7/alerts-fetch";
+import { DECODER, TUNER, type StartProgram } from "@mark1russell7/alerts-source-nwr/receiver";
+import { createNwwsSource, fakeSessions } from "@mark1russell7/alerts-source-nwws";
 import { createUsgsSource } from "@mark1russell7/alerts-source-usgs";
 import { COMMON_CONTEXT_KEYS, contextValue, withContext, withInternalCall } from "@mark1russell7/otel-ts/context";
 import type { NodeLoggerProvider, NodeMeterProvider } from "@mark1russell7/otel-ts/node/context";
@@ -57,6 +63,7 @@ import { runtimeHost } from "./procedures-host.ts";
 import type { Pass } from "./runtime.ts";
 import { startTelemetry } from "./telemetry.ts";
 import { TELL_BASE_PATH, TELL_TOKEN_LENGTH, tellCall } from "./tell-intake.ts";
+import { weatherRadioSource } from "./weather-radio.ts";
 
 const EXCHANGE_TOKEN = "fake-exchange-token-".padEnd(EXCHANGE_TOKEN_LENGTH, "0");
 const TELL_TOKEN = "fake-tell-token-".padEnd(TELL_TOKEN_LENGTH, "1");
@@ -289,6 +296,7 @@ const MESSAGE: Message = { key: "ab12".repeat(16), person: "person-1" as PersonI
 const PUSHOVER_KEY = "fakepushoverkey".padEnd(30, "0");
 const TWILIO = { credentials: { accountSid: `AC${"0".repeat(32)}`, secret: "fake-secret" }, from: "+99900000001" };
 const PHONE = { to: "+99900000002" };
+const NWWS_ACCOUNT = { username: "fake-user", password: "fake-password" };
 const MAIL = { from: "alerts.sender@example.com", to: "alert.reader@example.com" };
 
 /** One call that left the runtime: its headers, and all its other text. */
@@ -310,7 +318,7 @@ const leaksOf = (call: Outgoing, id: string): readonly string[] => [
 describe("the context gate of the outgoing calls", () => {
   let server: ScriptedServer;
   let transports: readonly PropagationTransport[] = [];
-  /** The sends of the channels with no HTTP: the email, the program of the sounder and the program of the mesh link. */
+  /** The calls with no HTTP: the email, the programs of the sounder, of the mesh link and of the radio, and the XMPP session. */
   const local: Outgoing[] = [];
 
   /** The fetch of the channels. The handler runs at the edge, and the request then goes to the server of the test. */
@@ -346,6 +354,38 @@ describe("the context gate of the outgoing calls", () => {
       if (repeats) await procedures.cancel?.({ receipt: outcome.receipt });
     });
 
+  /** The input of a fetch of a source that reads no place. */
+  const NO_PLACES = { watch: { places: [], kinds: [] } } as never;
+  /** This function makes a transport of the gate from the first fetch of a new source. The source then closes. */
+  const firstFetch = (name: string, make: () => SourceProcedures | undefined): PropagationTransport =>
+    transport(name, async () => {
+      const source = make();
+      if (source === undefined) throw new Error(`the copy has no source ${name}`);
+      try {
+        const outcome = await source.fetch(NO_PLACES);
+        if (!outcome.ok) throw new Error(`the source ${name} failed: ${String(outcome.failure.message)}`);
+      } finally {
+        await source.close?.();
+      }
+    });
+  /** The XMPP session of NWWS-OI. The handler runs in place of the connection, and the session is then in the room. */
+  const edgeSessions = () =>
+    fakeSessions((session) => {
+      void runHandler();
+      local.push({ headers: {}, text: JSON.stringify(session.options) });
+      session.join();
+    });
+  /** The start of the programs of the weather radio. The handler runs in place of the program `edge`. A program stops at a kill. */
+  const edgeStart =
+    (edge: string): StartProgram =>
+    (command, args) => {
+      if (command === edge) void runHandler();
+      local.push({ headers: {}, text: [command, ...args].join(" ") });
+      const child = new EventEmitter();
+      return Object.assign(child, { stdin: null, stdout: null, stderr: null, kill: () => queueMicrotask(() => child.emit("exit", null, "SIGTERM")) === undefined });
+    };
+  const radio = (edge: string) => () => weatherRadioSource({ ...ONLY_COPY, weatherRadio: { frequency: 162_550_000, coverage: ["029095"] } }, { clock: wallClock(), start: edgeStart(edge) });
+
   /** This function gives each call that left since the last read, and it empties the lists. */
   const outgoing = (): readonly Outgoing[] => {
     const requests = server.requests.slice(seen).map((request) => ({ headers: request.fields, text: `${request.target} ${request.body}` }));
@@ -380,7 +420,10 @@ describe("the context gate of the outgoing calls", () => {
     const link = commandLink({ send: ["mesh-send"], listen: ["mesh-listen"], run: edgeFrame, read: async function* () {} });
     transports = [
       // The answer of the server is no feed, and the gate reads the call only. Thus the outcome of the fetch does not count.
-      transport("source fetch", () => Promise.resolve(source.fetch({ watch: { places: [], kinds: [] } } as never))),
+      transport("source fetch", () => Promise.resolve(source.fetch(NO_PLACES))),
+      firstFetch("nwws session", () => createNwwsSource({ account: NWWS_ACCOUNT, clock, open: edgeSessions().open })),
+      firstFetch("radio tuner", radio(TUNER)),
+      firstFetch("radio decoder", radio(DECODER)),
       channel("pushover", createPushoverChannel({ token: PUSHOVER_KEY, fetch: edgeFetch, now }), { user: PUSHOVER_KEY }),
       channel("twilio call", createTwilioCallChannel({ ...TWILIO, fetch: edgeFetch, now }), PHONE),
       channel("twilio text", createTwilioTextChannel({ ...TWILIO, fetch: edgeFetch, now, optIn: { has: () => true, stopped: () => undefined } }), PHONE),
@@ -442,6 +485,23 @@ describe("the context gate of the outgoing calls", () => {
     const points = await records.metricPoints();
     expect(points.map((point) => point.name)).toContain(EMAIL_DURATION_METRIC);
     expect(points.filter((point) => key in point.attributes || Object.values(point.attributes).includes(id))).toEqual([]);
+  });
+
+  it("opens the next session of NWWS-OI in the context of the end of the last one", async () => {
+    const read: (string | undefined)[] = [];
+    const sessions = fakeSessions((session) => {
+      read.push(contextValue("request.id"));
+      session.join();
+    });
+    const source = createNwwsSource({ account: NWWS_ACCOUNT, clock: wallClock(), open: sessions.open, backoff: { base: 5, factor: 1, cap: 5, jitter: { kind: "none" } } });
+    try {
+      await withContext({ "request.id": "fetch" }, () => source.fetch(NO_PLACES));
+      withContext({ "request.id": "end" }, () => sessions.last().end("the connection broke"));
+      await vi.waitFor(() => expect(sessions.sessions).toHaveLength(2));
+      expect(read).toEqual(["fetch", "end"]);
+    } finally {
+      await source.close();
+    }
   });
 
   it("gives each of two fetches that wait at one host its own id", async () => {
