@@ -247,11 +247,15 @@ A `push` filter can stay, because the ruleset reads only pull requests. With the
 
 ### Drafts and the gates of alerts
 
-In this repository, a draft pull request starts no heavy gate job:
+In this repository, a draft pull request starts only the fast checks: `ci.yml`, `security.yml` and `rigs.yml`. The type `ready_for_review` starts the timed gates when a person marks the pull request ready. Each later push starts them again.
 
-- The gate jobs of `start-gate.yml` and all the jobs of `measure-fold.yml` skip a draft. The type `ready_for_review` starts them when a person marks the pull request ready.
-- A skipped job passes a check of the ruleset. Thus "Start gate OK" fails on a draft that changes a file of the gate, with the reason in the log.
-- The workflow `gates.yml` holds four gates with one job `changes`: "Faults OK", "NWR decoder OK", "Measure blocks OK" and "Measure merge OK".
+- The workflow `gates.yml` holds four gates: "Faults OK", "NWR decoder OK", "Measure blocks OK" and "Measure merge OK". It also calls `measure-fold.yml`. The workflow `start-gate.yml` holds "Start gate OK".
+- The job `changes` of the two workflows starts `packages/testkit/scripts/gate-plan.ts`. The script reads the inputs of each gate from the imports of its programs. A gate starts only when the pull request changes one of its inputs.
+- A path that the plan does not know starts each gate. A walk of the imports that fails starts its gate.
+- A change of `pnpm-lock.yaml` starts a gate only when it changes a package that the programs of the gate load.
+- To list the inputs of each gate, start `node packages/testkit/scripts/gate-plan.ts --list`. A new gate gets a row in `GATES` of `packages/testkit/src/gate-plan.ts`.
+- "Faults OK" and "Start gate OK" are not on a draft, thus the ruleset does not let it merge. On a ready pull request, they run each time, and they fail when the plan fails.
+- Each other summary job runs only when its gate starts. A skipped job passes a check of the ruleset, and it takes no runner.
 - To start one gate by hand, start `gates.yml` with `workflow_dispatch`. Set its input `gate` to `faults`, `nwr`, `blocks` or `merge`.
 
 ### The tail gate of alerts

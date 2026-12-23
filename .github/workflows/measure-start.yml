@@ -18,6 +18,8 @@ name: Measure start
 on:
   # A pull request that changes the measure gets a run of the default cases.
   pull_request:
+    # A draft runs no job. The run starts when a person marks the pull request ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - packages/testkit/scripts/live-heap.ts
       - packages/testkit/src/cpu-profile.ts
@@ -51,6 +53,7 @@ defaults:
 
 jobs:
   measure:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
