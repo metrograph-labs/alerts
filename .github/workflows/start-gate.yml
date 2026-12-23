@@ -24,6 +24,9 @@ on:
   pull_request:
     # The type labeled starts the gate again when a person adds the label start-change or tail-gate.
     types: [opened, synchronize, reopened, labeled, ready_for_review]
+  # The merge queue measures the start of the merge result, one time for each merge. When main has a merge queue, a pull
+  # request does not start the start gate (CI.md, "The merge queue").
+  merge_group:
   # A push starts only the tail gate, for the merges since the last run that measured the tail. The step plan tells when.
   push:
     branches: [main]
@@ -80,7 +83,7 @@ jobs:
       pull-requests: read
     outputs:
       # A run that is not of a pull request measures the start when the step plan says so.
-      match: ${{ github.event_name == 'pull_request' && contains(steps.changes.outputs.gates, 'start-gate') || github.event_name != 'pull_request' && steps.plan.outputs.start != 'false' }}
+      match: ${{ contains(steps.changes.outputs.gates, 'start-gate') || github.event_name != 'pull_request' && github.event_name != 'merge_group' && steps.plan.outputs.start != 'false' }}
       tail: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'tail-gate') || steps.plan.outputs.tail || 'false' }}
       sha: ${{ steps.plan.outputs.base }}
       fixed: ${{ steps.fixed.outputs.sha }}
@@ -92,13 +95,13 @@ jobs:
       # of the last green nightly run of 7 days (AL-289). Thus a slow drift gives a Drift line, not a red night. With no
       # such run, the base is empty: the commit of the plan. A batch compares main with the last commit that a run measured.
       #
-      # For a pull request, HEAD is the merge commit, and its first parent is the base. The plan reads the source of each
-      # package. Another run needs only the scripts of the testkit.
+      # For a pull request, HEAD is the merge commit, and its first parent is the base. A merge group gives its base. The plan
+      # reads the source of each package. Another run needs only the scripts of the testkit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
-          sparse-checkout: ${{ github.event_name != 'pull_request' && 'packages/testkit' || '' }}
+          sparse-checkout: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'packages/testkit' || '' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -109,6 +112,7 @@ jobs:
       - id: plan
         if: github.event_name != 'pull_request'
         env:
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ inputs.commit }}
           GOOD: ${{ inputs.good }}
@@ -140,8 +144,14 @@ jobs:
       # A change of the lock file starts the gate only when it changes a package that the start case loads.
       - name: Read the change of the lock file
         id: base
-        if: github.event_name == 'pull_request'
-        run: if ! git diff --quiet HEAD^1 HEAD -- pnpm-lock.yaml; then echo "lock=true" >> "$GITHUB_OUTPUT"; fi
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          base=""
+          if [ -z "$GROUP_BASE" ]; then base=$(git rev-parse HEAD^1); elif git fetch --quiet --depth=1 origin "$GROUP_BASE"; then base=$GROUP_BASE; fi
+          echo "commit=$base" >> "$GITHUB_OUTPUT"
+          if [ -n "$base" ] && ! git diff --quiet "$base" HEAD -- pnpm-lock.yaml; then echo "lock=true" >> "$GITHUB_OUTPUT"; fi
       # The plan needs no installed package. Only a change of the lock file needs its reader. After a failed install, each gate
       # that reads the lock file starts.
       - name: Get the reader of the lock file
@@ -151,10 +161,12 @@ jobs:
           echo "LOCK_READER=$RUNNER_TEMP/lock/node_modules/@mark1russell7/package-id/build/lockfile.js" >> "$GITHUB_ENV"
       - name: Find out if an input of the start changes
         id: changes
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
+          BASE: ${{ steps.base.outputs.commit }}
           GATES: start-gate
-        run: node packages/testkit/scripts/gate-plan.ts HEAD^1
+          GH_TOKEN: ${{ github.token }}
+        run: node packages/testkit/scripts/gate-plan.ts "$BASE"
 
       # The nightly start gate compares main with the fixed NIGHT_BASE (ci-trigger-cut-1203). Thus a slow drift adds up
       # against one commit, and a move of the base is a reviewed change.
@@ -181,8 +193,9 @@ jobs:
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A run of a branch has no base: the empty value keeps the commit of the plan. The nightly run takes the fixed NIGHT_BASE.
-      base: ${{ github.event.pull_request.base.sha || needs.changes.outputs.fixed || '' }}
-      accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') }}
+      base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.changes.outputs.fixed || '' }}
+      # A merge group has no label. The step plan reads the labels of the pull requests of the group.
+      accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') || github.event_name == 'merge_group' && needs.changes.outputs.accept == 'true' }}
       capacity: 2e7605e8b9b73b54c20dd12ff47605dba503d9b2
 
   start-gate-tail:

@@ -1,8 +1,8 @@
 /** The plan of the timed gates of a pull request: a change of an input starts its gate, and an unknown path starts each gate. */
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { changedPaths, planBetween } from "../scripts/gate-plan.ts";
-import { closureOf, GATES, GATES_FILE, importsOf, inputsOfEach, LOCK, lockReason, manifestChanges, onlyPlanPins, opaqueImports, planOf, programsOf, type Gate, type LockReader } from "./gate-plan.ts";
+import { changedPaths, planBetween, queuedGates, type Api } from "../scripts/gate-plan.ts";
+import { closureOf, GATES, GATES_FILE, hasMergeQueue, importsOf, inputsOfEach, LOCK, lockReason, manifestChanges, onlyPlanPins, opaqueImports, planOf, programsOf, type Gate, type LockReader } from "./gate-plan.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const ALL = GATES.map(({ id }) => id);
@@ -59,6 +59,44 @@ describe("the plan of the gates", () => {
     };
     expect([...planBetween(none, ROOT, "", "HEAD", undefined, ["faults", "nwr"]).keys()]).toEqual(["faults", "nwr"]);
     expect([...planBetween(none, ROOT, "", "HEAD", undefined, ["blocks"]).values()]).toEqual(["the run has no base commit"]);
+  });
+});
+
+describe("the gates that wait for the merge queue", () => {
+  const PULL = { GITHUB_EVENT_NAME: "pull_request", GITHUB_REPOSITORY: "owner/repo", GITHUB_BASE_REF: "main" };
+  const QUEUE = JSON.stringify([{ type: "required_status_checks" }, { type: "merge_queue" }]);
+
+  it("are the gates of the ruleset, for a pull request into a branch with a merge queue", () => {
+    const paths: string[] = [];
+    const api: Api = (path) => {
+      paths.push(path);
+      return QUEUE;
+    };
+    expect(queuedGates(PULL, api)).toEqual(["faults", "nwr", "blocks", "merge", "start-gate"]);
+    expect(paths).toEqual(["repos/owner/repo/rules/branches/main?per_page=100"]);
+  });
+
+  it("are none for a branch with no merge queue, and none when the read of the rules fails", () => {
+    const broken: Api = () => {
+      throw new Error("no answer");
+    };
+    expect(queuedGates(PULL, () => JSON.stringify([{ type: "required_status_checks" }]))).toEqual([]);
+    expect(queuedGates(PULL, broken)).toEqual([]);
+    expect(queuedGates(PULL, () => "no JSON")).toEqual([]);
+  });
+
+  it("are none for each other event, with no read of the rules", () => {
+    let reads = 0;
+    const api: Api = () => {
+      reads += 1;
+      return QUEUE;
+    };
+    for (const event of ["merge_group", "push", "workflow_dispatch"]) expect(queuedGates({ ...PULL, GITHUB_EVENT_NAME: event }, api), event).toEqual([]);
+    expect(reads).toBe(0);
+  });
+
+  it("need a list of rules with the type of the queue", () => {
+    for (const rules of [undefined, {}, { type: "merge_queue" }, [], [null, "merge_queue"]]) expect(hasMergeQueue(rules)).toBe(false);
   });
 });
 

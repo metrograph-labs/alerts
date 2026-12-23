@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue runs the check on the merge result (CI.md, "The merge queue").
+  merge_group:
   # release.yml starts these gates before a release
   workflow_call:
   # A person starts a run on a branch with no pull request: gh workflow run ci.yml --ref <branch>

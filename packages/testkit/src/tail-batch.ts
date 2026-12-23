@@ -86,6 +86,13 @@ export interface Plan {
 
 const NOTHING: Plan = { start: false, tail: false, night: false, base: "", good: "", bad: "", accept: false, reason: "" };
 
+/** This function gives the plan of a merge group. The step `changes` selects its start gate, thus the plan has only the accept. */
+export const planGroup = (accept: boolean): Plan => ({
+  ...NOTHING,
+  accept,
+  reason: accept ? "A pull request of the merge group has the label that accepts a change of the start." : "No pull request of the merge group accepts a change of the start.",
+});
+
 /** This function tells if a text is a full commit id. */
 export const isSha = (text: string): boolean => /^[0-9a-f]{40}$/.test(text);
 
