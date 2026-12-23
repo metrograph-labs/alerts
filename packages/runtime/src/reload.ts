@@ -468,6 +468,7 @@ export async function requestRestart(options: RestartOptions, ports: RestartPort
   const end = ports.now() + options.waitMs;
   let to: number | undefined;
   let ready = false;
+  // no-raw-loop: a wait with a time limit in a command, not a background loop (ends when the loop core has a wait with a time limit)
   while (ports.now() < end) {
     await ports.sleep(options.pollMs);
     if (to === undefined) {

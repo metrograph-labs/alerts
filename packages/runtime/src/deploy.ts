@@ -322,6 +322,7 @@ async function checkCopies(alone: boolean): Promise<void> {
   const end = Date.now() + COPY_MAX_AGE;
   let copies = await liveCopies();
   const waits = (): boolean => readAfter !== undefined && copies !== undefined && copies !== "down" && copies.some((read) => read.readAt === null || read.readAt <= readAfter);
+  // no-raw-loop: a wait with a time limit in a command, not a background loop (ends when the loop core has a wait with a time limit)
   while (waits() && Date.now() < end) {
     await sleep(2000);
     copies = await liveCopies();
@@ -380,6 +381,7 @@ async function holdLive(): Promise<boolean> {
   const token = randomUUID();
   await writeFileAtomic(holdPath(folder), holdText({ token, until: Date.now() + HOLD_LIMIT_MS }));
   const end = Date.now() + HOLD_ANSWER_MS;
+  // no-raw-loop: a wait with a time limit in a command, not a background loop (ends when the loop core has a wait with a time limit)
   for (;;) {
     if (heldToken((await readText(heldPath(folder))) ?? null) === token) return true;
     if (Date.now() >= end) break;
@@ -419,6 +421,7 @@ async function startLive(): Promise<void> {
   }
   const window = hostReadyWindow(home, hostFileText).ms;
   const end = Date.now() + window;
+  // no-raw-loop: a wait with a time limit in a command, not a background loop (ends when the loop core has a wait with a time limit)
   for (;;) {
     if ((await probeOnce(readinessProbe(), PROBE_TIMEOUT_MS, ports)).ok) {
       print.line("The runtime is ready.");

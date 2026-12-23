@@ -444,6 +444,7 @@ export interface BlockWorkerPorts {
 /** This function is the body of the worker. It starts the timer of the reads, and then it tells the main thread. */
 export function blockWatchWorker(data: BlockWatchData, ports: BlockWorkerPorts): void {
   const read = blockReader({ view: new BigInt64Array(data.buffer), write: targetWrite(data.target, ports.append), mono: monoNow, wall: () => Date.now(), limits: data.limits });
+  // no-raw-loop: the source of the worker imports no package (ends when the worker can import the loop core)
   setInterval(read, data.every);
   ports.ready();
 }
@@ -536,6 +537,7 @@ export function startBlockWatch(options: BlockWatchOptions): BlockWatch {
     if (beats.length > BEAT_RECORD) beats.shift();
   };
   beat();
+  // no-raw-loop: the beat measures the main thread, so its timer does no other work (ends when the loop core has a beat)
   const timer = setInterval(beat, options.beatEvery ?? BLOCK_BEAT_EVERY);
   timer.unref();
   const data: BlockWatchData = { buffer, target: options.target, limits: options.limits ?? BLOCK_WATCH_LIMITS, every: options.readEvery ?? BLOCK_READ_EVERY };

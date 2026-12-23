@@ -1,0 +1,25 @@
+{
+  "files": [
+    {
+      "kind": "record",
+      "path": "packages/source-faa/src/airports.ts",
+      "writer": "packages/source-faa/scripts/airport-states.ts",
+      "scope": "package",
+      "reason": "The script reads a file of OurAirports that a person downloads. A person reviews each new list in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/source-ndw/src/province-shapes.ts",
+      "writer": "packages/source-ndw/scripts/province-shapes.ts",
+      "scope": "package",
+      "reason": "The script reads an answer of the land register that a person downloads. A person reviews each new version in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/source-nws-api/fixtures/nws-keepalive.json",
+      "writer": "packages/source-nws-api/scripts/record.ts",
+      "scope": "package",
+      "reason": "The file is one real test message of a past day. A check in CI cannot get that message again."
+    }
+  ]
+}

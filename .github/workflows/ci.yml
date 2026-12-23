@@ -136,9 +136,13 @@ jobs:
       - uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - run: node scripts/stamp/main.ts stamp-demo --description "A repository of the stamp test." --ref HEAD --out "$DEMO"
       - name: The new repository installs
+        uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
+        with:
+          working-directory: ${{ env.DEMO }}
+          args: --no-frozen-lockfile
+      - name: The first commit of the new repository
         run: |
           cd "$DEMO"
-          pnpm install --no-frozen-lockfile
           git add -A
           git -c user.name=stamp -c user.email=stamp@example.com commit -q -m "first commit"
       # The default list of reusable-ci.yml, with each missing script skipped

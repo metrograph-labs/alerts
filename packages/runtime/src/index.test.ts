@@ -1,8 +1,8 @@
+import { tracingChannel } from "node:diagnostics_channel";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
+import type { Server } from "node:net";
 import { embeddedProcess, lint, localDev } from "@mark1russell7/service";
 import type { Rule, Scenario } from "@mark1russell7/service";
 import { fakeWallClock, realClock, wallClock } from "@mark1russell7/algebra/clock";
@@ -92,16 +92,17 @@ async function waitUntil(check: () => boolean | Promise<boolean>, what: string):
 /** This function tells if an address answers with a status of 200 to 299. A refused connection is false. */
 const answers = (url: string): Promise<boolean> => fetch(url).then((response) => response.ok, () => false);
 
-/** This function gives a free TCP port of the loopback interface. */
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address() as AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
+/** The ports that the servers of this process get, in the order of their listens. Node.js tells each listen on a channel. */
+const listenPorts = (): { readonly ports: readonly number[]; stop(): void } => {
+  const ports: number[] = [];
+  const heard = (message: unknown): void => {
+    const address = (message as { readonly server: Server }).server.address();
+    if (typeof address === "object" && address !== null) ports.push(address.port);
+  };
+  const { asyncEnd } = tracingChannel("net.server.listen");
+  asyncEnd.subscribe(heard);
+  return { ports, stop: () => asyncEnd.unsubscribe(heard) };
+};
 
 // The names of the workers of a declaration.
 const workersOf = (description: ReturnType<ReturnType<typeof declare>["describe"]>): string[] =>
@@ -210,8 +211,6 @@ describe("the declaration of the service", () => {
 
 describe("the lifecycle of the service", () => {
   it("runs the passes, answers the status and the probes, and exits 0 after the shutdown", async () => {
-    const port = await freePort();
-    const probePort = await freePort();
     // embeddedProcess() adds no signal handler and does not end the process of the test
     const loop = loopOf();
     let closes = 0;
@@ -257,10 +256,18 @@ describe("the lifecycle of the service", () => {
       feedAsked.push(since);
       return feedOf(since);
     };
-    const life = await declare({ port, probePort, profile: localDev, loop, log, home, sources, telemetry, map: () => EMPTY_MAP, health: () => EMPTY_HEALTH, history, interests: () => EMPTY_INTERESTS, feed, page }).run({ process: embeddedProcess() });
+    const listens = listenPorts();
+    const life = await declare({ port: 0, probePort: 0, profile: localDev, loop, log, home, sources, telemetry, map: () => EMPTY_MAP, health: () => EMPTY_HEALTH, history, interests: () => EMPTY_INTERESTS, feed, page }).run({ process: embeddedProcess() });
     try {
       // The probe answers after the start of each transport. The worker starts the first pass at the start of the service.
-      await waitUntil(() => answers(`http://127.0.0.1:${probePort}/readiness`), "the readiness probe");
+      let probePort: number | undefined;
+      await waitUntil(async () => {
+        for (const heard of listens.ports) if (await answers(`http://127.0.0.1:${heard}/readiness`)) probePort = heard;
+        return probePort !== undefined;
+      }, "the readiness probe");
+      // The system chose the two ports: one for the probes, and one for the routes.
+      expect(listens.ports).toHaveLength(2);
+      const port = listens.ports.find((heard) => heard !== probePort);
       await waitUntil(() => loop.last() !== undefined, "the first pass");
       const status = await fetch(`http://127.0.0.1:${port}/status`);
       expect(status.status).toBe(200);
@@ -307,6 +314,7 @@ describe("the lifecycle of the service", () => {
       expect(closes).toBe(0);
       expect(closed).toEqual([]);
     } finally {
+      listens.stop();
       await life.shutdown("the test ended");
       await rm(page, { recursive: true, force: true });
     }
