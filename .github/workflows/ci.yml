@@ -28,7 +28,7 @@ defaults:
 
 jobs:
   ci:
-    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@a2a880b353b5c334a6994277e181c8742141eb3a # main
+    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
     with:
       # The lowest version is the minimum of engines in package.json: the Node of the oldest live copy.
       node-versions: '["24.21.0", "26"]'
@@ -58,12 +58,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       # Just after a release of a package of the template, the registry can give 404 for its tarball for some minutes.
       # Then the step resets the tree and tries again. Each other fault fails the step at once.
       - name: pnpm package add (again after a registry lag)
@@ -78,7 +78,7 @@ jobs:
           done
           exit 1
       # The new package changes the lockfile
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
         with:
           args: --no-frozen-lockfile
       - run: pnpm --filter "@template/$PACKAGE" typecheck
@@ -128,12 +128,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - run: node scripts/stamp/main.ts stamp-demo --description "A repository of the stamp test." --ref HEAD --out "$DEMO"
       - name: The new repository installs
         run: |
@@ -160,7 +160,7 @@ jobs:
       # The same browser and the same check as reusable-pages.yml
       - name: Install the browser of the site check
         run: npm install --prefix "$RUNNER_TEMP/site-check-playwright" --no-save --no-package-lock --no-audit --no-fund playwright-core@1.64.1
-      - uses: mark1russell7/template/.github/actions/setup-playwright@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/setup-playwright@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
         with:
           command: ${{ runner.temp }}/site-check-playwright/node_modules/.bin/playwright-core
           browsers: chromium
@@ -170,7 +170,7 @@ jobs:
   # The site of .github/site.json: the build, the site check and the probe, with no deploy (CI.md of the
   # template, "The site config"). The Pages workflow deploys the same site from main.
   site:
-    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@a2a880b353b5c334a6994277e181c8742141eb3a # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
     permissions:
       contents: read
 
