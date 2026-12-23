@@ -61,7 +61,7 @@ export const HEALTHY_FIXTURE: HealthPayload = {
     },
   ],
   reads: [{ what: "replies of the texts", at: HEALTH_AT - 2 * MINUTE, failed: false, next: HEALTH_AT + 3 * MINUTE }],
-  channels: [{ copy: "home-copy", channel: "push" as ChannelId, title: "Push Co", api: ["domain:push.example.com"], good: HEALTH_AT - 4 * MINUTE, down: false }],
+  channels: [{ copy: "home-copy", channel: "push" as ChannelId, title: "Push Co", api: ["domain:push.example.com"], good: HEALTH_AT - 4 * MINUTE, down: false, reach: "person" }],
 };
 
 /**
@@ -123,7 +123,7 @@ export const HEALTH_FIXTURE: HealthPayload = {
     { what: "replies of the texts", at: HEALTH_AT - 40 * MINUTE, failed: true, next: HEALTH_AT + 5 * MINUTE },
     { what: "spend of provider:voice-co", at: HEALTH_AT - 20 * MINUTE, failed: false, next: HEALTH_AT + 40 * MINUTE },
   ],
-  channels: [{ copy: "home-copy", channel: "push" as ChannelId, title: "Push Co", good: HEALTH_AT - 9 * MINUTE, down: false }],
+  channels: [{ copy: "home-copy", channel: "push" as ChannelId, title: "Push Co", good: HEALTH_AT - 9 * MINUTE, down: false, reach: "person" }],
 };
 
 /** A health before the first pass of the runtime: each source has no read, and the runtime watches no quota and no balance. */

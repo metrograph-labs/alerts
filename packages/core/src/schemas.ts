@@ -188,6 +188,7 @@ import {
 } from "./config.ts";
 import type { TryChain } from "./chain.ts";
 import type { ChannelDownConfig, ChannelRun } from "./channel-down.ts";
+import { CHANNEL_REACHES, type ChannelReachConfig } from "./channel-reach.ts";
 import type { SourceClearConfig } from "./system-reports.ts";
 import type { SendLimitConfig } from "./send-limit.ts";
 import type { StatusConfig } from "./status.ts";
@@ -198,7 +199,7 @@ import type { DrillConfig, DrillPath } from "./drill.ts";
 import type { CheckInConfig, CheckInConsent, CheckInContactConfig, CheckInDuress, CheckInLadder, CheckInSchedule } from "./checkin.ts";
 import { OPT_IN_WAYS, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { RankDelays } from "./escalation.ts";
-import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, HOLD_TOKEN_LIMIT, type BalanceHealth, type ChannelHealth, type CopyHealth, type HealthPayload, type LastHold, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
+import { FAILURE_MESSAGE_LIMIT, HEALTH_FORMAT, HOLD_TOKEN_LIMIT, type BalanceHealth, type ChannelHealth, type ChannelOverdue, type CopyHealth, type HealthPayload, type LastHold, type LongDown, type QuotaHealth, type ReadHealth, type SourceHealthView } from "./health-payload.ts";
 import type { HoldingsConfig } from "./holdings.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { INTERESTS_FORMAT, type InterestsPayload, type InterestsPerson } from "./interests-payload.ts";
@@ -1974,6 +1975,11 @@ export const channelDownConfigSchema: z.ZodType<ChannelDownConfig, ChannelDownCo
   z.strictObject({ failures: z.number().int().min(1).exactOptional(), span: durationSchema.exactOptional() }).readonly(),
 );
 
+/** This schema checks the reach of the channels. `loadConfig` checks the ids of the channels. */
+export const channelReachConfigSchema: z.ZodType<ChannelReachConfig, ChannelReachConfig> = schemaOf<ChannelReachConfig>()(
+  z.record(z.string().min(1, "The id of a channel is a non-empty string."), z.enum(CHANNEL_REACHES)).readonly(),
+);
+
 /** This schema checks the policy of the end of the line of a down source (AL-75). At 0 and 0, a line ends at the first state that is up. */
 export const sourceClearConfigSchema: z.ZodType<SourceClearConfig, SourceClearConfig> = schemaOf<SourceClearConfig>()(
   z.strictObject({ floor: durationSchema.exactOptional(), fetches: z.number().int().min(0).exactOptional() }).readonly(),
@@ -2008,6 +2014,7 @@ export const alertConfigSchema: z.ZodType<AlertConfig, AlertConfig> = schemaOf<A
       optIn: z.array(optInConfigSchema).readonly().exactOptional(),
       checkIns: z.array(checkInConfigSchema).readonly().exactOptional(),
       channelDown: channelDownConfigSchema.exactOptional(),
+      channelReach: channelReachConfigSchema.exactOptional(),
       sourceClear: sourceClearConfigSchema.exactOptional(),
       sendLimit: sendLimitConfigSchema.exactOptional(),
       throttle: throttleConfigSchema.exactOptional(),
@@ -2306,7 +2313,12 @@ export const channelRunSchema: z.ZodType<ChannelRun, ChannelRun> = schemaOf<Chan
     .readonly(),
 );
 
-/** This schema checks the health of one channel of this copy: its endpoints, its last good call, its run and the down flag. */
+/** This schema checks the overdue sends of one channel in the health. */
+export const channelOverdueSchema: z.ZodType<ChannelOverdue, ChannelOverdue> = schemaOf<ChannelOverdue>()(
+  z.strictObject({ sends: z.number().int().min(1, "An overdue entry has one send or more."), since: instantSchema, text: z.string().min(1) }).readonly(),
+);
+
+/** This schema checks the health of one channel of this copy: its endpoints, its last good call, its run, its reach and its overdue sends. */
 export const channelHealthSchema: z.ZodType<ChannelHealth, ChannelHealth> = schemaOf<ChannelHealth>()(
   z
     .strictObject({
@@ -2317,6 +2329,8 @@ export const channelHealthSchema: z.ZodType<ChannelHealth, ChannelHealth> = sche
       run: channelRunSchema.exactOptional(),
       good: instantSchema.exactOptional(),
       down: z.boolean(),
+      reach: z.enum(CHANNEL_REACHES),
+      overdue: channelOverdueSchema.exactOptional(),
     })
     .readonly(),
 );

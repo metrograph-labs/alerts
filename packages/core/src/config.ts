@@ -10,6 +10,7 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Address, AssessPolicy, ChannelDescriptor, ChannelId, ContactServices, Duration, EscalationPolicy, Instant, InterestGraph, Level, NodeKey, PersonId, PersonWatch, PlaceId, Position, RegionCode, Near, SourceDescriptor, SourceId, WatchedPlace } from "./contracts.ts";
 import { assess, CHANNEL_KIND, DEFAULT_ASSESS_POLICY, DRILL_KIND, matchPlaces, matchSubjects, reachedAssessment } from "./assess.ts";
 import type { ChannelDownConfig } from "./channel-down.ts";
+import { channelReachProblems, type ChannelReachConfig } from "./channel-reach.ts";
 import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
 import { DRILL_PROBES, drillProblems, nextDrillAt, type DrillConfig } from "./drill.ts";
 import { CHECK_IN_KEYPAD_CODE, checkInProblems, type CheckInConfig } from "./checkin.ts";
@@ -396,6 +397,11 @@ export interface AlertConfig {
    * least 60 s open a line (`DEFAULT_CHANNEL_DOWN`).
    */
   readonly channelDown?: ChannelDownConfig;
+  /**
+   * The reach of each channel: `person` or `machine`, by the id of the channel. A stuck channel that reaches only a machine
+   * does not stop the success pings to the loud check. A channel with no entry counts as a channel of a person.
+   */
+  readonly channelReach?: ChannelReachConfig;
   /**
    * The policy of the end of the line of a down source (AL-75): the time that a source stays up before its line ends.
    * Without it, the time is 15 minutes or 3 intervals of the source, the longer (`DEFAULT_SOURCE_CLEAR`).
@@ -835,7 +841,8 @@ export interface LoadedConfig {
  * - each problem of `drillProblems` for each drill
  * - two check-ins with one id, each problem of `checkInProblems`, and a contact address of a check-in that its channel refuses
  * - a code of a check-in with `keypad` that is not 4 to 10 digits. The problem names the secret, not the code
- * - each problem of `recipientProblems` for each person.
+ * - each problem of `recipientProblems` for each person
+ * - each problem of `channelReachProblems`.
  *
  * With `services`, the layer `delivery` of each person also takes the services of each contact of the person
  * (`contactChannels`). No problem holds them.
@@ -937,6 +944,7 @@ export function loadConfig(config: AlertConfig, channels: readonly ChannelDescri
   problems.push(...rankFloorProblems(config.rankFloor));
   problems.push(...sendLimitProblems(config.sendLimit ?? {}));
   problems.push(...throttleProblems(config.throttle ?? {}));
+  problems.push(...channelReachProblems(config.channelReach ?? {}, channels, config.contacts));
 
   const called = new Set<string>();
   for (const { person, chain } of config.outage?.people ?? []) {

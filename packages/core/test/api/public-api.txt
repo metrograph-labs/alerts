@@ -45,6 +45,7 @@ CERTAINTY_CHANCE: build/index.d.ts#CERTAINTY_CHANCE
 CERTAINTY_ORDER: build/index.d.ts#CERTAINTY_ORDER
 CHAIN_MACHINE: build/index.d.ts#CHAIN_MACHINE
 CHANNEL_KIND: build/index.d.ts#CHANNEL_KIND
+CHANNEL_REACHES: build/index.d.ts#CHANNEL_REACHES
 CHANNEL_SUBJECT: build/index.d.ts#CHANNEL_SUBJECT
 CHECK_IN_CODE_TEXT: build/index.d.ts#CHECK_IN_CODE_TEXT
 CHECK_IN_EVENTS: build/index.d.ts#CHECK_IN_EVENTS
@@ -99,8 +100,11 @@ ChannelDownPolicy: build/index.d.ts#ChannelDownPolicy
 ChannelFailureKind: build/index.d.ts#ChannelFailureKind
 ChannelHealth: build/index.d.ts#ChannelHealth
 ChannelId: build/index.d.ts#ChannelId
+ChannelOverdue: build/index.d.ts#ChannelOverdue
 ChannelProcedures: build/index.d.ts#ChannelProcedures
 ChannelQuota: build/index.d.ts#ChannelQuota
+ChannelReach: build/index.d.ts#ChannelReach
+ChannelReachConfig: build/index.d.ts#ChannelReachConfig
 ChannelRule: build/index.d.ts#ChannelRule
 ChannelRun: build/index.d.ts#ChannelRun
 ChannelRunStep: build/index.d.ts#ChannelRunStep
@@ -770,7 +774,11 @@ channelDownRules: build/index.d.ts#channelDownRules
 channelFailureKindSchema: build/index.d.ts#channelFailureKindSchema
 channelHealthSchema: build/index.d.ts#channelHealthSchema
 channelIdSchema: build/index.d.ts#channelIdSchema
+channelOverdueSchema: build/index.d.ts#channelOverdueSchema
 channelQuotaSchema: build/index.d.ts#channelQuotaSchema
+channelReach: build/index.d.ts#channelReach
+channelReachConfigSchema: build/index.d.ts#channelReachConfigSchema
+channelReachProblems: build/index.d.ts#channelReachProblems
 channelRunSchema: build/index.d.ts#channelRunSchema
 channelRuns: build/index.d.ts#channelRuns
 checkInAnchor: build/index.d.ts#checkInAnchor
@@ -1003,6 +1011,7 @@ longDown: build/index.d.ts#longDown
 longDownSchema: build/index.d.ts#longDownSchema
 longestPrefixOf: build/index.d.ts#longestPrefixOf
 lowerLevel: build/index.d.ts#lowerLevel
+machineChannels: build/index.d.ts#machineChannels
 mapPayload: build/index.d.ts#mapPayload
 mapProblemSchema: build/index.d.ts#mapProblemSchema
 mapResultSchema: build/index.d.ts#mapResultSchema
@@ -1181,6 +1190,7 @@ shiftEscalationStart: build/index.d.ts#shiftEscalationStart
 shiftHealth: build/index.d.ts#shiftHealth
 shiftMerge: build/index.d.ts#shiftMerge
 shiftReport: build/index.d.ts#shiftReport
+showsPerson: build/index.d.ts#showsPerson
 signalHistories: build/index.d.ts#signalHistories
 signalRate: build/index.d.ts#signalRate
 significanceSchema: build/index.d.ts#significanceSchema
@@ -1318,6 +1328,7 @@ export interface AlertConfig {
   readonly optIn?: readonly OptInConfig[];
   readonly checkIns?: readonly CheckInConfig[];
   readonly channelDown?: ChannelDownConfig;
+  readonly channelReach?: ChannelReachConfig;
   readonly sourceClear?: SourceClearConfig;
   readonly sendLimit?: SendLimitConfig;
   readonly throttle?: ThrottleConfig;
@@ -1542,6 +1553,9 @@ export declare const CHAIN_MACHINE: Machine;
 
 ### build/index.d.ts#CHANNEL_KIND
 export declare const CHANNEL_KIND = "system.channel";
+
+### build/index.d.ts#CHANNEL_REACHES
+export declare const CHANNEL_REACHES: readonly ["person", "machine"];
 
 ### build/index.d.ts#CHANNEL_SUBJECT
 export declare const CHANNEL_SUBJECT = "alerts.channel";
@@ -1799,10 +1813,19 @@ export type ChannelFailureKind = Extract<SendOutcome, {
 ### build/index.d.ts#ChannelHealth
 export interface ChannelHealth extends ChannelSnapshot {
   readonly down: boolean;
+  readonly reach: ChannelReach;
+  readonly overdue?: ChannelOverdue;
 }
 
 ### build/index.d.ts#ChannelId
 export type ChannelId = Id<"ChannelId">;
+
+### build/index.d.ts#ChannelOverdue
+export interface ChannelOverdue {
+  readonly sends: number;
+  readonly since: Instant;
+  readonly text: string;
+}
 
 ### build/index.d.ts#ChannelProcedures
 export interface ChannelProcedures {
@@ -1828,6 +1851,12 @@ export interface ChannelQuota {
   readonly blockedUntil?: Instant;
   readonly unit?: string;
 }
+
+### build/index.d.ts#ChannelReach
+export type ChannelReach = (typeof CHANNEL_REACHES)[number];
+
+### build/index.d.ts#ChannelReachConfig
+export type ChannelReachConfig = Readonly<Record<string, ChannelReach>>;
 
 ### build/index.d.ts#ChannelRule
 export interface ChannelRule {
@@ -3111,7 +3140,7 @@ export declare const HEALTH_EVENTS: {
 };
 
 ### build/index.d.ts#HEALTH_FORMAT
-export declare const HEALTH_FORMAT = "alerts-health/7";
+export declare const HEALTH_FORMAT = "alerts-health/8";
 
 ### build/index.d.ts#HEALTH_KIND
 export declare const HEALTH_KIND = "system.health";
@@ -3178,6 +3207,12 @@ export interface HealthPayloadInput {
   readonly reads: readonly ReadHealth[];
   readonly channels?: readonly ChannelSnapshot[];
   readonly channelDown?: ChannelDownPolicy;
+  readonly channelReach?: ChannelReachConfig;
+  readonly overdue?: readonly {
+    readonly channel: ChannelId;
+    readonly sends: number;
+    readonly since: Instant;
+  }[];
   readonly secrets?: readonly Secret[];
   readonly longDownAfter?: Duration;
   readonly lastHold?: LastHold;
@@ -6049,8 +6084,22 @@ export declare const channelHealthSchema: z.ZodType<ChannelHealth, ChannelHealth
 ### build/index.d.ts#channelIdSchema
 export declare const channelIdSchema: z.ZodType<ChannelId, ChannelId>;
 
+### build/index.d.ts#channelOverdueSchema
+export declare const channelOverdueSchema: z.ZodType<ChannelOverdue, ChannelOverdue>;
+
 ### build/index.d.ts#channelQuotaSchema
 export declare const channelQuotaSchema: z.ZodType<ChannelQuota, ChannelQuota>;
+
+### build/index.d.ts#channelReach
+export declare function channelReach(config: ChannelReachConfig | undefined, channel: ChannelId): ChannelReach;
+
+### build/index.d.ts#channelReachConfigSchema
+export declare const channelReachConfigSchema: z.ZodType<ChannelReachConfig, ChannelReachConfig>;
+
+### build/index.d.ts#channelReachProblems
+export declare function channelReachProblems(config: ChannelReachConfig, channels: readonly ChannelDescriptor[], contacts: readonly {
+  readonly channel: ChannelId;
+}[]): string[];
 
 ### build/index.d.ts#channelRunSchema
 export declare const channelRunSchema: z.ZodType<ChannelRun, ChannelRun>;
@@ -6761,6 +6810,9 @@ export declare function longestPrefixOf<P, T>(kinds: Readonly<Record<string, P>>
 ### build/index.d.ts#lowerLevel
 export declare function lowerLevel(a: AssessedLevel, b: AssessedLevel): AssessedLevel;
 
+### build/index.d.ts#machineChannels
+export declare function machineChannels(config: ChannelReachConfig | undefined): readonly ChannelId[];
+
 ### build/index.d.ts#mapPayload
 export declare function mapPayload(input: MapPayloadInput): MapPayload;
 
@@ -7297,6 +7349,9 @@ export declare function shiftMerge(state: MergeState, size: Duration): MergeStat
 
 ### build/index.d.ts#shiftReport
 export declare function shiftReport(report: Report, size: Duration): Report;
+
+### build/index.d.ts#showsPerson
+export declare function showsPerson(channel: ChannelDescriptor): boolean;
 
 ### build/index.d.ts#signalHistories
 export declare function signalHistories(buckets: readonly BucketReads[]): SignalHistory[];

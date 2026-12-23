@@ -246,13 +246,16 @@ function readFact({ what, at: passed, failed, next }: ReadHealth, at: number, cl
 
 /**
  * A channel with a run of failed calls gives a fact (AL-65). A down channel stops each message on it until a good call: an
- * accepted send or a probe that passes. A run that does not open a line gives a warning.
+ * accepted send or a probe that passes. A run that does not open a line gives a warning. A channel with overdue sends
+ * gives a warning also with no run, because some kinds of a failure do not count in a run.
  */
-function channelFact({ channel, run, down }: ChannelHealth, at: number, clock: Clock): DeliveryFact | undefined {
-  if (run === undefined) return undefined;
+function channelFact({ channel, run, down, reach, overdue }: ChannelHealth, at: number, clock: Clock): DeliveryFact | undefined {
+  const stuck = overdue === undefined ? "" : `${overdue.text}${reach === "machine" ? " The channel reaches no person." : ""}`;
+  if (run === undefined) return stuck === "" ? undefined : { part: "channel", name: channel, tone: "warn", word: "Overdue", text: stuck, stopped: [], limited: [] };
+  const more = stuck === "" ? "" : ` ${stuck}`;
   const calls = `${countOf(run.failures, "call")} failed since ${clock(run.first, at)}. The last failure was at ${clock(run.last, at)}, of the kind ${run.kind}.`;
-  if (down) return { part: "channel", name: channel, tone: "bad", word: "Down", text: `${calls} The run opens the line of a down channel.`, stopped: [channel], limited: [] };
-  return { part: "channel", name: channel, tone: "warn", word: "Failed calls", text: calls, stopped: [], limited: [] };
+  if (down) return { part: "channel", name: channel, tone: "bad", word: "Down", text: `${calls} The run opens the line of a down channel.${more}`, stopped: [channel], limited: [] };
+  return { part: "channel", name: channel, tone: "warn", word: "Failed calls", text: `${calls}${more}`, stopped: [], limited: [] };
 }
 
 const PARTS: readonly DeliveryFact["part"][] = ["quota", "balance", "copy", "read", "channel"];

@@ -289,9 +289,10 @@ describe("the facts of the delivery", () => {
       run: { channel: "push" as ChannelId, failures, first: HEALTH_AT - 10 * MINUTE, last: HEALTH_AT - 2 * MINUTE, kind: "server", reached: true },
       good: HEALTH_AT - HOUR,
       down,
+      reach: "person",
     });
     // A channel with no run gives no fact, also with no good call yet.
-    expect(facts({ channels: [{ copy: "home-copy", channel: "push" as ChannelId, title: "Push Co", down: false }] })).toEqual([]);
+    expect(facts({ channels: [{ copy: "home-copy", channel: "push" as ChannelId, title: "Push Co", down: false, reach: "person" }] })).toEqual([]);
     expect(facts({ channels: [channel(1, false)] })).toEqual([
       { part: "channel", name: "push", tone: "warn", word: "Failed calls", text: "1 call failed since 20:50. The last failure was at 20:58, of the kind server.", stopped: [], limited: [] },
     ]);
@@ -299,6 +300,18 @@ describe("the facts of the delivery", () => {
       { part: "channel", name: "push", tone: "bad", word: "Down", text: "4 calls failed since 20:50. The last failure was at 20:58, of the kind server. The run opens the line of a down channel.", stopped: ["push"], limited: [] },
     ]);
     expect(deliveryVerdict(health({ channels: [channel(4, true)] }), facts({ channels: [channel(4, true)] }))).toEqual({ tone: "bad", text: "The channel push cannot send a message." });
+  });
+
+  it("tells the overdue sends of a channel, also with no run of failed calls and with the down flag false", () => {
+    const text = "2 sends are overdue. The oldest is 39 hours after its due time.";
+    const hook: HealthPayload["channels"][number] = { copy: "home-copy", channel: "webhook" as ChannelId, title: "Webhook", down: false, reach: "machine", overdue: { sends: 2, since: HEALTH_AT - 39 * HOUR, text } };
+    const row = { part: "channel", name: "webhook", tone: "warn", stopped: [], limited: [] };
+    expect(facts({ channels: [hook] })).toEqual([{ ...row, word: "Overdue", text: `${text} The channel reaches no person.` }]);
+    expect(facts({ channels: [{ ...hook, reach: "person" }] })).toEqual([{ ...row, word: "Overdue", text }]);
+    const run = { channel: "webhook" as ChannelId, failures: 1, first: HEALTH_AT - 10 * MINUTE, last: HEALTH_AT - 10 * MINUTE, kind: "server", reached: true } as const;
+    expect(facts({ channels: [{ ...hook, run }] })).toEqual([
+      { ...row, word: "Failed calls", text: `1 call failed since 20:50. The last failure was at 20:50, of the kind server. ${text} The channel reaches no person.` },
+    ]);
   });
 
   it("names a provider with no title by its id", () => {
