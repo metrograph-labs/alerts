@@ -78,7 +78,7 @@ function pings(answer: () => Promise<number> = async () => 200) {
   return { calls, fetch };
 }
 
-function open(answer?: () => Promise<number>, onError: (message: string) => void = () => undefined, held?: (at: number) => HeartbeatState["held"], extra: Pick<HeartbeatOptions, "successOnly" | "steadyAfter" | "hold"> = {}) {
+function open(answer?: () => Promise<number>, onError: (message: string) => void = () => undefined, held?: (at: number) => HeartbeatState["held"], extra: Pick<HeartbeatOptions, "successOnly" | "steadyAfter" | "hold" | "machineChannels"> = {}) {
   const clock = fakeWallClock(T0);
   const server = pings(answer);
   const errors: string[] = [];
@@ -535,6 +535,80 @@ describe("the hook of the heartbeat", () => {
       await settle();
     }
     expect(server.calls.map((call) => call.url)).toEqual([URL_OF_CHECK, URL_OF_CHECK, URL_OF_CHECK]);
+  });
+
+  describe("with the channels of machines as data", () => {
+    const HOUR = 3600 * SECOND;
+    const LOUD = { successOnly: true, machineChannels: ["webhook"] } as const;
+    /** A pass with a send that `channel` refused, and with overdue sends of the channels of `overdue`. */
+    const stuck = (at: number, channel: string | undefined, overdue: readonly string[] = []): PassSummary => ({
+      ...healthy(at),
+      delivery: {
+        sent: [],
+        failures: channel === undefined ? [] : [{ call: "send", channel, kind: "auth", retryAt: at + 90 * SECOND }],
+        overdue: overdue.map((id) => ({ channel: id, sends: 2, since: at - 39 * HOUR })),
+      },
+    });
+    /** This function gives the URL of each ping of the passes, one pass in each minute. */
+    const urlsOf = async (extra: Parameters<typeof open>[3], passes: readonly ((at: number) => PassSummary)[]): Promise<string[]> => {
+      const { server, hook } = open(undefined, undefined, undefined, extra);
+      for (const [minute, pass] of passes.entries()) {
+        hook(pass(T0 + minute * 60 * SECOND));
+        await settle();
+      }
+      return server.calls.map((call) => call.url);
+    };
+
+    it("keeps the loud check up while only a machine channel refuses or has overdue sends, and the first check gets each fail", async () => {
+      const passes = [(at: number) => stuck(at, "webhook"), (at: number) => stuck(at, undefined, ["webhook"]), (at: number) => stuck(at, "webhook", ["webhook"])];
+      expect(await urlsOf(LOUD, passes)).toEqual([URL_OF_CHECK, URL_OF_CHECK, URL_OF_CHECK]);
+      expect(await urlsOf({}, passes)).toEqual([`${URL_OF_CHECK}/fail`, `${URL_OF_CHECK}/fail`, `${URL_OF_CHECK}/fail`]);
+    });
+
+    it.each(["pushover", "twilio-call"])("stops the success pings while %s refuses or has overdue sends, also next to a stuck machine channel", async (channel) => {
+      expect(await urlsOf(LOUD, [(at) => stuck(at, channel)])).toEqual([]);
+      expect(await urlsOf(LOUD, [(at) => stuck(at, undefined, [channel])])).toEqual([]);
+      expect(await urlsOf(LOUD, [(at) => stuck(at, "webhook", ["webhook", channel])])).toEqual([]);
+      expect(await urlsOf(LOUD, [(at) => stuck(at, channel, ["webhook"])])).toEqual([]);
+    });
+
+    it("counts a channel with no stated reach as a channel of a person: a stuck webhook then stops the success pings", async () => {
+      expect(await urlsOf({ successOnly: true }, [(at) => stuck(at, "webhook")])).toEqual([]);
+      expect(await urlsOf({ successOnly: true, machineChannels: [] }, [(at) => stuck(at, undefined, ["webhook"])])).toEqual([]);
+      expect(await urlsOf({ successOnly: true, machineChannels: ["other"] }, [(at) => stuck(at, "webhook", ["webhook"])])).toEqual([]);
+    });
+
+    it("keeps the fail of a machine channel in the state, and a fail of the log at the start does not stop the loud check", async () => {
+      const step = heartbeatStep(HEARTBEAT_START, stuck(T0, "webhook"), HEARTBEAT_EVERY, false, new Set(["webhook"]));
+      expect(step.ping?.kind).toBe("success");
+      expect(Object.keys(step.state.held)).toEqual(["webhook"]);
+      const kept = (channel: string) => () => ({ [channel]: { kinds: ["auth"], until: T0 + HOUR } });
+      for (const [channel, count] of [["webhook", 1], ["pushover", 0]] as const) {
+        const { server, hook } = open(undefined, undefined, kept(channel), LOUD);
+        hook(healthy(T0));
+        await settle();
+        expect(server.calls).toHaveLength(count);
+      }
+    });
+
+    it.each(SEEDS)("gives a success only when no channel of a person is stuck, for each mix of channels (seed %i)", (seed) => {
+      const r = random(`reach-${String(seed)}`);
+      const ids = ["pushover", "twilio-call", "mesh", "webhook", "feed"];
+      for (let round = 0; round < 200; round += 1) {
+        const [machines, refusing, overdue] = [0, 1, 2].map(() => ids.filter(() => r.int(0, 3) === 0)) as [string[], string[], string[]];
+        const pass: PassSummary = {
+          ...healthy(T0),
+          delivery: {
+            sent: [],
+            failures: refusing.map((channel) => ({ call: "send", channel, kind: "auth", retryAt: T0 + SECOND })),
+            overdue: overdue.map((channel) => ({ channel, sends: 1, since: T0 - HOUR })),
+          },
+        };
+        const person = [...refusing, ...overdue].some((channel) => !machines.includes(channel));
+        expect(pingOf(pass, holdStep({}, pass), new Set(machines)).kind).toBe(person ? "fail" : "success");
+        expect(pingOf(pass).kind).toBe(refusing.length + overdue.length > 0 ? "fail" : "success");
+      }
+    });
   });
 
   it("sends no success before the steady wait after the first pass: two starts that stop early give no ping (AL-100)", async () => {
