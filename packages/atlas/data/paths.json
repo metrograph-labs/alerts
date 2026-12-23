@@ -4390,5 +4390,41 @@
     "name": "The servers of the Wikimedia Foundation",
     "kind": "provider",
     "note": "The stream, Wikidata and the edit metrics of wikimedia-eventstreams are services of the Wikimedia Foundation."
+  },
+  {
+    "id": "api.llama.fi",
+    "name": "api.llama.fi",
+    "kind": "host",
+    "note": "The host of defillama-hacks."
+  },
+  {
+    "id": "markets.newyorkfed.org",
+    "name": "markets.newyorkfed.org",
+    "kind": "host",
+    "note": "The host of frbny-effr-target-range."
+  },
+  {
+    "id": "www.web3isgoinggreat.com",
+    "name": "www.web3isgoinggreat.com",
+    "kind": "host",
+    "note": "The host of web3-going-great-atom."
+  },
+  {
+    "id": "hacked.slowmist.io",
+    "name": "hacked.slowmist.io",
+    "kind": "host",
+    "note": "The host of slowmist-hacked."
+  },
+  {
+    "id": "www.cashmarket.deutsche-boerse.com",
+    "name": "www.cashmarket.deutsche-boerse.com",
+    "kind": "host",
+    "note": "The host of xetra-newsboard-rss."
+  },
+  {
+    "id": "www.eurex.com",
+    "name": "www.eurex.com",
+    "kind": "host",
+    "note": "The host of eurex-production-newsboard."
   }
 ]

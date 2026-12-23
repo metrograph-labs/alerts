@@ -6156,5 +6156,42 @@
       "members": 1757,
       "cause": "Round 93 adopts the edit stream of Wikimedia."
     }
+  },
+  {
+    "round": 94,
+    "date": "2026-12-23",
+    "by": "One session, with four readers of web pages.",
+    "method": "No web search. The session took the classes with a gap in the markets, the explosions and the collapses. For each class it named one candidate from a second publisher. Readers then read the live answer, the terms and the robots.txt of each candidate.",
+    "lists": [
+      "The gap reasons of packages/atlas/data/classes.json"
+    ],
+    "queries": [],
+    "notes": [
+      "The federal funds rate of FRBNY closes the gap of market.release.fomc. It confirms a decision one business day later.",
+      "The record defillama-hacks had a wrong reason: a path with no key exists. The decision stays later, because of the terms.",
+      "The CIRO pages on halts and terms gave 403 to a reader, so CIRO has no record.",
+      "The explosions of the USGS catalog are not a source of alarms: most are small events that a person reviewed some hours later."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 39,
+      "cover": {
+        "adopted": 61,
+        "paths": 61,
+        "origins": 11
+      },
+      "total": {
+        "adopted": 195,
+        "paths": 193,
+        "origins": 114
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 32,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 94 adds 6 records from second publishers and closes the gap of the FOMC class."
+    }
   }
 ]
