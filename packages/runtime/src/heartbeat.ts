@@ -7,7 +7,8 @@
  * A check that the copies share gets only the success pings (`successOnly`). Thus it goes down only when
  * the success pings of all the copies stop: no copy can tell the person. Its first success ping waits for a
  * steady run after the start (`steadyAfter`). Thus a start that stops after a few passes does not end the
- * down, and one outage gives one down.
+ * down, and one outage gives one down. The first check of a copy holds its success pings while the repeated ends of
+ * the copy are one incident (`hold`, `repeated-ends.ts`).
  *
  * The ping URL and the key of the management API are secrets. No ping body and no error text holds
  * them. A ping body holds no place and no person.
@@ -239,6 +240,12 @@ export interface HeartbeatOptions {
    * of the passes. A start that stops in this time thus sends no success. The default is 0: no wait.
    */
   readonly steadyAfter?: Duration;
+  /**
+   * This function tells if the hook holds a success ping at the time `at`. The value `ran` is the time after the first pass,
+   * on the monotonic clock of the passes. The hook asks it in each pass, and a fail ping does not wait for it. A throw holds
+   * nothing. The default holds nothing.
+   */
+  readonly hold?: (at: Instant, ran: Duration) => boolean;
   /** The heartbeat gives each failed ping to this function. Its text holds no URL. */
   readonly onError: (message: string) => void;
 }
@@ -281,6 +288,15 @@ export function heartbeat(options: HeartbeatOptions): (pass: PassSummary) => voi
       return [];
     }
   };
+  // A fault of the hold does not stop the ping.
+  const holds = (at: Instant, ran: Duration): boolean => {
+    try {
+      return options.hold?.(at, ran) ?? false;
+    } catch (error) {
+      options.onError(`The hold of the ping failed. ${redactSecrets(errorMessage(error), [options.url])}`);
+      return false;
+    }
+  };
   // A lost ping does not count. Thus one lost ping does not make the gap of two pings longer.
   const lost = (message: string): void => {
     state = { held: state.held };
@@ -296,12 +312,14 @@ export function heartbeat(options: HeartbeatOptions): (pass: PassSummary) => voi
     } else {
       firstAt += pass.stepped ?? 0;
     }
+    const ran = pass.at - firstAt;
+    const held = holds(pass.at, ran);
     const step = heartbeatStep(state, pass, every, flight);
     state = step.state;
     if (step.ping === undefined) return;
     // The state keeps the fail, thus the next pass with success pings at once: the kind changed.
     if (options.successOnly === true && step.ping.kind === "fail") return;
-    if (step.ping.kind === "success" && pass.at - firstAt < steadyAfter) {
+    if (step.ping.kind === "success" && (ran < steadyAfter || held)) {
       // The state keeps no ping, thus the first pass after the wait pings at once.
       state = { held: state.held };
       return;

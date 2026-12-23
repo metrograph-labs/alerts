@@ -78,7 +78,7 @@ function pings(answer: () => Promise<number> = async () => 200) {
   return { calls, fetch };
 }
 
-function open(answer?: () => Promise<number>, onError: (message: string) => void = () => undefined, held?: (at: number) => HeartbeatState["held"], extra: Pick<HeartbeatOptions, "successOnly" | "steadyAfter"> = {}) {
+function open(answer?: () => Promise<number>, onError: (message: string) => void = () => undefined, held?: (at: number) => HeartbeatState["held"], extra: Pick<HeartbeatOptions, "successOnly" | "steadyAfter" | "hold"> = {}) {
   const clock = fakeWallClock(T0);
   const server = pings(answer);
   const errors: string[] = [];
@@ -106,6 +106,50 @@ function kindsOf(passes: readonly PassSummary[], every = 60 * SECOND): string[] 
     return step.ping?.kind ?? "-";
   });
 }
+
+describe("the hold of the success pings", () => {
+  it("holds each success, and the first pass after the hold pings at once", async () => {
+    const seen: [number, number][] = [];
+    const { server, errors, hook, clock } = open(undefined, undefined, undefined, {
+      hold: (at, ran) => {
+        seen.push([at, ran]);
+        return ran < 30 * SECOND;
+      },
+    });
+    for (const after of [0, 10, 25, 30, 35]) {
+      clock.set(T0 + after * SECOND);
+      hook(healthy(T0 + after * SECOND));
+      await settle();
+    }
+    expect(server.calls.map((call) => call.url)).toEqual([URL_OF_CHECK]);
+    // The hold sees each pass, with the time after the first pass. Thus it can end at each pass.
+    expect(seen).toEqual([0, 10, 25, 30, 35].map((after) => [T0 + after * SECOND, after * SECOND]));
+    expect(errors).toEqual([]);
+  });
+
+  it("does not hold a fail: a copy that cannot send tells it at once", async () => {
+    const { server, hook } = open(undefined, undefined, undefined, { hold: () => true });
+    hook(healthy(T0));
+    await settle();
+    hook(refused(T0 + SECOND));
+    await settle();
+    expect(server.calls.map((call) => call.url)).toEqual([`${URL_OF_CHECK}/fail`]);
+  });
+
+  it("pings when the hold throws, and tells the fault with no URL", async () => {
+    const { server, errors, hook } = open(undefined, undefined, undefined, {
+      hold: () => {
+        throw new Error(`No read of ${URL_OF_CHECK}.`);
+      },
+    });
+    hook(healthy(T0));
+    await settle();
+    expect(server.calls.map((call) => call.url)).toEqual([URL_OF_CHECK]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^The hold of the ping failed\. /);
+    expect(errors[0]).not.toContain(URL_OF_CHECK);
+  });
+});
 
 describe("the steps of the heartbeat", () => {
   it("pings at the first pass, then once in each 60 s", () => {
