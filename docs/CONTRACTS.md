@@ -662,6 +662,10 @@ A copy tells the free memory of its host to the other copies (AL-312). A small h
 - The floor is the 0.01 quantile of the last 8 days without the last day, minus 2 standard deviations, and 0 or more. A history shorter than 7 days gives no floor.
 - The last day does not teach the floor (`HOST_FLOOR_HOLD`). Thus a low memory that lasts does not lower its floor and end its own warning. A new normal level teaches the floor after one day.
 - The copy calculates the floor again once an hour, not at each read.
+- With `OTEL_METRIC_QUERY_URL` and the export of the metrics, the series is in the metric store, and the store of the readings gets none.
+  - The copy reads that store with the range query of Prometheus, one point for each 5 minutes (`host-sink.ts`). The attribute `alerts.copy` keeps the copies apart.
+  - The metric store must keep its points for 9 days or more. With a shorter history, the floor comes from the old readings of the copy, then there is no floor.
+  - A failed read keeps the last floor until the next hour.
 - The watch keeps the first read under the floor (`CopyWatch.memoryLowSince`). A read at or above the floor, or with no floor, ends it. A failed read keeps it.
 - The facts of the line are the copy and the stage. A new value of the free memory gives no update.
 
@@ -1044,6 +1048,7 @@ The file `otel.env` of `ALERTS_HOME` gives the settings of the export of the spa
 - It sets only the variables with the prefix `OTEL_`. A variable of the environment keeps its value.
 - The runtime does not set a variable with no `OTEL_` prefix, and the log tells its name. Thus the file changes no port and no key.
 - With no endpoint, the runtime loads no exporter, and no span leaves the process. A missing file is not a problem.
+- The variable `OTEL_METRIC_QUERY_URL` gives the address of the metric store that gets the exported metrics, for example an `otel-sink`. With it, the history of the host memory is only in that store.
 - The variable `OTEL_TRACE_VIEW_URL` gives the address of the view of one trace, with `{traceId}` in it. The health gives this address to the local page.
 - With the address, the error view of a failed read has a link to the trace of that read. The runtime refuses an address with a user part.
 - With an endpoint, each line of the output of the runtime also goes to the log export, as the event `alerts.output.line`. The record has the level, the text and the trace of the pass. The lines before the start of the export are in the log file only.

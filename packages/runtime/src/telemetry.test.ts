@@ -12,7 +12,7 @@ import { createLoop, type LoopTimes } from "./loop.ts";
 import { exportedLogger, exportLogger, OUTPUT_LINE_EVENT, outputOf, timedLogger } from "./output.ts";
 import type { Pass } from "./runtime.ts";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
-import { emitUptime, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, TRACE_VIEW_VARIABLE, traceViewOf, UPTIME_FLIP_EVENT, UPTIME_READ_MARK, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
+import { emitUptime, METRIC_QUERY_VARIABLE, metricQueryOf, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, TRACE_VIEW_VARIABLE, traceViewOf, UPTIME_FLIP_EVENT, UPTIME_READ_MARK, UPTIME_WINDOW_EVENT, UPTIME_WINDOW_START_MARK, uptimeLogRecords } from "./telemetry.ts";
 
 const SECOND = 1000;
 const T0 = Date.UTC(2026, 3, 1, 18);
@@ -167,6 +167,30 @@ describe("the trace view of the runtime", () => {
     expect(view.address).toBeUndefined();
     expect(view.problem).toContain(TRACE_VIEW_VARIABLE);
     expect(view.problem).not.toContain(template);
+  });
+});
+
+describe("the address of the metric store", () => {
+  const ENDPOINT = { OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:9" };
+  const STORE = "http://127.0.0.1:9/sink";
+
+  it("gives the address only with an endpoint and the export of the metrics", () => {
+    expect(metricQueryOf({ ...ENDPOINT, [METRIC_QUERY_VARIABLE]: STORE })).toEqual({ address: STORE });
+    expect(metricQueryOf(ENDPOINT)).toEqual({});
+    expect(metricQueryOf({ [METRIC_QUERY_VARIABLE]: STORE })).toEqual({});
+    expect(metricQueryOf({ ...ENDPOINT, OTEL_METRICS_EXPORTER: "none", [METRIC_QUERY_VARIABLE]: STORE })).toEqual({});
+  });
+
+  it.each([
+    ["another scheme", "file:///tmp/sink"],
+    ["no scheme", "sink.example"],
+    ["a user part", "https://name:word@sink.example"],
+    ["a query", "https://sink.example/?token=word"],
+  ])("gives a problem for an address with %s, and the problem does not quote it", (_name, address) => {
+    const store = metricQueryOf({ ...ENDPOINT, [METRIC_QUERY_VARIABLE]: address });
+    expect(store.address).toBeUndefined();
+    expect(store.problem).toContain(METRIC_QUERY_VARIABLE);
+    expect(store.problem).not.toContain(address);
   });
 });
 

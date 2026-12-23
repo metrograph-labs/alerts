@@ -99,7 +99,7 @@ import { foldText, writeFold } from "./fold-mode.ts";
 import { blockTally, markedAnswers, monoNow, startBlockWatch, type BlockWatch, type PhaseScope } from "./block-watch.ts";
 import { MEMORY_STATUS_EVERY, memoryStatusLoop, memoryStatusPath, memoryStatusReader } from "./memory-status.ts";
 import { statusKills } from "./host-memory.ts";
-import { hostFloorCache, hostMetrics } from "./host-metrics.ts";
+import { hostFloorCache, hostMetrics, keepHostHistory } from "./host-metrics.ts";
 import { GC_SETTLE, gcTally, watchGc } from "./gc-tally.ts";
 import { checkpointNoteLine, startRuntimeCheckpoints, WAL_AUTO_CHECKPOINT } from "./checkpoint-worker.ts";
 import { fileBundleStore } from "./outage.ts";
@@ -124,7 +124,7 @@ import { openStartSnapshots, SNAPSHOT_UPGRADES, sourcePartChanges, START_SNAPSHO
 import { supervisor } from "./supervise.ts";
 import { snapshotWriteLine, timedSnapshot } from "./timed-snapshot.ts";
 import { exportedLogger, exportLogger, outputOf, timedLogger } from "./output.ts";
-import { OTEL_ENV_FILE, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, traceViewOf } from "./telemetry.ts";
+import { metricQueryOf, OTEL_ENV_FILE, runtimeExport, runtimeVersion, SERVICE_NAME, startTelemetry, traceViewOf } from "./telemetry.ts";
 
 // Each line of the runtime starts with the time of the wall clock: the log file of the runtime has no other time (AL-120).
 // Each line also goes to the log export, when the settings of the export name an endpoint (`telemetry.ts`).
@@ -142,6 +142,13 @@ const within: PhaseScope = (phase, work) => (blockWatch === undefined ? work() :
  * map of a source, and the work of the store of shapes. It ends before the next turn of the event loop.
  */
 const namedAnswers = <A extends readonly unknown[], R>(call: (...args: A) => Promise<R>): ((...args: A) => Promise<R>) => markedAnswers(call, () => blockWatch?.untilTurn("host: work after an answer"));
+
+// The floor of the memory of the host from the metric store of the export.
+const sinkFloor = async (address: string, copy: string, wall: ReturnType<typeof wallClock>, agent: string, fallback: () => number | undefined, onError: (error: unknown) => void): Promise<() => number | undefined> => {
+  const { HOST_SINK_LIMIT, hostSinkFloor, hostSinkReadings } = await import("./host-sink.ts");
+  const sink = { address, copy, pace: sourcePace(realClock, wall, 1), transport: namedAnswers(fetchTransport({ userAgent: agent, timeoutMs: HOST_SINK_LIMIT })) };
+  return hostSinkFloor({ read: (at, signal) => hostSinkReadings(sink, at, signal), now: () => wall.now(), fallback, onError });
+};
 
 // The field of the old count of the out-of-memory stops of the host, or no field (AL-285).
 const killsPart = (lastKills: number | undefined): { readonly lastKills?: number } => (lastKills === undefined ? {} : { lastKills });
@@ -245,6 +252,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   // The local page opens the trace of a failed read at this address.
   const traceView = traceViewOf();
   if (traceView.problem !== undefined) out.error(traceView.problem);
+  // The metric store that gets the gauges of the host, when the settings of the export name one.
+  const metricStore = metricQueryOf();
+  if (metricStore.problem !== undefined) out.error(metricStore.problem);
   const peers = copy.peers ?? [];
   if (peers.length > 0) out.log(`This runtime is the copy ${copy.id} with rank ${String(copy.rank)}. The other copies: ${peers.map((peer) => peer.id).join(", ")}.`);
   const keys = loaded.keys;
@@ -631,7 +641,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const hostMemory = hostMetrics(copy.id);
   // The answer of the exchange tells the free memory of the host and its floor from the history in the store (AL-312). The
   // floor comes again once an hour. A note older than 3 writes of the memory status file is not a read of the host.
-  const hostFloor = hostFloorCache({ store: readings, copy: copy.id, now: () => wall.now(), onError: (error) => out.error(`A read of the floor of the host memory failed: ${error instanceof Error ? error.name : typeof error}.`) });
+  const storeFloor = hostFloorCache({ store: readings, copy: copy.id, now: () => wall.now(), onError: (error) => out.error(`A read of the floor of the host memory failed: ${error instanceof Error ? error.name : typeof error}.`) });
+  // With a metric store, the floor comes from its history. A copy with no address does not load the module.
+  const hostFloor = metricStore.address === undefined ? storeFloor : await sinkFloor(metricStore.address, copy.id, wall, agent, storeFloor, (error) => out.error(`${errorMessage(error)} The last floor of the host memory holds.`));
   const peerMemory = (): PeerMemory | undefined => {
     const note = hostMemory.last();
     const available = note?.host.MemAvailable;
@@ -817,10 +829,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           write: async (text) => {
             await mkdir(dirname(statusPath), { recursive: true, mode: 0o700 });
             await writeFileAtomic(statusPath, text, { mode: 0o600 });
-            // The history of the memory of the host goes to the store of the readings (AL-312). A failed add does not fail the write of the file.
+            // The history of the memory of the host goes to the store of the readings (AL-312), or only to the metric store of the export. A failed add does not fail the write of the file.
             try {
-              const added = await hostMemory.collect();
-              if (added.length > 0) readings.add(added);
+              await keepHostHistory(hostMemory, readings, metricStore.address !== undefined);
             } catch (error) {
               out.error(`An add of the readings of the host memory failed: ${error instanceof Error ? error.name : typeof error}.`);
             }
