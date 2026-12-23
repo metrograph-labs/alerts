@@ -75,12 +75,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - name: Profile the rebuild of each variant
         working-directory: packages/testkit
         env:
@@ -112,12 +112,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - name: Pair the base and the build on each variant
         working-directory: packages/testkit
         env:
@@ -155,12 +155,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a2a880b353b5c334a6994277e181c8742141eb3a # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c1e330a69296c3b033e1370a79a381c70ba8d541 # main
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: measure-fold-pair-${{ github.run_id }}-${{ github.run_attempt }}-*
