@@ -1,5 +1,5 @@
 /**
- * The context gate of the procedures host of the runtime: the propagation gate of `@mark1russell7/rigor-testkit/propagation`.
+ * The context gate of the runtime: the propagation gate of `@mark1russell7/rigor-testkit/propagation`.
  *
  * One id of each common context key of `@mark1russell7/otel-ts` goes from a caller to each listener that has a token:
  *
@@ -12,6 +12,13 @@
  *
  * The API has no token. Thus it takes the trace context of its caller, and no id. Its gate has its value in the W3C `tracestate`.
  *
+ * The outgoing calls are the fetches of the sources and the sends of the channels. They go to other parties. Thus their gate has
+ * two sides:
+ *
+ * - The handler of the gate runs at the edge, in place of the network. It must have the id and the trace of the caller. The broken
+ *   copy drops the context of the outgoing call, and it must fail.
+ * - The call that leaves has no baggage, no trace header and no id, in its headers and in its text.
+ *
  * The report of each key goes to the summary of the CI job (`GITHUB_STEP_SUMMARY`), also when the gate fails.
  */
 import { randomBytes } from "node:crypto";
@@ -19,20 +26,32 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
-import { HISTORY_FORMAT, type CopyPeer, type SourceId } from "@mark1russell7/alerts";
+import { HISTORY_FORMAT, type ChannelProcedures, type CopyPeer, type Message, type PersonId, type ReportId, type SourceId } from "@mark1russell7/alerts";
+import { createEmailChannel } from "@mark1russell7/alerts-channel-email";
+import { commandLink, decodeFrame, meshChannel, meshReceiver } from "@mark1russell7/alerts-channel-mesh";
+import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
+import { commandSounder, createSounderChannel } from "@mark1russell7/alerts-channel-sounder";
+import { createTwilioCallChannel, createTwilioTextChannel } from "@mark1russell7/alerts-channel-twilio";
+import { createWebhookChannel, parseWebhookSecrets } from "@mark1russell7/alerts-channel-webhook";
+import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createUsgsSource } from "@mark1russell7/alerts-source-usgs";
 import { COMMON_CONTEXT_KEYS, contextValue, withContext, withInternalCall } from "@mark1russell7/otel-ts/context";
 import type { NodeLoggerProvider, NodeMeterProvider } from "@mark1russell7/otel-ts/node/context";
 import { exportLoggerProvider, exportMeterProvider } from "@mark1russell7/otel-ts/node/export";
+import { startScriptedServer, type ScriptedServer } from "@mark1russell7/rigor-testkit/http";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { formatPropagationReport, propagationGate, type PropagationCapture, type PropagationReport, type PropagationTransport } from "@mark1russell7/rigor-testkit/propagation";
 import { embeddedProcess, service } from "@mark1russell7/service";
-import { context, createTraceState, propagation, ROOT_CONTEXT, trace, TraceFlags } from "@opentelemetry/api";
+import { context, createTraceState, propagation, ROOT_CONTEXT, SpanKind, trace, TraceFlags } from "@opentelemetry/api";
 import { AggregationTemporality, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics";
 import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { ms, seconds } from "@procedures/client";
+import { fetchTransport, type Transport } from "polite-crawler/api";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { EMAIL_DURATION_METRIC, EMAIL_SPAN, tracedEmailTransport } from "./email-transport.ts";
 import { EXCHANGE_FORMAT } from "./exchange.ts";
 import { EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
+import { sourcePace } from "./instance.ts";
 import { createLoop } from "./loop.ts";
 import { runtimeHost } from "./procedures-host.ts";
 import type { Pass } from "./runtime.ts";
@@ -260,5 +279,186 @@ describe("the context gate of the procedures host", () => {
       vi.unstubAllEnvs();
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+/** The time of the messages of the test, and the message that each channel sends. */
+const AT = Date.UTC(2026, 11, 23, 12, 0);
+const MESSAGE: Message = { key: "ab12".repeat(16), person: "person-1" as PersonId, level: "life-safety", title: "Tornado warning", body: "Take shelter now.", incident: "report-1" as ReportId, quiet: false };
+// Fake credentials and fake numbers only: the country code +999 has no country, and example.com has no real person.
+const PUSHOVER_KEY = "fakepushoverkey".padEnd(30, "0");
+const TWILIO = { credentials: { accountSid: `AC${"0".repeat(32)}`, secret: "fake-secret" }, from: "+99900000001" };
+const PHONE = { to: "+99900000002" };
+const MAIL = { from: "alerts.sender@example.com", to: "alert.reader@example.com" };
+
+/** One call that left the runtime: its headers, and all its other text. */
+interface Outgoing {
+  readonly headers: Readonly<Record<string, string>>;
+  readonly text: string;
+}
+
+/** The headers that carry a context. No call to another party has one of them. */
+const CONTEXT_HEADERS = ["baggage", "traceparent", "tracestate"];
+
+/** This function gives each part of the context that a call carries to another party: a header of the context, or the id. */
+const leaksOf = (call: Outgoing, id: string): readonly string[] => [
+  ...CONTEXT_HEADERS.filter((name) => name in call.headers),
+  ...Object.entries(call.headers).flatMap(([name, value]) => (value.includes(id) ? [`the id in ${name}`] : [])),
+  ...(call.text.includes(id) ? ["the id in the text"] : []),
+];
+
+describe("the context gate of the outgoing calls", () => {
+  let server: ScriptedServer;
+  let transports: readonly PropagationTransport[] = [];
+  /** The sends of the channels with no HTTP: the email, the program of the sounder and the program of the mesh link. */
+  const local: Outgoing[] = [];
+
+  /** The fetch of the channels. The handler runs at the edge, and the request then goes to the server of the test. */
+  const edgeFetch = async (url: string, init: RequestInit): Promise<Response> => {
+    await runHandler();
+    const { pathname, search } = new URL(url);
+    return fetch(new URL(`${pathname}${search}`, server.url), init);
+  };
+  /** The transport of the sources, with the same edge. */
+  const crawler = fetchTransport({ userAgent: "alerts-runtime-test" });
+  const edgeTransport: Transport = async (exchange, signal) => {
+    await runHandler();
+    return crawler(exchange, signal);
+  };
+  /** The runner of a local program. The handler runs in place of the program. */
+  const edgeRun = async (argv: readonly string[]): Promise<{ readonly exitCode: number }> => {
+    await runHandler();
+    local.push({ headers: {}, text: argv.join(" ") });
+    return { exitCode: 0 };
+  };
+
+  /** The program of the mesh link. A stop frame comes after the end of its call, thus it is not a call of the gate. */
+  const edgeFrame = (argv: readonly string[]): Promise<{ readonly exitCode: number }> => {
+    const frame = decodeFrame(argv.at(-1) ?? "");
+    return frame.tag === "ok" && frame.value.kind === "alarm" ? edgeRun(argv) : Promise.resolve({ exitCode: 0 });
+  };
+
+  /** This function makes a transport of the gate from the send of a channel. With `repeats`, a cancel stops the next sends. */
+  const channel = (name: string, procedures: ChannelProcedures, address: Readonly<Record<string, string>>, repeats = false): PropagationTransport =>
+    transport(name, async () => {
+      const outcome = await procedures.send({ message: MESSAGE, address });
+      if (!outcome.ok) throw new Error(`the channel ${name} refused: ${outcome.message}`);
+      if (repeats) await procedures.cancel?.({ receipt: outcome.receipt });
+    });
+
+  /** This function gives each call that left since the last read, and it empties the lists. */
+  const outgoing = (): readonly Outgoing[] => {
+    const requests = server.requests.slice(seen).map((request) => ({ headers: request.fields, text: `${request.target} ${request.body}` }));
+    seen = server.requests.length;
+    return [...requests, ...local.splice(0)];
+  };
+  let seen = 0;
+
+  beforeAll(async () => {
+    const json = (status: number, body: unknown) => ({ status, fields: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    server = await startScriptedServer({
+      routes: [
+        { method: "GET", path: "/feed", replies: [json(200, {})] },
+        { method: "POST", path: "/hook", replies: [{ status: 204 }] },
+        { method: "POST", path: "/1/messages.json", replies: [json(200, { status: 1, request: "req-1", receipt: "r".repeat(30) })] },
+        { method: "POST", path: `/2010-04-01/Accounts/${TWILIO.credentials.accountSid}/Calls.json`, replies: [json(201, { sid: `CA${"a".repeat(32)}`, status: "queued" })] },
+        { method: "POST", path: `/2010-04-01/Accounts/${TWILIO.credentials.accountSid}/Messages.json`, replies: [json(201, { sid: `SM${"b".repeat(32)}`, status: "queued" })] },
+      ],
+    });
+    stops.push(() => server.close());
+    const now = (): number => AT;
+    const secrets = parseWebhookSecrets(`whsec_${Buffer.alloc(32, 7).toString("base64")}`);
+    if (!secrets.ok) throw new Error(secrets.problem);
+    const source = createUsgsSource({ pace: sourcePace(realClock, wallClock(), 1), transport: edgeTransport, userAgent: "alerts-runtime-test", baseUrl: server.url, minIntervalMs: 0 });
+    // The traced transport of the runtime, with a fake mail server behind it.
+    const email = tracedEmailTransport({ host: "mail.example.com", port: 465 }, async (raw) => {
+      await runHandler();
+      local.push({ headers: {}, text: raw.text });
+      return { accepted: [MAIL.to], rejected: [] };
+    });
+    const clock = wallClock();
+    const link = commandLink({ send: ["mesh-send"], listen: ["mesh-listen"], run: edgeFrame, read: async function* () {} });
+    transports = [
+      // The answer of the server is no feed, and the gate reads the call only. Thus the outcome of the fetch does not count.
+      transport("source fetch", () => Promise.resolve(source.fetch({ watch: { places: [], kinds: [] } } as never))),
+      channel("pushover", createPushoverChannel({ token: PUSHOVER_KEY, fetch: edgeFetch, now }), { user: PUSHOVER_KEY }),
+      channel("twilio call", createTwilioCallChannel({ ...TWILIO, fetch: edgeFetch, now }), PHONE),
+      channel("twilio text", createTwilioTextChannel({ ...TWILIO, fetch: edgeFetch, now, optIn: { has: () => true, stopped: () => undefined } }), PHONE),
+      channel("webhook", createWebhookChannel({ secrets: secrets.secrets, fetch: edgeFetch, userAgent: "alerts-runtime-test", now }), { url: new URL("/hook", server.url).href }),
+      channel("email", createEmailChannel({ transport: email, from: { address: MAIL.from }, optIn: () => true, now }), { address: MAIL.to }),
+      channel("sounder", createSounderChannel({ sounders: { desk: commandSounder({ sound: ["beep"], run: edgeRun }) }, sounds: { "life-safety": 1 }, now }), {}),
+      channel("mesh", meshChannel({ link, receiver: meshReceiver({ clock }), node: "bed-node", stopCount: 1, clock }), {}, true),
+    ];
+  });
+
+  /** The broken copy of an outgoing call: the runtime starts the call in the root context. */
+  const droppingCall = ({ name, call }: PropagationTransport): PropagationTransport => ({ name, call: (run) => context.with(ROOT_CONTEXT, () => call?.(run) ?? Promise.resolve()) });
+  const outgoingGate = (key: string, copies: readonly PropagationTransport[], flip: false | typeof droppingCall): Promise<PropagationReport> =>
+    propagationGate({ key, transports: copies, capture: records, withValue: (name, value, fn) => withContext({ [name]: value }, fn), readValue: (name) => contextValue(name), flip });
+  const verdicts = (report: PropagationReport): readonly (readonly [string, string])[] => report.lines.map((line) => [line.transport, line.verdict]);
+
+  it.each(KEYS)("keeps %s and the trace of the caller up to the edge of each source fetch and each channel", async (key) => {
+    const report = await outgoingGate(key, transports, droppingCall);
+    summarize(report);
+    expect(verdicts(report), formatPropagationReport(report)).toEqual(transports.map(({ name }) => [name, "pass"]));
+    expect(report.ok).toBe(true);
+  });
+
+  it.each(KEYS)("fails for %s on each outgoing call that drops its context", async (key) => {
+    const report = await outgoingGate(key, transports.map(droppingCall), false);
+    expect(verdicts(report), formatPropagationReport(report)).toEqual(transports.map(({ name }) => [name, "fail"]));
+    for (const line of report.lines) expect(line.faults.join("\n"), line.transport).toContain(key);
+  });
+
+  it.each(KEYS)("sends no baggage, no trace header and no %s to another party", async (key) => {
+    outgoing();
+    const id = `gate-${randomBytes(8).toString("hex")}`;
+    for (const { name, call } of transports) {
+      await withContext({ [key]: id }, () => trace.getTracer("context-gate-test").startActiveSpan("deliver", (span) => call?.(() => Promise.resolve()).finally(() => span.end())));
+      const calls = outgoing();
+      expect(calls.length, name).toBeGreaterThan(0);
+      expect(calls.flatMap((each) => leaksOf(each, id)), name).toEqual([]);
+    }
+  });
+
+  it("sees each part of the context in a call that leaks it", async () => {
+    outgoing();
+    await withContext({ "request.id": "gate-leak" }, () =>
+      trace.getTracer("context-gate-test").startActiveSpan("deliver", async (span) => {
+        await fetch(new URL("/hook", server.url), { method: "POST", headers: headersNow(), body: "gate-leak" });
+        span.end();
+      }),
+    );
+    expect(outgoing().flatMap((each) => leaksOf(each, "gate-leak"))).toEqual(["baggage", "traceparent", "the id in baggage", "the id in the text"]);
+  });
+
+  it.each(KEYS)("puts %s on the client span of a source fetch and of an email, and on no metric point", async (key) => {
+    await records.reset();
+    const id = `gate-${randomBytes(8).toString("hex")}`;
+    for (const { call } of transports) await withContext({ [key]: id }, () => call?.(() => Promise.resolve()));
+    const clients = (await capture.spans()).filter((span) => span.kind === SpanKind.CLIENT);
+    expect(clients.map((span) => span.attributes[key])).toEqual([id, id]);
+    expect(clients[1]?.name).toBe(EMAIL_SPAN);
+    const points = await records.metricPoints();
+    expect(points.map((point) => point.name)).toContain(EMAIL_DURATION_METRIC);
+    expect(points.filter((point) => key in point.attributes || Object.values(point.attributes).includes(id))).toEqual([]);
+  });
+
+  it("gives each of two fetches that wait at one host its own id", async () => {
+    const read: (string | undefined)[] = [];
+    const requester = createRequester({
+      source: "queue-test" as SourceId,
+      pace: sourcePace(realClock, wallClock(), 1),
+      transport: (exchange, signal) => {
+        read.push(contextValue("request.id"));
+        return crawler(exchange, signal);
+      },
+      baseUrl: server.url,
+      headers: {},
+      minIntervalMs: 5,
+    });
+    const ids = ["first", "second", "third"];
+    await Promise.all(ids.map((id) => withContext({ "request.id": id }, () => requester.get({ path: "/feed", what: "the feed" }))));
+    expect(read).toEqual(ids);
   });
 });
