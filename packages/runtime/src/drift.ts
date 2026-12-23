@@ -164,10 +164,19 @@ export function driftReader(command: DriftCommandConfig, run: DriftRunner = comm
   };
 }
 
+/** One check of the drift watch that is not a command, for example the age of the code (`code-age.ts`). */
+export interface DriftSource {
+  /** The name of the check, with the pattern `DRIFT_NAME`. */
+  readonly name: string;
+  readonly read: (signal: AbortSignal, at: Instant) => Promise<DriftReading>;
+}
+
 /** The options of the drift watch. */
 export interface DriftWatchOptions {
   /** The commands of the drift checks, each one with its own name. */
   readonly commands: readonly DriftCommandConfig[];
+  /** The checks that are not commands. A command with the same name replaces such a check. The default is none. */
+  readonly sources?: readonly DriftSource[];
   /** The runner of the commands. The default is `commandRunner`. */
   readonly run?: DriftRunner;
   /** The time between two reads of a command that pass. The default is `DRIFT_EVERY`. */
@@ -194,7 +203,7 @@ export interface DriftWatch extends ReadWatch {
 
 // The schedule of one check, and its last read that passed.
 interface DriftEntry {
-  readonly command: DriftCommandConfig;
+  readonly name: string;
   readonly reads: ReadSchedule;
   read: DriftRead | undefined;
 }
@@ -218,19 +227,24 @@ export function driftWatch(options: DriftWatchOptions): DriftWatch {
     if (!(Number.isInteger(value) && value > 0)) throw new Error(`The time ${name} of the drift watch is not a whole count of milliseconds above 0.`);
   }
   if (new Set(options.commands.map((command) => command.name)).size !== options.commands.length) throw new Error("Two drift checks have the same name. Give each check its own name.");
-  const entries: DriftEntry[] = options.commands.map((command) => {
+  const named = new Set(options.commands.map((command) => command.name));
+  const sources: DriftSource[] = [
+    ...options.commands.map((command) => ({ name: command.name, read: driftReader(command, run, limit) })),
+    ...(options.sources ?? []).filter((source) => !named.has(source.name)),
+  ];
+  const entries: DriftEntry[] = sources.map(({ name, read }) => {
     const entry: DriftEntry = {
-      command,
+      name,
       read: undefined,
       reads: readSchedule<DriftFound>({
-        what: `drift check ${command.name}`,
+        what: `drift check ${name}`,
         every,
         retry,
         limit,
-        read: driftReader(command, run, limit),
+        read,
         use(reading, at) {
           if (!reading.ok) return reading.message;
-          if (!(Number.isInteger(reading.changes) && reading.changes >= 0 && reading.steps.length <= reading.changes)) return `The read of the drift check ${command.name} gave no valid count.`;
+          if (!(Number.isInteger(reading.changes) && reading.changes >= 0 && reading.steps.length <= reading.changes)) return `The read of the drift check ${name} gave no valid count.`;
           entry.read = { changes: reading.changes, steps: reading.steps, at };
           return undefined;
         },
@@ -264,10 +278,10 @@ export function driftWatch(options: DriftWatchOptions): DriftWatch {
     drift() {
       if (since === undefined) return undefined;
       const start = since;
-      return entries.map((entry) => ({ name: entry.command.name, maxAge, since: start, ...(entry.read === undefined ? {} : { read: entry.read }) }));
+      return entries.map((entry) => ({ name: entry.name, maxAge, since: start, ...(entry.read === undefined ? {} : { read: entry.read }) }));
     },
-    failure: (name) => entries.find((entry) => entry.command.name === name)?.reads.failure(),
-    health: () => entries.map((entry) => readHealth(`drift of ${entry.command.name}`, entry.reads, entry.read?.at)),
+    failure: (name) => entries.find((entry) => entry.name === name)?.reads.failure(),
+    health: () => entries.map((entry) => readHealth(`drift of ${entry.name}`, entry.reads, entry.read?.at)),
     settled: () => running?.job ?? Promise.resolve(),
     shift(size) {
       if (since !== undefined) since += size;
