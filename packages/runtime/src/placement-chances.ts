@@ -937,7 +937,7 @@ export function estimated(measure: ChanceMeasure, estimate: Estimate): ChanceMea
   const { hours, downHours } = measure.down;
   const works = proportionMean(hours - downHours, hours);
   const text = `${ESTIMATE_TEXT.mean} ${works.toFixed(6)}`;
-  const source = measure.input.source.includes(ESTIMATE_TEXT.low) ? measure.input.source.replace(ESTIMATE_TEXT.low, text) : `${measure.input.source}, ${text}`;
+  const source = measure.input.source.includes(ESTIMATE_TEXT.low) ? measure.input.source.replace(ESTIMATE_TEXT.low, () => text) : `${measure.input.source}, ${text}`;
   return { ...measure, input: { ...measure.input, works, source } };
 }
 

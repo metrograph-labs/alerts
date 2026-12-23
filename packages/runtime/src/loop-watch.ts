@@ -42,6 +42,7 @@ export interface LoopWatch {
 }
 
 const nodeRepeat = (handler: () => void, ms: Duration): (() => void) => {
+  // no-raw-loop: the timer reads the watch of the event loop and does no other work (ends when the loop core has a beat)
   const timer = setInterval(handler, ms);
   timer.unref();
   return () => clearInterval(timer);
