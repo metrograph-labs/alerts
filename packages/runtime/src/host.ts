@@ -13,7 +13,7 @@ import { nextReadyWindow, readyTimesPath, type AliveStall, type GroupSpec, type 
 import { holdingPasses, READINESS, STARTUP_BUDGET, STOP_MESSAGE } from "./index.ts";
 import { alertsHome, HOME_VARIABLE, readText, type FileText } from "./config.ts";
 import { INSTANCE_TIMES } from "./instance.ts";
-import { SMALL_HOST_FLAGS } from "./host-memory.ts";
+import { SMALL_HOST_ENV, SMALL_HOST_FLAGS } from "./host-memory.ts";
 import { heapFlags, heapOf } from "./slots.ts";
 
 const ms = (value: number): Quantity => ({ value, unit: "ms" });
@@ -260,6 +260,7 @@ export const livenessStall = (memory: number): AliveStall => (memory < SMALL_HOS
  * - The runtime starts with `nodeFlags()`. Thus a `SIGUSR1` does not open the inspector of a process that holds the keys.
  * - With `options.heap`, the runtime starts with that heap limit (AL-274).
  * - On a small host, the runtime also starts with `SMALL_HOST_FLAGS`. They keep the new space of the heap small.
+ *   Its environment has `SMALL_HOST_ENV`, which keeps the memory outside the heap low.
  */
 export function hostGroup(options: HostOptions): GroupSpec {
   const port = options.port ?? HOST_PORTS.port;
@@ -274,7 +275,7 @@ export function hostGroup(options: HostOptions): GroupSpec {
         program: options.node,
         args: [...nodeFlags(), ...(small ? SMALL_HOST_FLAGS : []), ...heapFlags(options.heap), "src/main.ts"],
         cwd: options.root,
-        env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon" },
+        env: { ALERTS_HOME: options.home, PORT: String(port), PROBE_PORT: String(probePort), SERVICE_PROFILE: "daemon", ...(small ? SMALL_HOST_ENV : {}) },
         ipc: true,
         ready: runtimeReady(probePort, options.readyWithin),
         alive: { probe: livenessProbe(probePort), interval: LIVENESS_INTERVAL, timeout: PROBE_TIMEOUT, failures: LIVENESS_FAILURES, stall: options.memory === undefined ? LIVENESS_STALL : livenessStall(options.memory) },

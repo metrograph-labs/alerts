@@ -123,7 +123,19 @@ export function statusKills(text: string | undefined): number | undefined {
  * V8 keeps these pages in the heap. The script `packages/testkit/scripts/native-memory.ts` measured a limit of 8 MiB.
  * The resident memory was 39 MB lower at the same CPU time, and it was lower in each of 6 rounds.
  *
- * The memory outside the heap did not change. The setting `MALLOC_ARENA_MAX=2` alone made it 19 MB lower. With this flag it
- * gave no clear gain, thus the runtime does not set it.
+ * The flag does not change the memory outside the heap. `SMALL_HOST_ENV` makes that memory lower.
  */
 export const SMALL_HOST_FLAGS: readonly string[] = ["--max-semi-space-size=8"];
+
+/**
+ * The variables of the runtime on a small host. The malloc of a Linux host with glibc gives the threads of a process up to 8
+ * arenas for each processor. An arena keeps the pages of its freed blocks. With a limit of one arena, each thread uses the
+ * main heap of malloc. Each other host ignores the variable.
+ *
+ * The script `packages/testkit/scripts/native-memory.ts` measured this limit with `SMALL_HOST_FLAGS` on 2026-12-23. The base had
+ * 125 to 145 MiB outside its heap, and 35 to 40 MiB of them were in the arenas of the threads. With one arena, the memory
+ * outside the heap was 7 to 32 MiB lower, with a median of 26 MiB. It was lower in each of 10 rounds. The CPU time of a pass
+ * was 6 % higher. The lower malloc thresholds, 2 threads of libuv and 1 thread of V8 gave no clear gain above that. The page
+ * cache of SQLite is at most 2 MB for each connection.
+ */
+export const SMALL_HOST_ENV: Readonly<Record<string, string>> = { MALLOC_ARENA_MAX: "1" };
