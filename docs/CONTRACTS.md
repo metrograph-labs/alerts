@@ -1670,6 +1670,7 @@ The rules of `statusStep`:
 
 - Each message is a private system report of the kind `system.status.daily` or `system.status.level`. It reaches the level `notice` at most. Thus the policy `notice` of the person gives its channels, and the quiet window applies.
 - An alert of the level `digest` changes no threat level. It is in the daily status only.
+- The daily status lists the open alerts by the level, then by the relevance for the person (the value of the reason `reach`), then by the anchor.
 - An alert that ends and starts again in the calm time gives no message. A place falls to the highest level of its calm time.
 - Only one copy starts a message (`reportsShared`). The exchange gives the status messages to the other copies, thus a handover or a restart sends no message again.
 - Each copy has the message in its merge state. Thus another copy sends it when the first copy stops before its send. The ledger keeps one send of each message.
