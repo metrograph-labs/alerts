@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { SYSTEM_SOURCE, type MergeState, type ObservationId, type PersonId, type RegionCode, type Report, type SourceId } from "./contracts.ts";
 import { addFeed, FEED_FORMAT, feedPayload, feedSteps, NO_FEEDS, type FeedInput } from "./feed.ts";
 import { historyPayload } from "./history.ts";
@@ -158,5 +160,23 @@ describe("addFeed", () => {
   it("asks for each incident again after a step of the clock moved the times back", () => {
     const read = { ...feedPayload(input(merge([first]))), since: T0 + 900 * MINUTE };
     expect(addFeed(NO_FEEDS, read).since).toBeNull();
+  });
+});
+
+// The fields of the feed, as the JSON Schema of `feedPayloadSchema`. The list of the kind codes is the taxonomy, which grows
+// with no new format of the feed. Thus only its type stays here.
+function feedFields(schema: z.ZodType): unknown {
+  const { $defs, ...rest } = z.toJSONSchema(schema);
+  const { enum: _codes, ...kindCode } = $defs?.["KindCode"] ?? {};
+  return { ...rest, $defs: { ...$defs, KindCode: kindCode } };
+}
+
+// The file of a format has the name of the format, with "-" in place of "/". Each published format keeps its file.
+const fieldsFile = (format: string): URL => new URL(`../fixtures/${format.replaceAll("/", "-")}.schema.json`, import.meta.url);
+
+describe("the format of the feed", () => {
+  it("keeps the fields of its name: a change of a field gets a new FEED_FORMAT and a new file of its fields", () => {
+    const kept = JSON.parse(readFileSync(fieldsFile(FEED_FORMAT), "utf8")) as unknown;
+    expect(feedFields(feedPayloadSchema), `The fields of the feed are not the fields of ${FEED_FORMAT}. Give the feed a new format, and do not change the file of the old format.`).toEqual(kept);
   });
 });
