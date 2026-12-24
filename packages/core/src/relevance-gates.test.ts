@@ -411,6 +411,11 @@ describe("the gate: who each class reaches", () => {
     expect(result.reach.low).toBeCloseTo(row.reach.low, 12);
     expect(result.reach.high).toBeCloseTo(row.reach.high, 12);
     expect(result.muted?.effect).toBe(row.muted);
+    // The exact chance of the row lies between the best path and the noisy-OR bound.
+    const exact = reachOf(row.input, graph, row.policy ?? POLICY, EXACT);
+    if (exact.kind !== "exact") throw new Error(row.name);
+    expect(compare(exact.best, exact.value)).toBeLessThanOrEqual(0);
+    expect(compare(exact.value, exact.noisyOr)).toBeLessThanOrEqual(0);
     if (row.why === undefined) {
       expect(result.why).toBeUndefined();
       return;
