@@ -20,6 +20,6 @@
   },
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
-    "@procedures/notify": "^0.69.8"
+    "@procedures/notify": "^0.75.1"
   }
 }

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import type { TwilioFetch } from "@procedures/notify/twilio";
 import { describe, expect, it } from "vitest";
 import { checkInPressOf, ensureCheckInSync, readCheckInPresses, type CheckInPressReadOptions } from "./presses.ts";
@@ -91,11 +92,27 @@ describe("readCheckInPresses", () => {
     expect(await readCheckInPresses(options(lost.fetch, { credentials: { accountSid: "XX", secret: "" } }))).toEqual({ ok: false, message: expect.stringContaining("no valid request") });
   });
 
+  it("fails for an answer with HTTP 200 that is not a page of items, and gives no empty list", async () => {
+    for (const body of [{}, { items: "none" }, []]) {
+      const read = await readCheckInPresses(options(server({ status: 200, body }).fetch));
+      expect(read).toMatchObject({ ok: false, message: expect.stringContaining("page 1 of the presses (server)") });
+    }
+  });
+
   it("holds no secret in a failure", async () => {
     const { fetch } = server({ status: 401, body: { code: 20003, message: "Authenticate" } });
     const reading = await readCheckInPresses(options(fetch));
     expect(reading.ok).toBe(false);
     expect(JSON.stringify(reading)).not.toContain(CREDENTIALS.secret);
+  });
+});
+
+describe("the home of the Sync builders", () => {
+  it("is @procedures/notify: no module of this package holds an address of the Sync API", () => {
+    const folder = new URL(".", import.meta.url);
+    const modules = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
+    expect(modules).toContain("presses.ts");
+    expect(modules.filter((name) => readFileSync(new URL(name, folder), "utf8").includes("sync.twilio.com"))).toEqual([]);
   });
 });
 

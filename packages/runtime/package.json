@@ -98,6 +98,7 @@
     "@procedures/client": "^0.68.15",
     "@procedures/fs": "^0.68.0",
     "@procedures/gh": "^0.68.1",
+    "@procedures/llm": "^0.75.1",
     "@procedures/peer": "^0.68.15",
     "@procedures/shell": "^0.68.0",
     "polite-crawler": "^0.8.1",
