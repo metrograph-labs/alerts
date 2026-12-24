@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@mark1russell7/boundaries": "^0.4.0",
-    "@mark1russell7/cue": "^2.0.0",
+    "@mark1russell7/cue": "^5.0.0",
     "@mark1russell7/rigor-bench": "^0.3.2",
     "@mark1russell7/rigor-statistics": "^0.2.30",
     "@swc/core": "^1.15.0",

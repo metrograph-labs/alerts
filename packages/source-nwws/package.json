@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@mark1russell7/alerts-source-nws-api": "workspace:*",
-    "@mark1russell7/cue": "^2.0.0",
+    "@mark1russell7/cue": "^5.0.0",
     "@mark1russell7/rigor-testkit": "^0.1.20",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
