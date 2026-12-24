@@ -1,0 +1,628 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "readOnly": true,
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "alerts-feed/1"
+    },
+    "at": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "since": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "next": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "incidents": {
+      "readOnly": true,
+      "type": "array",
+      "items": {
+        "readOnly": true,
+        "type": "object",
+        "properties": {
+          "anchor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reports": {
+            "readOnly": true,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "actual",
+              "exercise",
+              "system",
+              "test",
+              "draft"
+            ]
+          },
+          "kind": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/KindCode"
+              },
+              "significance": {
+                "type": "string",
+                "enum": [
+                  "warning",
+                  "watch",
+                  "advisory",
+                  "statement",
+                  "outlook",
+                  "observation"
+                ]
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "changes": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "number"
+                },
+                "reports": {
+                  "readOnly": true,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "extreme",
+                    "severe",
+                    "moderate",
+                    "minor",
+                    "unknown"
+                  ]
+                },
+                "certainty": {
+                  "type": "string",
+                  "enum": [
+                    "observed",
+                    "likely",
+                    "possible",
+                    "unlikely",
+                    "unknown"
+                  ]
+                },
+                "live": {
+                  "type": "boolean"
+                },
+                "onset": {
+                  "type": "number"
+                },
+                "expires": {
+                  "type": "number"
+                },
+                "codes": {
+                  "readOnly": true,
+                  "type": "array",
+                  "items": {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "system": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "system",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "shapes": {
+                  "readOnly": true,
+                  "type": "array",
+                  "items": {
+                    "readOnly": true,
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "polygon"
+                          },
+                          "rings": {
+                            "readOnly": true,
+                            "type": "array",
+                            "items": {
+                              "readOnly": true,
+                              "type": "array",
+                              "items": {
+                                "readOnly": true,
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                  },
+                                  {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                  }
+                                ],
+                                "items": false,
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            }
+                          },
+                          "block": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "rings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "circle"
+                          },
+                          "center": {
+                            "readOnly": true,
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number",
+                                "minimum": -180,
+                                "maximum": 180
+                              },
+                              {
+                                "type": "number",
+                                "minimum": -90,
+                                "maximum": 90
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "radiusKm": {
+                            "type": "number"
+                          },
+                          "block": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "center",
+                          "radiusKm"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "unshaped": {
+                  "readOnly": true,
+                  "type": "array",
+                  "items": {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "system": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "system",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "at",
+                "reports",
+                "severity",
+                "live",
+                "codes",
+                "shapes",
+                "unshaped"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "anchor",
+          "reports",
+          "status",
+          "kind",
+          "changes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reports": {
+      "readOnly": true,
+      "type": "array",
+      "items": {
+        "readOnly": true,
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "actual",
+              "exercise",
+              "system",
+              "test",
+              "draft"
+            ]
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "alert",
+              "update",
+              "cancel"
+            ]
+          },
+          "kind": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/KindCode"
+              },
+              "significance": {
+                "type": "string",
+                "enum": [
+                  "warning",
+                  "watch",
+                  "advisory",
+                  "statement",
+                  "outlook",
+                  "observation"
+                ]
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "categories": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "geo",
+                "met",
+                "safety",
+                "security",
+                "rescue",
+                "fire",
+                "health",
+                "env",
+                "transport",
+                "infra",
+                "cbrne",
+                "other",
+                "cyber",
+                "market",
+                "civic",
+                "personal",
+                "system"
+              ]
+            }
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "extreme",
+              "severe",
+              "moderate",
+              "minor",
+              "unknown"
+            ]
+          },
+          "urgency": {
+            "type": "string",
+            "enum": [
+              "immediate",
+              "expected",
+              "future",
+              "past",
+              "unknown"
+            ]
+          },
+          "certainty": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "likely",
+              "possible",
+              "unlikely",
+              "unknown"
+            ]
+          },
+          "sent": {
+            "type": "number"
+          },
+          "onset": {
+            "type": "number"
+          },
+          "expires": {
+            "type": "number"
+          },
+          "areaText": {
+            "type": "string"
+          },
+          "about": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "system": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "ranges": {
+                  "readOnly": true,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "system",
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sender": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "web": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "op",
+          "kind",
+          "categories",
+          "severity",
+          "urgency",
+          "certainty",
+          "sent",
+          "about",
+          "sender",
+          "headline"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "regions": {
+      "readOnly": true,
+      "type": "array",
+      "items": {
+        "readOnly": true,
+        "type": "object",
+        "properties": {
+          "code": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "system": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "system",
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          "shapes": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "readOnly": true,
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "polygon"
+                    },
+                    "rings": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "readOnly": true,
+                        "type": "array",
+                        "items": {
+                          "readOnly": true,
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    },
+                    "block": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "rings"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "circle"
+                    },
+                    "center": {
+                      "readOnly": true,
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "radiusKm": {
+                      "type": "number"
+                    },
+                    "block": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "center",
+                    "radiusKm"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "code",
+          "shapes"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "format",
+    "at",
+    "since",
+    "next",
+    "incidents",
+    "reports",
+    "regions"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "KindCode": {
+      "type": "string",
+      "description": "A code of the taxonomy, an old code, or the coverage form of one of them."
+    }
+  }
+}
