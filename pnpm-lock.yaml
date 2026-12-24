@@ -1042,8 +1042,8 @@ importers:
         specifier: ^0.12.4
         version: 0.12.8(f1d4893174b46d29d47e8237e6c897f1)
       '@mark1russell7/files':
-        specifier: ^0.0.13
-        version: 0.0.13
+        specifier: ^0.0.14
+        version: 0.0.14
       '@mark1russell7/geo':
         specifier: ^0.5.29
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
@@ -1989,8 +1989,8 @@ importers:
         specifier: workspace:*
         version: link:../fetch
       '@mark1russell7/files':
-        specifier: ^0.0.13
-        version: 0.0.13
+        specifier: ^0.0.14
+        version: 0.0.14
       '@mark1russell7/geo':
         specifier: ^0.5.22
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
@@ -2075,8 +2075,8 @@ importers:
         specifier: workspace:*
         version: link:../fetch
       '@mark1russell7/files':
-        specifier: ^0.0.13
-        version: 0.0.13
+        specifier: ^0.0.14
+        version: 0.0.14
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.10.0
@@ -2886,8 +2886,8 @@ importers:
         specifier: ^0.9.9
         version: 0.9.18(zod@4.6.7)
       '@mark1russell7/files':
-        specifier: ^0.0.13
-        version: 0.0.13
+        specifier: ^0.0.14
+        version: 0.0.14
       '@mark1russell7/lag':
         specifier: ^0.5.4
         version: 0.5.4(@opentelemetry/api@1.10.0)
@@ -3322,6 +3322,10 @@ packages:
 
   '@mark1russell7/files@0.0.13':
     resolution: {integrity: sha512-i43ZLUa2jfIqz3FHm89S226usUWvgQ2dw7Vf58oGifLDNOWdOZAJ7H6ULKeYPpZItKJQkLn97RKxfC53QTZw9w==}
+    engines: {node: '>=22'}
+
+  '@mark1russell7/files@0.0.14':
+    resolution: {integrity: sha512-CZ+hdhK4xfeOgVvzt3e/THNBblSlzMNWMLOYn+tGPa8zycTZ1mZenVP7HMbFwaJDOnd4/x3toFjyHAzxbIn//Q==}
     engines: {node: '>=22'}
 
   '@mark1russell7/files@0.0.3':
@@ -5871,6 +5875,8 @@ snapshots:
   '@mark1russell7/cue@2.1.7': {}
 
   '@mark1russell7/files@0.0.13': {}
+
+  '@mark1russell7/files@0.0.14': {}
 
   '@mark1russell7/files@0.0.3': {}
 
