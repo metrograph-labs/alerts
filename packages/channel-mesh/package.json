@@ -24,7 +24,7 @@
     "@mark1russell7/text": "^0.0.19"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^5.0.0",
+    "@mark1russell7/cue": "^6.0.0",
     "@mark1russell7/rigor-chaos": "^0.4.0",
     "@mark1russell7/rigor-generators": "^0.2.4",
     "@mark1russell7/rigor-proxy": "^0.5.1",
