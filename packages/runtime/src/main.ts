@@ -53,6 +53,7 @@ import { watchEventLoop } from "@mark1russell7/lag/node";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES } from "@mark1russell7/alerts-channel-pushover";
 import { OUTAGE_BUNDLE_FILE } from "@mark1russell7/alerts-channel-twilio";
 import { smtpTransport } from "@mark1russell7/alerts-channel-email";
+import { newsModelAsk, newsModelRule } from "./news-ask.ts";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
 import { loadOtelEnv } from "@mark1russell7/otel-ts/node/env";
@@ -651,6 +652,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     const floor = hostFloor();
     return floor === undefined ? { available } : { available, floor };
   };
+  const newsRule = copy.news?.cap === undefined ? undefined : newsModelRule(secret);
+  const modelRule = newsRule?.tag === "ok" ? newsRule.value : undefined;
   const instance = openInstance({
     config,
     secret,
@@ -678,6 +681,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     ...(codeTime === undefined ? {} : { outageOrder: codeTime }),
     ...(codeCommit === undefined ? {} : { codeCommit }),
     spendStore: quotas,
+    // The language models of the news reader. Only a copy with a cap has them, and the check of the start examined the rule.
+    ...(modelRule === undefined ? {} : { newsAsk: newsModelAsk(modelRule, { fetch }) }),
     run: randomUUID(),
     copy,
     ...(tellIntake === undefined ? {} : { tell: tellIntake }),

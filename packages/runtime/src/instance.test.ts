@@ -85,6 +85,7 @@ import { configFilesOf } from "./config-sync.ts";
 import { createPositionIntake } from "./position-intake.ts";
 import { spendGates, spendQuota } from "./balance.ts";
 import { CLOCK_SKEW_LIMIT, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
+import { NEWS_MODEL_KEYS } from "./news-ask.ts";
 import { overdueLimit } from "./delivery.ts";
 import type { ShapeKeeper, ShapeOutcome } from "./shapes.ts";
 import { CATALOG_REFRESH, type TransitCache, type TransitOutcome } from "./transit.ts";
@@ -1204,6 +1205,20 @@ describe("openInstance", () => {
       const message = messageOf(() => open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { copy: NEWS_COPY({ cap: 25 }), spendStore: memoryQuotaStore() }));
       expect(message).toContain("The file copy.json: the field news has a cap, and this runtime has no language model.");
       expect(copyNewsProblems(NEWS_COPY({ cap: 25 }), true)).toEqual([]);
+      // The check of the files knows the port from the keys: a cap with the two ids passes, and a rule with no organization stops the start.
+      const check = (keys: Readonly<Record<string, string>>, copy: CopySettings): readonly string[] => {
+        const secret = store({ ...SECRETS, ...keys });
+        const parsed = parseConfig(JSON.stringify(CONFIG), INSTANCE_CHANNELS, secret);
+        if (parsed.tag === "err") throw new Error(parsed.error.join("\n"));
+        return instanceCheck(copy).problems(parsed.value, secret);
+      };
+      const rule = { [NEWS_MODEL_KEYS.federationRuleId]: "rule-1", [NEWS_MODEL_KEYS.organizationId]: "org-1" };
+      expect(check({}, NEWS_COPY({ cap: 25 }))).toEqual([expect.stringContaining("this runtime has no language model")]);
+      expect(check(rule, NEWS_COPY({ cap: 25 }))).toEqual([]);
+      const half = { [NEWS_MODEL_KEYS.federationRuleId]: "rule-1" };
+      expect(check(half, NEWS_COPY({ cap: 25 }))).toEqual([expect.stringContaining("no value for ANTHROPIC_ORGANIZATION_ID")]);
+      // A copy with no cap asks no model. Thus a bad rule does not stop it.
+      expect(check(half, NEWS_COPY({}))).toEqual([]);
       expect(copyNewsProblems(NEWS_COPY({ geocode: true }), true)).toEqual([expect.stringContaining("the geocoder and no cap")]);
       expect(copyNewsProblems(ONLY_COPY, false)).toEqual([]);
       expect(() => newsFactory({ copy: NEWS_COPY({ cap: 25 }), newsAsk: model().ask }, () => T0)).toThrow("no store for its count");

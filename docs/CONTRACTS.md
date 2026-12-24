@@ -1884,8 +1884,17 @@ The instance does not start when it finds one of these problems:
 - the key `TWILIO_TEXT_FROM` with no keys of Twilio, or a value of the key that is not in E.164 form
 - a step of a policy on a channel that the instance has no sender for. Without the keys of Twilio, the call channel has no sender. Without `TWILIO_TEXT_FROM`, the text channel has no sender.
 - a step on a channel with a cost, when the configuration has no spend entry for a provider of the channel
+- a cap of the news reader with no federation rule of the language models, or a rule with no organization
 - a watch of a limit of a provider with no reader, or a limit of GitHub with no value for the key of its token
 - a place that no regional source covers. Usually the place does not have a code of each level: the zone, the county, SAME, the state and the country. A source with the coverage `global`, for example the SWPC, covers each place with no code. Thus the check does not count it.
+
+The field `news` of `copy.json` starts the news reader (AL-34). With the field `cap`, language models read the items that the free rules flag:
+
+- The runtime has no API key of the models. The host proves its identity with the token of its Google Cloud machine, and the Anthropic API gives an access token with a short life.
+- `secrets.env` holds the ids of the federation rule: `ANTHROPIC_FEDERATION_RULE_ID` and `ANTHROPIC_ORGANIZATION_ID`. The ids `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID` are optional.
+- A cap with no rule id stops the start. A rule id with no organization also stops the start of a copy with a cap.
+- One read of the ladder is one request at most. The ladder holds the worst cost of that request in `quotas.sqlite` before the request goes. Thus the port asks no second time after a failure.
+- Each call has a client span `chat <model>` and points of the histograms `gen_ai.client.operation.duration` and `gen_ai.client.token.usage`. A failed call also has `error.type`. The signals hold no text of the news.
 
 The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks, and `request-times.json` holds the measured times of the requests. The file `kept-pages.json` names the status pages with no history that the runtime reads, for example `{"pages": ["hetzner"]}`. The file `kept-reports.json` holds their reports. After 30 days of reads, they give a measured input of the placement. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
 

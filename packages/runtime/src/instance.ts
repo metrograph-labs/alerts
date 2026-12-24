@@ -171,6 +171,7 @@ import { CLOCK_SKEW_LIMIT, COPY_FILE, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_L
 import { overdueLimit, type DeliveryOptions } from "./delivery.ts";
 import { copyDrills, watchedDrills } from "./drills.ts";
 import { tracedEmailTransport } from "./email-transport.ts";
+import { NEWS_MODEL_KEYS, newsModelRule, tracedAsk } from "./news-ask.ts";
 import type { CheckInOptions } from "./checkins.ts";
 import { ackLink } from "./ack-page.ts";
 import { checkInLink } from "./checkin-page.ts";
@@ -553,7 +554,7 @@ export function copyNewsProblems(copy: CopySettings, models: boolean): string[] 
   const news = copy.news;
   if (news === undefined) return [];
   return [
-    ...(news.cap !== undefined && !models ? [`The file ${COPY_FILE}: the field news has a cap, and this runtime has no language model. Remove the cap: then the free rules read the news.`] : []),
+    ...(news.cap !== undefined && !models ? [`The file ${COPY_FILE}: the field news has a cap, and this runtime has no language model. Give the keys of the federation rule (${NEWS_MODEL_KEYS.federationRuleId} and ${NEWS_MODEL_KEYS.organizationId}), or remove the cap: then the free rules read the news.`] : []),
     ...(news.geocode === true && news.cap === undefined ? [`The file ${COPY_FILE}: the field news has the geocoder and no cap. Only a language model names a place. Give a cap, or remove geocode.`] : []),
   ];
 }
@@ -578,7 +579,7 @@ export function newsFactory(options: NewsOptions, now: () => Instant): ((options
   const { newsAsk: ask, spendStore: store } = options;
   if (cap === undefined || ask === undefined) return createNewsSource;
   if (store === undefined) throw new Error("The copy has a cap of the news reader, and the instance has no store for its count.");
-  const ladder = createLadder({ rules: DEFAULT_RULES, rungs: DEFAULT_RUNGS, kinds: NEWS_KINDS, keepAt: DEFAULT_KEEP_AT, cap, prices: DEFAULT_PRICES }, ask);
+  const ladder = createLadder({ rules: DEFAULT_RULES, rungs: DEFAULT_RUNGS, kinds: NEWS_KINDS, keepAt: DEFAULT_KEEP_AT, cap, prices: DEFAULT_PRICES }, tracedAsk(ask));
   const spend = quotaSpendStore(quotaGate(newsSpendQuota(cap), { key: NEWS_SPEND_KEY, store, now }));
   return (fetchOptions) => createNewsSource({ ...fetchOptions, ladder, spend, ...(geocode === true ? { geocoder: createNominatimGeocoder(fetchOptions) } : {}) });
 }
@@ -891,6 +892,7 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  * - each problem of `copySounderProblems`: a bad field `sounder` of the copy (AL-41)
  * - each problem of `copyMeshProblems`: a bad field `mesh` of the copy (AL-41-wire)
  * - each problem of `copyNewsProblems`: a cap of the news reader with no language model
+ * - a cap of the news reader, and a rule of the language models with no organization (`newsModelRule`)
  * - a step of a policy on a channel with no sender, when the copy does not leave the channel to the other copies
  * - a step on a channel with a cost, when the configuration has no spend entry for its provider
  * - a place that no regional source covers. A source with the coverage `global` covers each place, with no code.
@@ -903,8 +905,10 @@ export const RANK_FLOOR: Duration = DELIVERY_TIMES.callLimit + 3 * EXCHANGE_EVER
  * The message names ids, fields and the names of secrets, and no value.
  *
  * The function `parseConfig` checks the fields of each address with the descriptors of `INSTANCE_CHANNELS`.
+ *
+ * @param newsModels - true when the instance has a port of the language models. The default is true when `secret` has the rule of the models.
  */
-export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, descriptors: readonly SourceDescriptor[], at: Instant, copy: CopySettings = ONLY_COPY, newsModels = false): string[] {
+export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, descriptors: readonly SourceDescriptor[], at: Instant, copy: CopySettings = ONLY_COPY, newsModels?: boolean): string[] {
   const token = secret(PUSHOVER_TOKEN) ?? "";
   // A bad key fails each send. Thus it stops the start, before the first alert.
   const tokenProblems =
@@ -925,6 +929,9 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
   // A half of a key pair of NWWS-OI is a fault of the secret store, not a choice of no stream. Thus it stops the start.
   const nwws = nwwsSetup(secret, copy);
   const nwwsProblems = nwws.tag === "err" ? nwws.error : [];
+  // The language models read the news only under a cap. A rule of the models with a missing id fails each call, thus it stops the start.
+  const rule = copy.news?.cap === undefined ? ok(undefined) : newsModelRule(secret);
+  const newsProblems = rule.tag === "err" ? rule.error : copyNewsProblems(copy, newsModels ?? rule.value !== undefined);
   // A step on a channel with no sender fails each send of the step. Thus it stops the start. A copy sends nothing on a
   // channel that it leaves to the other copies (AL-55). Thus such a step needs no sender of this copy.
   const senders = instanceSenders(secret, copy);
@@ -971,7 +978,7 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...leaveProblems(copy),
     ...copySounderProblems(copy),
     ...copyMeshProblems(copy),
-    ...copyNewsProblems(copy, newsModels),
+    ...newsProblems,
     ...weatherRadioProblems(copy),
     ...senderProblems,
     ...spendProblems,
@@ -1181,7 +1188,8 @@ export interface InstanceOptions {
   readonly spendStore?: QuotaStore;
   /**
    * The port of the language models of the news reader. The instance uses it only on a copy whose field `news` has a
-   * cap. Without it, such a copy does not start. Its count is in `spendStore`.
+   * cap. Without it, such a copy does not start. Its count is in `spendStore`. The entry `main.ts` gives `newsModelAsk`.
+   * Each call gets the signals of `tracedAsk`.
    */
   readonly newsAsk?: Ask;
   /** The id of this run. Each start of the process has a new id. */
