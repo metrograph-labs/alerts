@@ -1036,8 +1036,8 @@ importers:
         specifier: ^0.9.9
         version: 0.9.18(zod@4.6.7)
       '@mark1russell7/capacity':
-        specifier: ^0.1.0
-        version: 0.1.2(esbuild@0.28.2)(zod@4.6.7)
+        specifier: ^0.2.10
+        version: 0.2.10(esbuild@0.28.2)(zod@4.6.7)
       '@mark1russell7/collections':
         specifier: ^0.12.4
         version: 0.12.8(f1d4893174b46d29d47e8237e6c897f1)
@@ -3288,8 +3288,8 @@ packages:
       dependency-cruiser:
         optional: true
 
-  '@mark1russell7/capacity@0.1.2':
-    resolution: {integrity: sha512-mIkS1ZF+Oo+vOQCM2w8SluFs918aQmjMz8NGJ1KRaGLgs4icRgY+eKTDd57Ydoe4iJIi9xFhw/zun7/8J9KO9A==}
+  '@mark1russell7/capacity@0.2.10':
+    resolution: {integrity: sha512-ethki3eq1ow3m617DT/HVI6P3eigcB2BR2cjPnxD9Y9MJx+7rQQ7zNeX92S8a5NkE/PTkF0CQOb7TALo+aF3NA==}
     engines: {node: '>=22.12'}
     peerDependencies:
       zod: ^4.1.0
@@ -5854,7 +5854,7 @@ snapshots:
       '@swc/core': 1.16.32
       dependency-cruiser: 18.9.1
 
-  '@mark1russell7/capacity@0.1.2(esbuild@0.28.2)(zod@4.6.7)':
+  '@mark1russell7/capacity@0.2.10(esbuild@0.28.2)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/optional': 1.10.1
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)

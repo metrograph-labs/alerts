@@ -5,7 +5,7 @@
  * `limits/alerts-scale.line.json` of the package `@mark1russell7/capacity` (format `capacity-line/1`). This module finds the
  * instance of a host, and it tells each level of a copy above its hold.
  *
- * - The file is not in each version of the package. With no file, the check tells that it has no line, and it stops nothing.
+ * - The versions of the package before 0.2.10 do not have the file. With no file, the check tells that it has no line, and it stops nothing.
  * - A hold is the low end of the interval of the law, and at most the largest measured value.
  * - The configuration check gives the persons and the feeds. The start also gives the open incidents, after its first pass.
  */
