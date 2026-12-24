@@ -4,9 +4,11 @@ import { checkPlacement } from "@mark1russell7/stack-placement";
 import { describe, expect, it } from "vitest";
 import {
   baseAssumed,
+  baseInputLines,
   causeFragment,
   fixedName,
   readCauses,
+  unnamedInputs,
   withCauses,
   COMMON_FRAGMENT,
   jointFit,
@@ -724,7 +726,30 @@ describe("the needs that all copies share", () => {
   });
 
   it("names the assumed and the missing inputs past the copies", () => {
-    expect(baseAssumed(base)).toEqual({ assumed: ["call-api"], missing: ["carrier"] });
+    expect(baseAssumed(base)).toEqual({ assumed: ["call-api"], layered: [], derived: ["call-path", "push-path"], missing: ["carrier"] });
+  });
+
+  it("does not call a part missing when the risk layer of the stack gives its chance", () => {
+    const layers = { "risk/1": { schema: "risk/1", goals: [], chances: [{ part: "carrier", works: 0.95, source: "a made-up record" }] } };
+    const layered: PlacementBase = { ...base, stack: { ...base.stack, layers } };
+    expect(baseAssumed(layered)).toEqual({ assumed: ["call-api"], layered: ["carrier"], derived: ["call-path", "push-path"], missing: [] });
+  });
+
+  it("names each shared part with no measured input in the output, and finds a part that a line leaves out (AL-147)", () => {
+    const lines = baseInputLines(base);
+    expect(lines).toEqual([
+      "Shared needs with an assumed input: call-api.",
+      "Shared needs with the chance of the risk layer of the stack: none.",
+      "Shared needs with no input, thus the chance of their own needs: call-path, push-path.",
+      "Shared needs with no input, thus a chance of 1: carrier.",
+    ]);
+    expect(unnamedInputs(base, lines)).toEqual([]);
+    // A part with a value needs no name. A part with no value does.
+    expect(unnamedInputs(base, lines.slice(1))).toEqual([]);
+    expect(unnamedInputs(base, lines.slice(0, 3))).toEqual(["carrier"]);
+    expect(unnamedInputs(base, [])).toEqual(["call-path", "carrier", "push-path"]);
+    // A name inside a longer name is not the name.
+    expect(unnamedInputs(base, [...lines.slice(0, 3), "Shared needs with no input, thus a chance of 1: carrier-two."])).toEqual(["carrier"]);
   });
 
   it("reads a base from JSON, and gives a problem for a bad field", () => {

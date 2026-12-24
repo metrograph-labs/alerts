@@ -928,13 +928,20 @@ function namesOf(need: Need): readonly string[] {
   return ("all" in need ? need.all : need.any).flatMap(namesOf);
 }
 
-/**
- * This function gives the parts that the function of a base input needs, past its copies, whose chance input is
- * assumed. It also gives such leaf parts with no input. Both lists are sorted. A leaf part with no input works at each
- * time, thus the front is too high when one exists.
- */
-export function baseAssumed(base: PlacementBase): { readonly assumed: readonly string[]; readonly missing: readonly string[] } {
-  const chances = new Map((base.chances ?? []).map((item) => [item.part, item]));
+/** The parts that the function of a base input needs, past its copies, by the origin of their chance. Each list is sorted. */
+export interface BaseInputs {
+  /** The parts with an assumed chance input. */
+  readonly assumed: readonly string[];
+  /** The parts whose chance is in the layer `risk/1` of the stack, and not in the chance inputs. */
+  readonly layered: readonly string[];
+  /** The parts with needs and no chance of their own. Their chance comes from their needs. */
+  readonly derived: readonly string[];
+  /** The leaf parts with no chance. Such a part works at each time, thus the front is too high when one exists. */
+  readonly missing: readonly string[];
+}
+
+/** This function gives the ids of the shared parts of a base input: each part that its function needs, past its copies. */
+function sharedParts(base: PlacementBase): readonly string[] {
   const byId = new Map(base.stack.parts.map((part) => [part.id, part]));
   const copies = new Set(base.copies ?? []);
   const reached = new Set<string>();
@@ -946,11 +953,52 @@ export function baseAssumed(base: PlacementBase): { readonly assumed: readonly s
     for (const name of kept.flatMap(namesOf)) visit(name);
   };
   visit(base.part);
-  const parts = [...reached].filter((id) => id !== base.part).sort();
+  return [...reached].filter((id) => id !== base.part).sort();
+}
+
+/** This function gives the ids of the parts with a chance in the layer `risk/1` of the stack of a base input. */
+function layeredChances(base: PlacementBase): ReadonlySet<string> {
+  const layer = base.stack.layers?.["risk/1"] as RiskLayer | undefined;
+  return new Set((layer?.chances ?? []).map((item) => item.part));
+}
+
+/** This function sorts the shared parts of a base input by the origin of their chance. A part with a measured input is in no list. */
+export function baseAssumed(base: PlacementBase): BaseInputs {
+  const chances = new Map((base.chances ?? []).map((item) => [item.part, item]));
+  const layered = layeredChances(base);
+  const byId = new Map(base.stack.parts.map((part) => [part.id, part]));
+  const parts = sharedParts(base);
+  const open = parts.filter((id) => !chances.has(id) && !layered.has(id));
+  const leaf = (id: string): boolean => (byId.get(id)?.needs ?? []).length === 0;
   return {
     assumed: parts.filter((id) => chances.get(id)?.kind === "assumed"),
-    missing: parts.filter((id) => (byId.get(id)?.needs ?? []).length === 0 && !chances.has(id)),
+    layered: parts.filter((id) => !chances.has(id) && layered.has(id)),
+    derived: open.filter((id) => !leaf(id)),
+    missing: open.filter(leaf),
   };
+}
+
+/** This function gives the output lines of the shared parts of a base input, with one line for each origin of a chance. */
+export function baseInputLines(base: PlacementBase): readonly string[] {
+  const inputs = baseAssumed(base);
+  const names = (ids: readonly string[]): string => (ids.length === 0 ? "none" : ids.join(", "));
+  return [
+    `Shared needs with an assumed input: ${names(inputs.assumed)}.`,
+    `Shared needs with the chance of the risk layer of the stack: ${names(inputs.layered)}.`,
+    `Shared needs with no input, thus the chance of their own needs: ${names(inputs.derived)}.`,
+    `Shared needs with no input, thus a chance of 1: ${names(inputs.missing)}.`,
+  ];
+}
+
+/**
+ * This function gives the shared parts of a base input that have no chance and no name in some output lines. A run
+ * with such a part must fail. Its front counts the part as a part that always works, and no reader sees it.
+ */
+export function unnamedInputs(base: PlacementBase, lines: readonly string[]): readonly string[] {
+  const chances = new Set([...(base.chances ?? []).map((item) => item.part), ...layeredChances(base)]);
+  // The names of a line are after its first colon, with commas between them. One full stop ends the line.
+  const named = new Set(lines.flatMap((line) => line.slice(line.indexOf(": ") + 2).replace(/\.$/u, "").split(", ")));
+  return sharedParts(base).filter((id) => !chances.has(id) && !named.has(id));
 }
 
 function layerOf<Layer>(stack: Stack, addOn: StackJoiner<Layer>): Layer | undefined {
