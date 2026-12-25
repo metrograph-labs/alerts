@@ -252,7 +252,8 @@ An id of the system `provider-region` is the provider, a slash and the id of the
 | Inside the bounds | Property | `best ≤ R ≤ noisyOr` on each generated graph. |
 | Hop cap and cycles | Property | An edge that adds only a path longer than the hop cap, or only a cycle, changes nothing. |
 | An honest why | Property | The coverage equals the reach of the shown paths alone, divided by the full reach. |
-| Who each class reaches | Table | For each class of event and each example person, the test holds the expected reach and the expected why. The tier comes when the score of AL-31 reads the reach. |
+| Who each class reaches | Table | For each class of event and each example person, the test holds the expected reach and the expected why. The tier comes when the score of AL-31 reads the reach. The exact chance of each row lies between the best path and the noisy-OR bound. |
+| The order of the daily list | Table | A related event with no near place comes before an unrelated near event of the same level or of a lower level. `status.test.ts` holds it. |
 | Compatibility | Compat | A graph with only place edges of weight 1 gives a reach of 1 when the incident hits a watched place, and 0 when it does not. The routing test holds the old levels and places of nine incidents. A replay of the recorded incidents with a configured graph is an open point. |
 | The why fits each channel | Limits | Each why text keeps the limits of its channel and holds no address, point or code. |
 

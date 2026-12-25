@@ -15,7 +15,7 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import { countOf } from "@mark1russell7/text/english";
 import { assess, DEFAULT_ASSESS_POLICY, foreignIncidents, higherLevel, matchPlaces, reachedAssessment, STATUS_KIND } from "./assess.ts";
 import { isPrivate } from "./audience.ts";
-import { SYSTEM_SOURCE, type AssessedLevel, type AssessPolicy, type CopyWatch, type DailyTime, type Duration, type Incident, type Instant, type PersonWatch, type PlaceId, type Report, type SourceDescriptor, type SourceHealth, type WatchedPlace } from "./contracts.ts";
+import { SYSTEM_SOURCE, type AssessedLevel, type Assessment, type AssessPolicy, type CopyWatch, type DailyTime, type Duration, type Incident, type Instant, type PersonWatch, type PlaceId, type Report, type SourceDescriptor, type SourceHealth, type WatchedPlace } from "./contracts.ts";
 import { incidentTitle, policyFor, type Recipient } from "./delivery.ts";
 import { dailyInstant, dailyTimeProblems } from "./escalation.ts";
 import type { StatusNotice } from "./system-inputs.ts";
@@ -121,7 +121,7 @@ export function statusStep(input: StatusInput, at: Instant): StatusStep {
   const shared = reportsShared(input.copy, input.copies, at);
   const isForeign = foreignIncidents(input.reports, new Set(input.sources.map((source) => source.id)));
   const real = input.incidents.filter((incident) => incident.live && incident.status === "actual" && !isPrivate(incident));
-  const levelOf = (incident: Incident, watch: PersonWatch): { readonly level: AssessedLevel; readonly places: readonly PlaceId[] } => reachedAssessment(assess(incident, watch, places, policy, at, isForeign(incident)));
+  const levelOf = (incident: Incident, watch: PersonWatch): Assessment => reachedAssessment(assess(incident, watch, places, policy, at, isForeign(incident)));
   const told = toldOf(input.reports);
   const notices: StatusNotice[] = [];
   const tracks = new Map<string, StatusTrack>();
@@ -222,19 +222,29 @@ function toldOf(reports: readonly Report[]): { readonly daily: ReadonlySet<strin
 const CHANGE_LEVELS: readonly AssessedLevel[] = ["none", "notice", "urgent", "life-safety"];
 const isLevel = (value: string | undefined): value is AssessedLevel => CHANGE_LEVELS.some((level) => level === value);
 
-// The text of the daily status: the level of each place, the sources, the copies and the open alerts of the person.
+// The relevance of an incident for the person, from 0 to 1. With no interest graph, a place or a subject matches or it does
+// not, thus each match counts as 1.
+function reachValue(reasons: Assessment["reasons"]): number {
+  return reasons.find((reason) => reason.kind === "reach")?.reach.value ?? 1;
+}
+
+// The text of the daily status: the level of each place, the sources, the copies and the open alerts of the person. The
+// alerts are in the order of the level, then of the relevance for the person, then of the anchor.
 function dailyText(
   input: StatusInput,
   watch: PersonWatch,
   places: readonly { readonly label: string; readonly level: AssessedLevel }[],
   real: readonly Incident[],
-  levelOf: (incident: Incident, watch: PersonWatch) => { readonly level: AssessedLevel },
+  levelOf: (incident: Incident, watch: PersonWatch) => Pick<Assessment, "level" | "reasons">,
   at: Instant,
 ): { readonly headline: string; readonly description: string } {
   const open = real
-    .map((incident) => ({ incident, level: levelOf(incident, watch).level }))
+    .map((incident) => {
+      const { level, reasons } = levelOf(incident, watch);
+      return { incident, level, reach: reachValue(reasons) };
+    })
     .filter((entry) => entry.level !== "none")
-    .sort((a, b) => (a.level === b.level ? compareCodeUnits(a.incident.anchor, b.incident.anchor) : higherLevel(a.level, b.level) === a.level ? -1 : 1));
+    .sort((a, b) => (a.level === b.level ? b.reach - a.reach || compareCodeUnits(a.incident.anchor, b.incident.anchor) : higherLevel(a.level, b.level) === a.level ? -1 : 1));
   const top = places.map((place) => place.level).reduce<AssessedLevel>(higherLevel, "none");
   const titles = new Map(input.sources.map((source) => [source.id, source.title]));
   const down = input.health.filter((health) => DOWN_STATES.includes(health.state)).map((health) => titles.get(health.source) ?? health.source).sort(compareCodeUnits);

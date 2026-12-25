@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installedScalePoints, SCALE_LINE_FILE, scalePointOf, scalePoints, scaleRead } from "./scale-line.ts";
+import { installedScalePoints, SCALE_LEVELS, SCALE_LINE_FILE, scalePointOf, scalePoints, scaleRead } from "./scale-line.ts";
 
 const MIB = 1_048_576;
 
@@ -59,7 +59,15 @@ describe("the scale line of a copy", () => {
     };
     expect(installedScalePoints(failure("MODULE_NOT_FOUND"))).toEqual([]);
     expect(() => installedScalePoints(failure("EACCES"))).toThrow("no file");
-    // The installed package has the file or not. The two give a list.
-    expect(Array.isArray(installedScalePoints())).toBe(true);
+  });
+
+  it("compares with the measured holds of the installed package: each level has a hold on each instance", () => {
+    const points = installedScalePoints();
+    expect(points.length).toBeGreaterThan(0);
+    for (const point of points) for (const level of SCALE_LEVELS) expect(point.holds[level]?.hold, `${point.instance} ${level}`).toBeGreaterThan(0);
+    // The smallest measured instance holds a small copy, and ten thousand persons are above each measured hold.
+    const host = { cpu: points[0]!.cpu, memory: points[0]!.memory };
+    expect(scaleRead({ persons: 2, feeds: 10, incidents: 100 }, host).warnings).toEqual([]);
+    expect(scaleRead({ persons: 10_000 }, host).warnings).toEqual([expect.stringContaining("This copy has 10000 persons, more than the ")]);
   });
 });

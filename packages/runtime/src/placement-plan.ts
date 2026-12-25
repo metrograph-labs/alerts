@@ -50,8 +50,9 @@
  *   95% Wilson interval: use it for a bound. With `mean`, each measured input is the Jeffreys posterior mean of its
  *   good hours: use it for a point value. The output and the front tell the estimate.
  * - `--base` names a private JSON file with the function and the needs that all copies share (`readBase` of
- *   `placement.ts`). These needs limit the gain of each copy. The output names each of their inputs that is assumed or
- *   missing. A chance of the base can name the status page of its part (`status`). The script then measures the input
+ *   `placement.ts`). These needs limit the gain of each copy. The output names each part that has no
+ *   measured input, with the origin of its chance. The script fails when such a part has no name in the output.
+ *   A chance of the base can name the status page of its part (`status`). The script then measures the input
  *   from the history of that page (`measureBase` of `placement-chances.ts`), and prints one line for each input.
  * - `--joint` names a private JSON file with the joint measure of the live copies (`readJoint` of `placement.ts`), in the
  *   order of `--fixed`. The fit gives a common cause that each copy needs, thus a new copy is not an independent copy.
@@ -112,6 +113,7 @@ import {
   FRONT_FILE,
   FRONT_FORMAT,
   baseAssumed,
+  baseInputLines,
   frontLevels,
   measuredBuild,
   jointFit,
@@ -120,6 +122,7 @@ import {
   readPoints,
   DEFAULT_METRO_KM,
   readJoint,
+  unnamedInputs,
   withCauses,
   type PlacementBase,
   type FixedCopy,
@@ -444,10 +447,14 @@ if (typeof parsed === "string") {
   if (base === undefined) print.line("No base is named. The front leaves out the needs that all copies share.");
   else {
     for (const line of [...(baseMeasure?.lines ?? []), ...(callMeasure?.lines ?? [])]) print.line(line);
-    const open = baseAssumed(base);
+    const lines = baseInputLines(base);
+    const unnamed = unnamedInputs(base, lines);
+    if (unnamed.length > 0) {
+      print.error(`These shared needs have no input and no name in the output: ${unnamed.join(", ")}. The script writes no front.`);
+      process.exit(1);
+    }
     print.line(`The base has ${countOf(base.stack.parts.length, "part")} and ${countOf((base.chances ?? []).length, "chance input")}.`);
-    print.line(`Shared needs with an assumed input: ${open.assumed.length === 0 ? "none" : open.assumed.join(", ")}.`);
-    print.line(`Shared needs with no input, thus a chance of 1: ${open.missing.length === 0 ? "none" : open.missing.join(", ")}.`);
+    for (const line of lines) print.line(line);
   }
   for (const log of parsed.siteLogs) {
     let site: ReturnType<typeof measureSite>;

@@ -4,6 +4,7 @@
  *
  * - The press Function writes each press to the map (`checkin-press.ts`). No copy opens a public port for it.
  * - A read that cannot read each page is a failure, not a part of the list.
+ * - The requests and the extractors of Sync come from `@procedures/notify/twilio-sync`, their home.
  * - No failure holds a key of the account. The messages of Twilio name the resource, not a key.
  */
 
@@ -27,7 +28,7 @@ import {
   twilioSyncServiceRequest,
   type TwilioSyncMapItem,
   type TwilioSyncPage,
-} from "./sync.ts";
+} from "@procedures/notify/twilio-sync";
 
 /** The time limit of one request to Twilio Sync. */
 export const CHECK_IN_SYNC_TIMEOUT_MS = 10_000;

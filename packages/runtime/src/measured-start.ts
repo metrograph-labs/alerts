@@ -33,6 +33,7 @@ import { CONFIG_FILE, envSecrets, type FileText } from "./config.ts";
 import { writeFold } from "./fold-mode.ts";
 import { holdHome } from "./home-lock.ts";
 import type { PhaseScope } from "./block-watch.ts";
+import type { Ask } from "@mark1russell7/alerts-news-reader";
 import { EMAIL_KEYS, instanceCheck, openInstance, PUSHOVER_TOKEN, TWILIO_KEYS, TWILIO_TEXT_FROM_KEY, WEBHOOK_SECRET_KEY, type Instance } from "./instance.ts";
 import { openCheckedRuntimeLog, type RuntimeLog } from "./log.ts";
 import { loadPriors } from "./priors.ts";
@@ -312,6 +313,7 @@ const noSend: PushoverChannelOptions["fetch"] = () => Promise.reject(new TypeErr
 
 /** This fetch refuses each call, each text and each balance read of the Twilio channels (AL-202). */
 const noCall: TwilioFetch = () => Promise.reject(new TypeError(NO_NETWORK));
+const noModel: Ask = () => Promise.reject(new TypeError(NO_NETWORK));
 
 /** This transport refuses each email. */
 const noEmail: EmailTransport = () => Promise.reject(new TypeError(NO_NETWORK));
@@ -439,6 +441,8 @@ async function openMeasured(home: string, options: MeasuredOptions): Promise<Ope
       // A configuration with the Twilio keys and a spend entry needs a fetch of the calls and a store of the spend count (AL-202).
       twilio: noCall,
       spendStore: quotas,
+      // A copy with a cap of the news reader needs a port of the language models. The port of a measure sends nothing.
+      newsAsk: noModel,
       pushoverQuota: quotaGate(PUSHOVER_QUOTA, { key: "pushover:app", store: quotas, now: () => wall.now() }),
       pushoverReserveNotices: quotaGate(PUSHOVER_RESERVE_NOTICES, { key: "pushover:reserve-notices", store: quotas, now: () => wall.now() }),
       run: randomUUID(),

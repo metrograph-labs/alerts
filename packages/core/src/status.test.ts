@@ -1,7 +1,7 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { assess } from "./assess.ts";
-import type { AssessedLevel, ChannelId, CopyWatch, EscalationPolicy, Incident, PersonId, PersonWatch, PlaceId, Report, ReportId, Severity, SourceDescriptor, SourceHealth, SourceId, Urgency, WatchedPlace } from "./contracts.ts";
+import type { AssessedLevel, Assessment, ChannelId, CopyWatch, EscalationPolicy, Incident, InterestEdge, InterestGraph, PersonId, PersonWatch, PlaceId, Report, ReportId, Severity, SourceDescriptor, SourceHealth, SourceId, Urgency, WatchedPlace } from "./contracts.ts";
 import { route } from "./delivery.ts";
 import { incidents } from "./merge.ts";
 import { reportSchema } from "./schemas.ts";
@@ -107,6 +107,36 @@ describe("the daily status", () => {
       ...Array.from({ length: 4 }, () => "- digest: The digest alert"),
       "- and 1 more",
     ]);
+  });
+
+  // A person with a weak interest in the place Home, and a strong interest in one service. The outage of the service has
+  // no area. The far wind is of no interest.
+  const edge = (id: string, from: string, value: number): InterestEdge => ({ id, from, to: "person", kind: "interest", weight: { value, low: value, high: value }, origin: "places", on: true });
+  const graph: InterestGraph = { format: "alerts-interest/1", person: watch.person, edges: [edge("e1", "place:place-home", 0.3), edge("e2", "domain:service-a.example", 0.9)], mutes: [] };
+  const outage: Incident = { ...real("urgent", places[0], "e"), kind: { code: "infra.internet.outage", label: "The outage of the service" }, areas: [], about: [{ system: "domain", id: "service-a.example" }] };
+  const far: Incident = { ...real("urgent", places[0], "0"), kind: { code: "met.wind", label: "The far wind" }, areas: [{ type: "code", system: "ugc", code: "KSZ001" }] };
+  const listOf = (found: readonly Incident[], person: PersonWatch): readonly string[] => {
+    const step = statusStep({ watches: [{ watch: person, status: DAILY_ONLY, labels }], incidents: found, reports: [], places, sources: [], health: [], lines: NO_SYSTEM_LINES, copy: undefined, copies: undefined, tracks: undefined }, DUE);
+    const daily = step.notices.find((notice) => notice.type === "daily");
+    return (daily?.description ?? "").split("\n").filter((line) => line.startsWith("- "));
+  };
+
+  it.each(["digest", "urgent"] as const)("lists a related event with no near place before an unrelated near event of the level %s", (level) => {
+    const near = real(level, places[0], "a");
+    const related = { ...watch, interests: graph };
+    const reach = (found: Incident): Assessment["reasons"][number] | undefined => assess(found, related, places).reasons.find((reason) => reason.kind === "reach");
+    expect(reach(outage)).toMatchObject({ reach: { value: 0.9 } });
+    expect(reach(near)).toMatchObject({ reach: { value: 0.3 } });
+    const list = ["- urgent: The outage of the service", `- ${level}: The ${level} alert`];
+    expect(listOf([far, near, outage], related)).toEqual(list);
+    expect(listOf([outage, near, far], related)).toEqual(list);
+    // With no graph, the service is of no interest: only the near event is in the list.
+    expect(listOf([far, near, outage], watch)).toEqual(list.slice(1));
+  });
+
+  it("keeps the order of the level before the order of the relevance", () => {
+    const calm: Incident = { ...outage, ...FIELDS.digest };
+    expect(listOf([calm, real("urgent")], { ...watch, interests: graph })).toEqual(["- urgent: The urgent alert", "- digest: The outage of the service"]);
   });
 
   it("tells a quiet day", () => {

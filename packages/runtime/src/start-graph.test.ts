@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 const LAZY: Readonly<Record<string, string>> = {
   "@procedures/geo": "the geocoder of the news reader, only with the setting `news.geocode`",
   "@procedures/compiler": "a dependency of `@procedures/geo`",
+  "@procedures/llm": "the language models of the news reader, only with the setting `news.cap`",
   "@procedures/http": "the reader of an event stream, only with the setting `attention`",
   "@xmpp/client": "the session of NWWS-OI, only with an account",
   "libphonenumber-js": "the region of a phone number, only with the keys of Twilio",

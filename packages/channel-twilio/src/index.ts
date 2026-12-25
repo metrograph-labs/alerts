@@ -174,8 +174,6 @@ export function createTwilioCallChannel(options: TwilioCallChannelOptions): Chan
 
 export * from "./outage.ts";
 export * from "./checkin-press.ts";
-// The Sync builders are a shortcut until AL-279 moves them to @procedures/notify.
-export * from "./sync.ts";
 export * from "./presses.ts";
 export * from "./list.ts";
 export * from "./deploy.ts";
