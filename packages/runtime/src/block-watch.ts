@@ -111,6 +111,7 @@ export const PASS_PHASES = [
   "before the view: quotas and stores",
   "before the view: holds and old places",
   "intake: ledger of the drills",
+  "intake: ledger of the gaps",
 ] as const;
 
 /** The phases of the runtime in the shared buffer. The code of a phase is its index. */

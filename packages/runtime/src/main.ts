@@ -48,7 +48,7 @@ import { dirname, join } from "node:path";
 import { getHeapStatistics } from "node:v8";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { configHash, drillInCopy, LOOP_BLOCK_LIMIT, type LastEndReport } from "@mark1russell7/alerts";
+import { configHash, drillInCopy, LOOP_BLOCK_LIMIT, pollPeriod, type LastEndReport } from "@mark1russell7/alerts";
 import { watchEventLoop } from "@mark1russell7/lag/node";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES } from "@mark1russell7/alerts-channel-pushover";
 import { OUTAGE_BUNDLE_FILE } from "@mark1russell7/alerts-channel-twilio";
@@ -80,7 +80,8 @@ import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } fr
 import { ACK_TOKEN_FILE, createAckIntake } from "./ack-intake.ts";
 import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
-import { heartbeat, heldOf } from "./heartbeat.ts";
+import { createGapLedger, readGapLedger } from "./gap-ledger.ts";
+import { heartbeat, HEARTBEAT_EVERY, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
 import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
 import { LAG_FILE, lagFile } from "./lag-file.ts";
@@ -91,7 +92,7 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, LOUD_PING_URL_KEY, openInstance, pingHold, pingKeyOf, pingReach, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, ledgerChecks, LOUD_PING_URL_KEY, openInstance, pingHold, pingKeyOf, pingReach, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, parseChancesSettings, runChancesChild } from "./chances-job.ts";
@@ -784,6 +785,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   if (checkInConfigs.length > 0 && tellIntake === undefined) out.error("The configuration has check-ins, but no entry tell. This copy takes no check-in, and it runs no check-in.");
   const drillConfigs = config.config.drills ?? [];
   const ownDrills = drillConfigs.filter((drill) => drillInCopy(drill, copy.id, copy.rank));
+  const gapChecks = ledgerChecks(secret, targets, copy, config.config);
   // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
     tellIntake === undefined || tellConfig === undefined
@@ -811,6 +813,14 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
                       const window = { copy: copy.id, from, to };
                       return drillLedger(readDrillFacts(logPath, window), { ...window, drills: ownDrills, last: (drill) => drillRunOf(instance.runtime.state(), copy.id, drill) });
                     }),
+                }),
+              }),
+          ...(gapChecks.length === 0
+            ? {}
+            : {
+                gaps: createGapLedger({
+                  now: () => wall.now(),
+                  read: (from, to) => within("intake: ledger of the gaps", () => readGapLedger(logPath, { copy: copy.id, checks: gapChecks, from, to, period: pollPeriod(instance.runtime.config.sources) ?? HEARTBEAT_EVERY })),
                 }),
               }),
           ...(copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),

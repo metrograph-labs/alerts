@@ -157,8 +157,9 @@ import { limitProblems, limitWatches, type LimitWatch } from "./use.ts";
 import { JOINT_CHECK, jointReader, jointWatch, type CopyCheck, type JointWatch } from "./joint.ts";
 import { codeAge } from "./code-age.ts";
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
+import type { LedgerCheck } from "./gap-ledger.ts";
 import type { HeartbeatOptions } from "./heartbeat.ts";
-import { endGroup, type EndGroup } from "./repeated-ends.ts";
+import { END_GROUP, endGroup, type EndGroup } from "./repeated-ends.ts";
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
 import { keptReportsWatch, type KeptPage, type KeptReports } from "./kept-reports.ts";
@@ -2240,6 +2241,20 @@ export function checkWatches(options: Pick<InstanceOptions, "secret" | "checks" 
     ...(loud === "" ? {} : { joint: jointWatch({ read: reader(loud) }) }),
     ...(own === "" ? {} : { copyCheck: { check: copy.id, watch: jointWatch({ read: reader(own), what: `up time of the copy ${copy.id}` }) } }),
   };
+}
+
+/**
+ * This function gives the checks of the ledger of the gaps (`gap-ledger.ts`): the checks of `checkWatches`, because only their
+ * flips are in the log. The input `targets` is the answer of `pingTargets`. Without the key of the management API, it gives no check.
+ */
+export function ledgerChecks(secret: SecretLookup, targets: readonly PingTarget[], copy: Pick<CopySettings, "id">, config: Pick<AlertConfig, "channelReach">): readonly LedgerCheck[] {
+  if ((secret(CHECKS_KEY) ?? "") === "") return [];
+  const loud = targets.some((target) => target.successOnly);
+  return targets.flatMap((target): readonly LedgerCheck[] => {
+    if (target.successOnly) return [{ check: JOINT_CHECK, settle: LOUD_STEADY, ignores: machineChannels(config.channelReach) }];
+    // The hold of the first check (`firstCheckGroup`) needs the loud check.
+    return copy.id === JOINT_CHECK ? [] : [{ check: copy.id, settle: loud ? END_GROUP : 0 }];
+  });
 }
 
 /**

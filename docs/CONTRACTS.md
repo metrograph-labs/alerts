@@ -519,6 +519,22 @@ The history of the up time stays in the log of each copy (AL-261). Healthchecks.
 - A build before AL-261 does not know these types. Thus after the first deploy with them, the watch of the swap does not swap back.
 - The script `scripts/measure-uptime.ts` gives the shares of each check of `secrets.env`. It gives the exit code 1 when the joint down time of 7 days is longer than the limit.
 
+The ledger of the gaps tells why a check was down. A gap is one down span of the shared check or of the first check of the copy. The module `gap-ledger.ts` of the runtime makes the ledger from the event log of the copy:
+
+- The procedure `alerts.uptime.gaps` gives it: `POST /tell/alerts.uptime/gaps`, on the listener of the intake of the operator. Only the token of `tell.token` gets it. The function `uptimeGapsCall` calls it.
+- The input is `{ days }`, from 1 to 90. The default is 30. A copy with no key of the management API has no such procedure, because its log has no flips.
+- The cause `stopped` is a time with no run: from the last fetch round to the next start, and then the wait of the pings. The shared check waits for `LOUD_STEADY`, and the first check waits for `END_GROUP` at most.
+- The cause `asleep` is a forward step of the wall clock longer than the poll period. The cause `blocked` is a block of the event loop longer than the poll period (`hostSleeps`).
+- The cause `stalled` is a time with no fetch round and with no start, sleep or block in it.
+- The cause `offline` is a time in which each fetch failed. The ledger takes 12 samples of the fetches of a gap, and only for a gap that the other facts do not explain.
+- The cause `refused` is a refused send of a kind that is a fault, up to the next try of the send. For the shared check, a channel that reaches only a machine does not count.
+- Each cause has the time of the gap that its facts cover. The cause of a gap is the one with the longest time.
+- A gap has the cause `unknown` when all the facts cover less than half of it. Thus the ledger does not hide a gap with no known cause.
+- For each check, `byCause` has the count and the down time of the gaps of each cause. Thus the largest cause of the down time is the first entry.
+- The facts are those of one copy. The shared check goes down only when no copy sends a success ping. Thus ask each copy for its ledger of the same gap.
+- A check has at most its last 100 gaps in the ledger, and `older` counts the others.
+- The span, the log record and the histogram `rpc.server.call.duration` have the outcome in `alerts.uptime.gaps.outcome`. The span and the log record also have the counts `alerts.uptime.gaps.count` and `alerts.uptime.gaps.unknown`.
+
 A measure of a change (AL-148) reads a fixed window after the change. `jointWindowRead` gives this read, and `measure-uptime.ts --from --to` prints it.
 
 - The counted time is the window less the spans of `--exclude`, for example the deploy spans of a copy. A down span counts only in the counted time.

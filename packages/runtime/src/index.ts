@@ -21,6 +21,7 @@ export * from "./drill-ledger.ts";
 export * from "./drills.ts";
 export * from "./events.ts";
 export * from "./exchange.ts";
+export * from "./gap-ledger.ts";
 export * from "./exchange-http.ts";
 export * from "./heartbeat.ts";
 export { procFields, SMALL_HOST_ENV, SMALL_HOST_FLAGS, STATUS_PATH } from "./host-memory.ts";

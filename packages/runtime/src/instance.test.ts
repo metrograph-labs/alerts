@@ -78,7 +78,7 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, firstCheckGroup, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
+import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeat, heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -2703,6 +2703,19 @@ describe("the keys of the status check", () => {
     const exchange = { call: async () => Promise.reject(new Error("The copy is down.")), configHash: "hash-1" };
     expect(open(store(keys), CONFIG, undefined, undefined, { copy: CLOUD, exchange }).instance.endGroup).toBeDefined();
     expect(open(store({ ...keys, [PING_URL_KEY]: URL_OF_CHECK })).instance.endGroup).toBeUndefined();
+  });
+
+  it("gives the checks of the ledger of the gaps: only the checks whose flips are in the log, each with its wait after a start", () => {
+    const cloud = { ...ONLY_COPY, id: "cloud", pingKey: "CLOUD_PING_URL" };
+    const config = { channelReach: { [WEBHOOK_CHANNEL]: "machine" } } as const;
+    const values: Record<string, string> = { [CHECKS_KEY]: KEY, [LOUD_PING_URL_KEY]: `${URL_OF_CHECK}-loud`, CLOUD_PING_URL: URL_OF_CHECK };
+    const checksOf = (secrets: Record<string, string>, copy = cloud) => ledgerChecks((key) => secrets[key], pingTargets((key) => secrets[key], copy), copy, config);
+    const loud = { check: "joint", settle: LOUD_STEADY, ignores: [WEBHOOK_CHANNEL] };
+    expect(checksOf(values)).toEqual([{ check: "cloud", settle: 60 * 60_000 }, loud]);
+    // With no loud check, the first check has no hold of its pings.
+    expect(checksOf({ ...values, [LOUD_PING_URL_KEY]: "" })).toEqual([{ check: "cloud", settle: 0 }]);
+    expect(checksOf(values, { ...cloud, id: "joint" })).toEqual([loud]);
+    expect(checksOf({ ...values, [CHECKS_KEY]: "" })).toEqual([]);
   });
 
   it("gives the hold of the group of the repeated ends to the first check only, and never to the loud check", () => {
