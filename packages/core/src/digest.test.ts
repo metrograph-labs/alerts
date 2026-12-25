@@ -1,7 +1,7 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import type { ChannelDescriptor, ChannelId, Delivery, EscalationPolicy, Incident, Level, MergeState, PersonId, PlaceId, QuietWindow, Report, ReportId, WatchedPlace } from "./contracts.ts";
-import { recipientProblems, route, type Recipient } from "./delivery.ts";
+import { recipientProblems, route, type EscalationHold, type Recipient } from "./delivery.ts";
 import { digestDeliveries, digestMessageOf, planDigests, type DigestInput } from "./digest.ts";
 import { dailyInstant, dailyTimeProblems, digestTimeOf } from "./escalation.ts";
 import { digestEntryKey, digestKey, messageKey } from "./ids.ts";
@@ -286,6 +286,48 @@ describe("planDigests", () => {
       const shuffle = <T,>(items: readonly T[]): T[] => [...items].map((item) => ({ item, at: rng.next() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
       expect(planDigests(input({ incidents: shuffle(incidents), merge: { deliveries: shuffle(deliveries), reports: shuffle(REPORTS) } }))).toEqual(expected);
     }
+  });
+});
+
+describe("planDigests: private incidents", () => {
+  const one = (who: string): Recipient => ({ ...recipient(), watch: { ...recipient().watch, person: who as PersonId } });
+  const told = (extra: Partial<DigestInput> & { readonly merge?: Partial<MergeState> }) => planDigests(input(extra)).sends.map((send) => [send.person, send.entries.map((entry) => `${entry.incident.anchor[0]!}:${entry.level}`)]);
+
+  it("tells a private incident to its persons, and to a person with a delivery or a hold of one of its reports", () => {
+    const incidents = [incident(first, { addresses: ["a" as PersonId] }), incident(second, { reports: [second, third], addresses: ["b" as PersonId] })];
+    const night = DIGEST - 2 * HOUR;
+    const deliveries: Delivery[] = [{ ...sent(first, "notice", night), person: "c" as PersonId }, { ...sent(third, "notice", night), person: "a" as PersonId }];
+    const holds: EscalationHold[] = [{ incident: third, level: "urgent", person: "d" as PersonId, others: ["e" as PersonId], episode: 0, at: night }];
+    const recipients = ["a", "b", "c", "d", "e", "f"].map(one);
+    expect(told({ recipients, incidents, merge: { deliveries }, holds })).toEqual([
+      ["a", ["b:notice", "a:digest"]],
+      ["b", ["b:digest"]],
+      ["c", ["a:notice"]],
+      ["d", ["b:urgent"]],
+      ["e", ["b:urgent"]],
+    ]);
+    // A public incident goes to each person, next to the private ones.
+    expect(told({ recipients, incidents: [...incidents, incident("d".repeat(64) as ReportId, { reports: [first] })].slice(1) }).map(([who]) => who)).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
+  it("reads each private incident and each delivery a fixed number of times, not one time for each person", () => {
+    const count = 200;
+    const reads = { addresses: 0, person: 0 };
+    const counted = <T extends object>(item: T, field: keyof typeof reads): T =>
+      new Proxy(item, {
+        get(target, key, receiver) {
+          if (key === field) reads[field] += 1;
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      });
+    const people = Array.from({ length: count }, (_, index) => `person-${String(index).padStart(3, "0")}`);
+    const ids = people.map((_, index) => index.toString(16).padStart(64, "0") as ReportId);
+    const incidents = people.map((who, index) => counted(incident(ids[index]!, { addresses: [who as PersonId] }), "addresses"));
+    const deliveries = people.map((who, index) => counted({ ...sent(ids[index]!, "notice", DIGEST - 2 * HOUR), person: who as PersonId }, "person"));
+    const sends = planDigests(input({ recipients: people.map(one), incidents, merge: { deliveries } })).sends;
+    expect(sends.map((send) => [send.person, send.entries.length])).toEqual(people.map((who) => [who, 1]));
+    expect(reads.addresses).toBeLessThanOrEqual(10 * count);
+    expect(reads.person).toBeLessThanOrEqual(10 * count);
   });
 });
 

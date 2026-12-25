@@ -27,7 +27,7 @@ import {
 } from "@mark1russell7/alerts";
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
-import { hasWork, recipientParts, routesInParts, type LimitedRoutes, type PartsInput } from "./route-parts.ts";
+import { hasWork, itemsOfPersons, recipientParts, routesInParts, type LimitedRoutes, type PartsInput } from "./route-parts.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 const MINUTE = 60_000;
@@ -161,6 +161,26 @@ describe("the routes of a step in parts of the persons (AL-155)", () => {
     expect(parts.routes.filter((entry) => entry.person === personOf(4))).toEqual(whole.routes.filter((entry) => entry.person === personOf(4)));
     expect(parts.routes).toHaveLength(whole.routes.filter((entry) => hasWork(entry) || persons.has(entry.person)).length);
     expect(turns).toBe(2);
+  });
+
+  it("gives the items of the persons of a part, and reads each item one time for all the parts", () => {
+    let reads = 0;
+    const items = Array.from({ length: 60 }, (_, index) => ({
+      index,
+      get person(): PersonId {
+        reads += 1;
+        return personOf(index % 6);
+      },
+    }));
+    const crowd = Array.from({ length: 5 }, (_, index) => recipientOf(index));
+    const of = itemsOfPersons(items, crowd.length);
+    // One part with all the persons gets the list as it is, with the items of person 5, who is not in the configuration.
+    expect(of(crowd)).toBe(items);
+    expect(reads).toBe(0);
+    const parts = crowd.map((one) => of([one]).map((item) => item.index));
+    expect(parts).toEqual(crowd.map((_, at) => items.map((item) => item.index).filter((index) => index % 6 === at)));
+    expect(reads).toBe(items.length);
+    expect(of([recipientOf(9)])).toEqual([]);
   });
 
   it("gives one part under the count of pairs, and each person in one part above it", () => {

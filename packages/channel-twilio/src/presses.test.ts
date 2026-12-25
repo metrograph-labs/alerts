@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { TwilioFetch } from "@procedures/notify/twilio";
 import { describe, expect, it } from "vitest";
-import { checkInPressOf, ensureCheckInSync, readCheckInPresses, type CheckInPressReadOptions } from "./presses.ts";
+import { ackPressKey } from "./checkin-press.ts";
+import { checkInPressOf, ensureCheckInSync, readAckPress, readCheckInPresses, type CheckInPressReadOptions } from "./presses.ts";
 
 // Fake credentials and fake SIDs: no value is real.
 const CREDENTIALS = { accountSid: `AC${"0".repeat(32)}`, secret: "fake-secret" };
@@ -104,6 +105,30 @@ describe("readCheckInPresses", () => {
     const reading = await readCheckInPresses(options(fetch));
     expect(reading.ok).toBe(false);
     expect(JSON.stringify(reading)).not.toContain(CREDENTIALS.secret);
+  });
+});
+
+describe("readAckPress", () => {
+  const ack = (n: number, data: unknown = { ack: true, at: new Date(T0).toISOString() }) => ({ key: ackPressKey(CALL(n)), data });
+  const read = (n: number, ...answers: Answer[]) => {
+    const { fetch, sent } = server(...answers);
+    return readAckPress({ credentials: CREDENTIALS, fetch, service: SERVICE, call: CALL(n) }).then((reading) => ({ reading, sent }));
+  };
+
+  it("gives the time of the press of the call, also from a later page, and no press for another call", async () => {
+    const next = `${ITEMS}?PageSize=100&Page=1&PageToken=PT1`;
+    expect(await read(1, page([item("slot-b", "daily", 1, T0 + SECOND), ack(2)], next), page([ack(1)]))).toEqual({ reading: { ok: true, at: T0 }, sent: [`GET ${ITEMS}?PageSize=100`, `GET ${next}`] });
+    // The press of a check-in on the same call does not acknowledge an alert.
+    expect((await read(1, page([item("slot-b", "daily", 1, T0), ack(2)]))).reading).toEqual({ ok: true });
+    expect((await read(1, { status: 404, body: { code: 20404 } })).reading).toEqual({ ok: true });
+  });
+
+  it("fails for a failed page, a bad time and a bad service, with no secret", async () => {
+    for (const { reading } of [await read(1, { status: 503, body: {} }), await read(1, page([ack(1, { ack: true, at: "not a time" })])), await read(1, page([ack(1, { at: new Date(T0).toISOString() })]))]) {
+      expect(reading.ok).toBe(false);
+      expect(JSON.stringify(reading)).not.toContain(CREDENTIALS.secret);
+    }
+    expect(await readAckPress({ credentials: { accountSid: "XX", secret: "" }, fetch: server().fetch, service: SERVICE, call: CALL(1) })).toMatchObject({ ok: false, message: expect.stringContaining("no valid request") });
   });
 });
 

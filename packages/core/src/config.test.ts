@@ -522,6 +522,19 @@ describe("loadConfig", () => {
     expect(apart.recipients.find((recipient) => recipient.watch.person === p2)?.channelRules).toEqual(down);
   });
 
+  it("takes the switch callAck only with an outage call and a channel that takes the key 1, and then a drill of the call path", () => {
+    const keyed = CHANNELS.map((channel): ChannelDescriptor => (channel.id === sms ? { ...channel, ack: "none", ackKey: true } : channel));
+    const drill = { id: "call-weekly", person: p1, path: { kind: "channel" as const, channel: sms }, every: 6 * 24 * 60 * MINUTE, window: { zone: "America/Chicago", start: "11:00", end: "17:00", days: [6] }, ackWithin: 30 * MINUTE };
+    const load = (extra: Partial<AlertConfig>, channels: readonly ChannelDescriptor[] = keyed) => loadConfig(config({ contacts: contacts(p1), ...extra }), channels, store).problems;
+    const outage: AlertConfig["outage"] = { people: [] };
+    expect(load({ callAck: true, outage })).toEqual([]);
+    expect(load({ callAck: true })).toEqual([expect.stringContaining("the switch callAck and no outage call")]);
+    expect(load({ callAck: true, outage }, CHANNELS)).toEqual([expect.stringContaining("no channel of the instance can take the key 1")]);
+    const noAck = (problem: string) => problem.includes("call-weekly") && problem.includes("acknowledgment");
+    expect(load({ outage, drills: [drill] }).filter(noAck)).toHaveLength(1);
+    expect(load({ callAck: true, outage, drills: [drill] }).filter(noAck)).toEqual([]);
+  });
+
   it("checks the outage call: a known person, one time each, a chain with steps, and a contact on each channel of a step", () => {
     const people = [person(p1), person(p2, [work])];
     const both = [...contacts(p1), ...contacts(p2)];

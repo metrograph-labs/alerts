@@ -16,6 +16,7 @@
  */
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { assess, DEFAULT_ASSESS_POLICY, foreignIncidents, reachedAssessment } from "./assess.ts";
+import { isPrivate } from "./audience.ts";
 import {
   LEVELS,
   type AssessPolicy,
@@ -150,6 +151,38 @@ export function planDigests(input: DigestInput): DigestPlan {
     }
     return holdsBy.get(person) ?? [];
   };
+  // The deliveries of each person, read one time for all the persons.
+  const deliveriesBy = Map.groupBy(state.deliveries, (delivery) => delivery.person);
+  // The incidents that a person can have in a digest: each public incident, and the private incidents of the person. A private
+  // incident is of the persons of its addresses, and of each person with a delivery or a hold of it. A burst can give one
+  // private message to each person. Then a scan of each incident for each person costs the square of the persons.
+  const open = input.incidents.filter((incident) => !isPrivate(incident));
+  let privateBy: Map<PersonId, Set<Incident>> | undefined;
+  const incidentsFor = (person: PersonId): readonly Incident[] => {
+    if (open.length === input.incidents.length) return open;
+    if (privateBy === undefined) {
+      const by = new Map<PersonId, Set<Incident>>();
+      const note = (id: PersonId, incident: Incident): void => {
+        const found = by.get(id);
+        if (found === undefined) by.set(id, new Set([incident]));
+        else found.add(incident);
+      };
+      const byReport = new Map<string, Incident>();
+      for (const incident of input.incidents) {
+        if (incident.addresses === undefined) continue;
+        for (const id of incident.addresses) note(id, incident);
+        for (const id of [incident.anchor, ...incident.reports]) byReport.set(id, incident);
+      }
+      const noteItem = (id: PersonId, report: string): void => {
+        const incident = byReport.get(report);
+        if (incident !== undefined) note(id, incident);
+      };
+      for (const delivery of state.deliveries) noteItem(delivery.person, delivery.incident);
+      for (const hold of input.holds ?? []) for (const id of personsOfHold(hold)) noteItem(id, hold.incident);
+      privateBy = by;
+    }
+    return [...open, ...(privateBy.get(person) ?? [])];
+  };
   const sends: DigestSend[] = [];
   const wakes: Instant[] = [];
   for (const recipient of input.recipients) {
@@ -164,7 +197,7 @@ export function planDigests(input: DigestInput): DigestPlan {
     const at = dailyInstant(daily, now);
     if (at === undefined) continue;
     const before = dailyInstant(daily, at - 1);
-    const mine = state.deliveries.filter((delivery) => delivery.person === person);
+    const mine = deliveriesBy.get(person) ?? [];
     const holds = holdsFor(person).filter((hold) => hold.at <= at && (before === undefined || hold.at > before));
     // The deliveries and the holds of the person for each report id (AL-222). Thus each incident reads only its own
     // items, not each delivery of the person. A scan of the deliveries for each incident costs incidents × deliveries for each step.
@@ -174,7 +207,7 @@ export function planDigests(input: DigestInput): DigestPlan {
       // Another copy, or this copy before a restart, sent the digest of this time and step. Its record is in the shared ledger.
       if (mine.some((delivery) => delivery.level === "digest" && delivery.step === index && delivery.at >= at)) return;
       const entries: DigestEntry[] = [];
-      for (const incident of input.incidents) {
+      for (const incident of incidentsFor(person)) {
         const reports = new Set<string>([incident.anchor, ...incident.reports]);
         const own = mineOf(reports);
         const told = own.filter((delivery) => delivery.level === "digest" && delivery.step === index);

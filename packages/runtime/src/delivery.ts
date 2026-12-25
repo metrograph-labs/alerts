@@ -7,6 +7,7 @@
 import type { WallClock } from "@mark1russell7/algebra/clock";
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import {
+  ackPress,
   COPY_ID,
   DEFAULT_LINK_POLICY,
   NO_LABELS,
@@ -21,13 +22,16 @@ import {
   throttleRoutes,
   graphLabels,
   incidents,
+  isPrivate,
   linkRule,
   messageKey,
   messageOf,
   planDigests,
+  reportLookup,
   routerOf,
   shadowScore,
   whyLine,
+  takesAckPress,
   type Acknowledgment,
   type AssessPolicy,
   type ChannelDescriptor,
@@ -44,6 +48,7 @@ import {
   type LinkPolicy,
   type RankDelays,
   type Recipient,
+  type Report,
   type Route,
   type SendLimits,
   type Throttle,
@@ -62,7 +67,7 @@ import { envelope, frameTag, REFUSAL_FAULTS, type ChannelFailureKind, type Refus
 import type { PhaseScope } from "./block-watch.ts";
 import { limited } from "./limit.ts";
 import { openIncidents } from "./metrics.ts";
-import { routesInParts, type LimitedRoutes, type NewStarts, type StepRoutes } from "./route-parts.ts";
+import { itemsOfPersons, routesInParts, type LimitedRoutes, type NewStarts, type StepRoutes } from "./route-parts.ts";
 import { cancelledKeys, REFUSAL_LIMIT, refusalStreak, refusalWait, type RuntimeState } from "./state.ts";
 import { earliest } from "./view.ts";
 
@@ -371,6 +376,8 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
   // The limit of the why line of each channel that has one.
   const whyLimits = new Map<string, WhyLimit>(descriptors.flatMap((descriptor) => (descriptor.why === undefined ? [] : [[descriptor.id as string, descriptor.why] as const])));
   const labels = options.labels ?? NO_LABELS;
+  // The channels whose messages ask for the key 1 of the phone as the acknowledgment.
+  const pressing = new Set(descriptors.filter(takesAckPress).map((descriptor) => descriptor.id as string));
   // Only a copy that the channel repeats needs a stop.
   const repeating = new Set(descriptors.filter((descriptor) => descriptor.repeats).map((descriptor) => descriptor.id as string));
   const recipients = new Map(options.recipients.map((recipient) => [recipient.watch.person as string, recipient]));
@@ -498,16 +505,22 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
         // A send in flight, or an open copy of the log, can already be on the phone. Thus its route keeps its place.
         const started = new Set([...flying.keys(), ...Object.values(state.copies).map((copy) => copy.key)]);
         const share = context.share?.(at);
+        // The send limit and the throttle read only the deliveries and the suppressions of the persons of the part.
+        const deliveriesOf = itemsOfPersons(state.merge.deliveries, options.recipients.length);
+        const suppressionsOf = itemsOfPersons(state.suppressions, options.recipients.length);
         const part = (persons: readonly Recipient[]): LimitedRoutes => {
           const routes = named("delivery: route of the incidents", () => routerNow()(persons));
-          const limited = named("delivery: send limits", () => limitRoutes({ routes, deliveries: state.merge.deliveries, holds: state.holds, limits: options.sendLimits, share, started, reports: state.merge.reports, now: at }));
+          const deliveries = deliveriesOf(persons);
+          const limited = named("delivery: send limits", () => limitRoutes({ routes, deliveries, holds: state.holds, limits: options.sendLimits, share, started, reports: state.merge.reports, now: at }));
           // The send limit counts new escalations, and the throttle counts messages on each channel. The send limit stays a
           // cap over all the channels.
           if (options.throttle === undefined) return { ...limited, suppressions: [] };
-          const throttled = named("delivery: throttle", () => throttleRoutes({ routes: limited.routes, deliveries: state.merge.deliveries, suppressions: state.suppressions, reports: state.merge.reports, throttle: options.throttle, started, now: at }));
+          const throttled = named("delivery: throttle", () => throttleRoutes({ routes: limited.routes, deliveries, suppressions: suppressionsOf(persons), reports: state.merge.reports, throttle: options.throttle, started, now: at }));
           return { routes: throttled.routes, holds: limited.holds, suppressions: throttled.suppressions };
         };
-        return routesInParts({ recipients: options.recipients, incidents: found.filter((incident) => incident.live).length, persons: context.persons, most: options.partRoutes, turn: context.turn, part });
+        // A private incident has a route only for the persons of its addresses, thus it does not make the parts smaller. A burst
+        // can give one private message to each person, and then the count of the parts reads the square of the persons.
+        return routesInParts({ recipients: options.recipients, incidents: found.filter((incident) => incident.live && !isPrivate(incident)).length, persons: context.persons, most: options.partRoutes, turn: context.turn, part });
       };
       const failures: DeliveryFailure[] = [];
       const conflicts: string[] = [];
@@ -636,6 +649,12 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       // 3. The sends and the cancels. Each result goes to the log at once, thus a crash loses the fewest results.
       const cancelled: string[] = [];
       const work: Promise<void>[] = [];
+      // A message reads only the reports of its incidents, in the order of their ids. A burst can give one message to each person,
+      // and a scan of each report for each message reads the square of the persons.
+      const reportsOf = (told: readonly Incident[]): Report[] => {
+        const found = reportLookup(context.state().merge);
+        return told.flatMap((incident) => incident.reports.flatMap((id) => found(id) ?? []));
+      };
       for (const entry of routes) {
         for (const send of entry.plan.sends.filter(kept)) {
           const key = messageKey(send);
@@ -667,8 +686,12 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
               }
               const limit = whyLimits.get(send.channel);
               const why = limit === undefined || entry.why === undefined ? undefined : whyLine(entry.why, labelsOf(send.person), limit);
-              const composed = messageOf(entry.incident, context.state().merge.reports, send, why, entry.software);
-              const message = options.ackLink === undefined || composed.level !== "life-safety" ? composed : { ...composed, ackLink: options.ackLink(composed.key, composed.title) };
+              const composed = messageOf(entry.incident, reportsOf([entry.incident]), send, why, entry.software);
+              const message = {
+                ...composed,
+                ...(options.ackLink === undefined || composed.level !== "life-safety" ? {} : { ackLink: options.ackLink(composed.key, composed.title) }),
+                ...(pressing.has(send.channel) ? { press: ackPress(composed.key) } : {}),
+              };
               const deliveryOf = (accepted: Extract<SendOutcome, { ok: true }>): Delivery => ({ key: message.key, incident: send.incident, level: send.level, person: send.person, channel: send.channel, step: send.step, at: accepted.accepted, receipt: accepted.receipt });
               // A send with no free place on its channel goes at a later step. It has no copy yet.
               const release = place(send.channel);
@@ -824,7 +847,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
               refuse(target, "refused", retryAt);
               return;
             }
-            const message = digestMessageOf(send, context.state().merge.reports);
+            const message = digestMessageOf(send, reportsOf(send.entries.map((entry) => entry.incident)));
             const release = place(send.channel);
             if (release === undefined) return;
             copies += 1;

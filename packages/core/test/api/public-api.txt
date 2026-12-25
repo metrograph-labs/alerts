@@ -6,6 +6,8 @@
 
 ## . (build/index.d.ts): names
 
+ACK_PRESS_SYSTEM: build/index.d.ts#ACK_PRESS_SYSTEM
+ACK_PRESS_TEXT: build/index.d.ts#ACK_PRESS_TEXT
 AGE_LINE_AFTER: build/index.d.ts#AGE_LINE_AFTER
 ASSESSED_LEVELS: build/index.d.ts#ASSESSED_LEVELS
 Acknowledgment: build/index.d.ts#Acknowledgment
@@ -705,6 +707,8 @@ WhyLimit: build/index.d.ts#WhyLimit
 WhyRecord: build/index.d.ts#WhyRecord
 WorkDefaults: build/index.d.ts#WorkDefaults
 ZoneRegions: build/index.d.ts#ZoneRegions
+ackChannels: build/index.d.ts#ackChannels
+ackPress: build/index.d.ts#ackPress
 acknowledgedLevel: build/index.d.ts#acknowledgedLevel
 acknowledgmentOf: build/index.d.ts#acknowledgmentOf
 acknowledgmentSchema: build/index.d.ts#acknowledgmentSchema
@@ -1242,6 +1246,7 @@ subjectWatchSchema: build/index.d.ts#subjectWatchSchema
 surpriseOf: build/index.d.ts#surpriseOf
 systemReports: build/index.d.ts#systemReports
 tableLevel: build/index.d.ts#tableLevel
+takesAckPress: build/index.d.ts#takesAckPress
 tellConfigSchema: build/index.d.ts#tellConfigSchema
 tellSiteSchema: build/index.d.ts#tellSiteSchema
 threats: build/index.d.ts#threats
@@ -1279,6 +1284,12 @@ workLayer: build/index.d.ts#workLayer
 committedPriors: build/priors.d.ts#committedPriors
 
 ## Declarations
+
+### build/index.d.ts#ACK_PRESS_SYSTEM
+export declare const ACK_PRESS_SYSTEM = "acknowledgment";
+
+### build/index.d.ts#ACK_PRESS_TEXT
+export declare const ACK_PRESS_TEXT = "To acknowledge the alert and stop the calls, press 1.";
 
 ### build/index.d.ts#AGE_LINE_AFTER
 export declare const AGE_LINE_AFTER = 36e5;
@@ -1328,6 +1339,7 @@ export interface AlertConfig {
   readonly software?: SoftwareStack;
   readonly link?: LinkPolicy;
   readonly outage?: OutageConfig;
+  readonly callAck?: true;
   readonly rankDelay?: RankDelays;
   readonly rankFloor?: Duration;
   readonly reportLimit?: number;
@@ -1791,6 +1803,7 @@ export interface ChannelDescriptor {
   readonly breaksThrough: boolean;
   readonly repeats: boolean;
   readonly ack: "none" | "poll" | "callback";
+  readonly ackKey?: true;
   readonly maxTitle: number;
   readonly maxBody: number;
   readonly costUsd?: number;
@@ -5890,6 +5903,12 @@ export interface ZoneRegions {
   readonly regions: readonly RegionCode[];
 }
 
+### build/index.d.ts#ackChannels
+export declare function ackChannels(channels: readonly ChannelDescriptor[], callAck: boolean | undefined): readonly ChannelDescriptor[];
+
+### build/index.d.ts#ackPress
+export declare function ackPress(key: string): MessagePress;
+
 ### build/index.d.ts#acknowledgedLevel
 export declare function acknowledgedLevel(state: MergeState, incident: Incident, person: PersonId): Level | undefined;
 
@@ -6815,7 +6834,7 @@ export declare function liveChances(incidents: readonly Incident[], places: read
 export declare function liveChancesFile(incidents: readonly Incident[], places: readonly WatchedPlace[], options: LiveChanceOptions): LiveChancesFile;
 
 ### build/index.d.ts#loadConfig
-export declare function loadConfig(config: AlertConfig, channels: readonly ChannelDescriptor[], secret: SecretLookup, services?: ContactServices): LoadedConfig;
+export declare function loadConfig(config: AlertConfig, given: readonly ChannelDescriptor[], secret: SecretLookup, services?: ContactServices): LoadedConfig;
 
 ### build/index.d.ts#localPlaces
 export declare function localPlaces(config: AlertConfig): WatchedPlace[];
@@ -7518,6 +7537,9 @@ export declare function systemReports(lines: SystemLines, snapshot: SystemSnapsh
 
 ### build/index.d.ts#tableLevel
 export declare function tableLevel(policy: AssessPolicy, incident: Pick<Incident | IncidentLine, "kind" | "severity" | "urgency" | "onset">, at?: Instant, foreign?: boolean): TableResult;
+
+### build/index.d.ts#takesAckPress
+export declare function takesAckPress(channel: ChannelDescriptor): boolean;
 
 ### build/index.d.ts#tellConfigSchema
 export declare const tellConfigSchema: z.ZodType<TellConfig, TellConfig>;

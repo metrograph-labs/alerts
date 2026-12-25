@@ -12,7 +12,7 @@ import type { Instant } from "@mark1russell7/alerts";
 import { readRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 import { callTwilio, type TwilioCredentials, type TwilioFailure, type TwilioFetch, type TwilioRequest, type TwilioResponse } from "@procedures/notify/twilio";
-import { CHECK_IN_PRESS_MAP, CHECK_IN_SYNC_SERVICE } from "./checkin-press.ts";
+import { ackPressKey, CHECK_IN_PRESS_MAP, CHECK_IN_SYNC_SERVICE } from "./checkin-press.ts";
 import { callFailureOf } from "./map.ts";
 import {
   extractTwilioSyncMap,
@@ -68,6 +68,15 @@ export interface CheckInPressReadOptions {
 
 /** The result of a read of the presses: the presses, the oldest first, or the reason of the failure. */
 export type CheckInPressReading = { readonly ok: true; readonly presses: readonly CheckInPress[] } | { readonly ok: false; readonly message: string };
+
+/** The options of the read of the press of one alert call. */
+export type AckPressReadOptions = Pick<CheckInPressReadOptions, "credentials" | "fetch" | "service" | "timeoutMs" | "pageLimit"> & {
+  /** The SID of the call. */
+  readonly call: string;
+};
+
+/** The result of a read of the press of one alert call: the time of the press, no press, or the reason of the failure. */
+export type AckPressReading = { readonly ok: true; readonly at?: Instant } | { readonly ok: false; readonly message: string };
 
 /** The options of the step that makes sure that the Sync service and the map of the presses exist. */
 export interface CheckInSyncOptions {
@@ -153,6 +162,29 @@ export async function readCheckInPresses(options: CheckInPressReadOptions, signa
     return press !== undefined && press.copy === options.copy && press.at >= options.since ? [press] : [];
   });
   return { ok: true, presses: presses.sort(byTime) };
+}
+
+/**
+ * This function reads the press of the key 1 in one alert call from the map of the presses. A map with no item of the call
+ * gives no press. An item with a bad time is a failure, because the person pressed the key. At the abort of the signal, the
+ * function stops and throws.
+ */
+export async function readAckPress(options: AckPressReadOptions, signal?: AbortSignal): Promise<AckPressReading> {
+  let first: TwilioRequest;
+  try {
+    first = twilioSyncMapItemListRequest(options.credentials, options.service, CHECK_IN_PRESS_MAP);
+  } catch (error) {
+    return { ok: false, message: `The read of the press has no valid request: ${errorMessage(error)}` };
+  }
+  const limits = { fetch: options.fetch, credentials: options.credentials, timeoutMs: options.timeoutMs ?? CHECK_IN_SYNC_TIMEOUT_MS, pageLimit: options.pageLimit ?? CHECK_IN_SYNC_PAGE_LIMIT };
+  const read = await readPages(limits, first, extractTwilioSyncMapItems, "presses", signal);
+  if (!read.ok) return read;
+  const key = ackPressKey(options.call);
+  const item = read.items.find((entry) => entry.key === key);
+  if (item === undefined) return { ok: true };
+  const data = readRecord(item.data);
+  const at = data?.["ack"] === true && typeof data["at"] === "string" ? Date.parse(data["at"]) : Number.NaN;
+  return Number.isFinite(at) ? { ok: true, at } : { ok: false, message: "The press of the call has no valid time." };
 }
 
 /**

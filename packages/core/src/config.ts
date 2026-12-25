@@ -9,6 +9,7 @@ import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import type { Address, AssessPolicy, ChannelDescriptor, ChannelId, ContactServices, Duration, EscalationPolicy, Instant, InterestGraph, Level, NodeKey, PersonId, PersonWatch, PlaceId, Position, RegionCode, Near, SourceDescriptor, SourceId, WatchedPlace } from "./contracts.ts";
 import { assess, CHANNEL_KIND, DEFAULT_ASSESS_POLICY, DRILL_KIND, matchPlaces, matchSubjects, reachedAssessment } from "./assess.ts";
+import { ackChannels } from "./ack-press.ts";
 import type { ChannelDownConfig } from "./channel-down.ts";
 import { channelReachProblems, type ChannelReachConfig } from "./channel-reach.ts";
 import { addressProblems, policyFor, recipientProblems, ruleSteps, type ChannelRule, type Recipient } from "./delivery.ts";
@@ -357,6 +358,11 @@ export interface AlertConfig {
   readonly link?: LinkPolicy;
   /** The outage call. Without it, an outage of the instance calls no person. */
   readonly outage?: OutageConfig;
+  /**
+   * True: an alert call asks for the key 1, and the press is the acknowledgment of the person. The press Function is on the
+   * service of the outage call, thus the switch needs `outage`. Without the switch, a call asks for no key.
+   */
+  readonly callAck?: true;
   /**
    * The wait of one rank of a copy, for each level. A level with no entry takes the default of the runtime. Each copy
    * loads the same table. With 0 for `life-safety`, each copy sends each life-safety step at once.
@@ -843,12 +849,18 @@ export interface LoadedConfig {
  * - a code of a check-in with `keypad` that is not 4 to 10 digits. The problem names the secret, not the code
  * - each problem of `recipientProblems` for each person
  * - each problem of `channelReachProblems`.
+ * - the switch `callAck` with no outage call, or with no channel that can take the key 1
  *
  * With `services`, the layer `delivery` of each person also takes the services of each contact of the person
  * (`contactChannels`). No problem holds them.
  */
-export function loadConfig(config: AlertConfig, channels: readonly ChannelDescriptor[], secret: SecretLookup, services?: ContactServices): LoadedConfig {
+export function loadConfig(config: AlertConfig, given: readonly ChannelDescriptor[], secret: SecretLookup, services?: ContactServices): LoadedConfig {
   const problems: string[] = [];
+  const channels = ackChannels(given, config.callAck);
+  if (config.callAck === true) {
+    if (config.outage === undefined) problems.push("The configuration has the switch callAck and no outage call. The press Function is on the service of the outage call, thus no call can take the key 1.");
+    if (!given.some((channel) => channel.ackKey === true)) problems.push("The configuration has the switch callAck, and no channel of the instance can take the key 1.");
+  }
   const places = new Set<string>();
   for (const place of config.places) {
     if (places.has(place.id)) problems.push(`Two places have the id ${place.id}.`);

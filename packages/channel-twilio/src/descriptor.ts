@@ -53,10 +53,11 @@ export const TWILIO_TEXT_ADDRESS: readonly AddressField[] = TWILIO_CALL_ADDRESS.
  * This function gives the descriptor of the channel.
  *
  * - A call rings through silent mode and Do Not Disturb on an iPhone only when the contact of the Twilio number has Emergency Bypass on.
- * - The channel has no acknowledgment of its own (`ack` is `none`). An acknowledgment in another channel stops the next calls.
+ * - Without `callAck`, the channel has no acknowledgment of its own (`ack` is `none`). An acknowledgment in another channel stops the next calls.
+ * - With `callAck`, a call asks for the key 1, and a read of the call gives the press as the acknowledgment (`ack` is `poll`).
  * - The channel is exclusive: a phone takes one call at a time. Thus a copy with a rank above 0 waits the rank floor before its call.
  */
-export function twilioCallDescriptor(): ChannelDescriptor {
+export function twilioCallDescriptor(callAck = false): ChannelDescriptor {
   return {
     id: CHANNEL_ID,
     title: "Twilio voice call",
@@ -66,7 +67,8 @@ export function twilioCallDescriptor(): ChannelDescriptor {
     uses: ["internet", "dns", "power"],
     breaksThrough: true,
     repeats: false,
-    ack: "none",
+    ack: callAck ? "poll" : "none",
+    ackKey: true,
     maxTitle: 200,
     maxBody: 600,
     costUsd: TWILIO_CALL_COST_USD,

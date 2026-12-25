@@ -519,6 +519,23 @@ The history of the up time stays in the log of each copy (AL-261). Healthchecks.
 - A build before AL-261 does not know these types. Thus after the first deploy with them, the watch of the swap does not swap back.
 - The script `scripts/measure-uptime.ts` gives the shares of each check of `secrets.env`. It gives the exit code 1 when the joint down time of 7 days is longer than the limit.
 
+The ledger of the gaps tells why a check was down. A gap is one down span of the shared check or of the first check of the copy. The module `gap-ledger.ts` of the runtime makes the ledger from the event log of the copy:
+
+- The procedure `alerts.uptime.gaps` gives it: `POST /tell/alerts.uptime/gaps`, on the listener of the intake of the operator. Only the token of `tell.token` gets it. The function `uptimeGapsCall` calls it.
+- The input is `{ days }`, from 1 to 90. The default is 30. A copy with no key of the management API has no such procedure, because its log has no flips.
+- The cause `stopped` is a time with no run: from the last fetch round to the next start, and then the wait of the pings. The shared check waits for `LOUD_STEADY`, and the first check waits for `END_GROUP` at most.
+- The cause `asleep` is a forward step of the wall clock longer than the poll period. The cause `blocked` is a block of the event loop longer than the poll period (`hostSleeps`).
+- The cause `stalled` is a time with no fetch round and with no start, sleep or block in it.
+- The cause `offline` is a time in which each fetch failed. The ledger takes 12 samples of the fetches of a gap, and only for a gap that the other facts do not explain.
+- The cause `refused` is a refused send of a kind that is a fault, up to the next try of the send or the next delivery on the channel. For the shared check, a channel that reaches only a machine does not count.
+- Each cause has the time of the gap that its facts cover. The cause of a gap is the one with the longest time.
+- A gap has the cause `unknown` when all the facts cover less than half of it. Thus the ledger does not hide a gap with no known cause.
+- For each check, `byCause` has the count and the down time of the gaps of each cause. Thus the largest cause of the down time is the first entry.
+- The facts are those of one copy. The shared check goes down only when no copy sends a success ping. Thus ask each copy for its ledger of the same gap.
+- A check has at most its last 100 gaps in the ledger, and `older` counts the others.
+- The start of a runtime loads only `gap-ledger-call.ts`, which holds the procedure. The first call loads `gap-ledger.ts` with the range sets. The test `start-graph.test.ts` holds that.
+- The span, the log record and the histogram `rpc.server.call.duration` have the outcome in `alerts.uptime.gaps.outcome`. The span and the log record also have the counts `alerts.uptime.gaps.count` and `alerts.uptime.gaps.unknown`.
+
 A measure of a change (AL-148) reads a fixed window after the change. `jointWindowRead` gives this read, and `measure-uptime.ts --from --to` prints it.
 
 - The counted time is the window less the spans of `--exclude`, for example the deploy spans of a copy. A down span counts only in the counted time.
@@ -2408,6 +2425,23 @@ Each call has a span and a log record with the name `alerts.drill.start`. The hi
 - The span and the log record have the id of the drill in `alerts.drill.id`, only for a drill that this copy starts.
 - The log of the program gets one line with the outcome. No signal holds a token or a person.
 
+The procedure `alerts.drill.runs` gives the ledger of the drills: each run of the last days, not only the last run. The module `drill-ledger.ts` of the runtime makes it from the event log:
+
+- It is on the same listener, and only the token of `tell.token` gets it: `POST /tell/alerts.drill/runs`. The function `drillRunsCall` calls it.
+- The input is `{ days }`, from 1 to 90. The default is 30.
+- The ledger has the runs of this copy, for the drills of its configuration. Each other copy has its own ledger.
+- A run has its start, its first send on the channel of the path and its first acknowledgment on the path. It also has the time from the send to the acknowledgment (`answered`).
+- The verdict of a run is `drillVerdict`, as in the runtime. A failure has a reason: `no-send`, `no-ack` or `late-ack`.
+- The field `paths` has the counts of each drill and the start of its last passed run. A path with no `lastPassed` has no proof in the window.
+- The rule of an acknowledgment is `pathAcknowledgment`, the rule of the last run. An acknowledgment on the page of the runtime does not test a path.
+- An acknowledgment that another copy took counts only for the last run, because the ledger reads the events of its copy only.
+- The read has its own connection to the log, to read only. It uses the index of the event types, thus it does not scan the log.
+- The start of a runtime loads only `drill-ledger-call.ts`, which holds the procedure. The first call loads `drill-ledger.ts`.
+- The answer holds no person and no address. The span, the log record and the histogram `rpc.server.call.duration` have the outcome in `alerts.drill.runs.outcome`.
+- The span and the log record also have the counts `alerts.drill.runs.passed`, `alerts.drill.runs.failed` and `alerts.drill.runs.pending`.
+
+A drill of the call path needs the switch `callAck` (the section The key 1 of an alert call). Without it, a call gives no acknowledgment, and `drillProblems` refuses the drill.
+
 The next steps are these:
 
 - A drill of the outage call.
@@ -2616,6 +2650,24 @@ The procedure `alerts.ack` takes `{ key }` and writes one acknowledgment with th
 
 Each call has a span `alerts.ack`, and the histogram `rpc.server.call.duration` counts it. The attribute `alerts.ack.outcome` tells the result, and `error.type` tells an error. The log of the program gets one line with the outcome. No signal holds the token or the key.
 
+#### The key 1 of an alert call
+
+An alert call can ask for the key 1. The press is the acknowledgment of the person, as the button of a push is. The switch `callAck: true` of the configuration turns it on for each copy.
+
+- A channel with `ackKey` in its descriptor can take the key. The Twilio call channel has it. With the switch, its `ack` is `poll`. Without the switch, its `ack` is `none`, as before.
+- The switch needs the entry `outage`, because the press Function is on the service of the outage call. `loadConfig` refuses the switch without the entry, or with no channel that has `ackKey`.
+- The message of the call gets the field `press` with the text `ACK_PRESS_TEXT` (`ackPress`). A message to a contact gets it only when the message asks for a receipt.
+- The call says this text in place of its last sentence. Before a good deploy of the Functions, the call asks for no key and says its last sentence.
+- The address of the press holds only `ack=1`. The key of the Sync item is `ack:<call SID>`, and the item expires after 1 day.
+- The copy reads the press with the state of the call (`readAckPress`). Thus a restart loses no press, and each poll of the call can find it.
+- A press gives the state `acknowledged` with the time of the press. The delivery step writes the acknowledgment, and the next step of the escalation does not go.
+- The press Function can write a press up to 8 seconds after the end of the call (`CHECK_IN_PRESS_TIMEOUT_MS`). A read after that time with no press keeps the state of the call in the channel. Then the call gets no more requests (`CALL_ENDED_LIMIT`).
+- A failed read of the press does not change the state of the call. The read of the press goes at the same time as the read of the call, and it has half of the time limit. Thus a Sync that fails or hangs does not open the line of a channel that is down.
+
+Each read has a span `alerts.ack_press.read`, and the histogram `alerts.ack_press.read.duration` counts it. The attribute `alerts.ack_press.outcome` is `pressed`, `none`, `failed` or `no-service`. A press gives a log record, and so does the first failure after a good read. No signal holds a SID, a key or a phone number.
+
+The cost: each poll of an open call makes one more request, and each press is one write.
+
 #### The press of the key 1 in a reminder call
 
 Each reminder call of a check-in can ask for the key 1 (AL-273). The Function of the press writes each press to Twilio Sync. The copy reads it (AL-278).
@@ -2792,7 +2844,7 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 - `node src/deploy.ts stage <commit>` clones the live slot into the other slot when it does not exist, and checks out the commit there.
 - Then the stage installs the dependencies with the lockfile (`--frozen-lockfile`). `--page` also installs each package and builds the local page.
 - Then the stage starts `outage-bundles.ts`. It writes the file of the outage bundles and checks it as a deploy checks it (AL-112).
-- Then the stage starts `check.ts` and `main.ts load` with the new code. The mode `load` loads each module and starts no service.
+- Then the stage starts `check.ts` and `main.ts load` with the new code. The mode `load` loads each module, also the ledgers that load at a first call, and starts no service.
 - `check.ts` reads the live private files. `main.ts load` gets an empty temporary home, thus it cannot change the live home.
 - `loadStep` gives the load its empty home. `runStep` puts the variables of a step over the environment of the stage.
 - The stage and each of its programs run at the lowest priority of the processor.

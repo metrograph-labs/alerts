@@ -75,7 +75,6 @@ import {
   type SourceDescriptor,
   type SourceProcedures,
   type SpendConfig,
-  CHECK_IN_SYSTEM,
   type CheckInConfig,
   type MessagePress,
 } from "@mark1russell7/alerts";
@@ -98,6 +97,7 @@ import {
   twilioTextServices,
   type BundleStore,
   checkInPressUrl,
+  readAckPress,
   readCheckInPresses,
   type TextOptIn,
   type TwilioCredentials,
@@ -157,8 +157,9 @@ import { limitProblems, limitWatches, type LimitWatch } from "./use.ts";
 import { JOINT_CHECK, jointReader, jointWatch, type CopyCheck, type JointWatch } from "./joint.ts";
 import { codeAge } from "./code-age.ts";
 import { commandLines, commandRunner, driftWatch, type DriftRunner, type DriftWatch } from "./drift.ts";
+import type { LedgerCheck } from "./gap-ledger.ts";
 import type { HeartbeatOptions } from "./heartbeat.ts";
-import { endGroup, type EndGroup } from "./repeated-ends.ts";
+import { END_GROUP, endGroup, type EndGroup } from "./repeated-ends.ts";
 import { hostMemoryWatch, memoryWatchSettings } from "./host-memory.ts";
 import { billingWatch, type BillingWatch } from "./billing.ts";
 import { keptReportsWatch, type KeptPage, type KeptReports } from "./kept-reports.ts";
@@ -174,6 +175,7 @@ import { tracedEmailTransport } from "./email-transport.ts";
 import { NEWS_MODEL_KEYS, newsModelRule, tracedAsk } from "./news-ask.ts";
 import type { CheckInOptions } from "./checkins.ts";
 import { ackLink } from "./ack-page.ts";
+import { ackPressReads, callPresses } from "./ack-press.ts";
 import { checkInLink } from "./checkin-page.ts";
 import { pressTap, pressWatch, type PressWatch } from "./presses.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
@@ -1796,16 +1798,22 @@ export function openInstance(options: InstanceOptions): Instance {
   // Before a good deploy with the Sync service, a reminder call asks for no key. The build of such a call opens the window of the watch.
   let outage: OutageDeployWorker | undefined;
   const presses = pressWatchOf(options, config.checkIns, copy.id, () => outage?.syncService(), (checkIn, duress) => runtime.checkIn(checkIn, TWILIO_CHANNEL, duress));
-  const press =
-    presses === undefined
-      ? undefined
-      : (about: MessagePress["about"], code: boolean): string | undefined => {
-          const base = outage?.base();
-          if (base === undefined || outage?.syncService() === undefined || about.system !== CHECK_IN_SYSTEM) return undefined;
-          presses.opened(about.id, wall.now());
-          return checkInPressUrl(base, about.id, copy.id, code);
-        };
-  const twilio = twilioChannel(options, config.spend, options.config.optIn, press);
+  // With `callAck`, an alert call asks for the key 1 too. The same Function writes that press, and the read of the call finds it.
+  const callAck = config.callAck === true;
+  const press = callPresses({
+    base: () => outage?.base(),
+    service: () => outage?.syncService(),
+    callAck,
+    ...(presses === undefined
+      ? {}
+      : {
+          checkIn: (base, id, code) => {
+            presses.opened(id, wall.now());
+            return checkInPressUrl(base, id, copy.id, code);
+          },
+        }),
+  });
+  const twilio = twilioChannel(options, config.spend, options.config.optIn, press, callAck ? { service: () => outage?.syncService() } : undefined);
   const webhook = webhookChannel(options, () => wall.now());
   const email = emailChannel(options, options.config.optIn, () => wall.now());
   const sounding = sounderOptions(copy, options.sounderRunner ?? commandRunner, () => wall.now());
@@ -2236,6 +2244,20 @@ export function checkWatches(options: Pick<InstanceOptions, "secret" | "checks" 
 }
 
 /**
+ * This function gives the checks of the ledger of the gaps (`gap-ledger.ts`): the checks of `checkWatches`, because only their
+ * flips are in the log. The input `targets` is the answer of `pingTargets`. Without the key of the management API, it gives no check.
+ */
+export function ledgerChecks(secret: SecretLookup, targets: readonly PingTarget[], copy: Pick<CopySettings, "id">, config: Pick<AlertConfig, "channelReach">): readonly LedgerCheck[] {
+  if ((secret(CHECKS_KEY) ?? "") === "") return [];
+  const loud = targets.some((target) => target.successOnly);
+  return targets.flatMap((target): readonly LedgerCheck[] => {
+    if (target.successOnly) return [{ check: JOINT_CHECK, settle: LOUD_STEADY, ignores: machineChannels(config.channelReach) }];
+    // The hold of the first check (`firstCheckGroup`) needs the loud check.
+    return copy.id === JOINT_CHECK ? [] : [{ check: copy.id, settle: loud ? END_GROUP : 0 }];
+  });
+}
+
+/**
  * This function gives the group of the repeated ends of a copy (`repeated-ends.ts`). It needs the watch of the first check
  * and another copy. It also needs the loud check, because only that check tells a loss of all the copies during a group.
  */
@@ -2351,7 +2373,7 @@ function emailChannel(options: InstanceOptions, records: readonly OptInRecord[],
  * This function makes the Twilio channels when the secrets have their keys. The function `instanceProblems` checked the keys before.
  * A spend entry gives one cap of the two channels and the watch of the balance. Its floor is in the currency of the account.
  */
-function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"], code: boolean) => string | undefined): TwilioParts | undefined {
+function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] | undefined, records: readonly OptInRecord[], press?: (about: MessagePress["about"], code: boolean) => string | undefined, acks?: { readonly service: () => string | undefined }): TwilioParts | undefined {
   const setup = twilioSetup(options.secret);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   const { credentials, from, textFrom } = setup.value;
@@ -2373,7 +2395,19 @@ function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] |
       ? {}
       : { text: createTwilioTextChannel({ credentials, from: textFrom, fetch, now, optIn, ...(gates === undefined ? {} : { spend: { ...gates, units: spendUnits(TWILIO_TEXT_COST_USD) } }) }) };
   // The address of the press of the key 1 in a reminder call (AL-273).
-  const pressed = press === undefined ? {} : { press };
+  // With `acks`, the read of a call also reads its press of the key 1.
+  const pressed = {
+    ...(press === undefined ? {} : { press }),
+    ...(acks === undefined
+      ? {}
+      : {
+          pressed: ackPressReads({
+            service: acks.service,
+            read: (service, call, signal) => readAckPress({ credentials, fetch, service, call }, signal),
+            ...(options.meter === undefined ? {} : { meter: options.meter }),
+          }),
+        }),
+  };
   if (entry === undefined) return { channel: createTwilioCallChannel({ credentials, from, fetch, now, ...pressed }), ...text(), ...watched };
   const store = options.spendStore;
   if (store === undefined) throw new Error(`The configuration has a spend entry for ${entry.provider}, and the instance has no store for its count.`);

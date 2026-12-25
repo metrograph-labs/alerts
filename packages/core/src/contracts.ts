@@ -847,6 +847,8 @@ export interface ChannelDescriptor {
   readonly repeats: boolean;
   /** How the channel tells of an acknowledgment: not at all, by a receipt to poll, or by a callback. */
   readonly ack: "none" | "poll" | "callback";
+  /** True: the channel can take the key 1 of the phone as an acknowledgment. The switch `callAck` of the configuration turns it on. */
+  readonly ackKey?: true;
   readonly maxTitle: number;
   readonly maxBody: number;
   /** The cost of one message, when the channel costs money. */

@@ -87,6 +87,8 @@ describe("the decision of the watch of long blocks (AL-119)", () => {
       "before the view: blocks of the loop",
       "before the view: quotas and stores",
       "before the view: holds and old places",
+      "intake: ledger of the drills",
+      "intake: ledger of the gaps",
     ]);
   });
 

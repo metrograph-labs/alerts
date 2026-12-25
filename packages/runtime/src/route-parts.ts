@@ -48,6 +48,20 @@ export function recipientParts(recipients: readonly Recipient[], incidents: numb
 }
 
 /**
+ * This function gives a reader of the items of the persons of one part, for example their deliveries. The first part groups the
+ * items by person, thus each item is read one time, not one time for each part. A part with all the persons gets the list as it
+ * is, also with the items of a person that the configuration no longer has. The items of one person stay in their order.
+ */
+export function itemsOfPersons<T extends { readonly person: PersonId }>(items: readonly T[], persons: number): (part: readonly Recipient[]) => readonly T[] {
+  let byPerson: Map<PersonId, T[]> | undefined;
+  return (part) => {
+    if (part.length >= persons) return items;
+    byPerson ??= Map.groupBy(items, (item) => item.person);
+    return [...new Set(part.map((recipient) => recipient.watch.person))].flatMap((person) => byPerson?.get(person) ?? []);
+  };
+}
+
+/**
  * This function tells if a step or its next step does something with a route. The work is a send, a cancel, a poll, the end
  * of an episode, or an exhaustion of a sent escalation. `StepRoutes.starts` has the start of a route.
  */

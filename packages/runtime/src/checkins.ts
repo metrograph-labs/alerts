@@ -19,12 +19,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { WallClock } from "@mark1russell7/algebra/clock";
 import {
+  ackPress,
   acknowledgmentOf,
   checkInPlan,
   contactMessage,
   contactPerson,
   darkSpans,
   reminderMessage,
+  takesAckPress,
   type Acknowledgment,
   type Address,
   type ChannelId,
@@ -230,6 +232,7 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
   const { clock } = context;
   const retry = options.retry !== undefined && options.retry > 0 ? options.retry : CHECK_IN_RETRY;
   const byId = new Map(options.channels.map((channel) => [channel.describe().id as string, channel] as const));
+  const pressing = new Set<string>([...byId].flatMap(([id, channel]) => (takesAckPress(channel.describe()) ? [id] : [])));
   const left = new Set<string>(options.leaveChannels ?? []);
   const byPerson = new Map(options.recipients.map((recipient) => [recipient.watch.person as string, recipient] as const));
   const flying = new Set<string>();
@@ -257,7 +260,8 @@ export function createCheckIns(options: CheckInOptions, context: CheckInContext)
     const contacts = plan.contacts.map((send): PlannedSend => ({
       key: send.key,
       channel: send.channel,
-      message: contactMessage(config, send),
+      // Only a message that expires asks its contact for an acknowledgment. In a call, the key 1 gives it.
+      message: { ...contactMessage(config, send), ...(send.expires !== undefined && pressing.has(send.channel) ? { press: ackPress(send.key) } : {}) },
       address: options.contacts.get(config.id)?.get(send.contact),
       delivery: (accepted) => ({ key: send.key, incident: send.incident, level: send.level, person: send.person, channel: send.channel, step: send.step, at: accepted.accepted, receipt: accepted.receipt }),
     }));

@@ -11,11 +11,10 @@
  * - No signal holds a token, a person or a text of the input. A signal names a drill only when this copy starts that drill.
  */
 import { Client, createProcedure, HttpTransport, pathToMethod, type AnyProcedure } from "@procedures/client";
-import { logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Logger, type Meter, type Tracer } from "@opentelemetry/api";
 import type { Instant } from "@mark1russell7/alerts";
 import * as z from "zod";
 import type { DrillDemand, DrillDemandOutcome } from "./drills.ts";
-import { SERVICE_NAME } from "./telemetry.ts";
+import { CALL_DURATION_METRIC, procedureSignals, type SignalSources } from "./procedure-signals.ts";
 import { TELL_BASE_PATH, type TellCallOptions } from "./tell-intake.ts";
 
 /** The path of the procedure that starts a run of a drill. */
@@ -25,7 +24,7 @@ export const DRILL_START_PATH: readonly string[] = Object.freeze(["alerts", "dri
 export const DRILL_START_KEY = "alerts.drill.start";
 
 /** The histogram of the calls of the procedure, with the name of the semantic conventions of OpenTelemetry. */
-export const DRILL_START_DURATION_METRIC = "rpc.server.call.duration";
+export const DRILL_START_DURATION_METRIC: string = CALL_DURATION_METRIC;
 
 /** The attribute of the span, the log record and the histogram with the outcome: a `DrillDemandOutcome`, or `invalid` for a bad input. */
 export const DRILL_START_OUTCOME_ATTRIBUTE = "alerts.drill.outcome";
@@ -61,66 +60,31 @@ export interface DrillIntake {
 }
 
 /** The options of `createDrillIntake`. */
-export interface DrillIntakeOptions {
+export interface DrillIntakeOptions extends SignalSources {
   /** This function starts one run of a drill (`Runtime.startDrill`). */
   readonly start: (drill: string) => DrillDemand;
   /** This function gets the outcome of each call, for the log of the program. */
   readonly onOutcome?: (outcome: DrillDemandOutcome | "invalid") => void;
-  /** The meter of the histogram. The default is the meter of the global provider at the call of `createDrillIntake`. */
-  readonly meter?: Meter;
-  /** The tracer of the span of each call. The default is the tracer `alerts-runtime` of the global tracer provider. */
-  readonly tracer?: Tracer;
-  /** The logger of the record of each call. The default is the logger `alerts-runtime` of the global logger provider. */
-  readonly logger?: Logger;
 }
 
 const drillStartSchema = z.strictObject({ drill: z.string().min(1).max(32) });
 
 /** This function gives the intake of the starts on demand. */
 export function createDrillIntake(options: DrillIntakeOptions): DrillIntake {
-  const calls = (options.meter ?? metrics.getMeter(SERVICE_NAME)).createHistogram(DRILL_START_DURATION_METRIC, {
-    unit: "s",
-    description: "The duration of each call of the procedure.",
-    advice: { explicitBucketBoundaries: [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10] },
-  });
-  const tracer = options.tracer ?? trace.getTracer(SERVICE_NAME);
-  const logger = options.logger ?? logs.getLogger(SERVICE_NAME);
-  const emit = (severity: "INFO" | "WARN" | "ERROR", body: string, attributes: Attributes): void => {
-    logger.emit({ eventName: DRILL_START_KEY, severityNumber: SeverityNumber[severity], severityText: severity, body, attributes: { ...attributes } });
-  };
+  const call = procedureSignals(DRILL_START_KEY, "A call to start a run of a drill failed.", options);
   return {
     start: (input) =>
-      tracer.startActiveSpan(DRILL_START_KEY, { kind: SpanKind.SERVER, attributes: { "rpc.method": DRILL_START_KEY } }, (span): DrillStartAnswer => {
-        const began = performance.now();
-        let counted: Attributes = {};
-        let named: Attributes = {};
-        try {
-          const parsed = drillStartSchema.safeParse(input);
-          const demand = parsed.success ? options.start(parsed.data.drill) : undefined;
-          const outcome = demand?.outcome ?? "invalid";
-          counted = { [DRILL_START_OUTCOME_ATTRIBUTE]: outcome };
-          // An id that the configuration does not have is a text of the caller. Thus no signal holds it.
-          if (parsed.success && outcome !== "unknown") named = { [DRILL_ID_ATTRIBUTE]: parsed.data.drill };
-          options.onOutcome?.(outcome);
-          if (demand?.outcome === "started") {
-            emit("INFO", "A call started one run of a drill.", { ...counted, ...named });
-            return { ok: true, at: demand.event.time, until: demand.until };
-          }
-          const reason = outcome as DrillStartRefusal;
-          emit("WARN", `A call started no run of a drill. ${DRILL_START_REFUSALS[reason]}`, { ...counted, ...named });
-          return { ok: false, reason, message: DRILL_START_REFUSALS[reason] };
-        } catch (error) {
-          // The signals get the name of the error only: its message can quote a value.
-          const name = error instanceof Error ? error.name : typeof error;
-          counted = { "error.type": name };
-          span.setStatus({ code: SpanStatusCode.ERROR, message: name });
-          emit("ERROR", "A call to start a run of a drill failed.", counted);
-          throw error;
-        } finally {
-          span.setAttributes({ ...counted, ...named });
-          span.end();
-          calls.record((performance.now() - began) / 1000, { "rpc.method": DRILL_START_KEY, ...counted });
-        }
+      call<DrillStartAnswer>(() => {
+        const parsed = drillStartSchema.safeParse(input);
+        const demand = parsed.success ? options.start(parsed.data.drill) : undefined;
+        const outcome = demand?.outcome ?? "invalid";
+        const counted = { [DRILL_START_OUTCOME_ATTRIBUTE]: outcome };
+        // An id that the configuration does not have is a text of the caller. Thus no signal holds it.
+        const named = parsed.success && outcome !== "unknown" ? { [DRILL_ID_ATTRIBUTE]: parsed.data.drill } : {};
+        options.onOutcome?.(outcome);
+        if (demand?.outcome === "started") return [{ ok: true, at: demand.event.time, until: demand.until }, { severity: "INFO", body: "A call started one run of a drill.", counted, named }];
+        const reason = outcome as DrillStartRefusal;
+        return [{ ok: false, reason, message: DRILL_START_REFUSALS[reason] }, { severity: "WARN", body: `A call started no run of a drill. ${DRILL_START_REFUSALS[reason]}`, counted, named }];
       }),
   };
 }

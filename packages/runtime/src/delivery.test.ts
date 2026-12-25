@@ -1861,6 +1861,32 @@ describe("the send limit in the passes of the runtime (AL-72)", () => {
     expect(parts.state.starts.filter((start) => (start.others ?? []).length === 9)).toHaveLength(BURST);
   });
 
+  it("does work in line with the count of persons in the pass that gives one private notice to each person", async () => {
+    // Each person has held alerts, thus the second pass gives each person a private notice of the send limit. A look at each
+    // notice for each person makes the work four times as large for two times the persons.
+    const work = async (count: number): Promise<{ readonly reads: number; readonly persons: number }> => {
+      let reads = 0;
+      const crowd = Array.from({ length: count }, (_, index): Recipient => ({ ...reader, watch: new Proxy({ ...reader.watch, person: `person-${String(index).padStart(3, "0")}` as PersonId }, {
+        get(target, key, receiver) {
+          if (key === "person") reads += 1;
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      }) }));
+      const { clock, log, runtime, sms } = openBurst({}, { sendLimits: LIMITS, throttle: DEFAULT_THROTTLE, recipients: crowd });
+      await runtime.pass();
+      const before = sms.send.length;
+      await clock.advance(MINUTE);
+      reads = 0;
+      await runtime.pass();
+      log.close();
+      return { reads, persons: new Set(sms.send.slice(before).map((message) => message.person)).size };
+    };
+    const small = await work(60);
+    const large = await work(120);
+    expect([small.persons, large.persons]).toEqual([60, 120]);
+    expect(large.reads).toBeLessThanOrEqual(2.2 * small.reads);
+  });
+
   const suppressed = (log: RuntimeLog) => [...log.read()].flatMap((event) => (event.type === "suppressed" ? [event.suppression] : []));
 
   it("(d) writes a suppressed event with its reason for each send under the bar of the throttle, and never sends it (AL-72 part 4)", async () => {

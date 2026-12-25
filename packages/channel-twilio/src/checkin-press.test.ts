@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  ACK_PRESS_TEXTS,
+  ACK_PRESS_TTL_S,
+  ackPressKey,
+  ackPressUrl,
   CHECK_IN_PRESS_PATH,
   CHECK_IN_PRESS_TEXTS,
   CHECK_IN_PRESS_TIMEOUT_MS,
@@ -124,5 +128,38 @@ describe("checkInPressFunction", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the press of an alert call", () => {
+  const ACK = { ack: "1", Digits: "1", CallSid: CALL };
+
+  it("writes one item with the SID of the call and a TTL of one day, and says that the alert is acknowledged", async () => {
+    const { ports, items, lines } = portsOf();
+    expect((await checkInPressFunction(ports, ACK)).body).toContain(said(ACK_PRESS_TEXTS.taken));
+    expect(items).toEqual([{ key: ackPressKey(CALL), data: { ack: true, at: "2026-01-02T03:04:05.000Z" }, ttl: 86_400 }]);
+    expect(ACK_PRESS_TTL_S).toBe(86_400);
+    expect(ackPressUrl("https://functions.example.net")).toBe(`https://functions.example.net${CHECK_IN_PRESS_PATH}?ack=1`);
+    expect(JSON.stringify(lines)).not.toContain(CALL);
+  });
+
+  it("writes nothing for each other key and for a bad SID of the call", async () => {
+    for (const digits of ["2", "11", "", undefined]) {
+      const { ports, items } = portsOf();
+      expect((await checkInPressFunction(ports, { ...ACK, Digits: digits })).body).toContain(said(ACK_PRESS_TEXTS.key));
+      expect(items).toEqual([]);
+    }
+    for (const sid of [undefined, "CA123", `CB${"0".repeat(32)}`]) {
+      const { ports, items, lines } = portsOf();
+      expect((await checkInPressFunction(ports, { ...ACK, CallSid: sid })).body).toContain(said(ACK_PRESS_TEXTS.refused));
+      expect(items).toEqual([]);
+      expect(lines).toHaveLength(1);
+    }
+  });
+
+  it("says that the acknowledgment did not go when the write fails", async () => {
+    const { ports, lines } = portsOf(() => Promise.reject(new Error("The resource was not found.")));
+    expect((await checkInPressFunction(ports, ACK)).body).toContain(said(ACK_PRESS_TEXTS.refused));
+    expect(lines.join(" ")).toContain("The resource was not found.");
   });
 });

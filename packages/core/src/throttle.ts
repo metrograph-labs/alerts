@@ -277,22 +277,25 @@ export function throttleRoutes(input: ThrottleInput): ThrottleResult {
       over,
     });
   }
-  // The suppressions of each report. A route with no delivery gets the first suppression of its person, episode and level.
-  const byReport = new Map<string, Suppression[]>();
-  for (const suppression of [...input.suppressions, ...added]) {
-    const list = byReport.get(suppression.incident);
-    if (list === undefined) byReport.set(suppression.incident, [suppression]);
-    else list.push(suppression);
+  // The first suppression of each report, person, episode and level. A route with no delivery gets its suppression. One look
+  // finds it: a burst suppresses one incident for each person, and a list for each report reads the square of the persons.
+  const firsts = new Map<string, Suppression>();
+  const firstKey = (report: string, person: PersonId, episode: number, level: Level): string => `${report} ${String(episode)} ${level} ${person}`;
+  for (const list of [input.suppressions, added]) {
+    for (const suppression of list) {
+      const key = firstKey(suppression.incident, suppression.person, suppression.episode, suppression.level);
+      if (!firsts.has(key)) firsts.set(key, suppression);
+    }
   }
   const suppressedOf = (entry: Route, route: number): Suppression | undefined => {
-    if (entry.deliveries.length > 0 || byReport.size === 0) return undefined;
+    if (entry.deliveries.length > 0 || firsts.size === 0) return undefined;
     for (const report of reportsOf[route]!) {
-      const found = byReport.get(report)?.find((suppression) => suppression.person === entry.person && suppression.episode === entry.episode && suppression.level === entry.policy.level);
+      const found = firsts.get(firstKey(report, entry.person, entry.episode, entry.policy.level));
       if (found !== undefined) return found;
     }
     return undefined;
   };
-  if (dropped.size === 0 && byReport.size === 0) return { routes: input.routes, suppressions: [] };
+  if (dropped.size === 0 && firsts.size === 0) return { routes: input.routes, suppressions: [] };
   return {
     routes: input.routes.map((entry, route) => {
       const sends = entry.plan.sends.filter((send) => !dropped.has(messageKey(send)));

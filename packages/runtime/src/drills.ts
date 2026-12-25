@@ -3,7 +3,7 @@
  * of each due drill. It also decides the start of a run on demand. It gives the acknowledgment of each run, and the next time
  * when a drill changes. The functions read no clock.
  */
-import { DRILL_KIND, drillDue, drillInCopy, drillInQuiet, drillLine, drillVerdict, missedDrillAt, nextDrillAt, type Acknowledgment, type DrillConfig, type DrillRun, type DrillSnapshot, type DrillWatch, type Instant, type QuietWindow, type Recipient } from "@mark1russell7/alerts";
+import { DRILL_KIND, drillDue, drillInCopy, drillInQuiet, drillLine, drillVerdict, missedDrillAt, nextDrillAt, type Acknowledgment, type Delivery, type DrillConfig, type DrillRun, type DrillSnapshot, type DrillWatch, type Instant, type QuietWindow, type Recipient, type Report, type ReportId } from "@mark1russell7/alerts";
 import { envelope, frameTag, type DrillDemandEvent, type DrillEvent } from "./events.ts";
 import { lastDrillStart, type RuntimeState } from "./state-shape.ts";
 
@@ -47,13 +47,39 @@ function plannedRuns(state: Pick<RuntimeState, "drills">, drill: string): DrillR
   return at === undefined ? [] : [{ drill, at }];
 }
 
+/** The part of a run report that names its run. */
+export type RunReport = Pick<Report, "id" | "onset">;
+
+/** The facts of a run: the ids of its reports, the sends and the acknowledgments. */
+export interface RunSignals {
+  readonly reports: ReadonlySet<ReportId>;
+  readonly deliveries: readonly Delivery[];
+  readonly acks: readonly Acknowledgment[];
+}
+
 /**
- * This function gives the last run of a drill in the state, or `undefined` before the first start. The run has the
- * first acknowledgment of the person of the drill on the channel of its path. That acknowledgment is of a run report of
- * the copy after the start. An acknowledgment in the user interface or on another channel does not test the path.
+ * This function gives the first acknowledgment that tests the path of a drill, for the run that starts at `at`. It is an
+ * acknowledgment of the person of the drill on the channel of the path, for a report of the run. An acknowledgment in the
+ * user interface or on another channel does not test the path.
  *
  * An acknowledgment by the link of a message (`link`) also tests the path. The channel of the path must deliver the run
  * report to the person before it. The person then opened the message of that channel, and pushed its button.
+ */
+export function pathAcknowledgment(drill: DrillConfig, at: Instant, { reports, deliveries, acks }: RunSignals): Acknowledgment | undefined {
+  const { channel } = drill.path;
+  const onPath = (ack: Acknowledgment): boolean =>
+    ack.via === channel || (ack.via === "link" && deliveries.some((delivery) => delivery.channel === channel && delivery.incident === ack.incident && delivery.person === ack.person && delivery.level === ack.level && delivery.at <= ack.at));
+  let first: Acknowledgment | undefined;
+  for (const ack of acks) {
+    if (ack.person !== drill.person || !onPath(ack) || ack.at < at || !reports.has(ack.incident)) continue;
+    if (first === undefined || ack.at < first.at) first = ack;
+  }
+  return first;
+}
+
+/**
+ * This function gives the last run of a drill in the state, or `undefined` before the first start. The run has the first
+ * acknowledgment that tests its path (`pathAcknowledgment`), for a run report of the copy after the start.
  */
 export function drillRunOf(state: Pick<RuntimeState, "drills" | "demands" | "merge">, copy: string, drill: DrillConfig): DrillRun | undefined {
   const at = lastDrillStart(state, drill.id);
@@ -62,15 +88,7 @@ export function drillRunOf(state: Pick<RuntimeState, "drills" | "demands" | "mer
   const reports = new Set(
     state.merge.reports.flatMap((report) => (report.kind.code === code && report.parameters["drill"]?.[0] === drill.id && report.parameters["copy"]?.[0] === copy && report.onset !== undefined && report.onset >= at ? [report.id] : [])),
   );
-  const { channel } = drill.path;
-  const onPath = (ack: Acknowledgment): boolean =>
-    ack.via === channel ||
-    (ack.via === "link" && state.merge.deliveries.some((delivery) => delivery.channel === channel && delivery.incident === ack.incident && delivery.person === ack.person && delivery.level === ack.level && delivery.at <= ack.at));
-  let acked: Instant | undefined;
-  for (const ack of state.merge.acks) {
-    if (ack.person !== drill.person || !onPath(ack) || ack.at < at || !reports.has(ack.incident)) continue;
-    if (acked === undefined || ack.at < acked) acked = ack.at;
-  }
+  const acked = pathAcknowledgment(drill, at, { reports, deliveries: state.merge.deliveries, acks: state.merge.acks })?.at;
   return acked === undefined ? { drill: drill.id, at } : { drill: drill.id, at, acked };
 }
 

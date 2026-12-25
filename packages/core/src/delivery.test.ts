@@ -139,6 +139,42 @@ describe("route", () => {
     expect(reads).toBeLessThanOrEqual(4 * count);
   });
 
+  it("reads a private incident only for its persons, not for each person", () => {
+    // A burst gives one private message to each person. A look at each message for each person reads the square of the persons.
+    const count = 200;
+    let reads = 0;
+    const people = Array.from({ length: count }, (_, index) => `person-${String(index).padStart(3, "0")}` as PersonId);
+    const recipients = people.map((one): Recipient => {
+      const base = recipient(one);
+      return { ...base, watch: new Proxy(base.watch, {
+        get(target, key, receiver) {
+          if (key === "person") reads += 1;
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      }) };
+    });
+    const incidents = people.map((one, index) => {
+      const id = index.toString(16).padStart(64, "0") as ReportId;
+      return incident({ anchor: id, reports: [id], addresses: [one] });
+    });
+    const routes = route(input({ recipients, incidents }));
+    expect(routes.map((entry) => entry.person)).toEqual(people);
+    expect(reads).toBeLessThanOrEqual(20 * count);
+  });
+
+  it("keeps the routes of a private incident for a person with a start or a delivery of it, and gives none to the others", () => {
+    const [addressed, delivered, alone, first, second, stranger] = ["a", "b", "c", "d", "e", "f"] as unknown as [PersonId, PersonId, PersonId, PersonId, PersonId, PersonId];
+    const recipients = [stranger, second, first, alone, delivered, addressed].map((who) => recipient(who));
+    const deliveries = [{ ...delivery("life-safety", 0, T0 - MINUTE), person: delivered, key: messageKey({ incident: anchor, level: "life-safety", person: delivered, step: 0 }) }];
+    const starts: EscalationStart[] = [{ ...start("life-safety", T0 - MINUTE), person: alone }, { ...start("life-safety", T0 - MINUTE, merged), person: first, others: [second] }];
+    const routes = route(input({ recipients, incidents: [incident({ addresses: [addressed] })], merge: { deliveries }, starts }));
+    expect(routes.map((entry) => entry.person)).toEqual([addressed, delivered, alone, first, second]);
+    // The incident no longer reaches the persons outside the addresses: their episodes end, and the message on the phone goes.
+    expect(routes.map((entry) => entry.freshEnd)).toEqual([false, true, true, true, true]);
+    expect(routes[1]!.plan.cancels.map((item) => item.person)).toEqual([delivered]);
+    expect(routes[0]!.plan.sends).toHaveLength(1);
+  });
+
   it("starts a new escalation at the assessed level, and sends its first step", () => {
     const routes = route(input());
     expect(summary(routes)).toEqual([{ level: "life-safety", state: "sent", fresh: true, sends: [0], cancels: [] }]);
