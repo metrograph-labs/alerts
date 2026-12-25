@@ -112,7 +112,7 @@ describe("the home of the Sync builders", () => {
     const folder = new URL(".", import.meta.url);
     const modules = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
     expect(modules).toContain("presses.ts");
-    expect(modules.filter((name) => readFileSync(new URL(name, folder), "utf8").includes("sync.twilio.com"))).toEqual([]);
+    expect(modules.filter((name) => readFileSync(new URL(name, folder), "utf8").includes("sync.twilio"))).toEqual([]);
   });
 });
 
