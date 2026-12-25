@@ -31,8 +31,8 @@ export type AckPressOutcome = "pressed" | "none" | "failed" | "no-service";
 export interface AckPressReadsOptions {
   /** This function gives the SID of the Sync service of the last good deploy, or undefined before it. */
   readonly service: () => string | undefined;
-  /** This function reads the press of one call. */
-  readonly read: (service: string, call: string) => Promise<AckPressReading>;
+  /** This function reads the press of one call. At the abort of the signal, it stops and throws. */
+  readonly read: (service: string, call: string, signal?: AbortSignal) => Promise<AckPressReading>;
   /** The meter of the histogram. The default is the meter of the global provider. */
   readonly meter?: Meter;
   /** The tracer of the span of each read. The default is the tracer of the global provider. */
@@ -71,8 +71,8 @@ export function callPresses(parts: CallPressParts): ((about: MessagePress["about
   };
 }
 
-/** This function gives the reader of the press of one call, with its telemetry. The reader does not throw. */
-export function ackPressReads(options: AckPressReadsOptions): (call: string) => Promise<AckPressReading> {
+/** This function gives the reader of the press of one call, with its telemetry. The reader does not throw. An abort gives a failed read. */
+export function ackPressReads(options: AckPressReadsOptions): (call: string, signal?: AbortSignal) => Promise<AckPressReading> {
   const durations = (options.meter ?? metrics.getMeter(SERVICE_NAME)).createHistogram(ACK_PRESS_READ_METRIC, {
     unit: "s",
     description: "The duration of each read of the press of the key 1 in an alert call.",
@@ -81,14 +81,14 @@ export function ackPressReads(options: AckPressReadsOptions): (call: string) => 
   const tracer = options.tracer ?? trace.getTracer(SERVICE_NAME);
   const logger = options.logger ?? logs.getLogger(SERVICE_NAME);
   let failing = false;
-  return (call) =>
+  return (call, signal) =>
     tracer.startActiveSpan(ACK_PRESS_READ, { kind: SpanKind.INTERNAL }, async (span): Promise<AckPressReading> => {
       const began = performance.now();
       const service = options.service();
       let reading: AckPressReading;
       let error: string | undefined;
       try {
-        reading = service === undefined ? { ok: false, message: "No good deploy of the outage call gave the Sync service of the presses." } : await options.read(service, call);
+        reading = service === undefined ? { ok: false, message: "No good deploy of the outage call gave the Sync service of the presses." } : await options.read(service, call, signal);
         if (!reading.ok && service !== undefined) error = "read";
       } catch (thrown) {
         // The message can quote the address of the request. Thus the signals and the reading get the name of the error only.

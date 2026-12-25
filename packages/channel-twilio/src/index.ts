@@ -22,6 +22,7 @@ import {
   type TwilioRequest,
 } from "@procedures/notify/twilio";
 import { twilioCallServices } from "./carrier.ts";
+import { CHECK_IN_PRESS_TIMEOUT_MS } from "./checkin-press.ts";
 import { TWILIO_PHONE_PATTERN, twilioCallDescriptor } from "./descriptor.ts";
 import { probeTwilioAccount } from "./probe.ts";
 import { callFailureOf, callStatusOf, twilioCallOf, type TwilioCallMapOptions } from "./map.ts";
@@ -75,8 +76,8 @@ export function twilioSetupProblems(credentials: TwilioCredentials, from: string
 }
 
 /**
- * The most ended calls with no press whose state the channel keeps. The state of such a call does not change, thus the next
- * read of it makes no request. An older call gets its requests again.
+ * The most ended calls with no press whose state the channel keeps. The state of such a call does not change after the time of
+ * a late write of the press (`CHECK_IN_PRESS_TIMEOUT_MS`). Thus a later read of it makes no request. An older call gets its requests again.
  */
 export const CALL_ENDED_LIMIT = 200;
 
@@ -92,9 +93,10 @@ export interface TwilioCallChannelOptions extends TwilioCallMapOptions {
   readonly now?: (() => Instant) | undefined;
   /**
    * This function reads the press of the key 1 in one alert call by the SID of the call (`readAckPress`). It does not throw. With it, the channel
-   * tells of an acknowledgment by its receipt. Without it, the channel has no acknowledgment.
+   * tells of an acknowledgment by its receipt. Without it, the channel has no acknowledgment. The signal aborts after half of `timeoutMs`.
+   * Then the function gives a failed read.
    */
-  readonly pressed?: ((call: string) => Promise<AckPressReading>) | undefined;
+  readonly pressed?: ((call: string, signal: AbortSignal) => Promise<AckPressReading>) | undefined;
   /** The cap of the spend. Without it, the channel makes each call. */
   readonly spend?: TwilioSpendGates | undefined;
 }
@@ -107,7 +109,9 @@ export interface TwilioCallChannelOptions extends TwilioCallMapOptions {
  * - A call that Twilio refused, did not authorize or limited gives its units back. A call with no answer keeps them, because it can have started.
  * - `status` does not throw. A receipt that the channel cannot read keeps the state `accepted`.
  * - With `pressed`, `status` gives `acknowledged` for a call whose person pressed the key 1. When the read of the press fails, the
- *   state of the call stays, and the next read tries again. An ended call with no press gets no more requests.
+ *   state of the call stays, and the next read tries again.
+ * - The read of the press has half of the time limit. Thus the state of the call comes in time when Sync hangs.
+ * - An ended call with no press gets no more requests after the time of a late write.
  * - `cancel` ends the call of a receipt in each state. It is idempotent: Twilio refuses the end of a call that it does not know, and the cancel ends with no error.
  * - `cancel({ copy })` does nothing. A call does not repeat, and Twilio keeps no tag on a call.
  * - `cancel` of a receipt with no valid call SID does nothing.
@@ -119,8 +123,8 @@ export function createTwilioCallChannel(options: TwilioCallChannelOptions): Chan
   const timeoutMs = options.timeoutMs ?? TWILIO_CALL_TIMEOUT_MS;
   const { pressed } = options;
   const descriptor = twilioCallDescriptor(pressed !== undefined);
-  // The state of each ended call with no press, by its SID.
-  const ended = new Map<string, DeliveryStatus>();
+  // The first read of each ended call with no press, by its SID. A read after the time of a late write gives the last state.
+  const ended = new Map<string, { readonly since: Instant; readonly last?: DeliveryStatus }>();
   const spend = options.spend;
   if (spend !== undefined && !(Number.isInteger(spend.units) && spend.units > 0)) throw new Error("The units of one call in the cap of the spend are not a whole count above 0.");
 
@@ -165,15 +169,16 @@ export function createTwilioCallChannel(options: TwilioCallChannelOptions): Chan
         return { state: "accepted", at, reason: `The receipt is not valid: ${errorMessage(error)}` };
       }
       const kept = ended.get(sid);
-      if (kept !== undefined) return kept;
-      // The read of the call comes first. Thus a press before the end of the call is in the map when the call has ended.
-      const result = await call(request);
-      const press = await pressed?.(sid);
+      if (kept?.last !== undefined) return kept.last;
+      // The two reads go at one time, and the read of the press ends first. Thus the state of the call comes in the limit of the caller.
+      const [result, press] = await Promise.all([call(request), pressed?.(sid, AbortSignal.timeout(timeoutMs / 2))]);
       if (press?.ok === true && press.at !== undefined) return { state: "acknowledged", at: press.at, reason: "The person pressed the key 1 in the call." };
       if (!result.ok) return { state: "accepted", at, reason: `The call was not read: ${result.errors.join(" ")}` };
       const status = callStatusOf(result, at);
       if (press?.ok === true && result.ended) {
-        ended.set(sid, status);
+        // A person can press the key and end the call at once. Then the Function writes the press after the end of the call.
+        const since = kept?.since ?? at;
+        ended.set(sid, at - since >= CHECK_IN_PRESS_TIMEOUT_MS ? { since, last: status } : { since });
         for (const old of ended.keys()) {
           if (ended.size <= CALL_ENDED_LIMIT) break;
           ended.delete(old);

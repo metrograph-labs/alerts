@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AckPressReading,
   CALL_ENDED_LIMIT,
+  CHECK_IN_PRESS_TIMEOUT_MS,
   CALL_LAST_SENTENCE,
   CALL_REPEATS,
   CALL_SAY_LIMIT,
@@ -320,14 +321,43 @@ describe("the acknowledgment by the key 1", () => {
     expect(asked).toEqual([SID, SID]);
   });
 
-  it("makes no more requests for an ended call with no press", async () => {
-    const fake = server(read("ringing"), read("completed"));
-    const channel = pressing(fake);
-    expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "accepted" });
-    const last = await channel.status({ receipt: { call: SID } });
+  it("makes no more requests for an ended call with no press after the time of a late write", async () => {
+    const fake = server(read("ringing"), read("completed"), read("completed"), read("completed"));
+    let now = AT;
+    const channel = channelOf(fake, { pressed: async () => ({ ok: true }), now: () => now });
+    const status = () => channel.status({ receipt: { call: SID } });
+    expect(await status()).toMatchObject({ state: "accepted" });
+    expect(await status()).toMatchObject({ state: "delivered" });
+    now += CHECK_IN_PRESS_TIMEOUT_MS - 1;
+    expect(await status()).toMatchObject({ state: "delivered" });
+    now += 1;
+    const last = await status();
     expect(last.state).toBe("delivered");
-    expect(await channel.status({ receipt: { call: SID } })).toEqual(last);
-    expect(fake.calls).toHaveLength(2);
+    expect(await status()).toEqual(last);
+    expect(fake.calls).toHaveLength(4);
+  });
+
+  it("finds a press that Sync gets after the first read of the ended call", async () => {
+    const channel = pressing(server(read("completed"), read("completed")), { ok: true }, { ok: true, at: AT - 1_000 });
+    expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "delivered" });
+    expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "acknowledged", at: AT - 1_000 });
+  });
+
+  it("gives the state of the call in the time limit when the read of the press hangs", async () => {
+    const timeoutMs = 400;
+    const hangs = (_call: string, signal: AbortSignal): Promise<AckPressReading> => new Promise((resolve) => signal.addEventListener("abort", () => resolve({ ok: false, message: "Sync did not answer." })));
+    const channel = channelOf(server(read("completed")), { timeoutMs, pressed: hangs });
+    const late = new Promise<string>((resolve) => setTimeout(() => resolve("late"), timeoutMs));
+    expect(await Promise.race([channel.status({ receipt: { call: SID } }), late])).toMatchObject({ state: "delivered", reason: expect.stringContaining("Sync did not answer.") });
+  });
+
+  it("starts the read of the press before the end of the read of the call", async () => {
+    const fake = server(read("completed"));
+    let asks = (): void => undefined;
+    const press = new Promise<void>((resolve) => (asks = resolve));
+    const slow: TwilioFetch = async (url, init) => (await press, fake.fetch(url, init));
+    const channel = channelOf(fake, { fetch: slow, pressed: async () => (asks(), { ok: true, at: AT }) });
+    expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "acknowledged" });
   });
 
   it("keeps the state of the call when the read of the press fails, and reads again at the next poll", async () => {
@@ -339,14 +369,23 @@ describe("the acknowledgment by the key 1", () => {
 
   it("keeps the state of a bounded count of ended calls", async () => {
     const sid = (n: number) => `CA${String(n).padStart(32, "0")}`;
-    const fake = server(...Array.from({ length: CALL_ENDED_LIMIT + 2 }, () => read("completed")));
-    const channel = pressing(fake);
-    for (let n = 0; n <= CALL_ENDED_LIMIT; n += 1) await channel.status({ receipt: { call: sid(n) } });
+    const fake = server(...Array.from({ length: 2 * CALL_ENDED_LIMIT + 2 }, () => read("completed")));
+    let now = AT;
+    const channel = channelOf(fake, { pressed: async () => ({ ok: true }), now: () => now });
+    const all = async (): Promise<void> => {
+      for (let n = 0; n < CALL_ENDED_LIMIT; n += 1) await channel.status({ receipt: { call: sid(n) } });
+    };
+    await all();
+    now += CHECK_IN_PRESS_TIMEOUT_MS;
+    await all();
+    await all();
+    expect(fake.calls).toHaveLength(2 * CALL_ENDED_LIMIT);
+    // One more ended call moves the oldest call out of the kept states, thus the read of the oldest call goes again.
+    await channel.status({ receipt: { call: sid(CALL_ENDED_LIMIT) } });
     await channel.status({ receipt: { call: sid(1) } });
-    expect(fake.calls).toHaveLength(CALL_ENDED_LIMIT + 1);
-    // The oldest call left the kept states, thus its read goes again.
+    expect(fake.calls).toHaveLength(2 * CALL_ENDED_LIMIT + 1);
     await channel.status({ receipt: { call: sid(0) } });
-    expect(fake.calls).toHaveLength(CALL_ENDED_LIMIT + 2);
+    expect(fake.calls).toHaveLength(2 * CALL_ENDED_LIMIT + 2);
   });
 });
 

@@ -34,9 +34,10 @@ const PLACE: WatchedPlace = { id: "place:a" as PlaceId, codes: [{ system: "ugc",
 function twilio(now: () => number) {
   const calls: string[] = [];
   const items: CheckInPressItem[] = [];
-  const sync = { up: true };
+  const sync = { up: true, hangs: false };
   const fetch: TwilioFetch = async (url, init) => {
     const answer = (status: number, body: unknown) => ({ status, text: async () => JSON.stringify(body), headers: { get: () => null } });
+    if (url.includes("/Maps/presses/Items") && sync.hangs) return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
     if (url.includes("/Maps/presses/Items")) return sync.up ? answer(200, { items: items.map(({ key, data }) => ({ key, data })), meta: { next_page_url: null } }) : answer(503, {});
     if (init.method === "POST") {
       calls.push(new URLSearchParams(init.body ?? "").get("Twiml") ?? "");
@@ -59,8 +60,8 @@ function open(options: { readonly callAck?: boolean } = {}) {
   const now = () => clock.now();
   const server = twilio(now);
   const press = callPresses({ base: () => BASE, service: () => SERVICE, callAck: options.callAck ?? true });
-  const reads = ackPressReads({ service: () => SERVICE, read: (service, call) => readAckPress({ credentials: CREDENTIALS, fetch: server.fetch, service, call }) });
-  const call = createTwilioCallChannel({ credentials: CREDENTIALS, from: "+99900000001", fetch: server.fetch, now, ...(options.callAck === false ? {} : { press, pressed: reads }) });
+  const reads = ackPressReads({ service: () => SERVICE, read: (service, call, signal) => readAckPress({ credentials: CREDENTIALS, fetch: server.fetch, service, call }, signal) });
+  const call = createTwilioCallChannel({ credentials: CREDENTIALS, from: "+99900000001", fetch: server.fetch, now, timeoutMs: 200, ...(options.callAck === false ? {} : { press, pressed: reads }) });
   const pushed: Message[] = [];
   const describePush: ChannelDescriptor = { id: PUSH, title: "Push", dependsOn: [], uses: ["internet", "dns"], breaksThrough: true, repeats: false, ack: "none", maxTitle: 250, maxBody: 1024 };
   const push: ChannelProcedures = {
@@ -82,7 +83,7 @@ function open(options: { readonly callAck?: boolean } = {}) {
   });
   const step = async (by: number) => {
     await clock.advance(by);
-    await runtime.pass();
+    return runtime.pass();
   };
   return { clock, log, runtime, server, pushed, step };
 }
@@ -125,6 +126,21 @@ describe("the key 1 of an alert call", () => {
     expect(drillRunOf(runtime.state(), COPY, DRILL)?.acked).toBeUndefined();
     expect(pushed).toEqual([]);
     server.sync.up = true;
+    await step(30 * SECOND);
+    await step(SECOND);
+    expect(drillRunOf(runtime.state(), COPY, DRILL)?.acked).toBe(T0);
+    log.close();
+  });
+
+  it("takes the press after a time with a Sync that hangs, and the state of the call still comes", { timeout: 5_000 }, async () => {
+    const { log, runtime, server, pushed, step } = open();
+    await runtime.pass();
+    await server.press(1, "1");
+    server.sync.hangs = true;
+    for (let poll = 0; poll < 3; poll += 1) expect((await step(30 * SECOND)).delivery?.failures).toEqual([]);
+    expect(drillRunOf(runtime.state(), COPY, DRILL)?.acked).toBeUndefined();
+    expect(pushed).toEqual([]);
+    server.sync.hangs = false;
     await step(30 * SECOND);
     await step(SECOND);
     expect(drillRunOf(runtime.state(), COPY, DRILL)?.acked).toBe(T0);

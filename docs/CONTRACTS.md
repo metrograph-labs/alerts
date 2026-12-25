@@ -527,7 +527,7 @@ The ledger of the gaps tells why a check was down. A gap is one down span of the
 - The cause `asleep` is a forward step of the wall clock longer than the poll period. The cause `blocked` is a block of the event loop longer than the poll period (`hostSleeps`).
 - The cause `stalled` is a time with no fetch round and with no start, sleep or block in it.
 - The cause `offline` is a time in which each fetch failed. The ledger takes 12 samples of the fetches of a gap, and only for a gap that the other facts do not explain.
-- The cause `refused` is a refused send of a kind that is a fault, up to the next try of the send. For the shared check, a channel that reaches only a machine does not count.
+- The cause `refused` is a refused send of a kind that is a fault, up to the next try of the send or the next delivery on the channel. For the shared check, a channel that reaches only a machine does not count.
 - Each cause has the time of the gap that its facts cover. The cause of a gap is the one with the longest time.
 - A gap has the cause `unknown` when all the facts cover less than half of it. Thus the ledger does not hide a gap with no known cause.
 - For each check, `byCause` has the count and the down time of the gaps of each cause. Thus the largest cause of the down time is the first entry.
@@ -2661,8 +2661,8 @@ An alert call can ask for the key 1. The press is the acknowledgment of the pers
 - The address of the press holds only `ack=1`. The key of the Sync item is `ack:<call SID>`, and the item expires after 1 day.
 - The copy reads the press with the state of the call (`readAckPress`). Thus a restart loses no press, and each poll of the call can find it.
 - A press gives the state `acknowledged` with the time of the press. The delivery step writes the acknowledgment, and the next step of the escalation does not go.
-- An ended call with no press keeps its state in the channel, and gets no more requests (`CALL_ENDED_LIMIT`).
-- A failed read of the press does not change the state of the call. Thus an outage of Sync does not open the line of a channel that is down.
+- The press Function can write a press up to 8 seconds after the end of the call (`CHECK_IN_PRESS_TIMEOUT_MS`). A read after that time with no press keeps the state of the call in the channel. Then the call gets no more requests (`CALL_ENDED_LIMIT`).
+- A failed read of the press does not change the state of the call. The read of the press goes at the same time as the read of the call, and it has half of the time limit. Thus a Sync that fails or hangs does not open the line of a channel that is down.
 
 Each read has a span `alerts.ack_press.read`, and the histogram `alerts.ack_press.read.duration` counts it. The attribute `alerts.ack_press.outcome` is `pressed`, `none`, `failed` or `no-service`. A press gives a log record, and so does the first failure after a good read. No signal holds a SID, a key or a phone number.
 

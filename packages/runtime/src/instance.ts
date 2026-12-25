@@ -2403,7 +2403,7 @@ function twilioChannel(options: InstanceOptions, spend: readonly SpendConfig[] |
       : {
           pressed: ackPressReads({
             service: acks.service,
-            read: (service, call) => readAckPress({ credentials, fetch, service, call }),
+            read: (service, call, signal) => readAckPress({ credentials, fetch, service, call }, signal),
             ...(options.meter === undefined ? {} : { meter: options.meter }),
           }),
         }),
