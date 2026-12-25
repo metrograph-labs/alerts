@@ -1777,6 +1777,52 @@ describe("the send limit in the passes of the runtime (AL-72)", () => {
     log.close();
   });
 
+  it("sends no message a second time when an earlier build reads the start of many persons, for example after a rollback (AL-155)", async () => {
+    // Two steps, and limits that hold nothing: each person gets each step of each incident.
+    const policies: EscalationPolicy[] = [{ ...NOTICE, steps: [{ channel: SMS, at: 0 }, { channel: SMS, at: 5 * MINUTE }] }];
+    const crowd = Array.from({ length: 5 }, (_, index): Recipient => ({ ...reader, watch: { ...reader.watch, person: `person-${String(index)}` as PersonId }, policies }));
+    const extra = { recipients: crowd, sendLimits: { window: 60 * MINUTE, notice: 1000, urgent: 1000 } };
+    // An earlier build reads only `person` of a start. Thus this log gives the starts with no `others`.
+    const earlier = (log: RuntimeLog): RuntimeLog => ({
+      ...log,
+      *read(...args) {
+        for (const event of log.read(...args)) {
+          if (event.type !== "escalation") yield event;
+          else {
+            const { others: _, ...start } = event.start;
+            yield { ...event, start };
+          }
+        }
+      },
+    });
+    const run = async (rollback: boolean) => {
+      const first = openBurst({}, extra);
+      await first.runtime.pass();
+      const before = first.sms.send.length;
+      const second = openBurst({}, extra, rollback ? earlier(first.log) : first.log, first.clock);
+      // The state of the earlier build has a start of only the first person of each record.
+      const known = second.runtime.state().starts.flatMap((start) => personsOfStart(start)).length;
+      const counts: number[] = [];
+      for (let minute = 0; minute < 20; minute += 1) {
+        await first.clock.advance(MINUTE);
+        await second.runtime.pass();
+        counts.push(second.sms.send.length);
+      }
+      first.log.close();
+      return { before, known, counts, sends: [...first.sms.send, ...second.sms.send].map((message) => message.key).sort(compareCodeUnits) };
+    };
+    const same = await run(false);
+    const rolledBack = await run(true);
+    expect(same.before).toBeGreaterThanOrEqual(BURST * 5);
+    expect(same.known).toBe(BURST * 5);
+    expect(rolledBack.known).toBe(BURST);
+    expect(new Set(rolledBack.sends).size).toBe(rolledBack.sends.length);
+    expect(rolledBack.sends).toEqual(same.sends);
+    expect(rolledBack.sends).toHaveLength(2 * BURST * 5);
+    // The second step also comes at its time.
+    expect(rolledBack.counts).toEqual(same.counts);
+  });
+
   it("gives the same events and sends for the routes in parts, and keeps only the routes with work (AL-155)", async () => {
     const crowd = (count: number) => Array.from({ length: count }, (_, index): Recipient => {
       const person = `person-${String(index).padStart(2, "0")}` as PersonId;
