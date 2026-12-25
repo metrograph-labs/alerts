@@ -53,6 +53,7 @@ const dark = (from: number, to: number): RuntimeEvent => ({ ...envelope("dark", 
 const step = (at: number, size: number): RuntimeEvent => ({ ...envelope("clock", `clock:${String(at)}`, at), size });
 const block = (at: number, size: number): RuntimeEvent => ({ ...envelope("loop", `loop:${String(at)}`, at), size });
 const refused = (at: number, retryAt: number, channel: ChannelId, kind: RefusalKind = "auth"): RuntimeEvent => ({ ...envelope("refused", `refused:${channel}:${String(at)}`, at), key: "secret-key", channel, kind, retryAt });
+const delivered = (at: number, channel: ChannelId): RuntimeEvent => ({ ...envelope("delivery", `delivery:${channel}:${String(at)}`, at), delivery: { key: `key-${String(at)}`, incident: "incident-1", person: "person-1", channel, level: "notice", at, state: "accepted", receipt: {} } }) as unknown as RuntimeEvent;
 // One fetch round in each minute, with two sources.
 const fetches = (from: number, to: number, failed: boolean): RuntimeEvent[] =>
   Array.from({ length: Math.floor((to - from) / MINUTE) * 2 }, (_, index) => {
@@ -140,6 +141,16 @@ describe("the ledger of the gaps", () => {
       [COPY, at(1), "unknown"],
       [COPY, T0, "refused"],
       ["joint", T0, "unknown"],
+    ]);
+  });
+
+  it("ends a refusal at the next delivery on its channel, and keeps it after a delivery on another channel", () => {
+    const start = T0 + 2 * MINUTE;
+    write(...gap(start, start + 10 * MINUTE), refused(T0, T0 + 10 * MINUTE, PUSH), delivered(T0 + MINUTE, PUSH), ...fetches(start, start + 10 * MINUTE, true));
+    write(...gap(at(1), at(1) + 10 * MINUTE), delivered(at(1), PUSH), refused(at(1), at(1) + 10 * MINUTE, PUSH), delivered(at(1) + MINUTE, MACHINE));
+    expect(ledgerOf(T0 - DAY, at(2)).gaps.map((item) => [item.start, item.cause, item.causes.map((cause) => cause.cause)])).toEqual([
+      [at(1), "refused", ["refused"]],
+      [start, "offline", ["offline"]],
     ]);
   });
 

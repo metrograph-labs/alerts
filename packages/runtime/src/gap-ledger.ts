@@ -10,7 +10,8 @@
  * - `blocked`: the event loop was blocked for longer than the poll period (`hostSleeps`).
  * - `stalled`: the copy started no fetch round, with no start, no sleep and no block in that time.
  * - `offline`: the fetches of the copy failed one after the other. Then the network of the copy did not operate.
- * - `refused`: a channel refused a send. The heartbeat sends no success ping until the next try of the send.
+ * - `refused`: a channel refused a send. The heartbeat sends no success ping until the next try of the send, or until the
+ *   channel accepts a later send.
  *
  * Each cause has the time of the gap that its facts cover. A gap has the cause with the longest time. When all the facts
  * cover less than `EXPLAINED_SHARE` of the gap, its cause is `unknown`. Thus a short fact does not explain a long gap.
@@ -123,7 +124,7 @@ export interface GapFacts {
   readonly dark: readonly IntegerRange[];
   readonly steps: readonly ClockStep[];
   readonly blocks: readonly LoopBlock[];
-  /** The refusals that make the heartbeat fail, each from its time to the next try of the send. */
+  /** The refusals that make the heartbeat fail. Each one ends at the next try of the send, or at the next delivery on its channel. */
   readonly refusals: readonly (IntegerRange & { readonly channel: ChannelId })[];
   /** This function gives the times between `start` and `end` in which each fetch failed. The ledger calls it only for a gap that the other facts do not explain. */
   readonly failed: (start: Instant, end: Instant) => RangeSet;
@@ -195,6 +196,7 @@ export function readGapLedger(path: string, input: GapLedgerInput, sql: SqlTrace
     const since = (type: RuntimeEvent["type"], from: Instant): RuntimeEvent[] => Array.from(own.iterate(type, new Date(from).toISOString()), (row) => parseEvent(JSON.parse(String(row["body"]))));
     // A flip before the window gives the state at its start, and a start before the window can hold the pings in it.
     const before = input.from - Math.max(0, ...input.checks.map((check) => check.settle));
+    const refusals = refusalSpans(db, new Date(before - DAY).toISOString());
     return gapLedger(
       {
         flips: since("flip", 0).flatMap((event) => (event.type === "flip" ? [{ check: event.check, at: event.flipAt, up: event.up, ...(event.spanStart === undefined ? {} : { spanStart: event.spanStart }) }] : [])),
@@ -202,7 +204,7 @@ export function readGapLedger(path: string, input: GapLedgerInput, sql: SqlTrace
         dark: since("dark", before).flatMap((event) => (event.type === "dark" && event.from < event.time ? [{ start: event.from, end: event.time }] : [])),
         steps: since("clock", before).flatMap((event) => (event.type === "clock" ? [{ at: event.time, size: event.size }] : [])),
         blocks: since("loop", before - DAY).flatMap((event) => (event.type === "loop" && event.size > input.period ? [{ at: event.time, size: event.size }] : [])),
-        refusals: since("refused", before - DAY).flatMap((event) => (event.type === "refused" && REFUSAL_FAULTS[event.kind] && event.retryAt > event.time ? [{ channel: event.channel, start: event.time, end: event.retryAt }] : [])),
+        refusals,
         failed: failedFetches(db),
       },
       input,
@@ -210,6 +212,25 @@ export function readGapLedger(path: string, input: GapLedgerInput, sql: SqlTrace
   } finally {
     db.close();
   }
+}
+
+// The spans in which a refusal stops the pings. A delivery on the channel after the refusal ends the span, as in `heldOf` of the
+// heartbeat. The order of the log decides, because the step writes the refusals of a pass after its deliveries.
+function refusalSpans(db: ReturnType<typeof openDatabase>, since: string): GapFacts["refusals"] {
+  const spans: { readonly channel: ChannelId; readonly start: Instant; end: Instant }[] = [];
+  const open = new Map<ChannelId, (typeof spans)[number][]>();
+  for (const row of db.prepare("SELECT body FROM events WHERE type IN ('refused', 'delivery') AND at >= ? ORDER BY seq").iterate(since)) {
+    const event = parseEvent(JSON.parse(String(row["body"])));
+    if (event.type === "refused" && REFUSAL_FAULTS[event.kind] && event.retryAt > event.time) {
+      const span = { channel: event.channel, start: event.time, end: event.retryAt };
+      spans.push(span);
+      open.set(event.channel, [...(open.get(event.channel) ?? []), span]);
+    } else if (event.type === "delivery") {
+      for (const span of open.get(event.delivery.channel) ?? []) span.end = Math.max(span.start, Math.min(span.end, event.time));
+      open.delete(event.delivery.channel);
+    }
+  }
+  return spans.filter((span) => span.end > span.start);
 }
 
 // The times in which the fetches of this copy failed one after the other, from samples of its fetch events. The type
