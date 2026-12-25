@@ -394,12 +394,16 @@ export function routerOf(input: Omit<RouteInput, "recipients">): (recipients: re
     const sharedStarts = starts.filter((item) => item.others !== undefined);
     const deliveriesBy = Map.groupBy(deliveries, (item) => item.person);
     const acksBy = Map.groupBy(acks, (item) => item.person);
-    return [{ incident, reports, foreign, end, places, endsBy, startsBy, sharedStarts, deliveriesBy, acksBy }];
+    // A private incident reaches only its addresses. Another person has a route only with a start or a delivery of it. Thus a
+    // burst that gives one private message to each person does not read the square of the persons.
+    const persons = incident.addresses === undefined ? undefined : new Set<PersonId>([...incident.addresses, ...startsBy.keys(), ...sharedStarts.flatMap(personsOfStart), ...deliveriesBy.keys()]);
+    return [{ incident, reports, foreign, end, places, endsBy, startsBy, sharedStarts, deliveriesBy, acksBy, persons }];
   });
   return (recipients) => {
     const routes: Route[] = [];
-    for (const { incident, reports, foreign, end, places, endsBy, startsBy, sharedStarts, deliveriesBy, acksBy } of prepared) {
-      for (const recipient of recipients) {
+    const recipientsBy = Map.groupBy(recipients, (recipient) => recipient.watch.person);
+    for (const { incident, reports, foreign, end, places, endsBy, startsBy, sharedStarts, deliveriesBy, acksBy, persons } of prepared) {
+      for (const recipient of persons === undefined ? recipients : [...persons].flatMap((person) => recipientsBy.get(person) ?? [])) {
         const person = recipient.watch.person;
         const policyOf = (level: Level): EscalationPolicy | undefined => policyFor(recipient.policies, level, incident);
         const myEnds = endsBy.get(person) ?? [];

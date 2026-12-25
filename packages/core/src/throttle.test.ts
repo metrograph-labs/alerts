@@ -149,6 +149,34 @@ describe("throttleRoutes", () => {
     expect(later.routes[0]?.suppressed?.key).toBe(first.suppressions[0]?.key);
   });
 
+  it("gives a route its first suppression, whatever the count of suppressions of its incident for other persons and levels", () => {
+    const base = { key: "one", incident: idOf(1), level: "notice", person, episode: 0, step: 0, channel: pushover, at: T0 - 2 * MINUTE, reason: "same-level", over: "notice" } as const satisfies Suppression;
+    const near: readonly Suppression[] = [{ ...base, person: other }, { ...base, level: "urgent" }, { ...base, episode: 1 }, { ...base, incident: idOf(2) }];
+    const first: Suppression = { ...base, reason: "lower-level" };
+    const route = throttled({ routes: [{ ...entry(1), plan: { ...entry(1).plan, sends: [] } }], deliveries: [], suppressions: [...near, first, base], now: T0 }).routes[0]!;
+    expect(route.suppressed).toBe(first);
+    expect(throttled({ routes: [{ ...entry(1), plan: { ...entry(1).plan, sends: [] } }], deliveries: [], suppressions: near, now: T0 }).routes[0]!.suppressed).toBeUndefined();
+  });
+
+  it("reads each suppression a fixed number of times, not one time for each person of the incident", () => {
+    const count = 300;
+    let reads = 0;
+    const people = Array.from({ length: count }, (_, index) => `person-${String(index)}` as PersonId);
+    const suppressions = people.map((who): Suppression => {
+      const item: Suppression = { key: who, incident: idOf(1), level: "notice", person: who, episode: 0, step: 0, channel: pushover, at: T0 - MINUTE, reason: "same-level", over: "notice" };
+      return new Proxy(item, {
+        get(target, key, receiver) {
+          if (key === "person") reads += 1;
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      });
+    });
+    const routes = people.map((who): Route => ({ ...entry(1, { who }), plan: { ...entry(1, { who }).plan, sends: [] } }));
+    const result = throttled({ routes, deliveries: [], suppressions, now: T0 });
+    expect(result.routes.filter((route) => route.suppressed?.person === route.person)).toHaveLength(count);
+    expect(reads).toBeLessThanOrEqual(4 * count);
+  });
+
   it("sends one message of each level in one pass, the earliest due first, and stops the rest", () => {
     const routes = [entry(3, { due: T0 + 2 * SECOND }), entry(1, { due: T0 }), entry(2, { due: T0 + SECOND }), entry(4, { level: "urgent", due: T0 + 3 * SECOND }), entry(5, { level: "urgent", due: T0 + 4 * SECOND })];
     const result = throttled({ routes, deliveries: [], suppressions: [], now: T0 + 5 * SECOND });
