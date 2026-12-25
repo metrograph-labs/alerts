@@ -9,6 +9,13 @@ allowBuilds:
   # Its install script only checks the native package, which pnpm installs as an optional dependency.
   "@swc/core": false
 
+# Each override closes an advisory of a transitive package. No release of its parent has the repair.
+overrides:
+  # linkedom asks for htmlparser2 ^10, which asks for domutils ^3. That domutils has GHSA-42h4-gpjh-8xhf,
+  # GHSA-67qx-9g9r-35qr and four more. linkedom uses only the class Parser, which does not call domutils.
+  # End: a linkedom that accepts htmlparser2 12.
+  "htmlparser2>domutils": "^4.1.0"
+
 # Our own packages: the release train updates them, so the release age check of pnpm does not apply to them.
 minimumReleaseAgeExclude:
   - "@mark1russell7/*"
