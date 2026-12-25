@@ -2,7 +2,7 @@ import type { ChannelId, PersonId } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { CHANNEL_ID } from "./descriptor.ts";
 import type { OutageList } from "./outage.ts";
-import { CHECK_IN_PRESS_MAP, CHECK_IN_PRESS_TEXTS, type CheckInPressItem } from "./checkin-press.ts";
+import { ACK_PRESS_TEXTS, ackPressKey, CHECK_IN_PRESS_MAP, CHECK_IN_PRESS_TEXTS, type CheckInPressItem } from "./checkin-press.ts";
 import {
   checkInRuntimeHandler,
   recordCheckInPress,
@@ -306,6 +306,16 @@ describe("checkInRuntimeHandler", () => {
     expect(written[0]).toMatchObject({ map: CHECK_IN_PRESS_MAP, key: `slot-b.daily.${event.CallSid}`, itemTtl: 3_600 });
     expect(response.headers).toEqual([["Content-Type", "text/xml"]]);
     expect(response.bodies[0]).toContain(CHECK_IN_PRESS_TEXTS.taken);
+  });
+
+  it("writes the press of an alert call to the same map with a TTL of one day", async () => {
+    const response = fakeResponse();
+    const handler = checkInRuntimeHandler(() => globalsOf(JSON.stringify(LIST), [], response));
+    const { maps, written } = fakeMaps();
+    const { context } = contextWith(`IS${"0".repeat(32)}`, maps);
+    await new Promise<unknown>((resolve) => handler(context, { ack: "1", Digits: "1", CallSid: event.CallSid }, (_error, answer) => resolve(answer)));
+    expect(written).toEqual([expect.objectContaining({ map: CHECK_IN_PRESS_MAP, key: ackPressKey(event.CallSid), itemTtl: 86_400 })]);
+    expect(response.bodies[0]).toContain(ACK_PRESS_TEXTS.taken);
   });
 
   it("says the text refused when the context has no Sync service, and writes nothing", async () => {

@@ -11,6 +11,7 @@ import {
   COPY_FORMAT,
   escalate,
   reportId,
+  DRILL_SUBJECT,
   failureMessage,
   HEALTH_FORMAT,
   healthPayloadSchema,
@@ -36,7 +37,7 @@ import {
   type SpendConfig,
   type TellConfig,
 } from "@mark1russell7/alerts";
-import type { TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
+import { CALL_LAST_SENTENCE, type TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
 import { WEBHOOK_CHANNEL, WEBHOOK_EVENT, type WebhookFetch } from "@mark1russell7/alerts-channel-webhook";
 import { EMAIL_CHANNEL, type EmailRaw, type EmailTransport, type SmtpConnection } from "@mark1russell7/alerts-channel-email";
 import { MESH_CHANNEL, type LineReader, type LinkRunner } from "@mark1russell7/alerts-channel-mesh";
@@ -2283,6 +2284,25 @@ describe("the Twilio call channel of the instance", () => {
     const posts = (resource: string) => calls.filter((entry) => entry.method === "POST" && entry.url.endsWith(resource));
     return { fetch, calls, made: () => posts("/Calls.json"), texts: () => posts("/Messages.json") };
   }
+
+  it("takes a drill of the call path only with the switch callAck, and asks for no key before a deploy of the Functions", async () => {
+    const base = calling([SPEND]);
+    const person0 = base.people[0]!;
+    const watch = { ...person0.watch, subjects: [...(person0.watch.subjects ?? []), { system: DRILL_SUBJECT }] };
+    const drill = { id: "call-weekly", person, path: { kind: "channel" as const, channel: call }, every: 6 * 24 * 3_600_000, window: { zone: "America/Chicago", start: "11:00", end: "17:00", days: [6] }, ackWithin: 30 * 60_000 };
+    const config: AlertConfig = { ...base, people: [{ ...person0, watch }, ...base.people.slice(1)], drills: [drill], outage: { people: [{ person, chain: { steps: [call] } }] } };
+    const secrets = store({ ...SECRETS, ...TWILIO, OUTAGE_TOKEN: "t".repeat(64) });
+    const more = (twilio: ReturnType<typeof twilioServer>) => ({ twilio: twilio.fetch, spendStore: memoryQuotaStore() });
+    expect(messageOf(() => open(secrets, config, undefined, undefined, more(twilioServer())))).toContain("The drill call-weekly");
+    const twilio = twilioServer();
+    const { instance, clock } = open(secrets, { ...config, callAck: true }, undefined, undefined, more(twilio));
+    await finish(clock, instance.runtime.pass());
+    expect(twilio.made().length).toBeGreaterThan(0);
+    for (const made of twilio.made()) {
+      expect(made.fields["Twiml"]).toContain(CALL_LAST_SENTENCE);
+      expect(made.fields["Twiml"]).not.toContain("<Gather");
+    }
+  });
 
   it("calls the person with the keys of the secrets, counts the call in the cap, and reads the balance", async () => {
     const twilio = twilioServer();

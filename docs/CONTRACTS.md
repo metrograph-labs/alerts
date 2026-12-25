@@ -2408,6 +2408,8 @@ Each call has a span and a log record with the name `alerts.drill.start`. The hi
 - The span and the log record have the id of the drill in `alerts.drill.id`, only for a drill that this copy starts.
 - The log of the program gets one line with the outcome. No signal holds a token or a person.
 
+A drill of the call path needs the switch `callAck` (the section The key 1 of an alert call). Without it, a call gives no acknowledgment, and `drillProblems` refuses the drill.
+
 The next steps are these:
 
 - A drill of the outage call.
@@ -2615,6 +2617,24 @@ The procedure `alerts.ack` takes `{ key }` and writes one acknowledgment with th
 - An acknowledgment before the delivery can be of an earlier episode. It does not cover the delivery, thus a push then writes a new one.
 
 Each call has a span `alerts.ack`, and the histogram `rpc.server.call.duration` counts it. The attribute `alerts.ack.outcome` tells the result, and `error.type` tells an error. The log of the program gets one line with the outcome. No signal holds the token or the key.
+
+#### The key 1 of an alert call
+
+An alert call can ask for the key 1. The press is the acknowledgment of the person, as the button of a push is. The switch `callAck: true` of the configuration turns it on for each copy.
+
+- A channel with `ackKey` in its descriptor can take the key. The Twilio call channel has it. With the switch, its `ack` is `poll`. Without the switch, its `ack` is `none`, as before.
+- The switch needs the entry `outage`, because the press Function is on the service of the outage call. `loadConfig` refuses the switch without the entry, or with no channel that has `ackKey`.
+- The message of the call gets the field `press` with the text `ACK_PRESS_TEXT` (`ackPress`). A message to a contact gets it only when the message asks for a receipt.
+- The call says this text in place of its last sentence. Before a good deploy of the Functions, the call asks for no key and says its last sentence.
+- The address of the press holds only `ack=1`. The key of the Sync item is `ack:<call SID>`, and the item expires after 1 day.
+- The copy reads the press with the state of the call (`readAckPress`). Thus a restart loses no press, and each poll of the call can find it.
+- A press gives the state `acknowledged` with the time of the press. The delivery step writes the acknowledgment, and the next step of the escalation does not go.
+- An ended call with no press keeps its state in the channel, and gets no more requests (`CALL_ENDED_LIMIT`).
+- A failed read of the press does not change the state of the call. Thus an outage of Sync does not open the line of a channel that is down.
+
+Each read has a span `alerts.ack_press.read`, and the histogram `alerts.ack_press.read.duration` counts it. The attribute `alerts.ack_press.outcome` is `pressed`, `none`, `failed` or `no-service`. A press gives a log record, and so does the first failure after a good read. No signal holds a SID, a key or a phone number.
+
+The cost: each poll of an open call makes one more request, and each press is one write.
 
 #### The press of the key 1 in a reminder call
 

@@ -4,7 +4,7 @@
  * account. The requests of the Twilio API come from `@procedures/notify/twilio`.
  */
 
-import { COPY_ID, type ChannelProcedures, type Instant, type SendOutcome } from "@mark1russell7/alerts";
+import { COPY_ID, type ChannelProcedures, type DeliveryStatus, type Instant, type SendOutcome } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
 import {
   callTwilio,
@@ -25,6 +25,7 @@ import { twilioCallServices } from "./carrier.ts";
 import { TWILIO_PHONE_PATTERN, twilioCallDescriptor } from "./descriptor.ts";
 import { probeTwilioAccount } from "./probe.ts";
 import { callFailureOf, callStatusOf, twilioCallOf, type TwilioCallMapOptions } from "./map.ts";
+import type { AckPressReading } from "./presses.ts";
 import { takeSpend, type TwilioSpendGates } from "./spend.ts";
 
 export {
@@ -73,6 +74,12 @@ export function twilioSetupProblems(credentials: TwilioCredentials, from: string
   return problems;
 }
 
+/**
+ * The most ended calls with no press whose state the channel keeps. The state of such a call does not change, thus the next
+ * read of it makes no request. An older call gets its requests again.
+ */
+export const CALL_ENDED_LIMIT = 200;
+
 /** The options of the Twilio call channel. */
 export interface TwilioCallChannelOptions extends TwilioCallMapOptions {
   /** The credentials of the Twilio account. The private configuration gives them at run time. */
@@ -83,6 +90,11 @@ export interface TwilioCallChannelOptions extends TwilioCallMapOptions {
   readonly timeoutMs?: number | undefined;
   /** This function gives the time in milliseconds since the epoch. The default is `Date.now`. */
   readonly now?: (() => Instant) | undefined;
+  /**
+   * This function reads the press of the key 1 in one alert call by the SID of the call (`readAckPress`). It does not throw. With it, the channel
+   * tells of an acknowledgment by its receipt. Without it, the channel has no acknowledgment.
+   */
+  readonly pressed?: ((call: string) => Promise<AckPressReading>) | undefined;
   /** The cap of the spend. Without it, the channel makes each call. */
   readonly spend?: TwilioSpendGates | undefined;
 }
@@ -94,6 +106,8 @@ export interface TwilioCallChannelOptions extends TwilioCallMapOptions {
  * - `send` takes the units of the call from the gate of its level before the call. A full cap gives `rate-limited`, and a cap in its reserve gives `reserved`.
  * - A call that Twilio refused, did not authorize or limited gives its units back. A call with no answer keeps them, because it can have started.
  * - `status` does not throw. A receipt that the channel cannot read keeps the state `accepted`.
+ * - With `pressed`, `status` gives `acknowledged` for a call whose person pressed the key 1. When the read of the press fails, the
+ *   state of the call stays, and the next read tries again. An ended call with no press gets no more requests.
  * - `cancel` ends the call of a receipt in each state. It is idempotent: Twilio refuses the end of a call that it does not know, and the cancel ends with no error.
  * - `cancel({ copy })` does nothing. A call does not repeat, and Twilio keeps no tag on a call.
  * - `cancel` of a receipt with no valid call SID does nothing.
@@ -103,7 +117,10 @@ export interface TwilioCallChannelOptions extends TwilioCallMapOptions {
 export function createTwilioCallChannel(options: TwilioCallChannelOptions): ChannelProcedures {
   const now = options.now ?? Date.now;
   const timeoutMs = options.timeoutMs ?? TWILIO_CALL_TIMEOUT_MS;
-  const descriptor = twilioCallDescriptor();
+  const { pressed } = options;
+  const descriptor = twilioCallDescriptor(pressed !== undefined);
+  // The state of each ended call with no press, by its SID.
+  const ended = new Map<string, DeliveryStatus>();
   const spend = options.spend;
   if (spend !== undefined && !(Number.isInteger(spend.units) && spend.units > 0)) throw new Error("The units of one call in the cap of the spend are not a whole count above 0.");
 
@@ -147,9 +164,22 @@ export function createTwilioCallChannel(options: TwilioCallChannelOptions): Chan
       } catch (error) {
         return { state: "accepted", at, reason: `The receipt is not valid: ${errorMessage(error)}` };
       }
+      const kept = ended.get(sid);
+      if (kept !== undefined) return kept;
+      // The read of the call comes first. Thus a press before the end of the call is in the map when the call has ended.
       const result = await call(request);
+      const press = await pressed?.(sid);
+      if (press?.ok === true && press.at !== undefined) return { state: "acknowledged", at: press.at, reason: "The person pressed the key 1 in the call." };
       if (!result.ok) return { state: "accepted", at, reason: `The call was not read: ${result.errors.join(" ")}` };
-      return callStatusOf(result, at);
+      const status = callStatusOf(result, at);
+      if (press?.ok === true && result.ended) {
+        ended.set(sid, status);
+        for (const old of ended.keys()) {
+          if (ended.size <= CALL_ENDED_LIMIT) break;
+          ended.delete(old);
+        }
+      }
+      return press?.ok === false ? { ...status, reason: `${status.reason ?? "The call did not end."} The press of the call was not read: ${press.message}` } : status;
     },
 
     async cancel(target) {

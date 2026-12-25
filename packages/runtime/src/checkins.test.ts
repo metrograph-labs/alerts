@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import {
   CHECK_IN_LINK_TITLE,
+  ackPress,
   CHECK_IN_SYSTEM,
   type ChannelId,
   type ChannelProcedures,
@@ -72,9 +73,9 @@ interface Calls {
   readonly status?: Receipt[];
 }
 
-function channel(id: ChannelId, now: () => number, calls: Calls, fail?: () => boolean, status?: () => DeliveryStatus): ChannelProcedures {
+function channel(id: ChannelId, now: () => number, calls: Calls, fail?: () => boolean, status?: () => DeliveryStatus, key = false): ChannelProcedures {
   return {
-    describe: () => ({ id, title: id, dependsOn: [], uses: ["internet"], breaksThrough: false, repeats: false, ack: "none", maxTitle: 250, maxBody: 1024 }),
+    describe: () => ({ id, title: id, dependsOn: [], uses: ["internet"], breaksThrough: false, repeats: false, ack: key ? "poll" : "none", ...(key ? { ackKey: true as const } : {}), maxTitle: 250, maxBody: 1024 }),
     send: async ({ message, address }) => {
       if (fail?.() === true) return { ok: false, kind: "server", message: "The fake channel failed." };
       calls.send.push({ message, to: address["to"] ?? address["user"] ?? "" });
@@ -97,6 +98,8 @@ interface OpenOptions {
   readonly fail?: () => boolean;
   /** The status of each message on the channel of the contacts. */
   readonly status?: () => DeliveryStatus;
+  /** True: the channel of the contacts takes the key 1 of the phone as an acknowledgment. */
+  readonly key?: boolean;
   /** The id of the copy. The default is `COPY`. */
   readonly copy?: string;
   /** The rank of the copy and the wait of one rank. */
@@ -110,7 +113,7 @@ function open(options: OpenOptions = {}) {
   const clock = options.clock ?? fakeWallClock(T0);
   const log = options.log ?? openRuntimeLog(":memory:");
   const calls = { send: [], cancel: [], status: [] } satisfies Calls as Required<Calls>;
-  const channels = [channel(PUSH, () => clock.now(), calls, options.fail), channel(MAIL, () => clock.now(), calls, options.fail, options.status)];
+  const channels = [channel(PUSH, () => clock.now(), calls, options.fail), channel(MAIL, () => clock.now(), calls, options.fail, options.status, options.key)];
   const runtime = openRuntime({
     log,
     clock,
@@ -322,6 +325,22 @@ describe("the check-ins in the passes of the runtime (AL-68)", () => {
     await again.runtime.pass();
     expect([calls.status.length, again.calls.status.length, again.calls.send.length]).toEqual([2, 0, 0]);
     log.close();
+  });
+
+  it("asks a contact for the key 1 only in a message with a receipt, on a channel that takes the key", async () => {
+    for (const [key, receipt] of [[true, true], [true, false], [false, true]] as const) {
+      const { clock, log, runtime, calls } = open({ key, config: { ...CONFIG, drill: true, receipt } });
+      await runtime.pass();
+      await clock.advance(DUE - T0);
+      await runtime.pass();
+      await clock.advance(15 * MINUTE);
+      await runtime.pass();
+      const told = calls.send.at(-1);
+      const delivery = runtime.state().merge.deliveries.find((entry) => entry.channel === MAIL);
+      expect(told?.to).toBe("contact-a@example.com");
+      expect(told?.message.press).toEqual(key && receipt ? ackPress(delivery!.key) : undefined);
+      log.close();
+    }
   });
 
   it("ends the reads of a receipt that expired, and tells a read that failed", async () => {

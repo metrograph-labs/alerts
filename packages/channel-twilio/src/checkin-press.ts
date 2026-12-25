@@ -10,6 +10,9 @@
  * - A check-in with `keypad` asks for its code. The press then holds the digits, and only the copy checks them. The Function
  *   says the same text after each code, thus a duress code and a wrong code sound the same as the usual code.
  * - No reply and no log line holds a secret or a digit of a code.
+ *
+ * The same Function takes the key 1 of an alert call. The address of that press holds only `ack=1`, and the key of its item
+ * holds only the SID of the call. The copy that reads the call finds the press by the SID, thus each copy can read it.
  */
 
 import { errorMessage } from "@mark1russell7/text";
@@ -28,6 +31,13 @@ export const CHECK_IN_PRESS_TEXTS = {
   code: "The code is received. If the reminders continue, open the link in the push message. Goodbye.",
 } as const;
 
+/** The texts that an alert call says after a key. */
+export const ACK_PRESS_TEXTS = {
+  taken: "The alert is acknowledged. Goodbye.",
+  refused: "The acknowledgment did not go. Acknowledge the alert in the app.",
+  key: "That key does not acknowledge the alert. Acknowledge the alert in the app.",
+} as const;
+
 /** The time limit of the write of a press. Twilio stops a Function after 10 seconds, and the call must hear a text before. */
 export const CHECK_IN_PRESS_TIMEOUT_MS = 8_000;
 
@@ -43,6 +53,18 @@ export const CHECK_IN_SYNC_VARIABLE = "CHECKIN_SYNC_SERVICE";
 /** The time to live of each press in the map, in seconds. Then Twilio deletes the item. */
 export const CHECK_IN_PRESS_TTL_S = 3_600;
 
+/**
+ * The time to live of the press of an alert call in the map, in seconds: 1 day. A copy that is down in the call reads the
+ * press after its restart.
+ */
+export const ACK_PRESS_TTL_S = 86_400;
+
+/** The data of the press of an alert call in the map. `at` is the time of the press as an ISO 8601 text. */
+export interface AckPressData {
+  readonly ack: true;
+  readonly at: string;
+}
+
 /** The data of one press in the map. `at` is the time of the press as an ISO 8601 text. */
 export interface CheckInPressData {
   readonly checkIn: string;
@@ -55,7 +77,7 @@ export interface CheckInPressData {
 /** One item of the map of the presses: its key, its data and its time to live in seconds. */
 export interface CheckInPressItem {
   readonly key: string;
-  readonly data: CheckInPressData;
+  readonly data: CheckInPressData | AckPressData;
   readonly ttl: number;
 }
 
@@ -94,6 +116,19 @@ export function checkInPressKey(copy: string, checkIn: string, callSid: string):
   return `${copy}.${checkIn}.${callSid}`;
 }
 
+/** This function gives the address of the press of an alert call: the base of the Functions, the path and `ack=1`. */
+export function ackPressUrl(base: string): string {
+  return `${base}${CHECK_IN_PRESS_PATH}?ack=1`;
+}
+
+/**
+ * This function gives the key of the press of an alert call in the map. The id of a copy has no colon, thus no press of a
+ * check-in has the same key.
+ */
+export function ackPressKey(callSid: string): string {
+  return `ack:${callSid}`;
+}
+
 const say = (text: string): FunctionReply => ({ status: 200, type: "text/xml", body: twilioSayTwiml(text, 1) });
 
 /**
@@ -102,9 +137,19 @@ const say = (text: string): FunctionReply => ({ status: 200, type: "text/xml", b
  * - Only the key 1 checks in. Each other key gets the text `key`. An address with `code=1` takes a code of 1 to 10 digits.
  * - A bad id, a bad SID of the call and a write that fails or takes longer than `CHECK_IN_PRESS_TIMEOUT_MS` get the text `refused`.
  * - After a good write, the call says the text `taken`, or the text `code` for a code. The copy reads the press in its next read.
+ * - An address with `ack=1` is the press of an alert call. It has the same rules, with the texts `ACK_PRESS_TEXTS`.
  */
 export async function checkInPressFunction(ports: CheckInPressPorts, params: Readonly<Record<string, unknown>>): Promise<FunctionReply> {
   const { checkin, copy, Digits: digits, CallSid: callSid } = params;
+  if (params["ack"] === "1") {
+    if (digits !== "1") return say(ACK_PRESS_TEXTS.key);
+    if (typeof callSid !== "string" || !CALL_SID_FORM.test(callSid)) {
+      ports.log("The press of an alert call has no good SID of the call.");
+      return say(ACK_PRESS_TEXTS.refused);
+    }
+    const item: CheckInPressItem = { key: ackPressKey(callSid), data: { ack: true, at: new Date(ports.now()).toISOString() }, ttl: ACK_PRESS_TTL_S };
+    return say((await recorded(ports, item, "an alert call")) ? ACK_PRESS_TEXTS.taken : ACK_PRESS_TEXTS.refused);
+  }
   const asksCode = params["code"] === "1";
   if (typeof checkin !== "string" || !ID_FORM.test(checkin) || typeof copy !== "string" || !ID_FORM.test(copy)) {
     ports.log("The press has no good check-in or copy in its address.");
@@ -116,18 +161,24 @@ export async function checkInPressFunction(ports: CheckInPressPorts, params: Rea
     return say(CHECK_IN_PRESS_TEXTS.refused);
   }
   const item: CheckInPressItem = { key: checkInPressKey(copy, checkin, callSid), data: { checkIn: checkin, copy, at: new Date(ports.now()).toISOString(), ...(asksCode ? { code: digits } : {}) }, ttl: CHECK_IN_PRESS_TTL_S };
+  if (!(await recorded(ports, item, `the check-in ${checkin} of the copy ${copy}`))) return say(CHECK_IN_PRESS_TEXTS.refused);
+  return say(asksCode ? CHECK_IN_PRESS_TEXTS.code : CHECK_IN_PRESS_TEXTS.taken);
+}
+
+// The write of one item, with its time limit. The answer is false for a write that fails or that takes too long. `what` names the press in the log.
+async function recorded(ports: CheckInPressPorts, item: CheckInPressItem, what: string): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`The write took longer than ${String(CHECK_IN_PRESS_TIMEOUT_MS)} ms.`)), CHECK_IN_PRESS_TIMEOUT_MS);
   });
   try {
     await Promise.race([ports.record(item), late]);
-    ports.log(`The press of the check-in ${checkin} of the copy ${copy} is in the map.`);
-    return say(asksCode ? CHECK_IN_PRESS_TEXTS.code : CHECK_IN_PRESS_TEXTS.taken);
+    ports.log(`The press of ${what} is in the map.`);
+    return true;
   } catch (error) {
     // The message of a failed write of the helper library names the resource, not a key of the account.
-    ports.log(`The write of the press of the check-in ${checkin} of the copy ${copy} failed: ${errorMessage(error)}`);
-    return say(CHECK_IN_PRESS_TEXTS.refused);
+    ports.log(`The write of the press of ${what} failed: ${errorMessage(error)}`);
+    return false;
   } finally {
     clearTimeout(timer);
   }

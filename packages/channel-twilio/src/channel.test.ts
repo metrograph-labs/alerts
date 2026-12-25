@@ -1,8 +1,10 @@
-import type { Level, Message, PersonId, ReportId } from "@mark1russell7/alerts";
+import { ACK_PRESS_TEXT, ackPress, type Level, type Message, type PersonId, type ReportId } from "@mark1russell7/alerts";
 import type { TwilioFetch } from "@procedures/notify/twilio";
 import { memoryQuotaStore, quotaGate, type Quota, type QuotaGate } from "polite-crawler/api";
 import { describe, expect, it } from "vitest";
 import {
+  type AckPressReading,
+  CALL_ENDED_LIMIT,
   CALL_LAST_SENTENCE,
   CALL_REPEATS,
   CALL_SAY_LIMIT,
@@ -114,6 +116,19 @@ describe("the map of a message to a call", () => {
       expect(plain.twiml).not.toContain("<Gather");
       expect(plain.twiml).not.toContain("Press 1");
     }
+  });
+
+  it("asks for the key 1 of an alert call in place of the last sentence, and keeps the last sentence with no address", () => {
+    const alert = message("life-safety", { press: ackPress("key-1") });
+    const call = twilioCallOf(alert, ADDRESS, AT, { from: FROM, press: () => "https://functions.example.net/checkin?ack=1" });
+    if ("refused" in call) throw new Error(call.refused);
+    expect(call.twiml).toContain(`action="https://functions.example.net/checkin?ack=1"`);
+    expect(call.twiml).toContain(`Take shelter now. ${ACK_PRESS_TEXT}</Say>`);
+    expect(call.twiml).not.toContain(CALL_LAST_SENTENCE);
+    const plain = twilioCallOf(alert, ADDRESS, AT, { from: FROM, press: () => undefined });
+    if ("refused" in plain) throw new Error(plain.refused);
+    expect(plain.twiml).toContain(CALL_LAST_SENTENCE);
+    expect(plain.twiml).not.toContain("press 1");
   });
 
   it("asks for a code of 10 digits or fewer for a press with a code", () => {
@@ -283,6 +298,55 @@ describe("the status", () => {
     expect(await channel.status({ receipt: { call: "CA1" } })).toMatchObject({ state: "accepted" });
     expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "accepted" });
     expect(fake.calls).toHaveLength(1);
+  });
+});
+
+describe("the acknowledgment by the key 1", () => {
+  const read = (status: string): Answer => ({ status: 200, body: { sid: SID, status } });
+  const asked: string[] = [];
+  const pressing = (fake: ReturnType<typeof server>, ...readings: AckPressReading[]) =>
+    channelOf(fake, { pressed: async (call) => (asked.push(call), readings.shift() ?? { ok: true }) });
+
+  it("describes a receipt to poll only with the read of the presses", () => {
+    expect(channelOf(server()).describe()).toMatchObject({ ack: "none", ackKey: true });
+    expect(pressing(server()).describe()).toEqual(twilioCallDescriptor(true));
+    expect(twilioCallDescriptor(true)).toMatchObject({ ack: "poll", ackKey: true });
+  });
+
+  it("gives acknowledged with the time of the press, also when the read of the call failed", async () => {
+    asked.length = 0;
+    const channel = pressing(server(read("in-progress"), { status: 500, body: {} }), { ok: true, at: AT + 5_000 }, { ok: true, at: AT + 5_000 });
+    for (let poll = 0; poll < 2; poll += 1) expect(await channel.status({ receipt: { call: SID } })).toEqual({ state: "acknowledged", at: AT + 5_000, reason: "The person pressed the key 1 in the call." });
+    expect(asked).toEqual([SID, SID]);
+  });
+
+  it("makes no more requests for an ended call with no press", async () => {
+    const fake = server(read("ringing"), read("completed"));
+    const channel = pressing(fake);
+    expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "accepted" });
+    const last = await channel.status({ receipt: { call: SID } });
+    expect(last.state).toBe("delivered");
+    expect(await channel.status({ receipt: { call: SID } })).toEqual(last);
+    expect(fake.calls).toHaveLength(2);
+  });
+
+  it("keeps the state of the call when the read of the press fails, and reads again at the next poll", async () => {
+    const fake = server(read("completed"), read("completed"));
+    const channel = pressing(fake, { ok: false, message: "Sync did not answer." }, { ok: true, at: AT });
+    expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "delivered", reason: expect.stringContaining("Sync did not answer.") });
+    expect(await channel.status({ receipt: { call: SID } })).toMatchObject({ state: "acknowledged" });
+  });
+
+  it("keeps the state of a bounded count of ended calls", async () => {
+    const sid = (n: number) => `CA${String(n).padStart(32, "0")}`;
+    const fake = server(...Array.from({ length: CALL_ENDED_LIMIT + 2 }, () => read("completed")));
+    const channel = pressing(fake);
+    for (let n = 0; n <= CALL_ENDED_LIMIT; n += 1) await channel.status({ receipt: { call: sid(n) } });
+    await channel.status({ receipt: { call: sid(1) } });
+    expect(fake.calls).toHaveLength(CALL_ENDED_LIMIT + 1);
+    // The oldest call left the kept states, thus its read goes again.
+    await channel.status({ receipt: { call: sid(0) } });
+    expect(fake.calls).toHaveLength(CALL_ENDED_LIMIT + 2);
   });
 });
 

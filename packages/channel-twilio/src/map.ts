@@ -3,7 +3,7 @@
  * the delivery state of a read of a call.
  */
 
-import { addressProblems, type Address, type DeliveryStatus, type Instant, type Message, type MessagePress, type SendOutcome } from "@mark1russell7/alerts";
+import { ACK_PRESS_SYSTEM, addressProblems, type Address, type DeliveryStatus, type Instant, type Message, type MessagePress, type SendOutcome } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { truncate } from "@mark1russell7/text/length";
 import { redactSecrets } from "@mark1russell7/text/redact";
@@ -83,6 +83,8 @@ export function spokenTextOf(message: Message): string {
  * - The call says its text `CALL_REPEATS` times, and its machine detection tells a person from a machine.
  * - A message with a press and an address of the press gets a call that asks for the key 1 (AL-273). Twilio sends the key to
  *   that address. A key during the text also counts. With no key, the call ends after the text.
+ * - The press of an acknowledgment replaces `CALL_LAST_SENTENCE`, because the key 1 then stops the calls. With no address of
+ *   the press, the call says `CALL_LAST_SENTENCE`.
  * - A press with `code` gets a call that takes 10 digits or fewer. The hash key ends the code.
  */
 export function twilioCallOf(message: Message, address: Address, at: Instant, options: TwilioCallMapOptions): TwilioCall | Refusal {
@@ -92,12 +94,13 @@ export function twilioCallOf(message: Message, address: Address, at: Instant, op
   const to = address["to"];
   if (problems.length > 0 || to === undefined) return { refused: problems.join(" ") };
   const action = message.press === undefined ? undefined : options.press?.(message.press.about, message.press.code === true);
+  const spoken = message.press?.about.system === ACK_PRESS_SYSTEM && action !== undefined ? messageTextOf(message, CALL_SAY_LIMIT) : spokenTextOf(message);
   let twiml: string;
   try {
     twiml =
       message.press === undefined || action === undefined
-        ? twilioSayTwiml(spokenTextOf(message), CALL_REPEATS)
-        : twilioGatherTwiml(`${spokenTextOf(message)} ${sentence(message.press.text)}`, { action, digits: message.press.code === true ? CALL_CODE_DIGITS : 1, repeats: CALL_REPEATS });
+        ? twilioSayTwiml(spoken, CALL_REPEATS)
+        : twilioGatherTwiml(`${spoken} ${sentence(message.press.text)}`, { action, digits: message.press.code === true ? CALL_CODE_DIGITS : 1, repeats: CALL_REPEATS });
   } catch (error) {
     return { refused: `The text of the call breaks a rule of TwiML: ${errorMessage(error)}` };
   }
