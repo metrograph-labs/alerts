@@ -25,7 +25,7 @@ import {
   messageKey,
   messageOf,
   planDigests,
-  route,
+  routerOf,
   shadowScore,
   whyLine,
   type Acknowledgment,
@@ -37,20 +37,20 @@ import {
   type DeliveryStatus,
   type Duration,
   type EscalationEnd,
+  type EscalationStart,
   type Exhaustion,
   type Incident,
   type Instant,
   type LinkPolicy,
   type RankDelays,
   type Recipient,
-  type EscalationHold,
   type Route,
   type SendLimits,
-  type Suppression,
   type Throttle,
   type ScorePriors,
   type SendOutcome,
   type PlaceHolds,
+  type PersonId,
   type PlaceId,
   type WatchedPlace,
   type WhyLabels,
@@ -58,9 +58,11 @@ import {
 } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { envelope, frameTag, REFUSAL_FAULTS, type ChannelFailureKind, type RefusalKind, type RefusedEvent, type RuntimeEvent } from "./events.ts";
+import { envelope, frameTag, REFUSAL_FAULTS, type ChannelFailureKind, type RefusalKind, type EscalationEvent, type RefusedEvent, type RuntimeEvent } from "./events.ts";
 import type { PhaseScope } from "./block-watch.ts";
 import { limited } from "./limit.ts";
+import { openIncidents } from "./metrics.ts";
+import { routesInParts, type LimitedRoutes, type NewStarts, type StepRoutes } from "./route-parts.ts";
 import { cancelledKeys, REFUSAL_LIMIT, refusalStreak, refusalWait, type RuntimeState } from "./state.ts";
 import { earliest } from "./view.ts";
 
@@ -117,6 +119,8 @@ export interface DeliveryOptions {
   readonly refusalLimit?: Duration;
   /** The send limit of each person (`limitRoutes` of the core, AL-72). The default is `DEFAULT_SEND_LIMITS`. */
   readonly sendLimits?: SendLimits;
+  /** The most pairs of a live incident and a person whose routes come at one time (`routesInParts`, AL-155). The default is `PART_ROUTES`. */
+  readonly partRoutes?: number;
   /**
    * The rise-only throttle of each person and channel (`throttleRoutes` of the core, AL-72 part 4). Without it, the
    * runtime has no throttle. The instance gives the throttle of the configuration (`throttleOf`).
@@ -179,8 +183,15 @@ export function overdueLimit(times: { readonly passLimit: Duration; readonly fli
 
 /** The result of one delivery step. */
 export interface DeliveryStep {
-  /** The escalations after the polls of the step. */
+  /**
+   * The escalations after the polls of the step. With more than `PART_ROUTES` pairs of a live incident and a person, they are only the
+   * routes with work and the routes of `DeliveryContext.persons` (AL-155). `routeCount` counts each route.
+   */
   readonly routes: readonly Route[];
+  /** The count of all the escalations of the step, also of the ones that `routes` does not have. */
+  readonly routeCount: number;
+  /** The count of the open incidents of all the escalations (`openIncidents`). */
+  readonly open: number;
   /** The deliveries that the step wrote: the sends of the step, and the late sends of earlier steps. */
   readonly sent: readonly Delivery[];
   /**
@@ -260,6 +271,8 @@ export interface DeliveryContext {
    * first call. Thus a liveness probe gets its answer between the parts. Without it, the step does not wait.
    */
   readonly turn?: (() => Promise<void>) | undefined;
+  /** The persons whose routes the pass reads after the step: the persons with a check-in (AL-155). `DeliveryStep.routes` has each of their routes. */
+  readonly persons?: ReadonlySet<PersonId> | undefined;
 }
 
 /** The dispatcher of the deliveries: one step for each pass. */
@@ -451,21 +464,23 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       // The routes of the last call, with the state, the count of the writes of the step and the count of the sends in flight
       // at that call (AL-222). With no change of the three, a call gives the same routes. On 2026-11-29 the routes of a quiet
       // step on a small host took 3 to 9 s, and a quiet step computed them two times.
-      let lastRoutes: { readonly state: RuntimeState; readonly writes: number; readonly flying: number; readonly value: { readonly routes: readonly Route[]; readonly holds: readonly EscalationHold[]; readonly suppressions: readonly Suppression[] } } | undefined;
-      const routesNow = (): { readonly routes: readonly Route[]; readonly holds: readonly EscalationHold[]; readonly suppressions: readonly Suppression[] } => {
-        const state = context.state();
-        if (lastRoutes !== undefined && lastRoutes.state === state && lastRoutes.writes === writes && lastRoutes.flying === flying.size) return lastRoutes.value;
-        const value = routesOf(state);
-        lastRoutes = { state, writes, flying: flying.size, value };
+      let lastRoutes: { readonly state: RuntimeState; readonly writes: number; readonly flying: number; readonly value: StepRoutes } | undefined;
+      const routesNow = async (): Promise<StepRoutes> => {
+        const key = { state: context.state(), writes, flying: flying.size };
+        if (lastRoutes !== undefined && lastRoutes.state === key.state && lastRoutes.writes === key.writes && lastRoutes.flying === key.flying) return lastRoutes.value;
+        const value = await routesOf(key.state);
+        lastRoutes = { ...key, value };
         return value;
       };
       // The routes part has three named parts (AL-300): the route of the incidents, the send limits and the throttle. On
       // 2026-12-03 the routes part gave 120 blocks of 1 to 4.5 s on a small host. The names tell which part to make faster.
-      const routesOf = (state: RuntimeState): { readonly routes: readonly Route[]; readonly holds: readonly EscalationHold[]; readonly suppressions: readonly Suppression[] } => {
-        const routes = named("delivery: route of the incidents", () => route({
+      // With many incidents and many persons, the three parts run for some of the persons at a time (AL-155). The state of one
+      // call does not change between them.
+      const routesOf = (state: RuntimeState): Promise<StepRoutes> => {
+        let router: ReturnType<typeof routerOf> | undefined;
+        const routerNow = (): ReturnType<typeof routerOf> => router ??= routerOf({
           state: state.merge,
           incidents: found,
-          recipients: options.recipients,
           places: context.places,
           ...(context.moving === undefined ? {} : { holds }),
           assess: options.assess,
@@ -479,15 +494,20 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
           rankDelays: options.rankDelays,
           rankFloor: options.rankFloor,
           now: at,
-        }));
+        });
         // A send in flight, or an open copy of the log, can already be on the phone. Thus its route keeps its place.
         const started = new Set([...flying.keys(), ...Object.values(state.copies).map((copy) => copy.key)]);
-        const limited = named("delivery: send limits", () => limitRoutes({ routes, deliveries: state.merge.deliveries, holds: state.holds, limits: options.sendLimits, share: context.share?.(at), started, reports: state.merge.reports, now: at }));
-        // The send limit counts new escalations, and the throttle counts messages on each channel. The send limit stays a
-        // cap over all the channels.
-        if (options.throttle === undefined) return { ...limited, suppressions: [] };
-        const throttled = named("delivery: throttle", () => throttleRoutes({ routes: limited.routes, deliveries: state.merge.deliveries, suppressions: state.suppressions, reports: state.merge.reports, throttle: options.throttle, started, now: at }));
-        return { routes: throttled.routes, holds: limited.holds, suppressions: throttled.suppressions };
+        const share = context.share?.(at);
+        const part = (persons: readonly Recipient[]): LimitedRoutes => {
+          const routes = named("delivery: route of the incidents", () => routerNow()(persons));
+          const limited = named("delivery: send limits", () => limitRoutes({ routes, deliveries: state.merge.deliveries, holds: state.holds, limits: options.sendLimits, share, started, reports: state.merge.reports, now: at }));
+          // The send limit counts new escalations, and the throttle counts messages on each channel. The send limit stays a
+          // cap over all the channels.
+          if (options.throttle === undefined) return { ...limited, suppressions: [] };
+          const throttled = named("delivery: throttle", () => throttleRoutes({ routes: limited.routes, deliveries: state.merge.deliveries, suppressions: state.suppressions, reports: state.merge.reports, throttle: options.throttle, started, now: at }));
+          return { routes: throttled.routes, holds: limited.holds, suppressions: throttled.suppressions };
+        };
+        return routesInParts({ recipients: options.recipients, incidents: found.filter((incident) => incident.live).length, persons: context.persons, most: options.partRoutes, turn: context.turn, part });
       };
       const failures: DeliveryFailure[] = [];
       const conflicts: string[] = [];
@@ -574,7 +594,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       sent.push(...fresh.map(({ delivery }) => delivery));
 
       // 1. The polls. An acknowledgment changes the escalations, thus the routes come again after it.
-      const first = named("delivery: routes", routesNow);
+      const first = await named("delivery: routes", routesNow);
       const due: { readonly delivery: Delivery; readonly release: () => void }[] = [];
       for (const delivery of first.routes.flatMap((entry) => entry.polls).filter(kept)) {
         if (!((polled.get(delivery.key) ?? Number.NEGATIVE_INFINITY) + options.pollEvery <= at && ready("status", delivery.key))) continue;
@@ -595,17 +615,15 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       });
       write(acks);
       const acknowledged = acks.map((event) => event.acknowledgment);
-      const capped = acknowledged.length === 0 ? first : named("delivery: routes", routesNow);
+      const capped = acknowledged.length === 0 ? first : await named("delivery: routes", routesNow);
       const routes = capped.routes;
 
       // 2. The start of each new escalation, before its first send. The end of each person that the incident no longer
       // reaches, before its cancels: the routes of each level of the person give the same end, and the log keeps it once.
+      // One event tells the start of each person with the same incident, level, episode, time and mode (AL-155). Thus a burst
+      // gives as many events for 1,000 persons as for one.
       const { priors } = options;
-      write(
-        routes
-          .filter((entry) => entry.fresh)
-          .map((entry) => ({ ...envelope("escalation", startId(entry), at), start: entry.start, ...(priors === undefined ? {} : { shadow: shadowScore(entry.incident, priors) }) })),
-      );
+      write(startEvents(capped.starts, priors, at));
       const ending = new Map<string, EscalationEnd>();
       for (const entry of routes) if (entry.freshEnd && entry.end !== undefined) ending.set(endId(entry), entry.end);
       write([...ending].map(([id, end]) => ({ ...envelope("escalation-end", id, at), end })));
@@ -958,7 +976,8 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       write([...closed].filter((copy) => Object.hasOwn(unended, copy)).map((copy) => ({ ...envelope("settled", `settled:${copy}`, clock.now()), copy })));
       closed.clear();
 
-      const after = routesNow().routes;
+      const last = await routesNow();
+      const after = last.routes;
       const open = after.flatMap((entry) => entry.polls).filter(kept);
       // Only an open receipt needs the time of its last poll. Each other entry goes, thus the map grows with the open receipts only.
       const keep = new Set(open.map((delivery) => delivery.key));
@@ -968,10 +987,10 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       // interval after the step, a bound for a poll that no wait holds. On 2026-11-18 such past times made 494 passes
       // in a burst end with a wake time before the pass (AL-75).
       const polls = open.map((delivery) => (polled.get(delivery.key) ?? at) + options.pollEvery).map((time) => (time > at ? time : at + options.pollEvery));
-      const wakeAt = earliest([...after.map((entry) => entry.plan.wakeAt), digests.wakeAt, ...polls, ...failures.map((failure) => failure.retryAt), ...waiting]);
+      const wakeAt = earliest([last.wakeAt, digests.wakeAt, ...polls, ...failures.map((failure) => failure.retryAt), ...waiting]);
       const overdue = overdueSends(after, context.state().refusals, at, options.overdueAfter, left);
       const exhausted = exhaustions(after, descriptors, context.state().merge.reports);
-      return { routes: after, sent, duplicates, stopped, acknowledged, cancelled, failures, conflicts, overdue, exhausted, ...(wakeAt === undefined ? {} : { wakeAt }) };
+      return { routes: after, routeCount: last.count, open: openIncidents([...last.incidents.values()].map((incident) => ({ incident }))), sent, duplicates, stopped, acknowledged, cancelled, failures, conflicts, overdue, exhausted, ...(wakeAt === undefined ? {} : { wakeAt }) };
     },
   };
 
@@ -1016,11 +1035,19 @@ function deliveryEvent(delivery: Delivery, copy: string, time: Instant): Runtime
   return { ...envelope("delivery", `delivery:${delivery.key}`, time), delivery, copy };
 }
 
-// The id of the event of a start: one start for each anchor, level and person.
-// The id of the start of an escalation. An episode after the first one is in the id, thus its start is a new event of the log.
-function startId(entry: Route): string {
-  const id = `escalation:${entry.start.incident}:${entry.start.level}:${entry.start.person}`;
-  return entry.episode === 0 ? id : `${id}:${String(entry.episode)}`;
+// The events of the new starts of a step. The shadow score reads only the incident, thus it is one score for all the persons of a record.
+function startEvents(added: readonly NewStarts[], priors: ScorePriors | undefined, at: Instant): readonly EscalationEvent[] {
+  return added.flatMap(({ incident, episode, starts }) => {
+    const shadow = priors === undefined ? {} : { shadow: shadowScore(incident, priors) };
+    return starts.map((start): EscalationEvent => ({ ...envelope("escalation", startId(start, episode), at), start, ...shadow }));
+  });
+}
+
+// The id of the start of an escalation: one start for each anchor, level and first person of its record. An episode after the
+// first one is in the id, thus its start is a new event of the log.
+function startId(start: EscalationStart, episode: number): string {
+  const id = `escalation:${start.incident}:${start.level}:${start.person}`;
+  return episode === 0 ? id : `${id}:${String(episode)}`;
 }
 
 // The id of the end of an episode of a person in an incident.

@@ -353,6 +353,7 @@
   "system.test",
   "system.use",
   "system.use.level",
+  "system.use.token",
   "system.use.unread",
   "transport",
   "transport.air",

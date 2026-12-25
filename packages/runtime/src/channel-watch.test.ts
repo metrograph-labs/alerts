@@ -22,7 +22,7 @@ function procedures(id: ChannelId, probe?: () => Promise<ProbeOutcome>): Channel
   };
 }
 
-const EMPTY: DeliveryStep = { routes: [], sent: [], duplicates: [], stopped: [], acknowledged: [], cancelled: [], failures: [], conflicts: [], overdue: [], exhausted: [] };
+const EMPTY: DeliveryStep = { routes: [], routeCount: 0, open: 0, sent: [], duplicates: [], stopped: [], acknowledged: [], cancelled: [], failures: [], conflicts: [], overdue: [], exhausted: [] };
 
 function failed(channel: ChannelId, kind: string, call: DeliveryFailure["call"] = "send"): DeliveryFailure {
   return { call, key: "k", channel, kind, message: "The test channel failed.", retryAt: T0 };

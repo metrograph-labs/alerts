@@ -26,7 +26,6 @@ import { callsEvent, envelope, EVENT_TYPES, FOLD_TYPES, frameTag, unknownEvents,
 import { blockEvent } from "./loop-watch.ts";
 import { importPage, sharePage, type ExchangePage, type ReceivedPage } from "./exchange.ts";
 import { fetchStep } from "./fetch.ts";
-import { openIncidents } from "./metrics.ts";
 import { limited } from "./limit.ts";
 import { linkAckOf, type LinkAckOutcome } from "./link-ack.ts";
 import type { RuntimeLog } from "./log.ts";
@@ -322,8 +321,8 @@ export interface KeptPass extends Omit<Pass, "delivery"> {
 export function keptPass(pass: Pass): KeptPass {
   const { delivery, ...rest } = pass;
   if (delivery === undefined) return { ...rest, open: 0 };
-  const { routes, ...step } = delivery;
-  return { ...rest, delivery: step, open: openIncidents(routes) };
+  const { routes: _, ...step } = delivery;
+  return { ...rest, delivery: step, open: delivery.open };
 }
 
 /** The result of `take`: the import of one page of another copy. */
@@ -575,6 +574,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
           // The names of the parts of the step and a turn between them (AL-300).
           phase: within,
           turn: () => nextTurn(),
+          // The check-ins read the routes of their persons after the step.
+          ...(options.checkIns === undefined ? {} : { persons: new Set(options.checkIns.checkIns.map((config) => config.person)) }),
         });
 
   // The folds of the lateness of the last view, in memory only. A pass folds only the new checks. A restart folds each check again, with the same result.
@@ -961,7 +962,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         // A missing list is an empty list. After a restart, the second pass gives the list, and it can end an open line.
         const changed = delivery !== undefined && JSON.stringify(delivery.exhausted) !== JSON.stringify(exhausted ?? []);
         if (delivery !== undefined) exhausted = delivery.exhausted;
-        if (delivery !== undefined) routed = delivery.routes.length;
+        if (delivery !== undefined) routed = delivery.routeCount;
         // A new person with a hold goes into the view of the next pass. Thus that pass comes at once, and the person gets the notice.
         const heldChanged = held !== undefined && delivery !== undefined && personsOf(heldOf(clock.now())) !== personsOf(held);
         // A run that starts to open a line, or an accepted send on a down channel, changes a line in the view of the next pass.

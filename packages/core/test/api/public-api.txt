@@ -526,6 +526,7 @@ QuietWindow: build/index.d.ts#QuietWindow
 QuotaHealth: build/index.d.ts#QuotaHealth
 QuotaStage: build/index.d.ts#QuotaStage
 RANK_DELAY_LIMIT: build/index.d.ts#RANK_DELAY_LIMIT
+RECORD_PERSONS: build/index.d.ts#RECORD_PERSONS
 REDUNDANCY_KIND: build/index.d.ts#REDUNDANCY_KIND
 REPORT_SYSTEMS: build/index.d.ts#REPORT_SYSTEMS
 RETENTION_HORIZON: build/index.d.ts#RETENTION_HORIZON
@@ -683,12 +684,14 @@ URL_PATH_SHAPE: build/index.d.ts#URL_PATH_SHAPE
 URL_USER_SHAPE: build/index.d.ts#URL_USER_SHAPE
 USE_KIND: build/index.d.ts#USE_KIND
 USE_STAGES: build/index.d.ts#USE_STAGES
+USE_TOKEN_NOTICE: build/index.d.ts#USE_TOKEN_NOTICE
 US_GALLON_L: build/index.d.ts#US_GALLON_L
 US_TERRITORIES: build/index.d.ts#US_TERRITORIES
 UnderPrior: build/index.d.ts#UnderPrior
 UnreadChance: build/index.d.ts#UnreadChance
 Urgency: build/index.d.ts#Urgency
 UseStage: build/index.d.ts#UseStage
+UseToken: build/index.d.ts#UseToken
 WHY_FULL_COVERAGE: build/index.d.ts#WHY_FULL_COVERAGE
 WHY_LIMITS: build/index.d.ts#WHY_LIMITS
 WORK_DEFAULTS: build/index.d.ts#WORK_DEFAULTS
@@ -796,6 +799,7 @@ checkWith: build/index.d.ts#checkWith
 classOf: build/index.d.ts#classOf
 compareMapIncidents: build/index.d.ts#compareMapIncidents
 compareRegionCodes: build/index.d.ts#compareRegionCodes
+compareRoutes: build/index.d.ts#compareRoutes
 composeInterests: build/index.d.ts#composeInterests
 configHash: build/index.d.ts#configHash
 configPartSchema: build/index.d.ts#configPartSchema
@@ -908,6 +912,7 @@ gapGrade: build/index.d.ts#gapGrade
 graphForSize: build/index.d.ts#graphForSize
 graphLabels: build/index.d.ts#graphLabels
 groupHolds: build/index.d.ts#groupHolds
+groupStarts: build/index.d.ts#groupStarts
 hasKind: build/index.d.ts#hasKind
 health: build/index.d.ts#health
 healthPayload: build/index.d.ts#healthPayload
@@ -1083,6 +1088,7 @@ personPlanSchema: build/index.d.ts#personPlanSchema
 personPriorSchema: build/index.d.ts#personPriorSchema
 personWatchSchema: build/index.d.ts#personWatchSchema
 personsOfHold: build/index.d.ts#personsOfHold
+personsOfStart: build/index.d.ts#personsOfStart
 placeCodesWithContaining: build/index.d.ts#placeCodesWithContaining
 placeConfigSchema: build/index.d.ts#placeConfigSchema
 placeIdSchema: build/index.d.ts#placeIdSchema
@@ -1155,6 +1161,7 @@ responseTypeSchema: build/index.d.ts#responseTypeSchema
 retire: build/index.d.ts#retire
 retirements: build/index.d.ts#retirements
 route: build/index.d.ts#route
+routerOf: build/index.d.ts#routerOf
 ruleSteps: build/index.d.ts#ruleSteps
 ruledCaseSchema: build/index.d.ts#ruledCaseSchema
 runOpens: build/index.d.ts#runOpens
@@ -1252,6 +1259,7 @@ unpackMap: build/index.d.ts#unpackMap
 urgencySchema: build/index.d.ts#urgencySchema
 useLevelsReached: build/index.d.ts#useLevelsReached
 useStages: build/index.d.ts#useStages
+useTokenNoticeAt: build/index.d.ts#useTokenNoticeAt
 useUnreadAt: build/index.d.ts#useUnreadAt
 versRangeCheck: build/index.d.ts#versRangeCheck
 watchProblems: build/index.d.ts#watchProblems
@@ -2887,6 +2895,7 @@ export interface EscalationStart {
   readonly person: PersonId;
   readonly at: Instant;
   readonly silent?: true;
+  readonly others?: readonly PersonId[];
 }
 
 ### build/index.d.ts#EscalationState
@@ -3164,7 +3173,7 @@ export declare const HISTORY_STEP_ITEMS = 2048;
 export declare const HOLDING_SYSTEMS: Readonly<Record<keyof HoldingsConfig, string>>;
 
 ### build/index.d.ts#HOLD_PERSONS
-export declare const HOLD_PERSONS = 1e3;
+export declare const HOLD_PERSONS: typeof RECORD_PERSONS;
 
 ### build/index.d.ts#HOLD_TOKEN_LIMIT
 export declare const HOLD_TOKEN_LIMIT = 64;
@@ -3780,6 +3789,7 @@ export interface LimitUseRead {
   readonly limit: number;
   readonly currency: string;
   readonly level?: number;
+  readonly token?: UseToken;
   readonly at: Instant;
 }
 
@@ -4713,6 +4723,9 @@ export type QuotaStage = "low" | "reserve" | "spent";
 
 ### build/index.d.ts#RANK_DELAY_LIMIT
 export declare const RANK_DELAY_LIMIT: Duration;
+
+### build/index.d.ts#RECORD_PERSONS
+export declare const RECORD_PERSONS = 1e3;
 
 ### build/index.d.ts#REDUNDANCY_KIND
 export declare const REDUNDANCY_KIND = "system.redundancy";
@@ -5771,6 +5784,9 @@ export declare const USE_KIND = "system.use";
 ### build/index.d.ts#USE_STAGES
 export declare const USE_STAGES: readonly UseStage[];
 
+### build/index.d.ts#USE_TOKEN_NOTICE
+export declare const USE_TOKEN_NOTICE: Duration;
+
 ### build/index.d.ts#US_GALLON_L
 export declare const US_GALLON_L = 3.785411784;
 
@@ -5796,7 +5812,13 @@ export interface UnreadChance {
 export type Urgency = "immediate" | "expected" | "future" | "past" | "unknown";
 
 ### build/index.d.ts#UseStage
-export type UseStage = "level" | "unread";
+export type UseStage = "level" | "unread" | "token";
+
+### build/index.d.ts#UseToken
+export interface UseToken {
+  readonly key: string;
+  readonly ends: Instant;
+}
 
 ### build/index.d.ts#WHY_FULL_COVERAGE
 export declare const WHY_FULL_COVERAGE = .99;
@@ -6152,6 +6174,9 @@ export declare function compareMapIncidents(a: MapIncident, b: MapIncident): num
 ### build/index.d.ts#compareRegionCodes
 export declare function compareRegionCodes(a: RegionCode, b: RegionCode): number;
 
+### build/index.d.ts#compareRoutes
+export declare function compareRoutes(a: Route, b: Route): number;
+
 ### build/index.d.ts#composeInterests
 export declare function composeInterests(person: PersonId, layers: readonly (readonly InterestEdge[])[], own?: InterestGraph): ComposedInterests;
 
@@ -6495,6 +6520,9 @@ export declare function graphLabels(labels: WhyLabels, graph: Pick<InterestGraph
 
 ### build/index.d.ts#groupHolds
 export declare function groupHolds(holds: readonly EscalationHold[]): readonly EscalationHold[];
+
+### build/index.d.ts#groupStarts
+export declare function groupStarts(starts: readonly EscalationStart[]): readonly EscalationStart[];
 
 ### build/index.d.ts#hasKind
 export declare function hasKind(prefixes: readonly string[], kind: string): boolean;
@@ -7029,6 +7057,9 @@ export declare const personWatchSchema: z.ZodType<PersonWatch, PersonWatch>;
 ### build/index.d.ts#personsOfHold
 export declare function personsOfHold(hold: Pick<EscalationHold, "person" | "others">): readonly PersonId[];
 
+### build/index.d.ts#personsOfStart
+export declare function personsOfStart(start: Pick<EscalationStart, "person" | "others">): readonly PersonId[];
+
 ### build/index.d.ts#placeCodesWithContaining
 export declare function placeCodesWithContaining(codes: readonly RegionCode[], containing: (code: RegionCode) => readonly RegionCode[]): RegionCode[];
 
@@ -7244,6 +7275,9 @@ export declare function retirements(state: MergeState, found: readonly Incident[
 
 ### build/index.d.ts#route
 export declare function route(input: RouteInput): Route[];
+
+### build/index.d.ts#routerOf
+export declare function routerOf(input: Omit<RouteInput, "recipients">): (recipients: readonly Recipient[]) => Route[];
 
 ### build/index.d.ts#ruleSteps
 export declare function ruleSteps(policy: EscalationPolicy, rules: readonly ChannelRule[] | undefined, incident: Pick<Incident, "status" | "kind" | "about">): RuledPolicy;
@@ -7535,6 +7569,9 @@ export declare function useLevelsReached(use: LimitUse): number[];
 
 ### build/index.d.ts#useStages
 export declare function useStages(use: LimitUse, at: Instant): UseStage[];
+
+### build/index.d.ts#useTokenNoticeAt
+export declare function useTokenNoticeAt(use: LimitUse): Instant | undefined;
 
 ### build/index.d.ts#useUnreadAt
 export declare function useUnreadAt(use: LimitUse): Instant;

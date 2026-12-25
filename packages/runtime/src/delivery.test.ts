@@ -10,6 +10,7 @@ import {
   WHY_LIMITS,
   messageKey,
   personsOfHold,
+  personsOfStart,
   reportId,
   shadowScore,
   type ChannelDescriptor,
@@ -35,6 +36,7 @@ import {
   type SourceProcedures,
   type WatchedPlace,
 } from "@mark1russell7/alerts";
+import { compareCodeUnits } from "@mark1russell7/text/order";
 import { describe, expect, it } from "vitest";
 import { createDispatcher, type DeliveryOptions } from "./delivery.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
@@ -1749,6 +1751,114 @@ describe("the send limit in the passes of the runtime (AL-72)", () => {
     expect([...sms.send, ...again.sms.send].slice(2 * crowd.length).map((message) => message.title)).toEqual(crowd.map(() => `The send limit holds ${BURST - 2} new alerts for you`));
     expect(holds(log)).toHaveLength(BURST - 2);
     log.close();
+  });
+
+  it("writes one start event for the persons of an incident, and a restart keeps the start of each person (AL-155)", async () => {
+    const crowd = Array.from({ length: 5 }, (_, index): Recipient => {
+      const person = `person-${String(index)}` as PersonId;
+      return { ...reader, watch: { ...reader.watch, person } };
+    });
+    const started = (from: RuntimeLog) => [...from.read()].flatMap((event) => (event.type === "escalation" ? [event] : []));
+    const { clock, log, runtime } = openBurst({}, { sendLimits: LIMITS, recipients: crowd });
+    await runtime.pass();
+    // The burst starts 20 incidents for each of the 5 persons: 20 events, not 100.
+    expect(started(log)).toHaveLength(BURST);
+    expect(runtime.state().starts).toHaveLength(BURST);
+    for (const { start, id } of started(log)) {
+      expect(personsOfStart(start)).toEqual(crowd.map((item) => item.watch.person));
+      expect(id).toBe(`escalation:${start.incident}:notice:person-0`);
+    }
+    const again = openBurst({}, { sendLimits: LIMITS, recipients: crowd }, log, clock);
+    await clock.advance(MINUTE);
+    await again.runtime.pass();
+    // After the restart, no person starts an alert of the burst again. The new starts are the private notices of the limit.
+    const later = started(log).slice(BURST);
+    expect(later.map(({ start }) => personsOfStart(start).length)).toEqual(crowd.map(() => 1));
+    log.close();
+  });
+
+  it("sends no message a second time when an earlier build reads the start of many persons, for example after a rollback (AL-155)", async () => {
+    // Two steps, and limits that hold nothing: each person gets each step of each incident.
+    const policies: EscalationPolicy[] = [{ ...NOTICE, steps: [{ channel: SMS, at: 0 }, { channel: SMS, at: 5 * MINUTE }] }];
+    const crowd = Array.from({ length: 5 }, (_, index): Recipient => ({ ...reader, watch: { ...reader.watch, person: `person-${String(index)}` as PersonId }, policies }));
+    const extra = { recipients: crowd, sendLimits: { window: 60 * MINUTE, notice: 1000, urgent: 1000 } };
+    // An earlier build reads only `person` of a start. Thus this log gives the starts with no `others`.
+    const earlier = (log: RuntimeLog): RuntimeLog => ({
+      ...log,
+      *read(...args) {
+        for (const event of log.read(...args)) {
+          if (event.type !== "escalation") yield event;
+          else {
+            const { others: _, ...start } = event.start;
+            yield { ...event, start };
+          }
+        }
+      },
+    });
+    const run = async (rollback: boolean) => {
+      const first = openBurst({}, extra);
+      await first.runtime.pass();
+      const before = first.sms.send.length;
+      const second = openBurst({}, extra, rollback ? earlier(first.log) : first.log, first.clock);
+      // The state of the earlier build has a start of only the first person of each record.
+      const known = second.runtime.state().starts.flatMap((start) => personsOfStart(start)).length;
+      const counts: number[] = [];
+      for (let minute = 0; minute < 20; minute += 1) {
+        await first.clock.advance(MINUTE);
+        await second.runtime.pass();
+        counts.push(second.sms.send.length);
+      }
+      first.log.close();
+      return { before, known, counts, sends: [...first.sms.send, ...second.sms.send].map((message) => message.key).sort(compareCodeUnits) };
+    };
+    const same = await run(false);
+    const rolledBack = await run(true);
+    expect(same.before).toBeGreaterThanOrEqual(BURST * 5);
+    expect(same.known).toBe(BURST * 5);
+    expect(rolledBack.known).toBe(BURST);
+    expect(new Set(rolledBack.sends).size).toBe(rolledBack.sends.length);
+    expect(rolledBack.sends).toEqual(same.sends);
+    expect(rolledBack.sends).toHaveLength(2 * BURST * 5);
+    // The second step also comes at its time.
+    expect(rolledBack.counts).toEqual(same.counts);
+  });
+
+  it("gives the same events and sends for the routes in parts, and keeps only the routes with work (AL-155)", async () => {
+    const crowd = (count: number) => Array.from({ length: count }, (_, index): Recipient => {
+      const person = `person-${String(index).padStart(2, "0")}` as PersonId;
+      return { ...reader, watch: { ...reader.watch, person } };
+    });
+    // The burst has 20 incidents. A part of 60 pairs has 3 persons.
+    const run = async (count: number, partRoutes?: number) => {
+      const { clock, log, runtime, sms } = openBurst({}, { sendLimits: LIMITS, throttle: DEFAULT_THROTTLE, recipients: crowd(count), ...(partRoutes === undefined ? {} : { partRoutes }) });
+      const steps = [];
+      for (let minute = 0; minute < 3; minute += 1) {
+        steps.push((await runtime.pass()).delivery!);
+        await clock.advance(MINUTE);
+      }
+      // The block of a turn and the copy id of a send do not count: only what the log tells of the persons.
+      const told = [...log.read()]
+        .flatMap((event) => {
+          const record = event.type === "escalation" ? event.start : event.type === "hold" ? event.hold : event.type === "delivery" || event.type === "suppressed" ? {} : undefined;
+          return record === undefined ? [] : [`${event.id} ${JSON.stringify(record)}`];
+        })
+        .sort(compareCodeUnits);
+      const state = runtime.state();
+      log.close();
+      return { steps, told, state, sends: sms.send.map((message) => `${message.person} ${message.key}`).sort() };
+    };
+    const whole = await run(10);
+    const parts = await run(10, 60);
+    expect(parts.told).toEqual(whole.told);
+    expect(parts.sends).toEqual(whole.sends);
+    expect(parts.sends).toHaveLength(2 * 10);
+    expect(parts.steps.map(({ routeCount, open, wakeAt }) => ({ routeCount, open, wakeAt }))).toEqual(whole.steps.map(({ routeCount, open, wakeAt }) => ({ routeCount, open, wakeAt })));
+    // The held routes go after their part. The step still counts them.
+    expect(whole.steps[0]!.routes).toHaveLength(whole.steps[0]!.routeCount);
+    expect(parts.steps[0]!.routeCount).toBeGreaterThanOrEqual(BURST * 10);
+    expect(parts.steps[0]!.routes.length).toBeLessThanOrEqual(2 * 10);
+    // One start and one hold of the state for each incident, also over the parts.
+    expect(parts.state.starts.filter((start) => (start.others ?? []).length === 9)).toHaveLength(BURST);
   });
 
   const suppressed = (log: RuntimeLog) => [...log.read()].flatMap((event) => (event.type === "suppressed" ? [event.suppression] : []));

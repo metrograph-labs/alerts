@@ -51,6 +51,7 @@ import {
   type SourceProcedures,
   threats,
   type Watch,
+  personsOfStart,
 } from "@mark1russell7/alerts";
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
 import { DELAY_LIMITS, openRuntime, openRuntimeLog, type RuntimeLog, type RuntimeOptions, sourcePace } from "@mark1russell7/alerts-runtime";
@@ -528,7 +529,7 @@ export function orderLogOf(log: Pick<RuntimeLog, "read">, start: number): OrderL
     } else if (event.type === "escalation-end") {
       ends.push({ incident: event.end.incident, person: event.end.person, at: event.end.at - start });
     } else if (event.type === "escalation") {
-      starts.push({ incident: event.start.incident, person: event.start.person, level: event.start.level, at: event.start.at - start });
+      for (const person of personsOfStart(event.start)) starts.push({ incident: event.start.incident, person, level: event.start.level, at: event.start.at - start });
     }
   }
   return { deliveries, attempts, cancelled, ends, starts };

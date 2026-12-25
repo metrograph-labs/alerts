@@ -115,11 +115,11 @@ describe("createLoop", () => {
     const kind = { code: "met.tornado", label: "Tornado" };
     // Two persons get the one incident, thus the step has two routes.
     const route = { incident: { anchor: "report-a", kind } } as unknown as DeliveryStep["routes"][number];
-    const delivery = { routes: [route, route], sent: [], duplicates: [], stopped: [], acknowledged: [], cancelled: [], failures: [], conflicts: [], overdue: [], exhausted: [] } satisfies DeliveryStep;
+    const delivery = { routes: [route, route], routeCount: 2, open: 1, sent: [], duplicates: [], stopped: [], acknowledged: [], cancelled: [], failures: [], conflicts: [], overdue: [], exhausted: [] } satisfies DeliveryStep;
     const { loop } = await start((at) => ({ ...pass(at, at + 30 * SECOND), delivery }));
     const last = loop.last();
     expect(last?.open).toBe(1);
-    expect(last?.delivery).toEqual({ sent: [], duplicates: [], stopped: [], acknowledged: [], cancelled: [], failures: [], conflicts: [], overdue: [], exhausted: [] });
+    expect(last?.delivery).toEqual({ routeCount: 2, open: 1, sent: [], duplicates: [], stopped: [], acknowledged: [], cancelled: [], failures: [], conflicts: [], overdue: [], exhausted: [] });
     expect(delivery.routes).toHaveLength(2);
   });
 

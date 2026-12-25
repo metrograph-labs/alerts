@@ -129,7 +129,7 @@ const gdeltFiles = feeds.gdeltFiles();
 for (const server of servers) await server.close();
 feeds = undefined;
 const incidents = measured.first.view.incidents.filter((incident) => incident.live).length;
-const routes = measured.first.delivery?.routes.length ?? 0;
+const routes = measured.first.delivery?.routeCount ?? 0;
 // The routes with a send in their plan: the incidents that reach a person at this pass.
 const sending = measured.first.delivery?.routes.filter((item) => item.plan.sends.length > 0).length ?? 0;
 // The holds of the send limit and the suppressions of the throttle in the state after the first pass (AL-154). Each one is

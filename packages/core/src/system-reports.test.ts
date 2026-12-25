@@ -76,6 +76,7 @@ import {
   threats,
   useLevelsReached,
   useStages,
+  useTokenNoticeAt,
   useUnreadAt,
   type LogRecovery,
   type LogIntegrity,
@@ -771,6 +772,53 @@ describe("the use reports (AL-111)", () => {
     expect(systemReports(NO_SYSTEM_LINES, snapshot({ uses: half, copy: "copy-b", copies: [copyWatch("copy-a", START)] }), START).reports).toEqual([]);
     const unread = systemReports(NO_SYSTEM_LINES, snapshot({ uses: [use()], copy: "copy-b", copies: [copyWatch("copy-a", START + 2 * DAY)] }), START + 2 * DAY);
     expect(codes(unread.reports)).toEqual([["alert", "system.use.unread"]]);
+  });
+
+  it("tells the end of a token 14 days before it, one time for all the limits of the token, and ends at a new token (AL-231)", () => {
+    const ENDS = START + 20 * DAY;
+    const NOTICE = ENDS - 14 * DAY;
+    const TOKEN = "GITHUB_BILLING_TOKEN";
+    const token = (ends: number, at: number, fields: Partial<LimitUse> = {}): LimitUse => {
+      const { read, ...rest } = use({ used: 1, at }, fields);
+      return { ...rest, read: { ...read!, token: { key: TOKEN, ends } } };
+    };
+    const other = { id: "github:example/packages", title: "GitHub Packages" };
+    expect(useTokenNoticeAt(use({ used: 1 }))).toBeUndefined();
+    expect(useTokenNoticeAt(token(ENDS, START))).toBe(NOTICE);
+    expect(useStages(token(ENDS, NOTICE - 1), NOTICE - 1)).toEqual([]);
+    expect(useStages(token(ENDS, NOTICE), NOTICE)).toEqual(["token"]);
+    expect(unknownKinds(["system.use.token"])).toEqual([]);
+    const before = systemReports(NO_SYSTEM_LINES, snapshot({ uses: [token(ENDS, NOTICE - 1), token(ENDS, NOTICE - 1, other)] }), NOTICE - 1);
+    expect(before.reports).toEqual([]);
+    const step = systemReports(NO_SYSTEM_LINES, snapshot({ uses: [token(ENDS, NOTICE), token(ENDS, NOTICE, other)] }), NOTICE);
+    expect(step.reports).toMatchObject([
+      {
+        op: "alert",
+        kind: { code: "system.use.token", label: "Token of a use that ends soon" },
+        severity: "moderate",
+        urgency: "expected",
+        about: [{ system: LIMIT_SUBJECT, id: "github:example/actions" }, { system: LIMIT_SUBJECT, id: "github:example/packages" }],
+        headline: `The token ${TOKEN} ends at ${new Date(ENDS).toISOString()}.`,
+        parameters: { token: [TOKEN], ends: [new Date(ENDS).toISOString()] },
+      },
+    ]);
+    expect(levels(step.reports, WATCHER, NOTICE)).toEqual(["notice"]);
+    expect(addSystemReports(NO_SYSTEM_LINES, step.reports, step.observations).open).toEqual(step.lines.open);
+    // The days that pass give no update. A restart with no read keeps the line, also when one limit of two has a read again.
+    const day = systemReports(step.lines, snapshot({ uses: [token(ENDS, NOTICE + DAY), token(ENDS, NOTICE + DAY, other)] }), NOTICE + DAY);
+    expect(day.reports).toEqual([]);
+    const restarted = systemReports(step.lines, snapshot({ uses: [use(undefined, { since: NOTICE + DAY }), use(undefined, { since: NOTICE + DAY, ...other })] }), NOTICE + DAY);
+    expect(restarted.reports).toEqual([]);
+    expect(restarted.lines.open).toEqual(step.lines.open);
+    expect(systemReports(step.lines, snapshot(), NOTICE + DAY).reports).toEqual([]);
+    // A new token has a later end. The newest read tells it, also when the other limit has an older read.
+    const later = [token(ENDS, NOTICE), token(ENDS + 365 * DAY, NOTICE + DAY, other)];
+    expect(codes(systemReports(step.lines, snapshot({ uses: later }), NOTICE + DAY).reports)).toEqual([["cancel", "system.use.token"]]);
+    const half = [token(ENDS + 365 * DAY, NOTICE + DAY), use(undefined, { since: NOTICE, ...other })];
+    expect(codes(systemReports(step.lines, snapshot({ uses: half }), NOTICE + DAY).reports)).toEqual([["cancel", "system.use.token"]]);
+    // Each copy has its own secret store, so each copy tells the end of its token.
+    const second = systemReports(NO_SYSTEM_LINES, snapshot({ uses: [token(ENDS, NOTICE)], copy: "copy-b", copies: [copyWatch("copy-a", NOTICE)] }), NOTICE);
+    expect(codes(second.reports)).toEqual([["alert", "system.use.token"]]);
   });
 
   it("goes at notice at most to the person who watches the limits", () => {
