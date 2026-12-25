@@ -344,11 +344,24 @@ function byReport<T extends { readonly incident: ReportId }>(items: readonly T[]
  *   the deliveries of the person to each incident of the pass in this window.
  */
 export function route(input: RouteInput): Route[] {
+  return routerOf(input)(input.recipients);
+}
+
+/** This function gives the order of two routes: the anchor, the person, the episode and the level. */
+export function compareRoutes(a: Route, b: Route): number {
+  return compareCodeUnits(a.incident.anchor, b.incident.anchor) || compareCodeUnits(a.person, b.person) || a.episode - b.episode || LEVELS.indexOf(a.policy.level) - LEVELS.indexOf(b.policy.level);
+}
+
+/**
+ * This function makes the router of one time. The router gives the escalations of some of the recipients, as `route` gives
+ * them for all. Each recipient reads only its own parts of the state. Thus the routes in parts are the routes of
+ * `route`. A caller can drop the routes of one part before the next part (AL-155). The router reads the state one time.
+ */
+export function routerOf(input: Omit<RouteInput, "recipients">): (recipients: readonly Recipient[]) => Route[] {
   const { state, now } = input;
   const policy = input.assess ?? DEFAULT_ASSESS_POLICY;
   const polling = new Set(input.channels.filter((channel) => channel.ack === "poll").map((channel) => channel.id as string));
   const floors = rankFloors(input.channels, input.rankFloor);
-  const routes: Route[] = [];
   // The parts of each report id. Thus each incident reads only its own parts, not each part of the state.
   const deliveriesOf = byReport(state.deliveries.filter((delivery) => delivery.level !== "digest"));
   const startsOf = byReport(input.starts);
@@ -361,13 +374,13 @@ export function route(input: RouteInput): Route[] {
     state.deliveries.filter((delivery) => delivery.level !== "digest").map((delivery): SoundDelivery & { readonly person: PersonId } => ({ incident: delivery.incident, level: delivery.level, at: delivery.at, kind: kindOf.get(delivery.incident), person: delivery.person })),
     (item) => item.person,
   );
-  for (const incident of input.incidents) {
+  const prepared = input.incidents.flatMap((incident) => {
     const reports = new Set<string>([incident.anchor, ...incident.reports]);
     const foreign = isForeign(incident);
     // A delivery of a digest is not a step of an escalation. The digest plan reads it.
     const deliveries = deliveriesOf(reports);
     const open = deliveries.some((delivery) => !input.cancelled.has(delivery.key));
-    if (!incident.live && !open) continue;
+    if (!incident.live && !open) return [];
     const starts = startsOf(reports);
     const acks = acksOf(reports);
     const ends = endsOf(reports);
@@ -381,135 +394,139 @@ export function route(input: RouteInput): Route[] {
     const sharedStarts = starts.filter((item) => item.others !== undefined);
     const deliveriesBy = Map.groupBy(deliveries, (item) => item.person);
     const acksBy = Map.groupBy(acks, (item) => item.person);
-    for (const recipient of input.recipients) {
-      const person = recipient.watch.person;
-      const policyOf = (level: Level): EscalationPolicy | undefined => policyFor(recipient.policies, level, incident);
-      const myEnds = endsBy.get(person) ?? [];
-      const alone = startsBy.get(person) ?? [];
-      const myStarts = sharedStarts.length === 0 ? alone : [...alone, ...sharedStarts.filter((item) => hasPerson(item, person)).map(({ others: _, ...item }): EscalationStart => ({ ...item, person }))];
-      const myDeliveries = deliveriesBy.get(person) ?? [];
-      const myAcks = acksBy.get(person) ?? [];
-      // The ends of the person in time order. Each one closes an episode. A change of the mode adds its end at `now`.
-      const closes: EscalationEnd[] = myEnds
-        .filter((item) => Number.isFinite(item.at))
-        .sort((a, b) => a.at - b.at || compareCodeUnits(a.incident, b.incident));
-      // The episode of a time: the count of the ends before it. A time that is not a number is in the first episode.
-      const episodeOf = (at: Instant): number => closes.filter((close) => close.at < at).length;
-      // The first time of an episode: its earliest start or delivery, or `now`.
-      const firstOf = (episode: number): Instant =>
-        Math.min(now, ...[...myStarts, ...myDeliveries].filter((item) => episodeOf(item.at) === episode).map((item) => item.at).filter(Number.isFinite));
-      const assessment = incident.live ? assess(incident, recipient.watch, places, policy, now, foreign) : undefined;
-      // A mute with the effect `absent` keeps the incident from the person. With `silent`, the level stays and the mode changes.
-      const muted = assessment?.muted;
-      const assessed: AssessedLevel | undefined = assessment === undefined ? undefined : reachedAssessment(assessment).level;
-      const silentNow = muted?.effect === "silent";
-      for (let episode = 0; episode <= closes.length; episode += 1) {
-        const closed = closes[episode];
-        const current = closed === undefined;
-        const ownStarts = myStarts.filter((item) => episodeOf(item.at) === episode);
-        const ownDeliveries = myDeliveries.filter((item) => episodeOf(item.at) === episode);
-        // An earlier episode continues only to cancel its deliveries with no cancel.
-        if (!current && ownDeliveries.every((delivery) => input.cancelled.has(delivery.key))) continue;
-        const levels = new Set<Level>();
-        for (const item of [...ownStarts, ...ownDeliveries]) levels.add(item.level);
-        // The starts are the starts of this copy. A level with no start of this copy and above the own assessment of the
-        // live incident comes only from the deliveries of another copy. This copy sends nothing at it (AL-76).
-        const startedHere = new Set(ownStarts.map((item) => item.level));
-        const lower = assessed === undefined ? undefined : ASSESSED_LEVELS.indexOf(assessed);
-        const imported = (level: Level): boolean => current && lower !== undefined && !startedHere.has(level) && ASSESSED_LEVELS.indexOf(level) > lower;
-        // The level does not go down: an assessed level below a level of the episode starts nothing.
-        const top = Math.max(-1, ...[...levels].map((level) => LEVELS.indexOf(level)));
-        // The mode of the episode: silent when each of its starts is silent. With no start, a delivery tells a loud
-        // episode, and an episode with neither has the mode of now.
-        const known = ownStarts.length > 0 ? ownStarts.every((item) => item.silent === true) : ownDeliveries.length > 0 ? false : undefined;
-        const silent = known ?? (current && silentNow);
-        // A change of the mode between loud and silent ends the episode now. The next episode starts in the new mode.
-        const changed = current && assessed !== undefined && assessed !== "none" && known !== undefined && known !== silentNow;
-        if (current && assessed !== undefined && !changed) {
-          if (assessed !== "none" && assessed !== "digest" && LEVELS.indexOf(assessed) > top && policyOf(assessed) !== undefined) levels.add(assessed);
+    return [{ incident, reports, foreign, end, places, endsBy, startsBy, sharedStarts, deliveriesBy, acksBy }];
+  });
+  return (recipients) => {
+    const routes: Route[] = [];
+    for (const { incident, reports, foreign, end, places, endsBy, startsBy, sharedStarts, deliveriesBy, acksBy } of prepared) {
+      for (const recipient of recipients) {
+        const person = recipient.watch.person;
+        const policyOf = (level: Level): EscalationPolicy | undefined => policyFor(recipient.policies, level, incident);
+        const myEnds = endsBy.get(person) ?? [];
+        const alone = startsBy.get(person) ?? [];
+        const myStarts = sharedStarts.length === 0 ? alone : [...alone, ...sharedStarts.filter((item) => hasPerson(item, person)).map(({ others: _, ...item }): EscalationStart => ({ ...item, person }))];
+        const myDeliveries = deliveriesBy.get(person) ?? [];
+        const myAcks = acksBy.get(person) ?? [];
+        // The ends of the person in time order. Each one closes an episode. A change of the mode adds its end at `now`.
+        const closes: EscalationEnd[] = myEnds
+          .filter((item) => Number.isFinite(item.at))
+          .sort((a, b) => a.at - b.at || compareCodeUnits(a.incident, b.incident));
+        // The episode of a time: the count of the ends before it. A time that is not a number is in the first episode.
+        const episodeOf = (at: Instant): number => closes.filter((close) => close.at < at).length;
+        // The first time of an episode: its earliest start or delivery, or `now`.
+        const firstOf = (episode: number): Instant =>
+          Math.min(now, ...[...myStarts, ...myDeliveries].filter((item) => episodeOf(item.at) === episode).map((item) => item.at).filter(Number.isFinite));
+        const assessment = incident.live ? assess(incident, recipient.watch, places, policy, now, foreign) : undefined;
+        // A mute with the effect `absent` keeps the incident from the person. With `silent`, the level stays and the mode changes.
+        const muted = assessment?.muted;
+        const assessed: AssessedLevel | undefined = assessment === undefined ? undefined : reachedAssessment(assessment).level;
+        const silentNow = muted?.effect === "silent";
+        for (let episode = 0; episode <= closes.length; episode += 1) {
+          const closed = closes[episode];
+          const current = closed === undefined;
+          const ownStarts = myStarts.filter((item) => episodeOf(item.at) === episode);
+          const ownDeliveries = myDeliveries.filter((item) => episodeOf(item.at) === episode);
+          // An earlier episode continues only to cancel its deliveries with no cancel.
+          if (!current && ownDeliveries.every((delivery) => input.cancelled.has(delivery.key))) continue;
+          const levels = new Set<Level>();
+          for (const item of [...ownStarts, ...ownDeliveries]) levels.add(item.level);
+          // The starts are the starts of this copy. A level with no start of this copy and above the own assessment of the
+          // live incident comes only from the deliveries of another copy. This copy sends nothing at it (AL-76).
+          const startedHere = new Set(ownStarts.map((item) => item.level));
+          const lower = assessed === undefined ? undefined : ASSESSED_LEVELS.indexOf(assessed);
+          const imported = (level: Level): boolean => current && lower !== undefined && !startedHere.has(level) && ASSESSED_LEVELS.indexOf(level) > lower;
+          // The level does not go down: an assessed level below a level of the episode starts nothing.
+          const top = Math.max(-1, ...[...levels].map((level) => LEVELS.indexOf(level)));
+          // The mode of the episode: silent when each of its starts is silent. With no start, a delivery tells a loud
+          // episode, and an episode with neither has the mode of now.
+          const known = ownStarts.length > 0 ? ownStarts.every((item) => item.silent === true) : ownDeliveries.length > 0 ? false : undefined;
+          const silent = known ?? (current && silentNow);
+          // A change of the mode between loud and silent ends the episode now. The next episode starts in the new mode.
+          const changed = current && assessed !== undefined && assessed !== "none" && known !== undefined && known !== silentNow;
+          if (current && assessed !== undefined && !changed) {
+            if (assessed !== "none" && assessed !== "digest" && LEVELS.indexOf(assessed) > top && policyOf(assessed) !== undefined) levels.add(assessed);
+          }
+          // The live incident no longer reaches the person, or the mode changed: the episode ends now, and the log keeps the end.
+          const freshEnd = current && ((assessed === "none" && levels.size > 0) || changed);
+          const reason: EndReason = changed || muted?.effect === "absent" ? "muted" : "ended";
+          const closing = closed ?? (freshEnd ? { incident: incident.anchor, person, at: now, ...(reason === "ended" ? {} : { reason }) } : undefined);
+          if (changed && closing !== undefined) closes.push(closing);
+          const why = current && assessment !== undefined ? assessmentWhy(assessment) : undefined;
+          const software = current ? (assessment?.reasons ?? []).flatMap((reason) => (reason.kind === "software" ? [reason.match] : [])) : [];
+          // A later episode keeps only the acknowledgments from its first time. An end `muted` joins two episodes: the
+          // acknowledgments of the episode before it still count, thus a change of a mute does not alert again.
+          let from = episode;
+          while (from > 0 && closes[from - 1]?.reason === "muted") from -= 1;
+          const since = from === 0 ? undefined : firstOf(from);
+          const ownAcks = myAcks.filter((ack) => {
+            const at = episodeOf(ack.at);
+            return at >= from && at <= episode && (since === undefined || ack.at >= since);
+          });
+          const ordered = LEVELS.filter((level) => levels.has(level));
+          // The start in the log of each level, or `undefined`.
+          const logged = ordered.map((level) => earliestStart(ownStarts, person, level));
+          // A higher level that has no start starts at `now`. A start of a later episode comes after the end before it, also
+          // when the clock has not moved past that end. Thus the start is in its own episode.
+          const after = closes[episode - 1]?.at;
+          const startAt = ordered.map((_, index) => logged[index]?.at ?? (after === undefined ? now : Math.max(now, after + 1)));
+          ordered.forEach((level, index) => {
+            const endsAt = earliest([end, closing?.at, ...startAt.slice(index + 1)]);
+            // A level of the log with no policy now gets a policy with no step: it sends nothing, and its end still stops its repeats.
+            // The channel rules of the person remove some steps of a system, test or exercise incident.
+            const ruled = ruleSteps(policyOf(level) ?? { level, steps: [], exhaustedAfter: 0 }, recipient.channelRules, incident);
+            const chosen = ruled.policy;
+            // The silent mode sends step 0 only, and only when the person has no other delivery of the incident.
+            const others = silent && myDeliveries.some((item) => item.level !== level || episodeOf(item.at) !== episode);
+            const planned = escalate({
+              policy: silent ? { ...chosen, steps: others ? [] : chosen.steps.slice(0, 1) } : chosen,
+              person,
+              incident,
+              since: startAt[index]!,
+              ...(endsAt === undefined ? {} : { endsAt }),
+              deliveries: ownDeliveries,
+              acknowledgments: ownAcks,
+              cancelled: input.cancelled,
+              rank: input.rank,
+              rankDelay: rankDelayOf(level, input.rankDelays, input.rankDelay),
+              floors,
+              quiet: recipient.watch.quiet,
+              sounds: !silent && soundsInQuiet(recipient.watch.quiet, { anchor: incident.anchor, reports, kind: incident.kind.code }, level, soundsBy.get(person) ?? [], now),
+              episode,
+              silent,
+              now,
+            });
+            // A level of another copy only keeps its timers, polls and cancels. Its sends and its start are the other copy's.
+            const shared = imported(level);
+            const plan = shared ? { ...planned, sends: [] } : planned;
+            const ours = ownDeliveries.filter((delivery) => delivery.level === level);
+            const active = plan.state === "sent" || plan.state === "last" || plan.state === "exhausted";
+            const polls = active ? ours.filter((delivery) => delivery.receipt !== undefined && !input.cancelled.has(delivery.key) && polling.has(delivery.channel)) : [];
+            const found = logged[index];
+            const fresh = found === undefined && !shared;
+            const start: EscalationStart = { incident: found?.incident ?? incident.anchor, level, person, at: plan.start, ...(silent ? { silent: true } : {}) };
+            routes.push({
+              incident,
+              person,
+              policy: chosen,
+              start,
+              fresh,
+              deliveries: ours,
+              polls,
+              plan,
+              episode,
+              ...(ruled.rules.length === 0 ? {} : { ruled: { rules: ruled.rules, dropped: ruled.dropped } }),
+              ...(closing === undefined ? {} : { end: closing }),
+              freshEnd,
+              ...(why === undefined ? {} : { why }),
+              ...(software.length === 0 ? {} : { software }),
+              ...(shared ? { imported: true as const } : {}),
+            });
+          });
         }
-        // The live incident no longer reaches the person, or the mode changed: the episode ends now, and the log keeps the end.
-        const freshEnd = current && ((assessed === "none" && levels.size > 0) || changed);
-        const reason: EndReason = changed || muted?.effect === "absent" ? "muted" : "ended";
-        const closing = closed ?? (freshEnd ? { incident: incident.anchor, person, at: now, ...(reason === "ended" ? {} : { reason }) } : undefined);
-        if (changed && closing !== undefined) closes.push(closing);
-        const why = current && assessment !== undefined ? assessmentWhy(assessment) : undefined;
-        const software = current ? (assessment?.reasons ?? []).flatMap((reason) => (reason.kind === "software" ? [reason.match] : [])) : [];
-        // A later episode keeps only the acknowledgments from its first time. An end `muted` joins two episodes: the
-        // acknowledgments of the episode before it still count, thus a change of a mute does not alert again.
-        let from = episode;
-        while (from > 0 && closes[from - 1]?.reason === "muted") from -= 1;
-        const since = from === 0 ? undefined : firstOf(from);
-        const ownAcks = myAcks.filter((ack) => {
-          const at = episodeOf(ack.at);
-          return at >= from && at <= episode && (since === undefined || ack.at >= since);
-        });
-        const ordered = LEVELS.filter((level) => levels.has(level));
-        // The start in the log of each level, or `undefined`.
-        const logged = ordered.map((level) => earliestStart(ownStarts, person, level));
-        // A higher level that has no start starts at `now`. A start of a later episode comes after the end before it, also
-        // when the clock has not moved past that end. Thus the start is in its own episode.
-        const after = closes[episode - 1]?.at;
-        const startAt = ordered.map((_, index) => logged[index]?.at ?? (after === undefined ? now : Math.max(now, after + 1)));
-        ordered.forEach((level, index) => {
-          const endsAt = earliest([end, closing?.at, ...startAt.slice(index + 1)]);
-          // A level of the log with no policy now gets a policy with no step: it sends nothing, and its end still stops its repeats.
-          // The channel rules of the person remove some steps of a system, test or exercise incident.
-          const ruled = ruleSteps(policyOf(level) ?? { level, steps: [], exhaustedAfter: 0 }, recipient.channelRules, incident);
-          const chosen = ruled.policy;
-          // The silent mode sends step 0 only, and only when the person has no other delivery of the incident.
-          const others = silent && myDeliveries.some((item) => item.level !== level || episodeOf(item.at) !== episode);
-          const planned = escalate({
-            policy: silent ? { ...chosen, steps: others ? [] : chosen.steps.slice(0, 1) } : chosen,
-            person,
-            incident,
-            since: startAt[index]!,
-            ...(endsAt === undefined ? {} : { endsAt }),
-            deliveries: ownDeliveries,
-            acknowledgments: ownAcks,
-            cancelled: input.cancelled,
-            rank: input.rank,
-            rankDelay: rankDelayOf(level, input.rankDelays, input.rankDelay),
-            floors,
-            quiet: recipient.watch.quiet,
-            sounds: !silent && soundsInQuiet(recipient.watch.quiet, { anchor: incident.anchor, reports, kind: incident.kind.code }, level, soundsBy.get(person) ?? [], now),
-            episode,
-            silent,
-            now,
-          });
-          // A level of another copy only keeps its timers, polls and cancels. Its sends and its start are the other copy's.
-          const shared = imported(level);
-          const plan = shared ? { ...planned, sends: [] } : planned;
-          const ours = ownDeliveries.filter((delivery) => delivery.level === level);
-          const active = plan.state === "sent" || plan.state === "last" || plan.state === "exhausted";
-          const polls = active ? ours.filter((delivery) => delivery.receipt !== undefined && !input.cancelled.has(delivery.key) && polling.has(delivery.channel)) : [];
-          const found = logged[index];
-          const fresh = found === undefined && !shared;
-          const start: EscalationStart = { incident: found?.incident ?? incident.anchor, level, person, at: plan.start, ...(silent ? { silent: true } : {}) };
-          routes.push({
-            incident,
-            person,
-            policy: chosen,
-            start,
-            fresh,
-            deliveries: ours,
-            polls,
-            plan,
-            episode,
-            ...(ruled.rules.length === 0 ? {} : { ruled: { rules: ruled.rules, dropped: ruled.dropped } }),
-            ...(closing === undefined ? {} : { end: closing }),
-            freshEnd,
-            ...(why === undefined ? {} : { why }),
-            ...(software.length === 0 ? {} : { software }),
-            ...(shared ? { imported: true as const } : {}),
-          });
-        });
       }
     }
-  }
-  return routes.sort(
-    (a, b) => compareCodeUnits(a.incident.anchor, b.incident.anchor) || compareCodeUnits(a.person, b.person) || a.episode - b.episode || LEVELS.indexOf(a.policy.level) - LEVELS.indexOf(b.policy.level),
-  );
+    return routes.sort(compareRoutes);
+  };
 }
 
 /**

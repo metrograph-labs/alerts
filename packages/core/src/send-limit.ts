@@ -144,7 +144,7 @@ export function eventAge(incident: Pick<Incident, "urgency" | "onset">, now: Ins
 }
 
 /** The most persons of one record of a hold. Thus a record stays under approximately 32 KB in the log, and a hold of more persons has more records. */
-export const HOLD_PERSONS = RECORD_PERSONS;
+export const HOLD_PERSONS: typeof RECORD_PERSONS = RECORD_PERSONS;
 
 /** This function gives the key of the incident, the level and the episode of a hold. The persons with one key can be in one record. */
 const groupKey = (hold: Pick<EscalationHold, "incident" | "level" | "episode">): string => `${hold.incident}:${hold.level}:${String(hold.episode)}`;

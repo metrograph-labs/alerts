@@ -1511,6 +1511,9 @@ The core function `limitRoutes` applies the send limit of each person to the rou
 - A new escalation with no place gets a hold. The hold is an event `hold` of the log of the copy. It is not shared.
 - One event tells the hold of each person with the same incident, level, episode and time (`groupHolds`, `EscalationHold.others`). It has at most 1,000 persons (`HOLD_PERSONS`). Thus the events of a burst grow with its incidents, not with its incidents times the persons.
 - One event also tells the start of each person with the same incident, level, episode, time and mode (`groupStarts`, `EscalationStart.others`). An older build reads only the first person. Its next step starts the others again, and it sends no delivered step again.
+- The step makes its routes in parts of the persons when it has more than 20,000 pairs of a live incident and a person (`PART_ROUTES`, `routesInParts`). It keeps only the routes with work, for example a send, a cancel or a poll. It also keeps each route of a person with a check-in. Thus the held routes of a burst do not stay in memory.
+- The rules of the limit and of the throttle read one person at a time. Thus the parts give the same sends and events as one list. A turn of the event loop comes between two parts.
+- `DeliveryStep.routeCount` counts each route, also a route that the step does not keep. The line of the routes in the view reads this count.
 - A held escalation sends nothing in its episode. Its cancels go. It has no exhaustion and no overdue send. The next digest tells its incident.
 - A person with a hold in the window gets one private notice of the kind `system.limit.held` (AL-81). Its address is the person, thus no other person gets it.
 - The person is the only fact of the notice. Thus a later hold in the window gives no new report. The line ends one window after the last hold.

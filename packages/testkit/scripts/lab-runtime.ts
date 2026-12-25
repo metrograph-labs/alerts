@@ -80,11 +80,11 @@ line({
   feeds: measured.instance.transit?.chosen.feeds.length ?? 0,
   persons: record.levels.persons,
   incidents: record.levels.incidents,
-  routes: measured.first.delivery?.routes.length ?? 0,
+  routes: measured.first.delivery?.routeCount ?? 0,
   folded: measured.instance.runtime.start.events,
   snapshot: measured.instance.runtime.start.snapshot !== undefined,
 });
-amounts(measured.first.delivery?.routes.length ?? 0);
+amounts(measured.first.delivery?.routeCount ?? 0);
 await readings();
 const retry = measured.instance.loop.times.retryCap;
 let wakeAt = measured.first.wakeAt;
@@ -93,7 +93,7 @@ for (;;) {
   const started = performance.now();
   const pass = await measured.pass();
   line({ ev: LAB_PASS, at: pass.at, ms: Math.round(performance.now() - started), fetched: pass.fetched.length });
-  amounts(pass.delivery?.routes.length ?? 0);
+  amounts(pass.delivery?.routeCount ?? 0);
   await readings();
   wakeAt = pass.wakeAt;
 }

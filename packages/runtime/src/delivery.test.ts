@@ -36,6 +36,7 @@ import {
   type SourceProcedures,
   type WatchedPlace,
 } from "@mark1russell7/alerts";
+import { compareCodeUnits } from "@mark1russell7/text/order";
 import { describe, expect, it } from "vitest";
 import { createDispatcher, type DeliveryOptions } from "./delivery.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
@@ -1774,6 +1775,44 @@ describe("the send limit in the passes of the runtime (AL-72)", () => {
     const later = started(log).slice(BURST);
     expect(later.map(({ start }) => personsOfStart(start).length)).toEqual(crowd.map(() => 1));
     log.close();
+  });
+
+  it("gives the same events and sends for the routes in parts, and keeps only the routes with work (AL-155)", async () => {
+    const crowd = (count: number) => Array.from({ length: count }, (_, index): Recipient => {
+      const person = `person-${String(index).padStart(2, "0")}` as PersonId;
+      return { ...reader, watch: { ...reader.watch, person } };
+    });
+    // The burst has 20 incidents. A part of 60 pairs has 3 persons.
+    const run = async (count: number, partRoutes?: number) => {
+      const { clock, log, runtime, sms } = openBurst({}, { sendLimits: LIMITS, throttle: DEFAULT_THROTTLE, recipients: crowd(count), ...(partRoutes === undefined ? {} : { partRoutes }) });
+      const steps = [];
+      for (let minute = 0; minute < 3; minute += 1) {
+        steps.push((await runtime.pass()).delivery!);
+        await clock.advance(MINUTE);
+      }
+      // The block of a turn and the copy id of a send do not count: only what the log tells of the persons.
+      const told = [...log.read()]
+        .flatMap((event) => {
+          const record = event.type === "escalation" ? event.start : event.type === "hold" ? event.hold : event.type === "delivery" || event.type === "suppressed" ? {} : undefined;
+          return record === undefined ? [] : [`${event.id} ${JSON.stringify(record)}`];
+        })
+        .sort(compareCodeUnits);
+      const state = runtime.state();
+      log.close();
+      return { steps, told, state, sends: sms.send.map((message) => `${message.person} ${message.key}`).sort() };
+    };
+    const whole = await run(10);
+    const parts = await run(10, 60);
+    expect(parts.told).toEqual(whole.told);
+    expect(parts.sends).toEqual(whole.sends);
+    expect(parts.sends).toHaveLength(2 * 10);
+    expect(parts.steps.map(({ routeCount, open, wakeAt }) => ({ routeCount, open, wakeAt }))).toEqual(whole.steps.map(({ routeCount, open, wakeAt }) => ({ routeCount, open, wakeAt })));
+    // The held routes go after their part. The step still counts them.
+    expect(whole.steps[0]!.routes).toHaveLength(whole.steps[0]!.routeCount);
+    expect(parts.steps[0]!.routeCount).toBeGreaterThanOrEqual(BURST * 10);
+    expect(parts.steps[0]!.routes.length).toBeLessThanOrEqual(2 * 10);
+    // One start and one hold of the state for each incident, also over the parts.
+    expect(parts.state.starts.filter((start) => (start.others ?? []).length === 9)).toHaveLength(BURST);
   });
 
   const suppressed = (log: RuntimeLog) => [...log.read()].flatMap((event) => (event.type === "suppressed" ? [event.suppression] : []));
