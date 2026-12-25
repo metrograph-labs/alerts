@@ -1,5 +1,12 @@
 # @mark1russell7/alerts
 
+## 0.13.1
+
+### Patch Changes
+
+- 14a74be: An alert call can ask for the key 1 as the acknowledgment. The new switch `callAck` of the configuration turns it on for each channel with the new field `ackKey`. New exports: `ackPress`, `ackChannels`, `takesAckPress`, `ACK_PRESS_SYSTEM` and `ACK_PRESS_TEXT`.
+- ae275f7: The work of the routes, of the throttle and of the digest grows with the count of persons, not with its square, when a burst gives one private message to each person. The public API does not change.
+
 ## 0.13.0
 
 ### Minor Changes
