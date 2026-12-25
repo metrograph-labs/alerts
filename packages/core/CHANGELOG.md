@@ -1,5 +1,17 @@
 # @mark1russell7/alerts
 
+## 0.13.0
+
+### Minor Changes
+
+- 94ce77e: A use report tells that the token of the reads ends in 14 days or less. `LimitUseRead` can hold the key and the end of the token (`UseToken`), and `UseStage` has the new stage `token`. `useTokenNoticeAt` gives the time of the notice.
+
+### Patch Changes
+
+- 6959d20: The daily status lists the open alerts of one level in the order of their relevance for the person. An event about a service that the person needs comes before a near event of less interest.
+- cd1a42e: `routerOf` gives the routes of some of the persons, and `compareRoutes` gives their order. Thus a caller can make the routes in parts and drop each part. `route` gives the same routes as before.
+- 9b57bb2: One record tells the start of an escalation for many persons. `EscalationStart` has the new optional field `others`, `groupStarts` makes the records and `personsOfStart` reads them. `route` reads both forms.
+
 ## 0.12.0
 
 ### Minor Changes
