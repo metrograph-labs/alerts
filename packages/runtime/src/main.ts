@@ -71,7 +71,7 @@ import { alertsHome, CONFIG_FILE, ConfigRefused, configPath, envSecrets, PART_FI
 import { pageFolder, pageWarning, readPageState } from "./api.ts";
 import { COPY_TOKEN_KEY } from "./copy.ts";
 import { createDrillIntake } from "./drill-intake.ts";
-import { createDrillLedger, drillLedger, readDrillFacts } from "./drill-ledger.ts";
+import { createDrillLedger } from "./drill-ledger-call.ts";
 import { drillRunOf } from "./drills.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
@@ -80,7 +80,7 @@ import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } fr
 import { ACK_TOKEN_FILE, createAckIntake } from "./ack-intake.ts";
 import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
-import { createGapLedger, readGapLedger } from "./gap-ledger.ts";
+import { createGapLedger } from "./gap-ledger-call.ts";
 import { heartbeat, HEARTBEAT_EVERY, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
 import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
@@ -802,17 +802,19 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           ...(ackToken === undefined ? {} : { ackToken }),
           // Only the token of the operator starts a run of a drill. The line of the log holds no drill and no person.
           ...(drillConfigs.length === 0 ? {} : { drill: createDrillIntake({ start: (drill) => instance.runtime.startDrill(drill), onOutcome: (outcome) => out.log(`The intake of the drills took a call: ${outcome}.`) }) }),
-          // The ledger reads the log file on a connection of its own, only at a call of the operator.
+          // The ledger reads the log file on a connection of its own, only at a call of the operator. The first call loads its module.
           ...(ownDrills.length === 0
             ? {}
             : {
                 drillRuns: createDrillLedger({
                   now: () => wall.now(),
-                  read: (from, to) =>
-                    within("intake: ledger of the drills", () => {
+                  read: async (from, to) => {
+                    const { drillLedger, readDrillFacts } = await import("./drill-ledger.ts");
+                    return within("intake: ledger of the drills", () => {
                       const window = { copy: copy.id, from, to };
                       return drillLedger(readDrillFacts(logPath, window), { ...window, drills: ownDrills, last: (drill) => drillRunOf(instance.runtime.state(), copy.id, drill) });
-                    }),
+                    });
+                  },
                 }),
               }),
           ...(gapChecks.length === 0
@@ -820,7 +822,10 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
             : {
                 gaps: createGapLedger({
                   now: () => wall.now(),
-                  read: (from, to) => within("intake: ledger of the gaps", () => readGapLedger(logPath, { copy: copy.id, checks: gapChecks, from, to, period: pollPeriod(instance.runtime.config.sources) ?? HEARTBEAT_EVERY })),
+                  read: async (from, to) => {
+                    const { readGapLedger } = await import("./gap-ledger.ts");
+                    return within("intake: ledger of the gaps", () => readGapLedger(logPath, { copy: copy.id, checks: gapChecks, from, to, period: pollPeriod(instance.runtime.config.sources) ?? HEARTBEAT_EVERY }));
+                  },
                 }),
               }),
           ...(copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
@@ -975,8 +980,10 @@ function foldPick(argument: string | undefined): StartUse | undefined {
 const mode = process.argv[2];
 if (mode !== undefined && !MODES.includes(mode)) throw new Error(`The first argument is "${mode}". Give no argument for the runtime, or one of: ${MODES.join(", ")}.`);
 
-// The static imports above loaded each module. Thus `load` stops here, before a service starts.
+// The static imports above loaded each module of the start. The ledgers load at the first call of the operator, thus `load`
+// loads them here. Then it stops, before a service starts.
 if (mode === "load") {
+  await Promise.all([import("./drill-ledger.ts"), import("./gap-ledger.ts")]);
   out.log("Each module of the runtime loads.");
   process.exit(0);
 }

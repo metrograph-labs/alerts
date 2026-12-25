@@ -7,7 +7,8 @@ import { ms, seconds } from "@procedures/client";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAckIntake } from "./ack-intake.ts";
-import { createDrillLedger, DRILL_LEDGER_DAYS, DRILL_LEDGER_MAX_DAYS, DRILL_RUNS_REFUSAL, drillLedger, drillRunsCall, readDrillFacts, type DrillLedger, type DrillLedgerInput } from "./drill-ledger.ts";
+import { createDrillLedger, DRILL_LEDGER_DAYS, DRILL_LEDGER_MAX_DAYS, DRILL_RUNS_REFUSAL, drillRunsCall } from "./drill-ledger-call.ts";
+import { drillLedger, readDrillFacts, type DrillLedger, type DrillLedgerInput } from "./drill-ledger.ts";
 import { drillRunOf } from "./drills.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
@@ -163,7 +164,7 @@ const TOKENS = { tell: "fake-tell-token-".padEnd(TELL_TOKEN_LENGTH, "0"), ack: "
 describe("the procedure alerts.drill.runs on the host of the intake", () => {
   it("gives the ledger with the token of the operator, and no other token gets it", async () => {
     write({ at: T0 - 40 * DAY, sent: 0, acked: 1000 }, { at: T0 - DAY, sent: 0, acked: 1000 });
-    const reader = createDrillLedger({ now: () => T0, read: (from, to) => ledgerOf(from, to) });
+    const reader = createDrillLedger({ now: () => T0, read: async (from, to) => ledgerOf(from, to) });
     const host = runtimeHost({ tell: { intake: { take: () => ({ persons: 0, link: "none" }), drain: () => [] }, token: TOKENS.tell, port: 0, ack: createAckIntake({ acknowledge: () => "unknown" }), ackToken: TOKENS.ack, drillRuns: reader } });
     const builder = service("drill-ledger-test")
       .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })

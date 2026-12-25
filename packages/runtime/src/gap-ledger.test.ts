@@ -8,7 +8,8 @@ import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAckIntake } from "./ack-intake.ts";
 import { envelope, type RefusalKind, type RuntimeEvent } from "./events.ts";
-import { createGapLedger, EXPLAINED_SHARE, GAP_LEDGER_DAYS, GAP_LEDGER_MAX, GAP_LEDGER_MAX_DAYS, gapLedger, readGapLedger, UPTIME_GAPS_REFUSAL, uptimeGapsCall, type GapFacts, type GapLedger, type GapLedgerInput } from "./gap-ledger.ts";
+import { createGapLedger, GAP_LEDGER_DAYS, GAP_LEDGER_MAX_DAYS, UPTIME_GAPS_REFUSAL, uptimeGapsCall } from "./gap-ledger-call.ts";
+import { EXPLAINED_SHARE, GAP_LEDGER_MAX, gapLedger, readGapLedger, type GapFacts, type GapLedger, type GapLedgerInput } from "./gap-ledger.ts";
 import { jointDownTime } from "./joint.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { runtimeHost } from "./procedures-host.ts";
@@ -185,7 +186,7 @@ const TOKENS = { tell: "fake-tell-token-".padEnd(TELL_TOKEN_LENGTH, "0"), ack: "
 describe("the procedure alerts.uptime.gaps on the host of the intake", () => {
   it("gives the ledger with the token of the operator, and no other token gets it", async () => {
     write(...gap(T0 - 40 * DAY, T0 - 40 * DAY + HOUR), ...gap(T0 - DAY, T0 - DAY + HOUR), refused(T0 - DAY, T0 - DAY + HOUR, PUSH));
-    const reader = createGapLedger({ now: () => T0, read: (from, to) => ledgerOf(from, to) });
+    const reader = createGapLedger({ now: () => T0, read: async (from, to) => ledgerOf(from, to) });
     const host = runtimeHost({ tell: { intake: { take: () => ({ persons: 0, link: "none" }), drain: () => [] }, token: TOKENS.tell, port: 0, ack: createAckIntake({ acknowledge: () => "unknown" }), ackToken: TOKENS.ack, gaps: reader } });
     const builder = service("gap-ledger-test")
       .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })

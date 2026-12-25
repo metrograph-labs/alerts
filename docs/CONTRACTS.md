@@ -533,6 +533,7 @@ The ledger of the gaps tells why a check was down. A gap is one down span of the
 - For each check, `byCause` has the count and the down time of the gaps of each cause. Thus the largest cause of the down time is the first entry.
 - The facts are those of one copy. The shared check goes down only when no copy sends a success ping. Thus ask each copy for its ledger of the same gap.
 - A check has at most its last 100 gaps in the ledger, and `older` counts the others.
+- The start of a runtime loads only `gap-ledger-call.ts`, which holds the procedure. The first call loads `gap-ledger.ts` with the range sets. The test `start-graph.test.ts` holds that.
 - The span, the log record and the histogram `rpc.server.call.duration` have the outcome in `alerts.uptime.gaps.outcome`. The span and the log record also have the counts `alerts.uptime.gaps.count` and `alerts.uptime.gaps.unknown`.
 
 A measure of a change (AL-148) reads a fixed window after the change. `jointWindowRead` gives this read, and `measure-uptime.ts --from --to` prints it.
@@ -2435,6 +2436,7 @@ The procedure `alerts.drill.runs` gives the ledger of the drills: each run of th
 - The rule of an acknowledgment is `pathAcknowledgment`, the rule of the last run. An acknowledgment on the page of the runtime does not test a path.
 - An acknowledgment that another copy took counts only for the last run, because the ledger reads the events of its copy only.
 - The read has its own connection to the log, to read only. It uses the index of the event types, thus it does not scan the log.
+- The start of a runtime loads only `drill-ledger-call.ts`, which holds the procedure. The first call loads `drill-ledger.ts`.
 - The answer holds no person and no address. The span, the log record and the histogram `rpc.server.call.duration` have the outcome in `alerts.drill.runs.outcome`.
 - The span and the log record also have the counts `alerts.drill.runs.passed`, `alerts.drill.runs.failed` and `alerts.drill.runs.pending`.
 
@@ -2842,7 +2844,7 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 - `node src/deploy.ts stage <commit>` clones the live slot into the other slot when it does not exist, and checks out the commit there.
 - Then the stage installs the dependencies with the lockfile (`--frozen-lockfile`). `--page` also installs each package and builds the local page.
 - Then the stage starts `outage-bundles.ts`. It writes the file of the outage bundles and checks it as a deploy checks it (AL-112).
-- Then the stage starts `check.ts` and `main.ts load` with the new code. The mode `load` loads each module and starts no service.
+- Then the stage starts `check.ts` and `main.ts load` with the new code. The mode `load` loads each module, also the ledgers that load at a first call, and starts no service.
 - `check.ts` reads the live private files. `main.ts load` gets an empty temporary home, thus it cannot change the live home.
 - `loadStep` gives the load its empty home. `runStep` puts the variables of a step over the environment of the stage.
 - The stage and each of its programs run at the lowest priority of the processor.

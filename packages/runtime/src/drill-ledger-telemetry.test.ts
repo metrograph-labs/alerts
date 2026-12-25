@@ -6,7 +6,8 @@ import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } f
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { expect, it } from "vitest";
-import { createDrillLedger, DRILL_RUNS_KEY, DRILL_RUNS_OUTCOME_ATTRIBUTE, type DrillLedger } from "./drill-ledger.ts";
+import { createDrillLedger, DRILL_RUNS_KEY, DRILL_RUNS_OUTCOME_ATTRIBUTE } from "./drill-ledger-call.ts";
+import type { DrillLedger } from "./drill-ledger.ts";
 import { CALL_DURATION_METRIC } from "./procedure-signals.ts";
 import { startTelemetry } from "./telemetry.ts";
 
@@ -40,15 +41,15 @@ it("gives a span, a log record in the trace of the span and the histogram for ea
     const ledger = createDrillLedger({
       meter,
       now: () => T0,
-      read: () => {
+      read: async () => {
         if (fault !== undefined) throw fault;
         return LEDGER;
       },
     });
-    expect(ledger.runs(undefined)).toMatchObject({ ok: true, copy: "home" });
-    expect(ledger.runs({ days: "secret-input" })).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await ledger.runs(undefined)).toMatchObject({ ok: true, copy: "home" });
+    expect(await ledger.runs({ days: "secret-input" })).toMatchObject({ ok: false, reason: "invalid" });
     fault = new TypeError("the file secret-path is locked");
-    expect(() => ledger.runs({})).toThrow(TypeError);
+    await expect(ledger.runs({})).rejects.toThrow(TypeError);
 
     const spans = (await capture.spans()).filter((span) => span.name === DRILL_RUNS_KEY);
     const counts = { "alerts.drill.runs.passed": 4, "alerts.drill.runs.failed": 1, "alerts.drill.runs.pending": 1 };

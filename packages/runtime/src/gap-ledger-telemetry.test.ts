@@ -5,7 +5,8 @@ import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } f
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { expect, it } from "vitest";
-import { createGapLedger, UPTIME_GAPS_COUNT_ATTRIBUTE, UPTIME_GAPS_KEY, UPTIME_GAPS_OUTCOME_ATTRIBUTE, UPTIME_GAPS_UNKNOWN_ATTRIBUTE, type Gap, type GapLedger } from "./gap-ledger.ts";
+import { createGapLedger, UPTIME_GAPS_COUNT_ATTRIBUTE, UPTIME_GAPS_KEY, UPTIME_GAPS_OUTCOME_ATTRIBUTE, UPTIME_GAPS_UNKNOWN_ATTRIBUTE } from "./gap-ledger-call.ts";
+import type { Gap, GapLedger } from "./gap-ledger.ts";
 import { CALL_DURATION_METRIC } from "./procedure-signals.ts";
 import { startTelemetry } from "./telemetry.ts";
 
@@ -31,15 +32,15 @@ it("gives a span, a log record in the trace of the span and the histogram for ea
     const ledger = createGapLedger({
       meter,
       now: () => T0,
-      read: () => {
+      read: async () => {
         if (fault !== undefined) throw fault;
         return LEDGER;
       },
     });
-    expect(ledger.gaps(undefined)).toMatchObject({ ok: true, copy: "secret-copy" });
-    expect(ledger.gaps({ days: "secret-input" })).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await ledger.gaps(undefined)).toMatchObject({ ok: true, copy: "secret-copy" });
+    expect(await ledger.gaps({ days: "secret-input" })).toMatchObject({ ok: false, reason: "invalid" });
     fault = new TypeError("the file secret-path is locked");
-    expect(() => ledger.gaps({})).toThrow(TypeError);
+    await expect(ledger.gaps({})).rejects.toThrow(TypeError);
 
     const spans = (await capture.spans()).filter((span) => span.name === UPTIME_GAPS_KEY);
     const read = { [UPTIME_GAPS_OUTCOME_ATTRIBUTE]: "read", [UPTIME_GAPS_COUNT_ATTRIBUTE]: 3, [UPTIME_GAPS_UNKNOWN_ATTRIBUTE]: 1 };

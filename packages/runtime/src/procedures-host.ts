@@ -30,8 +30,8 @@ import { apiProcedures, isApiRequest, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, type A
 import type { ConfigFiles } from "./config-sync.ts";
 import { EXCHANGE_LIMIT } from "./copy.ts";
 import { DRILL_START_KEY, drillProcedures, type DrillIntake } from "./drill-intake.ts";
-import { DRILL_RUNS_KEY, drillLedgerProcedures, type DrillLedgerReader } from "./drill-ledger.ts";
-import { gapLedgerProcedures, UPTIME_GAPS_KEY, type GapLedgerReader } from "./gap-ledger.ts";
+import { DRILL_RUNS_KEY, drillLedgerProcedures, type DrillLedgerReader } from "./drill-ledger-call.ts";
+import { gapLedgerProcedures, UPTIME_GAPS_KEY, type GapLedgerReader } from "./gap-ledger-call.ts";
 import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
 import type { EntriesSource } from "./peers.ts";
 import { CHECK_IN_KEY, checkInProcedures, type CheckInIntake } from "./checkin-intake.ts";
