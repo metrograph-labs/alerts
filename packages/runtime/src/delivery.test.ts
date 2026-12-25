@@ -10,6 +10,7 @@ import {
   WHY_LIMITS,
   messageKey,
   personsOfHold,
+  personsOfStart,
   reportId,
   shadowScore,
   type ChannelDescriptor,
@@ -1748,6 +1749,30 @@ describe("the send limit in the passes of the runtime (AL-72)", () => {
     // After the restart, each person gets only the one notice of the send limit. No held alert goes.
     expect([...sms.send, ...again.sms.send].slice(2 * crowd.length).map((message) => message.title)).toEqual(crowd.map(() => `The send limit holds ${BURST - 2} new alerts for you`));
     expect(holds(log)).toHaveLength(BURST - 2);
+    log.close();
+  });
+
+  it("writes one start event for the persons of an incident, and a restart keeps the start of each person (AL-155)", async () => {
+    const crowd = Array.from({ length: 5 }, (_, index): Recipient => {
+      const person = `person-${String(index)}` as PersonId;
+      return { ...reader, watch: { ...reader.watch, person } };
+    });
+    const started = (from: RuntimeLog) => [...from.read()].flatMap((event) => (event.type === "escalation" ? [event] : []));
+    const { clock, log, runtime } = openBurst({}, { sendLimits: LIMITS, recipients: crowd });
+    await runtime.pass();
+    // The burst starts 20 incidents for each of the 5 persons: 20 events, not 100.
+    expect(started(log)).toHaveLength(BURST);
+    expect(runtime.state().starts).toHaveLength(BURST);
+    for (const { start, id } of started(log)) {
+      expect(personsOfStart(start)).toEqual(crowd.map((item) => item.watch.person));
+      expect(id).toBe(`escalation:${start.incident}:notice:person-0`);
+    }
+    const again = openBurst({}, { sendLimits: LIMITS, recipients: crowd }, log, clock);
+    await clock.advance(MINUTE);
+    await again.runtime.pass();
+    // After the restart, no person starts an alert of the burst again. The new starts are the private notices of the limit.
+    const later = started(log).slice(BURST);
+    expect(later.map(({ start }) => personsOfStart(start).length)).toEqual(crowd.map(() => 1));
     log.close();
   });
 

@@ -36,6 +36,7 @@ import {
 import { dailyTimeProblems, digestTimeOf, escalate, escalationProblems, quietWindowProblems, rankDelayOf, rankFloors, soundsInQuiet, type SoundDelivery, type EscalationPlan, type EscalationSend, type RankDelays } from "./escalation.ts";
 import { messageKey } from "./ids.ts";
 import { durationText } from "./duration-text.ts";
+import { groupPersons, hasPerson, personsOf } from "./person-records.ts";
 import { heldPlaces, type PlaceHolds } from "./place-holds.ts";
 import type { Suppression } from "./suppression.ts";
 import { unknownKinds } from "./taxonomy.ts";
@@ -132,6 +133,24 @@ export interface EscalationStart {
    * at most: its step 0, when the person has no delivery of the incident.
    */
   readonly silent?: true;
+  /**
+   * The other persons with the same start, sorted: the same incident, level, time and mode. A burst starts one incident for each
+   * person at the same time. Thus one record tells the start of many persons (`personsOfStart`), as `EscalationHold.others` does.
+   */
+  readonly others?: readonly PersonId[];
+}
+
+/** This function gives each person of a start: the person of the record, then its other persons. */
+export function personsOfStart(start: Pick<EscalationStart, "person" | "others">): readonly PersonId[] {
+  return personsOf(start);
+}
+
+/**
+ * This function puts the equal starts of many persons into one record for each incident, level, time and mode, with at most
+ * `RECORD_PERSONS` persons. Thus the starts of a burst that reaches 1,000 persons are one record for each incident, not 1,000.
+ */
+export function groupStarts(starts: readonly EscalationStart[]): readonly EscalationStart[] {
+  return groupPersons(starts, (start) => `${start.incident}:${start.level}:${String(start.at)}:${String(start.silent === true)}`);
 }
 
 /**
@@ -179,7 +198,7 @@ export interface EscalationHold {
 
 /** This function gives each person of a hold: the person of the record, then its other persons. */
 export function personsOfHold(hold: Pick<EscalationHold, "person" | "others">): readonly PersonId[] {
-  return hold.others === undefined ? [hold.person] : [hold.person, ...hold.others];
+  return personsOf(hold);
 }
 
 /** The input of `route`. */
@@ -357,14 +376,17 @@ export function route(input: RouteInput): Route[] {
     const places = input.holds === undefined ? input.places : heldPlaces(incident, input.places, input.holds);
     // The parts of each person, one time for each incident. Thus each person reads only its own parts (AL-136).
     const endsBy = Map.groupBy(ends, (item) => item.person);
-    const startsBy = Map.groupBy(starts, (item) => item.person);
+    const startsBy = Map.groupBy(starts.filter((item) => item.others === undefined), (item) => item.person);
+    // A record of many persons stays one record, and each person searches it. Thus no list of each pair comes to memory (AL-155).
+    const sharedStarts = starts.filter((item) => item.others !== undefined);
     const deliveriesBy = Map.groupBy(deliveries, (item) => item.person);
     const acksBy = Map.groupBy(acks, (item) => item.person);
     for (const recipient of input.recipients) {
       const person = recipient.watch.person;
       const policyOf = (level: Level): EscalationPolicy | undefined => policyFor(recipient.policies, level, incident);
       const myEnds = endsBy.get(person) ?? [];
-      const myStarts = startsBy.get(person) ?? [];
+      const alone = startsBy.get(person) ?? [];
+      const myStarts = sharedStarts.length === 0 ? alone : [...alone, ...sharedStarts.filter((item) => hasPerson(item, person)).map(({ others: _, ...item }): EscalationStart => ({ ...item, person }))];
       const myDeliveries = deliveriesBy.get(person) ?? [];
       const myAcks = acksBy.get(person) ?? [];
       // The ends of the person in time order. Each one closes an episode. A change of the mode adds its end at `now`.

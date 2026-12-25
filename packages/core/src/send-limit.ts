@@ -11,6 +11,7 @@ import { LEVELS } from "./contracts.ts";
 import type { CopyWatch, Delivery, Duration, Incident, Instant, Level, PersonId, Report, ReportId } from "./contracts.ts";
 import { personsOfHold, type EscalationHold, type Route } from "./delivery.ts";
 import { messageKey } from "./ids.ts";
+import { groupPersons, hasPerson, RECORD_PERSONS } from "./person-records.ts";
 import { copyStages } from "./system-reports.ts";
 import type { HeldAlert, HeldPerson } from "./system-inputs.ts";
 
@@ -143,7 +144,7 @@ export function eventAge(incident: Pick<Incident, "urgency" | "onset">, now: Ins
 }
 
 /** The most persons of one record of a hold. Thus a record stays under approximately 32 KB in the log, and a hold of more persons has more records. */
-export const HOLD_PERSONS = 1_000;
+export const HOLD_PERSONS = RECORD_PERSONS;
 
 /** This function gives the key of the incident, the level and the episode of a hold. The persons with one key can be in one record. */
 const groupKey = (hold: Pick<EscalationHold, "incident" | "level" | "episode">): string => `${hold.incident}:${hold.level}:${String(hold.episode)}`;
@@ -154,29 +155,7 @@ const groupKey = (hold: Pick<EscalationHold, "incident" | "level" | "episode">):
  * burst that reaches 1,000 persons are one record for each incident, not 1,000.
  */
 export function groupHolds(holds: readonly EscalationHold[]): readonly EscalationHold[] {
-  const groups = Map.groupBy(holds, (hold) => `${groupKey(hold)}:${String(hold.at)}`);
-  if (groups.size === holds.length) return holds;
-  return [...groups.values()].flatMap((group) => {
-    const persons = [...new Set(group.flatMap(personsOfHold))].sort(compareCodeUnits);
-    const { incident, level, episode, at } = group[0]!;
-    return Array.from({ length: Math.ceil(persons.length / HOLD_PERSONS) }, (_, index): EscalationHold => {
-      const [person, ...others] = persons.slice(index * HOLD_PERSONS, (index + 1) * HOLD_PERSONS);
-      return { incident, level, person: person!, episode, at, ...(others.length === 0 ? {} : { others }) };
-    });
-  });
-}
-
-/** This function tells if a record of a hold has a person. Its other persons are sorted, thus the search halves the list at each step. */
-function holdHas(hold: EscalationHold, person: PersonId): boolean {
-  if (hold.person === person) return true;
-  const others = hold.others ?? [];
-  let [low, high] = [0, others.length];
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (compareCodeUnits(others[middle]!, person) < 0) low = middle + 1;
-    else high = middle;
-  }
-  return others[low] === person;
+  return groupPersons(holds, (hold) => `${groupKey(hold)}:${String(hold.at)}`);
 }
 
 /**
@@ -199,7 +178,7 @@ function holdReader(holds: readonly EscalationHold[]): (key: Pick<EscalationHold
   return ({ incident, level, person, episode }) => {
     const single = alone.get(holdKey({ incident, level, person, episode }));
     if (single !== undefined) return single;
-    const hold = shared.get(groupKey({ incident, level, episode }))?.findLast((item) => holdHas(item, person));
+    const hold = shared.get(groupKey({ incident, level, episode }))?.findLast((item) => hasPerson(item, person));
     // A route has the hold of its own person only.
     return hold === undefined ? undefined : { incident, level, person, episode, at: hold.at };
   };

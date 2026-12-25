@@ -14,6 +14,7 @@ import {
   digestDeliveries,
   digestMessageOf,
   exhaustions,
+  groupStarts,
   holdKey,
   holdPlaces,
   limitRoutes,
@@ -37,6 +38,7 @@ import {
   type DeliveryStatus,
   type Duration,
   type EscalationEnd,
+  type EscalationStart,
   type Exhaustion,
   type Incident,
   type Instant,
@@ -58,7 +60,7 @@ import {
 } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { envelope, frameTag, REFUSAL_FAULTS, type ChannelFailureKind, type RefusalKind, type RefusedEvent, type RuntimeEvent } from "./events.ts";
+import { envelope, frameTag, REFUSAL_FAULTS, type ChannelFailureKind, type RefusalKind, type EscalationEvent, type RefusedEvent, type RuntimeEvent } from "./events.ts";
 import type { PhaseScope } from "./block-watch.ts";
 import { limited } from "./limit.ts";
 import { cancelledKeys, REFUSAL_LIMIT, refusalStreak, refusalWait, type RuntimeState } from "./state.ts";
@@ -600,12 +602,10 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
 
       // 2. The start of each new escalation, before its first send. The end of each person that the incident no longer
       // reaches, before its cancels: the routes of each level of the person give the same end, and the log keeps it once.
+      // One event tells the start of each person with the same incident, level, episode, time and mode (AL-155). Thus a burst
+      // gives as many events for 1,000 persons as for one.
       const { priors } = options;
-      write(
-        routes
-          .filter((entry) => entry.fresh)
-          .map((entry) => ({ ...envelope("escalation", startId(entry), at), start: entry.start, ...(priors === undefined ? {} : { shadow: shadowScore(entry.incident, priors) }) })),
-      );
+      write(startsOfStep(routes, priors, at));
       const ending = new Map<string, EscalationEnd>();
       for (const entry of routes) if (entry.freshEnd && entry.end !== undefined) ending.set(endId(entry), entry.end);
       write([...ending].map(([id, end]) => ({ ...envelope("escalation-end", id, at), end })));
@@ -1016,11 +1016,22 @@ function deliveryEvent(delivery: Delivery, copy: string, time: Instant): Runtime
   return { ...envelope("delivery", `delivery:${delivery.key}`, time), delivery, copy };
 }
 
-// The id of the event of a start: one start for each anchor, level and person.
-// The id of the start of an escalation. An episode after the first one is in the id, thus its start is a new event of the log.
-function startId(entry: Route): string {
-  const id = `escalation:${entry.start.incident}:${entry.start.level}:${entry.start.person}`;
-  return entry.episode === 0 ? id : `${id}:${String(entry.episode)}`;
+// The events of the new starts of a step. The episode is only in the id of an event, thus each episode has its own records.
+// The shadow score reads only the incident, thus it is one score for all the persons of a record.
+function startsOfStep(routes: readonly Route[], priors: ScorePriors | undefined, at: Instant): readonly EscalationEvent[] {
+  const byPart = Map.groupBy(routes.filter((entry) => entry.fresh), (entry) => `${entry.incident.anchor}:${String(entry.episode)}`);
+  return [...byPart.values()].flatMap((entries) => {
+    const { incident, episode } = entries[0]!;
+    const shadow = priors === undefined ? {} : { shadow: shadowScore(incident, priors) };
+    return groupStarts(entries.map((entry) => entry.start)).map((start): EscalationEvent => ({ ...envelope("escalation", startId(start, episode), at), start, ...shadow }));
+  });
+}
+
+// The id of the start of an escalation: one start for each anchor, level and first person of its record. An episode after the
+// first one is in the id, thus its start is a new event of the log.
+function startId(start: EscalationStart, episode: number): string {
+  const id = `escalation:${start.incident}:${start.level}:${start.person}`;
+  return episode === 0 ? id : `${id}:${String(episode)}`;
 }
 
 // The id of the end of an episode of a person in an incident.

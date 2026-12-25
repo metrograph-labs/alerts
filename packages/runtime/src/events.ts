@@ -169,7 +169,11 @@ export interface CancelledEvent extends Envelope<"cancelled"> {
   readonly delivery: string;
 }
 
-/** An escalation started. Its start stays the same after a restart, thus each step comes at its time. */
+/**
+ * An escalation started. Its start stays the same after a restart, thus each step comes at its time.
+ * One event starts each person of the same incident, level, episode, time and mode (`EscalationStart.others`). An older build
+ * reads only the first person of such an event. Its next step starts the others again, and it sends no delivered step again.
+ */
 export interface EscalationEvent extends Envelope<"escalation"> {
   readonly start: EscalationStart;
   /**

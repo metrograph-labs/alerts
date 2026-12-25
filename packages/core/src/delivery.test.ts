@@ -19,7 +19,7 @@ import type {
   WatchedPlace,
 } from "./contracts.ts";
 import { LEVELS } from "./contracts.ts";
-import { acknowledgmentOf, addressProblems, AGE_LINE_AFTER, exhaustions, messageOf, policyFor, policyName, recipientProblems, route, RULED_STATUSES, ruleSteps, type ChannelRule, type EscalationEnd, type EscalationStart, type Recipient, type Route, type RouteInput } from "./delivery.ts";
+import { acknowledgmentOf, addressProblems, AGE_LINE_AFTER, exhaustions, groupStarts, messageOf, policyFor, policyName, recipientProblems, route, RULED_STATUSES, ruleSteps, type ChannelRule, type EscalationEnd, type EscalationStart, type Recipient, type Route, type RouteInput } from "./delivery.ts";
 import { RANK_DELAY_LIMIT, rankDelayProblems } from "./escalation.ts";
 import { messageKey } from "./ids.ts";
 import { matchSubjects } from "./assess.ts";
@@ -619,6 +619,37 @@ describe("route: the end of a person and a new episode", () => {
       expect(new Set(deliveries.map((item) => item.key)).size, `seed ${seed}`).toBe(deliveries.length);
     }
     expect(returns).toBeGreaterThan(0);
+  });
+});
+
+describe("route: one start record for many persons (AL-155)", () => {
+  it("gives the same routes for the records and for one start for each person", () => {
+    const crowd = Array.from({ length: 6 }, (_, index) => `person-${String(index)}` as PersonId);
+    const base = recipient();
+    const recipients = crowd.map((who): Recipient => ({ ...base, watch: { ...base.watch, person: who } }));
+    let shared = 0;
+    for (const seed of SEEDS) {
+      const r = random(`route-records:${seed}`);
+      const starts = Array.from({ length: 40 }, (): EscalationStart => ({ ...start(r.pick(["urgent", "life-safety"] as const), T0 + r.int(0, 2) * MINUTE), person: r.pick(crowd), ...(r.chance(0.3) ? { silent: true as const } : {}) }));
+      const ends = r.sample(crowd, 2).map((who): EscalationEnd => ({ incident: anchor, person: who, at: T0 + MINUTE }));
+      const grouped = groupStarts(starts);
+      shared += grouped.filter((item) => item.others !== undefined).length;
+      const at = { recipients, ends, now: T0 + 5 * MINUTE };
+      const routes = route(input({ ...at, starts: grouped }));
+      expect(routes, `seed ${seed}`).toEqual(route(input({ ...at, starts })));
+      // The start of a route has its own person, with no list of the other persons.
+      for (const entry of routes) expect([entry.start.person, entry.start.others], `seed ${seed}`).toEqual([entry.person, undefined]);
+    }
+    expect(shared).toBeGreaterThan(0);
+  });
+
+  it("starts again only a person that is in no record", () => {
+    const base = recipient();
+    const crowd = ["a", "b", "c", "d"] as unknown as PersonId[];
+    const recipients = crowd.map((who): Recipient => ({ ...base, watch: { ...base.watch, person: who } }));
+    const starts = groupStarts(crowd.slice(0, 3).map((who) => ({ ...start("life-safety", T0), person: who })));
+    expect(starts).toHaveLength(1);
+    expect(route(input({ recipients, starts, now: T0 + MINUTE })).map((entry) => [entry.person, entry.fresh])).toEqual([["a", false], ["b", false], ["c", false], ["d", true]]);
   });
 });
 
