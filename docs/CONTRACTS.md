@@ -2408,6 +2408,20 @@ Each call has a span and a log record with the name `alerts.drill.start`. The hi
 - The span and the log record have the id of the drill in `alerts.drill.id`, only for a drill that this copy starts.
 - The log of the program gets one line with the outcome. No signal holds a token or a person.
 
+The procedure `alerts.drill.runs` gives the ledger of the drills: each run of the last days, not only the last run. The module `drill-ledger.ts` of the runtime makes it from the event log:
+
+- It is on the same listener, and only the token of `tell.token` gets it: `POST /tell/alerts.drill/runs`. The function `drillRunsCall` calls it.
+- The input is `{ days }`, from 1 to 90. The default is 30.
+- The ledger has the runs of this copy, for the drills of its configuration. Each other copy has its own ledger.
+- A run has its start, its first send on the channel of the path and its first acknowledgment on the path. It also has the time from the send to the acknowledgment (`answered`).
+- The verdict of a run is `drillVerdict`, as in the runtime. A failure has a reason: `no-send`, `no-ack` or `late-ack`.
+- The field `paths` has the counts of each drill and the start of its last passed run. A path with no `lastPassed` has no proof in the window.
+- The rule of an acknowledgment is `pathAcknowledgment`, the rule of the last run. An acknowledgment on the page of the runtime does not test a path.
+- An acknowledgment that another copy took counts only for the last run, because the ledger reads the events of its copy only.
+- The read has its own connection to the log, to read only. It uses the index of the event types, thus it does not scan the log.
+- The answer holds no person and no address. The span, the log record and the histogram `rpc.server.call.duration` have the outcome in `alerts.drill.runs.outcome`.
+- The span and the log record also have the counts `alerts.drill.runs.passed`, `alerts.drill.runs.failed` and `alerts.drill.runs.pending`.
+
 A drill of the call path needs the switch `callAck` (the section The key 1 of an alert call). Without it, a call gives no acknowledgment, and `drillProblems` refuses the drill.
 
 The next steps are these:

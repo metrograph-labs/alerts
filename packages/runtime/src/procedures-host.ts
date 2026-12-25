@@ -30,6 +30,7 @@ import { apiProcedures, isApiRequest, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, type A
 import type { ConfigFiles } from "./config-sync.ts";
 import { EXCHANGE_LIMIT } from "./copy.ts";
 import { DRILL_START_KEY, drillProcedures, type DrillIntake } from "./drill-intake.ts";
+import { DRILL_RUNS_KEY, drillLedgerProcedures, type DrillLedgerReader } from "./drill-ledger.ts";
 import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
 import type { EntriesSource } from "./peers.ts";
 import { CHECK_IN_KEY, checkInProcedures, type CheckInIntake } from "./checkin-intake.ts";
@@ -86,6 +87,8 @@ export interface TellPart {
    * `alerts.drill.start`. Only `token` gets it: no token of a link or of a producer starts a drill.
    */
   readonly drill?: DrillIntake;
+  /** The reader of the ledger of the drills. With it, the face of the intake also takes the procedure `alerts.drill.runs`. Only `token` gets it. */
+  readonly drillRuns?: DrillLedgerReader;
   /**
    * The phone origin of the intake (AL-273): the field `phoneIntake` of `copy.json`. The page of a link posts from
    * this origin through a proxy. Thus the face of the intake permits this origin and its host name in the browser checks.
@@ -153,7 +156,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   if (ackToken !== undefined && (ackToken === tell?.token || ackToken === report?.token || ackToken === linkToken)) throw new Error("The token of the acknowledgment links is the token of another part. Each one needs its own token file.");
   // The pages of the links come first on their listener. Each one takes only its own path, and the face of the intake gets each other request.
   const linkPages = [...(tell?.checkIn === undefined ? [] : [CHECK_IN_PAGE_FACE]), ...(tell?.ack === undefined ? [] : [ACK_PAGE_FACE])];
-  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY]), ...(tell?.ack === undefined ? [] : [ACK_KEY]), ...(tell?.drill === undefined ? [] : [DRILL_START_KEY])];
+  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY]), ...(tell?.ack === undefined ? [] : [ACK_KEY]), ...(tell?.drill === undefined ? [] : [DRILL_START_KEY]), ...(tell?.drillRuns === undefined ? [] : [DRILL_RUNS_KEY])];
   const exchangeKeys = exchange?.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY];
   const faces: Face[] = [
     ...(exchange === undefined
@@ -208,6 +211,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
     ...(tell?.checkIn === undefined ? [] : checkInProcedures(tell.checkIn)),
     ...(tell?.ack === undefined ? [] : ackProcedures(tell.ack)),
     ...(tell?.drill === undefined ? [] : drillProcedures(tell.drill)),
+    ...(tell?.drillRuns === undefined ? [] : drillLedgerProcedures(tell.drillRuns)),
     ...(report === undefined ? [] : reportProcedures(report.intake)),
     ...routes,
   ];

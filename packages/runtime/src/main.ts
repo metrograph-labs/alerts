@@ -48,7 +48,7 @@ import { dirname, join } from "node:path";
 import { getHeapStatistics } from "node:v8";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { configHash, LOOP_BLOCK_LIMIT, type LastEndReport } from "@mark1russell7/alerts";
+import { configHash, drillInCopy, LOOP_BLOCK_LIMIT, type LastEndReport } from "@mark1russell7/alerts";
 import { watchEventLoop } from "@mark1russell7/lag/node";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES } from "@mark1russell7/alerts-channel-pushover";
 import { OUTAGE_BUNDLE_FILE } from "@mark1russell7/alerts-channel-twilio";
@@ -71,6 +71,8 @@ import { alertsHome, CONFIG_FILE, ConfigRefused, configPath, envSecrets, PART_FI
 import { pageFolder, pageWarning, readPageState } from "./api.ts";
 import { COPY_TOKEN_KEY } from "./copy.ts";
 import { createDrillIntake } from "./drill-intake.ts";
+import { createDrillLedger, drillLedger, readDrillFacts } from "./drill-ledger.ts";
+import { drillRunOf } from "./drills.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
@@ -781,6 +783,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   const checkInIntake = tellIntake === undefined || checkInConfigs.length === 0 ? undefined : createCheckInIntake({ checkIns: checkInConfigs, secret, tap: (id, duress) => instance.runtime.checkIn(id, "ui", duress) });
   if (checkInConfigs.length > 0 && tellIntake === undefined) out.error("The configuration has check-ins, but no entry tell. This copy takes no check-in, and it runs no check-in.");
   const drillConfigs = config.config.drills ?? [];
+  const ownDrills = drillConfigs.filter((drill) => drillInCopy(drill, copy.id, copy.rank));
   // The listener of the intake is on the loopback address. The runtime makes the files tell.token and report.token at its first start with the entry.
   const tellPart: TellPart | undefined =
     tellIntake === undefined || tellConfig === undefined
@@ -797,6 +800,19 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           ...(ackToken === undefined ? {} : { ackToken }),
           // Only the token of the operator starts a run of a drill. The line of the log holds no drill and no person.
           ...(drillConfigs.length === 0 ? {} : { drill: createDrillIntake({ start: (drill) => instance.runtime.startDrill(drill), onOutcome: (outcome) => out.log(`The intake of the drills took a call: ${outcome}.`) }) }),
+          // The ledger reads the log file on a connection of its own, only at a call of the operator.
+          ...(ownDrills.length === 0
+            ? {}
+            : {
+                drillRuns: createDrillLedger({
+                  now: () => wall.now(),
+                  read: (from, to) =>
+                    within("intake: ledger of the drills", () => {
+                      const window = { copy: copy.id, from, to };
+                      return drillLedger(readDrillFacts(logPath, window), { ...window, drills: ownDrills, last: (drill) => drillRunOf(instance.runtime.state(), copy.id, drill) });
+                    }),
+                }),
+              }),
           ...(copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
