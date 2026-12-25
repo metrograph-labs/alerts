@@ -19,7 +19,7 @@
     "polite-crawler": "^0.8.1"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^6.0.0",
+    "@mark1russell7/cue": "^7.0.0",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
     "typescript": "^7.0.2",
