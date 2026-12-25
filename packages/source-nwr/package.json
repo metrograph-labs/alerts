@@ -25,7 +25,7 @@
     "@procedures/shell": "^0.68.12"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^6.0.0",
+    "@mark1russell7/cue": "^7.0.0",
     "@mark1russell7/rigor-generators": "^0.2.4",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
