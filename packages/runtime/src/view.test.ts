@@ -1,4 +1,4 @@
-import { DEFAULT_STATUS_CALM, SHARED_HANDOVER, type ChannelId, type CopyWatch, type Expectation, type PersonId, type PlaceId, type ProviderBalance, type SourceId, type StatusWatch } from "@mark1russell7/alerts";
+import { DEFAULT_STATUS_CALM, SHARED_HANDOVER, type ChannelId, type CopyWatch, type Expectation, type LimitUse, type PersonId, type PlaceId, type ProviderBalance, type SourceId, type StatusWatch } from "@mark1russell7/alerts";
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { describe, expect, it } from "vitest";
@@ -44,6 +44,18 @@ describe("the facts of a shared account in two copies (AL-62)", () => {
   it("reports in each copy with no copy watches, as before", () => {
     expect(lows(systemView(EMPTY_RUNTIME, CONFIG, T0, { balances: [LOW] }))).toBe(1);
     expect(lows(systemView(EMPTY_RUNTIME, CONFIG, T0, { balances: [LOW], copy: "copy-b" }))).toBe(1);
+  });
+});
+
+describe("the end of the token of a use (AL-231)", () => {
+  it("wakes the runtime 14 days before the end, and tells it then", () => {
+    const T0 = Date.UTC(2026, 10, 15, 12);
+    const DAY = 24 * 3_600_000;
+    const use: LimitUse = { id: "github:example/actions", provider: "provider:github", title: "GitHub Actions", levels: [1], maxAge: 90 * DAY, since: T0, read: { month: "2026-11", used: 1, limit: 10, currency: "USD", at: T0, token: { key: "GITHUB_BILLING_TOKEN", ends: T0 + 20 * DAY } } };
+    const told = (at: number) => systemView(EMPTY_RUNTIME, CONFIG, at, { uses: [use] });
+    expect(told(T0).wakeAt).toBe(T0 + 6 * DAY);
+    expect(told(T0).step.reports).toEqual([]);
+    expect(told(T0 + 6 * DAY).step.reports.map((report) => report.kind.code)).toEqual(["system.use.token"]);
   });
 });
 

@@ -86,6 +86,7 @@ const REDUNDANCY_ENTRIES: Readonly<Record<RedundancyStage, KindEntry>> = {
 const USE_ENTRIES: Readonly<Record<UseStage, KindEntry>> = {
   level: entry("Use of a hard limit at a level", "The used share of a hard limit of a paid provider account reached a level in the month: for example 50, 80 or 100 %."),
   unread: entry("Use of a hard limit not read", "No read of the use of a hard limit passed for the maximum age, so a level is not seen."),
+  token: entry("Token of a use that ends soon", "The token of the reads of the use of a hard limit ends in 14 days or less, and no read passes after its end."),
 };
 
 // The joint down time kinds of the core: one for each stage of the watch of the joint down time of the copies (AL-148).

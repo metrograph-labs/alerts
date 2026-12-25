@@ -1153,8 +1153,17 @@ export interface ProviderBalance {
  *
  * - `level`: the used share of the limit in the month reached a level. Each level that the share reached gives its own line.
  * - `unread`: no read passed for the maximum age or longer. Then the watch cannot see a level.
+ * - `token`: the token of the reads ends soon (AL-231). After its end, no read passes.
  */
-export type UseStage = "level" | "unread";
+export type UseStage = "level" | "unread" | "token";
+
+/** The token of the reads of a use, with the end that the provider tells (AL-231). It holds no value of the token. */
+export interface UseToken {
+  /** The name of the key of the token in the secret store. Two limits with one key have one token. */
+  readonly key: string;
+  /** The time when the token ends. */
+  readonly ends: Instant;
+}
 
 /** One read of the use of a hard limit that passed. */
 export interface LimitUseRead {
@@ -1171,6 +1180,8 @@ export interface LimitUseRead {
    * because the rule of the levels has its home outside the core.
    */
   readonly level?: number;
+  /** The token of the read, when the provider tells its end. A token with no end has none. */
+  readonly token?: UseToken;
   readonly at: Instant;
 }
 

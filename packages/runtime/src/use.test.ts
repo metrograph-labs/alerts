@@ -2,7 +2,7 @@ import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import type { LimitConfig } from "@mark1russell7/alerts";
 import type { RestExchange, RestReply, RestTransport } from "@procedures/gh";
 import { describe, expect, it } from "vitest";
-import { GITHUB_BILLING_TOKEN, githubTokenKey, githubUse, limitProblems, limitWatch, limitWatches, type LimitWatchOptions, type UseReading } from "./use.ts";
+import { GITHUB_BILLING_TOKEN, githubTokenEnd, githubTokenKey, githubUse, limitProblems, limitWatch, limitWatches, type LimitWatchOptions, type UseReading } from "./use.ts";
 
 const T0 = Date.UTC(2026, 10, 15, 12);
 const MINUTE = 60_000;
@@ -97,12 +97,13 @@ describe("the watch of the use of a limit", () => {
 });
 
 // The fake GitHub: the answers of the usage report and of the budgets, with each request in a list.
-function fakeGithub(answers: { readonly usage?: unknown; readonly budgets?: unknown }) {
+function fakeGithub(answers: { readonly usage?: unknown; readonly budgets?: unknown; readonly headers?: RestReply["headers"] }) {
   const sent: RestExchange[] = [];
   const transport: RestTransport = async (exchange): Promise<RestReply> => {
     sent.push(exchange);
     const body = exchange.url.includes("/settings/billing/usage") ? answers.usage : answers.budgets;
-    return body === undefined ? { status: 404, headers: {}, body: { message: "Not Found" } } : { status: 200, headers: {}, body };
+    const headers = answers.headers ?? {};
+    return body === undefined ? { status: 404, headers, body: { message: "Not Found" } } : { status: 200, headers, body };
   };
   return { transport, sent };
 }
@@ -113,6 +114,34 @@ const budgets = (...list: readonly unknown[]) => ({ budgets: list, has_next_page
 const ORG: LimitConfig = { id: ID, provider: "provider:github", title: "GitHub Actions", accountKind: "organization", account: "example", products: ["actions"] };
 const USER: LimitConfig = { ...ORG, id: "github:someone/actions", accountKind: "user", account: "someone", products: ["actions", "packages"], monthlyUsd: 10 };
 const signal = new AbortController().signal;
+
+describe("the end of the token of GitHub (AL-231)", () => {
+  const HEADER = "github-authentication-token-expiration";
+
+  it("reads the end in UTC or with an offset, and gives nothing for another form", () => {
+    expect(githubTokenEnd({ [HEADER]: "2026-11-30 12:00:00 UTC" })).toBe(Date.UTC(2026, 10, 30, 12));
+    expect(githubTokenEnd({ "GitHub-Authentication-Token-Expiration": ["2026-11-30 12:00:00 -0500"] })).toBe(Date.UTC(2026, 10, 30, 17));
+    expect(githubTokenEnd({ [HEADER]: "2026-11-30 12:00:00 +05:30" })).toBe(Date.UTC(2026, 10, 30, 6, 30));
+    for (const value of ["", "soon", "2026-11-30", "2026-13-45 12:00:00 UTC", "2026-11-30 12:00:00 CET"]) expect(githubTokenEnd({ [HEADER]: value })).toBeUndefined();
+    expect(githubTokenEnd({})).toBeUndefined();
+  });
+
+  it("goes with the read of each limit, with the name of the key and no value of the token", async () => {
+    const github = fakeGithub({ usage: { usageItems: [item("actions", 3)] }, headers: { [HEADER]: "2026-11-30 12:00:00 UTC" } });
+    const clock = fakeWallClock(T0);
+    const secret = (key: string): string | undefined => (key === "OTHER_TOKEN" ? "test-token" : undefined);
+    const [watch] = limitWatches([{ ...USER, tokenKey: "OTHER_TOKEN" }], secret, github.transport);
+    await watch!.check(clock);
+    await clock.advance(20 * MINUTE);
+    await watch!.check(clock);
+    expect(watch!.use()?.read?.token).toEqual({ key: "OTHER_TOKEN", ends: Date.UTC(2026, 10, 30, 12) });
+    expect(JSON.stringify(watch!.use())).not.toContain("test-token");
+    // A token with no end has no header, and its read has no token.
+    const plain = await githubUse({ token: "test-token", transport: fakeGithub({ usage: { usageItems: [] } }).transport })(USER)(signal, T0);
+    expect(plain).toMatchObject({ ok: true });
+    expect(plain).not.toHaveProperty("token");
+  });
+});
 
 describe("the reader of the use of GitHub", () => {
   it("sums the net amounts of the products of the month, and gives the level of the monthly limit of a user", async () => {

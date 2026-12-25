@@ -134,8 +134,11 @@ export const DRIFT_STAGES: readonly DriftStage[] = ["changed", "unread"];
 /** The most names of changes in the headline of a drift report. The parameter `steps` holds each name of the read. */
 export const DRIFT_STEPS_SHOWN = 10;
 
-/** The stages of the use of a hard limit (AL-111). `level` comes from the last read that passed. `unread` comes from its time. */
-export const USE_STAGES: readonly UseStage[] = ["level", "unread"];
+/** The stages of the use of a hard limit (AL-111). `level` and `token` come from the last read that passed. `unread` comes from its time. */
+export const USE_STAGES: readonly UseStage[] = ["level", "unread", "token"];
+
+/** The time before the end of a token of the reads of a use when its line opens: 14 days (AL-231). */
+export const USE_TOKEN_NOTICE: Duration = 14 * 24 * 3_600_000;
 
 /**
  * The stages of another copy. `skew` and `config` come from the last read that passed. `unread` comes from its time.
@@ -723,15 +726,26 @@ export function balanceFloorsBelow(balance: ProviderBalance): number[] {
  *
  * - `level` comes from the last read that passed, also when the read is old. A read with no level gives no stage `level`.
  * - `unread` starts at `useUnreadAt`. A read that passes ends it.
+ * - `token` starts at `useTokenNoticeAt`. A read with a later end of the token ends it.
  */
 export function useStages(use: LimitUse, at: Instant): UseStage[] {
-  const reached: Readonly<Record<UseStage, boolean>> = { level: useLevelsReached(use).length > 0, unread: at >= useUnreadAt(use) };
+  const notice = useTokenNoticeAt(use);
+  const reached: Readonly<Record<UseStage, boolean>> = { level: useLevelsReached(use).length > 0, unread: at >= useUnreadAt(use), token: notice !== undefined && at >= notice };
   return USE_STAGES.filter((stage) => reached[stage]);
 }
 
 /** This function gives the time of the stage `unread` of a use: the maximum age after the last read. With no read, the age counts from the start. */
 export function useUnreadAt(use: LimitUse): Instant {
   return (use.read?.at ?? use.since) + use.maxAge;
+}
+
+/**
+ * This function gives the time of the stage `token` of a use: `USE_TOKEN_NOTICE` before the end of the token of the last
+ * read (AL-231). A read with no end of its token gives `undefined`.
+ */
+export function useTokenNoticeAt(use: LimitUse): Instant | undefined {
+  const ends = use.read?.token?.ends;
+  return ends === undefined ? undefined : ends - USE_TOKEN_NOTICE;
 }
 
 /**
@@ -956,6 +970,7 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   const unreadUses = (snapshot.uses ?? []).filter((use) => use.read === undefined).map((use) => `${USE_LINE}${encodeURIComponent(use.id)}/level/`);
   for (const use of snapshot.uses ?? []) {
     for (const stage of useStages(use, at)) {
+      if (stage === "token") continue;
       if (stage === "unread") conditions.set(useName(use.id, stage), useCondition(use, stage, at));
       // Each level that the share reached is its own line. Thus each level gives its own alert, and one time in a month.
       else if (shared && use.read !== undefined) {
@@ -964,6 +979,11 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
       }
     }
   }
+  // The token of the reads is a fact of this copy: each copy has its own secret store. Limits with one token have one line (AL-231).
+  const tokens = useTokens(snapshot.uses ?? []);
+  for (const [key, found] of tokens) if (useStages(found.last, at).includes("token")) conditions.set(useTokenName(key), useTokenCondition(key, found.ends, found.uses));
+  // After a restart, a use has no read before its first read. Then an open line of a token with no read stays open.
+  const tokensUnread = (snapshot.uses ?? []).some((use) => use.read === undefined);
   // The joint down time is a fact of the shared check, and one copy reports it. The stage unread is a fact of this copy.
   const joint = snapshot.joint ?? undefined;
   if (joint !== undefined) {
@@ -1085,6 +1105,7 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     if (condition === undefined && snapshot.period === undefined && name === DARK_LINE) continue;
     if (condition === undefined && snapshot.drift === undefined && name.startsWith(DRIFT_LINE)) continue;
     if (condition === undefined && unreadUses.some((prefix) => name.startsWith(prefix))) continue;
+    if (condition === undefined && name.startsWith(USE_TOKEN_LINE) && (snapshot.uses === undefined || (tokensUnread && ![...tokens.keys()].some((key) => useTokenName(key) === name)))) continue;
     if (condition === undefined && snapshot.copies === undefined && name.startsWith(COPY_LINE)) continue;
     if (condition === undefined && snapshot.drills === undefined && name.startsWith(DRILL_LINE)) continue;
     if (condition === undefined && snapshot.drillWatches === undefined && name.startsWith(DRILL_WATCH_LINE)) continue;
@@ -1218,6 +1239,27 @@ const USE_LINE = "use/";
 function useName(id: string, stage: UseStage, level?: { readonly level: number; readonly month: string }): string {
   const name = `${USE_LINE}${encodeURIComponent(id)}/${stage}`;
   return level === undefined ? name : `${name}/${String(level.level)}/${level.month}`;
+}
+
+// The start of the name of each line of the token of the reads of a use (AL-231).
+const USE_TOKEN_LINE = "use-token/";
+
+function useTokenName(key: string): string {
+  return `${USE_TOKEN_LINE}${encodeURIComponent(key)}`;
+}
+
+// The tokens of the last reads, by their key: the end from the newest read, the use of that read, and each use of the token.
+function useTokens(uses: readonly LimitUse[]): Map<string, { readonly ends: Instant; readonly last: LimitUse; readonly uses: readonly LimitUse[] }> {
+  const tokens = new Map<string, { readonly ends: Instant; readonly last: LimitUse; readonly uses: readonly LimitUse[] }>();
+  for (const use of uses) {
+    const token = use.read?.token;
+    if (token === undefined) continue;
+    const known = tokens.get(token.key);
+    const all = [...(known?.uses ?? []), use];
+    const newer = known === undefined || (use.read?.at ?? 0) > (known.last.read?.at ?? 0);
+    tokens.set(token.key, newer ? { ends: token.ends, last: use, uses: all } : { ...known, uses: all });
+  }
+  return tokens;
 }
 
 // The start of the name of each line of a function of the alert chain (AL-90).
@@ -2007,11 +2049,11 @@ function percent(share: number): string {
 }
 
 // The condition of one stage of the use of a hard limit. A line `level` has its level. The stage `unread` has no level.
-function useCondition(use: LimitUse, stage: UseStage, at: Instant, level?: number): Condition {
+function useCondition(use: LimitUse, stage: Exclude<UseStage, "token">, at: Instant, level?: number): Condition {
   const { id, provider, title, levels, read } = use;
   const money = (amount: number): string => `${amount.toFixed(2)} ${read?.currency ?? ""}`;
   const last = read === undefined ? `the start of the watch at ${new Date(use.since).toISOString()}` : new Date(read.at).toISOString();
-  const text: Readonly<Record<UseStage, { readonly headline: string; readonly description: string }>> = {
+  const text: Readonly<Record<Exclude<UseStage, "token">, { readonly headline: string; readonly description: string }>> = {
     level: {
       headline: `${title}: the use of ${read?.month ?? "the month"} reached ${percent(level ?? 0)} of the limit of ${money(read?.limit ?? 0)}.`,
       description:
@@ -2042,6 +2084,24 @@ function useCondition(use: LimitUse, stage: UseStage, at: Instant, level?: numbe
       ...(read === undefined ? {} : { used: [String(read.used)], limit: [String(read.limit)], currency: [read.currency], month: [read.month] }),
       age: [String(at - (read?.at ?? use.since))],
     },
+  };
+}
+
+// The condition of a token that ends soon (AL-231). The end is a fact. Thus a renewed token ends the line, and the days that pass give no update.
+function useTokenCondition(key: string, ends: Instant, uses: readonly LimitUse[]): Condition {
+  const code = `${USE_KIND}.token`;
+  const titles = [...new Set(uses.map((use) => use.title))];
+  return {
+    facts: { key, stage: "token", ends },
+    kind: { code, label: kindLabel(code) },
+    severity: "moderate",
+    urgency: "expected",
+    response: ["prepare"],
+    areas: [],
+    about: uses.map((use) => ({ system: LIMIT_SUBJECT, id: use.id, label: use.title })),
+    headline: `The token ${key} ends at ${new Date(ends).toISOString()}.`,
+    description: `After that time, no read of the use passes: ${titles.join(", ")}. Make a new token, and put it in the secret store.`,
+    parameters: { stage: ["token"], token: [key], ends: [new Date(ends).toISOString()], provider: [...new Set(uses.map((use) => use.provider))] },
   };
 }
 

@@ -471,6 +471,7 @@ A use report (AL-111) tells the use of a hard limit of a paid provider account i
 | --- | --- | --- |
 | `level` | The used share of the last read reached a level. Each level is its own line. | `moderate`, `expected` |
 | `unread` | No read passed for the maximum age or longer (`useUnreadAt`) | `moderate`, `expected` |
+| `token` | The token of the reads ends in 14 days or less (`useTokenNoticeAt`) | `moderate`, `expected` |
 
 - The reader gives the level of a read (`LimitUseRead.level`). The rule of the levels has its home outside the core.
 - Each level up to the level of the read gives one line: `use/<limit>/level/<level>/<month>`. `useLevelsReached` gives them.
@@ -480,8 +481,11 @@ A use report (AL-111) tells the use of a hard limit of a paid provider account i
 - A snapshot with no uses keeps each open line of a use.
 - A use with no read keeps its open lines `level`. After a restart, the first read comes later. Thus a restart sends nothing.
 - The runtime gives `limitWatch` for each entry of `limits`. A watch reads once a day. A failed read tries again after one hour.
-- With two copies, only one copy reports `level` (see "The facts of a shared account"). Each copy reports its own `unread`.
-- A person gets the use reports only when the person watches `{ system: "alerts.limit" }`.
+- With two copies, only one copy reports `level` (see "The facts of a shared account"). Each copy reports its own `unread` and `token`.
+- GitHub tells the end of the token in a header of each reply. The read gives the name of the key and the end (`LimitUseRead.token`), and no value of the token (AL-231).
+- Limits with one token have one line: `use-token/<key>`. The days that pass give no update. A read with a later end ends the line.
+- After a restart, an open line of a token stays open until each limit has a read. The time of the stage `token` is a timer of the pass.
+- A token with no end gives no line. A person gets the use reports only when the person watches `{ system: "alerts.limit" }`.
 
 A joint report (AL-148) tells the joint down time of the copies: the time in a window in which no copy could tell the person. A joint report has no area. Its subject is `{ system: "alerts.copy", id: "all" }` (`COPY_SUBJECT`). Its kind is `system.joint.<stage>`, and it gets `notice` at most. `jointStages` gives the stages of a `JointDown` at a time:
 

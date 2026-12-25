@@ -9,9 +9,9 @@
  * - The reader of GitHub loads the client of GitHub and the rule of the levels at its first read. Thus a start loads
  *   neither of them.
  */
-import type { Duration, Instant, LimitConfig, LimitUse, LimitUseRead, ReadHealth, SecretLookup } from "@mark1russell7/alerts";
+import type { Duration, Instant, LimitConfig, LimitUse, LimitUseRead, ReadHealth, SecretLookup, UseToken } from "@mark1russell7/alerts";
 import type { WallClock } from "@mark1russell7/algebra/clock";
-import type { RestClient, RestTransport } from "@procedures/gh";
+import type { RestClient, RestReply, RestTransport } from "@procedures/gh";
 import { readHealth, readSchedule, type ReadFailure, type ReadWatch } from "./schedule.ts";
 
 const MINUTE = 60_000;
@@ -34,6 +34,8 @@ export type UseReading =
       readonly level?: number;
       /** The levels of the rule of the read. */
       readonly levels: readonly number[];
+      /** The key and the end of the token of the read, when the provider tells the end (AL-231). */
+      readonly token?: UseToken;
     }
   | ReadFailure;
 
@@ -103,7 +105,7 @@ export function limitWatch(options: LimitWatchOptions): LimitWatch {
         return "The read of the use gave no finite amounts, no month or no currency code.";
       }
       levels ??= reading.levels;
-      read = { month: reading.month, used: reading.used, limit: reading.limit, currency: reading.currency, ...(reading.level === undefined ? {} : { level: reading.level }), at };
+      read = { month: reading.month, used: reading.used, limit: reading.limit, currency: reading.currency, ...(reading.level === undefined ? {} : { level: reading.level }), ...(reading.token === undefined ? {} : { token: reading.token }), at };
       return undefined;
     },
   });
@@ -150,12 +152,33 @@ export function githubTokenKey(limit: Pick<LimitConfig, "tokenKey">): string {
 
 /** The modules that the reader of GitHub loads at its first read. A test gives its own. */
 export interface GithubUseModules {
-  readonly gh: Pick<typeof import("@procedures/gh"), "createRestClient" | "readBillingUsage" | "readOrganizationBudgets" | "netAmountByProduct">;
+  readonly gh: Pick<typeof import("@procedures/gh"), "createRestClient" | "httpTransport" | "readBillingUsage" | "readOrganizationBudgets" | "netAmountByProduct">;
   readonly spend: Pick<typeof import("@mark1russell7/stack-spend"), "useStates" | "USE_LEVELS">;
+}
+
+/** The header of a reply of GitHub that tells the end of the token of the request. A token with no end has no header. */
+export const GITHUB_TOKEN_END_HEADER = "github-authentication-token-expiration";
+
+// The form of the header: `2026-11-30 12:00:00 UTC`, or an offset in the place of UTC, for example `-0500`.
+const TOKEN_END_FORM = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (?:(UTC)|([+-]\d{2}):?(\d{2}))$/u;
+
+/**
+ * This function reads the end of a token from the headers of a reply of GitHub (AL-231). The name of a header can have
+ * capital letters. A reply with no header, or with a value of another form, gives `undefined`.
+ */
+export function githubTokenEnd(headers: RestReply["headers"]): Instant | undefined {
+  const value = Object.entries(headers).find(([name]) => name.toLowerCase() === GITHUB_TOKEN_END_HEADER)?.[1];
+  const form = TOKEN_END_FORM.exec((typeof value === "string" ? value : (value?.[0] ?? "")).trim());
+  if (form === null) return undefined;
+  const [, day, time, utc, hours, minutes] = form;
+  const at = Date.parse(`${day ?? ""}T${time ?? ""}${utc === undefined ? `${hours ?? ""}:${minutes ?? ""}` : "Z"}`);
+  return Number.isNaN(at) ? undefined : at;
 }
 
 /** The options of the readers of GitHub. */
 export interface GithubUseOptions {
+  /** The name of the key of the token in the secret store. The read of a token with an end names it. The default is `GITHUB_BILLING_TOKEN`. */
+  readonly key?: string;
   /** The token of the billing reads, from the key of `githubTokenKey`. */
   readonly token: string;
   /** The transport of the client of GitHub. The default is the transport of `@procedures/gh`. A test gives a fake. */
@@ -182,12 +205,23 @@ const same = (one: string, other: string): boolean => one.toLowerCase() === othe
  * - The limit is `monthlyUsd`, or the smallest budget of the organization that stops the paid use of its product.
  * - The level comes from `useStates` of `@mark1russell7/stack-spend`. A use above a limit of 0 reaches the largest level.
  * - A message of a failure names no amount and no token.
+ * - Each reply tells the end of the token in a header. The read gives the end of the last reply that has it (AL-231).
  */
 export function githubUse(options: GithubUseOptions): (limit: LimitConfig) => UseReader {
   let loaded: Promise<{ readonly modules: GithubUseModules; readonly client: RestClient }> | undefined;
+  // The end of the token from the last reply. A reply with the status 304 or an error can also tell it.
+  let ends: Instant | undefined;
   const ready = (): Promise<{ readonly modules: GithubUseModules; readonly client: RestClient }> => {
     loaded ??= (options.load ?? loadGithubUse)().then(
-      (modules) => ({ modules, client: modules.gh.createRestClient({ token: options.token, ...(options.transport === undefined ? {} : { transport: options.transport }) }) }),
+      (modules) => {
+        const send = options.transport ?? modules.gh.httpTransport;
+        const transport: RestTransport = async (exchange, signal) => {
+          const reply = await send(exchange, signal);
+          ends = githubTokenEnd(reply.headers) ?? ends;
+          return reply;
+        };
+        return { modules, client: modules.gh.createRestClient({ token: options.token, transport }) };
+      },
       (error: unknown) => {
         loaded = undefined;
         throw error;
@@ -218,7 +252,7 @@ export function githubUse(options: GithubUseOptions): (limit: LimitConfig) => Us
     const [state] = modules.spend.useStates(layer, [{ part: limit.id, source: "provider", amount: used, date: today }], { today, levels });
     // A limit of 0 has no share. A use above it is over the limit, thus it reaches the largest level.
     const level = state?.level ?? (state?.over === true ? Math.max(...levels) : undefined);
-    return { ok: true, month: today.slice(0, 7), used, limit: amount, currency: "USD", levels, ...(level === undefined ? {} : { level }) };
+    return { ok: true, month: today.slice(0, 7), used, limit: amount, currency: "USD", levels, ...(level === undefined ? {} : { level }), ...(ends === undefined ? {} : { token: { key: options.key ?? GITHUB_BILLING_TOKEN, ends } }) };
   };
 }
 
@@ -247,7 +281,7 @@ export function limitWatches(limits: readonly LimitConfig[], secret: SecretLooku
     if (token === "") return [];
     let reader = readers.get(key);
     if (reader === undefined) {
-      reader = githubUse({ token, ...(transport === undefined ? {} : { transport }) });
+      reader = githubUse({ key, token, ...(transport === undefined ? {} : { transport }) });
       readers.set(key, reader);
     }
     return [limitWatch({ id: limit.id, provider: limit.provider, title: limit.title, ...(limit.levels === undefined ? {} : { levels: limit.levels }), read: reader(limit) })];
