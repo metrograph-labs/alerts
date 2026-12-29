@@ -246,7 +246,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@c09a2db7b824153739a45e49d75977a41b878240 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@39524e6593c93fe07035ed2f18caebf990a02a5d # main
         with:
           needs: ${{ toJSON(needs) }}
           # The tail gate runs only on main and with the label tail-gate, and the job halve only after a red batch. A skip of
