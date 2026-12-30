@@ -469,6 +469,7 @@ OWN_ENTRY_TIMES: build/index.d.ts#OWN_ENTRY_TIMES
 Observation: build/index.d.ts#Observation
 ObservationId: build/index.d.ts#ObservationId
 ObservationIdInput: build/index.d.ts#ObservationIdInput
+ObservationMap: build/index.d.ts#ObservationMap
 ObserveBound: build/index.d.ts#ObserveBound
 type ObserveCondition: build/index.d.ts#ObserveCondition
 ObserveCut: build/index.d.ts#ObserveCut
@@ -625,6 +626,7 @@ SourceDescriptor: build/index.d.ts#SourceDescriptor
 SourceHealth: build/index.d.ts#SourceHealth
 SourceHealthView: build/index.d.ts#SourceHealthView
 SourceId: build/index.d.ts#SourceId
+SourceParts: build/index.d.ts#SourceParts
 SourceProcedures: build/index.d.ts#SourceProcedures
 SpendConfig: build/index.d.ts#SpendConfig
 StalePlace: build/index.d.ts#StalePlace
@@ -840,6 +842,7 @@ coverage: build/index.d.ts#coverage
 coverageCandidates: build/index.d.ts#coverageCandidates
 coverageSchema: build/index.d.ts#coverageSchema
 coverageShort: build/index.d.ts#coverageShort
+createSource: build/index.d.ts#createSource
 cursorSchema: build/index.d.ts#cursorSchema
 dailyInstant: build/index.d.ts#dailyInstant
 dailyTimeProblems: build/index.d.ts#dailyTimeProblems
@@ -917,6 +920,7 @@ graphForSize: build/index.d.ts#graphForSize
 graphLabels: build/index.d.ts#graphLabels
 groupHolds: build/index.d.ts#groupHolds
 groupStarts: build/index.d.ts#groupStarts
+guardMap: build/index.d.ts#guardMap
 hasKind: build/index.d.ts#hasKind
 health: build/index.d.ts#health
 healthPayload: build/index.d.ts#healthPayload
@@ -1021,6 +1025,7 @@ longDownSchema: build/index.d.ts#longDownSchema
 longestPrefixOf: build/index.d.ts#longestPrefixOf
 lowerLevel: build/index.d.ts#lowerLevel
 machineChannels: build/index.d.ts#machineChannels
+mapOfProvider: build/index.d.ts#mapOfProvider
 mapPayload: build/index.d.ts#mapPayload
 mapProblemSchema: build/index.d.ts#mapProblemSchema
 mapResultSchema: build/index.d.ts#mapResultSchema
@@ -1277,6 +1282,7 @@ watchedStates: build/index.d.ts#watchedStates
 whyLimitSchema: build/index.d.ts#whyLimitSchema
 whyLine: build/index.d.ts#whyLine
 whyRecordSchema: build/index.d.ts#whyRecordSchema
+withValues: build/index.d.ts#withValues
 workLayer: build/index.d.ts#workLayer
 
 ## ./priors (build/priors.d.ts): names
@@ -4348,6 +4354,9 @@ export interface ObservationIdInput {
   readonly url?: string;
 }
 
+### build/index.d.ts#ObservationMap
+export type ObservationMap = (observation: Observation) => MapResult;
+
 ### build/index.d.ts#ObserveBound
 export interface ObserveBound {
   readonly reports: number;
@@ -5395,6 +5404,16 @@ export interface SourceHealthView extends Omit<SourceHealth, "lastFailure"> {
 ### build/index.d.ts#SourceId
 export type SourceId = Id<"SourceId">;
 
+### build/index.d.ts#SourceParts
+export interface SourceParts {
+  readonly descriptor: SourceDescriptor;
+  readonly fetch: SourceProcedures["fetch"];
+  readonly map: ObservationMap;
+  readonly check?: (observations: readonly Observation[]) => CanaryResult | undefined;
+  readonly locate?: NonNullable<SourceProcedures["locate"]>;
+  readonly close?: NonNullable<SourceProcedures["close"]>;
+}
+
 ### build/index.d.ts#SourceProcedures
 export interface SourceProcedures {
   describe(): SourceDescriptor;
@@ -6304,6 +6323,9 @@ export declare const coverageSchema: z.ZodType<Coverage, Coverage>;
 ### build/index.d.ts#coverageShort
 export declare function coverageShort(entry: Coverage): boolean;
 
+### build/index.d.ts#createSource
+export declare function createSource(parts: SourceParts): SourceProcedures;
+
 ### build/index.d.ts#cursorSchema
 export declare const cursorSchema: z.ZodType<Cursor, Cursor>;
 
@@ -6542,6 +6564,9 @@ export declare function groupHolds(holds: readonly EscalationHold[]): readonly E
 
 ### build/index.d.ts#groupStarts
 export declare function groupStarts(starts: readonly EscalationStart[]): readonly EscalationStart[];
+
+### build/index.d.ts#guardMap
+export declare function guardMap<Args extends readonly unknown[]>(map: (...args: Args) => MapResult): (...args: Args) => MapResult;
 
 ### build/index.d.ts#hasKind
 export declare function hasKind(prefixes: readonly string[], kind: string): boolean;
@@ -6859,6 +6884,9 @@ export declare function lowerLevel(a: AssessedLevel, b: AssessedLevel): Assessed
 
 ### build/index.d.ts#machineChannels
 export declare function machineChannels(config: ChannelReachConfig | undefined): readonly ChannelId[];
+
+### build/index.d.ts#mapOfProvider
+export declare function mapOfProvider<Provider>(map: (provider: Provider, observation: Observation) => MapResult): (provider: Provider) => ObservationMap;
 
 ### build/index.d.ts#mapPayload
 export declare function mapPayload(input: MapPayloadInput): MapPayload;
@@ -7630,6 +7658,9 @@ export declare function whyLine(record: WhyRecord, labels: WhyLabels, limit: Why
 
 ### build/index.d.ts#whyRecordSchema
 export declare const whyRecordSchema: z.ZodType<WhyRecord, WhyRecord>;
+
+### build/index.d.ts#withValues
+export declare function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>>;
 
 ### build/index.d.ts#workLayer
 export declare function workLayer(works: readonly string[], table?: Readonly<Record<string, WorkDefaults>>, date?: string): readonly InterestEdge[];
