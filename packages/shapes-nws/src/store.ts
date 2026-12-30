@@ -4,7 +4,7 @@
  * NWS API, one request at a time, between the fetches of the alerts.
  */
 import type { Duration, FetchFailure, Instant, MapRegion, MapShape, RegionCode, ShapeLookup, SourceId } from "@mark1russell7/alerts";
-import { createRequester, problemDetail } from "@mark1russell7/alerts-fetch";
+import { createRequester, problemDetail, type Failed } from "@mark1russell7/alerts-fetch";
 import { stateCode, stateOfUgc } from "@mark1russell7/alerts-format-nws";
 import { NWS_BASE_URL } from "@mark1russell7/alerts-source-nws-api";
 import type { Answer, Condition, Conditions, Pace, Transport } from "polite-crawler/api";
@@ -132,7 +132,12 @@ const ZONES_SOURCE = "nws-zones" as SourceId;
 const HOST_FAILURES: ReadonlySet<FetchFailure["kind"]> = new Set(["timeout", "network", "rate-limited", "server"]);
 
 /** The outcome of one task. */
-type Done = { readonly ok: true; readonly problems: readonly string[] } | { readonly ok: false; readonly failure?: FetchFailure; readonly problems: readonly string[] };
+type Done =
+  | { readonly ok: true; readonly problems: readonly string[] }
+  | { readonly ok: false; readonly failure?: FetchFailure; readonly notSent?: Failed["notSent"]; readonly problems: readonly string[] };
+
+/** This function gives the end of a task whose request failed. */
+const failedTask = ({ failure, notSent }: Failed): Done => ({ ok: false, failure, ...(notSent === undefined ? {} : { notSent }), problems: [] });
 
 /** This function checks that a duration is a positive number of milliseconds. */
 function positive(name: string, value: number): number {
@@ -230,7 +235,7 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
   const runList = async (task: Extract<Task, { type: "list" }>, signal: AbortSignal | undefined): Promise<Done> => {
     const old = lists.get(listKey(task.state, task.kind));
     const { requested, condition } = await get(listPath(task.state, task.kind), `the ${task.kind} zones of ${task.state}`, old?.condition, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure, problems: [] };
+    if (!requested.ok) return failedTask(requested);
     const fetched = pace.now();
     if (notModified(requested.answer) && old !== undefined) {
       const list: CachedList = { ...old, fetched };
@@ -257,7 +262,7 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
     const { key } = task;
     const old = zones.get(zoneKey(key));
     const { requested, condition } = await get(zonePath(key), `the outline of ${key.id}`, old?.condition, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure, problems: [] };
+    if (!requested.ok) return failedTask(requested);
     const fetched = pace.now();
     let zone: CachedZone;
     if (notModified(requested.answer) && old !== undefined) {
@@ -355,7 +360,8 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
           if (task === undefined) return result("done", current.next);
           if (now + budget > until) return result("until", now);
           const done = task.type === "list" ? await runList(task, signal) : await runZone(task, signal);
-          requests += 1;
+          const notSent = done.ok ? undefined : done.notSent;
+          if (notSent === undefined) requests += 1;
           problems.push(...done.problems);
           const id = taskId(task);
           if (done.ok) {
@@ -364,9 +370,10 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
           }
           const failed = pace.now();
           if (done.failure !== undefined) failures.push({ task: id, failure: done.failure });
-          if (done.failure !== undefined && HOST_FAILURES.has(done.failure.kind)) {
+          // A request that did not go tells of the host and not of the task, also when the cause of the rest is a refusal.
+          if (done.failure !== undefined && (HOST_FAILURES.has(done.failure.kind) || notSent !== undefined)) {
             const retryAfter = "retryAfter" in done.failure ? (done.failure.retryAfter ?? 0) : 0;
-            hostRetry = failed + Math.max(hostRetryMs, retryAfter);
+            hostRetry = Math.max(failed + Math.max(hostRetryMs, retryAfter), notSent?.nextTry ?? 0);
             return result("host", planAt(wanted, failed).next);
           }
           taskRetry.set(id, failed + retryMs);

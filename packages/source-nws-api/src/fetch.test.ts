@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { FetchOutcome, PlaceId, WatchedPlace } from "@mark1russell7/alerts";
+import { DEFAULT_TIMEOUT_MS } from "@mark1russell7/alerts-fetch";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
@@ -92,8 +93,11 @@ const inTurn = (...replies: Reply[]): (() => Promise<Reply>) => {
   return async () => replies[Math.min(index++, replies.length - 1)] as Reply;
 };
 
-/** This function makes a fetch whose transport gives one reply for each path. */
-const fetchWith = (replies: Record<string, Reply | ((exchange: Exchange, signal: AbortSignal | undefined) => Promise<Reply>)>, timeoutMs = 1000, baseUrl = BASE) => {
+/**
+ * This function makes a fetch whose transport gives one reply for each path. A path with no reply is a fault of the network, and
+ * the host then rests for a backoff. The time limit is the default of the package, so the next request waits for the first backoff.
+ */
+const fetchWith = (replies: Record<string, Reply | ((exchange: Exchange, signal: AbortSignal | undefined) => Promise<Reply>)>, timeoutMs = DEFAULT_TIMEOUT_MS, baseUrl = BASE) => {
   const sent: Exchange[] = [];
   // The count of the requests that give a measured time. An optional request gives none.
   const measured = { count: 0 };

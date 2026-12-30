@@ -8,7 +8,6 @@
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Observation } from "@mark1russell7/alerts";
 import { createRequester, dataGovFailure, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import type { PriceProvider, PriceRequest } from "./provider.ts";
@@ -57,7 +56,6 @@ type RequestRead = { readonly ok: true; readonly bodies: readonly string[]; read
  */
 export function createPriceFetch(provider: PriceProvider, options: PriceFetchOptions): (signal?: FetchSignal) => Promise<FetchOutcome> {
   const { id } = provider.descriptor;
-  const secrets = options.apiKey === undefined ? [] : [options.apiKey];
   const key = options.apiKey === undefined ? "" : `&api_key=${encodeURIComponent(options.apiKey)}`;
   const requester = createRequester({
     source: id,
@@ -68,19 +66,19 @@ export function createPriceFetch(provider: PriceProvider, options: PriceFetchOpt
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
-    secrets,
+    secrets: options.apiKey === undefined ? [] : [options.apiKey],
+    refine: dataGovFailure,
   });
   const conditions = new Map<string, Condition>();
   const kept = new Map<string, { readonly bodies: readonly string[]; readonly whole: boolean }>();
 
   async function readOne(request: PriceRequest, signal: FetchSignal | undefined): Promise<RequestRead> {
     const requested = await requester.get({ path: `${request.path}${key}`, what: request.what, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
-    const { answer, latency } = requested;
-    const url = redactSecrets(requested.url, secrets);
+    if (!requested.ok) return { ok: false, failure: requested.failure };
+    const { url, answer, latency } = requested;
     const fail = (kind: "network" | "server", message: string): RequestRead => {
       // A body that is not the series must not be the base of a later 304.
-      conditions.delete(requested.url);
+      conditions.delete(url);
       return { ok: false, failure: { kind, message: `${message}: ${url}` } };
     };
     if (answer.classified.outcome === "not-modified") {

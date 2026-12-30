@@ -14,13 +14,13 @@
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
     "@mark1russell7/alerts-fetch": "workspace:*",
-    "@mark1russell7/text": "^0.0.18",
     "polite-crawler": "^0.8.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@mark1russell7/cue": "^8.0.0",
     "@mark1russell7/quantity": "^0.4.3",
+    "@mark1russell7/text": "^0.0.18",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
     "fast-check": "^4.10.2",

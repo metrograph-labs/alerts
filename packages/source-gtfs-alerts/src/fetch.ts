@@ -9,7 +9,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, secretsOfUrl, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { sourceIdOf, type FeedPlaces, type GtfsFeed } from "./feed.ts";
@@ -108,7 +108,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
   const source = sourceIdOf(feed);
   const target = new URL(feed.url);
   const path = `${target.pathname}${target.search}`;
-  // A failure text names the feed with no query: a query can hold a key.
+  // A failure text names the feed with no query: a parameter whose name the requester does not know can hold a key.
   const shown = `${target.origin}${target.pathname}`;
   const requester = createRequester({
     source,
@@ -119,6 +119,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
     headers: { accept: acceptAny("application/x-protobuf, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
     limits: options.limits,
+    secrets: secretsOfUrl(target),
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;
