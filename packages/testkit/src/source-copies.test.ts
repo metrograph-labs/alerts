@@ -1,0 +1,73 @@
+/**
+ * No source package defines the shared functions of the sources again. The core makes the procedures of each source
+ * (`createSource`) and guards each map function (`guardMap`, `mapOfProvider`), and it has `withValues`.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { copyLine, sourceCopies, withoutComments } from "./source-copies.ts";
+
+const PACKAGES = fileURLToPath(new URL("../../", import.meta.url));
+
+/** The names of the source packages. */
+const SOURCES = readdirSync(PACKAGES).filter((name) => name.startsWith("source-"));
+
+/** This function gives the paths of the source files of a package, from the folder of the packages, with no test. */
+const filesOf = (name: string): readonly string[] =>
+  readdirSync(join(PACKAGES, name, "src"), { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+    .map((file) => `${name}/src/${file}`);
+
+const read = (file: string): string => readFileSync(join(PACKAGES, file), "utf8");
+const found = (text: string): readonly string[] => sourceCopies(text).map((copy) => copy.of);
+
+describe("the source packages", () => {
+  it("are more than 30, each with source files", () => {
+    expect(SOURCES.length).toBeGreaterThan(30);
+    expect(SOURCES.filter((name) => filesOf(name).length === 0)).toEqual([]);
+  });
+
+  it("define no shared function of the core again", () => {
+    expect(SOURCES.flatMap(filesOf).flatMap((file) => sourceCopies(read(file)).map((copy) => copyLine(file, copy)))).toEqual([]);
+  });
+
+  it("each make their procedures with createSource", () => {
+    expect(SOURCES.filter((name) => !filesOf(name).some((file) => /\bcreateSource\(/.test(withoutComments(read(file)))))).toEqual([]);
+  });
+});
+
+describe("the scan for a copy", () => {
+  it("finds the procedures of a source that a package makes by hand", () => {
+    expect(found("return {\n  describe: () => DESCRIPTOR,\n  fetch: (input, signal) => fetch(input, signal),\n};")).toEqual(["createSource"]);
+    expect(found("const source = { fetch, describe() { return DESCRIPTOR; } };")).toEqual(["createSource"]);
+    expect(found("const source = { describe, fetch };")).toEqual(["createSource"]);
+  });
+
+  it("finds the guard of a map under each name", () => {
+    const guard = 'export function anyName(o: Observation): MapResult {\n  try {\n    return mapOrThrow(o);\n  } catch (error) {\n    return { reports: [], problems: [{ path: "", message: `failed: ${errorMessage(error)}`, fatal: true }] };\n  }\n}';
+    expect(sourceCopies(guard)).toEqual([{ of: "guardMap", line: 2 }]);
+    expect(found('try { return JSON.parse(a).b.map(read); } catch { return { problems: [{ path: "", message: "no", fatal: true }], reports: [] }; }')).toEqual(["guardMap"]);
+    expect(found('try { const value = JSON.parse(body); return map(value); } catch { return { reports: [], problems: [{ path: "", message: "no", fatal: true }] }; }')).toEqual(["guardMap"]);
+  });
+
+  it("finds the map of a provider and the filter of the parameters", () => {
+    expect(found("export const mapOf = (provider: Provider) => (observation: Observation) => mapObservation(provider, observation);")).toEqual(["mapOfProvider"]);
+    expect(found("const filled = (all) => Object.fromEntries(Object.entries(all).filter(([, values]) => values.length > 0));")).toEqual(["withValues"]);
+    expect(found("const filled = (all) => Object.fromEntries(Object.entries(all).filter(([_key, list]) => list.length !== 0));")).toEqual(["withValues"]);
+  });
+
+  it("lets go a call, an import, a comment, a string and a read of JSON", () => {
+    expect(found("const id = source.describe().id;")).toEqual([]);
+    expect(found('import { describe, it } from "vitest";')).toEqual([]);
+    expect(found("// { describe: () => DESCRIPTOR }\n/* return { describe: 1 } */")).toEqual([]);
+    expect(found('const url = "https://a.example"; const next = { fetch };')).toEqual([]);
+    expect(found('let value;\ntry {\n  value = JSON.parse(body);\n} catch {\n  return { reports: [], problems: [{ path: "", message: "The body is not JSON.", fatal: true }] };\n}')).toEqual([]);
+    expect(found("try { await send(); } catch (error) { return { ok: false }; }")).toEqual([]);
+    expect(found("return createSource({ descriptor, fetch, map });")).toEqual([]);
+  });
+
+  it("names the package, the line and the shared function", () => {
+    expect(copyLine("source-a/src/map.ts", { of: "guardMap", line: 7 })).toBe("source-a/src/map.ts:7 defines guardMap again. Import guardMap from @mark1russell7/alerts.");
+  });
+});
