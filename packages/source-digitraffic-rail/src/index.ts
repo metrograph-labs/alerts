@@ -4,7 +4,7 @@
  * CC BY 4.0.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { RAIL_DESCRIPTOR } from "./descriptor.ts";
@@ -36,12 +36,5 @@ export type { MeasureId, RailBody, SeriesCounts, SeriesId } from "./map.ts";
  * time of a train. It has no `locate`: the source asks for no point.
  */
 export function createRailSource(options: RailFetchOptions): SourceProcedures {
-  const fetch = createRailFetch(options);
-  return {
-    describe: () => RAIL_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: RAIL_DESCRIPTOR, fetch: createRailFetch(options), map: mapObservation, check: checkCanary });
 }

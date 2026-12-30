@@ -6,9 +6,8 @@
  * report. The report also joins the incident of the same flaw from a second source, for example the KEV catalog of CISA.
  */
 
-import { categoryOf, CPE_SYSTEM, kindLabel, MODEL_SYSTEM, PACKAGE_SYSTEM, Problems, reportId, type MapProblem, type MapResult, type Observation, type Report, type Severity, type Subject } from "@mark1russell7/alerts";
+import { categoryOf, CPE_SYSTEM, kindLabel, mapOfProvider, MODEL_SYSTEM, PACKAGE_SYSTEM, Problems, reportId, withValues, type MapProblem, type MapResult, type Observation, type ObservationMap, type Report, type Severity, type Subject } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import type { AdvisoryBody, Flaw, RefusedBody } from "./document.ts";
 import { DAY_MS, type CsafProvider } from "./providers.ts";
@@ -70,15 +69,7 @@ function isAdvisory(fields: Record<string, unknown>): fields is Record<string, u
 }
 
 /** This function makes the map function of one provider. The function does not throw. */
-export function createCsafMap(provider: CsafProvider): (observation: Observation) => MapResult {
-  return (observation) => {
-    try {
-      return mapOrThrow(provider, observation);
-    } catch (error) {
-      return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-    }
-  };
-}
+export const createCsafMap: (provider: CsafProvider) => ObservationMap = mapOfProvider(mapOrThrow);
 
 /** This function maps one observation, and can throw. The map function catches each error. */
 function mapOrThrow(provider: CsafProvider, observation: Observation): MapResult {
@@ -163,9 +154,4 @@ function reportOf(provider: CsafProvider, observation: Observation, advisory: Ad
       termsUrl: [provider.terms.url],
     }),
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }

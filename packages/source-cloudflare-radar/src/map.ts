@@ -19,9 +19,8 @@
  * subjects are the networks (`asn`) and the cloud regions (`provider-region`) of the record.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Area, type Certainty, type CorrelationKey, type Instant, type MapResult, type Observation, type Report, type Severity, type SourceId, type Subject } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, withValues, type Area, type Certainty, type CorrelationKey, type Instant, type MapResult, type Observation, type ObservationMap, type Report, type Severity, type SourceId, type Subject } from "@mark1russell7/alerts";
 import { isRecord, numberOf, textOf, timeOf, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import {
   ANOMALIES_PAGE,
@@ -196,11 +195,6 @@ function httpsOf(fields: Fields, field: string): string | undefined {
   return url !== undefined && url.startsWith("https://") ? url : undefined;
 }
 
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
-}
-
 /** The facts of a report that each list gives in the same form. */
 export interface Common {
   readonly source: SourceId;
@@ -272,14 +266,10 @@ export function parsedObservation(observation: Observation, idField: string, wha
 }
 
 /** This function maps one observation of the outages. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapOutage(observation: Observation): MapResult {
-  try {
-    const parsed = parsedObservation(observation, "id", "outage");
-    return parsed.ok ? outageResult(observation, parsed.record) : parsed.result;
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapOutage: ObservationMap = guardMap((observation) => {
+  const parsed = parsedObservation(observation, "id", "outage");
+  return parsed.ok ? outageResult(observation, parsed.record) : parsed.result;
+});
 
 /** This function gives the report of one outage, or the fatal problems of an outage with no start. */
 function outageResult(observation: Observation, record: Fields): MapResult {
@@ -363,14 +353,10 @@ function outageResult(observation: Observation, record: Fields): MapResult {
 }
 
 /** This function maps one observation of the traffic anomalies. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapAnomaly(observation: Observation): MapResult {
-  try {
-    const parsed = parsedObservation(observation, "uuid", "traffic anomaly");
-    return parsed.ok ? anomalyResult(observation, parsed.record) : parsed.result;
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapAnomaly: ObservationMap = guardMap((observation) => {
+  const parsed = parsedObservation(observation, "uuid", "traffic anomaly");
+  return parsed.ok ? anomalyResult(observation, parsed.record) : parsed.result;
+});
 
 /** This function gives the report of one anomaly, or the fatal problems of an anomaly with no start. */
 function anomalyResult(observation: Observation, record: Fields): MapResult {
