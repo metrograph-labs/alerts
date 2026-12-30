@@ -481,6 +481,8 @@ The snapshot option `coverageGroups` puts the gaps of one place in groups, and t
 - A gap that is `extreme` keeps its own line. Thus the loss of all the sources during a threat is always one message of its own.
 - A gap with no known start is in a line of its own group. Such a gap comes from the configuration, not from a fault.
 - A kind stays in its open line while its grade stays the same.
+- The loss of the last source of a kind of danger to life is the exception (`coverageStops`). After the hold time, such a kind goes to a new line with a new message. Thus a person who acknowledged a smaller gap hears that no source is up.
+- A rule or a mute for `system.coverage.<kind>` matches only a line of that one kind. To match also a line of more kinds, name `system.coverage.life-safety` or `system.coverage`.
 
 A gap with no threat has a hold time, because a short loss of the line of a host fails two reads and then ends. On 2026-12-30, three such losses ended after approximately one minute each.
 

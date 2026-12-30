@@ -12086,7 +12086,7 @@
       "safety.local-emergency",
       "safety.national-emergency",
       "security.missing-person",
-      "met.winter",
+      "met.winter.snow-squall",
       "fire.wildfire"
     ],
     "url": "https://www.fema.gov/emergency-managers/practitioners/integrated-public-alert-warning-system/technology-developers/all-hazards-information-feed",

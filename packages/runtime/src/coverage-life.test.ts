@@ -146,9 +146,10 @@ describe("the messages of a source that goes down", () => {
     expect(loss.description).toContain(TORNADO);
   });
 
-  it("gives no more urgent messages than the losses, when a second source goes down later", async () => {
+  it("gives one more urgent message when the last source goes down later", async () => {
     const { urgent, reports } = await replay(90, 20, 50);
-    expect(urgent.length).toBeLessThanOrEqual(3);
+    // The gaps of the configuration, the loss of the first source, and the loss of the last source after its hold time.
+    expect(urgent.map((message) => (message.minute < 20 ? "standing" : message.minute < 50 ? "first" : "last"))).toEqual(["standing", "first", "last"]);
     const last = reports.filter((report) => report.parameters["kinds"]?.includes(TORNADO) === true).at(-1)!;
     // The line of the loss tells that no source is up.
     expect(last.description).toMatch(new RegExp(`No source that is up covers [^.]*(\\.[a-z-]+)*[^A-Z]*${TORNADO.replace(".", "\\.")}`));

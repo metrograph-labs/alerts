@@ -2,7 +2,7 @@ import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { hasKind, LIFE_SAFETY_KINDS } from "./assess.ts";
 import type { Area, HealthState, PlaceId, RegionCode, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
-import { coverage, coverageCandidates, coverageKinds, coverageLosses, coverageShort, DANGER_TO_LIFE_CODES, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
+import { coverage, coverageCandidates, coverageKinds, coverageLosses, coverageShort, coverageStops, DANGER_TO_LIFE_CODES, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const TORNADO = "met.tornado";
@@ -323,6 +323,28 @@ function smallestCut(sets: readonly (readonly string[])[]): number {
   }
   return best;
 }
+
+describe("the time from which no source covers a kind", () => {
+  const stopsOf = (sources: readonly SourceDescriptor[], down: Readonly<Record<string, number>>, off: readonly string[] = []) => {
+    const health = sources.map((entry) => healthOf(entry.id, down[entry.id] === undefined && !off.includes(entry.id) ? "healthy" : "failing"));
+    const input = { sources, places: [KANSAS], kinds: [TORNADO] };
+    const starts = new Map(Object.entries(down).map(([id, since]) => [id as SourceId, since]));
+    return coverageStops({ coverage: coverage({ ...input, health }), candidates: coverageCandidates(input), down: starts }).map((stop) => stop.since);
+  };
+
+  it("is the down time of the last source, also for a kind of one source", () => {
+    expect(stopsOf([API], { api: 5 })).toEqual([5]);
+    expect(stopsOf([API, RADIO], { api: 9, radio: 5 })).toEqual([9]);
+    expect(stopsOf([API, RADIO], { api: 9 })).toEqual([]);
+    expect(stopsOf([API, RADIO], {})).toEqual([]);
+  });
+
+  it("is absent for a kind with no source, and for sources with no known down time", () => {
+    expect(stopsOf([], {})).toEqual([]);
+    expect(stopsOf([API], {}, ["api"])).toEqual([]);
+    expect(stopsOf([API, RADIO], { api: 5 }, ["radio"])).toEqual([5]);
+  });
+});
 
 describe("the start of a loss of the coverage", () => {
   const third = source("third");

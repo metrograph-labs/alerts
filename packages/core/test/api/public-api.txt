@@ -857,6 +857,7 @@ coverageKinds: build/index.d.ts#coverageKinds
 coverageLosses: build/index.d.ts#coverageLosses
 coverageSchema: build/index.d.ts#coverageSchema
 coverageShort: build/index.d.ts#coverageShort
+coverageStops: build/index.d.ts#coverageStops
 createSource: build/index.d.ts#createSource
 cursorSchema: build/index.d.ts#cursorSchema
 dailyInstant: build/index.d.ts#dailyInstant
@@ -5692,6 +5693,7 @@ export interface SystemSnapshot {
   readonly coverageGroups?: boolean;
   readonly threats: readonly Threat[];
   readonly losses?: readonly CoverageLoss[];
+  readonly stops?: readonly CoverageLoss[];
   readonly coverageHold?: Duration;
   readonly lateness?: readonly Lateness[];
   readonly quotas?: readonly ChannelQuota[];
@@ -6406,6 +6408,9 @@ export declare const coverageSchema: z.ZodType<Coverage, Coverage>;
 
 ### build/index.d.ts#coverageShort
 export declare function coverageShort(entry: Coverage): boolean;
+
+### build/index.d.ts#coverageStops
+export declare function coverageStops(input: Omit<CoverageLossInput, "sources">): CoverageLoss[];
 
 ### build/index.d.ts#createSource
 export declare function createSource(parts: SourceParts): SourceProcedures;

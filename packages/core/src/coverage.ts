@@ -280,6 +280,22 @@ export function coverageLosses(input: CoverageLossInput, policy: CoveragePolicy 
   });
 }
 
+/**
+ * This function gives the time from which no source that is up covers a kind at a place, for each such kind. That is the start
+ * of the down time of its last source. `coverageLosses` gives the start of the first loss, and a kind can lose its last source
+ * much later. A kind of one source with a policy of two has no first loss, and it has this time.
+ *
+ * A kind that no source claims is not in the list. A kind of sources with no known down time is not in the list too.
+ */
+export function coverageStops(input: Omit<CoverageLossInput, "sources">): CoverageLoss[] {
+  const candidates = new Map(input.candidates.map((entry) => [lossKey(entry.place, entry.kind), entry.sources]));
+  return input.coverage.flatMap((entry) => {
+    if (entry.required === 0 || entry.sources.length > 0) return [];
+    const times = (candidates.get(lossKey(entry.place, entry.kind)) ?? []).flatMap((id) => input.down.get(id) ?? []);
+    return times.length === 0 ? [] : [{ place: entry.place, kind: entry.kind, since: Math.max(...times) }];
+  });
+}
+
 /** This function gives one key for a place and a kind. */
 function lossKey(place: PlaceId, kind: string): string {
   return JSON.stringify([place, kind]);

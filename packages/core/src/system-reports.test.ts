@@ -585,6 +585,64 @@ describe("the groups of the gaps of danger to life", () => {
     expect(more.reports.map((report) => [report.op, report.kind.code])).toEqual([["alert", "system.coverage.safety.evacuation"]]);
   });
 
+  describe("the loss of the last source of a kind", () => {
+    const none = (kinds: readonly string[]) => short(kinds, { independent: 0, sources: [], faults: [] });
+    const pass = (lines: SystemLines, coverage: readonly Coverage[], at: number, stops: ReturnType<typeof lost> = [], losses: ReturnType<typeof lost> = []) =>
+      systemReports(lines, snapshot({ coverage: [...coverage], coverageGroups: true, losses, stops, threats: [] }), at);
+    const DOWN = 3 * HOLD_END;
+    const DUE = DOWN + DEFAULT_COVERAGE_HOLD;
+    // One kind has one source of the two that the policy needs. The person can know its line of the standing gaps.
+    const known = () => {
+      const lines = pass(pass(NO_SYSTEM_LINES, short(["met.surge", "geo.debris-flow"]), 100).lines, short(["met.surge", "geo.debris-flow"]), HOLD_END).lines;
+      expect(Object.keys(lines.open)).toEqual([`${PLACE}/life:severe:standing`]);
+      return lines;
+    };
+    const after = [...none(["met.surge"]), ...short(["geo.debris-flow"])];
+
+    it("is a new alert after the hold time, while the line of the standing gaps is open", () => {
+      const wait = pass(known(), after, DOWN, lost(["met.surge"], DOWN));
+      expect(wait.reports.map((report) => report.op)).toEqual(["update"]);
+      expect(coverageHoldAt(wait.lines, {}, DOWN)).toEqual([DUE]);
+      expect(pass(wait.lines, after, DUE - 1, lost(["met.surge"], DOWN)).reports).toEqual([]);
+      const told = pass(wait.lines, after, DUE, lost(["met.surge"], DOWN));
+      const alert = told.reports.find((report) => report.op === "alert")!;
+      expect(alert).toMatchObject({ kind: { code: "system.coverage.met.surge" }, severity: "severe" });
+      expect(levels([alert], NEIGHBOR)).toEqual(["urgent"]);
+      expect(Object.keys(told.lines.open)).toEqual([`${PLACE}/life:severe:${DOWN}`, `${PLACE}/life:severe:standing`]);
+      expect(addSystemReports(wait.lines, told.reports, told.observations)).toEqual(told.lines);
+      expect(pass(told.lines, after, DUE + 1, lost(["met.surge"], DOWN + 1)).reports).toEqual([]);
+    });
+
+    it("is a new alert and not an update, when each kind of the known line loses its last source", () => {
+      const wait = pass(known(), none(["met.surge", "geo.debris-flow"]), DOWN, lost(["met.surge", "geo.debris-flow"], DOWN));
+      const told = pass(wait.lines, none(["met.surge", "geo.debris-flow"]), DUE, lost(["met.surge", "geo.debris-flow"], DOWN));
+      expect(told.reports.map((report) => report.op).sort()).toEqual(["alert", "cancel"]);
+    });
+
+    it("is in one line with the other kinds that the same source lost", () => {
+      const all = [...after, ...short([TORNADO])];
+      const wait = pass(known(), all, DOWN, lost(["met.surge"], DOWN), lost([TORNADO], DOWN));
+      const told = pass(wait.lines, all, DUE, lost(["met.surge"], DOWN), lost([TORNADO], DOWN));
+      expect(Object.keys(told.lines.open)).toEqual([`${PLACE}/life:severe:${DOWN}`, `${PLACE}/life:severe:standing`]);
+      expect(told.reports.find((report) => report.kind.code === LIFE_COVERAGE_KIND && report.parameters["kinds"]?.includes(TORNADO))?.parameters["kinds"]).toEqual(["met.surge", TORNADO].sort());
+    });
+
+    it("gives no alert for a short stop, and an alert for each later stop that lasts", () => {
+      const wait = pass(known(), after, DOWN, lost(["met.surge"], DOWN));
+      const back = pass(wait.lines, short(["met.surge", "geo.debris-flow"]), DUE - 1);
+      expect(back.reports.map((report) => report.op)).toEqual(["update"]);
+      let { lines } = back;
+      for (const from of [10 * DOWN, 20 * DOWN]) {
+        const down = lost(["met.surge"], from);
+        const stop = pass(pass(lines, after, from, down).lines, after, from + DEFAULT_COVERAGE_HOLD, down);
+        expect(stop.reports.map((report) => report.op).filter((op) => op === "alert")).toEqual(["alert"]);
+        const up = pass(stop.lines, short(["met.surge", "geo.debris-flow"]), from + 2 * DEFAULT_COVERAGE_HOLD);
+        expect(up.reports.filter((report) => report.op === "alert")).toEqual([]);
+        lines = up.lines;
+      }
+    });
+  });
+
   it("gives a line of its own to a kind with no source during a threat", () => {
     const first = step(NO_SYSTEM_LINES, short(LIFE, { independent: 0, sources: [], faults: [] }), lost(LIFE, 100), HOLD_END);
     const threat = step(first.lines, short(LIFE, { independent: 0, sources: [], faults: [] }), lost(LIFE, 100), 2 * HOLD_END, [{ place: KANSAS.id, kind: TORNADO }]);
