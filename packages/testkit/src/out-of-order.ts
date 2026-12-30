@@ -39,7 +39,6 @@
  * `ORDER_KNOWN_FAULTS` has the gates that fail because of a known fault of the core. The verdict expects them to fail.
  */
 import {
-  coverageKinds,
   type EscalationPolicy,
   type FetchOutcome,
   type Incident,
@@ -133,9 +132,14 @@ export const PLACE_COUNTIES: Readonly<Record<CopyPlace, { readonly ugc: string; 
 };
 
 const WATCH: Watch = { places: COPY_PLACES };
+/**
+ * The view of the case. Its kinds are the kinds that the two sources claim, and not the list of `coverageKinds`. That list also
+ * has each kind of danger to life that no source claims, so each person gets a message about these gaps. The gate `system`
+ * permits no such message.
+ */
 const VIEW: RuntimeOptions["view"] = {
   places: COPY_PLACES,
-  kinds: coverageKinds([NWS_DESCRIPTOR, IPAWS_DESCRIPTOR]),
+  kinds: [...new Set([...NWS_DESCRIPTOR.kinds, ...IPAWS_DESCRIPTOR.kinds])],
   expectations: [],
   delay: DELAY_LIMITS,
 };
