@@ -149,9 +149,9 @@ describe("createFakeFeeds", () => {
         if (feature.properties.messageType === "Update") {
           expect(vtec).toMatch(/^\/O\.CON\./u);
           expect(feature.properties.description).toHaveLength(250);
-          const [reference] = feature.properties.references;
-          expect(feature.properties.references).toHaveLength(1);
-          expect(seen.get(reference!.identifier)).toBe(alert);
+          // An update names each earlier message of its alert, as in the NWS API.
+          expect(feature.properties.references.length).toBeGreaterThan(0);
+          for (const reference of feature.properties.references) expect(seen.get(reference.identifier)).toBe(alert);
         } else {
           expect(vtec).toMatch(/^\/O\.NEW\./u);
           expect(feature.properties.references).toEqual([]);

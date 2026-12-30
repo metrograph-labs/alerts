@@ -10,9 +10,9 @@ import { createIemFetch, type IemFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
 
 export { IEM_DESCRIPTOR } from "./descriptor.ts";
-export { createIemFetch, IEM_BASE_URL, isListRow, keepsRow, LIST_PATH, listTime, readAnswer, rowBody } from "./fetch.ts";
-export type { IemFetchInput, IemFetchOptions } from "./fetch.ts";
-export { EVENT_PAGE, mapObservation, ROW_FIELDS, SOURCE_ID } from "./map.ts";
+export { createIemFetch, eventYears, IEM_BASE_URL, isListRow, keepsRow, LIST_PATH, listTime, readAnswer, rowBody } from "./fetch.ts";
+export type { EventYears, IemFetchInput, IemFetchOptions } from "./fetch.ts";
+export { EVENT_PAGE, mapObservation, ROW_FIELDS, SOURCE_ID, YEAR_FIELD } from "./map.ts";
 
 /**
  * This function makes the procedures of the IEM source: `describe`, `fetch` and `map`. The source has

@@ -66,6 +66,14 @@ interface Message {
   readonly references: readonly string[];
 }
 
+/** This function gives the sent times of the messages that a message references. A bad time is a lossy problem. */
+function namedTimes(alert: CapAlert, key: string, problems: ProblemSink): Instant[] {
+  return alert.references.flatMap((reference) => {
+    const sent = reference.identifier.trim() === key ? undefined : capTime(reference.sent.trim(), "references", problems);
+    return sent === undefined ? [] : [sent];
+  });
+}
+
 /** One info block of a message, with its index in the message. */
 interface Block {
   readonly info: CapInfo;
@@ -216,11 +224,13 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
   const response = knownValues<ResponseType>(info?.responseTypes ?? [], CAP_RESPONSES, `${at}.responseType`, "response", problems);
 
   // Only an operational VTEC (class O) names an event of the NWS. A test or an experiment does not join an incident.
+  // The sent times of the referenced messages tell the year of an event near a new year.
+  const named = vtec.length === 0 ? [] : namedTimes(alert, message.key, problems);
   const correlation = new Map<string, CorrelationKey>();
   for (const one of vtec) {
     if (one.productClass !== "O") continue;
-    const correlationKey = vtecKey(one, message.sent);
-    correlation.set(correlationKey.id, correlationKey);
+    const correlationKey = vtecKey(one, message.sent, { named });
+    if (correlationKey !== undefined) correlation.set(correlationKey.id, correlationKey);
   }
   // The key of the message joins its copies from other sources, also with no VTEC (AL-8).
   const messageKey = capMessageKey({ sender: alert.sender, identifier: message.key, sent: message.sent, part });

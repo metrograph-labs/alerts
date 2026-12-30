@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { capMessageKey, type MapProblem, type Observation, type ObservationId, type Report } from "@mark1russell7/alerts";
+import { capMessageKey, incidents, normalize, type CorrelationKey, type MapProblem, type Observation, type ObservationId, type Report } from "@mark1russell7/alerts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { NWS_DESCRIPTOR } from "./descriptor.ts";
@@ -421,25 +421,61 @@ describe("the map function", () => {
 });
 
 describe("the VTEC key at the new year", () => {
-  // Two messages of one event, made from a recorded alert. The first message starts the event on
-  // 31 December. The second one continues it on 1 January, with the start 000000T0000Z.
-  const base = feature("nws-bzw.json");
-  const message = (id: string, sent: string, messageType: string, vtec: string, references: unknown[]): unknown => ({
+  // Messages made from a recorded alert, with the VTEC, the times and the references of the test.
+  const base = feature("nws-faw.json");
+  const message = (id: string, sent: string, messageType: string, vtec: string, earlier: readonly any[], ugc?: string): any => ({
     ...base,
-    properties: { ...base.properties, id, sent, messageType, references, parameters: { ...base.properties.parameters, VTEC: [vtec] } },
+    properties: {
+      ...base.properties,
+      id,
+      sent,
+      messageType,
+      references: earlier.map(({ properties }) => ({ "@id": "x", identifier: properties.id, sender: "w-nws.webmaster@noaa.gov", sent: properties.sent })),
+      parameters: { ...base.properties.parameters, VTEC: [vtec] },
+      ...(ugc === undefined ? {} : { geocode: { UGC: [ugc] } }),
+    },
   });
-  const first = message("urn:oid:test.year.1", "2026-12-31T20:00:00+00:00", "Alert", "/O.NEW.PAFG.BZ.W.0099.261231T2100Z-270101T1600Z/", []);
-  const second = message("urn:oid:test.year.2", "2027-01-01T03:00:00+00:00", "Update", "/O.CON.PAFG.BZ.W.0099.000000T0000Z-270101T1600Z/", [
-    { "@id": "x", identifier: "urn:oid:test.year.1", sender: "w-nws.webmaster@noaa.gov", sent: "2026-12-31T20:00:00+00:00" },
-  ]);
+  const vtecOf = (body: unknown): readonly CorrelationKey[] => (mapOne(body).report?.correlation ?? []).filter((key) => key.system === "vtec");
 
-  it("gives two keys, and the CAP reference still links the two reports", () => {
-    const one = (mapOne(first)).report;
-    const two = (mapOne(second)).report;
-    const vtecOf = (report: Report | undefined) => report?.correlation.filter((key) => key.system === "vtec");
-    expect(vtecOf(one)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
-    expect(vtecOf(two)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2027" }]);
-    expect(two?.references).toContain(one?.key);
+  it("gives one key to the messages of one event before and after the new year", () => {
+    const first = message("urn:oid:test.year.1", "2026-12-31T20:00:00+00:00", "Alert", "/O.NEW.PAFG.BZ.W.0099.261231T2100Z-270101T1600Z/", []);
+    const second = message("urn:oid:test.year.2", "2027-01-01T03:00:00+00:00", "Update", "/O.CON.PAFG.BZ.W.0099.000000T0000Z-270101T1600Z/", [first]);
+    expect(vtecOf(first)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
+    expect(vtecOf(second)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
+    expect(mapOne(second).report?.references).toContain("urn:oid:test.year.1");
+  });
+
+  it("reads the old year from the expired references", () => {
+    const first = message("urn:oid:test.year.1", "2026-12-31T20:00:00+00:00", "Alert", "/O.NEW.PAFG.BZ.W.0099.261231T2100Z-270101T1600Z/", []);
+    const second = message("urn:oid:test.year.2", "2027-01-01T03:00:00+00:00", "Update", "/O.CON.PAFG.BZ.W.0099.000000T0000Z-270101T1600Z/", []);
+    second.properties.parameters.expiredReferences = [`w-nws.webmaster@noaa.gov,urn:oid:test.year.1,${first.properties.sent as string}`];
+    expect(vtecOf(second)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
+  });
+
+  it("gives no key to a message of the first days of a year that tells nothing about the first message", () => {
+    const added = message("urn:oid:test.year.3", "2027-01-05T03:00:00+00:00", "Alert", "/O.EXA.KMLB.FL.W.0003.270105T0300Z-270110T1600Z/", []);
+    expect(vtecOf(added)).toEqual([]);
+    expect(mapOne(added).problems).toEqual([]);
+  });
+
+  // The real flood warnings of the San Francisco Bay Area at the new year of 2023. Warning 4 of 2022 was for Alameda
+  // County. It was in effect when warning 4 of 2023 started for San Mateo County and Santa Clara County.
+  const alameda = [
+    message("urn:oid:mtr.2022.1", "2022-12-31T17:00:00+00:00", "Alert", "/O.NEW.KMTR.FA.W.0004.221231T1700Z-221231T2200Z/", [], "CAC001"),
+  ];
+  alameda.push(message("urn:oid:mtr.2022.2", "2022-12-31T21:49:00+00:00", "Update", "/O.EXT.KMTR.FA.W.0004.000000T0000Z-230101T0000Z/", alameda.slice(), "CAC001"));
+  alameda.push(message("urn:oid:mtr.2022.3", "2022-12-31T23:50:00+00:00", "Update", "/O.EXT.KMTR.FA.W.0004.000000T0000Z-230101T0200Z/", alameda.slice(), "CAC001"));
+  alameda.push(message("urn:oid:mtr.2022.4", "2023-01-01T01:46:00+00:00", "Update", "/O.EXT.KMTR.FA.W.0004.000000T0000Z-230101T0400Z/", alameda.slice(), "CAC001"));
+  const sanMateo = message("urn:oid:mtr.2023.1", "2023-01-01T02:40:00+00:00", "Alert", "/O.NEW.KMTR.FA.W.0004.230101T0240Z-230101T0545Z/", [], "CAC081");
+
+  it("keeps a new warning apart from the old warning with the same number", () => {
+    const reports = [...alameda, sanMateo].map((body) => mapOne(body).report).filter((report) => report !== undefined);
+    expect(reports).toHaveLength(5);
+    const now = Date.parse("2023-01-01T02:45:00Z");
+    const apart = incidents(normalize({ reports }), now);
+    expect(apart.map((incident) => incident.reports.length).sort()).toEqual([1, 4]);
+    // The last message of the old warning is alone after a restart with an empty store.
+    expect(incidents(normalize({ reports: reports.slice(3) }), now)).toHaveLength(2);
   });
 });
 

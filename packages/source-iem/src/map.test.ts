@@ -114,6 +114,17 @@ describe("mapObservation", () => {
     expect(early.correlation).toEqual([{ system: "vtec", id: "KTOP.WS.W.0003.2025" }]);
   });
 
+  it("gives no VTEC key and no page to a row whose list does not tell the year of the event", () => {
+    const row = { ...ROW, wfo: "MTR", phenomena: "FA", significance: "W", eventid: 4, ugc: "CAC081", utc_issue: "2023-01-01T02:40:00Z", utc_product_issue: "2023-01-01T02:40:00Z", utc_expire: "2023-01-01T05:45:00Z" };
+    const observation = { ...observationOfRow(row), body: rowBody(row, true) };
+    const { reports, problems } = mapObservation(observation);
+    expect(problems).toEqual([]);
+    expect(reports[0]).toMatchObject({ key: `KMTR.FA.W.0004.CAC081@${observation.id}`, correlation: [] });
+    expect(reports[0]).not.toHaveProperty("web");
+    // The same row with a known year has the key of its event.
+    expect(mapOne(observationOfRow(row)).correlation).toEqual([{ system: "vtec", id: "KMTR.FA.W.0004.2023" }]);
+  });
+
   it("gives no end for a row with no end", () => {
     const report = mapOne(observationOfRow({ ...ROW, utc_expire: null }));
     expect(report.expires).toBeUndefined();
@@ -207,7 +218,7 @@ describe("the IEM copy and the NWS API copy of one event, in the core", () => {
       .filter((report) => report.sender === "KEWX");
     expect(iem).toHaveLength(7);
     const vtec = parseVtec((JSON.parse(NWS_NEW) as { properties: { parameters: { VTEC: string[] } } }).properties.parameters.VTEC[0] ?? "") as Vtec;
-    expect(iem.every((report) => report.correlation[0]?.id === vtecKey(vtec, report.sent).id)).toBe(true);
+    expect(iem.every((report) => report.correlation[0]?.id === vtecKey(vtec, report.sent)?.id)).toBe(true);
 
     const all = incidents(normalize({ reports: [...nws, ...iem] }), FETCHED);
     expect(all).toHaveLength(1);

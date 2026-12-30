@@ -56,12 +56,15 @@ export {
 export { statesOf } from "./watch.ts";
 export { WEA_EVENT_CODES, WEA_PARAMETER } from "./wea.ts";
 export {
+  ADDED_AREA_SPAN,
   CLOSING_ACTIONS,
+  eventSpan,
   formatVtec,
   formatVtecTime,
   mainVtec,
   NO_TIME,
   parseVtec,
+  REFERENCE_SPAN,
   vtecEventKey,
   vtecKey,
   vtecTime,
@@ -69,4 +72,5 @@ export {
   type Vtec,
   type VtecClass,
   type VtecEvent,
+  type VtecMessage,
 } from "./vtec.ts";

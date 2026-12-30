@@ -65,6 +65,13 @@ describe("sameIssuedAt", () => {
     expect(sameIssuedAt({ day: 1, hour: 0, minute: 1 }, Date.parse("2026-12-31T23:59:00Z"))).toBe(Date.parse("2027-01-01T00:01:00Z"));
   });
 
+  it("keeps an old header old: a time of more than one day after now is not the time of an issue", () => {
+    // A header of 1 July, read again on 2 January. The nearest year puts it on 1 July of the new year.
+    expect(sameIssuedAt({ day: 182, hour: 12, minute: 0 }, Date.parse("2027-01-02T12:00:00Z"))).toBe(Date.parse("2026-07-01T12:00:00Z"));
+    expect(sameIssuedAt({ day: 3, hour: 13, minute: 0 }, Date.parse("2027-01-02T12:00:00Z"))).toBe(Date.parse("2026-01-03T13:00:00Z"));
+    expect(sameIssuedAt({ day: 3, hour: 11, minute: 0 }, Date.parse("2027-01-02T12:00:00Z"))).toBe(Date.parse("2027-01-03T11:00:00Z"));
+  });
+
   it("gives the day 366 only in a leap year", () => {
     expect(sameIssuedAt({ day: 366, hour: 12, minute: 0 }, Date.parse("2026-06-01T00:00:00Z"))).toBeUndefined();
     expect(sameIssuedAt({ day: 366, hour: 12, minute: 0 }, Date.parse("2028-12-31T12:05:00Z"))).toBe(Date.parse("2028-12-31T12:00:00Z"));

@@ -7,6 +7,7 @@ import type {
   Area,
   Category,
   CorrelationKey,
+  Instant,
   MapProblem,
   MapResult,
   Observation,
@@ -243,18 +244,26 @@ const REGION_CODES: Readonly<Record<string, { system: string; normal: (text: str
   SAME: { system: "same", normal: (text) => text.trim(), valid: isSameCode },
 };
 
+/** The messages that a message references. */
+interface References {
+  /** The identifier of each message, one time. */
+  readonly keys: readonly string[];
+  /** The sent times of the messages. They tell the year of a VTEC event near a new year. */
+  readonly named: readonly Instant[];
+}
+
 /**
  * This function reads the CAP references: the current list and the expired list of the NWS. A reference
- * with no identifier is a lossy problem, because the core cannot link the report to it.
+ * with no identifier is a lossy problem, because the core cannot link the report to it. A bad time is a lossy problem.
  */
-function referencesOf(properties: Fields, key: string, parameters: Fields | undefined, problems: Problems): string[] {
-  const keys = new Set<string>();
+function referencesOf(properties: Fields, key: string, parameters: Fields | undefined, problems: Problems): References {
+  const found = new Map<string, Instant | undefined>();
   const references = properties["references"];
   if (Array.isArray(references)) {
     references.forEach((reference, index) => {
       const identifier = isRecord(reference) ? textOf(reference["identifier"]) : undefined;
       if (identifier === undefined) problems.add(`properties.references[${index}]`, "the reference has no identifier");
-      else keys.add(identifier);
+      else found.set(identifier, capTime(isRecord(reference) ? reference["sent"] : undefined, `properties.references[${index}].sent`, problems));
     });
   } else if (references !== undefined && references !== null) {
     problems.add("properties.references", `the value is ${typeOf(references)}, not a list`);
@@ -263,13 +272,13 @@ function referencesOf(properties: Fields, key: string, parameters: Fields | unde
   for (const text of textsAt(parameters?.["expiredReferences"], "properties.parameters.expiredReferences", problems)) {
     for (const reference of text.trim().split(/\s+/)) {
       if (reference === "") continue;
-      const identifier = reference.split(",")[1];
-      if (identifier !== undefined && identifier !== "") keys.add(identifier);
+      const [, identifier, sent] = reference.split(",");
+      if (identifier !== undefined && identifier !== "") found.set(identifier, capTime(sent, "properties.parameters.expiredReferences", problems));
       else problems.add("properties.parameters.expiredReferences", `the reference ${JSON.stringify(reference)} is not "sender,identifier,sent"`);
     }
   }
-  keys.delete(key);
-  return [...keys];
+  found.delete(key);
+  return { keys: [...found.keys()], named: [...found.values()].filter((time) => time !== undefined) };
 }
 
 /**
@@ -380,11 +389,12 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
       return false;
     }) as ResponseType[];
 
+  const references = referencesOf(properties, key, parameters, problems);
   const correlation = new Map<string, CorrelationKey>();
   for (const one of vtec) {
     if (one.productClass !== "O") continue;
-    const correlationKey = vtecKey(one, sent);
-    correlation.set(correlationKey.id, correlationKey);
+    const correlationKey = vtecKey(one, sent, { named: references.named, namesEach: true });
+    if (correlationKey !== undefined) correlation.set(correlationKey.id, correlationKey);
   }
 
   // A field with no value is absent from the report, so two copies of one report are equal
@@ -418,7 +428,7 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
     source: SOURCE_ID,
     origin: NWS_ORIGIN,
     key,
-    references: referencesOf(properties, key, parameters, problems),
+    references: references.keys,
     correlation: [...correlation.values()],
     status: capValue<Status>(properties["status"], CAP_STATUS, "actual", "properties.status", problems),
     op: capValue<Operation>(properties["messageType"], CAP_OPERATIONS, "alert", "properties.messageType", problems),
