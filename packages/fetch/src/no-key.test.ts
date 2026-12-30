@@ -79,10 +79,15 @@ describe("a result of the requester has no part of a key", () => {
     expect(thrown.result).toMatchObject({ ok: false, failure: { kind: "network" } });
   });
 
-  it("for a key that the JSON text of the server escapes, in the message", async () => {
+  it.each<[string, (json: string) => string]>([
+    ["the slash", (json) => json.replaceAll("/", "\\/")],
+    ["the equals sign and the plus sign", (json) => json.replaceAll("=", "\\u003d").replaceAll("+", "\\u002b")],
+    ["each letter, which the mask of the parsed text finds", (json) => json.replace(/[K9xwQ]/g, (sign) => `\\u00${sign.charCodeAt(0).toString(16)}`)],
+  ])("for a key in a JSON text that escapes %s", async (name, escape) => {
     for (const at of POSITIONS) {
-      const { result } = await call({}, () => reply(400, { body: JSON.stringify({ detail: `${".".repeat(at)}${KEY}` }).replaceAll("/", "\\/") }));
+      const { result } = await call({}, () => reply(400, { body: `{"detail":${escape(JSON.stringify(`${".".repeat(at)}${KEY}`))}}` }));
       expect(!result.ok && leaks(result.failure)).toEqual([]);
+      if (!name.startsWith("each")) expect(leaks(result)).toEqual([]);
     }
   });
 
@@ -97,6 +102,7 @@ describe("a result of the requester has no part of a key", () => {
 describe("secretsOfUrl", () => {
   it("gives the two forms of each value whose name is the name of a secret", () => {
     expect(secretsOfUrl(new URL("https://feeds.test/a.pb?agency=7&api_key=a%2bb&token=t1&token=t2&key="))).toEqual(["a+b", "a%2bb", "t1", "t2"]);
+    for (const name of ["subscription-key", "appID", "app_key", "app_id", "X-Signature"]) expect(secretsOfUrl(new URL(`https://feeds.test/a.pb?${name}=s1`)), name).toEqual(["s1"]);
     expect(secretsOfUrl(new URL("https://feeds.test/a.pb?agency=7"))).toEqual([]);
     expect(secretsOfUrl(new URL("https://feeds.test/a.pb"))).toEqual([]);
   });

@@ -295,6 +295,18 @@ describe("the ShakeMap of a felt event", () => {
     expect((await usgs.bodyOf())["shakemap"]).toBeDefined();
   });
 
+  it("sets no event aside whose request it did not send, because the host rests", async () => {
+    const usgs = routed();
+    usgs.setFeed(["us6000ude6", "us6000ude7"].map((id) => eventOf(1, id)));
+    usgs.setDetail(json("{}", 503, { "retry-after": "60" }));
+    await usgs.bodyOf();
+    usgs.setDetail(json(DETAIL_TEXT));
+    usgs.advance(61_000);
+    await usgs.bodyOf();
+    // The first event waits for SHAKEMAP_RETRY_MS. The second event got no request, so the next fetch asks for it.
+    expect(usgs.sent.filter((url) => url.includes("/detail/"))).toEqual([DETAIL_URL("us6000ude6"), DETAIL_URL("us6000ude7")]);
+  });
+
   it("asks for no ShakeMap of an event below the felt level or with no product", async () => {
     const usgs = routed();
     const event = eventOf(1);

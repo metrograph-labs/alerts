@@ -108,6 +108,8 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
   const source = sourceIdOf(feed);
   const target = new URL(feed.url);
   const path = `${target.pathname}${target.search}`;
+  // A failure text names the feed with no query: a parameter whose name the requester does not know can hold a key.
+  const shown = `${target.origin}${target.pathname}`;
   const requester = createRequester({
     source,
     pace: options.pace,
@@ -147,7 +149,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
       if (last === undefined || last.url !== url) {
         // A 304 with no earlier full answer: the next request sends no condition
         conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
+        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${shown}` } };
       }
       return outcomeOf(url, 304, last.message, latency);
     }
@@ -157,7 +159,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
       // poll keeps the condition of each 2xx answer. Bytes that do not decode must not be the base of a later 304.
       conditions.delete(url);
       last = undefined;
-      return { ok: false, failure: { kind: "network", message: `the answer is not a GTFS Realtime feed: ${url}` } };
+      return { ok: false, failure: { kind: "network", message: `the answer is not a GTFS Realtime feed: ${shown}` } };
     }
     last = { url, message };
     return outcomeOf(url, answer.reply.status, message, latency);

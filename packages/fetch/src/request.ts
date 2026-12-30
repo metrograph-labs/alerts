@@ -12,6 +12,7 @@ import { ApiError, poll, send, type Answer, type Conditions, type Pace, type Rep
 import { failureOf, type Detail } from "./failure.ts";
 import type { RequestLimits } from "./limits.ts";
 import { turnOf } from "./rest.ts";
+import { withJsonForms } from "./url-secrets.ts";
 
 /** The time limit of one request when the source gives none, in milliseconds. */
 export const DEFAULT_TIMEOUT_MS = 15_000;
@@ -175,7 +176,7 @@ export function createRequester(options: RequesterOptions): Requester {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const minIntervalMs = options.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
   const { pace, transport, source, headers, detail } = options;
-  const secrets = options.secrets ?? [];
+  const secrets = withJsonForms(options.secrets ?? []);
   const now = pace.now;
   const mask = (text: string): string => (secrets.length === 0 ? text : redactSecrets(text, secrets));
   const masked = (failure: FetchFailure): FetchFailure => (secrets.length === 0 ? failure : { ...failure, message: mask(failure.message) });

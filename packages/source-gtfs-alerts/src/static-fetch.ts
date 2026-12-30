@@ -66,6 +66,8 @@ export function createStaticFetch(options: StaticFetchOptions): StaticFetch {
     } catch {
       return { ok: false, failure: { kind: "server", message: "the URL of the static feed is not a URL" } };
     }
+    // A failure text names the feed with no query: a parameter whose name the requester does not know can hold a key.
+    const shown = `${target.origin}${target.pathname}`;
     if (target.protocol !== "https:" && target.protocol !== "http:") return { ok: false, failure: { kind: "server", message: "the URL of the static feed is not https or http" } };
     const requester = createRequester({
       source: STATIC_SOURCE,
@@ -82,7 +84,6 @@ export function createStaticFetch(options: StaticFetchOptions): StaticFetch {
     const conditions: Conditions = { get: () => condition, set: (_url, next) => (condition = next) };
     const requested = await requester.get({ path: `${target.pathname}${target.search}`, what: "the static feed of a transit network", conditions, read: "bytes" }, signal);
     if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url: shown } = requested;
     if (requested.answer.classified.outcome === "not-modified") {
       if (last === undefined) return { ok: false, failure: { kind: "server", message: `a 304 answer with no earlier copy: ${shown}` } };
       return { ok: true, bytes: undefined, ...(condition === undefined ? {} : { condition }) };
