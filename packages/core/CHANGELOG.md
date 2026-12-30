@@ -1,5 +1,21 @@
 # @mark1russell7/alerts
 
+## 0.14.0
+
+### Minor Changes
+
+- 0a0344d: A source can claim exact codes, and the coverage examines each kind of danger to life. New: the optional field `SourceDescriptor.exact`, the list `DANGER_TO_LIFE_CODES`, the function `coverageKinds` and the kind `system.coverage.life-safety` (`LIFE_COVERAGE_KIND`). With `coverageGroups` and `losses`, `systemReports` puts the gaps of danger to life of one place and one grade in one line. A source with no `exact` has prefixes as before.
+  
+  The function `coverageStops` and the field `SystemSnapshot.stops` give a new line to the loss of the last source of such a kind, also when a line of a smaller gap is open.
+  
+  Change a rule that names one kind of danger to life. With `coverageGroups` and `losses`, the gaps of two or more kinds of danger to life have the kind `system.coverage.life-safety`. Thus a rule or a mute for `system.coverage.met.tornado` does not match such a line. Name `system.coverage.life-safety` or `system.coverage` in it too.
+
+### Patch Changes
+
+- 0a0344d: An alert with an area that no map can read, a number that two senders share, or no end time does the safe thing. New: the area system `source-region` (`sourceRegion`, `isSourceRegion`), the function `elementAreas`, the mark of the sender of a CAP message (`capSenderMark`, with the parameters `cap.sender` and `cap.referenceSenders`) and the optional field `sender` of the input of `reportId`. The merge compares the senders of two marked reports. A stored report with no mark joins the reports of its key as before.
+  
+  A copy of the same message with a good area removes the region of the source from the incident. A cancel of each code that the map read ends the whole alert.
+
 ## 0.13.3
 
 ### Patch Changes
