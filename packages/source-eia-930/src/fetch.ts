@@ -14,7 +14,6 @@
 
 import { DEFAULT_BASELINE, observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
 import { createRequester, dataGovFailure, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Transport } from "polite-crawler/api";
 import { z } from "zod";
 
@@ -191,7 +190,6 @@ type WindowRead = { readonly ok: true; readonly observations: readonly Observati
  * - A cut answer does not parse, so it fails the fetch.
  */
 export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930FetchInput, signal?: FetchSignal) => Promise<FetchOutcome> {
-  const secrets = [options.apiKey];
   const requester = createRequester({
     source: SOURCE_ID,
     pace: options.pace,
@@ -201,7 +199,8 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
     limits: options.limits,
-    secrets,
+    secrets: [options.apiKey],
+    refine: dataGovFailure,
   });
   const now = options.pace.now;
   const key = `&api_key=${encodeURIComponent(options.apiKey)}`;
@@ -217,8 +216,8 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     let other: string | undefined;
     for (let pages = 0; pages < MAX_PAGES; pages += 1) {
       const requested = await requester.get({ path: `${queryPath(from, to, rows.length)}${key}`, what: `${what} (${span(from, to)})`, optional }, signal);
-      if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
-      const url = redactSecrets(requested.url, secrets);
+      if (!requested.ok) return { ok: false, failure: requested.failure };
+      const { url } = requested;
       first ??= { url, status: requested.answer.reply.status };
       latency += requested.latency;
       const page = readPage(requested.answer.reply.body);
@@ -242,7 +241,7 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
       transport,
     });
     // An answer that is not the series gives one observation of its body. Then the map tells of the change.
-    if (other !== undefined) return { ok: true, observations: [observation(redactSecrets(other, secrets))], complete: false };
+    if (other !== undefined) return { ok: true, observations: [observation(other)], complete: false };
     const hours = hoursOf(rows);
     const observations = [...hours.bodies, ...hours.invalid].map((body) => observation(body));
     return { ok: true, observations, complete: hours.invalid.length === 0 && rows.length >= total };

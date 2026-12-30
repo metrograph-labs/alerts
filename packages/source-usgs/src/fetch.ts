@@ -158,8 +158,11 @@ interface KeptShake {
   readonly retryAt?: Instant;
 }
 
-/** The result of one read of the ShakeMap of an event. A failure keeps the earlier contours. */
-type ShakeRead = { readonly ok: false } | { readonly ok: true; readonly contours?: ShakeContours };
+/**
+ * The result of one read of the ShakeMap of an event. A failure keeps the earlier contours. With `notSent`, the host rests
+ * and the requester did not send the request, so the read tells nothing about the event.
+ */
+type ShakeRead = { readonly ok: false; readonly notSent?: boolean } | { readonly ok: true; readonly contours?: ShakeContours };
 
 /** The store of the ShakeMap contours of the events of the feed. */
 interface ShakeStore {
@@ -181,7 +184,8 @@ function parsed(text: string): unknown {
 /**
  * This function makes the store of the ShakeMap contours. The store reads the detail of an event when the event
  * changed, and the grid only when the version of the product changed. It keeps only the events of the last feed.
- * After a failure, it keeps the earlier contours and reads again after `SHAKEMAP_RETRY_MS`.
+ * After a failure, it keeps the earlier contours and reads again after `SHAKEMAP_RETRY_MS`. When the host rests, the
+ * store stops its reads and sets no event aside: the next fetch asks again.
  */
 function createShakeStore(requester: Requester, now: () => Instant): ShakeStore {
   const kept = new Map<string, KeptShake>();
@@ -190,7 +194,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
     const url = new URL(product.gridUrl);
     if (url.host !== requester.host) return { ok: true };
     const grid = await requester.get({ path: `${url.pathname}${url.search}`, what: "the grid of the shaking of an earthquake", optional: true }, signal);
-    if (!grid.ok) return { ok: false };
+    if (!grid.ok) return { ok: false, notSent: grid.notSent !== undefined };
     const body = parsed(grid.answer.reply.body);
     if (body === undefined) return { ok: false };
     const values = intensityGridOf(body);
@@ -204,7 +208,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
   };
   const read = async (id: string, earlier: ShakeContours | undefined, signal?: FetchSignal): Promise<ShakeRead> => {
     const detail = await requester.get({ path: detailPath(id), what: "the detail of an earthquake", optional: true }, signal);
-    if (!detail.ok) return { ok: false };
+    if (!detail.ok) return { ok: false, notSent: detail.notSent !== undefined };
     const body = parsed(detail.answer.reply.body);
     if (body === undefined) return { ok: false };
     const product = shakeProductOf(body);
@@ -224,6 +228,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
         if (reads >= SHAKEMAP_READS) break;
         reads += 1;
         const result = await read(event.id, earlier?.contours, signal);
+        if (!result.ok && result.notSent === true) break;
         const contours = result.ok ? result.contours : earlier?.contours;
         const updated = result.ok ? event.updated : earlier?.updated;
         kept.set(event.id, {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { RegionCode } from "@mark1russell7/alerts";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
+import { HostScheduler, MAX_STOP_MS } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it } from "vitest";
 import { memoryCache, openShapeCache, SHAPES_FILE, type FileShapeCache, type ShapeCache } from "./cache.ts";
 import { createShapeStore, HOST_RETRY_MS, RETRY_MS, type ShapeStoreOptions } from "./store.ts";
@@ -217,6 +217,25 @@ describe("the store of the shapes", () => {
     const result = await store.refresh({ wanted: KANSAS, until: FAR });
     expect(result.stop).toBe("host");
     expect(result.next).toBeGreaterThanOrEqual(now() + 3_600_000);
+  });
+
+  it.each([["the year 9999", "Fri, 31 Dec 9999 23:59:59 GMT"], ["400 digits", "9".repeat(400)]])("asks again after the longest stop of a host, when the host asks for %s", async (_name, value) => {
+    const routes = { ...kansas(), "/zones?area=KS&type=county": problem(503, { "retry-after": value }) };
+    const { store, now } = setup(routes);
+    expect((await store.refresh({ wanted: KANSAS, until: FAR })).next).toBeLessThanOrEqual(now() + MAX_STOP_MS);
+  });
+
+  it("waits for a host that refuses, and does not fail each task of the list", async () => {
+    const routes = { ...kansas(), "/zones?area=KS&type=county": problem(403) };
+    const { store, now, sent, advance } = setup(routes);
+    const result = await store.refresh({ wanted: KANSAS, until: FAR });
+    // The 403 stops the host for one hour. The next task gives the same cause, with no request, and it ends the refresh.
+    expect(sent).toEqual(["/zones?area=KS&type=county"]);
+    expect(result).toMatchObject({ requests: 1, stop: "host", next: now() + 3_600_000 });
+    expect(result.failures.map(({ failure }) => failure.kind)).toEqual(["refused", "refused"]);
+    routes["/zones?area=KS&type=county"] = kansas()["/zones?area=KS&type=county"] as Reply;
+    advance(3_600_000);
+    expect((await store.refresh({ wanted: KANSAS, until: FAR })).failures).toEqual([]);
   });
 
   it("skips a refused zone and a zone with a bad outline, and asks for them again after the retry wait", async () => {

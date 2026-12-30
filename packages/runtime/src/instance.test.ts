@@ -3013,6 +3013,8 @@ describe("sourcePace", () => {
     // Each fetch asks for the alerts of the state and for the canary. Each answer of HTTP 500 is one failure.
     for (let fetch = 0; fetch < SOURCE_POLICY.maxFailures && pace.scheduler.stopOf(HOST) === undefined; fetch++) {
       await finish(clock, source.fetch({ watch }));
+      // A host that rests gets no request. The next fetch is after the longest backoff.
+      if (pace.scheduler.stopOf(HOST) === undefined) await clock.advance(SOURCE_POLICY.backoffCapMs);
     }
     const stop = pace.scheduler.stopOf(HOST);
     expect(stop).toBeDefined();

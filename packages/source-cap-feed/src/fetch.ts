@@ -192,7 +192,8 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
       const requested = await requesterOf(state.base).get({ path: `${url.pathname}${url.search}`, what: `a message of the CAP feed ${feed.title}`, optional: true }, signal);
       if (!requested.ok) {
         failure = requested.failure;
-        if (requested.failure.kind !== "refused") break;
+        // Only an answer to this message counts against it. A host that rests tells nothing about the message.
+        if (requested.failure.kind !== "refused" || requested.notSent !== undefined) break;
         state.failures += 1;
         continue;
       }

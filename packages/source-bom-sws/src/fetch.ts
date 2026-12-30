@@ -7,9 +7,8 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, type Failed, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
-import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { isValidItem, METHODS, REGION, SOURCE_ID, type ItemBody, type Method } from "./map.ts";
@@ -95,7 +94,7 @@ export function errorsDetail(body: string): string | undefined {
 }
 
 /** This function gives the failure of a request. An error code of `KEY_ERROR_CODES` makes it the failure `auth`. */
-export function failureOfRequest(requested: Extract<Requested, { ok: false }>): FetchFailure {
+export function failureOfRequest(requested: Failed): FetchFailure {
   const codes = requested.answer === undefined ? [] : errorsOf(requested.answer.reply.body).map((error) => error.code);
   return codes.some((code) => code !== undefined && KEY_ERROR_CODES.includes(code)) ? { kind: "auth", message: requested.failure.message } : requested.failure;
 }
@@ -109,10 +108,10 @@ export interface Read {
 
 /**
  * This function splits one answer of a method into observations: one for each item of its list `data`. The body of
- * each is the JSON text of `ItemBody`. An answer with no list `data` gives one observation of the whole body, with
- * the secrets removed. Then the map tells of the change. A body that does not parse gives `undefined`.
+ * each is the JSON text of `ItemBody`. An answer with no list `data` gives one observation of the whole body.
+ * Then the map tells of the change. A body that does not parse gives `undefined`.
  */
-export function readAnswer(method: Method, reply: Reply, url: string, fetched: Instant, latency: number, secrets: readonly string[] = []): Read | undefined {
+export function readAnswer(method: Method, reply: Reply, url: string, fetched: Instant, latency: number): Read | undefined {
   const contentType = reply.headers["content-type"] ?? "application/json";
   const transport = { url, status: reply.status, latency };
   const observation = (body: string): Observation => ({
@@ -130,7 +129,7 @@ export function readAnswer(method: Method, reply: Reply, url: string, fetched: I
     return undefined;
   }
   const data = isRecord(parsed) ? parsed["data"] : undefined;
-  if (!Array.isArray(data)) return { observations: [observation(redactSecrets(reply.body, secrets))], complete: false };
+  if (!Array.isArray(data)) return { observations: [observation(reply.body)], complete: false };
   const bodies = new Set(data.map((item: unknown) => JSON.stringify({ method, item } satisfies Record<keyof ItemBody, unknown>)));
   const complete = data.every((item: unknown) => isRecord(item) && isValidItem(method, item));
   return { observations: [...bodies].map(observation), complete };
@@ -146,7 +145,6 @@ export function readAnswer(method: Method, reply: Reply, url: string, fetched: I
  * The answers have no validators, so the fetch sends no condition. A cut answer does not parse, so it fails the fetch.
  */
 export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFetchInput, signal?: FetchSignal) => Promise<FetchOutcome> {
-  const secrets = [options.apiKey];
   const requester = createRequester({
     source: SOURCE_ID,
     pace: options.pace,
@@ -154,7 +152,8 @@ export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFe
     baseUrl: options.baseUrl ?? BOM_SWS_BASE_URL,
     headers: { accept: ACCEPT, "content-type": "application/json", "user-agent": options.userAgent },
     detail: errorsDetail,
-    secrets,
+    secrets: [options.apiKey],
+    refine: failureOfRequest,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
@@ -168,10 +167,10 @@ export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFe
       const requested = await requester.get({ path: `/${method}`, what, body: requestBody(method, options.apiKey), optional: method === METHODS.kIndex }, signal);
       if (!requested.ok) {
         if (method === METHODS.kIndex) continue;
-        return { ok: false, failure: failureOfRequest(requested) };
+        return { ok: false, failure: requested.failure };
       }
       const { url, answer, latency } = requested;
-      const read = readAnswer(method, answer.reply, url, now(), latency, secrets);
+      const read = readAnswer(method, answer.reply, url, now(), latency);
       if (read === undefined) {
         if (method === METHODS.kIndex) continue;
         return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
