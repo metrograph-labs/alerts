@@ -296,9 +296,11 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   return { at, health, incidents: found, lateness: late, coverage: covered, candidates, step, ...(status === undefined ? {} : { statusTracks: status.tracks }), ...(wakeAt === undefined ? {} : { wakeAt }), folds: next };
 }
 
-// The start of the down time of each source that does not count for the coverage now. A source that is late counts from the
-// first start of its lateness. A source with no known start is not in the map.
-function downTimes(config: ViewConfig, steps: readonly HealthStep[], late: readonly Lateness[]): ReadonlyMap<SourceId, Instant> {
+/**
+ * This function gives the start of the down time of each source that does not count for the coverage at this time. A source
+ * that is late counts from the first start of its lateness. A source with no known start is not in the map.
+ */
+export function downTimes(config: Pick<ViewConfig, "sources" | "coverage">, steps: readonly HealthStep[], late: readonly Lateness[]): ReadonlyMap<SourceId, Instant> {
   const { up } = config.coverage ?? DEFAULT_COVERAGE_POLICY;
   const isLate = late.filter((entry) => entry.state === "late");
   return new Map(

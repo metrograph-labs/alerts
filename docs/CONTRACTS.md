@@ -443,7 +443,8 @@ A gap with no threat has a hold time, because a short loss of the line of a host
 - The facts of the line have the start in the field `since`. Thus a restart does not start the hold time again.
 - A threat of the kind at the place ends the hold time at once. A line that told of its gap gets no new hold time.
 - A source that comes back ends the gap. Its next gap gets a new hold time.
-- The counter `alerts.coverage.losses` counts the reports of the gaps by their state: `held`, `severe` or `ended`. It names no kind and no place.
+- A source with an interval of the hold time or more is `failing` only after the hold time. Then its two failed reads are that far apart, and its gap is `severe` at once.
+- The counter `alerts.coverage.reports` counts the coverage reports by their state: `held`, `severe`, `unproven` or `ended`. One gap can give more than one report. The counter names no kind and no place.
 
 A quota report has no area. Its subject is `{ system: "alerts.channel", id: <channel id> }`. Its kind is `system.quota.<stage>`, and it gets `notice` at most. `quotaStages` gives the stages that a quota reached, and each stage is one line:
 

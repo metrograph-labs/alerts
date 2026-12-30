@@ -219,23 +219,22 @@ export function countStatus(reports: readonly Report[], meter: Meter = metrics.g
   }
 }
 
-/** The name of the counter of the reports of the losses of the coverage. */
-export const COVERAGE_LOSSES_METRIC = "alerts.coverage.losses";
+/** The name of the counter of the reports of the coverage. */
+export const COVERAGE_REPORTS_METRIC = "alerts.coverage.reports";
 
 /**
- * This function counts the reports of the losses of the coverage of a pass. The attribute `alerts.coverage.state` is
- * `held` in the hold time, `severe` after it or during a threat, and `ended` at the end of each coverage line.
- * No attribute names a kind or a place.
+ * This function counts the reports of the coverage of a pass. One loss can give more than one report. The attribute
+ * `alerts.coverage.state` is `held` for a loss in its hold time and `severe` for a loss after it or during a threat. It is
+ * `unproven` for a count with no proof, and `ended` for the end of a line. No attribute names a kind or a place.
  */
-export function countLosses(reports: readonly Report[], meter: Meter = metrics.getMeter(SERVICE_NAME)): void {
-  const states = reports.flatMap((report) => {
-    if (report.kind.code !== COVERAGE_KIND && !report.kind.code.startsWith(`${COVERAGE_KIND}.`)) return [];
-    if (report.op === "cancel") return ["ended"];
-    return report.parameters["since"] === undefined ? [] : [report.severity === "minor" ? "held" : "severe"];
-  });
-  if (states.length === 0) return;
-  const losses = meter.createCounter(COVERAGE_LOSSES_METRIC, { unit: "{report}", description: "The reports of the losses of the coverage, by their state." });
-  for (const state of states) losses.add(1, { "alerts.coverage.state": state });
+export function countCoverage(reports: readonly Report[], meter: Meter = metrics.getMeter(SERVICE_NAME)): void {
+  const own = reports.filter((report) => report.kind.code === COVERAGE_KIND || report.kind.code.startsWith(`${COVERAGE_KIND}.`));
+  if (own.length === 0) return;
+  const counter = meter.createCounter(COVERAGE_REPORTS_METRIC, { unit: "{report}", description: "The reports of the coverage, by the state of their line." });
+  for (const report of own) {
+    const state = report.op === "cancel" ? "ended" : report.severity === "minor" ? "held" : report.severity === "moderate" ? "unproven" : "severe";
+    counter.add(1, { "alerts.coverage.state": state });
+  }
 }
 
 /**

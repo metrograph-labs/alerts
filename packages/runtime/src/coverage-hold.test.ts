@@ -1,7 +1,8 @@
 /**
- * A replay of short and long losses of the coverage through the runtime, its log and its delivery. The events have the
- * form of the store: each pass writes its fetches, its system reports and its sends to the log. The times are the times of
- * the losses of 2026-12-30: two failed reads in a row and a passed read one minute later, three times in each of two copies.
+ * A replay of short and long losses of the coverage through the runtime, its log and its delivery. The events are
+ * not the events of a live copy. They have the form of the store: each pass writes its fetches, its system reports and its
+ * sends to the log. The losses have the form of the losses of 2026-12-30: two failed reads in a row and a passed read one
+ * minute later, three times in each of two copies.
  */
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -13,7 +14,7 @@ import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
 import { afterEach, describe, expect, it } from "vitest";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { openRuntime, type RuntimeOptions } from "./runtime.ts";
-import { countLosses, COVERAGE_LOSSES_METRIC } from "./telemetry.ts";
+import { countCoverage, COVERAGE_REPORTS_METRIC } from "./telemetry.ts";
 
 const T0 = Date.UTC(2026, 11, 30, 8);
 const SECOND = 1000;
@@ -58,8 +59,10 @@ function warning(seen: Observation, sent: number): Report {
 }
 
 // The faults of a script: the source `line` fails while the minute is in a span, and `radio` gives a warning from a minute.
+// With `all`, the two sources fail, as in a break of the line of a host.
 interface Script {
   readonly down: readonly (readonly [from: number, to: number])[];
+  readonly all?: true;
   readonly warnAt?: number;
 }
 
@@ -72,7 +75,7 @@ function sourcesOf(script: Script, now: () => number): SourceProcedures[] {
       describe: () => ({ id, title: `The source ${name}`, origins: ["nws"], dependsOn: [`provider:${name}`], uses: ["internet"], kinds: ["met"], coverage: "global", transport: "poll", interval: MINUTE, slowAfter: 10 * SECOND, auth: "none" }),
       fetch: async () => {
         const at = minute();
-        if (name === "line" && script.down.some(([from, to]) => at >= from && at < to)) return { ok: false, failure: { kind: "network", message: "The line of the host is down." } };
+        if ((name === "line" || script.all === true) && script.down.some(([from, to]) => at >= from && at < to)) return { ok: false, failure: { kind: "network", message: "The line of the host is down." } };
         const warns = name === "radio" && script.warnAt !== undefined && at >= script.warnAt;
         return { ok: true, observations: [{ id: `${name}:${warns ? "w1" : "none"}` as ObservationId, source: id, fetched: now(), contentType: "application/json", body: "{}", transport: { latency: 0 } }], complete: true };
       },
@@ -140,13 +143,16 @@ async function replay(script: Script, until: number, options: { readonly hold?: 
 describe("a replay of the losses of the coverage", () => {
   // Reads at 10 and 11 fail, and the read at 12 passes. The state is failing from 11 to 12.
   const SHORT: Script = { down: [[10, 12], [40, 42], [70, 72]] };
+  // In the second copy, each source fails at the same time, and the losses come closer together.
+  const COPIES: readonly Script[] = [SHORT, { down: [[14, 16], [21, 23], [31, 33]], all: true }];
 
   it("gives no urgent push for the three short losses of each of two copies", async () => {
-    for (const copy of ["the first copy", "the second copy"]) {
-      const { losses, urgent } = await replay(SHORT, 90);
+    for (const [index, script] of COPIES.entries()) {
+      const copy = `copy ${index + 1}`;
+      const { losses, urgent } = await replay(script, 90);
       expect(urgent, copy).toEqual([]);
       expect(losses, copy).toEqual(
-        [10, 40, 70].flatMap((start) => [
+        script.down.flatMap(([start]) => [
           { minute: start + 1, op: "alert", severity: "minor", start },
           { minute: start + 2, op: "cancel", severity: "minor", start: undefined },
         ]),
@@ -186,15 +192,16 @@ describe("a replay of the losses of the coverage", () => {
     expect(late.urgent.map(({ minute, level }) => [minute, level])).toEqual([[17.25, "urgent"]]);
   });
 
-  it("counts the reports of the losses by their state, and names no kind and no place", async () => {
+  it("counts the reports of the coverage by their state, and names no kind and no place", async () => {
     const { reports } = await replay({ down: [[10, 20], [30, 32]] }, 40);
     const reader = new PullMetricReader();
-    countLosses(reports, new MeterProvider({ readers: [reader] }).getMeter("test"));
+    countCoverage([...reports, { ...reports[0]!, severity: "moderate" }], new MeterProvider({ readers: [reader] }).getMeter("test"));
     const readings = (await collectReadings(reader, T0)).readings;
     expect(readings.map((reading) => [reading.series, reading.value]).sort()).toEqual([
-      [`${COVERAGE_LOSSES_METRIC}{alerts.coverage.state="ended"}`, 2],
-      [`${COVERAGE_LOSSES_METRIC}{alerts.coverage.state="held"}`, 2],
-      [`${COVERAGE_LOSSES_METRIC}{alerts.coverage.state="severe"}`, 1],
+      [`${COVERAGE_REPORTS_METRIC}{alerts.coverage.state="ended"}`, 2],
+      [`${COVERAGE_REPORTS_METRIC}{alerts.coverage.state="held"}`, 2],
+      [`${COVERAGE_REPORTS_METRIC}{alerts.coverage.state="severe"}`, 1],
+      [`${COVERAGE_REPORTS_METRIC}{alerts.coverage.state="unproven"}`, 1],
     ]);
   });
 });
