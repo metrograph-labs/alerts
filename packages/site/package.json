@@ -24,10 +24,10 @@
     "@mark1russell7/visuals": "^0.5.1",
     "@types/d3-geo": "^3.1.1",
     "@types/node": "^26.6.5",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.0.3",
     "d3-geo": "^3.1.1",
-    "three": "^0.187.0",
+    "three": "^0.188.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.0.3"
