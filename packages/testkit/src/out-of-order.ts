@@ -39,6 +39,8 @@
  * `ORDER_KNOWN_FAULTS` has the gates that fail because of a known fault of the core. The verdict expects them to fail.
  */
 import {
+  coverage,
+  coverageShort,
   type EscalationPolicy,
   type FetchOutcome,
   type Incident,
@@ -48,9 +50,11 @@ import {
   type PlaceId,
   type Recipient,
   type ReportId,
+  type SourceDescriptor,
   type SourceProcedures,
   threats,
   type Watch,
+  type WatchedPlace,
   personsOfStart,
 } from "@mark1russell7/alerts";
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
@@ -133,13 +137,21 @@ export const PLACE_COUNTIES: Readonly<Record<CopyPlace, { readonly ugc: string; 
 
 const WATCH: Watch = { places: COPY_PLACES };
 /**
- * The view of the case. Its kinds are the kinds that the two sources claim, and not the list of `coverageKinds`. That list also
- * has each kind of danger to life that no source claims, so each person gets a message about these gaps. The gate `system`
- * permits no such message.
+ * This function gives each kind that the sources cover at each place with the count of sources that the coverage policy needs.
+ * A kind of danger to life needs two sources, so a kind that only one source claims is not in the list. Thus the watch has no
+ * gap when each source is up, and the person gets no message about a gap. The gate `system` permits no such message.
  */
+export function kindsWithNoGap(sources: readonly SourceDescriptor[], places: readonly WatchedPlace[]): string[] {
+  const kinds = [...new Set(sources.flatMap((source) => source.kinds))];
+  const health = sources.map((source) => ({ source: source.id, state: "healthy" as const, since: 0, reason: "" }));
+  const gaps = new Set(coverage({ sources, health, places, kinds }).filter(coverageShort).map((entry) => entry.kind));
+  return kinds.filter((kind) => !gaps.has(kind));
+}
+
+/** The view of the case. The function `coverageKinds` also gives the gaps of the two sources, so the view does not use it. */
 const VIEW: RuntimeOptions["view"] = {
   places: COPY_PLACES,
-  kinds: [...new Set([...NWS_DESCRIPTOR.kinds, ...IPAWS_DESCRIPTOR.kinds])],
+  kinds: kindsWithNoGap([NWS_DESCRIPTOR, IPAWS_DESCRIPTOR], COPY_PLACES),
   expectations: [],
   delay: DELAY_LIMITS,
 };

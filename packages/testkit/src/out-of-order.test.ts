@@ -11,6 +11,7 @@ import {
   FEED_SPAN,
   GATE_KEYS,
   type GateKey,
+  kindsWithNoGap,
   lineCopyOf,
   lineFeatureOf,
   lineOf,
@@ -314,6 +315,16 @@ describe("the gates", () => {
     for (const place of COPY_PLACES) {
       for (const descriptor of [NWS_DESCRIPTOR, IPAWS_DESCRIPTOR]) expect(descriptor.kinds.every((kind) => sourceCovers(descriptor, place, kind)), `${place.id} ${descriptor.id}`).toBe(true);
     }
+  });
+
+  it("examines only the kinds that the two sources cover as the policy needs", () => {
+    const kinds = kindsWithNoGap([NWS_DESCRIPTOR, IPAWS_DESCRIPTOR], COPY_PLACES);
+    expect(kinds).toContain("met.flood.flash");
+    // Only one of the two sources claims an earthquake, and a danger to life needs two sources.
+    expect(NWS_DESCRIPTOR.kinds.includes("geo.earthquake")).not.toBe(IPAWS_DESCRIPTOR.kinds.includes("geo.earthquake"));
+    expect(kinds).not.toContain("geo.earthquake");
+    // With one source, each kind of danger to life has a gap.
+    expect(kindsWithNoGap([NWS_DESCRIPTOR], COPY_PLACES)).not.toContain("met.flood.flash");
   });
 
   it("fails quietAway for a send that starts while the threat is away, and passes a send that starts before", () => {
