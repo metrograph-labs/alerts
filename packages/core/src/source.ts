@@ -1,7 +1,8 @@
 /**
  * This module makes the procedures of a source from its parts. A source package gives its descriptor, its fetch and its
- * map function, and `createSource` puts them in the source contract. The other functions are the parts that the map
- * functions share: the guard that makes a map function total, the map functions of a provider, and `withValues`.
+ * map function, and `createSource` puts them in the source contract. The map functions share the other functions:
+ * `guardMap` makes a map function total, `mapOfProvider` gives the map function of each provider, and `withValues`
+ * removes the empty parameters.
  *
  * The module names no source and no kind. A gate of the repository refuses a copy of these functions in a source package.
  */
