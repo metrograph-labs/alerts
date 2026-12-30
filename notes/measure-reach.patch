@@ -1,0 +1,51 @@
+diff --git a/.github/workflows/measure-reach.yml b/.github/workflows/measure-reach.yml
+new file mode 100644
+index 00000000..ab29ec3f
+--- /dev/null
++++ b/.github/workflows/measure-reach.yml
+@@ -0,0 +1,45 @@
++# The measure of the reach of the Energy-Charts API from a CI runner: the lookup of the name, the address family and the answer.
++# A record of a second network tells if a fault is of the server or of the network of a copy. It is a measure, not a gate.
++# The job makes four requests to an outside server, so only a change of the script or a person starts it.
++name: Measure reach
++
++on:
++  pull_request:
++    paths:
++      - packages/source-energy-charts/scripts/reach.ts
++      - .github/workflows/measure-reach.yml
++  workflow_dispatch:
++
++permissions:
++  contents: read
++
++concurrency:
++  group: measure-reach-${{ github.ref }}
++  cancel-in-progress: true
++
++defaults:
++  run:
++    shell: bash
++
++jobs:
++  reach:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@5ed5ba9613f48fce4c744bfbbced960d026438ac # main
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
++        with:
++          node-version: 26
++          cache: pnpm
++      - uses: mark1russell7/template/.github/actions/pnpm-install@5ed5ba9613f48fce4c744bfbbced960d026438ac # main
++      - name: Measure the reach
++        working-directory: packages/source-energy-charts
++        run: node scripts/reach.ts | tee "$RUNNER_TEMP/reach.json"
++      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: measure-reach-${{ github.run_id }}-${{ github.run_attempt }}
++          path: ${{ runner.temp }}/reach.json
++          retention-days: 30
