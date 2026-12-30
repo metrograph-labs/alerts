@@ -4,9 +4,8 @@
  * of a VTEC event. Thus the key of a report is the text of its header.
  */
 
-import { categoryOf, Problems, reportId, UNKNOWN_KIND, type Area, type Kind, type MapResult, type Observation, type Report, type SourceId, type Status } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, Problems, reportId, type ObservationMap, UNKNOWN_KIND, type Area, type Kind, type MapResult, type Observation, type Report, type SourceId, type Status } from "@mark1russell7/alerts";
 import { countyUgcOfSame, fromEventCode, NWS_ORIGIN, parseSameHeader, parseSameLocation, sameIssuedAt, stateOfSame, type SameHeader } from "@mark1russell7/alerts-format-nws";
-import { errorMessage } from "@mark1russell7/text";
 
 /** The id of this source. */
 export const SOURCE_ID = "nwr" as SourceId;
@@ -120,10 +119,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the weather radio source to a report. The body is the text of one header. The
  * function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

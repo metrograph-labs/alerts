@@ -7,7 +7,7 @@
  * NWS as the source.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { SWPC_DESCRIPTOR } from "./descriptor.ts";
 import { createSwpcFetch, type SwpcFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
@@ -40,11 +40,5 @@ export type { Head, MessageText, Parsed, WatchDay } from "./text.ts";
  * because the list has no canary. It has no `locate`: the source asks for no point.
  */
 export function createSwpcSource(options: SwpcFetchOptions): SourceProcedures {
-  const fetch = createSwpcFetch(options);
-  return {
-    describe: () => SWPC_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: SWPC_DESCRIPTOR, fetch: createSwpcFetch(options), map: mapObservation });
 }
