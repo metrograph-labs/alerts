@@ -6,7 +6,7 @@
  * The texts of the feed are the data of Nasdaq. The terms of the feed permit at most one query each minute.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { HALTS_DESCRIPTOR } from "./descriptor.ts";
 import { createHaltsFetch, type HaltsFetchOptions } from "./fetch.ts";
@@ -26,10 +26,5 @@ export { haltKey, HALTS_ORIGIN, HALTS_PAGE, KIND_OF_CLASS, mapObservation, sever
  */
 export function createNasdaqHaltsSource(options: HaltsFetchOptions): SourceProcedures {
   const fetch = createHaltsFetch(options);
-  return {
-    describe: () => HALTS_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (_input, signal) => fetch(signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: HALTS_DESCRIPTOR, fetch: (_input, signal) => fetch(signal), map: mapObservation });
 }

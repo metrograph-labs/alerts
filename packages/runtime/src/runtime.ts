@@ -32,6 +32,7 @@ import type { RuntimeLog } from "./log.ts";
 import { cutIncidents, modeEvents, modeStatus, observeStep, skipsOf, type ModeStatus, type ObserveParts } from "./observe.ts";
 import { READING_RETENTION, type ReadingStore } from "./readings.ts";
 import { SNAPSHOT_MISSES, snapshotStep } from "./snapshot.ts";
+import { fetchSignals } from "./source-span.ts";
 import { contextKey, contextKeyParts, FOLD_VERSION, readSnapshot, reuseSnapshot, SNAPSHOT_UPGRADES, snapshotKey, snapshotRows as rowsOfSnapshot, snapshotSources, upgradeKey, type ContextKeyParts, type StartRead, type StartSnapshot } from "./start-snapshot.ts";
 import { retention, type RetentionOptions } from "./retention.ts";
 import type { ReadWatch } from "./schedule.ts";
@@ -649,6 +650,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   };
 
   const ages = options.canaryAges;
+  const signalled = fetchSignals();
   const fetchOne = async (source: SourceProcedures, descriptor: SourceDescriptor, stop: AbortSignal | undefined): Promise<readonly string[]> => {
     const started = clock.now();
     const cursor = state.cursors[descriptor.id];
@@ -663,8 +665,8 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     if (stop?.aborted === true) onStop();
     else stop?.addEventListener("abort", onStop, { once: true });
     // A fetch that throws at once is a failure of its source too, not a failure of the pass.
-    const work = Promise.resolve().then(() => source.fetch({ watch: options.watch(descriptor), ...(cursor === undefined ? {} : { cursor }), ...nearOf(options, descriptor) }, own.signal));
-    const outcome = await bounded(work, options.fetchLimit?.(descriptor) ?? descriptor.interval, clock);
+    const work = (): Promise<FetchOutcome> => Promise.resolve().then(() => source.fetch({ watch: options.watch(descriptor), ...(cursor === undefined ? {} : { cursor }), ...nearOf(options, descriptor) }, own.signal));
+    const outcome = await signalled(descriptor.id, () => bounded(work(), options.fetchLimit?.(descriptor) ?? descriptor.interval, clock), () => stopped);
     stop?.removeEventListener("abort", onStop);
     own.abort(new Error(`The fetch of ${descriptor.id} ended.`));
     // A failure after the stop is the stop, not a fault of the source. The log keeps no fetch, and the cursor stays.

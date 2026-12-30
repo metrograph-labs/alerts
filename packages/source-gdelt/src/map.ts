@@ -11,9 +11,8 @@
  * alone sends no push. In an incident with an official warning, the merge keeps the higher urgency of the warning.
  */
 
-import { categoryOf, kindLabel, reportId, type Area, type MapResult, type Observation, type Reading, type Report, type Severity, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, reportId, type Area, type MapResult, type Observation, type ObservationMap, type Reading, type Report, type Severity, type SourceId, withValues } from "@mark1russell7/alerts";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { addedTime, dayStart, EVENT_FIELDS } from "./row.ts";
 
@@ -146,13 +145,7 @@ function censusReadings(observation: Observation, stamp: string, regions: unknow
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function gives the text of a field, or the empty string. */
 function text(fields: Fields, name: string): string {
@@ -239,22 +232,20 @@ function mapOrThrow(observation: Observation): MapResult {
     description,
     ...(/^https?:\/\//.test(url) ? { web: url } : {}),
     observation: observation.id,
-    parameters: Object.fromEntries(
-      Object.entries({
-        cameoCode: parameter(code),
-        goldstein: parameter(number(fields, "goldstein")),
-        mentions: parameter(number(fields, "mentions")),
-        sources: parameter(sources),
-        articles: parameter(articles),
-        tone: parameter(number(fields, "tone")),
-        geoType: parameter(number(fields, "geoType")),
-        country: parameter(text(fields, "country")),
-        adm1: parameter(text(fields, "adm1")),
-        featureId: parameter(text(fields, "featureId")),
-        credit: [GDELT_CREDIT],
-        terms: [GDELT_TERMS_URL],
-      }).filter(([, values]) => values.length > 0),
-    ),
+    parameters: withValues({
+      cameoCode: parameter(code),
+      goldstein: parameter(number(fields, "goldstein")),
+      mentions: parameter(number(fields, "mentions")),
+      sources: parameter(sources),
+      articles: parameter(articles),
+      tone: parameter(number(fields, "tone")),
+      geoType: parameter(number(fields, "geoType")),
+      country: parameter(text(fields, "country")),
+      adm1: parameter(text(fields, "adm1")),
+      featureId: parameter(text(fields, "featureId")),
+      credit: [GDELT_CREDIT],
+      terms: [GDELT_TERMS_URL],
+    }),
   };
   return { reports: [report], problems: [] };
 }

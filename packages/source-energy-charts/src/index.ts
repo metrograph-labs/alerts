@@ -4,7 +4,7 @@
  * is under the license CC BY 4.0, with the credit energy-charts.info.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { ENERGY_CHARTS_DESCRIPTOR } from "./descriptor.ts";
@@ -40,12 +40,5 @@ export type { MinuteBody } from "./map.ts";
  * minute. It has no `locate`: the source asks for no point.
  */
 export function createEnergyChartsSource(options: EnergyChartsFetchOptions): SourceProcedures {
-  const fetch = createEnergyChartsFetch(options);
-  return {
-    describe: () => ENERGY_CHARTS_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: ENERGY_CHARTS_DESCRIPTOR, fetch: createEnergyChartsFetch(options), map: mapObservation, check: checkCanary });
 }

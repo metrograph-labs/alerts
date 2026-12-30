@@ -8,10 +8,9 @@
  * the id of its observation: two different rows always give two different reports.
  */
 
-import { categoryOf, Problems, reportId, UNKNOWN_KIND, type Area, type Kind, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, Problems, reportId, type ObservationMap, UNKNOWN_KIND, type Area, type Kind, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
 import { capTime } from "@mark1russell7/alerts-format-cap";
 import { fromPhenomenon, NWS_ORIGIN, sameOfCountyUgc, ugcRegionCodes, vtecEventKey, vtecOffice, vtecYear } from "@mark1russell7/alerts-format-nws";
-import { errorMessage } from "@mark1russell7/text";
 
 /** The id of this source. */
 export const SOURCE_ID = "iem" as SourceId;
@@ -124,10 +123,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the IEM source to a report. The body is one row of the list.
  * The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

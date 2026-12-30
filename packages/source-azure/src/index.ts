@@ -6,7 +6,7 @@
  * The terms of the texts of the incidents are the terms of Microsoft. The fixtures keep the text of real feeds with no change.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { AZURE_DESCRIPTOR } from "./descriptor.ts";
 import { createAzureFetch, type AzureFetchOptions } from "./fetch.ts";
@@ -60,11 +60,5 @@ export type { ReviewIncident, ReviewPage } from "./history.ts";
  * the feed has no canary. It has no `locate`: the source asks for no point.
  */
 export function createAzureSource(options: AzureFetchOptions): SourceProcedures {
-  const fetch = createAzureFetch(options);
-  return {
-    describe: () => AZURE_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: AZURE_DESCRIPTOR, fetch: createAzureFetch(options), map: mapObservation });
 }

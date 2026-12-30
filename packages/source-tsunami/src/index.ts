@@ -6,7 +6,7 @@
  * The messages of the centers are products of the US government, in the public domain.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { descriptorOf } from "./descriptor.ts";
 import { createTsunamiFetch, type TsunamiFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
@@ -23,12 +23,5 @@ export { mapObservation, TSUNAMI_KIND, TSUNAMI_SENDER } from "./map.ts";
  */
 export function createTsunamiSource(options: TsunamiFetchOptions): SourceProcedures {
   const { center } = options;
-  const descriptor = descriptorOf(center);
-  const fetch = createTsunamiFetch(options);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation, center),
-  };
+  return createSource({ descriptor: descriptorOf(center), fetch: createTsunamiFetch(options), map: (observation) => mapObservation(observation, center) });
 }

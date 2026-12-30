@@ -6,9 +6,8 @@
  * The report has no area: a bank has customers in many places, and its head office tells nothing about them.
  */
 
-import { categoryOf, HOLDING_SYSTEMS, kindLabel, reportId, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, HOLDING_SYSTEMS, kindLabel, reportId, type Observation, type ObservationMap, type Report, type SourceId } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { dayStart, readFailure, type BankFailure } from "./failure.ts";
 
@@ -34,16 +33,12 @@ export const FAILURE_LIFE_MS: number = 30 * 24 * 3_600_000;
 const AMOUNT = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    const body: unknown = JSON.parse(observation.body);
-    const failure = isRecord(body) ? readFailure(body) : { bad: "" };
-    if ("bad" in failure) return { reports: [], problems: [{ path: failure.bad, message: "the observation is not one failure of BankFind: the format changed", fatal: true }] };
-    return { reports: [reportOf(observation, failure)], problems: [] };
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap((observation) => {
+  const body: unknown = JSON.parse(observation.body);
+  const failure = isRecord(body) ? readFailure(body) : { bad: "" };
+  if ("bad" in failure) return { reports: [], problems: [{ path: failure.bad, message: "the observation is not one failure of BankFind: the format changed", fatal: true }] };
+  return { reports: [reportOf(observation, failure)], problems: [] };
+});
 
 /** This function gives the headline of a failure. It names the acquirer, or tells that the list names none. */
 export function headlineOf(failure: BankFailure): string {

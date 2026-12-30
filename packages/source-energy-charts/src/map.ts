@@ -8,9 +8,8 @@
  * or a split.
  */
 
-import { Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type Reading, type SourceId } from "@mark1russell7/alerts";
+import { guardMap, Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type ObservationMap, type Reading, type SourceId } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 /** The id of this source. */
 export const SOURCE_ID = "energy-charts" as SourceId;
@@ -79,13 +78,7 @@ export function minuteBody(minute: Instant, values: readonly (number | null)[]):
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {

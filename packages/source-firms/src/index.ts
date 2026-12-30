@@ -4,7 +4,7 @@
  * report. The data of NASA has no restriction (CC0). NASA asks for the credit `FIRMS_CREDIT` in each use of the data.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { FIRMS_DESCRIPTOR } from "./descriptor.ts";
@@ -60,12 +60,5 @@ export type { HotspotBody, ReportConfidence } from "./map.ts";
  * VIIRS products. It has no `locate`: the fetch reads the positions of the places of the watch.
  */
 export function createFirmsSource(options: FirmsFetchOptions): SourceProcedures {
-  const fetch = createFirmsFetch(options);
-  return {
-    describe: () => FIRMS_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: FIRMS_DESCRIPTOR, fetch: createFirmsFetch(options), map: mapObservation, check: checkCanary });
 }

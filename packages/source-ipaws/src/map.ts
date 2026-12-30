@@ -5,10 +5,9 @@
  */
 
 import type { MapProblem, MapResult, Observation, SourceId } from "@mark1russell7/alerts";
-import { Problems } from "@mark1russell7/alerts";
+import { guardMap, Problems } from "@mark1russell7/alerts";
 import { capReports, DEFAULT_LANGUAGES, readCap } from "@mark1russell7/alerts-format-cap";
 import { NWS_ORIGIN } from "@mark1russell7/alerts-format-nws";
-import { errorMessage } from "@mark1russell7/text";
 
 /** The id of this source. */
 export const SOURCE_ID = "ipaws" as SourceId;
@@ -29,7 +28,7 @@ export function originOf(sender: string): string {
 }
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
-function mapOrThrow(observation: Observation, languages: readonly string[]): MapResult {
+function mapOrThrow(observation: Observation, languages: readonly string[] = DEFAULT_LANGUAGES): MapResult {
   const read = readCap(observation.body);
   if (!read.ok) return { reports: [], problems: [{ path: "", message: `the body is not a CAP message: ${read.reason}`, fatal: true }] };
   const problems = new Problems();
@@ -45,10 +44,4 @@ function mapOrThrow(observation: Observation, languages: readonly string[]): Map
  * the fields of one info block in the first language of `languages` that the message has. The function
  * does not throw: an error is a fatal problem. It does not read the transport of the observation.
  */
-export function mapObservation(observation: Observation, languages: readonly string[] = DEFAULT_LANGUAGES): MapResult {
-  try {
-    return mapOrThrow(observation, languages);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: (observation: Observation, languages?: readonly string[]) => MapResult = guardMap(mapOrThrow);

@@ -5,7 +5,7 @@
  * and each ground delay program gives one report at the point of its airport. The status is a work of the US government.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { FAA_DESCRIPTOR } from "./descriptor.ts";
@@ -27,11 +27,5 @@ export type { Status, StatusEntry, StatusList } from "./status.ts";
 
 /** This function makes the procedures of the FAA source. It has no `locate`: the source asks for no point. */
 export function createFaaSource(options: FaaFetchOptions): SourceProcedures {
-  const fetch = createFaaFetch(options);
-  return {
-    describe: () => FAA_DESCRIPTOR,
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: FAA_DESCRIPTOR, fetch: createFaaFetch(options), map: mapObservation, check: checkCanary });
 }

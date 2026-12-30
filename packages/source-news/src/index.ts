@@ -8,7 +8,7 @@
  * geocoder is data of OpenStreetMap under the ODbL, with its credit in the report.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { NEWS_DESCRIPTOR } from "./descriptor.ts";
@@ -81,12 +81,5 @@ export {
 
 /** This function makes the procedures of the news source: describe, fetch, map and check. */
 export function createNewsSource(options: NewsFetchOptions): SourceProcedures {
-  const fetch = createNewsFetch(options);
-  return {
-    describe: () => NEWS_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace and in a model call.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: NEWS_DESCRIPTOR, fetch: createNewsFetch(options), map: mapObservation, check: checkCanary });
 }

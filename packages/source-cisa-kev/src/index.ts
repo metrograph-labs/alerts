@@ -3,7 +3,7 @@
  * date has not ended gives a report of an exploited flaw. The catalog is under the license CC0 1.0.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { KEV_DESCRIPTOR } from "./descriptor.ts";
@@ -41,12 +41,5 @@ export {
  * catalog. It has no `locate`: the source asks for no point.
  */
 export function createKevSource(options: KevFetchOptions): SourceProcedures {
-  const fetch = createKevFetch(options);
-  return {
-    describe: () => KEV_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: KEV_DESCRIPTOR, fetch: createKevFetch(options), map: mapObservation, check: checkCanary });
 }

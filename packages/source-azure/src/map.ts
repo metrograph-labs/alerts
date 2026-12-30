@@ -8,9 +8,8 @@
  * (`provider-region:azure/westeurope`).
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type MapResult, type Observation, type Report, type Subject } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, withValues, type MapResult, type Observation, type ObservationMap, type Report, type Subject } from "@mark1russell7/alerts";
 import { isRecord, readHttpTime, textOf, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 import { plainText } from "@mark1russell7/text/plain-text";
 
 import { AZURE_DOMAIN, AZURE_KIND, AZURE_ORIGIN, AZURE_PAGE, AZURE_SOURCE, categoriesOf, DOMAIN_SYSTEM, REGION_SYSTEM, regionId } from "./feed.ts";
@@ -31,13 +30,7 @@ function textsOf(fields: Fields, field: string): readonly string[] {
 export { plainText };
 
 /** This function maps one observation of the feed. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {
@@ -95,9 +88,4 @@ function reportOf(observation: Observation, incident: Fields): Report {
     observation: observation.id,
     parameters: withValues({ service: services, region: regions }),
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }

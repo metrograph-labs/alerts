@@ -6,10 +6,9 @@
  */
 
 import type { MapProblem, MapResult, Observation } from "@mark1russell7/alerts";
-import { Problems } from "@mark1russell7/alerts";
+import { guardMap, Problems } from "@mark1russell7/alerts";
 import { capReports, DEFAULT_LANGUAGES, readCap } from "@mark1russell7/alerts-format-cap";
 import { NWS_ORIGIN } from "@mark1russell7/alerts-format-nws";
-import { errorMessage } from "@mark1russell7/text";
 
 import type { TsunamiCenter } from "./centers.ts";
 
@@ -20,7 +19,7 @@ export const TSUNAMI_KIND = "geo.tsunami";
 export const TSUNAMI_SENDER = "ntwc@noaa.gov";
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
-function mapOrThrow(observation: Observation, center: TsunamiCenter, languages: readonly string[]): MapResult {
+function mapOrThrow(observation: Observation, center: TsunamiCenter, languages: readonly string[] = DEFAULT_LANGUAGES): MapResult {
   const read = readCap(observation.body);
   if (!read.ok) return { reports: [], problems: [{ path: "", message: `the body is not a CAP message: ${read.reason}`, fatal: true }] };
   const problems = new Problems();
@@ -36,10 +35,4 @@ function mapOrThrow(observation: Observation, center: TsunamiCenter, languages: 
  * of the center and the origin of the NWS. Rule 2 of the merge joins it to a report of the same event from a different
  * path of the NWS, by its VTEC. The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation, center: TsunamiCenter, languages: readonly string[] = DEFAULT_LANGUAGES): MapResult {
-  try {
-    return mapOrThrow(observation, center, languages);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: (observation: Observation, center: TsunamiCenter, languages?: readonly string[]) => MapResult = guardMap(mapOrThrow);

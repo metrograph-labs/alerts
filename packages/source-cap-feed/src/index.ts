@@ -8,7 +8,7 @@
  * let the instance read them.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { descriptorOf } from "./descriptor.ts";
 import type { CapFeed } from "./feed.ts";
 import { createCapFeedFetch, type CapFeedFetchOptions } from "./fetch.ts";
@@ -26,12 +26,5 @@ export { mapObservation } from "./map.ts";
  */
 export function createCapFeedSource(options: CapFeedFetchOptions): SourceProcedures {
   const feed: CapFeed = options.feed;
-  const fetch = createCapFeedFetch(options);
-  const descriptor = descriptorOf(feed);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation, feed),
-  };
+  return createSource({ descriptor: descriptorOf(feed), fetch: createCapFeedFetch(options), map: (observation) => mapObservation(observation, feed) });
 }

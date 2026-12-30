@@ -10,10 +10,9 @@
  * example in a storm. A rise in one province tells of a local disruption that the count of the country hides.
  */
 
-import { Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type Reading } from "@mark1russell7/alerts";
+import { guardMap, Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type ObservationMap, type Reading } from "@mark1russell7/alerts";
 import { RECORD_GROUPS, type RecordGroup } from "@mark1russell7/alerts-format-datex";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { NDW_COUNTRY, NDW_LICENSE, SOURCE_ID } from "./ids.ts";
 import { PROVINCE_CODES } from "./province.ts";
@@ -118,13 +117,7 @@ function isCount(value: unknown): value is number {
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {

@@ -173,6 +173,21 @@ Each source package registers three or more procedures under `alerts.source.<id>
 | `check` | none | Optional. It examines a fetch against the canary of the source. |
 | `locate` | reads `network` | Optional. It gives the region codes of a position (`ugc`, `same`) for a source with a lookup, for example the `/points` query of the NWS API. It is idempotent. |
 
+The core makes these procedures (`createSource` in `source.ts`). A source package gives its parts, and it does not write the procedures itself:
+
+- The parts are the descriptor, the fetch, the map function of one observation, and the optional `check`, `locate` and `close`.
+- `createSource` puts `guardMap` around the map function. An error of the map function gives no report and one fatal problem.
+- `guardMap` guards a map function that a package exports. `mapOfProvider` gives the guarded map function of each provider of a package.
+- `withValues` removes each parameter of a report that has no value.
+- The test `source-copies.test.ts` of the testkit fails when a source package defines one of these functions again. Its message has the file, the line and the function of the core.
+
+The runtime calls each fetch in the span `alerts.source.fetch` (`source-span.ts`). The client spans of the requests are its children:
+
+- The attribute `alerts.source` has the id of the source. The attribute `alerts.source.fetch.outcome` is `read`, `stopped` or the kind of the failure.
+- A fetch that passed has the count of its observations in `alerts.source.fetch.observations`. A failed fetch has `error.type` and the status error.
+- The histogram `alerts.source.fetch.duration` has the time of each fetch, with the source and the outcome. The time includes the waits of the pace.
+- The signals hold no message of a failure, because a message can quote a value.
+
 The rules of each adapter:
 
 1. **An empty answer is not a failure.** `{ ok: true, observations: [], complete: true }` means "no alert". A failure is `{ ok: false }`. The health uses the difference.
@@ -204,7 +219,7 @@ The rules of each adapter:
    - A list with no `asOf` counts as current.
 8. **The kinds are codes of the taxonomy.** Each kind that `map` gives is a code of `TAXONOMY`. A kind that the tables do not know is `other.unknown`, with a problem. A gate test of the adapter holds this rule with `unknownKinds`.
 
-The testkit gives one conformance suite, and each adapter passes it. The suite examines the laws of `map` on the fixtures and on mutated fixtures. It examines the outcomes of `fetch` behind a fault proxy: cut, delay, reset, 429, 500 and a changed body. It also examines the descriptor.
+The testkit gives one conformance suite. Its laws of a source (`brokenSourceLaws`) examine `describe`, `map` and `check` on real bodies, on cut bodies and on garbage. The laws run on `createSource` with a map function that throws any value, and on the sources of the testkit. The suite examines the outcomes of `fetch` behind a fault proxy: cut, delay, reset, 429, 500 and a changed body.
 
 ## The indicator contract
 

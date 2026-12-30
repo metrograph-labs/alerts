@@ -12,8 +12,7 @@
  *   report of the record from the same source.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type MapResult, type Observation, type Report, type Subject } from "@mark1russell7/alerts";
-import { errorMessage } from "@mark1russell7/text";
+import { categoryOf, kindLabel, mapOfProvider, Problems, reportId, withValues, type MapResult, type Observation, type ObservationMap, type Report, type Subject } from "@mark1russell7/alerts";
 
 import { isHeadBody, isRecordBody, isRefusedBody, type RecordBody } from "./body.ts";
 import { DAY_MS, type OsvProvider } from "./providers.ts";
@@ -47,15 +46,7 @@ const CVE_PATTERN = /^CVE-[0-9]{4}-[0-9]{4,}$/;
 const INSTRUCTION = "Do not install the versions that the report names. Remove them, and change each secret of each computer that installed them.";
 
 /** This function makes the map function of one provider. The function does not throw. */
-export function createOsvMap(provider: OsvProvider): (observation: Observation) => MapResult {
-  return (observation) => {
-    try {
-      return mapOrThrow(provider, observation);
-    } catch (error) {
-      return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-    }
-  };
-}
+export const createOsvMap: (provider: OsvProvider) => ObservationMap = mapOfProvider(mapOrThrow);
 
 /** This function maps one observation, and can throw. The map function catches each error. */
 function mapOrThrow(provider: OsvProvider, observation: Observation): MapResult {
@@ -157,9 +148,4 @@ function reportOf(provider: OsvProvider, observation: Observation, record: Recor
     ...(record.details === undefined ? {} : { description: record.details }),
     instruction: INSTRUCTION,
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }
