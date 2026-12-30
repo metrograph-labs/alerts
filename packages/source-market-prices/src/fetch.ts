@@ -69,13 +69,14 @@ export function createPriceFetch(provider: PriceProvider, options: PriceFetchOpt
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
     secrets,
+    refine: dataGovFailure,
   });
   const conditions = new Map<string, Condition>();
   const kept = new Map<string, { readonly bodies: readonly string[]; readonly whole: boolean }>();
 
   async function readOne(request: PriceRequest, signal: FetchSignal | undefined): Promise<RequestRead> {
     const requested = await requester.get({ path: `${request.path}${key}`, what: request.what, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
+    if (!requested.ok) return { ok: false, failure: requested.failure };
     const { answer, latency } = requested;
     const url = redactSecrets(requested.url, secrets);
     const fail = (kind: "network" | "server", message: string): RequestRead => {

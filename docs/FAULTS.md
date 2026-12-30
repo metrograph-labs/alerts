@@ -32,6 +32,8 @@ A gate that cannot decide gives no read. A case with a failed gate or no read fa
 | 13 | `two-copies.ts` | Two copies of the system and one phone, with faults on the exchange of the copies. | `pushed`, `calls`, `caller`, `apart`, `noThrow` and `faulted`: the copy with rank 1 does not call when its ledger has the call of the copy with rank 0. |
 | 15 | `send-burst.ts` | A burst of 100 new notices and 2 life-safety alerts for one person. The arms have one copy, two copies, a split, imported incidents, a source that flaps and a rollback. | `capped`, `held`, `throttled`, `lifeSafety`, `settles` and `noThrow`, then `oneSend` and `flapped` in some arms: the sends of each level stay in the send limit of the person over all the copies, and each copy sends one notice in each window of the throttle. |
 
+The test `resting-host.test.ts` is not a case of the run. A fault proxy stops each request to one host for ten rounds. The test checks that the source of a second host gives its data in each round. It also checks that no round waits longer than one request limit for the sick host.
+
 ## The faults that the cases found
 
 - Case 4 found two emergency copies after a hang. The fix gives a copy tag to each send.

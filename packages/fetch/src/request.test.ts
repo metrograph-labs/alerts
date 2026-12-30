@@ -229,8 +229,10 @@ describe("the measured limits of a requester", () => {
 
   it("keeps the hand limit for an optional request, and does not note its time", async () => {
     const { limits, asked, noted } = fixedLimits(60_000);
-    const { requester } = requesterWith([hangs, reply(200)], { limits, timeoutMs: 20 });
+    const { requester, clock } = requesterWith([hangs, reply(200)], { limits, timeoutMs: 20 });
     expect(await requester.get({ path: "/a", what: "a", optional: true })).toMatchObject({ ok: false, failure: { kind: "timeout", message: "no answer in 20 ms: https://api.test/v1/a" } });
+    // The backoff of the host after the first request ends.
+    clock.move(10_000);
     expect(await requester.get({ path: "/a", what: "a", optional: true })).toMatchObject({ ok: true });
     expect([asked, noted]).toEqual([[], []]);
   });

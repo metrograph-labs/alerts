@@ -7,7 +7,7 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, type Failed, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
@@ -95,7 +95,7 @@ export function errorsDetail(body: string): string | undefined {
 }
 
 /** This function gives the failure of a request. An error code of `KEY_ERROR_CODES` makes it the failure `auth`. */
-export function failureOfRequest(requested: Extract<Requested, { ok: false }>): FetchFailure {
+export function failureOfRequest(requested: Failed): FetchFailure {
   const codes = requested.answer === undefined ? [] : errorsOf(requested.answer.reply.body).map((error) => error.code);
   return codes.some((code) => code !== undefined && KEY_ERROR_CODES.includes(code)) ? { kind: "auth", message: requested.failure.message } : requested.failure;
 }
@@ -155,6 +155,7 @@ export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFe
     headers: { accept: ACCEPT, "content-type": "application/json", "user-agent": options.userAgent },
     detail: errorsDetail,
     secrets,
+    refine: failureOfRequest,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
@@ -168,7 +169,7 @@ export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFe
       const requested = await requester.get({ path: `/${method}`, what, body: requestBody(method, options.apiKey), optional: method === METHODS.kIndex }, signal);
       if (!requested.ok) {
         if (method === METHODS.kIndex) continue;
-        return { ok: false, failure: failureOfRequest(requested) };
+        return { ok: false, failure: requested.failure };
       }
       const { url, answer, latency } = requested;
       const read = readAnswer(method, answer.reply, url, now(), latency, secrets);

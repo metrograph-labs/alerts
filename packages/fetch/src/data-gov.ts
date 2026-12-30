@@ -4,7 +4,7 @@
 
 import type { FetchFailure } from "@mark1russell7/alerts";
 
-import type { Requested } from "./request.ts";
+import type { Failed } from "./request.ts";
 
 /**
  * The error codes of the API gateway `api.data.gov` for a key that it does not accept. The gateway gives each code with
@@ -14,9 +14,9 @@ export const DATA_GOV_KEY_ERRORS: readonly string[] = ["API_KEY_MISSING", "API_K
 
 /**
  * This function gives the failure of a request. A 403 with a key error code (`DATA_GOV_KEY_ERRORS`) is `auth`: the key is bad, and
- * a new try does not help. Each other failure stays as the requester gives it.
+ * a new try does not help. Each other failure stays as the requester gives it. Give this function as the option `refine` of the requester.
  */
-export function dataGovFailure(requested: Extract<Requested, { ok: false }>): FetchFailure {
+export function dataGovFailure(requested: Failed): FetchFailure {
   const reply = requested.answer?.reply;
   if (reply?.status !== 403) return requested.failure;
   let code: unknown;

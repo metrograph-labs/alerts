@@ -11,7 +11,7 @@
  */
 
 import { matchPlaces, observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Near, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, type Failed, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -189,7 +189,7 @@ export const LIMIT_WAIT_MS = 600_000;
  * This function gives the failure of a request. A 400 with the text `INVALID_KEY_TEXT` is `auth`: the key is bad, and a new
  * try does not help. An answer with the text of the limit is `rate-limited`. Each other failure stays as the requester gives it.
  */
-export function failureOfRequest(requested: Extract<Requested, { ok: false }>): FetchFailure {
+export function failureOfRequest(requested: Failed): FetchFailure {
   const body = requested.answer?.reply.body ?? "";
   if (requested.answer?.reply.status === 400 && body.includes(INVALID_KEY_TEXT)) return { kind: "auth", message: requested.failure.message };
   if (body.toLowerCase().includes(LIMIT_TEXT)) return { kind: "rate-limited", message: requested.failure.message, retryAfter: LIMIT_WAIT_MS };
@@ -216,6 +216,7 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
     limits: options.limits,
     secrets,
+    refine: failureOfRequest,
   });
   const now = options.pace.now;
   const key = encodeURIComponent(options.mapKey);
@@ -226,7 +227,7 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
     // The match on the machine of the instance (AL-229) decides. With no near, a watch with no position needs no hotspot.
     const near: Near | undefined = input.near ?? (places.length === 0 ? undefined : (areas) => matchPlaces({ areas }, places).length > 0);
     const dates = await requester.get({ path: `/api/data_availability/csv/${key}/ALL`, what: "the dates of the data" }, signal);
-    if (!dates.ok) return { ok: false, failure: failureOfRequest(dates) };
+    if (!dates.ok) return { ok: false, failure: dates.failure };
     const datesUrl = redactSecrets(dates.url, secrets);
     const products = readAvailability(dates.answer.reply.body);
     if (products === undefined) return malformed(datesUrl, dates.answer.reply.body);
@@ -235,7 +236,7 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
     let invalid = 0;
     for (const product of near === undefined ? [] : PRODUCTS) {
       const requested = await requester.get({ path: `/api/area/csv/${key}/${product}/${WORLD_AREA}/${String(DAY_RANGE)}`, what: `the hotspots of ${product}` }, signal);
-      if (!requested.ok) return { ok: false, failure: failureOfRequest(requested) };
+      if (!requested.ok) return { ok: false, failure: requested.failure };
       latency += requested.latency;
       // The core matches each report with the places. The read keeps only the hotspots that the core matches.
       const rows = readProduct(product, requested.answer.reply.body, near);

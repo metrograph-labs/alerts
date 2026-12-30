@@ -8,7 +8,7 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits, type Requested } from "@mark1russell7/alerts-fetch";
+import { createRequester, type Failed, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, readHttpTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -164,7 +164,7 @@ export function errorsDetail(body: string): string | undefined {
  * This function gives the failure of a request. An error code of `AUTH_ERROR_CODES` makes it the failure `auth`. The API
  * answers 400 to a request with no token, and the requester reads a 400 as a refusal.
  */
-export function failureOfRequest(requested: Extract<Requested, { ok: false }>): FetchFailure {
+export function failureOfRequest(requested: Failed): FetchFailure {
   const codes = requested.answer === undefined ? [] : errorsOf(requested.answer.reply.body).map((error) => error.code);
   return codes.some((code) => code !== undefined && AUTH_ERROR_CODES.includes(code)) ? { kind: "auth", message: requested.failure.message } : requested.failure;
 }
@@ -260,13 +260,14 @@ export function createRadarFetch(options: RadarFetchOptions): (input: RadarFetch
     limits: options.limits,
     detail: errorsDetail,
     secrets: [options.token],
+    refine: failureOfRequest,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;
 
   return async (_input, signal) => {
     const requested = await requester.get({ path: facts.path, what: facts.what }, signal);
-    if (!requested.ok) return { ok: false, failure: failureOfRequest(requested) };
+    if (!requested.ok) return { ok: false, failure: requested.failure };
     const { url, answer, latency } = requested;
     const fetched = now();
     const read = readRecords(options.list, answer.reply.body, fetched);

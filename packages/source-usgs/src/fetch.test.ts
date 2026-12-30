@@ -287,6 +287,8 @@ describe("the ShakeMap of a felt event", () => {
     usgs.setDetail(json("{}", 503));
     expect((await usgs.bodyOf())["shakemap"]).toBeUndefined();
     usgs.setDetail(json(DETAIL_TEXT));
+    // The backoff of the host ends before the next fetch.
+    usgs.advance(10_000);
     await usgs.bodyOf();
     expect(usgs.sent.filter((url) => url.includes("/detail/"))).toHaveLength(1);
     usgs.advance(SHAKEMAP_RETRY_MS);

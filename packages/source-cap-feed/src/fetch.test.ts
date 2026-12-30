@@ -176,22 +176,64 @@ describe("createCapFeedFetch", () => {
   });
 
   it("stops at a failure of the host, gives the messages of the fetch, and asks for the others in the next fetch", async () => {
-    const { run, rules } = hub();
+    const { run, rules, advance } = hub();
     let down = true;
     rules.push((exchange) => (down && exchange.url === URLS[2] ? DOWN : undefined));
     const first = await run();
     expect(first.asked).toEqual([INDEX_URL, URLS[0], URLS[1], URLS[2]]);
     expect(urlsOf(first.outcome)).toEqual([URLS[0], URLS[1]]);
     expect(completeOf(first.outcome)).toBe(false);
+    // The host rests: the fetch sends nothing, and it gives the cause of the rest.
+    const resting = await run();
+    expect(resting.asked).toEqual([]);
+    expect(failureOf(resting.outcome)).toMatchObject({ kind: "server" });
     // The host is still down: no new message, so the fetch fails.
+    advance(60_000);
     const second = await run();
     expect(second.asked).toEqual([INDEX_URL, URLS[2]]);
     expect(failureOf(second.outcome)).toMatchObject({ kind: "server" });
     down = false;
+    advance(60_000);
     const third = await run();
     expect(third.asked).toEqual([INDEX_URL, URLS[2], URLS[3], URLS[4]]);
     expect(urlsOf(third.outcome)).toEqual([URLS[2], URLS[3], URLS[4]]);
     expect(completeOf(third.outcome)).toBe(true);
+  });
+
+  it("does not set a message aside for an answer that passes with time, for example a 408", async () => {
+    const { run, rules, advance } = hub();
+    let slow = true;
+    rules.push((exchange) => (slow && exchange.url === URLS[1] ? xml("", 408) : undefined));
+    for (let tries = 0; tries <= SET_ASIDE_AFTER; tries += 1) {
+      await run();
+      advance(3_600_000);
+    }
+    slow = false;
+    const { asked, outcome } = await run();
+    expect(asked).toContain(URLS[1]);
+    expect(urlsOf(outcome)).toContain(URLS[1]);
+  });
+
+  it("does not count a refusal of the host against a message that it did not ask for", async () => {
+    const base = "https://messages.test";
+    const index = INDEX.replaceAll(new URL(URLS[0] as string).origin, base);
+    const { run, rules, sent, advance } = hub({ ...FEED, messageBases: [base] }, () => index);
+    let blocked = true;
+    rules.push((exchange) => {
+      if (!exchange.url.startsWith(base)) return undefined;
+      return blocked ? xml("", 403) : xml(MESSAGES.get(URLS.find((url) => new URL(url).pathname === new URL(exchange.url).pathname) as string) as string);
+    });
+    // The first message gets the 403, and then the host is stopped. No other message goes in these fetches.
+    for (let tries = 0; tries <= SET_ASIDE_AFTER * 2; tries += 1) {
+      const { outcome } = await run();
+      expect(failureOf(outcome)).toMatchObject({ kind: "refused" });
+      expect(sent.filter((exchange) => exchange.url.startsWith(base))).toHaveLength(tries === 0 ? 1 : 0);
+    }
+    blocked = false;
+    advance(3_600_000);
+    const { asked, outcome } = await run();
+    expect(asked).toHaveLength(1 + URLS.length);
+    expect(completeOf(outcome)).toBe(true);
   });
 
   it("counts a cut message as a failed try, and keeps no observation of it", async () => {

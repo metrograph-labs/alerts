@@ -7,7 +7,7 @@
 
 export { acceptAny, admits, ANY_TYPE, takesAnyType } from "./accept.ts";
 export { DATA_GOV_KEY_ERRORS, dataGovFailure } from "./data-gov.ts";
-export { failureOf, MAX_DETAIL, problemDetail, type Detail } from "./failure.ts";
+export { failureOf, MAX_DETAIL, passesWithTime, problemDetail, type Detail } from "./failure.ts";
 export {
   liveRequestLimit,
   type MeasuredTime,
@@ -24,6 +24,7 @@ export {
   type ConditionalGet,
   DEFAULT_MIN_INTERVAL_MS,
   DEFAULT_TIMEOUT_MS,
+  type Failed,
   type Post,
   type Request,
   type RequestPath,

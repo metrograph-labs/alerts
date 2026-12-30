@@ -202,6 +202,7 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
     limits: options.limits,
     secrets,
+    refine: dataGovFailure,
   });
   const now = options.pace.now;
   const key = `&api_key=${encodeURIComponent(options.apiKey)}`;
@@ -217,7 +218,7 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     let other: string | undefined;
     for (let pages = 0; pages < MAX_PAGES; pages += 1) {
       const requested = await requester.get({ path: `${queryPath(from, to, rows.length)}${key}`, what: `${what} (${span(from, to)})`, optional }, signal);
-      if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
+      if (!requested.ok) return { ok: false, failure: requested.failure };
       const url = redactSecrets(requested.url, secrets);
       first ??= { url, status: requested.answer.reply.status };
       latency += requested.latency;
