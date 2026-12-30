@@ -14,17 +14,20 @@ export {
   fromEventName,
   fromPhenomenon,
   hasVtec,
-  KIND_PREFIXES,
   NAME_ALIASES,
+  NWS_ALERT_KINDS,
+  NWS_KINDS,
+  NWS_NOT_SENT,
   PHENOMENA,
   resolveKind,
+  SAME_KINDS,
   SIGNIFICANCE,
   STAGE_WORDS,
   type EventCode,
   type Hazard,
   type KindFacts,
   type ResolvedKind,
-  VTEC_KIND_PREFIXES,
+  VTEC_KINDS,
 } from "./kinds.ts";
 export {
   containingCodes,
@@ -41,8 +44,9 @@ export {
   type SameLocation,
   ugcRegionCodes,
 } from "./codes.ts";
+export { DEFAULT_END_PARAMETER, defaultEnd, kindSpan, type DefaultEnd, type EndFacts } from "./end.ts";
 export { isKeepalive, KEEPALIVE_AWIPS_ID, KEEPALIVE_MAX_AGE_MS, keepaliveCheck } from "./keepalive.ts";
-export { NWS_API_SOURCE, NWS_ORIGIN, nwsEvent, US_COVERAGE, vtecOffice } from "./nws.ts";
+export { NWS_API_SOURCE, NWS_ORIGIN, nwsEvent, US_COVERAGE, US_REGIONS, vtecOffice } from "./nws.ts";
 export {
   parseSameHeader,
   SAME_END,

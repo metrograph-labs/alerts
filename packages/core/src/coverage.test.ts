@@ -1,7 +1,8 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
+import { hasKind, LIFE_SAFETY_KINDS } from "./assess.ts";
 import type { Area, HealthState, PlaceId, RegionCode, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
-import { coverage, coverageCandidates, coverageLosses, coverageShort, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
+import { coverage, coverageCandidates, coverageKinds, coverageLosses, coverageShort, coverageStops, DANGER_TO_LIFE_CODES, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const TORNADO = "met.tornado";
@@ -53,7 +54,67 @@ const API = source("api", { dependsOn: ["provider:api", "cdn:x"] });
 const RADIO = source("radio", { dependsOn: ["rf:transmitter"], uses: ["receiver", "power"], transport: "radio" });
 const MIRROR = source("mirror", { dependsOn: ["provider:mirror", "cdn:x"] });
 
+describe("the kinds of danger to life", () => {
+  it("has a code for each life-safety kind, no category root and no other code", () => {
+    expect(LIFE_SAFETY_KINDS.filter((kind) => !DANGER_TO_LIFE_CODES.some((code) => hasKind([kind], code)))).toEqual([]);
+    expect(DANGER_TO_LIFE_CODES.filter((code) => !code.includes(".") || !hasKind(LIFE_SAFETY_KINDS, code))).toEqual([]);
+    expect(DANGER_TO_LIFE_CODES).toEqual(expect.arrayContaining([TORNADO, "cbrne.radiological", "geo.earthquake.early-warning", "fire.wildfire.hotspot", "safety.evacuation"]));
+    expect(DANGER_TO_LIFE_CODES).not.toContain("cbrne");
+  });
+
+  it("examines each danger to life, also with no source", () => {
+    expect(coverageKinds([])).toEqual(DANGER_TO_LIFE_CODES);
+    expect(coverageKinds([{ kinds: ["market.halt"] }])).toEqual(["market.halt", ...DANGER_TO_LIFE_CODES]);
+  });
+
+  it("keeps each prefix of a source, next to the codes below it", () => {
+    const kinds = coverageKinds([{ kinds: ["met", "cbrne", "geo.earthquake", "hydro"] }, { kinds: ["met.fog", "met.fog.freezing"], exact: true }]);
+    expect(kinds).toEqual(expect.arrayContaining(["met", "cbrne", "met.fog", "met.fog.freezing", "geo.earthquake", "hydro"]));
+    expect(new Set(kinds).size).toBe(kinds.length);
+  });
+
+  it("has no kind of the system itself", () => {
+    expect(coverageKinds([{ kinds: ["system"] }, { kinds: ["system.test", "met.fog"], exact: true }])).toEqual(["met.fog", ...DANGER_TO_LIFE_CODES]);
+  });
+});
+
+describe("a prefix with codes below it", () => {
+  const berlin: WatchedPlace = { id: "place:de" as PlaceId, codes: [{ system: "iso3166", code: "DE" }], bufferKm: 0 };
+  const feed = source("feed", { kinds: ["met", "env"], coverage: [{ type: "code", system: "iso3166", code: "DE" }] });
+  const nws = source("nws", { kinds: ["met.fog", TORNADO], exact: true, coverage: US });
+  const rows = (state: HealthState) => {
+    const input = { sources: [feed, nws], places: [KANSAS, berlin], kinds: coverageKinds([feed, nws]) };
+    const found = coverage({ ...input, health: [healthOf("feed", state), healthOf("nws", "healthy")] });
+    // The candidates and the coverage have the same rows in the same order.
+    expect(coverageCandidates(input).map(({ place, kind }) => [place, kind])).toEqual(found.map(({ place, kind }) => [place, kind]));
+    return (place: PlaceId, kind: string) => found.find((entry) => entry.place === place && entry.kind === kind);
+  };
+
+  it("has a row at a place of its source, also when the source is down", () => {
+    for (const kind of ["met", "env"]) {
+      expect(rows("healthy")(berlin.id, kind)).toMatchObject({ sources: ["feed"], independent: 1, required: 1 });
+      expect(coverageShort(rows("failing")(berlin.id, kind)!)).toBe(true);
+    }
+  });
+
+  it("has no row at a place of the exact source only, and each code below it has a row", () => {
+    expect(rows("healthy")(KANSAS.id, "met")).toBeUndefined();
+    expect(rows("healthy")(KANSAS.id, "met.fog")).toMatchObject({ sources: ["nws"] });
+    // A prefix with no code below it has a row at each place, as before.
+    expect(rows("healthy")(KANSAS.id, "hydro")).toBeUndefined();
+    expect(rows("healthy")(KANSAS.id, TORNADO)).toMatchObject({ sources: ["nws"], required: 2 });
+  });
+});
+
 describe("sourceCovers", () => {
+  it("needs the code itself for an exact source, and not a prefix of it", () => {
+    const exact = source("exact", { kinds: ["geo.earthquake"], exact: true });
+    expect(sourceCovers(exact, KANSAS, "geo.earthquake")).toBe(true);
+    expect(sourceCovers(exact, KANSAS, "geo.earthquake.early-warning")).toBe(false);
+    expect(sourceCovers(source("prefix", { kinds: ["geo.earthquake"] }), KANSAS, "geo.earthquake.early-warning")).toBe(true);
+    expect(sourceCovers({ ...exact, coverage: [{ type: "code", system: "iso3166", code: "CA" }] }, KANSAS, "geo.earthquake")).toBe(false);
+  });
+
   it("needs a prefix of the source that has the kind", () => {
     expect(sourceCovers(API, KANSAS, TORNADO)).toBe(true);
     expect(sourceCovers(source("part", { kinds: ["met.tornado.warning"] }), KANSAS, TORNADO)).toBe(false);
@@ -288,6 +349,28 @@ function smallestCut(sets: readonly (readonly string[])[]): number {
   }
   return best;
 }
+
+describe("the time from which no source covers a kind", () => {
+  const stopsOf = (sources: readonly SourceDescriptor[], down: Readonly<Record<string, number>>, off: readonly string[] = []) => {
+    const health = sources.map((entry) => healthOf(entry.id, down[entry.id] === undefined && !off.includes(entry.id) ? "healthy" : "failing"));
+    const input = { sources, places: [KANSAS], kinds: [TORNADO] };
+    const starts = new Map(Object.entries(down).map(([id, since]) => [id as SourceId, since]));
+    return coverageStops({ coverage: coverage({ ...input, health }), candidates: coverageCandidates(input), down: starts }).map((stop) => stop.since);
+  };
+
+  it("is the down time of the last source, also for a kind of one source", () => {
+    expect(stopsOf([API], { api: 5 })).toEqual([5]);
+    expect(stopsOf([API, RADIO], { api: 9, radio: 5 })).toEqual([9]);
+    expect(stopsOf([API, RADIO], { api: 9 })).toEqual([]);
+    expect(stopsOf([API, RADIO], {})).toEqual([]);
+  });
+
+  it("is absent for a kind with no source, and for sources with no known down time", () => {
+    expect(stopsOf([], {})).toEqual([]);
+    expect(stopsOf([API], {}, ["api"])).toEqual([]);
+    expect(stopsOf([API, RADIO], { api: 5 }, ["radio"])).toEqual([5]);
+  });
+});
 
 describe("the start of a loss of the coverage", () => {
   const third = source("third");

@@ -187,20 +187,6 @@ export const EVENT_CODES: Readonly<Record<string, EventCode>> = {
   NMN: code("system.admin", "Network Message Notification"),
 };
 
-/**
- * The first parts of the taxonomy codes in the kind tables: the kinds that a source of NWS or SAME
- * messages covers. A descriptor gives them as its `kinds`.
- */
-export const KIND_PREFIXES: readonly string[] = [
-  ...new Set([...Object.values(PHENOMENA), ...Object.values(EVENT_CODES)].map((hazard) => hazard.code.split(".", 1)[0] ?? "other")),
-].sort();
-
-/**
- * The first parts of the taxonomy codes of the VTEC phenomena only: the kinds that a source of VTEC
- * events covers. A SAME code with no VTEC phenomenon, for example a civil emergency, is not in this list.
- */
-export const VTEC_KIND_PREFIXES: readonly string[] = [...new Set(Object.values(PHENOMENA).map((hazard) => hazard.code.split(".", 1)[0] ?? "other"))].sort();
-
 /** This function calculates the event code of a phenomenon and a significance, for example `TO` and `W`. */
 export function fromPhenomenon(phenomenon: string, significance: string): EventCode | undefined {
   const hazard = PHENOMENA[phenomenon];
@@ -246,6 +232,40 @@ export const NAME_ALIASES: Readonly<Record<string, EventCode>> = {
   "small craft advisory for rough bar": code("met.marine.small-craft.rough-bar", "Small Craft Advisory for Rough Bar", "advisory"),
   "small craft advisory for winds": code("met.marine.small-craft.wind", "Small Craft Advisory for Winds", "advisory"),
 };
+
+/** The rows of `EVENT_CODES` that the NWS uses, but that are not in the list of the SAME codes (47 CFR 11.31). */
+const NOT_SAME: ReadonlySet<string> = new Set(["AQA", "HWO", "MWS"]);
+
+/** This function gives the codes of some rows, sorted and each one time. */
+const codesOf = (rows: readonly Hazard[]): readonly string[] => [...new Set(rows.map((row) => row.code))].sort();
+
+/**
+ * The taxonomy codes of the VTEC phenomena: the kinds of a source of VTEC events. A SAME code with no VTEC phenomenon, for
+ * example a civil emergency, is not in this list.
+ */
+export const VTEC_KINDS: readonly string[] = codesOf(Object.values(PHENOMENA));
+
+/** The taxonomy codes of the SAME event codes (47 CFR 11.31): the kinds of a source that gives only a SAME code. */
+export const SAME_KINDS: readonly string[] = codesOf(Object.entries(EVENT_CODES).flatMap(([same, row]) => (NOT_SAME.has(same) ? [] : [row])));
+
+/**
+ * The taxonomy codes of each row of the tables: the phenomena, the event codes and the names. This list has each code that a
+ * source of this package can give. It has no code that no row gives. Thus a gap of a kind with no row stays visible.
+ */
+export const NWS_KINDS: readonly string[] = codesOf([...Object.values(PHENOMENA), ...Object.values(EVENT_CODES), ...Object.values(NAME_ALIASES)]);
+
+/**
+ * The codes of the tables that the CAP messages of the NWS do not have, each with its reason. A source of these messages does
+ * not claim them. A claim of a kind that a source does not send hides a gap of the coverage.
+ */
+export const NWS_NOT_SENT: Readonly<Record<string, string>> = {
+  "geo.debris-flow": "The list of the event types of the NWS API has no debris flow.",
+  "safety.national-emergency": "The list of the event types of the NWS API has no Emergency Action Notification. This message comes from FEMA.",
+  "security.missing-person": "The list of the event types of the NWS API has no message for a missing and endangered person.",
+};
+
+/** The taxonomy codes that the CAP messages of the NWS can have: the kinds of the NWS API and of the NOAA Weather Wire Service. */
+export const NWS_ALERT_KINDS: readonly string[] = NWS_KINDS.filter((kind) => !Object.hasOwn(NWS_NOT_SENT, kind));
 
 /**
  * The index of the event names, in lower case. A name of a phenomenon and a stage comes first, then a

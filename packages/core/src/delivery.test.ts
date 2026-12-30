@@ -19,10 +19,10 @@ import type {
   WatchedPlace,
 } from "./contracts.ts";
 import { LEVELS } from "./contracts.ts";
-import { acknowledgmentOf, addressProblems, AGE_LINE_AFTER, exhaustions, groupStarts, messageOf, policyFor, policyName, recipientProblems, route, RULED_STATUSES, ruleSteps, type ChannelRule, type EscalationEnd, type EscalationStart, type Recipient, type Route, type RouteInput } from "./delivery.ts";
+import { acknowledgmentOf, addressProblems, AGE_LINE_AFTER, exhaustions, groupStarts, messageOf, NO_AREA_LINE, policyFor, policyName, recipientProblems, route, RULED_STATUSES, ruleSteps, type ChannelRule, type EscalationEnd, type EscalationStart, type Recipient, type Route, type RouteInput } from "./delivery.ts";
 import { RANK_DELAY_LIMIT, rankDelayProblems } from "./escalation.ts";
 import { messageKey } from "./ids.ts";
-import { matchSubjects } from "./assess.ts";
+import { matchSubjects, sourceRegion } from "./assess.ts";
 import { DRILL_SUBJECT } from "./system-reports.ts";
 import { placeWhy } from "./why.ts";
 
@@ -1180,6 +1180,12 @@ function report(id: ReportId, fields: Partial<Report> = {}): Report {
 
 describe("messageOf", () => {
   const send = { incident: anchor, level: "life-safety", person, step: 0, channel: pushover, due: T0, wait: 0, quiet: false } as const;
+
+  it("tells at the top of the body that the area of the alert has no readable form", () => {
+    const text = report(anchor, { sent: T0, description: "A tornado was seen." });
+    expect(messageOf(incident({ areas: [...atHome, ...sourceRegion(["US"])] }), [text], send).body).toBe(`${NO_AREA_LINE}\n\nA tornado was seen.`);
+    expect(messageOf(incident({ areas: [{ type: "code", system: "iso3166", code: "US" }] }), [text], send).body).toBe("A tornado was seen.");
+  });
 
   it("takes the text of the latest report at the severity and the urgency of the incident", () => {
     const reports = [

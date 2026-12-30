@@ -25,6 +25,7 @@ export const USGS_DESCRIPTOR: SourceDescriptor = {
   dependsOn: ["provider:usgs", "cdn:cloudfront"],
   uses: ["internet", "dns", "power"],
   kinds: [EARTHQUAKE_KIND, NUCLEAR_KIND],
+  exact: true,
   coverage: COVERAGE,
   transport: "poll",
   interval: 60_000,

@@ -7,12 +7,15 @@ import {
   fromEventName,
   fromPhenomenon,
   hasVtec,
-  KIND_PREFIXES,
   NAME_ALIASES,
+  NWS_ALERT_KINDS,
+  NWS_KINDS,
+  NWS_NOT_SENT,
   PHENOMENA,
   resolveKind,
+  SAME_KINDS,
   SIGNIFICANCE,
-  VTEC_KIND_PREFIXES,
+  VTEC_KINDS,
 } from "./kinds.ts";
 import { parseVtec, type Vtec } from "./vtec.ts";
 
@@ -128,11 +131,37 @@ describe("hasVtec", () => {
   });
 });
 
-describe("the kind prefixes", () => {
-  it("gives the first part of each code of the VTEC phenomena, in the prefixes of all kinds", () => {
-    const first = (code: string): string => code.split(".", 1)[0] ?? "";
-    expect(new Set(VTEC_KIND_PREFIXES)).toEqual(new Set(Object.values(PHENOMENA).map((hazard) => first(hazard.code))));
-    for (const prefix of VTEC_KIND_PREFIXES) expect(KIND_PREFIXES).toContain(prefix);
-    expect([...VTEC_KIND_PREFIXES].sort()).toEqual(VTEC_KIND_PREFIXES);
+describe("the kinds that a source claims", () => {
+  const rows = [...Object.values(PHENOMENA), ...Object.values(EVENT_CODES), ...Object.values(NAME_ALIASES)].map((row) => row.code);
+
+  // The gate of the claims: a claim with no row hides a gap, and a row with no claim shows a gap that is not real.
+  it("has each code of the tables one time, and no code that no row gives", () => {
+    expect(NWS_KINDS.filter((kind) => !rows.includes(kind))).toEqual([]);
+    expect(rows.filter((code) => !NWS_KINDS.includes(code))).toEqual([]);
+    expect(NWS_KINDS).toEqual([...new Set(rows)].sort());
+  });
+
+  it("gives each claimed code from a code or a name of a message, and no code above the codes of the tables", () => {
+    const given = new Set([
+      ...Object.keys(PHENOMENA).flatMap((phenomenon) => fromPhenomenon(phenomenon, "W")?.code ?? []),
+      ...Object.keys(EVENT_CODES).flatMap((code) => fromEventCode(code)?.code ?? []),
+      ...Object.keys(NAME_ALIASES).flatMap((name) => fromEventName(name)?.code ?? []),
+    ]);
+    expect(new Set(NWS_KINDS)).toEqual(given);
+    // No table has an early warning of an earthquake or a hotspot of a satellite. Thus no source of the NWS claims them.
+    for (const kind of ["met", "geo", "cbrne", "geo.earthquake.early-warning", "fire.wildfire.hotspot"]) expect(NWS_KINDS).not.toContain(kind);
+  });
+
+  it("has only the phenomena for a source of VTEC events, and only the SAME codes for a source of SAME codes", () => {
+    expect(VTEC_KINDS).toEqual([...new Set(Object.values(PHENOMENA).map((row) => row.code))].sort());
+    for (const kind of ["fire.wildfire", "geo.earthquake", "safety.evacuation", "cbrne.radiological"]) expect(VTEC_KINDS).not.toContain(kind);
+    expect(SAME_KINDS).toEqual([...new Set(Object.entries(EVENT_CODES).flatMap(([code, row]) => (["AQA", "HWO", "MWS"].includes(code) ? [] : [row.code])))].sort());
+    for (const kind of ["met.outlook", "env.air-quality", "geo.debris-flow", "met.tropical.typhoon"]) expect(SAME_KINDS).not.toContain(kind);
+  });
+
+  it("does not claim a kind that the messages of the NWS do not have, and each such kind is in the tables with a reason", () => {
+    expect(Object.keys(NWS_NOT_SENT).filter((kind) => !NWS_KINDS.includes(kind))).toEqual([]);
+    expect([...NWS_ALERT_KINDS, ...Object.keys(NWS_NOT_SENT)].sort()).toEqual(NWS_KINDS);
+    for (const reason of Object.values(NWS_NOT_SENT)) expect(reason).toMatch(/\.$/);
   });
 });

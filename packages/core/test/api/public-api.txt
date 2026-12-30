@@ -19,6 +19,7 @@ AlertConfig: build/index.d.ts#AlertConfig
 AllRetirements: build/index.d.ts#AllRetirements
 Area: build/index.d.ts#Area
 AreaBlock: build/index.d.ts#AreaBlock
+AreaElement: build/index.d.ts#AreaElement
 AssessPolicy: build/index.d.ts#AssessPolicy
 AssessReason: build/index.d.ts#AssessReason
 AssessedLevel: build/index.d.ts#AssessedLevel
@@ -40,6 +41,8 @@ CANARY_AGE_WINDOW: build/index.d.ts#CANARY_AGE_WINDOW
 CANARY_LIMITS: build/index.d.ts#CANARY_LIMITS
 CANARY_LIMIT_CEILING: build/index.d.ts#CANARY_LIMIT_CEILING
 CAP_MESSAGE_SYSTEM: build/index.d.ts#CAP_MESSAGE_SYSTEM
+CAP_REFERENCE_SENDERS_PARAMETER: build/index.d.ts#CAP_REFERENCE_SENDERS_PARAMETER
+CAP_SENDER_PARAMETER: build/index.d.ts#CAP_SENDER_PARAMETER
 CATEGORIES: build/index.d.ts#CATEGORIES
 CATEGORY_LABELS: build/index.d.ts#CATEGORY_LABELS
 CELL_RESOURCES: build/index.d.ts#CELL_RESOURCES
@@ -161,6 +164,7 @@ CoverageLossInput: build/index.d.ts#CoverageLossInput
 CoverageNeed: build/index.d.ts#CoverageNeed
 CoveragePolicy: build/index.d.ts#CoveragePolicy
 Cursor: build/index.d.ts#Cursor
+DANGER_TO_LIFE_CODES: build/index.d.ts#DANGER_TO_LIFE_CODES
 DARK_CAUSES: build/index.d.ts#DARK_CAUSES
 DARK_ROUNDS: build/index.d.ts#DARK_ROUNDS
 DARK_WINDOW: build/index.d.ts#DARK_WINDOW
@@ -345,6 +349,7 @@ LIFELINES: build/index.d.ts#LIFELINES
 LIFELINES_SOURCE: build/index.d.ts#LIFELINES_SOURCE
 LIFELINES_TOOLKIT: build/index.d.ts#LIFELINES_TOOLKIT
 LIFELINE_LABELS: build/index.d.ts#LIFELINE_LABELS
+LIFE_COVERAGE_KIND: build/index.d.ts#LIFE_COVERAGE_KIND
 LIFE_SAFETY_KINDS: build/index.d.ts#LIFE_SAFETY_KINDS
 LIMITED_LEVELS: build/index.d.ts#LIMITED_LEVELS
 LIMIT_ACCOUNT_KINDS: build/index.d.ts#LIMIT_ACCOUNT_KINDS
@@ -445,6 +450,7 @@ NEEDS: build/index.d.ts#NEEDS
 NEED_ALERT_LEVELS: build/index.d.ts#NEED_ALERT_LEVELS
 NEED_LEVELS: build/index.d.ts#NEED_LEVELS
 NOT_A_MAP: build/index.d.ts#NOT_A_MAP
+NO_AREA_LINE: build/index.d.ts#NO_AREA_LINE
 NO_FEEDS: build/index.d.ts#NO_FEEDS
 NO_HISTORIES: build/index.d.ts#NO_HISTORIES
 NO_HOLDS: build/index.d.ts#NO_HOLDS
@@ -545,6 +551,7 @@ RankDelays: build/index.d.ts#RankDelays
 RateRead: build/index.d.ts#RateRead
 ReachArithmetic: build/index.d.ts#ReachArithmetic
 ReachEnd: build/index.d.ts#ReachEnd
+ReadCode: build/index.d.ts#ReadCode
 ReadHealth: build/index.d.ts#ReadHealth
 Reading: build/index.d.ts#Reading
 Receipt: build/index.d.ts#Receipt
@@ -575,6 +582,7 @@ SERIES_VERSION: build/index.d.ts#SERIES_VERSION
 SEVERITY_ORDER: build/index.d.ts#SEVERITY_ORDER
 SHARED_HANDOVER: build/index.d.ts#SHARED_HANDOVER
 SOFTWARE_PART_SYSTEM: build/index.d.ts#SOFTWARE_PART_SYSTEM
+SOURCE_REGION_SYSTEM: build/index.d.ts#SOURCE_REGION_SYSTEM
 SOURCE_SUBJECT: build/index.d.ts#SOURCE_SUBJECT
 STATE_FIPS: build/index.d.ts#STATE_FIPS
 STATE_POSTAL: build/index.d.ts#STATE_POSTAL
@@ -766,6 +774,7 @@ canaryLimit: build/index.d.ts#canaryLimit
 canaryResultSchema: build/index.d.ts#canaryResultSchema
 canonicalKind: build/index.d.ts#canonicalKind
 capMessageKey: build/index.d.ts#capMessageKey
+capSenderMark: build/index.d.ts#capSenderMark
 carriages: build/index.d.ts#carriages
 categoryOf: build/index.d.ts#categoryOf
 categorySchema: build/index.d.ts#categorySchema
@@ -844,9 +853,11 @@ correlationKeySchema: build/index.d.ts#correlationKeySchema
 coverage: build/index.d.ts#coverage
 coverageCandidates: build/index.d.ts#coverageCandidates
 coverageHoldAt: build/index.d.ts#coverageHoldAt
+coverageKinds: build/index.d.ts#coverageKinds
 coverageLosses: build/index.d.ts#coverageLosses
 coverageSchema: build/index.d.ts#coverageSchema
 coverageShort: build/index.d.ts#coverageShort
+coverageStops: build/index.d.ts#coverageStops
 createSource: build/index.d.ts#createSource
 cursorSchema: build/index.d.ts#cursorSchema
 dailyInstant: build/index.d.ts#dailyInstant
@@ -890,6 +901,7 @@ durationSchema: build/index.d.ts#durationSchema
 durationText: build/index.d.ts#durationText
 edgeKindSchema: build/index.d.ts#edgeKindSchema
 edgeOriginSchema: build/index.d.ts#edgeOriginSchema
+elementAreas: build/index.d.ts#elementAreas
 endMarkSchema: build/index.d.ts#endMarkSchema
 endedReports: build/index.d.ts#endedReports
 escalate: build/index.d.ts#escalate
@@ -982,6 +994,7 @@ isNeedCode: build/index.d.ts#isNeedCode
 isPrivate: build/index.d.ts#isPrivate
 isShape: build/index.d.ts#isShape
 isSignal: build/index.d.ts#isSignal
+isSourceRegion: build/index.d.ts#isSourceRegion
 join: build/index.d.ts#join
 joinRuns: build/index.d.ts#joinRuns
 jointStages: build/index.d.ts#jointStages
@@ -1236,6 +1249,7 @@ sourceHealthViewSchema: build/index.d.ts#sourceHealthViewSchema
 sourceIdSchema: build/index.d.ts#sourceIdSchema
 sourceNear: build/index.d.ts#sourceNear
 sourcePlaces: build/index.d.ts#sourcePlaces
+sourceRegion: build/index.d.ts#sourceRegion
 spendConfigSchema: build/index.d.ts#spendConfigSchema
 staleMovingPlaces: build/index.d.ts#staleMovingPlaces
 staleTime: build/index.d.ts#staleTime
@@ -1392,6 +1406,13 @@ export type Area = ({
 ### build/index.d.ts#AreaBlock
 export interface AreaBlock {
   readonly block?: string;
+}
+
+### build/index.d.ts#AreaElement
+export interface AreaElement {
+  readonly shapes: readonly (MapShape | undefined)[];
+  readonly codes: readonly ReadCode[];
+  readonly block?: string | undefined;
 }
 
 ### build/index.d.ts#AssessPolicy
@@ -1565,6 +1586,12 @@ export declare const CANARY_LIMIT_CEILING = 2;
 
 ### build/index.d.ts#CAP_MESSAGE_SYSTEM
 export declare const CAP_MESSAGE_SYSTEM = "cap";
+
+### build/index.d.ts#CAP_REFERENCE_SENDERS_PARAMETER
+export declare const CAP_REFERENCE_SENDERS_PARAMETER = "cap.referenceSenders";
+
+### build/index.d.ts#CAP_SENDER_PARAMETER
+export declare const CAP_SENDER_PARAMETER = "cap.sender";
 
 ### build/index.d.ts#CATEGORIES
 export declare const CATEGORIES: readonly Category[];
@@ -2326,6 +2353,9 @@ export interface CoveragePolicy {
 
 ### build/index.d.ts#Cursor
 export type Cursor = Readonly<Record<string, string>>;
+
+### build/index.d.ts#DANGER_TO_LIFE_CODES
+export declare const DANGER_TO_LIFE_CODES: readonly string[];
 
 ### build/index.d.ts#DARK_CAUSES
 export declare const DARK_CAUSES: readonly DarkCause[];
@@ -3638,6 +3668,9 @@ export declare const LIFELINES_TOOLKIT = "https://www.fema.gov/sites/default/fil
 ### build/index.d.ts#LIFELINE_LABELS
 export declare const LIFELINE_LABELS: Readonly<Record<Lifeline, string>>;
 
+### build/index.d.ts#LIFE_COVERAGE_KIND
+export declare const LIFE_COVERAGE_KIND = "system.coverage.life-safety";
+
 ### build/index.d.ts#LIFE_SAFETY_KINDS
 export declare const LIFE_SAFETY_KINDS: readonly string[];
 
@@ -4264,6 +4297,9 @@ export declare const NEED_LEVELS: readonly ["life", "health", "comfort"];
 ### build/index.d.ts#NOT_A_MAP
 export declare const NOT_A_MAP = "The answer of the runtime is not a map.";
 
+### build/index.d.ts#NO_AREA_LINE
+export declare const NO_AREA_LINE = "The system cannot read the area of this alert. The alert goes to each place in the region of its source.";
+
 ### build/index.d.ts#NO_FEEDS
 export declare const NO_FEEDS: Feeds;
 
@@ -4824,6 +4860,12 @@ export interface ReachArithmetic<N> {
 ### build/index.d.ts#ReachEnd
 export type ReachEnd = "low" | "value" | "high";
 
+### build/index.d.ts#ReadCode
+export interface ReadCode {
+  readonly codes: readonly RegionCode[];
+  readonly readable: boolean;
+}
+
 ### build/index.d.ts#ReadHealth
 export interface ReadHealth {
   readonly what: string;
@@ -5080,6 +5122,9 @@ export declare const SHARED_HANDOVER: Duration;
 
 ### build/index.d.ts#SOFTWARE_PART_SYSTEM
 export declare const SOFTWARE_PART_SYSTEM = "software.part";
+
+### build/index.d.ts#SOURCE_REGION_SYSTEM
+export declare const SOURCE_REGION_SYSTEM = "source-region";
 
 ### build/index.d.ts#SOURCE_SUBJECT
 export declare const SOURCE_SUBJECT = "alerts.source";
@@ -5391,6 +5436,7 @@ export interface SourceDescriptor {
   readonly dependsOn: readonly string[];
   readonly uses: readonly CellResource[];
   readonly kinds: readonly string[];
+  readonly exact?: true;
   readonly coverage: readonly Area[] | "global";
   readonly transport: Transport;
   readonly interval: Duration;
@@ -5647,6 +5693,7 @@ export interface SystemSnapshot {
   readonly coverageGroups?: boolean;
   readonly threats: readonly Threat[];
   readonly losses?: readonly CoverageLoss[];
+  readonly stops?: readonly CoverageLoss[];
   readonly coverageHold?: Duration;
   readonly lateness?: readonly Lateness[];
   readonly quotas?: readonly ChannelQuota[];
@@ -6111,6 +6158,9 @@ export declare function canonicalKind(code: string, aliases?: Readonly<Record<st
 ### build/index.d.ts#capMessageKey
 export declare function capMessageKey(input: CapMessageKeyInput): CorrelationKey | undefined;
 
+### build/index.d.ts#capSenderMark
+export declare function capSenderMark(sender: string): string | undefined;
+
 ### build/index.d.ts#carriages
 export declare function carriages(state: MergeState, found: readonly Incident[], expectations: readonly Expectation[]): Carriage[];
 
@@ -6347,6 +6397,9 @@ export declare function coverageCandidates(input: Pick<CoverageInput, "sources" 
 ### build/index.d.ts#coverageHoldAt
 export declare function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold">, at: Instant): Instant[];
 
+### build/index.d.ts#coverageKinds
+export declare function coverageKinds(sources: readonly Pick<SourceDescriptor, "kinds" | "exact">[]): string[];
+
 ### build/index.d.ts#coverageLosses
 export declare function coverageLosses(input: CoverageLossInput, policy?: CoveragePolicy): CoverageLoss[];
 
@@ -6355,6 +6408,9 @@ export declare const coverageSchema: z.ZodType<Coverage, Coverage>;
 
 ### build/index.d.ts#coverageShort
 export declare function coverageShort(entry: Coverage): boolean;
+
+### build/index.d.ts#coverageStops
+export declare function coverageStops(input: Omit<CoverageLossInput, "sources">): CoverageLoss[];
 
 ### build/index.d.ts#createSource
 export declare function createSource(parts: SourceParts): SourceProcedures;
@@ -6484,6 +6540,12 @@ export declare const edgeKindSchema: z.ZodType<EdgeKind, EdgeKind>;
 
 ### build/index.d.ts#edgeOriginSchema
 export declare const edgeOriginSchema: z.ZodType<EdgeOrigin, EdgeOrigin>;
+
+### build/index.d.ts#elementAreas
+export declare function elementAreas({ shapes, codes, block }: AreaElement): {
+  readonly areas: Area[];
+  readonly readable: boolean;
+};
 
 ### build/index.d.ts#endMarkSchema
 export declare const endMarkSchema: z.ZodType<EndMark, EndMark>;
@@ -6768,6 +6830,9 @@ export declare function isShape(area: Area): area is MapShape;
 
 ### build/index.d.ts#isSignal
 export declare function isSignal(score: number, moves: Move, cut: number): boolean;
+
+### build/index.d.ts#isSourceRegion
+export declare function isSourceRegion(area: Area): boolean;
 
 ### build/index.d.ts#join
 export declare function join(a: MergeState, b: MergeState): MergeState;
@@ -7538,6 +7603,9 @@ export declare function sourceNear(config: AlertConfig, source: Pick<SourceDescr
 
 ### build/index.d.ts#sourcePlaces
 export declare function sourcePlaces(config: AlertConfig, source: SourceId): WatchedPlace[];
+
+### build/index.d.ts#sourceRegion
+export declare function sourceRegion(codes: readonly string[]): Area[];
 
 ### build/index.d.ts#spendConfigSchema
 export declare const spendConfigSchema: z.ZodType<SpendConfig, SpendConfig>;

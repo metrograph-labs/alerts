@@ -25,6 +25,7 @@ export const EMSC_DESCRIPTOR: SourceDescriptor = {
   dependsOn: ["provider:emsc", "provider:usgs"],
   uses: ["internet", "dns", "power"],
   kinds: [EARTHQUAKE_KIND],
+  exact: true,
   coverage: COVERAGE,
   transport: "poll",
   interval: 60_000,

@@ -25,7 +25,7 @@ function mapOrThrow(observation: Observation, center: TsunamiCenter, languages: 
   const problems = new Problems();
   // The areas are not keyed. The area element of a bulletin has the zones of the coast and a circle of radius 0 at
   // the epicenter. A keyed area gives the decision to the circle, and the circle holds no place.
-  const reports = capReports(read.alert, observation, { source: center.id, origin: NWS_ORIGIN, keyed: false, languages }, problems);
+  const reports = capReports(read.alert, observation, { source: center.id, origin: NWS_ORIGIN, keyed: false, languages, region: center.coverage }, problems);
   const all: MapProblem[] = [...read.problems, ...problems.list];
   return { reports, problems: all };
 }

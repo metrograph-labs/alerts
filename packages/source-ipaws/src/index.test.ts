@@ -1,7 +1,22 @@
-import { KIND_PREFIXES } from "@mark1russell7/alerts-format-nws";
+import { hasKind } from "@mark1russell7/alerts";
+import { fromEventCode, NWS_KINDS, WEA_EVENT_CODES } from "@mark1russell7/alerts-format-nws";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { createIpawsSource, IPAWS_BASE_URL, IPAWS_DESCRIPTOR, SOURCE_ID } from "./index.ts";
+import { createIpawsSource, IPAWS_BASE_URL, IPAWS_CARRIES, IPAWS_DESCRIPTOR, SOURCE_ID } from "./index.ts";
+
+/** The codes of the tables that the record of the feed does not have. */
+const NOT_CARRIED = [
+  "cbrne.nuclear-plant", "env.air-quality", "fire.weather",
+  "geo.avalanche", "geo.debris-flow", "geo.earthquake", "geo.volcano.ashfall", "geo.volcano.ashfall-marine", "geo.volcano.eruption",
+  "met.beach-hazards", "met.cold", "met.cold.extreme", "met.cold.wind-chill",
+  "met.flood", "met.flood.areal", "met.flood.hydrologic", "met.flood.lakeshore", "met.flood.river",
+  "met.fog", "met.fog.freezing", "met.heat", "met.heat.extreme",
+  "met.marine.brisk-wind", "met.marine.fog", "met.marine.freezing-spray", "met.marine.freezing-spray.heavy", "met.marine.gale", "met.marine.hazardous-seas",
+  "met.marine.hurricane-force-wind", "met.marine.low-water", "met.marine.small-craft", "met.marine.small-craft.rough-bar", "met.marine.small-craft.seas",
+  "met.marine.small-craft.wind", "met.marine.special", "met.marine.storm",
+  "met.rip-current", "met.severe-weather", "met.surf",
+  "met.winter.blizzard", "met.winter.freezing-rain", "met.winter.ice-storm", "met.winter.lake-effect-snow", "met.winter.storm", "met.winter.weather",
+];
 
 const clock = { now: () => 0, sleep: async () => {} };
 
@@ -27,10 +42,20 @@ describe("createIpawsSource", () => {
       auth: "none",
       uses: ["internet", "dns", "power"],
     });
-    expect(IPAWS_DESCRIPTOR.kinds).toEqual(KIND_PREFIXES);
     expect(IPAWS_DESCRIPTOR.dependsOn).not.toContain("provider:nws-api");
     expect(IPAWS_DESCRIPTOR.maxQuiet).toBeUndefined();
     expect(IPAWS_DESCRIPTOR.canary).toBeUndefined();
+  });
+
+  // The gate of the claims. A new row of the tables is a claim or a part of this list, thus a person decides it.
+  it("claims each code of its tables that the feed carries, as exact codes, and no other code of the tables", () => {
+    const { kinds, exact } = IPAWS_DESCRIPTOR;
+    expect(exact).toBe(true);
+    expect(kinds.filter((kind) => !NWS_KINDS.includes(kind))).toEqual([]);
+    // Each part of the list has a code of the tables, and each message for the phones has its code in the claims.
+    expect(IPAWS_CARRIES.filter((part) => !kinds.some((kind) => hasKind([part], kind)))).toEqual([]);
+    expect(WEA_EVENT_CODES.filter((code) => !kinds.includes(fromEventCode(code)?.code ?? ""))).toEqual([]);
+    expect(NWS_KINDS.filter((kind) => !kinds.includes(kind))).toEqual(NOT_CARRIED);
   });
 
   it("gives the signal of the caller to the fetch: a fetch behind a parked host sends no request after the abort", async () => {

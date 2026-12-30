@@ -7,20 +7,33 @@
  * and a watch in three blocks of one message, each with its own areas. The reports of one message have the key of
  * the message, so a later reference to the message ends each of them. The merge puts them in one incident, with one
  * line for each block. When the language has two or more blocks, the path of each block is the part of its id.
+ *
+ * Three rules keep an alert safe when its message lacks a fact:
+ * - An area with no readable form gives the region of the source, so the alert still arrives (`elementAreas`, `sourceRegion`).
+ * - The identifier of a message is unique only for its sender. Each report has the mark of its sender, and the marks of the
+ *   senders of its references when they differ. Thus a cancel of one sender does not end an alert of a second sender.
+ * - An alert with no expiry time ends at the end of its event, or after the longest time of its kind (`defaultEnd`).
  */
 
 import {
+  CAP_REFERENCE_SENDERS_PARAMETER,
+  CAP_SENDER_PARAMETER,
   capMessageKey,
+  capSenderMark,
   categoryOf,
+  elementAreas,
   reportId,
+  sourceRegion,
   type Area,
   type Category,
   type CorrelationKey,
   type Instant,
   type Kind,
+  type MapShape,
   type Observation,
   type Operation,
   type ProblemSink,
+  type ReadCode,
   type Report,
   type ResponseType,
   type Severity,
@@ -28,7 +41,7 @@ import {
   type Status,
   type Urgency,
 } from "@mark1russell7/alerts";
-import { parseVtec, resolveKind, ugcRegionCodes, vtecKey, type ResolvedKind, type Vtec } from "@mark1russell7/alerts-format-nws";
+import { DEFAULT_END_PARAMETER, defaultEnd, isSameCode, isUgcCode, parseVtec, resolveKind, ugcRegionCodes, vtecKey, type ResolvedKind, type Vtec } from "@mark1russell7/alerts-format-nws";
 
 import { capCircle, capPolygon } from "./geometry.ts";
 import { chooseInfo } from "./info.ts";
@@ -55,7 +68,15 @@ export interface CapReportOptions {
   readonly keyed: boolean;
   /** The languages in the order of choice. The reports have the info blocks of the first language that the message has. */
   readonly languages: readonly string[];
+  /**
+   * The region of the source as ISO 3166 codes, for example its coverage. An alert with an area that has no readable form
+   * goes to each place of this region.
+   */
+  readonly region: readonly string[];
 }
+
+/** The parameters that this map writes. A parameter of the message with one of these names does not enter the report. */
+const OWN_PARAMETERS: ReadonlySet<string> = new Set([CAP_SENDER_PARAMETER, CAP_REFERENCE_SENDERS_PARAMETER, DEFAULT_END_PARAMETER]);
 
 /** The fields of a message that each of its reports has. */
 interface Message {
@@ -64,12 +85,39 @@ interface Message {
   readonly status: Status;
   readonly op: Operation;
   readonly references: readonly string[];
+  /** The mark of the sender, or `undefined` for a message with an empty sender. */
+  readonly sender: string | undefined;
+  /** The marks of the senders of the references, in their order. It is absent when each reference has the sender of the message. */
+  readonly referenceSenders?: readonly string[];
+}
+
+/** One message that a message references: its identifier and the mark of its sender. */
+interface Reference {
+  readonly key: string;
+  readonly sender: string;
+}
+
+/**
+ * This function gives each message that a message references, one time and in order. A message is its identifier and its
+ * sender, so two senders with one identifier give two references. A reference with no sender has the sender of the message.
+ * The message itself is not one of its references.
+ */
+function referencesOf(alert: CapAlert, key: string, own: string | undefined): Reference[] {
+  const found = new Map<string, Reference>();
+  for (const reference of alert.references) {
+    const identifier = reference.identifier.trim();
+    const sender = capSenderMark(reference.sender) ?? own ?? "";
+    if (identifier === "" || (identifier === key && sender === (own ?? ""))) continue;
+    found.set(JSON.stringify([sender, identifier]), { key: identifier, sender });
+  }
+  return [...found.values()];
 }
 
 /** This function gives the sent times of the messages that a message references. A bad time is a lossy problem. */
-function namedTimes(alert: CapAlert, key: string, problems: ProblemSink): Instant[] {
+function namedTimes(alert: CapAlert, { key, sender }: Message, problems: ProblemSink): Instant[] {
   return alert.references.flatMap((reference) => {
-    const sent = reference.identifier.trim() === key ? undefined : capTime(reference.sent.trim(), "references", problems);
+    const own = reference.identifier.trim() === key && (capSenderMark(reference.sender) ?? sender) === sender;
+    const sent = own ? undefined : capTime(reference.sent.trim(), "references", problems);
     return sent === undefined ? [] : [sent];
   });
 }
@@ -99,21 +147,21 @@ function grouped(pairs: readonly CapPair[], prefix = ""): Record<string, string[
  *
  * A UGC zone code of an alert with the VTEC phenomenon `FW` is a fire zone (`ugc-fire`, AL-33). `ugcRegionCodes` decides
  * from the phenomena. A UGC value of an unknown form stays a `ugc` code, as before.
+ *
+ * With an element that has no readable form (`elementAreas`), or with no element at all, the report also has the region. The
+ * readable areas stay. A cancel does not get the region, because it warns nobody.
  */
-function areasOf({ info, index }: Block, keyed: boolean, phenomena: readonly string[], problems: ProblemSink): Area[] {
+function areasOf({ info, index }: Block, { keyed, region }: CapReportOptions, op: Operation, phenomena: readonly string[], problems: ProblemSink): Area[] {
   const areas: Area[] = [];
-  const codes = new Set<string>();
+  const once = new Set<string>();
+  const lost: string[] = info.areas.length === 0 ? [`info[${String(index)}].area`] : [];
   info.areas.forEach((area, at) => {
     const path = `info[${String(index)}].area[${String(at)}]`;
-    const block = keyed ? { block: path } : {};
-    area.polygons.forEach((text, one) => {
-      const polygon = capPolygon(text, `${path}.polygon[${String(one)}]`, problems);
-      if (polygon !== undefined) areas.push({ ...polygon, ...block });
-    });
-    area.circles.forEach((text, one) => {
-      const circle = capCircle(text, `${path}.circle[${String(one)}]`, problems);
-      if (circle !== undefined) areas.push({ ...circle, ...block });
-    });
+    const shapes: (MapShape | undefined)[] = [
+      ...area.polygons.map((text, one) => capPolygon(text, `${path}.polygon[${String(one)}]`, problems)),
+      ...area.circles.map((text, one) => capCircle(text, `${path}.circle[${String(one)}]`, problems)),
+    ];
+    const codes: ReadCode[] = [];
     for (const geocode of area.geocodes) {
       const system = GEOCODES[geocode.valueName];
       if (system === undefined) {
@@ -122,17 +170,26 @@ function areasOf({ info, index }: Block, keyed: boolean, phenomena: readonly str
       }
       const code = system === "ugc" ? geocode.value.trim().toUpperCase() : geocode.value.trim();
       if (code === "") continue;
+      const readable = system === "ugc" ? isUgcCode(code) : isSameCode(code);
+      if (!readable) problems.add(`${path}.geocode`, `the value ${JSON.stringify(geocode.value)} is not a ${geocode.valueName} code`);
       const systems = system === "ugc" ? ugcSystems(code, phenomena) : [system];
-      for (const one of systems) {
-        // Two area elements can name one region. The report has it one time in each element, or one time with no key.
-        const once = keyed ? `${path} ${one}:${code}` : `${one}:${code}`;
-        if (codes.has(once)) continue;
-        codes.add(once);
-        areas.push({ type: "code", system: one, code, ...block });
+      codes.push({ codes: systems.map((one) => ({ system: one, code })), readable });
+    }
+    const element = elementAreas({ shapes, codes, block: keyed ? path : undefined });
+    if (!element.readable) lost.push(path);
+    for (const one of element.areas) {
+      // Two area elements can name one region. The report has it one time in each element, or one time with no key.
+      if (one.type === "code") {
+        const id = JSON.stringify([one.block ?? null, one.system, one.code]);
+        if (once.has(id)) continue;
+        once.add(id);
       }
+      areas.push(one);
     }
   });
-  return areas;
+  if (op === "cancel" || lost.length === 0) return areas;
+  for (const path of lost) problems.add(path, "the area has no readable form: the alert goes to each place in the region of its source");
+  return [...areas, ...sourceRegion(region)];
 }
 
 // The region systems of a UGC value: `ugc`, `ugc-fire` or the two. A value of an unknown form stays `ugc`.
@@ -143,14 +200,17 @@ function ugcSystems(code: string, phenomena: readonly string[]): string[] {
 
 /**
  * This function gives the name and value pairs that the report does not hold in a field of its own.
- * These are the parameters, the event codes and some elements of the message.
+ * These are the parameters, the event codes, some elements of the message and the marks of the senders.
  */
-function parametersOf(alert: CapAlert, info: CapInfo | undefined): Record<string, string[]> {
+function parametersOf(alert: CapAlert, info: CapInfo | undefined, { sender, referenceSenders }: Message): Record<string, string[]> {
   const result: Record<string, string[]> = info === undefined ? {} : { ...grouped(info.parameters), ...grouped(info.eventCodes, "eventCode.") };
   const single = { note: alert.note, scope: alert.scope, source: alert.source, restriction: alert.restriction, language: info?.language, audience: info?.audience, contact: info?.contact };
   for (const [name, value] of Object.entries(single)) if (value !== undefined && value.trim() !== "") result[name] = [value];
   if (alert.codes.length > 0) result["code"] = [...alert.codes];
   if (alert.incidents.length > 0) result["incidents"] = [...alert.incidents];
+  for (const name of OWN_PARAMETERS) delete result[name];
+  if (sender !== undefined) result[CAP_SENDER_PARAMETER] = [sender];
+  if (referenceSenders !== undefined) result[CAP_REFERENCE_SENDERS_PARAMETER] = [...referenceSenders];
   return result;
 }
 
@@ -225,7 +285,7 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
 
   // Only an operational VTEC (class O) names an event of the NWS. A test or an experiment does not join an incident.
   // The sent times of the referenced messages tell the year of an event near a new year.
-  const named = vtec.length === 0 ? [] : namedTimes(alert, message.key, problems);
+  const named = vtec.length === 0 ? [] : namedTimes(alert, message, problems);
   const correlation = new Map<string, CorrelationKey>();
   for (const one of vtec) {
     if (one.productClass !== "O") continue;
@@ -242,18 +302,26 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
   if (expires !== undefined && expires < message.sent) problems.add(`${at}.expires`, "the expires time is before the sent time, so the report is not live", "note");
 
   // A field with no value is absent from the report, so two copies of one report are equal
+  const onset = capTime(info?.onset, `${at}.onset`, problems);
+  const ends = capTime(valuesOf(parameters, "eventEndingTime")[0], `${at}.parameter.eventEndingTime`, problems);
+  // CAP 1.2 permits an alert with no expiry time. Such an alert gets an end, and the note does not change the health of the source.
+  const end = expires !== undefined || info === undefined || message.op === "cancel" ? undefined : defaultEnd({ kind: kind.code, sent: message.sent, onset, ends, vtec });
+  if (end !== undefined) {
+    const basis = end.basis === "event" ? "the end of its event" : "the longest time of its kind";
+    problems.add(`${at}.expires`, `the alert has no expiry time: the map uses ${basis}`, "note");
+  }
   const optional = withoutAbsent({
     effective: capTime(info?.effective, `${at}.effective`, problems),
-    onset: capTime(info?.onset, `${at}.onset`, problems),
-    expires,
-    ends: capTime(valuesOf(parameters, "eventEndingTime")[0], `${at}.parameter.eventEndingTime`, problems),
+    onset,
+    expires: expires ?? end?.expires,
+    ends,
     areaText: areaText === "" ? undefined : areaText,
     description: info?.description,
     instruction: info?.instruction,
     web: info?.web,
   });
   return {
-    id: reportId({ source: options.source, key: message.key, sent: message.sent, part }),
+    id: reportId({ source: options.source, key: message.key, sent: message.sent, part, sender: message.sender }),
     source: options.source,
     origin: options.origin,
     key: message.key,
@@ -270,12 +338,12 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
     response,
     sent: message.sent,
     received: observation.fetched,
-    areas: block === undefined ? [] : areasOf(block, options.keyed, vtec.map((one) => one.phenomenon), problems),
+    areas: block === undefined ? [] : areasOf(block, options, message.op, vtec.map((one) => one.phenomenon), problems),
     about: [],
     sender: info?.senderName?.trim() || alert.sender,
     headline: info?.headline?.trim() || valuesOf(parameters, "NWSheadline")[0] || name || message.key,
     observation: observation.id,
-    parameters: parametersOf(alert, info),
+    parameters: { ...parametersOf(alert, info, message), ...(end === undefined ? {} : { [DEFAULT_END_PARAMETER]: [end.basis] }) },
     ...optional,
   };
 }
@@ -315,6 +383,8 @@ function noInfoReports(alert: CapAlert, message: Message, observation: Observati
  * - A cancel with references and no info block gives one report and no problem (AL-181).
  * - An update with references and no info block gives no report and a skip. The referenced reports stay live (AL-251).
  * - A different message with no info block gives no report and a skip. The skip does not change the health of the source.
+ * - An area with no readable form gives the region of the source and a lossy problem.
+ * - An alert with no expiry time gets an end and a note.
  * - A value of the message that a report does not hold is a lossy problem.
  */
 export function capReports(alert: CapAlert, observation: Observation, options: CapReportOptions, problems: ProblemSink): Report[] {
@@ -339,14 +409,16 @@ export function capReports(alert: CapAlert, observation: Observation, options: C
     return [];
   }
 
-  const references = new Set(alert.references.map((reference) => reference.identifier.trim()).filter((identifier) => identifier !== ""));
-  references.delete(key);
+  const sender = capSenderMark(alert.sender);
+  const references = referencesOf(alert, key, sender);
   const message: Message = {
     key,
     sent,
     status: capValue<Status>(alert.status, CAP_STATUS, "actual", "status", problems),
     op: capValue<Operation>(messageType, CAP_OPERATIONS, "alert", "msgType", problems),
-    references: [...references],
+    references: references.map((reference) => reference.key),
+    sender,
+    ...(references.every((reference) => reference.sender === (sender ?? "")) ? {} : { referenceSenders: references.map((reference) => reference.sender) }),
   };
   const chosen = chooseInfo(alert.infos, options.languages);
   if (chosen === undefined) return noInfoReports(alert, message, observation, options, problems);

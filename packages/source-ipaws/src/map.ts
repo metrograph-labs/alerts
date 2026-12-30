@@ -7,7 +7,7 @@
 import type { MapProblem, MapResult, Observation, SourceId } from "@mark1russell7/alerts";
 import { guardMap, Problems } from "@mark1russell7/alerts";
 import { capReports, DEFAULT_LANGUAGES, readCap } from "@mark1russell7/alerts-format-cap";
-import { NWS_ORIGIN } from "@mark1russell7/alerts-format-nws";
+import { NWS_ORIGIN, US_REGIONS } from "@mark1russell7/alerts-format-nws";
 
 /** The id of this source. */
 export const SOURCE_ID = "ipaws" as SourceId;
@@ -34,7 +34,7 @@ function mapOrThrow(observation: Observation, languages: readonly string[] = DEF
   const problems = new Problems();
   const origin = originOf(read.alert.sender);
   // A message of the NWS has keyed areas: the shapes of an area element decide for it.
-  const reports = capReports(read.alert, observation, { source: SOURCE_ID, origin, keyed: origin === ORIGINS.nws, languages }, problems);
+  const reports = capReports(read.alert, observation, { source: SOURCE_ID, origin, keyed: origin === ORIGINS.nws, languages, region: US_REGIONS }, problems);
   const all: MapProblem[] = [...read.problems, ...problems.list];
   return { reports, problems: all };
 }

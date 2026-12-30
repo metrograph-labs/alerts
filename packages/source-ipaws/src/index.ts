@@ -9,7 +9,7 @@ import { IPAWS_DESCRIPTOR } from "./descriptor.ts";
 import { createIpawsFetch, type IpawsFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
 
-export { IPAWS_DESCRIPTOR } from "./descriptor.ts";
+export { IPAWS_CARRIES, IPAWS_DESCRIPTOR } from "./descriptor.ts";
 export { WEA_EXPECTATION } from "./expectation.ts";
 export {
   createIpawsFetch,

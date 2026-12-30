@@ -14,7 +14,7 @@ function mapOrThrow(observation: Observation, feed: CapFeed): MapResult {
   const read = readCap(observation.body);
   if (!read.ok) return { reports: [], problems: [{ path: "", message: `the body is not a CAP message: ${read.reason}`, fatal: true }] };
   const problems = new Problems();
-  const options = { source: feed.id, origin: feed.origin, keyed: feed.keyed ?? false, languages: feed.languages ?? DEFAULT_LANGUAGES };
+  const options = { source: feed.id, origin: feed.origin, keyed: feed.keyed ?? false, languages: feed.languages ?? DEFAULT_LANGUAGES, region: feed.coverage };
   const reports = capReports(read.alert, observation, options, problems);
   const all: MapProblem[] = [...read.problems, ...problems.list];
   return { reports, problems: all };

@@ -503,7 +503,8 @@ export const reportSchema: z.ZodType<Report, Report> = schemaOf<Report>()(
       parameters: z.record(z.string(), z.array(z.string()).readonly()).readonly(),
     })
     // A report with no area, no subject and no address has no place: a cancel, or a space weather event of the whole
-    // Earth. It reaches no person by a place. The map gives a fatal problem when it cannot read an area (AL-157).
+    // Earth. It reaches no person by a place. When a map cannot read an area, it gives a fatal problem (AL-157) or the
+    // region of its source (`sourceRegion`).
     .readonly(),
 );
 
@@ -627,6 +628,7 @@ export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescripto
       dependsOn: outsideDomains,
       uses: cellUses,
       kinds: z.array(kindCodeSchema).readonly(),
+      exact: z.literal(true).exactOptional(),
       coverage: z.union([z.array(areaSchema).readonly(), z.literal("global")]),
       transport: transportSchema,
       interval: durationSchema,

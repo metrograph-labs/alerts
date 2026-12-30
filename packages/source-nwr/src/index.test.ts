@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { Observation } from "@mark1russell7/alerts";
+import { SAME_KINDS } from "@mark1russell7/alerts-format-nws";
 import {
   areasOf,
   checkCanary,
@@ -160,6 +161,10 @@ describe("createNwrSource", () => {
 
   it("describes a radio source with no internet", () => {
     expect(nwrDescriptor(coverage)).toMatchObject({ id: "nwr", transport: "radio", uses: ["receiver", "power"], dependsOn: ["rf:nwr"], coverage: [{ type: "code", system: "same", code: "029095" }] });
+  });
+
+  it("claims the codes of the SAME event codes, as exact codes", () => {
+    expect(nwrDescriptor(coverage)).toMatchObject({ kinds: SAME_KINDS, exact: true });
   });
 
   it("reads the lines of the feed, and gives the newest test again at each fetch", async () => {

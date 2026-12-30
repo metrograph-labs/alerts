@@ -9,7 +9,7 @@ import { capReports, type CapReportOptions } from "./report.ts";
 
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/hub/${name}`, import.meta.url), "utf8");
 const SOURCE = "test-cap" as SourceId;
-const OPTIONS: CapReportOptions = { source: SOURCE, origin: "test-authority", keyed: false, languages: DEFAULT_LANGUAGES };
+const OPTIONS: CapReportOptions = { source: SOURCE, origin: "test-authority", keyed: false, languages: DEFAULT_LANGUAGES, region: ["US"] };
 
 const pair = (valueName: string, value: string): CapPair => ({ valueName, value });
 const oet = (value: string, valueName = OET_VERSION): CapPair => pair(valueName, value);
@@ -38,7 +38,7 @@ function messageText(category: string, event: string, codes: readonly CapPair[],
     `<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><identifier>TEST-1</identifier><sender>alerts@example.org</sender>` +
     `<sent>2026-11-16T10:00:00Z</sent><status>Actual</status><msgType>Alert</msgType><scope>Public</scope>` +
     `<info><category>${category}</category><event>${event}</event>${pairs("eventCode", codes)}<urgency>Expected</urgency>` +
-    `<severity>Moderate</severity><certainty>Likely</certainty>${pairs("parameter", parameters)}` +
+    `<severity>Moderate</severity><certainty>Likely</certainty><expires>2099-01-01T00:00:00-00:00</expires>${pairs("parameter", parameters)}` +
     `<area><areaDesc>Area</areaDesc><circle>10,20 5</circle></area></info></alert>`
   );
 }

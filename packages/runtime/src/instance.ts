@@ -18,6 +18,7 @@ import {
   historySteps,
   interestsPayload,
   linkRule,
+  coverageKinds,
   localPlaces,
   passPlaces,
   lastRound,
@@ -78,7 +79,7 @@ import {
   type CheckInConfig,
   type MessagePress,
 } from "@mark1russell7/alerts";
-import { placeContaining, withRegionAliases } from "./containing.ts";
+import { placeContaining, withRegionAliases, withSourceRegions } from "./containing.ts";
 import {
   CHANNEL_ID as TWILIO_CHANNEL,
   createTwilioCallChannel,
@@ -1655,7 +1656,7 @@ export function openInstance(options: InstanceOptions): Instance {
   // after the build of the sources adds the time of the build. Then a pass at the end of the first period can find no write due.
   const startedAt = options.wall.now();
   const { transitCopy, chosen, placeEntries, placesKey: placesKeyOf, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
-  const kinds = [...new Set(descriptors.flatMap((descriptor) => descriptor.kinds))];
+  const kinds = coverageKinds(descriptors);
 
   const { recipients } = options.config;
   // Each place gets the GeoNames codes of its regions (AL-66). Thus a report of a region by its GeoNames id reaches it.
@@ -1675,8 +1676,12 @@ export function openInstance(options: InstanceOptions): Instance {
   const store = options.shapes === undefined ? undefined : createShapeStore({ pace, transport: options.transport, userAgent: agent, cache: phasedCache(options.shapes, within) });
   const cache = options.shapes;
   // The places get the codes of the zones near their positions, from the outlines of the store at the start. The fire zones
-  // give the fire zone codes (AL-33). The store gives them only when it has each fire zone of the state.
-  const zoned = (from: ShapeStore) => addZoneCodes(config, (state) => [...from.basemap(state), ...from.fireZones(state)]);
+  // give the fire zone codes (AL-33). The store gives them only when it has each fire zone of the state. A place with only a
+  // position gets its state here, thus the codes of its regions come after its zones.
+  const zoned = (from: ShapeStore) => {
+    const { config: withZones, counts } = addZoneCodes(config, (state) => [...from.basemap(state), ...from.fireZones(state)]);
+    return { config: withRegionAliases(withZones), counts };
+  };
   const start = store === undefined ? undefined : zoned(store);
   const placed = start?.config ?? config;
   const places = localPlaces(placed);
@@ -1690,7 +1695,8 @@ export function openInstance(options: InstanceOptions): Instance {
     if (fix === undefined || store === undefined) return place.codes;
     const known = fixCodes.get(fix);
     if (known !== undefined) return known;
-    const codes = codesAtFix(place, at, fix.accuracyKm, (state) => [...store.basemap(state), ...store.fireZones(state)]);
+    const zones = codesAtFix(place, at, fix.accuracyKm, (state) => [...store.basemap(state), ...store.fireZones(state)]);
+    const codes = withSourceRegions(zones);
     fixCodes.set(fix, codes);
     return codes;
   };

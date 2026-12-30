@@ -1,4 +1,5 @@
 import { knownKind, sourceDescriptorSchema } from "@mark1russell7/alerts";
+import { NWS_KINDS, NWS_NOT_SENT } from "@mark1russell7/alerts-format-nws";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
 import { fakeSessions } from "./fake.ts";
@@ -35,6 +36,8 @@ describe("NWWS_DESCRIPTOR", () => {
     expect(sourceDescriptorSchema.parse(NWWS_DESCRIPTOR)).toEqual(NWWS_DESCRIPTOR);
     expect(NWWS_DESCRIPTOR).toMatchObject({ id: "nwws", origins: ["nws"], dependsOn: ["provider:nwws-oi"], transport: "stream", auth: "key", uses: ["internet", "dns", "power"] });
     for (const kind of NWWS_DESCRIPTOR.kinds) expect(knownKind(kind)).toBe(true);
+    expect(NWWS_DESCRIPTOR.kinds).toEqual(NWS_KINDS.filter((kind) => !(kind in NWS_NOT_SENT)));
+    expect(NWWS_DESCRIPTOR.exact).toBe(true);
     expect(NWWS_DESCRIPTOR.coverage).toContainEqual({ type: "code", system: "iso3166", code: "US" });
   });
 });

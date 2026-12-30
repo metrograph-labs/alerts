@@ -6,7 +6,7 @@
 import { areaSquareMeters, distanceKm, distanceToGeometryKm, EARTH_MEAN_RADIUS_KM, GeoError } from "@mark1russell7/geo";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import type { Area, Position } from "./contracts.ts";
+import type { Area, Position, RegionCode } from "./contracts.ts";
 import type { MapRegion, MapShape } from "./map-shape.ts";
 
 /** This function tells if an area is a shape: a polygon or a circle. */
@@ -71,6 +71,52 @@ export function shapeDistanceKm(shape: MapShape, at: Position): number | undefin
     if (error instanceof GeoError) return undefined;
     throw error;
   }
+}
+
+/** One region code of an area element, as the map function of a source read it. */
+export interface ReadCode {
+  /** The codes of the report for this value. One UGC value can give a forecast zone and a fire zone. */
+  readonly codes: readonly RegionCode[];
+  /** `true`: the value has the form of its system. A value with a different form matches no place. */
+  readonly readable: boolean;
+}
+
+/** The parts of one area element of a message, as the map function of a source read them. */
+export interface AreaElement {
+  /** The shapes of the element, in order. A shape that the map cannot read is `undefined`. */
+  readonly shapes: readonly (MapShape | undefined)[];
+  readonly codes: readonly ReadCode[];
+  /** The block key of the element. With a key, the shapes decide for the element. With no key, its area is the union of its parts. */
+  readonly block?: string | undefined;
+}
+
+/**
+ * This function gives the areas of one area element, and tells if the element has a readable form. An element with no readable
+ * form can miss a place of its alert, so the map function adds the region of its source (`sourceRegion`).
+ *
+ * - An element is readable when it has a code and each of its codes is readable.
+ * - It is also readable when it has a shape and `@mark1russell7/geo` reads each of its shapes. With no block key, a code that is
+ *   not readable can name a place outside the shapes. Such an element is not readable.
+ * - When only some shapes of a block are readable, its codes get no block key. Then a readable shape does not hide them.
+ */
+export function elementAreas({ shapes, codes, block }: AreaElement): { readonly areas: Area[]; readonly readable: boolean } {
+  const read = shapes.map((shape) => shape !== undefined && isReadableShape(shape));
+  const eachShape = shapes.length > 0 && read.every(Boolean);
+  const eachCode = codes.length > 0 && codes.every((code) => code.readable);
+  const key = block === undefined ? {} : { block };
+  const codeKey = eachShape || !read.includes(true) ? key : {};
+  return {
+    areas: [
+      ...shapes.flatMap((shape): Area[] => (shape === undefined ? [] : [{ ...shape, ...key }])),
+      ...codes.flatMap((code) => code.codes.map((one): Area => ({ type: "code", system: one.system, code: one.code, ...codeKey }))),
+    ],
+    readable: eachCode || (eachShape && (block !== undefined || codes.every((code) => code.readable))),
+  };
+}
+
+// Geo reads a shape, or refuses it at each position. Thus one distance tells it.
+function isReadableShape(shape: MapShape): boolean {
+  return shapeDistanceKm(shape, [0, 0]) !== undefined;
 }
 
 /**

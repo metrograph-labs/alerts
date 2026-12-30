@@ -154,6 +154,12 @@ export const HEALTH_KIND = "system.health";
 export const COVERAGE_KIND = "system.coverage";
 
 /**
+ * The taxonomy code of one report of the gaps of two or more kinds of danger to life at one place. It reaches the same levels
+ * as the coverage code of one such kind. An adapter does not map a message to this code.
+ */
+export const LIFE_COVERAGE_KIND = "system.coverage.life-safety";
+
+/**
  * The prefix of the kinds of the quota reports of the core. The stage follows it:
  * `system.quota.reserve`. An adapter does not map a message to this prefix.
  */
@@ -325,7 +331,7 @@ export const DEFAULT_ASSESS_POLICY: AssessPolicy = {
     // The first class with a prefix of the kind applies. Thus an early warning stays in the life-safety class.
     { id: "life-safety", kinds: [...LIFE_SAFETY_KINDS.filter((kind) => !EARTHQUAKE_KINDS.includes(kind)), "geo.earthquake.early-warning"], ...LIFE_SAFETY_TABLE },
     { id: "earthquake", kinds: EARTHQUAKE_KINDS, ...EARTHQUAKE_TABLE },
-    { id: "system-coverage", kinds: LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`), statuses: ["system"], ...LOUD_SYSTEM_TABLE },
+    { id: "system-coverage", kinds: [LIFE_COVERAGE_KIND, ...LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`)], statuses: ["system"], ...LOUD_SYSTEM_TABLE },
     // A drill run tests the path of the life-safety warnings, thus it reaches `life-safety`. A failed drill gets `notice` at most.
     { id: "system-drill", kinds: [`${DRILL_KIND}.run`], statuses: ["system"], ...LOUD_SYSTEM_TABLE },
     // An exhausted escalation of a person keeps its level for the people who watch that person (AL-21).
@@ -520,6 +526,26 @@ export function regionContains(area: RegionCode, place: RegionCode): boolean {
   if (area.system !== place.system) return false;
   if (area.code === place.code) return true;
   return area.system === "same" && sameRelation(area.code, place.code, "contains");
+}
+
+/**
+ * The system of the region codes of a source. An alert with an area that has no readable form has these codes: the region of
+ * its source, for example `US`. The runtime gives each place the codes of the regions that hold it in this system. Thus such an
+ * alert goes to each place of the region, and a usual report of a country does not (`iso3166`).
+ */
+export const SOURCE_REGION_SYSTEM = "source-region";
+
+/**
+ * This function gives the areas for an alert with an area that has no readable form. They are the ISO 3166 codes of the
+ * region of its source. The areas have no block, thus no shape of the alert decides for them.
+ */
+export function sourceRegion(codes: readonly string[]): Area[] {
+  return codes.map((code) => ({ type: "code", system: SOURCE_REGION_SYSTEM, code }));
+}
+
+/** This function tells if an area is the region of a source (`sourceRegion`), the mark of an area with no readable form. */
+export function isSourceRegion(area: Area): boolean {
+  return area.type === "code" && area.system === SOURCE_REGION_SYSTEM;
 }
 
 /** A place in the areas of an incident, with the codes or the distance that decided the match. */

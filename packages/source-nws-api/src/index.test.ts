@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KIND_PREFIXES } from "@mark1russell7/alerts-format-nws";
+import { NWS_KINDS, NWS_NOT_SENT } from "@mark1russell7/alerts-format-nws";
 import { HostScheduler } from "polite-crawler/politeness";
 import { createNwsSource, NWS_BASE_URL, NWS_DESCRIPTOR, SOURCE_ID } from "./index.ts";
 
@@ -25,9 +25,10 @@ describe("the NWS API source", () => {
     expect(NWS_DESCRIPTOR.slowAfter).toBeLessThan(NWS_DESCRIPTOR.interval);
   });
 
-  it("covers the kinds of its tables", () => {
-    expect(KIND_PREFIXES).toEqual(["cbrne", "env", "fire", "geo", "infra", "met", "safety", "security", "system"]);
-    expect(NWS_DESCRIPTOR.kinds).toBe(KIND_PREFIXES);
+  it("claims each code of its tables that the NWS sends, as exact codes", () => {
+    expect(NWS_DESCRIPTOR.exact).toBe(true);
+    expect(NWS_DESCRIPTOR.kinds).toEqual(NWS_KINDS.filter((kind) => !(kind in NWS_NOT_SENT)));
+    expect(NWS_DESCRIPTOR.kinds).toEqual(expect.arrayContaining(["met.tornado", "met.flood.flash", "geo.volcano.eruption"]));
   });
 
   it("gives the signal of the caller to the fetch: a fetch behind a parked host sends no request after the abort", async () => {
