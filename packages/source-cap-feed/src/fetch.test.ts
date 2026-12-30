@@ -220,14 +220,14 @@ describe("createCapFeedFetch", () => {
     const { run, rules, sent, advance } = hub({ ...FEED, messageBases: [base] }, () => index);
     let blocked = true;
     rules.push((exchange) => {
-      if (!exchange.url.startsWith(base)) return undefined;
+      if (new URL(exchange.url).origin !== base) return undefined;
       return blocked ? xml("", 403) : xml(MESSAGES.get(URLS.find((url) => new URL(url).pathname === new URL(exchange.url).pathname) as string) as string);
     });
     // The first message gets the 403, and then the host is stopped. No other message goes in these fetches.
     for (let tries = 0; tries <= SET_ASIDE_AFTER * 2; tries += 1) {
       const { outcome } = await run();
       expect(failureOf(outcome)).toMatchObject({ kind: "refused" });
-      expect(sent.filter((exchange) => exchange.url.startsWith(base))).toHaveLength(tries === 0 ? 1 : 0);
+      expect(sent.filter((exchange) => new URL(exchange.url).origin === base)).toHaveLength(tries === 0 ? 1 : 0);
     }
     blocked = false;
     advance(3_600_000);
