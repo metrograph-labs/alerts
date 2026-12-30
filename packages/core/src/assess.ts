@@ -528,6 +528,26 @@ export function regionContains(area: RegionCode, place: RegionCode): boolean {
   return area.system === "same" && sameRelation(area.code, place.code, "contains");
 }
 
+/**
+ * The system of the region codes of a source. An alert with an area that has no readable form has these codes: the region of
+ * its source, for example `US`. The runtime gives each place the codes of the regions that hold it in this system. Thus such an
+ * alert goes to each place of the region, and a usual report of a country does not (`iso3166`).
+ */
+export const SOURCE_REGION_SYSTEM = "source-region";
+
+/**
+ * This function gives the areas for an alert with an area that has no readable form. They are the ISO 3166 codes of the
+ * region of its source. The areas have no block, thus no shape of the alert decides for them.
+ */
+export function sourceRegion(codes: readonly string[]): Area[] {
+  return codes.map((code) => ({ type: "code", system: SOURCE_REGION_SYSTEM, code }));
+}
+
+/** This function tells if an area is the region of a source (`sourceRegion`), the mark of an area with no readable form. */
+export function isSourceRegion(area: Area): boolean {
+  return area.type === "code" && area.system === SOURCE_REGION_SYSTEM;
+}
+
 /** A place in the areas of an incident, with the codes or the distance that decided the match. */
 export interface PlaceMatch {
   readonly place: PlaceId;

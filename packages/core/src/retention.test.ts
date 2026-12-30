@@ -1,7 +1,7 @@
 import { canonicalJson, random, seedsFrom, type Random } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import type { Acknowledgment, ChannelId, Delivery, EndMark, Incident, MergeState, ObservationId, PersonId, Report, ReportId, SourceId } from "./contracts.ts";
-import { reportId } from "./ids.ts";
+import { CAP_SENDER_PARAMETER, capSenderMark, reportId } from "./ids.ts";
 import { acknowledgedLevel, add, EMPTY_STATE, incidents, join, normalize, sentLevel, type IncidentOptions } from "./merge.ts";
 import { allRetirements, lateRetirements, pruneTombstones, QUIET_HORIZON, retire, retirements, RETENTION_HORIZON, TOMBSTONE_LIFE, type DormantRule, type QuietRule } from "./retention.ts";
 
@@ -318,6 +318,8 @@ function randomState(r: Random): MergeState {
         { code: "met.tornado", significance: "warning", label: "Tornado Warning" },
         { code: "met.flood", significance: "watch", label: "Flood Watch" },
       ]),
+      // Some reports have the mark of their sender, and others come from before the marks.
+      ...(r.chance(0.5) ? { parameters: { [CAP_SENDER_PARAMETER]: [capSenderMark(r.pick(["a@example.org", "b@example.org"]))!] } } : {}),
     };
     const made = report(draft);
     if (r.chance(0.15)) {

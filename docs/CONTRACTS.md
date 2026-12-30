@@ -56,6 +56,14 @@ The groups of reports are a function of the merge state alone, with no clock. Tw
 
 The key of a CAP message (`capMessageKey`) is a hash of its sender, its identifier and its sent time. Thus two sources that carry one message give one key, also with no VTEC. The hash keeps the sender out of the key, because a sender can be the address of a person.
 
+The identifier of a CAP message is unique only for its sender. So rule 1 reads the sender too:
+
+- A report of a CAP message has the mark of its sender in the parameter `cap.sender`. The mark (`capSenderMark`) is a hash.
+- A reference can name a different sender. Then the parameter `cap.referenceSenders` has one mark for each item of `references`, in their order.
+- A cancel or an update of one sender does not end an alert of a second sender with the same identifier.
+- A report with no mark comes from a copy with older code, or from a source with one sender. It joins each report of its key, as before the marks.
+- Copies with old and new code can store one message two times with two ids. The key of the message joins the two reports, and the person gets one alert.
+
 The links are transitive: when A links to B and B links to C, the three reports are in one incident. A link rule gives the blocks of a report, for example its family of kind and its day. The merge tests only two reports that share a block. So the cost grows with the size of the blocks, not with the square of the count of reports.
 
 ### The link rule (rule 3)
@@ -203,13 +211,23 @@ The rules of each adapter:
 
    Fatal and lossy problems move the health to `changed`. Notes do not. So a renamed value that the map replaces with a fallback shows in the health.
    When the map cannot read an area or a subject that a watch can match, it gives a fatal problem. A place with no position matches only by codes, so an area needs a region code or a place.
+   An alert of a public authority is the exception, because a lost warning is the larger error. The maps of CAP and of the NWS API keep an alert with an area that they cannot read:
+   - The report gets one `code` area of the system `source-region` for each country or subdivision of the source. The problem is lossy.
+   - Such an area covers each place in that region, also a place with a position. `isSourceRegion` tells such an area.
+   - The message starts with a line that tells of the unread area (`NO_AREA_LINE`).
+   - The areas that the map can read stay in the report. A cancel gets no region, because it reaches no person by a place.
+   - A place with no known country does not match such an area.
    A report with no area, no subject and no address has no place, for example a cancel with no info block or a space weather event of the whole Earth. The schema accepts it, and it reaches no person by a place (AL-157).
    The fetch step checks each report of the map with `reportSchema`. A report that fails it is a lossy problem, and the log does not get it. Thus the log keeps only reports that the other copies accept.
 3. **The descriptor tells the truth about dependencies.** `origins` names the authorities whose messages the source carries. `dependsOn` names the failure domains outside the cell: providers, CDNs, carriers, transmitters. Each id starts with its kind, for example `cdn:akamai`. `uses` names the resources of the cell: `internet`, `dns`, `power`, `receiver`. The coverage uses both.
    `kinds` tells the truth about the codes. A source whose tables give each of its codes sets `exact: true`, and `kinds` then lists each code. A group in `kinds` hides a code that no table gives. The sources of the NWS formats take the list from the rows of their tables (`NWS_ALERT_KINDS`, `SAME_KINDS` and `VTEC_KINDS`). A test compares the claims and the tables in the two directions. It fails for a claim with no row and for a row with no claim. A code that a source does not send is in a list with its reason.
+   An alert ends. A message with no expiry time gets a default end from its map (`defaultEnd` of the NWS formats):
+   - The end is the end of its event, when the message gives it.
+   - Without that end, it is the longest time of its kind (`eventSpan`) after the later of its sent time and its onset.
+   - The parameter `cap.defaultExpires` tells the basis: `event` or `kind`. A problem of the map tells of it too.
 4. **The ids are hashes of content.** The core gives the id functions in `ids.ts`. An adapter does not make its own ids.
    - `observationId`: the SHA-256 of the source id, the content type, the request URL and the body. The fetch time is not part of it, so a poll with no change gives the same id. The URL is the part that the `map` function reads. A URL with the time of the poll gives the URL with no time, and a test holds that `map` does not read the time.
-   - `reportId`: the SHA-256 of the source id, the source key and the sent time. A message with two or more reports adds the part of each report, for example the info block `info[1]` of a CAP message.
+   - `reportId`: the SHA-256 of the source id, the source key and the sent time. A message with two or more reports adds the part of each report, for example the info block `info[1]` of a CAP message. A CAP message also adds the mark of its sender, so two senders with one identifier give two ids.
    - `messageKey`: the SHA-256 of the incident report, the level, the person and the step. An episode after the first one is also in it.
    - The hash input is a JSON array that starts with the scheme `alerts-id/1` and the kind of id. Each copy of the system gives the same id.
 5. **The fixtures are real and contain no personal data.** Each adapter keeps recorded answers of its source in `fixtures/`, with the expected reports. The places of the tests are public places, not the places of a real person.

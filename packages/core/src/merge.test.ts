@@ -1,7 +1,7 @@
 import { canonicalJson, random, seedsFrom, type Random } from "@mark1russell7/rigor-generators";
 import { describe, expect, it, vi } from "vitest";
 import type { Acknowledgment, ChannelId, Delivery, EndMark, Incident, MergeState, ObservationId, PersonId, Report, Severity, SourceId, Status } from "./contracts.ts";
-import { reportId } from "./ids.ts";
+import { CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER, capMessageKey, capSenderMark, reportId } from "./ids.ts";
 import { areasWithoutBlocks } from "./shapes.ts";
 import { EMPTY_STATE, acknowledgedLevel, add, endedReports, incidents, join, knowsReport, normalize, reportLookup, sentLevel, type IncidentOptions, type LinkRule, type MergeParts } from "./merge.ts";
 
@@ -54,11 +54,17 @@ function report(draft: Draft): Report {
     observation: "0".repeat(64) as ObservationId,
     parameters: {},
     ...rest,
-    id: reportId({ source, key: draft.key, sent }),
+    id: reportId({ source, key: draft.key, sent, sender: draft.parameters?.[CAP_SENDER_PARAMETER]?.[0] }),
     source,
     sent,
   };
 }
+
+/** The marks of the sender of a message, and of the senders of its references when one has another sender. */
+const marks = (sender: string, references?: readonly string[]): Record<string, readonly string[]> => ({
+  [CAP_SENDER_PARAMETER]: [capSenderMark(sender)!],
+  ...(references === undefined ? {} : { [CAP_REFERENCE_SENDERS_PARAMETER]: references.map((one) => capSenderMark(one)!) }),
+});
 
 const same = (a: unknown, b: unknown): void => expect(canonicalJson(a, { form: "json" })).toBe(canonicalJson(b, { form: "json" }));
 
@@ -90,6 +96,8 @@ function randomState(r: Random): MergeState {
         status: r.chance(0.9) ? "actual" : "test",
         // Two contents for one id: the merge keeps the smaller canonical JSON.
         headline: r.pick(["Tornado Warning", "Tornado Warning (copy)"]),
+        // Some reports have the mark of their sender, and others come from before the marks.
+        parameters: r.chance(0.5) ? marks(r.pick(["a@example.org", "b@example.org"]), r.chance(0.3) ? [r.pick(["a@example.org", "b@example.org"])] : undefined) : {},
       }),
     );
   }
@@ -313,6 +321,7 @@ describe("the groups of a list that changes (AL-116)", () => {
       correlation: r.chance(0.3) ? [{ system: "vtec", id: `KTOP.TO.W.${r.below(30)}` }] : [],
       headline: `Warning ${r.below(5)}`,
       status: r.chance(0.95) ? "actual" : "test",
+      parameters: r.chance(0.7) ? marks(r.pick(["a@example.org", "b@example.org", "c@example.org"])) : {},
     });
   }
 
@@ -509,6 +518,65 @@ describe("the incidents", () => {
     const list = incidents(randomState(random(11)), T0);
     expect(list.map((i) => i.anchor)).toEqual([...list.map((i) => i.anchor)].sort());
     for (const incident of list) expect(incident.anchor).toBe([...incident.reports].sort()[0]);
+  });
+});
+
+describe("the sender of a message", () => {
+  const A = "a@example.org";
+  const B = "b@example.org";
+  const cap = (sender: string, identifier: string, sent = T0): Report["correlation"] => [capMessageKey({ sender, identifier, sent })!];
+  const liveKeys = (reports: readonly Report[]): string[][] => incidents(normalize({ reports }), T0).flatMap((one) => (one.live ? [one.reports.map((id) => reports.find((x) => x.id === id)!.headline).sort()] : []));
+
+  it("ends only the alert of the sender of the reference, for two senders with one number", () => {
+    const first = report({ key: "123", parameters: marks(A), headline: "A" });
+    const second = report({ key: "123", parameters: marks(B), headline: "B" });
+    // The two messages have one number and one sent time, and they are two reports.
+    expect(first.id).not.toBe(second.id);
+    const cancel = report({ key: "124", references: ["123"], op: "cancel", sent: T0 + 60_000, parameters: marks(B) });
+    expect(liveKeys([first, second])).toEqual(expect.arrayContaining([["A"], ["B"]]));
+    expect(liveKeys([first, second, cancel])).toEqual([["A"]]);
+    // The cancel ends no alert of the other sender when the alert of its own sender is absent.
+    expect(liveKeys([first, cancel])).toEqual([["A"]]);
+  });
+
+  it("ends the alert that the reference of another sender names", () => {
+    const first = report({ key: "123", parameters: marks(A), headline: "A" });
+    const second = report({ key: "123", parameters: marks(B), headline: "B" });
+    const cancel = report({ key: "9", references: ["123"], op: "cancel", sent: T0 + 60_000, parameters: marks("state@example.org", [A]) });
+    expect(liveKeys([first, second, cancel])).toEqual([["B"]]);
+    const both = report({ key: "9", references: ["123", "123"], op: "cancel", sent: T0 + 60_000, parameters: marks("state@example.org", [A, B]) });
+    expect(liveKeys([first, second, both])).toEqual([]);
+  });
+
+  it("does not count the case and the spaces of a sender, and an empty sender has no mark", () => {
+    expect(capSenderMark(" A@Example.org ")).toBe(capSenderMark(A));
+    expect(capSenderMark(A)).not.toContain("example");
+    expect(capSenderMark(" ")).toBeUndefined();
+    expect(reportId({ source: "ipaws" as SourceId, key: "1", sent: T0, sender: undefined })).toBe(reportId({ source: "ipaws" as SourceId, key: "1", sent: T0 }));
+  });
+
+  it("joins a report of a copy with older code: a cancel of each form ends an alert of the other form", () => {
+    const older = report({ key: "123", headline: "older" });
+    const newer = report({ key: "123", parameters: marks(A), headline: "newer" });
+    const olderCancel = report({ key: "124", references: ["123"], op: "cancel", sent: T0 + 60_000 });
+    const newerCancel = report({ key: "124", references: ["123"], op: "cancel", sent: T0 + 60_000, parameters: marks(A) });
+    expect(liveKeys([older, newerCancel])).toEqual([]);
+    expect(liveKeys([newer, olderCancel])).toEqual([]);
+    expect(liveKeys([older, newer, newerCancel])).toEqual([]);
+    expect(incidents(normalize({ reports: [older, newer, olderCancel, newerCancel] }), T0)).toHaveLength(1);
+  });
+
+  it("takes the new form of a message in place of its older form, thus an older form with no end does not hold the incident", () => {
+    const older = report({ key: "123", correlation: cap(A, "123") });
+    const { expires: _expires, ...open } = older;
+    const newer = report({ key: "123", correlation: cap(A, "123"), parameters: marks(A), expires: T0 + 2 * HOUR });
+    const [one, ...rest] = incidents(normalize({ reports: [open, newer] }), T0);
+    expect(rest).toEqual([]);
+    expect(one).toMatchObject({ live: true, expires: T0 + 2 * HOUR });
+    expect(incidents(normalize({ reports: [open, newer] }), T0 + 2 * HOUR)[0]?.live).toBe(false);
+    // The older form of a message of another sender with the same number stays.
+    const other = report({ key: "123", correlation: cap(B, "123"), headline: "B" });
+    expect(liveKeys([other, newer])[0]).toContain("B");
   });
 });
 

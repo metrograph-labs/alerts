@@ -4,7 +4,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { NWS_DESCRIPTOR } from "./descriptor.ts";
 import { mapObservation, SOURCE_ID } from "./map.ts";
-import { isSameCode, isUgcCode, mainVtec, NWS_ORIGIN, parseVtec, PHENOMENA, vtecKey, type Vtec } from "@mark1russell7/alerts-format-nws";
+import { DEFAULT_END_PARAMETER, eventSpan, isSameCode, isUgcCode, mainVtec, NWS_ORIGIN, parseVtec, PHENOMENA, vtecKey, type Vtec } from "@mark1russell7/alerts-format-nws";
 import { CAP_CATEGORIES, CAP_CERTAINTY, CAP_CERTAINTY_ALIASES, CAP_NOT_ALERTS, CAP_OPERATIONS, CAP_RESPONSES, CAP_SEVERITY, CAP_STATUS, CAP_URGENCY } from "@mark1russell7/alerts-format-cap";
 
 const FIXTURES = new URL("../fixtures/", import.meta.url);
@@ -212,19 +212,23 @@ describe("the map of broken alerts", () => {
 });
 
 describe("the region codes of an alert", () => {
-  // Each NWS alert has UGC and SAME codes. Until the home of geography matches shapes, only a code
-  // area matches a watch. Thus an alert with no valid code reaches nobody.
+  // Each NWS alert has UGC and SAME codes. An alert with no readable area goes to each place of the US.
   const base = feature("nws-flw.json");
   const withGeocode = (geocode: unknown): unknown => ({ ...base, properties: { ...base.properties, geocode } });
-  const NO_CODE = { path: "properties.geocode", message: "the alert has no valid region code: no watch can match it", fatal: true };
+  const NO_AREA = { path: "properties.geocode", message: "the area has no readable form: the alert goes to each place in the region of its source", fatal: false, lossy: true };
+  const NO_CODE = { path: "properties.geocode", message: "the alert has no valid region code", fatal: false, lossy: true };
+  const REGION = ["US", "PR", "GU", "AS", "VI", "MP"].map((code) => ({ type: "code", system: "source-region", code }));
   const codesOf = (report: Report | undefined): unknown[] => (report?.areas ?? []).filter((area) => area.type === "code");
 
-  it("gives a fatal problem, and no report, for an alert with no geocode", () => {
+  it("gives the region of the source to an alert with no geocode and no shape, and its shape to an alert with a shape", () => {
     const { geocode: _geocode, ...properties } = base.properties;
-    expect(mapOne({ ...base, properties })).toEqual({
-      report: undefined,
-      problems: [{ path: "properties.geocode", message: "the alert has no geocode", fatal: false, lossy: true }, NO_CODE],
-    });
+    const lost = { path: "properties.geocode", message: "the alert has no geocode", fatal: false, lossy: true };
+    const wide = mapOne({ ...base, geometry: null, properties });
+    expect(wide.report?.areas).toEqual(REGION);
+    expect(wide.problems).toEqual([lost, NO_AREA]);
+    const shaped = mapOne({ ...base, properties });
+    expect(shaped.report?.areas.map((area) => area.type)).toEqual(["polygon"]);
+    expect(shaped.problems).toEqual([lost, NO_CODE]);
   });
 
   it.each([
@@ -233,11 +237,20 @@ describe("the region codes of an alert", () => {
     ["a geocode that is not an object", 5, ["properties.geocode"]],
     ["codes of an unknown form", { UGC: ["TX-Z-123"], SAME: ["48019"] }, ["properties.geocode.UGC[0]", "properties.geocode.SAME[0]"]],
     ["empty lists", { UGC: [], SAME: [] }, []],
-  ])("gives a fatal problem, and no report, for %s", (_name, geocode, paths) => {
-    const { report, problems } = mapOne(withGeocode(geocode));
-    expect(report).toBeUndefined();
-    expect(problems.filter((problem) => !problem.fatal).map((problem) => problem.path)).toEqual(paths);
-    expect(problems.filter((problem) => problem.fatal)).toEqual([NO_CODE]);
+  ])("gives the region of the source and a lossy problem for %s and no shape", (_name, geocode, paths) => {
+    const { report, problems } = mapOne({ ...(withGeocode(geocode) as object), geometry: null });
+    expect(report?.areas).toEqual(REGION);
+    expect(problems.map((problem) => problem.path)).toEqual([...paths, NO_AREA.path]);
+    expect(problems.at(-1)).toEqual(NO_AREA);
+    expect(problems.some((problem) => problem.fatal)).toBe(false);
+  });
+
+  it("gives the region for a shape that the map cannot read and one bad code, and no region to a cancel", () => {
+    const bad = { ...(withGeocode({ UGC: ["TXZ123", "TX-Z-124"], SAME: ["048019"] }) as Record<string, any>), geometry: { type: "Polygon", coordinates: [] } };
+    expect(mapOne(bad).report?.areas.slice(-REGION.length)).toEqual(REGION);
+    const properties = (bad as Record<string, any>)["properties"];
+    const cancel = mapOne({ ...bad, properties: { ...properties, messageType: "Cancel", geocode: {} } }).report;
+    expect([cancel?.op, cancel?.areas]).toEqual(["cancel", []]);
   });
 
   it("keeps the valid codes of a report, and gives a problem for each code of an unknown form", () => {
@@ -252,9 +265,9 @@ describe("the region codes of an alert", () => {
     ]);
   });
 
-  it("gives a report with a valid region code, or a fatal problem, when one field of a recorded alert changes", () => {
+  it("gives a report with a readable area or the region of the source, or a fatal problem, when one field of a recorded alert changes", () => {
     const valid = (area: Report["areas"][number]): boolean =>
-      area.type !== "code" || (area.system === "ugc" || area.system === "ugc-fire" ? isUgcCode(area.code) : area.system === "same" && isSameCode(area.code));
+      area.type !== "code" || (area.system === "ugc" || area.system === "ugc-fire" ? isUgcCode(area.code) : area.system === "source-region" || (area.system === "same" && isSameCode(area.code)));
     const change = fc.constantFrom(...NAMES).chain((name) =>
       fc.tuple(
         fc.constant(name),
@@ -273,12 +286,25 @@ describe("the region codes of an alert", () => {
             : { ...source.properties, geocode: { ...source.properties.geocode, [inner]: value } };
         const result = mapObservation(observe(JSON.stringify({ ...source, properties })));
         const [report] = result.reports;
-        if (report !== undefined) return report.areas.some((area) => area.type === "code") && report.areas.every(valid);
+        if (report !== undefined) return (report.op === "cancel" || report.areas.length > 0) && report.expires !== undefined && report.areas.every(valid);
         // An acknowledgment or an error message of CAP is not an alert, and gives no report and no problem.
         const notAlert = outer === "messageType" && typeof value === "string" && ["ack", "error"].includes(value.trim().toLowerCase());
         return notAlert || result.problems.some((problem) => problem.fatal);
       }),
     );
+  });
+});
+
+describe("an alert with no expiry time", () => {
+  const base = feature("nws-flw.json");
+  const without = (fields: Record<string, unknown>): Report | undefined => mapOne({ ...base, properties: { ...base.properties, expires: undefined, ...fields } }).report;
+
+  it("ends at the end of its event, or after the longest time of its kind", () => {
+    const ends = "2027-01-02T00:00:00-06:00";
+    const known = without({ ends });
+    expect([known?.expires, known?.parameters[DEFAULT_END_PARAMETER]]).toEqual([Date.parse(ends), ["event"]]);
+    const open = without({ ends: null, onset: null, parameters: {} });
+    expect([open?.expires, open?.parameters[DEFAULT_END_PARAMETER]]).toEqual([Date.parse(base.properties.sent) + eventSpan("FL"), ["kind"]]);
   });
 });
 

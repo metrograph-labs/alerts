@@ -19,9 +19,12 @@ export const NWS_API_SOURCE = "nws-api" as SourceId;
 
 /**
  * The countries and territories of the US warning system, as ISO 3166 codes. The NWS and IPAWS send alerts for each of
- * them. The NWS API, IPAWS and NWWS-OI sources use this coverage.
+ * them. An alert of the NWS API, IPAWS or NWWS-OI with an area that has no readable form goes to each of them.
  */
-export const US_COVERAGE: readonly Area[] = ["US", "PR", "GU", "AS", "VI", "MP"].map((code) => ({ type: "code", system: "iso3166", code }));
+export const US_REGIONS: readonly string[] = ["US", "PR", "GU", "AS", "VI", "MP"];
+
+/** The regions of `US_REGIONS` as areas. The descriptors of the sources use them. */
+export const US_COVERAGE: readonly Area[] = US_REGIONS.map((code) => ({ type: "code", system: "iso3166", code }));
 
 /** The VTEC offices that do not have the form `K` and three letters, by their ids of three letters. */
 const OWN_OFFICES: Readonly<Record<string, string>> = {

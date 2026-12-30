@@ -110,7 +110,8 @@ export type Position = readonly [lon: number, lat: number];
  * The code of a region in one system of codes: `state`, `same`, `ugc`, `fips`, `iso3166` and others. The
  * system `ugc` holds the NWS forecast zones and counties (`KSZ083`, `KSC173`). The system `ugc-fire` holds the NWS fire
  * weather zones (`KSZ083` too). A fire zone and a forecast zone can have one code and different outlines. The system `same`
- * holds the SAME county codes (`020173`).
+ * holds the SAME county codes (`020173`). The system `source-region` holds the region of the source of an alert with an area
+ * that has no readable form (`SOURCE_REGION_SYSTEM`).
  */
 export interface RegionCode {
   readonly system: string;

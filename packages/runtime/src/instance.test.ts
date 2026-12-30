@@ -1340,6 +1340,9 @@ describe("openInstance", () => {
     const alerts = net.exchanges.map((exchange) => new URL(exchange.url)).filter((url) => url.pathname === "/alerts/active");
     expect(alerts.map((url) => url.search)).toContain("?area=TX");
     expect(alerts.filter((url) => url.searchParams.has("zone"))).toEqual([]);
+    // A place with only a position gets its state from the outlines. Its regions follow, for an alert with an area that has no readable form.
+    const bare = open(store(SECRETS), { ...CONFIG, places: [{ ...CONFIG.places[0]!, codes: [] }] }, 0, TEST_FETCH_LIMIT, { transport: withZones(network()), shapes: cache });
+    expect(bare.instance.runtime.config.places[0]?.codes).toEqual(expect.arrayContaining([{ system: "ugc", code: "TXZ230" }, { system: "source-region", code: "US" }]));
   });
 
   it("starts no refresh of the shapes before a pass after the good start (AL-75)", async () => {

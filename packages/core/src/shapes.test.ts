@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Position } from "./contracts.ts";
-import type { MapRegion } from "./map.ts";
-import { regionDistanceKm, regionsNear, shapeAreaKm2 } from "./shapes.ts";
+import type { MapRegion, MapShape } from "./map.ts";
+import { elementAreas, regionDistanceKm, regionsNear, shapeAreaKm2 } from "./shapes.ts";
 
 // Two squares of one degree with a shared edge at the longitude -95, and a circle to the south.
 const square = (west: number): Position[] => [
@@ -95,5 +95,38 @@ describe("shapeAreaKm2", () => {
   it("gives undefined for a shape that geo refuses or a circle with no area", () => {
     expect(shapeAreaKm2({ type: "polygon", rings: [[[0, 0], [1, 0], [0, 0]]] })).toBeUndefined();
     expect(shapeAreaKm2({ type: "circle", center: [0, 0], radiusKm: 0 })).toBeUndefined();
+  });
+});
+
+describe("elementAreas", () => {
+  const [good, bad] = [zone.shapes[0]!, refused.shapes[0]!];
+  const sedgwick = { codes: [{ system: "ugc", code: "KSC173" }], readable: true };
+  const malformed = { codes: [], readable: false };
+  const readable = (shapes: readonly (MapShape | undefined)[], codes: readonly (typeof sedgwick)[], block?: string): boolean => elementAreas({ shapes, codes, block }).readable;
+
+  it("is readable with each code, or with each shape of a block", () => {
+    expect(readable([], [sedgwick])).toBe(true);
+    expect(readable([undefined], [sedgwick])).toBe(true);
+    expect(readable([good], [])).toBe(true);
+    expect(readable([good], [malformed], "b")).toBe(true);
+    // With no block, the area is the union of its parts, and the lost code can name a place outside the shape.
+    expect(readable([good], [malformed])).toBe(false);
+  });
+
+  it("is not readable with nothing, with a lost part, or with a shape that geo refuses", () => {
+    expect(readable([], [])).toBe(false);
+    expect(readable([], [sedgwick, malformed])).toBe(false);
+    for (const block of [undefined, "b"]) {
+      expect(readable([undefined], [], block)).toBe(false);
+      expect(readable([good, undefined], [], block)).toBe(false);
+      expect(readable([bad], [], block)).toBe(false);
+    }
+  });
+
+  it("gives the codes no block when only some shapes of the block are readable", () => {
+    const blocks = (shapes: readonly (MapShape | undefined)[]): unknown[] => elementAreas({ shapes, codes: [sedgwick], block: "b" }).areas.map((area) => (area.type === "place" ? undefined : [area.type, area.block]));
+    expect(blocks([good])).toEqual([["polygon", "b"], ["code", "b"]]);
+    expect(blocks([undefined])).toEqual([["code", "b"]]);
+    expect(blocks([good, undefined])).toEqual([["polygon", "b"], ["code", undefined]]);
   });
 });
