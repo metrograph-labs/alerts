@@ -217,6 +217,8 @@ The rules of each adapter:
    - The message starts with a line that tells of the unread area (`NO_AREA_LINE`).
    - The areas that the map can read stay in the report. A cancel gets no region, because it reaches no person by a place.
    - A place with no known country does not match such an area.
+   - A second source can carry the same message with an area that its map reads. Then the incident does not have the region.
+   - Without such a copy, the region stays until a cancel or an update of its source ends the report, or until the report expires.
    A report with no area, no subject and no address has no place, for example a cancel with no info block or a space weather event of the whole Earth. The schema accepts it, and it reaches no person by a place (AL-157).
    The fetch step checks each report of the map with `reportSchema`. A report that fails it is a lossy problem, and the log does not get it. Thus the log keeps only reports that the other copies accept.
 3. **The descriptor tells the truth about dependencies.** `origins` names the authorities whose messages the source carries. `dependsOn` names the failure domains outside the cell: providers, CDNs, carriers, transmitters. Each id starts with its kind, for example `cdn:akamai`. `uses` names the resources of the cell: `internet`, `dns`, `power`, `receiver`. The coverage uses both.
@@ -431,6 +433,7 @@ The cell is the copy of the system on one machine. Its internet link, its DNS re
 - A source covers a kind when one of its prefixes has the kind. A source of a part of the kind does not count.
 - A source with `exact: true` covers only the codes of its list. It does not cover a code below them.
 - The runtime examines the kinds of `coverageKinds`: each code that a source of the configuration claims, and each code of `DANGER_TO_LIFE_CODES`. The second list has each code at or below a kind of `LIFE_SAFETY_KINDS`. Thus a kind of danger to life that no source claims is a gap, and the health shows it.
+- A source with no exact list can claim a prefix, for example `met`. With codes below it in the list, the prefix has a row only at a place that such a source covers. At each other place, the codes show the gaps.
 - A source covers a place when its coverage is `global`, or when a code of its coverage holds a code of the place (`regionContains`).
 - With `containing`, the coverage adds the codes of the regions that hold each code of the place, and then their codes. The runtime gives `containingCodes` of the NWS format. A zone, a fire zone or a county gets its state (`state`) and its country (`iso3166`), and a county gets the code of the other system. A territory gets its own country code, not `US`. A marine zone gets no code. Thus a place with only a zone code has no false gap.
 - A SAME code of a part of a county does not hold the full county. This rule errs on the safe side for the coverage: a source of a part does not hide a gap.

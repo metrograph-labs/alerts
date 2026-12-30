@@ -57,14 +57,13 @@ export const DANGER_TO_LIFE_CODES: readonly string[] = Object.keys(TAXONOMY).fil
  * a source claims, and each code of `DANGER_TO_LIFE_CODES`. Thus the coverage shows the gap of a kind of danger to life that
  * no source claims.
  *
- * - A prefix is not in the list when an exact source or `DANGER_TO_LIFE_CODES` has a code below it. The codes below it take its
- *   place. Else a place that an exact source covers shows a gap of the whole prefix.
+ * - A prefix of a source stays in the list, also with codes below it. `coverage` examines such a prefix only at the places of
+ *   its source. Else a place that an exact source covers shows a gap of the whole prefix.
  * - A kind of the system itself, for example a test message, is not a danger. It is not in the list.
  */
 export function coverageKinds(sources: readonly Pick<SourceDescriptor, "kinds" | "exact">[]): string[] {
   const exact = new Set([...sources.flatMap((source) => (source.exact === true ? source.kinds : [])), ...DANGER_TO_LIFE_CODES]);
-  const parents = new Set([...exact].flatMap((code) => code.split(".").map((_, end, parts) => parts.slice(0, end).join("."))));
-  const broad = sources.flatMap((source) => (source.exact === true ? [] : source.kinds)).filter((kind) => !parents.has(kind));
+  const broad = sources.flatMap((source) => (source.exact === true ? [] : source.kinds));
   return [...new Set([...broad, ...exact])].filter((kind) => categoryOf(kind) !== "system");
 }
 
@@ -167,6 +166,9 @@ export function requiredFor(policy: CoveragePolicy, kind: string): number {
  * of the kinds. The sources of each coverage are in the order of the input. With `containing`, a
  * source of a region that holds a code of a place covers that place.
  *
+ * A prefix can have a code below it in the list of the kinds. Then the prefix has a row only at a place that one of its
+ * sources covers. At each other place, the codes below it show the gaps.
+ *
  * @throws RangeError when `containing` gives more than `MAX_PLACE_CODES` codes for one place.
  */
 export function coverage(input: CoverageInput, policy: CoveragePolicy = DEFAULT_COVERAGE_POLICY): Coverage[] {
@@ -196,16 +198,29 @@ export function coverageCandidates(input: Pick<CoverageInput, "sources" | "place
   return sourcesOfKinds(input.sources, input).map(({ place, kind, sources }) => ({ place, kind, sources: sources.map((source) => source.id) }));
 }
 
+/** This function gives the kinds of a list with one or more kinds below them in the list, for example `met` with `met.fog`. */
+function kindsAbove(kinds: readonly string[]): ReadonlySet<string> {
+  const parents = new Set(kinds.flatMap((code) => code.split(".").map((_, end, parts) => parts.slice(0, end).join("."))));
+  return new Set(kinds.filter((kind) => parents.has(kind)));
+}
+
 /**
  * This function gives the sources of a list that cover each kind at each place. The order is the places and then the
  * kinds. The claims of each kind do not depend on the place, and the reach of each source does not depend on the kind. Thus
  * the function calculates each of them one time.
  */
-function sourcesOfKinds(sources: readonly SourceDescriptor[], input: Pick<CoverageInput, "places" | "kinds" | "containing">): { place: PlaceId; kind: string; sources: SourceDescriptor[] }[] {
-  const claimed = input.kinds.map((kind) => ({ kind, sources: sources.filter((source) => claims(source, kind)) }));
+function sourcesOfKinds(sources: readonly SourceDescriptor[], input: Pick<CoverageInput, "sources" | "places" | "kinds" | "containing">): { place: PlaceId; kind: string; sources: SourceDescriptor[] }[] {
+  const above = kindsAbove(input.kinds);
+  // A category root and each other prefix that is not a danger to life. A danger to life has a row at each place.
+  const claimed = input.kinds.map((kind) => ({
+    kind,
+    sources: sources.filter((source) => claims(source, kind)),
+    only: above.has(kind) && !DANGER_TO_LIFE_CODES.includes(kind) ? input.sources.filter((source) => source.exact !== true && claims(source, kind)) : undefined,
+  }));
   return expandedPlaces(input).flatMap((place) => {
-    const near = new Set(sources.filter((source) => reaches(source, place)));
-    return claimed.map((entry) => ({ place: place.id, kind: entry.kind, sources: entry.sources.filter((source) => near.has(source)) }));
+    const near = new Set(input.sources.filter((source) => reaches(source, place)));
+    const rows = claimed.filter((entry) => entry.only === undefined || entry.only.some((source) => near.has(source)));
+    return rows.map((entry) => ({ place: place.id, kind: entry.kind, sources: entry.sources.filter((source) => near.has(source)) }));
   });
 }
 

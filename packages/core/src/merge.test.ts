@@ -1,7 +1,8 @@
 import { canonicalJson, random, seedsFrom, type Random } from "@mark1russell7/rigor-generators";
 import { describe, expect, it, vi } from "vitest";
-import type { Acknowledgment, ChannelId, Delivery, EndMark, Incident, MergeState, ObservationId, PersonId, Report, Severity, SourceId, Status } from "./contracts.ts";
-import { CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER, capMessageKey, capSenderMark, reportId } from "./ids.ts";
+import type { Acknowledgment, Area, ChannelId, Delivery, EndMark, Incident, MergeState, ObservationId, PersonId, Report, ReportId, Severity, SourceId, Status } from "./contracts.ts";
+import { sourceRegion } from "./assess.ts";
+import { CAP_MESSAGE_SYSTEM, CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER, capMessageKey, capSenderMark, reportId } from "./ids.ts";
 import { areasWithoutBlocks } from "./shapes.ts";
 import { EMPTY_STATE, acknowledgedLevel, add, endedReports, incidents, join, knowsReport, normalize, reportLookup, sentLevel, type IncidentOptions, type LinkRule, type MergeParts } from "./merge.ts";
 
@@ -85,10 +86,11 @@ function randomState(r: Random): MergeState {
         origin: r.pick(["nws", "usgs"]),
         sent: T0 + r.below(3) * 60_000,
         references: r.chance(0.4) ? [`k${event}.${r.below(3)}`] : [],
-        correlation: r.chance(0.5) ? [{ system: "vtec", id: `KTOP.TO.W.${event}` }] : [],
+        // Some reports are copies of one CAP message.
+        correlation: [...(r.chance(0.5) ? [{ system: "vtec", id: `KTOP.TO.W.${event}` }] : []), ...(r.chance(0.4) ? [{ system: CAP_MESSAGE_SYSTEM, id: `m${event}` }] : [])],
         // Two sizes of area, so that the rule of the copies replaces some reports and keeps others. Some areas have
-        // a block key, so that the laws also hold when the merge puts the report id before the key.
-        areas: (r.chance(0.5) ? ["KSZ083"] : ["KSZ083", "KSZ084"]).map((code) => ({ type: "code" as const, system: "ugc", code, ...(blocked ? { block: "info[0].area[0]" } : {}) })),
+        // a block key, so that the laws also hold when the merge puts the report id before the key. Some have the region of the source.
+        areas: r.chance(0.2) ? [...(r.chance(0.5) ? [{ type: "code" as const, system: "ugc", code: "KSZ083" }] : []), ...sourceRegion(["US"])] : (r.chance(0.5) ? ["KSZ083"] : ["KSZ083", "KSZ084"]).map((code) => ({ type: "code" as const, system: "ugc", code, ...(blocked ? { block: "info[0].area[0]" } : {}) })),
         // An unknown value takes a value of its event, so the laws also hold for the fill.
         severity: r.pick(["unknown", "moderate", "severe", "extreme"] as const),
         urgency: r.pick(["unknown", "expected", "immediate"] as const),
@@ -577,6 +579,52 @@ describe("the sender of a message", () => {
     // The older form of a message of another sender with the same number stays.
     const other = report({ key: "123", correlation: cap(B, "123"), headline: "B" });
     expect(liveKeys([other, newer])[0]).toContain("B");
+  });
+});
+
+describe("an alert with the region of its source", () => {
+  const code = (value: string): Area => ({ type: "code", system: "ugc", code: value });
+  const REGION = sourceRegion(["PR", "US"]);
+  const VTEC = [{ system: "vtec", id: "KTOP.TO.W.0001" }];
+  const MESSAGE = [...VTEC, capMessageKey({ sender: "nws@example.org", identifier: "1", sent: T0 })!];
+  const only = (reports: readonly Report[]) => {
+    const found = incidents(normalize({ reports }), T0);
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  };
+
+  it("ends with a cancel of each code that the map could read, and also with a cancel of no code", () => {
+    const alert = report({ key: "1", areas: [code("KSZ083"), ...REGION] });
+    expect(only([alert])).toMatchObject({ live: true, areas: [code("KSZ083"), ...REGION] });
+    for (const areas of [[code("KSZ083")], []]) expect(only([alert, report({ key: "2", op: "cancel", references: ["1"], sent: T0 + 1, areas })]).live).toBe(false);
+    // A cancel of one of two codes ends a part. The rest and the region stay.
+    const two = report({ key: "1", areas: [code("KSZ083"), code("KSZ084"), ...REGION] });
+    expect(only([two, report({ key: "2", op: "cancel", references: ["1"], sent: T0 + 1, areas: [code("KSZ083")] })])).toMatchObject({ live: true, areas: [code("KSZ084"), ...REGION] });
+  });
+
+  it("does not go to the region when a copy of the same message has a good area, in each order", () => {
+    const good = report({ key: "1", source: "nws-api", areas: [code("KSZ083")], correlation: MESSAGE });
+    for (const areas of [REGION, [code("KSZ083"), ...REGION]]) {
+      const bad = report({ key: "1", source: "ipaws", areas, correlation: MESSAGE });
+      for (const reports of [[good, bad], [bad, good]]) expect(only(reports)).toMatchObject({ live: true, corroboration: 1, areas: [code("KSZ083")] });
+      // The cancel of the good copy then ends the two copies.
+      const cancel = report({ key: "2", source: "nws-api", op: "cancel", references: ["1"], sent: T0 + 1, areas: [code("KSZ083")], correlation: VTEC });
+      expect(only([good, bad, cancel]).live).toBe(false);
+    }
+  });
+
+  it("keeps the region when no copy tells the area", () => {
+    const bad = report({ key: "1", source: "ipaws", areas: [code("KSZ083"), ...REGION], correlation: MESSAGE });
+    // A later message of the event names the code of the alert, and not the area that nobody read.
+    const later = report({ key: "2", source: "nws-api", sent: T0 + 1, areas: [code("KSZ083")], correlation: VTEC });
+    expect(only([bad, later]).areas).toEqual(expect.arrayContaining(REGION));
+    // The two copies have the bad area.
+    const same = report({ key: "1", source: "nws-api", areas: [code("KSZ083"), ...REGION], correlation: MESSAGE });
+    expect(only([bad, same]).areas).toEqual(expect.arrayContaining(REGION));
+    // A message with two reports, and the copy has only one of them.
+    const [first, second] = [bad, report({ key: "1", source: "ipaws", headline: "part", areas: [code("KSZ084")], correlation: MESSAGE })];
+    const part = { ...second, id: "f".repeat(64) as ReportId };
+    expect(only([first, part, report({ key: "1", source: "nws-api", areas: [code("KSZ084")], correlation: MESSAGE })]).areas).toEqual(expect.arrayContaining(REGION));
   });
 });
 

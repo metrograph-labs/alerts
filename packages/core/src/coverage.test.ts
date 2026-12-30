@@ -67,16 +67,42 @@ describe("the kinds of danger to life", () => {
     expect(coverageKinds([{ kinds: ["market.halt"] }])).toEqual(["market.halt", ...DANGER_TO_LIFE_CODES]);
   });
 
-  it("puts the codes of an exact source in the place of a prefix above them, and keeps each other prefix", () => {
+  it("keeps each prefix of a source, next to the codes below it", () => {
     const kinds = coverageKinds([{ kinds: ["met", "cbrne", "geo.earthquake", "hydro"] }, { kinds: ["met.fog", "met.fog.freezing"], exact: true }]);
-    expect(kinds).not.toContain("met");
-    expect(kinds).not.toContain("cbrne");
-    expect(kinds).toEqual(expect.arrayContaining(["met.fog", "met.fog.freezing", "geo.earthquake", "hydro"]));
+    expect(kinds).toEqual(expect.arrayContaining(["met", "cbrne", "met.fog", "met.fog.freezing", "geo.earthquake", "hydro"]));
     expect(new Set(kinds).size).toBe(kinds.length);
   });
 
   it("has no kind of the system itself", () => {
     expect(coverageKinds([{ kinds: ["system"] }, { kinds: ["system.test", "met.fog"], exact: true }])).toEqual(["met.fog", ...DANGER_TO_LIFE_CODES]);
+  });
+});
+
+describe("a prefix with codes below it", () => {
+  const berlin: WatchedPlace = { id: "place:de" as PlaceId, codes: [{ system: "iso3166", code: "DE" }], bufferKm: 0 };
+  const feed = source("feed", { kinds: ["met", "env"], coverage: [{ type: "code", system: "iso3166", code: "DE" }] });
+  const nws = source("nws", { kinds: ["met.fog", TORNADO], exact: true, coverage: US });
+  const rows = (state: HealthState) => {
+    const input = { sources: [feed, nws], places: [KANSAS, berlin], kinds: coverageKinds([feed, nws]) };
+    const found = coverage({ ...input, health: [healthOf("feed", state), healthOf("nws", "healthy")] });
+    // The candidates and the coverage have the same rows in the same order.
+    expect(coverageCandidates(input).map(({ place, kind }) => [place, kind])).toEqual(found.map(({ place, kind }) => [place, kind]));
+    return (place: PlaceId, kind: string) => found.find((entry) => entry.place === place && entry.kind === kind);
+  };
+
+  it("has a row at a place of its source, also when the source is down", () => {
+    for (const kind of ["met", "env"]) {
+      expect(rows("healthy")(berlin.id, kind)).toMatchObject({ sources: ["feed"], independent: 1, required: 1 });
+      expect(coverageShort(rows("failing")(berlin.id, kind)!)).toBe(true);
+    }
+  });
+
+  it("has no row at a place of the exact source only, and each code below it has a row", () => {
+    expect(rows("healthy")(KANSAS.id, "met")).toBeUndefined();
+    expect(rows("healthy")(KANSAS.id, "met.fog")).toMatchObject({ sources: ["nws"] });
+    // A prefix with no code below it has a row at each place, as before.
+    expect(rows("healthy")(KANSAS.id, "hydro")).toBeUndefined();
+    expect(rows("healthy")(KANSAS.id, TORNADO)).toMatchObject({ sources: ["nws"], required: 2 });
   });
 });
 

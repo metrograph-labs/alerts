@@ -28,6 +28,7 @@ import type {
   Urgency,
 } from "./contracts.ts";
 import { LEVELS } from "./contracts.ts";
+import { isSourceRegion } from "./assess.ts";
 import { CAP_MESSAGE_SYSTEM, CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER } from "./ids.ts";
 
 /** The merge state with no part. */
@@ -592,6 +593,8 @@ export interface LeavingInput {
  * - A report that stays has the origin of the candidate. Thus the corroboration of the incident stays.
  * - No key of rule 1 of the candidate is in the group with a mark of the sender and also with no mark. Such a key connects
  *   reports with no shared key, and the test of the shared keys does not read it.
+ * - No other report that stays has a CAP message of the candidate and the region of its source. The candidate can be the
+ *   copy that tells the area of that report.
  *
  * The test of each candidate reads the reports that stay after the earlier candidates leave. The function tests the
  * candidates again until no candidate leaves. Thus a second call with the reports that stay gives no report.
@@ -619,6 +622,15 @@ export function leavingReports({ state, group: ids, order, at, ended, link }: Le
   }
   // The keys of rule 1 that some reports of the group have with a mark of the sender and others have with no mark.
   const mixed = new Set(group.flatMap((report) => openKeys(report).filter((key) => members.has(key))));
+  // The reports with the region of their source, for each key of a CAP message.
+  const regions = new Map<string, Report[]>();
+  for (const report of group.filter(hasSourceRegion)) {
+    report.correlation.forEach((key, index) => {
+      if (key.system !== CAP_MESSAGE_SYSTEM) return;
+      const shared = shareKeys(report)[1 + report.references.length + index]!;
+      regions.set(shared, [...(regions.get(shared) ?? []), report]);
+    });
+  }
   const leaving: ReportId[] = [];
   const left = new Set<ReportId>();
   for (let again = true; again; ) {
@@ -642,6 +654,8 @@ export function leavingReports({ state, group: ids, order, at, ended, link }: Le
       const events = correlations.flatMap((key) => [...(members.get(key) ?? [])].filter((other) => other !== report && other.origin === report.origin));
       // The rule of the copies: a later report of an event states the codes of the earlier one.
       if (events.some((other) => other.sent < report.sent)) continue;
+      // The candidate can tell the area of a copy with the region of its source.
+      if (keys.some((key) => regions.get(key)?.some((other) => other !== report && !left.has(other.id)) === true)) continue;
       // An unknown value of a later report of an event takes the value of the latest earlier report that is not a cancel.
       const unknown = (other: Report): boolean => other.severity === "unknown" || other.urgency === "unknown" || other.certainty === "unknown";
       if (report.op !== "cancel" && events.some((other) => other.sent >= report.sent && unknown(other))) continue;
@@ -819,8 +833,41 @@ const lineValues = (line: IncidentLine): string => canonical([line.kind, line.se
 // The text of a region code, as one key for a set.
 const codeText = (area: Extract<Area, { type: "code" }>): string => JSON.stringify([area.system, area.code]);
 
+// The region codes of a report. The region of its source (`sourceRegion`) is not a code of the message, so no later message
+// names it. It is not in the set: with it, a cancel of each code of the message looks as a cancel of a part.
 function codesOf(report: Report): ReadonlySet<string> {
-  return new Set(report.areas.flatMap((area) => (area.type === "code" ? [codeText(area)] : [])));
+  return new Set(report.areas.flatMap((area) => (area.type === "code" && !isSourceRegion(area) ? [codeText(area)] : [])));
+}
+
+// True for a report with an area that its map did not read (`sourceRegion`).
+const hasSourceRegion = (report: Report): boolean => report.areas.some(isSourceRegion);
+
+// The ids of the CAP messages that a report carries (`capMessageKey`).
+const messagesOf = (report: Report): string[] => report.correlation.flatMap((key) => (key.system === CAP_MESSAGE_SYSTEM ? [key.id] : []));
+
+/**
+ * This function gives the reports with the region of their source whose area another source tells. Such a copy of the same
+ * CAP message has an area in each of its reports, and none of them is the region of a source. One message can
+ * have two or more reports, each with its own area. Thus the copy must have the same count of reports or more.
+ */
+function readByCopy(group: readonly Report[]): ReadonlySet<ReportId> {
+  const found = new Set<ReportId>();
+  if (!group.some(hasSourceRegion)) return found;
+  const byMessage = new Map<string, Map<string, Report[]>>();
+  for (const report of group) {
+    for (const message of messagesOf(report)) {
+      let sources = byMessage.get(message);
+      if (sources === undefined) byMessage.set(message, (sources = new Map<string, Report[]>()));
+      sources.set(report.source, [...(sources.get(report.source) ?? []), report]);
+    }
+  }
+  for (const sources of byMessage.values()) {
+    for (const [source, reports] of sources) {
+      const copies = [...sources].some(([other, held]) => other !== source && held.length >= reports.length && held.every((report) => report.areas.length > 0 && !hasSourceRegion(report)));
+      if (copies) for (const report of reports) if (hasSourceRegion(report)) found.add(report.id);
+    }
+  }
+  return found;
 }
 
 /** The later statements of the codes of the reports of a group. */
@@ -829,7 +876,7 @@ interface Statements {
   readonly superseded: ReadonlySet<ReportId>;
   /** For each report, the codes of it that a later statement names. */
   readonly later: ReadonlyMap<ReportId, ReadonlySet<string>>;
-  /** The reports with one or more codes, each of which has a later statement (the rule of the copies). */
+  /** The reports with one or more codes, each of which has a later statement (the rule of the copies). A copy can also tell the region of a report. */
   readonly replaced: ReadonlySet<ReportId>;
 }
 
@@ -846,6 +893,9 @@ interface Statements {
  * one CAP message with a mark ends the report of the same message with no mark. A report is replaced when each of its codes has a
  * later statement. Thus a cancel of the NWS also ends the copy of that alert from IPAWS. The rows of IEM, one
  * for each county, end the NWS message of two counties.
+ *
+ * The region of a source (`sourceRegion`) stays until a reference ends its report. A copy of the same message with a good area
+ * is the exception (`readByCopy`). The region then has a statement, also with the same sent time.
  *
  * For each code, the latest reports that name it stay, so no later statement of a code is lost. A code with no
  * later statement keeps its report live, and a report with no code is not replaced. When the update of the rest
@@ -897,9 +947,20 @@ function statementsOf(group: readonly Report[], byEvent: Events): Statements {
       }
     }
   }
+  const read = readByCopy(group);
   const replaced = new Set<ReportId>();
   for (const report of group) {
     const own = codes.get(report.id)!;
+    if (hasSourceRegion(report)) {
+      // With no copy, an area that nobody read stays. Thus the report stays, also when each code of it has a later statement.
+      if (!read.has(report.id)) continue;
+      state(
+        report,
+        report.areas.flatMap((area) => (area.type === "code" && isSourceRegion(area) ? [codeText(area)] : [])),
+      );
+      // The copy has each area of a report that has only the region.
+      if (report.areas.every(isSourceRegion)) replaced.add(report.id);
+    }
     const stated = later.get(report.id);
     if (own.size > 0 && stated !== undefined && [...own].every((code) => stated.has(code))) replaced.add(report.id);
   }

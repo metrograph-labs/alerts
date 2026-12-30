@@ -1,8 +1,9 @@
 import { canonicalJson, random, seedsFrom, type Random } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import type { Acknowledgment, ChannelId, Delivery, EndMark, Incident, MergeState, ObservationId, PersonId, Report, ReportId, SourceId } from "./contracts.ts";
-import { CAP_SENDER_PARAMETER, capSenderMark, reportId } from "./ids.ts";
-import { acknowledgedLevel, add, EMPTY_STATE, incidents, join, normalize, sentLevel, type IncidentOptions } from "./merge.ts";
+import { sourceRegion } from "./assess.ts";
+import { CAP_MESSAGE_SYSTEM, CAP_SENDER_PARAMETER, capSenderMark, reportId } from "./ids.ts";
+import { acknowledgedLevel, add, EMPTY_STATE, incidents, join, leavingReports, normalize, sentLevel, type IncidentOptions } from "./merge.ts";
 import { allRetirements, lateRetirements, pruneTombstones, QUIET_HORIZON, retire, retirements, RETENTION_HORIZON, TOMBSTONE_LIFE, type DormantRule, type QuietRule } from "./retention.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
@@ -13,11 +14,12 @@ const person = "person-1" as PersonId;
 const pushover = "pushover" as ChannelId;
 
 interface Draft extends Partial<Omit<Report, "id" | "source">> {
+  readonly source?: string;
   readonly key: string;
 }
 
 function report(draft: Draft): Report {
-  const source = "nws-api" as SourceId;
+  const source = (draft.source ?? "nws-api") as SourceId;
   const sent = draft.sent ?? T0;
   return {
     origin: "nws",
@@ -304,6 +306,8 @@ describe("the tombstones", () => {
 // A random state over a span of days, so that some incidents are inside the horizon and some are not.
 function randomState(r: Random): MergeState {
   const reports: Report[] = [];
+  // Half of the states have copies of CAP messages from a second source, and reports with the region of their source.
+  const copies = r.chance(0.5);
   for (let i = r.int(1, 10); i > 0; i -= 1) {
     const event = r.below(5);
     const sent = T0 + r.below(20) * 12 * HOUR;
@@ -312,7 +316,10 @@ function randomState(r: Random): MergeState {
       sent,
       received: sent + r.below(3) * 60_000,
       references: r.chance(0.4) ? [`k${event}.${r.below(3)}`] : [],
-      correlation: r.chance(0.4) ? [{ system: "vtec", id: `KTOP.TO.W.${event}` }] : [],
+      correlation: [...(r.chance(0.4) ? [{ system: "vtec", id: `KTOP.TO.W.${event}` }] : []), ...(copies && r.chance(0.4) ? [{ system: CAP_MESSAGE_SYSTEM, id: `m${event}` }] : [])],
+      source: copies && r.chance(0.3) ? "ipaws" : "nws-api",
+      // Some reports have the region of their source, because their map did not read an area.
+      ...(copies && r.chance(0.3) ? { areas: [...(r.chance(0.5) ? [{ type: "code" as const, system: "ugc", code: "KSZ083" }] : []), ...sourceRegion(["US"])] } : {}),
       op: r.pick(["alert", "update", "cancel"] as const),
       kind: r.pick([
         { code: "met.tornado", significance: "warning", label: "Tornado Warning" },
@@ -487,10 +494,29 @@ describe("the late retirements of a live incident (AL-177)", () => {
     expect(lateAt(normalize({ reports: stream("chain") }), STREAM_AT, LINK)).toEqual([]);
   });
 
+  it("keeps the copy that tells the area of a report with the region of its source", () => {
+    const vtec = { system: "vtec", id: "KTOP.TO.W.0001" };
+    const message = { system: CAP_MESSAGE_SYSTEM, id: "m1" };
+    const bad = report({ key: "1", source: "ipaws", correlation: [vtec, message], areas: [...sourceRegion(["US"])], expires: T0 + 9 * HOUR });
+    const good = report({ key: "1", correlation: [vtec, message] });
+    const update = report({ key: "2", op: "update", references: ["1"], sent: T0 + HOUR, correlation: [vtec], expires: T0 + 9 * HOUR });
+    const at = T0 + 2 * HOUR;
+    const leaving = (reports: readonly Report[]) => {
+      const state = normalize({ reports });
+      const [one, ...rest] = incidents(state, at);
+      expect(rest).toEqual([]);
+      return leavingReports({ state, group: one!.reports, order: one!.reports, at, ended: new Set(), link: undefined });
+    };
+    // Without the good copy, the area of the bad copy is the region again.
+    expect(leaving([bad, good, update])).toEqual([]);
+    // With an area in each copy, the first report leaves.
+    expect(leaving([{ ...bad, areas: good.areas, expires: at - 1 }, good, update])).toContain(good.id);
+  });
+
   it.each(SEEDS)("keeps each incident, its values and the levels of a person, with each link option (seed %i)", (seed) => {
     const r = random(seed);
     let leftCount = 0;
-    for (let round = 0; round < 80; round += 1) {
+    for (let round = 0; round < 160; round += 1) {
       const state = randomState(r);
       const at = T0 + r.int(5, 40) * 12 * HOUR;
       const horizon = r.pick([DAY, 3 * DAY, RETENTION_HORIZON]);
