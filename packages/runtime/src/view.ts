@@ -5,6 +5,7 @@
  * view again at that time.
  */
 import {
+  DEFAULT_COVERAGE_POLICY,
   DEFAULT_LINK_POLICY,
   advanceHealth,
   balanceUnreadAt,
@@ -28,6 +29,9 @@ import {
   memoryLowAt,
   LOOP_BLOCK_WINDOW,
   coverage,
+  coverageHoldAt,
+  coverageLosses,
+  downSince,
   incidents,
   latenessStep,
   lateSources,
@@ -67,6 +71,7 @@ import {
   type Expectation,
   type Incident,
   type Instant,
+  type HealthStep,
   type Lateness,
   type LatenessFolds,
   type LimitRule,
@@ -76,6 +81,7 @@ import {
   type RouteLoad,
   type SourceDescriptor,
   type Duration,
+  type SourceId,
   type SourceClearConfig,
   type SourceHealth,
   type StatusTracks,
@@ -115,6 +121,8 @@ export interface ViewConfig extends FoldContext {
   readonly channelDown?: ChannelDownConfig;
   /** The policy of the end of the line of a down source (AL-75). Each absent field has its default of the core. */
   readonly sourceClear?: SourceClearConfig;
+  /** The hold time of a loss of the coverage with no active threat. The default is `DEFAULT_COVERAGE_HOLD` of the core. */
+  readonly coverageHold?: Duration;
   /** The stack of the alert chain (AL-90). With it, each view gives the state of each function of the chain to the system reports. */
   readonly chain?: Chain;
   /** The persons with status messages. Without them, the copy makes no status, and each open line of a status stays open. */
@@ -263,9 +271,12 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const checks = carriages(state.merge, found, config.expectations);
   const { lateness: late, folds: next } = latenessStep(checks, config.expectations, at, ruleOf(config.delay), folds);
   const covered = coverage({ sources: config.sources, health, late: lateSources(late), places: config.places, kinds: config.kinds, containing: placeContaining }, config.coverage);
+  const candidates = candidatesOf(config);
+  const losses = coverageLosses({ sources: config.sources, coverage: covered, candidates, down: downTimes(config, steps, late) }, config.coverage);
+  const hold = config.coverageHold === undefined ? {} : { coverageHold: config.coverageHold };
   const status = config.statuses === undefined ? undefined : statusStep({ watches: config.statuses, incidents: found, reports: state.merge.reports, places: config.places, assess: config.assess, sources: config.sources, health, lines: state.lines, copy, copies, tracks: statusTracks }, at);
   // The gaps of a place that are not life-safety and have one grade are one line (AL-241). Thus a new source adds no line for each person.
-  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), drillsTold: drillMissesTold(state.merge.reports), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(status === undefined ? {} : { statuses: status.notices }), ...(integrity === undefined ? {} : { integrity }), ...(memory === undefined ? {} : { memory }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
+  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, losses, ...hold, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), drillsTold: drillMissesTold(state.merge.reports), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(status === undefined ? {} : { statuses: status.notices }), ...(integrity === undefined ? {} : { integrity }), ...(memory === undefined ? {} : { memory }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
   // An incident that expires changes the threats, thus its end is a timer too.
   const ends = found.flatMap((incident) => (incident.live && incident.expires !== undefined && incident.expires > at ? [incident.expires] : []));
   // The handover of the facts of a shared account is a timer too, because this copy then reports a low balance.
@@ -279,8 +290,24 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const darkEnd = darkEndAt(darkSpans({ gaps: state.gaps ?? [], steps: state.steps, blocks: state.blocks, period: pollPeriod(config.sources) }, at));
   // The end of the clear time of each source that is up with an open line is a timer too (AL-75).
   const cleared = sourceClearAt(step.lines, { sources: config.sources, health, ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }) }, at);
-  const wakeAt = earliest([status?.wakeAt, ...steps.map((entry) => entry.wakeAt), ...late.map((entry) => entry.wakeAt), ...ends, ...unread, ...cleared, ...blocked, stepped === undefined ? undefined : stepped.at + CLOCK_STEP_WINDOW, darkEnd, recovered === undefined ? undefined : recovered.at + LOG_RECOVERY_WINDOW]);
-  return { at, health, incidents: found, lateness: late, coverage: covered, candidates: candidatesOf(config), step, ...(status === undefined ? {} : { statusTracks: status.tracks }), ...(wakeAt === undefined ? {} : { wakeAt }), folds: next };
+  // The end of the hold time of each loss of the coverage is a timer too.
+  const holds = coverageHoldAt(step.lines, hold, at);
+  const wakeAt = earliest([status?.wakeAt, ...steps.map((entry) => entry.wakeAt), ...late.map((entry) => entry.wakeAt), ...ends, ...unread, ...cleared, ...holds, ...blocked, stepped === undefined ? undefined : stepped.at + CLOCK_STEP_WINDOW, darkEnd, recovered === undefined ? undefined : recovered.at + LOG_RECOVERY_WINDOW]);
+  return { at, health, incidents: found, lateness: late, coverage: covered, candidates, step, ...(status === undefined ? {} : { statusTracks: status.tracks }), ...(wakeAt === undefined ? {} : { wakeAt }), folds: next };
+}
+
+// The start of the down time of each source that does not count for the coverage now. A source that is late counts from the
+// first start of its lateness. A source with no known start is not in the map.
+function downTimes(config: ViewConfig, steps: readonly HealthStep[], late: readonly Lateness[]): ReadonlyMap<SourceId, Instant> {
+  const { up } = config.coverage ?? DEFAULT_COVERAGE_POLICY;
+  const isLate = late.filter((entry) => entry.state === "late");
+  return new Map(
+    config.sources.flatMap((source, index) => {
+      const { track, health } = steps[index]!;
+      const since = earliest([...isLate.filter((entry) => entry.to === source.id).map((entry) => entry.since), up.includes(health.state) ? undefined : downSince(track, source)]);
+      return since === undefined ? [] : [[source.id, since] as const];
+    }),
+  );
 }
 
 // The timers of the memory watch (AL-285): the end of the hold of the low memory, and the end of the window of the latest stop.

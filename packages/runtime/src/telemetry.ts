@@ -21,7 +21,7 @@
 import { readFile } from "node:fs/promises";
 import { startNodeContext, type NodeContext, type NodeContextOptions } from "@mark1russell7/otel-ts/node/context";
 import { withRuntimeMetrics, type StoppableTelemetry } from "@mark1russell7/otel-ts/node/env";
-import { STATUS_KIND, type Instant, type Report } from "@mark1russell7/alerts";
+import { COVERAGE_KIND, STATUS_KIND, type Instant, type Report } from "@mark1russell7/alerts";
 import { logs, metrics, SeverityNumber, type Logger, type LogRecord, type Meter } from "@opentelemetry/api";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
 
@@ -217,6 +217,25 @@ export function countStatus(reports: readonly Report[], meter: Meter = metrics.g
     const [level] = report.parameters["level"] ?? [];
     messages.add(1, { "alerts.status.type": report.kind.code.slice(STATUS_KIND.length + 1), ...(level === undefined ? {} : { "alerts.level": level }) });
   }
+}
+
+/** The name of the counter of the reports of the losses of the coverage. */
+export const COVERAGE_LOSSES_METRIC = "alerts.coverage.losses";
+
+/**
+ * This function counts the reports of the losses of the coverage of a pass. The attribute `alerts.coverage.state` is
+ * `held` in the hold time, `severe` after it or during a threat, and `ended` at the end of each coverage line.
+ * No attribute names a kind or a place.
+ */
+export function countLosses(reports: readonly Report[], meter: Meter = metrics.getMeter(SERVICE_NAME)): void {
+  const states = reports.flatMap((report) => {
+    if (report.kind.code !== COVERAGE_KIND && !report.kind.code.startsWith(`${COVERAGE_KIND}.`)) return [];
+    if (report.op === "cancel") return ["ended"];
+    return report.parameters["since"] === undefined ? [] : [report.severity === "minor" ? "held" : "severe"];
+  });
+  if (states.length === 0) return;
+  const losses = meter.createCounter(COVERAGE_LOSSES_METRIC, { unit: "{report}", description: "The reports of the losses of the coverage, by their state." });
+  for (const state of states) losses.add(1, { "alerts.coverage.state": state });
 }
 
 /**

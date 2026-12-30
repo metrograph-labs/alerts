@@ -156,6 +156,8 @@ CorrelationKey: build/index.d.ts#CorrelationKey
 Coverage: build/index.d.ts#Coverage
 CoverageCandidates: build/index.d.ts#CoverageCandidates
 CoverageInput: build/index.d.ts#CoverageInput
+CoverageLoss: build/index.d.ts#CoverageLoss
+CoverageLossInput: build/index.d.ts#CoverageLossInput
 CoverageNeed: build/index.d.ts#CoverageNeed
 CoveragePolicy: build/index.d.ts#CoveragePolicy
 Cursor: build/index.d.ts#Cursor
@@ -167,6 +169,7 @@ DEFAULT_BASELINE: build/index.d.ts#DEFAULT_BASELINE
 DEFAULT_CHANNEL_DOWN: build/index.d.ts#DEFAULT_CHANNEL_DOWN
 DEFAULT_CHECK_IN_LADDER: build/index.d.ts#DEFAULT_CHECK_IN_LADDER
 DEFAULT_CHECK_IN_SCHEDULE: build/index.d.ts#DEFAULT_CHECK_IN_SCHEDULE
+DEFAULT_COVERAGE_HOLD: build/index.d.ts#DEFAULT_COVERAGE_HOLD
 DEFAULT_COVERAGE_POLICY: build/index.d.ts#DEFAULT_COVERAGE_POLICY
 DEFAULT_ENTRY_MAX: build/index.d.ts#DEFAULT_ENTRY_MAX
 DEFAULT_FAIL_AFTER: build/index.d.ts#DEFAULT_FAIL_AFTER
@@ -838,6 +841,8 @@ copyWeatherRadioSchema: build/index.d.ts#copyWeatherRadioSchema
 correlationKeySchema: build/index.d.ts#correlationKeySchema
 coverage: build/index.d.ts#coverage
 coverageCandidates: build/index.d.ts#coverageCandidates
+coverageHoldAt: build/index.d.ts#coverageHoldAt
+coverageLosses: build/index.d.ts#coverageLosses
 coverageSchema: build/index.d.ts#coverageSchema
 coverageShort: build/index.d.ts#coverageShort
 cursorSchema: build/index.d.ts#cursorSchema
@@ -861,6 +866,7 @@ digestTimeOf: build/index.d.ts#digestTimeOf
 dimensionIdSchema: build/index.d.ts#dimensionIdSchema
 distinctShapes: build/index.d.ts#distinctShapes
 downChannels: build/index.d.ts#downChannels
+downSince: build/index.d.ts#downSince
 driftCommandConfigSchema: build/index.d.ts#driftCommandConfigSchema
 driftConfigSchema: build/index.d.ts#driftConfigSchema
 driftStages: build/index.d.ts#driftStages
@@ -1350,6 +1356,7 @@ export interface AlertConfig {
   readonly channelDown?: ChannelDownConfig;
   readonly channelReach?: ChannelReachConfig;
   readonly sourceClear?: SourceClearConfig;
+  readonly coverageHold?: Duration;
   readonly sendLimit?: SendLimitConfig;
   readonly throttle?: ThrottleConfig;
   readonly tell?: TellConfig;
@@ -2282,6 +2289,21 @@ export interface CoverageInput {
   readonly containing?: (code: RegionCode) => readonly RegionCode[];
 }
 
+### build/index.d.ts#CoverageLoss
+export interface CoverageLoss {
+  readonly place: PlaceId;
+  readonly kind: string;
+  readonly since: Instant;
+}
+
+### build/index.d.ts#CoverageLossInput
+export interface CoverageLossInput {
+  readonly sources: readonly SourceDescriptor[];
+  readonly coverage: readonly Coverage[];
+  readonly candidates: readonly CoverageCandidates[];
+  readonly down: ReadonlyMap<SourceId, Instant>;
+}
+
 ### build/index.d.ts#CoverageNeed
 export interface CoverageNeed {
   readonly kinds: readonly string[];
@@ -2322,6 +2344,9 @@ export declare const DEFAULT_CHECK_IN_LADDER: CheckInLadder;
 
 ### build/index.d.ts#DEFAULT_CHECK_IN_SCHEDULE
 export declare const DEFAULT_CHECK_IN_SCHEDULE: CheckInSchedule;
+
+### build/index.d.ts#DEFAULT_COVERAGE_HOLD
+export declare const DEFAULT_COVERAGE_HOLD: Duration;
 
 ### build/index.d.ts#DEFAULT_COVERAGE_POLICY
 export declare const DEFAULT_COVERAGE_POLICY: CoveragePolicy;
@@ -5602,6 +5627,8 @@ export interface SystemSnapshot {
   readonly coverage: readonly Coverage[];
   readonly coverageGroups?: boolean;
   readonly threats: readonly Threat[];
+  readonly losses?: readonly CoverageLoss[];
+  readonly coverageHold?: Duration;
   readonly lateness?: readonly Lateness[];
   readonly quotas?: readonly ChannelQuota[];
   readonly balances?: readonly ProviderBalance[];
@@ -6298,6 +6325,12 @@ export declare function coverage(input: CoverageInput, policy?: CoveragePolicy):
 ### build/index.d.ts#coverageCandidates
 export declare function coverageCandidates(input: Pick<CoverageInput, "sources" | "places" | "kinds" | "containing">): CoverageCandidates[];
 
+### build/index.d.ts#coverageHoldAt
+export declare function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold">, at: Instant): Instant[];
+
+### build/index.d.ts#coverageLosses
+export declare function coverageLosses(input: CoverageLossInput, policy?: CoveragePolicy): CoverageLoss[];
+
 ### build/index.d.ts#coverageSchema
 export declare const coverageSchema: z.ZodType<Coverage, Coverage>;
 
@@ -6366,6 +6399,9 @@ export declare function distinctShapes(shapes: readonly MapShape[]): MapShape[];
 
 ### build/index.d.ts#downChannels
 export declare function downChannels(lines: SystemLines, copy: string): ChannelId[];
+
+### build/index.d.ts#downSince
+export declare function downSince(track: HealthTrack, descriptor: Pick<HealthSource, "interval">): Instant;
 
 ### build/index.d.ts#driftCommandConfigSchema
 export declare const driftCommandConfigSchema: z.ZodType<DriftCommandConfig, DriftCommandConfig>;
@@ -6526,7 +6562,7 @@ export declare function foreignIncidents(reports: readonly {
 } | undefined), sources: ReadonlySet<string> | undefined): (incident: Pick<Incident, "anchor" | "reports">) => boolean;
 
 ### build/index.d.ts#gapGrade
-export declare function gapGrade(entry: Coverage, threatened: boolean): {
+export declare function gapGrade(entry: Coverage, threatened: boolean, held?: boolean): {
   readonly severity: Severity;
   readonly urgency: Urgency;
 };

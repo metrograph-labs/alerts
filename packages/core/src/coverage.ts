@@ -8,7 +8,7 @@
  */
 import { minimumHittingSet, type HittingSetChoice } from "@mark1russell7/collections/graph";
 import { CONTEXT_KINDS, hasKind, LIFE_SAFETY_KINDS, regionContains } from "./assess.ts";
-import type { Coverage, HealthState, PlaceId, RegionCode, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
+import type { Coverage, HealthState, Instant, PlaceId, RegionCode, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
 import { CELL_RESOURCES } from "./contracts.ts";
 import { isShape, shapeDistanceKm } from "./shapes.ts";
 
@@ -178,6 +178,66 @@ function expandedPlaces(input: Pick<CoverageInput, "places" | "containing">): re
  */
 export function coverageShort(entry: Coverage): boolean {
   return entry.required > 0 && (!entry.proven || entry.independent < entry.required);
+}
+
+/** The start of the loss of the coverage of one kind at one place. */
+export interface CoverageLoss {
+  readonly place: PlaceId;
+  readonly kind: string;
+  /** The time from which the sources that were up were too few for the policy. */
+  readonly since: Instant;
+}
+
+/** What the starts of the losses need: the coverage, the sources of each kind, and the down times. */
+export interface CoverageLossInput {
+  readonly sources: readonly SourceDescriptor[];
+  /** The coverage at this time, from `coverage`. */
+  readonly coverage: readonly Coverage[];
+  /** The sources that cover each kind at each place, whatever their health, from `coverageCandidates`. */
+  readonly candidates: readonly CoverageCandidates[];
+  /** The start of the down time of each source that does not count at this time (`downSince`). A source with no start here counts as always down. */
+  readonly down: ReadonlyMap<SourceId, Instant>;
+}
+
+/**
+ * This function gives the start of each loss of the coverage: each count of independent domains that is below the policy.
+ * The start is the first time from which the sources that were still up were too few. Thus a second source that goes
+ * down later does not move the start of a loss.
+ *
+ * A loss with no known start is not in the list. That is a gap of the configuration, or a gap of sources with no down time.
+ */
+export function coverageLosses(input: CoverageLossInput, policy: CoveragePolicy = DEFAULT_COVERAGE_POLICY): CoverageLoss[] {
+  const byId = new Map(input.sources.map((source) => [source.id, source]));
+  const candidates = new Map(input.candidates.map((entry) => [lossKey(entry.place, entry.kind), entry.sources]));
+  return input.coverage.flatMap((entry) => {
+    if (entry.independent >= entry.required) return [];
+    const up = new Set(entry.sources);
+    const down = (candidates.get(lossKey(entry.place, entry.kind)) ?? []).flatMap((id) => {
+      const since = input.down.get(id);
+      return up.has(id) || since === undefined ? [] : [{ id, since }];
+    });
+    // The sources that were up just after a time: the sources that are up now and each source that went down later.
+    const shortAfter = (time: Instant): boolean => {
+      const then = [...up, ...down.filter((source) => source.since > time).map((source) => source.id)].flatMap((id) => byId.get(id) ?? []);
+      return coverageOf(entry.place, entry.kind, then, entry.required, policy).independent < entry.required;
+    };
+    if (down.length === 0 || shortAfter(Number.NEGATIVE_INFINITY)) return [];
+    const times = [...new Set(down.map((source) => source.since))].sort((a, b) => a - b);
+    // Each later time has fewer sources. Thus the first short time comes from a search of the halves.
+    let low = 0;
+    let high = times.length - 1;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (shortAfter(times[middle]!)) high = middle;
+      else low = middle + 1;
+    }
+    return [{ place: entry.place, kind: entry.kind, since: times[low]! }];
+  });
+}
+
+/** This function gives one key for a place and a kind. */
+function lossKey(place: PlaceId, kind: string): string {
+  return JSON.stringify([place, kind]);
 }
 
 function coverageOf(place: Coverage["place"], kind: string, sources: readonly SourceDescriptor[], required: number, policy: CoveragePolicy): Coverage {

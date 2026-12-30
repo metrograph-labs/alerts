@@ -414,6 +414,11 @@ export interface AlertConfig {
    */
   readonly sourceClear?: SourceClearConfig;
   /**
+   * The hold time of a loss of the coverage with no active threat, in milliseconds. Before it, the loss is in the log with no
+   * push. After it, the loss is severe. Without it, the time is 5 minutes (`DEFAULT_COVERAGE_HOLD`). At 0, a loss has no hold time.
+   */
+  readonly coverageHold?: Duration;
+  /**
    * The send limit of each person (AL-72): the most new escalations of each level below `life-safety` in one window,
    * over all the copies. Each field that is absent keeps its default (`DEFAULT_SEND_LIMITS`).
    */

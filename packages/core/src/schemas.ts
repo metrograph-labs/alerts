@@ -2018,6 +2018,7 @@ export const alertConfigSchema: z.ZodType<AlertConfig, AlertConfig> = schemaOf<A
       channelDown: channelDownConfigSchema.exactOptional(),
       channelReach: channelReachConfigSchema.exactOptional(),
       sourceClear: sourceClearConfigSchema.exactOptional(),
+      coverageHold: durationSchema.exactOptional(),
       sendLimit: sendLimitConfigSchema.exactOptional(),
       throttle: throttleConfigSchema.exactOptional(),
       tell: tellConfigSchema.exactOptional(),
