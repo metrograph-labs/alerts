@@ -1634,6 +1634,10 @@ describe("the down channels in the passes of the runtime (AL-65)", () => {
     ]);
 
     up = true;
+    // The end of the hold time of the coverage loss is a timer before the next probe. Its pass does no probe.
+    expect(pass.wakeAt).toBe(T0 + 5 * MINUTE);
+    await clock.advance(pass.wakeAt! - clock.now());
+    pass = await runtime.pass();
     await clock.advance(pass.wakeAt! - clock.now());
     const ended = await runtime.pass();
     expect(probes.at(-1)).toBe(T0 + 8 * MINUTE);

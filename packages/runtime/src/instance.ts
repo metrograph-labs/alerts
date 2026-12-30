@@ -1980,6 +1980,7 @@ export function openInstance(options: InstanceOptions): Instance {
       ...(config.link === undefined ? {} : { link: config.link }),
       ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }),
       ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }),
+      ...(config.coverageHold === undefined ? {} : { coverageHold: config.coverageHold }),
       ...(chain === undefined ? {} : { chain }),
       // The status messages of the persons. The list is also present with no person, thus a status that leaves the configuration ends its lines.
       statuses: statusWatches(config, recipients),

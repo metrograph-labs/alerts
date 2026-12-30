@@ -53,7 +53,7 @@ import type {
 } from "./contracts.ts";
 import { SYSTEM_SOURCE } from "./contracts.ts";
 import { channelDownPolicy, runOpens, type ChannelDownConfig, type ChannelDownPolicy, type ChannelRun, type ChannelSnapshot } from "./channel-down.ts";
-import { coverageShort } from "./coverage.ts";
+import { coverageShort, type CoverageLoss } from "./coverage.ts";
 import { DARK_ROUNDS, darkSpans, type DarkCause, type DarkSpan, type FetchGap } from "./host-dark.ts";
 import type { Exhaustion } from "./delivery.ts";
 import { drillVerdict, watchedDrillMiss, watchedDrillReportAt, type DrillConfig, type DrillRun, type DrillWatch, type DrillWatchMiss } from "./drill.ts";
@@ -208,6 +208,23 @@ export function sourceClearAt(lines: SystemLines, snapshot: Pick<SystemSnapshot,
     const end = health.since + sourceClearTime(policy, descriptors.get(health.source));
     return end > at ? [end] : [];
   });
+}
+
+/**
+ * The hold time of a loss of the coverage with no active threat, when the configuration does not give it: 5 minutes. A loss
+ * is severe only after it. Two failed reads in a row make a source `failing`. On 2026-12-30, that gave three losses, and each
+ * one ended after approximately 1 minute. Five minutes is five times that length. A loss with no threat can wait that long, because
+ * no warning is live. A warning of the kind at the place ends the hold at once.
+ */
+export const DEFAULT_COVERAGE_HOLD: Duration = 5 * 60_000;
+
+/**
+ * This function gives the end times after `at` of the hold times of the open coverage lines. The runtime wakes at these
+ * times. Thus a loss that lasts becomes severe on time, also when no fetch is due.
+ */
+export function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold">, at: Instant): Instant[] {
+  const hold = snapshot.coverageHold ?? DEFAULT_COVERAGE_HOLD;
+  return [...openLosses(lines).values()].flatMap((loss) => (loss.since !== undefined && loss.since + hold > at ? [loss.since + hold] : []));
 }
 
 /** The stages of an incident that make a gap of the coverage more dangerous. An incident with no stage also counts. */
@@ -512,6 +529,13 @@ export interface SystemSnapshot {
   readonly coverageGroups?: boolean;
   /** The places and the kinds with a live watch or warning. The function `threats` gives them. */
   readonly threats: readonly Threat[];
+  /**
+   * The starts of the losses of the coverage (`coverageLosses`). With this list, a loss with no threat has a hold time
+   * before it is severe. A loss with no entry starts at the time of its first snapshot. With no list, a loss has no hold time.
+   */
+  readonly losses?: readonly CoverageLoss[];
+  /** The hold time of a loss with no threat. The default is `DEFAULT_COVERAGE_HOLD`. At 0, each loss is severe at once. */
+  readonly coverageHold?: Duration;
   /** The lateness of the sources that carry the reports of other sources. Each `late` entry is a condition. */
   readonly lateness?: readonly Lateness[];
   /**
@@ -893,10 +917,12 @@ export function recentRecovery(recoveries: readonly LogRecovery[], at: Instant):
  *
  * - No independent source during a threat of the kind: `extreme` and `immediate`.
  * - Fewer independent sources than the policy needs: `severe` and `expected`.
+ * - The same loss in its hold time (`held`), with no threat of the kind: `minor` and `future`. It reaches the digest at most.
  * - A count that the search did not prove: `moderate` and `expected`.
  */
-export function gapGrade(entry: Coverage, threatened: boolean): { readonly severity: Severity; readonly urgency: Urgency } {
+export function gapGrade(entry: Coverage, threatened: boolean, held = false): { readonly severity: Severity; readonly urgency: Urgency } {
   if (entry.independent === 0 && threatened) return { severity: "extreme", urgency: "immediate" };
+  if (entry.independent < entry.required && held && !threatened) return { severity: "minor", urgency: "future" };
   if (entry.independent < entry.required) return { severity: "severe", urgency: "expected" };
   return { severity: "moderate", urgency: "expected" };
 }
@@ -922,6 +948,9 @@ export function gapGrade(entry: Coverage, threatened: boolean): { readonly sever
  * - Each open status message of a person (`statusStep`). The report is private.
  * - Each family of a store with no entry at the end of its window after the start, or with an open line and no entry.
  *
+ * A loss of the coverage with no threat is `minor` in its hold time, and its line keeps the start of the loss. Thus a
+ * restart does not start the hold time again.
+ *
  * An open line with no condition in the snapshot ends with a cancel. Equal snapshots give no new report.
  */
 export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: Instant): SystemStep {
@@ -941,15 +970,17 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     if (entry.state === "late") conditions.set(lateName(entry.expectation), lateCondition(entry, titles));
   }
   const groups = new Map<string, GroupEntry[]>();
+  const lossOf = lossReader(lines, snapshot, at);
   for (const entry of snapshot.coverage) {
     if (!coverageShort(entry)) continue;
     const threatened = snapshot.threats.some((threat) => threat.place === entry.place && hasKind([entry.kind], threat.kind));
+    const loss = lossOf(entry, threatened);
     if (snapshot.coverageGroups !== true || hasKind(LIFE_SAFETY_KINDS, entry.kind)) {
-      conditions.set(coverageName(entry.place, entry.kind), coverageCondition(entry, threatened));
+      conditions.set(coverageName(entry.place, entry.kind), coverageCondition(entry, threatened, loss));
       continue;
     }
-    const name = coverageGroupName(entry.place, gapGrade(entry, threatened).severity);
-    groups.set(name, [...(groups.get(name) ?? []), { ...entry, threatened }]);
+    const name = coverageGroupName(entry.place, gapGrade(entry, threatened, loss?.held).severity);
+    groups.set(name, [...(groups.get(name) ?? []), { ...entry, threatened, loss }]);
   }
   for (const [name, entries] of groups) conditions.set(name, coverageGroupCondition(entries));
   for (const quota of snapshot.quotas ?? []) {
@@ -1361,8 +1392,68 @@ function coverageGroupName(place: PlaceId, severity: Severity): string {
   return `coverage/${encodeURIComponent(place)}/grade:${severity}`;
 }
 
-/** A short coverage in a group, with the threat of its kind at its place. */
-type GroupEntry = Coverage & { readonly threatened: boolean };
+/** A loss of the coverage: its start, and if it is in its hold time. */
+interface Loss {
+  readonly since: Instant;
+  readonly held: boolean;
+}
+
+/** A short coverage in a group, with the threat of its kind at its place and its loss. */
+type GroupEntry = Coverage & { readonly threatened: boolean; readonly loss: Loss | undefined };
+
+/** The loss of one kind at one place in an open line. A line in its hold time has the start of the loss. */
+interface OpenLoss {
+  readonly since?: Instant;
+  /** The line is `severe` or `extreme`. Thus the persons know of the loss, and it gets no new hold time. */
+  readonly told: boolean;
+}
+
+/** This function gives the losses of the open coverage lines, by the name of the kind line of their place and kind. */
+function openLosses(lines: SystemLines): Map<string, OpenLoss> {
+  const found = new Map<string, OpenLoss>();
+  for (const [name, line] of Object.entries(lines.open)) {
+    if (!name.startsWith("coverage/")) continue;
+    const facts = JSON.parse(line.facts) as LossFacts & { readonly place: PlaceId; readonly severity?: unknown; readonly kinds?: readonly LossFacts[] };
+    const told = facts.severity === "severe" || facts.severity === "extreme";
+    for (const { kind, since } of facts.kinds ?? [facts]) {
+      if (typeof kind === "string") found.set(coverageName(facts.place, kind), { told, ...(typeof since === "number" ? { since } : {}) });
+    }
+  }
+  return found;
+}
+
+/** The part of the facts of a coverage line that tells of one loss. */
+interface LossFacts {
+  readonly kind?: unknown;
+  readonly since?: unknown;
+}
+
+/**
+ * This function gives the reader of the losses of one snapshot. The reader gives `undefined` for a gap with no loss, and for
+ * each gap of a snapshot with no list of the losses.
+ *
+ * - The start is the earliest of the start in the open line, the start in the snapshot and `at`.
+ * - A loss is in its hold time while less than the hold time passed. A threat or an open line that told it ends the hold time.
+ */
+function lossReader(lines: SystemLines, snapshot: SystemSnapshot, at: Instant): (entry: Coverage, threatened: boolean) => Loss | undefined {
+  const { losses } = snapshot;
+  if (losses === undefined) return () => undefined;
+  const hold = snapshot.coverageHold ?? DEFAULT_COVERAGE_HOLD;
+  const starts = new Map(losses.map((loss) => [coverageName(loss.place, loss.kind), loss.since]));
+  const open = openLosses(lines);
+  return (entry, threatened) => {
+    if (entry.independent >= entry.required) return undefined;
+    const name = coverageName(entry.place, entry.kind);
+    const line = open.get(name);
+    const since = Math.min(at, starts.get(name) ?? at, line?.since ?? at);
+    return { since, held: !threatened && line?.told !== true && at - since < hold };
+  };
+}
+
+/** The sentence of the start of a loss, or no sentence. */
+function lossText(loss: Loss | undefined): string[] {
+  return loss === undefined ? [] : [`The loss started at ${new Date(loss.since).toISOString()}.`];
+}
 
 /** This function gives the kinds of the facts of a coverage line, as canonical JSON: one kind, or the kinds of a group. */
 function factsKinds(text: string): readonly string[] {
@@ -1902,17 +1993,19 @@ function lateCondition(entry: Lateness, titles: ReadonlyMap<SourceId, string>): 
   };
 }
 
-function coverageCondition(entry: Coverage, threatened: boolean): Condition {
-  const grade = gapGrade(entry, threatened);
+function coverageCondition(entry: Coverage, threatened: boolean, loss: Loss | undefined): Condition {
+  const grade = gapGrade(entry, threatened, loss?.held);
   const lines = [
     entry.independent === 0
       ? `No source that is up covers ${entry.kind} at this place.`
       : `A fault of ${entry.faults.join(", ")} stops each source that covers ${entry.kind} at this place.`,
     ...(entry.proven ? [] : ["The search did not prove the count, so the true count can be smaller."]),
     ...(entry.commonResources.length === 0 ? [] : [`Each of these sources uses the ${entry.commonResources.join(", ")} of this place.`]),
+    ...lossText(loss),
   ];
   return {
-    facts: { place: entry.place, kind: entry.kind, ...grade, independent: entry.independent, required: entry.required, proven: entry.proven, faults: entry.faults },
+    // The start is a fact only in the hold time. Thus an open line that told of its loss before gets no update.
+    facts: { place: entry.place, kind: entry.kind, ...grade, independent: entry.independent, required: entry.required, proven: entry.proven, faults: entry.faults, ...heldSince(loss) },
     kind: { code: `${COVERAGE_KIND}.${entry.kind}`, label: `Coverage of ${entry.kind}` },
     ...grade,
     response: entry.independent === 0 ? ["monitor"] : ["assess"],
@@ -1927,8 +2020,14 @@ function coverageCondition(entry: Coverage, threatened: boolean): Condition {
       proven: [String(entry.proven)],
       faults: entry.faults,
       sources: entry.sources,
+      ...(loss === undefined ? {} : { since: [String(loss.since)] }),
     },
   };
+}
+
+/** The start of a loss in the facts of its line: only in the hold time. */
+function heldSince(loss: Loss | undefined): LossFacts {
+  return loss?.held === true ? { since: loss.since } : {};
 }
 
 /**
@@ -1939,20 +2038,23 @@ function coverageCondition(entry: Coverage, threatened: boolean): Condition {
 function coverageGroupCondition(entries: readonly GroupEntry[]): Condition {
   const sorted = [...entries].sort((a, b) => compareCodeUnits(a.kind, b.kind));
   const first = sorted[0]!;
-  if (sorted.length === 1) return coverageCondition(first, first.threatened);
-  const grade = gapGrade(first, first.threatened);
+  if (sorted.length === 1) return coverageCondition(first, first.threatened, first.loss);
+  const grade = gapGrade(first, first.threatened, first.loss?.held);
+  const starts = sorted.flatMap((entry) => (entry.loss === undefined ? [] : [entry.loss]));
+  const earliest = starts.reduce<Loss | undefined>((first, loss) => (first === undefined || loss.since < first.since ? loss : first), undefined);
   const none = sorted.filter((entry) => entry.independent === 0);
   const lines = [
     ...(none.length === 0 ? [] : [`No source that is up covers ${none.map((entry) => entry.kind).join(", ")} at this place.`]),
     ...sorted.filter((entry) => entry.independent > 0).map((entry) => `A fault of ${entry.faults.join(", ")} stops each source that covers ${entry.kind} at this place.`),
     ...(sorted.every((entry) => entry.proven) ? [] : ["The search did not prove each count, so a true count can be smaller."]),
+    ...lossText(earliest),
   ];
   const union = (pick: (entry: GroupEntry) => readonly string[]): string[] => [...new Set(sorted.flatMap(pick))].sort(compareCodeUnits);
   return {
     facts: {
       place: first.place,
       ...grade,
-      kinds: sorted.map((entry) => ({ kind: entry.kind, independent: entry.independent, required: entry.required, proven: entry.proven, faults: entry.faults })),
+      kinds: sorted.map((entry) => ({ kind: entry.kind, independent: entry.independent, required: entry.required, proven: entry.proven, faults: entry.faults, ...heldSince(entry.loss) })),
     },
     kind: { code: COVERAGE_KIND, label: `Coverage of ${countOf(sorted.length, "kind")}` },
     ...grade,
@@ -1966,6 +2068,7 @@ function coverageGroupCondition(entries: readonly GroupEntry[]): Condition {
       kinds: sorted.map((entry) => entry.kind),
       faults: union((entry) => entry.faults),
       sources: union((entry) => entry.sources),
+      ...(earliest === undefined ? {} : { since: [String(earliest.since)] }),
     },
   };
 }
