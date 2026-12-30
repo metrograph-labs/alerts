@@ -48,8 +48,9 @@ const globe = loadGlobe(
 frames.forEach((frame, at) => {
   const button = h(
     "button",
-    { type: "button", class: "step", "data-step": at, "aria-label": `${stepLabel(at, frames.length)}: ${frame.step.title}, ${clock(frame.step.at)}` },
+    { type: "button", class: "step", "data-step": at, "aria-label": `${at + 1} ${frame.step.title}. ${stepLabel(at, frames.length)}, ${clock(frame.step.at)}` },
     h("span", { class: "number" }, String(at + 1)),
+    " ",
     h("span", { class: "label" }, frame.step.title),
   );
   button.addEventListener("click", () => {
