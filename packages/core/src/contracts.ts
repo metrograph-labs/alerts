@@ -439,6 +439,11 @@ export interface SourceDescriptor {
   readonly uses: readonly CellResource[];
   /** The prefixes of the taxonomy codes that the source covers, for example `met` and `geo.earthquake`. */
   readonly kinds: readonly string[];
+  /**
+   * True: each entry of `kinds` is one code, and not a prefix. Then the source does not cover a code below an entry. A source
+   * whose tables give each of its codes uses it. Thus a code that no table gives shows as a gap of the coverage.
+   */
+  readonly exact?: true;
   /** The areas that the source covers, or `global`. */
   readonly coverage: readonly Area[] | "global";
   readonly transport: Transport;

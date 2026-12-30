@@ -304,6 +304,7 @@
   "system.copy.unread",
   "system.copy.unsteady",
   "system.coverage",
+  "system.coverage.life-safety",
   "system.drift",
   "system.drift.changed",
   "system.drift.unread",

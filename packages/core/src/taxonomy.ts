@@ -11,7 +11,7 @@
  * its plain name and its summary here, and in no other place. A new code comes here first, in its pull request.
  */
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, COPY_KIND, COVERAGE_KIND, DRIFT_KIND, DRILL_KIND, ESCALATION_KIND, HEALTH_KIND, JOINT_KIND, LIMIT_KIND, LOG_KIND, LOOP_KIND, PLACE_KIND, QUOTA_KIND, STATUS_KIND, STORE_KIND, REDUNDANCY_KIND, TELL_KIND, USE_KIND } from "./assess.ts";
+import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, COPY_KIND, COVERAGE_KIND, DRIFT_KIND, DRILL_KIND, ESCALATION_KIND, HEALTH_KIND, JOINT_KIND, LIFE_COVERAGE_KIND, LIMIT_KIND, LOG_KIND, LOOP_KIND, PLACE_KIND, QUOTA_KIND, STATUS_KIND, STORE_KIND, REDUNDANCY_KIND, TELL_KIND, USE_KIND } from "./assess.ts";
 import type { BalanceStage, Category, CopyStage, DriftStage, HealthState, JointStage, QuotaStage, RedundancyStage, UseStage } from "./contracts.ts";
 
 /** One code of the taxonomy: its plain name and one plain sentence about it. */
@@ -438,6 +438,7 @@ export const TAXONOMY: Readonly<Record<string, KindEntry>> = {
   [HEALTH_KIND]: entry("Health of a source", "The health of a source of signals, from its fetches and its timing."),
   ...Object.fromEntries(Object.entries(HEALTH_ENTRIES).map(([state, value]) => [`${HEALTH_KIND}.${state}`, value])),
   [COVERAGE_KIND]: entry("Coverage of a kind", "A report that too few healthy sources cover a kind at a place. The covered code follows the prefix."),
+  [LIFE_COVERAGE_KIND]: entry("Coverage of the kinds of danger to life", "A report that too few healthy sources cover two or more kinds of danger to life at a place."),
   [QUOTA_KIND]: entry("Quota of a channel", "The quota of a channel: the units that it can send in one window of its provider."),
   ...Object.fromEntries(Object.entries(QUOTA_ENTRIES).map(([stage, value]) => [`${QUOTA_KIND}.${stage}`, value])),
   [BALANCE_KIND]: entry("Balance of a provider", "The balance of a paid provider account: the money that its channels can spend."),

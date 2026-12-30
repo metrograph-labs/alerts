@@ -161,6 +161,7 @@ CoverageLossInput: build/index.d.ts#CoverageLossInput
 CoverageNeed: build/index.d.ts#CoverageNeed
 CoveragePolicy: build/index.d.ts#CoveragePolicy
 Cursor: build/index.d.ts#Cursor
+DANGER_TO_LIFE_CODES: build/index.d.ts#DANGER_TO_LIFE_CODES
 DARK_CAUSES: build/index.d.ts#DARK_CAUSES
 DARK_ROUNDS: build/index.d.ts#DARK_ROUNDS
 DARK_WINDOW: build/index.d.ts#DARK_WINDOW
@@ -345,6 +346,7 @@ LIFELINES: build/index.d.ts#LIFELINES
 LIFELINES_SOURCE: build/index.d.ts#LIFELINES_SOURCE
 LIFELINES_TOOLKIT: build/index.d.ts#LIFELINES_TOOLKIT
 LIFELINE_LABELS: build/index.d.ts#LIFELINE_LABELS
+LIFE_COVERAGE_KIND: build/index.d.ts#LIFE_COVERAGE_KIND
 LIFE_SAFETY_KINDS: build/index.d.ts#LIFE_SAFETY_KINDS
 LIMITED_LEVELS: build/index.d.ts#LIMITED_LEVELS
 LIMIT_ACCOUNT_KINDS: build/index.d.ts#LIMIT_ACCOUNT_KINDS
@@ -844,6 +846,7 @@ correlationKeySchema: build/index.d.ts#correlationKeySchema
 coverage: build/index.d.ts#coverage
 coverageCandidates: build/index.d.ts#coverageCandidates
 coverageHoldAt: build/index.d.ts#coverageHoldAt
+coverageKinds: build/index.d.ts#coverageKinds
 coverageLosses: build/index.d.ts#coverageLosses
 coverageSchema: build/index.d.ts#coverageSchema
 coverageShort: build/index.d.ts#coverageShort
@@ -2327,6 +2330,9 @@ export interface CoveragePolicy {
 ### build/index.d.ts#Cursor
 export type Cursor = Readonly<Record<string, string>>;
 
+### build/index.d.ts#DANGER_TO_LIFE_CODES
+export declare const DANGER_TO_LIFE_CODES: readonly string[];
+
 ### build/index.d.ts#DARK_CAUSES
 export declare const DARK_CAUSES: readonly DarkCause[];
 
@@ -3637,6 +3643,9 @@ export declare const LIFELINES_TOOLKIT = "https://www.fema.gov/sites/default/fil
 
 ### build/index.d.ts#LIFELINE_LABELS
 export declare const LIFELINE_LABELS: Readonly<Record<Lifeline, string>>;
+
+### build/index.d.ts#LIFE_COVERAGE_KIND
+export declare const LIFE_COVERAGE_KIND = "system.coverage.life-safety";
 
 ### build/index.d.ts#LIFE_SAFETY_KINDS
 export declare const LIFE_SAFETY_KINDS: readonly string[];
@@ -5391,6 +5400,7 @@ export interface SourceDescriptor {
   readonly dependsOn: readonly string[];
   readonly uses: readonly CellResource[];
   readonly kinds: readonly string[];
+  readonly exact?: true;
   readonly coverage: readonly Area[] | "global";
   readonly transport: Transport;
   readonly interval: Duration;
@@ -6346,6 +6356,9 @@ export declare function coverageCandidates(input: Pick<CoverageInput, "sources" 
 
 ### build/index.d.ts#coverageHoldAt
 export declare function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold">, at: Instant): Instant[];
+
+### build/index.d.ts#coverageKinds
+export declare function coverageKinds(sources: readonly Pick<SourceDescriptor, "kinds" | "exact">[]): string[];
 
 ### build/index.d.ts#coverageLosses
 export declare function coverageLosses(input: CoverageLossInput, policy?: CoveragePolicy): CoverageLoss[];

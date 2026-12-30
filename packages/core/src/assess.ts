@@ -154,6 +154,12 @@ export const HEALTH_KIND = "system.health";
 export const COVERAGE_KIND = "system.coverage";
 
 /**
+ * The taxonomy code of one report of the gaps of two or more kinds of danger to life at one place. It reaches the same levels
+ * as the coverage code of one such kind. An adapter does not map a message to this code.
+ */
+export const LIFE_COVERAGE_KIND = "system.coverage.life-safety";
+
+/**
  * The prefix of the kinds of the quota reports of the core. The stage follows it:
  * `system.quota.reserve`. An adapter does not map a message to this prefix.
  */
@@ -325,7 +331,7 @@ export const DEFAULT_ASSESS_POLICY: AssessPolicy = {
     // The first class with a prefix of the kind applies. Thus an early warning stays in the life-safety class.
     { id: "life-safety", kinds: [...LIFE_SAFETY_KINDS.filter((kind) => !EARTHQUAKE_KINDS.includes(kind)), "geo.earthquake.early-warning"], ...LIFE_SAFETY_TABLE },
     { id: "earthquake", kinds: EARTHQUAKE_KINDS, ...EARTHQUAKE_TABLE },
-    { id: "system-coverage", kinds: LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`), statuses: ["system"], ...LOUD_SYSTEM_TABLE },
+    { id: "system-coverage", kinds: [LIFE_COVERAGE_KIND, ...LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`)], statuses: ["system"], ...LOUD_SYSTEM_TABLE },
     // A drill run tests the path of the life-safety warnings, thus it reaches `life-safety`. A failed drill gets `notice` at most.
     { id: "system-drill", kinds: [`${DRILL_KIND}.run`], statuses: ["system"], ...LOUD_SYSTEM_TABLE },
     // An exhausted escalation of a person keeps its level for the people who watch that person (AL-21).

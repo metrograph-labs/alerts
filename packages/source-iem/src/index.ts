@@ -9,7 +9,7 @@ import { IEM_DESCRIPTOR } from "./descriptor.ts";
 import { createIemFetch, type IemFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
 
-export { IEM_DESCRIPTOR } from "./descriptor.ts";
+export { IEM_DESCRIPTOR, IEM_NOT_SENT } from "./descriptor.ts";
 export { createIemFetch, eventYears, IEM_BASE_URL, isListRow, keepsRow, LIST_PATH, listTime, readAnswer, rowBody } from "./fetch.ts";
 export type { EventYears, IemFetchInput, IemFetchOptions } from "./fetch.ts";
 export { EVENT_PAGE, mapObservation, ROW_FIELDS, SOURCE_ID, YEAR_FIELD } from "./map.ts";

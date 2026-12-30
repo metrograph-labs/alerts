@@ -1,7 +1,8 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
+import { hasKind, LIFE_SAFETY_KINDS } from "./assess.ts";
 import type { Area, HealthState, PlaceId, RegionCode, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
-import { coverage, coverageCandidates, coverageLosses, coverageShort, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
+import { coverage, coverageCandidates, coverageKinds, coverageLosses, coverageShort, DANGER_TO_LIFE_CODES, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const TORNADO = "met.tornado";
@@ -53,7 +54,41 @@ const API = source("api", { dependsOn: ["provider:api", "cdn:x"] });
 const RADIO = source("radio", { dependsOn: ["rf:transmitter"], uses: ["receiver", "power"], transport: "radio" });
 const MIRROR = source("mirror", { dependsOn: ["provider:mirror", "cdn:x"] });
 
+describe("the kinds of danger to life", () => {
+  it("has a code for each life-safety kind, no category root and no other code", () => {
+    expect(LIFE_SAFETY_KINDS.filter((kind) => !DANGER_TO_LIFE_CODES.some((code) => hasKind([kind], code)))).toEqual([]);
+    expect(DANGER_TO_LIFE_CODES.filter((code) => !code.includes(".") || !hasKind(LIFE_SAFETY_KINDS, code))).toEqual([]);
+    expect(DANGER_TO_LIFE_CODES).toEqual(expect.arrayContaining([TORNADO, "cbrne.radiological", "geo.earthquake.early-warning", "fire.wildfire.hotspot", "safety.evacuation"]));
+    expect(DANGER_TO_LIFE_CODES).not.toContain("cbrne");
+  });
+
+  it("examines each danger to life, also with no source", () => {
+    expect(coverageKinds([])).toEqual(DANGER_TO_LIFE_CODES);
+    expect(coverageKinds([{ kinds: ["market.halt"] }])).toEqual(["market.halt", ...DANGER_TO_LIFE_CODES]);
+  });
+
+  it("puts the codes of an exact source in the place of a prefix above them, and keeps each other prefix", () => {
+    const kinds = coverageKinds([{ kinds: ["met", "cbrne", "geo.earthquake", "hydro"] }, { kinds: ["met.fog", "met.fog.freezing"], exact: true }]);
+    expect(kinds).not.toContain("met");
+    expect(kinds).not.toContain("cbrne");
+    expect(kinds).toEqual(expect.arrayContaining(["met.fog", "met.fog.freezing", "geo.earthquake", "hydro"]));
+    expect(new Set(kinds).size).toBe(kinds.length);
+  });
+
+  it("has no kind of the system itself", () => {
+    expect(coverageKinds([{ kinds: ["system"] }, { kinds: ["system.test", "met.fog"], exact: true }])).toEqual(["met.fog", ...DANGER_TO_LIFE_CODES]);
+  });
+});
+
 describe("sourceCovers", () => {
+  it("needs the code itself for an exact source, and not a prefix of it", () => {
+    const exact = source("exact", { kinds: ["geo.earthquake"], exact: true });
+    expect(sourceCovers(exact, KANSAS, "geo.earthquake")).toBe(true);
+    expect(sourceCovers(exact, KANSAS, "geo.earthquake.early-warning")).toBe(false);
+    expect(sourceCovers(source("prefix", { kinds: ["geo.earthquake"] }), KANSAS, "geo.earthquake.early-warning")).toBe(true);
+    expect(sourceCovers({ ...exact, coverage: [{ type: "code", system: "iso3166", code: "CA" }] }, KANSAS, "geo.earthquake")).toBe(false);
+  });
+
   it("needs a prefix of the source that has the kind", () => {
     expect(sourceCovers(API, KANSAS, TORNADO)).toBe(true);
     expect(sourceCovers(source("part", { kinds: ["met.tornado.warning"] }), KANSAS, TORNADO)).toBe(false);

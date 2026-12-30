@@ -4,7 +4,7 @@
  * the runtime does each call of a channel.
  */
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { assess, COVERAGE_KIND, DEFAULT_ASSESS_POLICY, foreignIncidents, hasKind, LIFE_SAFETY_KINDS, matchSubjects, PERSON_SUBJECT, QUOTA_KIND, reachedAssessment } from "./assess.ts";
+import { assess, COVERAGE_KIND, DEFAULT_ASSESS_POLICY, foreignIncidents, hasKind, LIFE_COVERAGE_KIND, LIFE_SAFETY_KINDS, matchSubjects, PERSON_SUBJECT, QUOTA_KIND, reachedAssessment } from "./assess.ts";
 import { isPrivate } from "./audience.ts";
 import {
   ASSESSED_LEVELS,
@@ -591,7 +591,7 @@ export function exhaustions(routes: readonly Route[], channels: readonly Channel
 }
 
 /** The codes that can reach `life-safety`: the life-safety kinds, and the coverage of each of them. */
-const LIFE_SAFETY_CODES: readonly string[] = [...LIFE_SAFETY_KINDS, ...LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`)];
+const LIFE_SAFETY_CODES: readonly string[] = [...LIFE_SAFETY_KINDS, LIFE_COVERAGE_KIND, ...LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`)];
 
 /** This function tells if two prefixes of the taxonomy share a kind: one of them has the other. */
 const overlap = (a: string, b: string): boolean => hasKind([a], b) || hasKind([b], a);

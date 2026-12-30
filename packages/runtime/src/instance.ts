@@ -18,6 +18,7 @@ import {
   historySteps,
   interestsPayload,
   linkRule,
+  coverageKinds,
   localPlaces,
   passPlaces,
   lastRound,
@@ -1655,7 +1656,7 @@ export function openInstance(options: InstanceOptions): Instance {
   // after the build of the sources adds the time of the build. Then a pass at the end of the first period can find no write due.
   const startedAt = options.wall.now();
   const { transitCopy, chosen, placeEntries, placesKey: placesKeyOf, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
-  const kinds = [...new Set(descriptors.flatMap((descriptor) => descriptor.kinds))];
+  const kinds = coverageKinds(descriptors);
 
   const { recipients } = options.config;
   // Each place gets the GeoNames codes of its regions (AL-66). Thus a report of a region by its GeoNames id reaches it.

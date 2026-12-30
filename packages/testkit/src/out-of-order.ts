@@ -39,6 +39,7 @@
  * `ORDER_KNOWN_FAULTS` has the gates that fail because of a known fault of the core. The verdict expects them to fail.
  */
 import {
+  coverageKinds,
   type EscalationPolicy,
   type FetchOutcome,
   type Incident,
@@ -134,7 +135,7 @@ export const PLACE_COUNTIES: Readonly<Record<CopyPlace, { readonly ugc: string; 
 const WATCH: Watch = { places: COPY_PLACES };
 const VIEW: RuntimeOptions["view"] = {
   places: COPY_PLACES,
-  kinds: [...new Set([...NWS_DESCRIPTOR.kinds, ...IPAWS_DESCRIPTOR.kinds])],
+  kinds: coverageKinds([NWS_DESCRIPTOR, IPAWS_DESCRIPTOR]),
   expectations: [],
   delay: DELAY_LIMITS,
 };

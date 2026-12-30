@@ -8,6 +8,7 @@ import { fakeClock, type Clock, type FakeClock, type WallClock } from "@mark1rus
 import {
   categoryOf,
   CONFIG_FORMAT,
+  DANGER_TO_LIFE_CODES,
   COPY_FORMAT,
   escalate,
   reportId,
@@ -793,6 +794,8 @@ describe("openInstance", () => {
     expect(after.sources.map((entry) => [entry.source, entry.state])).toEqual(pass.view.health.map((entry) => [entry.source, entry.state]));
     expect(after.lateness).toEqual(pass.view.lateness);
     expect(after.coverage).toEqual(pass.view.coverage);
+    // Each danger to life has a row at the place, also a danger that no source of the instance claims.
+    expect(DANGER_TO_LIFE_CODES.filter((kind) => !after.coverage.some((entry) => entry.kind === kind))).toEqual([]);
     expect(after.quotas.map((entry) => entry.quota)).toEqual(instance.quotas());
     // An instance with no other copy has no watch of a copy.
     expect(after.copies).toEqual([]);
@@ -829,8 +832,12 @@ describe("openInstance", () => {
     const notices = quotaGate(PUSHOVER_RESERVE_NOTICES, { key: "pushover:reserve-notices", now: () => T0 });
     const watching: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, watch: { ...entry.watch, subjects: [{ system: "alerts.channel" }] } })) };
     const { clock, instance, server } = await open(undefined, watching, undefined, undefined, { pushoverQuota: gate, pushoverReserveNotices: notices });
+    // The two quota lines have one level and one time, thus the throttle keeps the one with the smaller id. An id is a hash
+    // that holds the time of the line. This start time gives the line of the reserve the smaller id.
+    await clock.advance(1000);
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.view.step.reports.map((report) => report.kind.code)).toEqual(["system.quota.low", "system.quota.reserve"]);
+    // The gaps of the kinds of danger to life that no source claims are one line in its hold time, and it sends no message.
+    expect(pass.view.step.reports.map((report) => report.kind.code).filter((code) => !code.startsWith("system.coverage"))).toEqual(["system.quota.low", "system.quota.reserve"]);
     expect(server.calls.map((call) => call.fields["title"])).toEqual([expect.stringContaining("sends only life-safety messages")]);
     // Pushover takes 2 calls at a time, thus the third message waits for the next pass. The reserve holds it there.
     expect(pass.delivery?.failures.map((failure) => failure.kind)).toEqual(["reserved"]);

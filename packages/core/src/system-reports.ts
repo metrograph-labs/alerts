@@ -10,7 +10,7 @@
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { countOf } from "@mark1russell7/text/english";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, CONTEXT_KINDS, COPY_KIND, COVERAGE_KIND, DRILL_KIND, ESCALATION_KIND, hasKind, HEALTH_KIND, DRIFT_KIND, JOINT_KIND, LIFE_SAFETY_KINDS, LIMIT_KIND, LOG_KIND, LOOP_KIND, matchPlaces, PERSON_SUBJECT, PLACE_KIND, QUOTA_KIND, REDUNDANCY_KIND, STATUS_KIND, STORE_KIND, USE_KIND } from "./assess.ts";
+import { BALANCE_KIND, CHANNEL_KIND, CLOCK_KIND, CONTEXT_KINDS, COPY_KIND, COVERAGE_KIND, DRILL_KIND, ESCALATION_KIND, hasKind, HEALTH_KIND, DRIFT_KIND, JOINT_KIND, LIFE_COVERAGE_KIND, LIFE_SAFETY_KINDS, LIMIT_KIND, LOG_KIND, LOOP_KIND, matchPlaces, PERSON_SUBJECT, PLACE_KIND, QUOTA_KIND, REDUNDANCY_KIND, STATUS_KIND, STORE_KIND, USE_KIND } from "./assess.ts";
 import { isPrivate } from "./audience.ts";
 import type {
   Area,
@@ -523,7 +523,10 @@ export interface SystemSnapshot {
   /**
    * This value tells if the gaps of a place are in groups (AL-241). With `true`, the short coverages of a place that are
    * not life-safety and have one grade are one line, `coverage/<place>/grade:<severity>`. Thus a new source adds no
-   * line for each of its kinds. A life-safety kind always keeps its own line. With no value, each kind has its own line.
+   * line for each of its kinds. With no value, each kind has its own line.
+   * The gaps of the kinds of danger to life have groups of their own. Each place, grade and start of a loss has one line. The
+   * gaps of the configuration have one line. Such a kind with no source during a threat keeps its own line. A snapshot with
+   * no `losses` has one line for each such kind.
    * In each mode, a new line continues an open line of the other mode with the same kind, so the change sends no new alert.
    */
   readonly coverageGroups?: boolean;
@@ -971,15 +974,19 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   }
   const groups = new Map<string, GroupEntry[]>();
   const lossOf = lossReader(lines, snapshot, at);
+  const lifeName = lifeGroupNames(lines, snapshot.losses ?? []);
   for (const entry of snapshot.coverage) {
     if (!coverageShort(entry)) continue;
     const threatened = snapshot.threats.some((threat) => threat.place === entry.place && hasKind([entry.kind], threat.kind));
     const loss = lossOf(entry, threatened);
-    if (snapshot.coverageGroups !== true || hasKind(LIFE_SAFETY_KINDS, entry.kind)) {
+    const { severity } = gapGrade(entry, threatened, loss?.held);
+    const life = hasKind(LIFE_SAFETY_KINDS, entry.kind);
+    // With no list of the losses, a new loss looks as an old gap. Thus each kind of danger to life then has its own line.
+    if (snapshot.coverageGroups !== true || (life && (snapshot.losses === undefined || severity === "extreme"))) {
       conditions.set(coverageName(entry.place, entry.kind), coverageCondition(entry, threatened, loss));
       continue;
     }
-    const name = coverageGroupName(entry.place, gapGrade(entry, threatened, loss?.held).severity);
+    const name = life ? lifeName(entry, severity) : coverageGroupName(entry.place, severity);
     groups.set(name, [...(groups.get(name) ?? []), { ...entry, threatened, loss }]);
   }
   for (const [name, entries] of groups) conditions.set(name, coverageGroupCondition(entries));
@@ -1390,6 +1397,27 @@ function coverageName(place: PlaceId, kind: string): string {
 /** The name of the group line of the gaps of one place and one grade (AL-241). An encoded kind has no colon, so no kind line has this name. */
 function coverageGroupName(place: PlaceId, severity: Severity): string {
   return `coverage/${encodeURIComponent(place)}/grade:${severity}`;
+}
+
+/**
+ * This function gives the reader of the name of the group line of a gap of a kind of danger to life. The gaps of one place,
+ * one grade and one start are one line, `coverage/<place>/life:<severity>:<start>`. Thus one source that goes down gives one
+ * message and not one for each kind, and the send limit keeps its room for the warnings.
+ *
+ * - A gap that is not a loss, thus a gap of the configuration, has the start `standing`. A later loss has a different start.
+ *   Thus the loss is a new line and a new message, also when a person acknowledged the line of the standing gaps.
+ * - A kind stays in its open line while the grade stays. The start of a loss can move by some seconds from one snapshot to the
+ *   next, and this movement gives no new line.
+ */
+function lifeGroupNames(lines: SystemLines, losses: readonly CoverageLoss[]): (entry: Coverage, severity: Severity) => string {
+  const starts = new Map(losses.map((loss) => [coverageName(loss.place, loss.kind), loss.since]));
+  const prefix = (place: PlaceId, severity: Severity): string => `coverage/${encodeURIComponent(place)}/life:${severity}:`;
+  const open = Object.entries(lines.open).flatMap(([name, line]) => (name.startsWith("coverage/") && name.includes("/life:") ? [{ name, kinds: new Set(factsKinds(line.facts)) }] : []));
+  return (entry, severity) => {
+    const start = prefix(entry.place, severity);
+    const line = open.find(({ name, kinds }) => name.startsWith(start) && kinds.has(entry.kind));
+    return line?.name ?? `${start}${starts.get(coverageName(entry.place, entry.kind)) ?? "standing"}`;
+  };
 }
 
 /** A loss of the coverage: its start, and if it is in its hold time. */
@@ -2033,7 +2061,8 @@ function heldSince(loss: Loss | undefined): LossFacts {
 /**
  * This function gives the condition of a group of gaps of one place and one grade (AL-241). A group of one kind gives
  * the condition of its kind. A larger group has the code `system.coverage`, with the kinds in its facts. Thus a new kind in
- * the group is an update of the same incident.
+ * the group is an update of the same incident. A group of kinds of danger to life has the code `LIFE_COVERAGE_KIND`, which
+ * reaches the levels of such a kind.
  */
 function coverageGroupCondition(entries: readonly GroupEntry[]): Condition {
   const sorted = [...entries].sort((a, b) => compareCodeUnits(a.kind, b.kind));
@@ -2043,9 +2072,14 @@ function coverageGroupCondition(entries: readonly GroupEntry[]): Condition {
   const starts = sorted.flatMap((entry) => (entry.loss === undefined ? [] : [entry.loss]));
   const earliest = starts.reduce<Loss | undefined>((first, loss) => (first === undefined || loss.since < first.since ? loss : first), undefined);
   const none = sorted.filter((entry) => entry.independent === 0);
+  const life = hasKind(LIFE_SAFETY_KINDS, first.kind);
+  const count = `${countOf(sorted.length, "kind")}${life ? " of danger to life" : ""}`;
+  // The kinds that the same faults stop are one sentence, so a long group stays short.
+  const byFaults = new Map<string, string[]>();
+  for (const entry of sorted) if (entry.independent > 0) byFaults.set(entry.faults.join(", "), [...(byFaults.get(entry.faults.join(", ")) ?? []), entry.kind]);
   const lines = [
     ...(none.length === 0 ? [] : [`No source that is up covers ${none.map((entry) => entry.kind).join(", ")} at this place.`]),
-    ...sorted.filter((entry) => entry.independent > 0).map((entry) => `A fault of ${entry.faults.join(", ")} stops each source that covers ${entry.kind} at this place.`),
+    ...[...byFaults].map(([faults, kinds]) => `A fault of ${faults} stops each source that covers ${kinds.join(", ")} at this place.`),
     ...(sorted.every((entry) => entry.proven) ? [] : ["The search did not prove each count, so a true count can be smaller."]),
     ...lossText(earliest),
   ];
@@ -2056,12 +2090,12 @@ function coverageGroupCondition(entries: readonly GroupEntry[]): Condition {
       ...grade,
       kinds: sorted.map((entry) => ({ kind: entry.kind, independent: entry.independent, required: entry.required, proven: entry.proven, faults: entry.faults, ...heldSince(entry.loss) })),
     },
-    kind: { code: COVERAGE_KIND, label: `Coverage of ${countOf(sorted.length, "kind")}` },
+    kind: { code: life ? LIFE_COVERAGE_KIND : COVERAGE_KIND, label: `Coverage of ${count}` },
     ...grade,
     response: none.length === sorted.length ? ["monitor"] : ["assess"],
     areas: [{ type: "place", place: first.place }],
     about: [],
-    headline: `Coverage of ${countOf(sorted.length, "kind")}: fewer independent sources than the policy needs.`,
+    headline: `Coverage of ${count}: fewer independent sources than the policy needs.`,
     description: lines.join(" "),
     ...(none.length === 0 ? {} : { instruction: "Use another source of warnings, for example a weather radio." }),
     parameters: {

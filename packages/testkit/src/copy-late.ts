@@ -46,7 +46,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { threats, type FetchOutcome, type LatenessState, type PlaceId, type SourceProcedures, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
+import { coverageKinds, threats, type FetchOutcome, type LatenessState, type PlaceId, type SourceProcedures, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
 import { DELAY_LIMITS, openRuntime, openRuntimeLog, sourcePace, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { COPY_SUFFIX, createIpawsSource, FEED_PATH, IPAWS_DESCRIPTOR, LOOKBACK_MS, OVERLAP_MS, WEA_EXPECTATION } from "@mark1russell7/alerts-source-ipaws";
 import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR, queriesOf, WEA_PATH } from "@mark1russell7/alerts-source-nws-api";
@@ -131,7 +131,7 @@ export const COPY_PLACES: readonly WatchedPlace[] = [
 const WATCH: Watch = { places: COPY_PLACES };
 const VIEW: RuntimeOptions["view"] = {
   places: COPY_PLACES,
-  kinds: [...new Set([...NWS_DESCRIPTOR.kinds, ...IPAWS_DESCRIPTOR.kinds])],
+  kinds: coverageKinds([NWS_DESCRIPTOR, IPAWS_DESCRIPTOR]),
   expectations: [WEA_EXPECTATION],
   delay: DELAY_LIMITS,
 };

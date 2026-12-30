@@ -206,6 +206,7 @@ The rules of each adapter:
    A report with no area, no subject and no address has no place, for example a cancel with no info block or a space weather event of the whole Earth. The schema accepts it, and it reaches no person by a place (AL-157).
    The fetch step checks each report of the map with `reportSchema`. A report that fails it is a lossy problem, and the log does not get it. Thus the log keeps only reports that the other copies accept.
 3. **The descriptor tells the truth about dependencies.** `origins` names the authorities whose messages the source carries. `dependsOn` names the failure domains outside the cell: providers, CDNs, carriers, transmitters. Each id starts with its kind, for example `cdn:akamai`. `uses` names the resources of the cell: `internet`, `dns`, `power`, `receiver`. The coverage uses both.
+   `kinds` tells the truth about the codes. A source whose tables give each of its codes sets `exact: true`, and `kinds` then lists each code. A group in `kinds` hides a code that no table gives. The sources of the NWS formats take the list from the rows of their tables (`NWS_ALERT_KINDS`, `SAME_KINDS` and `VTEC_KINDS`). A test compares the claims and the tables in the two directions. It fails for a claim with no row and for a row with no claim. A code that a source does not send is in a list with its reason.
 4. **The ids are hashes of content.** The core gives the id functions in `ids.ts`. An adapter does not make its own ids.
    - `observationId`: the SHA-256 of the source id, the content type, the request URL and the body. The fetch time is not part of it, so a poll with no change gives the same id. The URL is the part that the `map` function reads. A URL with the time of the poll gives the URL with no time, and a test holds that `map` does not read the time.
    - `reportId`: the SHA-256 of the source id, the source key and the sent time. A message with two or more reports adds the part of each report, for example the info block `info[1]` of a CAP message.
@@ -410,6 +411,8 @@ The cell is the copy of the system on one machine. Its internet link, its DNS re
 
 - A source counts when its health is in `policy.up`. The first policy counts `healthy` and `slow`. A source with no health is `unknown`.
 - A source covers a kind when one of its prefixes has the kind. A source of a part of the kind does not count.
+- A source with `exact: true` covers only the codes of its list. It does not cover a code below them.
+- The runtime examines the kinds of `coverageKinds`: each code that a source of the configuration claims, and each code of `DANGER_TO_LIFE_CODES`. The second list has each code at or below a kind of `LIFE_SAFETY_KINDS`. Thus a kind of danger to life that no source claims is a gap, and the health shows it.
 - A source covers a place when its coverage is `global`, or when a code of its coverage holds a code of the place (`regionContains`).
 - With `containing`, the coverage adds the codes of the regions that hold each code of the place, and then their codes. The runtime gives `containingCodes` of the NWS format. A zone, a fire zone or a county gets its state (`state`) and its country (`iso3166`), and a county gets the code of the other system. A territory gets its own country code, not `US`. A marine zone gets no code. Thus a place with only a zone code has no false gap.
 - A SAME code of a part of a county does not hold the full county. This rule errs on the safe side for the coverage: a source of a part does not hide a gap.
@@ -453,6 +456,13 @@ A coverage report has the area of the watched place, `{ type: "place", place }`.
 | Fewer independent sources than the policy needs, during a threat of the kind or after the hold time | `severe`, `expected` | `urgent` | `notice` |
 | The same gap in its hold time, with no threat of the kind | `minor`, `future` | `digest` | `digest` |
 | A count that the search did not prove | `moderate`, `expected` | `notice` | `notice` |
+
+The snapshot option `coverageGroups` puts the gaps of one place in groups, and the runtime uses it. One fault of the network then gives a small number of messages, not one message for each kind.
+
+- The gaps of danger to life of one grade are one line with the kind `system.coverage.life-safety` (`LIFE_COVERAGE_KIND`). Its text names each kind and the faults that stop its sources. It has the level of the gap of one such kind.
+- A gap that is `extreme` keeps its own line. Thus the loss of all the sources during a threat is always one message of its own.
+- A gap with no known start is in a line of its own group. Such a gap comes from the configuration, not from a fault.
+- A kind stays in its open line while its grade stays the same.
 
 A gap with no threat has a hold time, because a short loss of the line of a host fails two reads and then ends. On 2026-12-30, three such losses ended after approximately one minute each.
 

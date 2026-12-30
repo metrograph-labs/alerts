@@ -627,6 +627,7 @@ export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescripto
       dependsOn: outsideDomains,
       uses: cellUses,
       kinds: z.array(kindCodeSchema).readonly(),
+      exact: z.literal(true).exactOptional(),
       coverage: z.union([z.array(areaSchema).readonly(), z.literal("global")]),
       transport: transportSchema,
       interval: durationSchema,
