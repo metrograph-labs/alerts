@@ -846,8 +846,8 @@ const hasSourceRegion = (report: Report): boolean => report.areas.some(isSourceR
 const messagesOf = (report: Report): string[] => report.correlation.flatMap((key) => (key.system === CAP_MESSAGE_SYSTEM ? [key.id] : []));
 
 /**
- * This function gives the reports with the region of their source whose area another source tells. Such a copy of the same
- * CAP message has an area in each of its reports, and none of them is the region of a source. One message can
+ * This function gives the reports with the region of their source whose area another source tells. That source has a copy of
+ * the same CAP message. Each report of the copy has an area, and none of them is the region of a source. One message can
  * have two or more reports, each with its own area. Thus the copy must have the same count of reports or more.
  */
 function readByCopy(group: readonly Report[]): ReadonlySet<ReportId> {
