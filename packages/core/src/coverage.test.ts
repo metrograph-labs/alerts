@@ -1,7 +1,7 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import type { Area, HealthState, PlaceId, RegionCode, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
-import { coverage, coverageCandidates, coverageShort, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
+import { coverage, coverageCandidates, coverageLosses, coverageShort, DEFAULT_COVERAGE_POLICY, failureDomains, MAX_PLACE_CODES, placeCodesWithContaining, requiredFor, sourceCovers } from "./coverage.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8]);
 const TORNADO = "met.tornado";
@@ -288,3 +288,51 @@ function smallestCut(sets: readonly (readonly string[])[]): number {
   }
   return best;
 }
+
+describe("the start of a loss of the coverage", () => {
+  const third = source("third");
+  const lossesOf = (sources: readonly SourceDescriptor[], down: Readonly<Record<string, number>>, unknown: readonly string[] = []) => {
+    const health = sources.map((entry) => healthOf(entry.id, down[entry.id] === undefined && !unknown.includes(entry.id) ? "healthy" : "failing"));
+    const input = { sources, places: [KANSAS], kinds: [TORNADO] };
+    const starts = new Map(Object.entries(down).map(([id, since]) => [id as SourceId, since]));
+    return coverageLosses({ sources, coverage: coverage({ ...input, health }), candidates: coverageCandidates(input), down: starts });
+  };
+  const at = (since: number) => [{ place: KANSAS.id, kind: TORNADO, since }];
+
+  it("is the down time of the source that made the count too small", () => {
+    expect(lossesOf([API, RADIO], {})).toEqual([]);
+    expect(lossesOf([API, RADIO], { api: 5 })).toEqual(at(5));
+    // The second source goes down later, and the loss keeps its start.
+    expect(lossesOf([API, RADIO], { api: 9, radio: 5 })).toEqual(at(5));
+    // With three sources, the first fault is no loss. The second fault starts it.
+    expect(lossesOf([API, RADIO, third], { api: 5 })).toEqual([]);
+    expect(lossesOf([API, RADIO, third], { api: 9, radio: 5 })).toEqual(at(9));
+    expect(lossesOf([API, RADIO, third], { api: 9, radio: 5, third: 12 })).toEqual(at(9));
+  });
+
+  it("counts the failure domains, not the sources", () => {
+    // The two sources share a domain, thus the fault of the radio starts the loss.
+    expect(lossesOf([API, MIRROR, RADIO], { api: 3, radio: 7 })).toEqual(at(7));
+  });
+
+  it("gives no start for a gap of the configuration and for a source with no known down time", () => {
+    expect(lossesOf([API], {})).toEqual([]);
+    expect(lossesOf([API], { api: 5 })).toEqual([]);
+    expect(lossesOf([API, RADIO], {}, ["api"])).toEqual([]);
+  });
+
+  it.each(SEEDS)("is the first time in a walk over each time (seed %i)", (seed) => {
+    const r = random(seed);
+    for (let round = 0; round < 40; round += 1) {
+      const domains = ["a", "b", "c", "d"];
+      const sources = Array.from({ length: r.int(1, 6) }, (_, index) => source(`s${index}`, { dependsOn: domains.filter(() => r.chance(0.4)) }));
+      const down = Object.fromEntries(sources.filter(() => r.chance(0.6)).map((entry) => [entry.id, r.int(1, 5)]));
+      const shortAt = (time: number) => {
+        const health = sources.map((entry) => healthOf(entry.id, (down[entry.id] ?? Infinity) <= time ? "failing" : "healthy"));
+        return coverage({ sources, health, places: [KANSAS], kinds: [TORNADO] })[0]!.independent < 2;
+      };
+      const first = [0, 1, 2, 3, 4, 5].find(shortAt);
+      expect(lossesOf(sources, down)).toEqual(first === undefined || first === 0 ? [] : at(first));
+    }
+  });
+});

@@ -418,7 +418,7 @@ The cell is the copy of the system on one machine. Its internet link, its DNS re
 
 The coverage has these parts:
 
-- `independent`: the smallest count of outside failure domains whose faults stop each source of the kind that is up. At 2 or more, no single outside fault stops the coverage. The policy asks for 2 or more for each life-safety kind, none for a kind of context, and 1 for each other kind. A smaller count is a system report: `urgent` for a life-safety kind, and `life-safety` at zero during a watch or a warning at the place.
+- `independent`: the smallest count of outside failure domains whose faults stop each source of the kind that is up. At 2 or more, no single outside fault stops the coverage. The policy asks for 2 or more for each life-safety kind, none for a kind of context, and 1 for each other kind. A smaller count is a system report: `urgent` for a life-safety kind after its hold time, and `life-safety` at zero during a watch or a warning at the place.
 - `faults`: the domains of that smallest set. The report names them. A source with no domain in `dependsOn` gets its own domain `source:<id>`.
 - `proven`: the search of the smallest set ended. The count is a minimum hitting set, and `minimumHittingSet` of `@mark1russell7/collections/graph` calculates it exactly. When the search passes its budget, `proven` is false, and `coverageShort` gives true. A count that the search did not prove is not a pass.
 - `commonResources`: the cell resources that each of these sources uses. One fault of one of them stops all of these sources in this cell. The radio input and a second cell remove these common faults. The blindness formula of the design study uses them as the shared fault `c`.
@@ -450,8 +450,21 @@ A coverage report has the area of the watched place, `{ type: "place", place }`.
 | Gap | Severity, urgency | Life-safety kind | Other kind |
 | --- | --- | --- | --- |
 | No independent source during a watch or a warning of the kind at the place | `extreme`, `immediate` | `life-safety` | `notice` |
-| Fewer independent sources than the policy needs | `severe`, `expected` | `urgent` | `notice` |
+| Fewer independent sources than the policy needs, during a threat of the kind or after the hold time | `severe`, `expected` | `urgent` | `notice` |
+| The same gap in its hold time, with no threat of the kind | `minor`, `future` | `digest` | `digest` |
 | A count that the search did not prove | `moderate`, `expected` | `notice` | `notice` |
+
+A gap with no threat has a hold time, because a short loss of the line of a host fails two reads and then ends. On 2026-12-30, three such losses ended after approximately one minute each.
+
+- The hold time is the field `coverageHold` of the configuration, in milliseconds. The default is 5 minutes (`DEFAULT_COVERAGE_HOLD`), five times the length of these losses. At 0, a gap has no hold time.
+- In the hold time, the line is in the log, and it sends no push. After the hold time, an `update` makes the line `severe`. The runtime wakes at that time (`coverageHoldAt`), also when no fetch is due.
+- The hold time starts at the first failed read (`downSince`), not at the read that makes the source `failing`. With more sources than the policy needs, it starts at the fault that made the count too small (`coverageLosses`).
+- A gap with no known start is a gap of the configuration. Its hold time starts at its first snapshot.
+- The facts of the line have the start in the field `since`. Thus a restart does not start the hold time again.
+- A threat of the kind at the place ends the hold time at once. A line that told of its gap gets no new hold time.
+- A source that comes back ends the gap. Its next gap gets a new hold time.
+- A source with an interval of the hold time or more is `failing` only after the hold time. Then its two failed reads are that far apart, and its gap is `severe` at once.
+- The counter `alerts.coverage.reports` counts the coverage reports by their state: `held`, `severe`, `unproven` or `ended`. One gap can give more than one report. The counter names no kind and no place.
 
 A quota report has no area. Its subject is `{ system: "alerts.channel", id: <channel id> }`. Its kind is `system.quota.<stage>`, and it gets `notice` at most. `quotaStages` gives the stages that a quota reached, and each stage is one line:
 

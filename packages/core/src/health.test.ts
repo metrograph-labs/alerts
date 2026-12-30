@@ -7,6 +7,7 @@ import {
   DEFAULT_FAIL_AFTER,
   DEFAULT_LATE_AFTER,
   DEFAULT_STALE_INTERVALS,
+  downSince,
   health,
   HEALTH_MACHINE,
   type HealthOptions,
@@ -308,5 +309,39 @@ describe("the health over random records", () => {
         expect(advanceHealth(final.track, final.wakeAt - 1, descriptor, options).transitions).toEqual([]);
       }
     }
+  });
+});
+
+describe("the start of the down time of a source", () => {
+  const since = (records: readonly FetchRecord[], now: number, descriptor = BASE) => (downSince(run(descriptor, records, START + now * MINUTE).track, descriptor) - START) / MINUTE;
+
+  it("is the time of the first failed read, not of the read that made the source fail", () => {
+    const records = [fetchAt(9), fetchAt(10, { failure: failed }), fetchAt(11, { failure: failed })];
+    expect(run(BASE, records, START + 12 * MINUTE).health).toMatchObject({ state: "failing", since: START + 11 * MINUTE + 1_000 });
+    expect(since(records, 12)).toBe(10);
+    // Later failed reads keep the time.
+    expect(since([...records, fetchAt(12, { failure: failed }), fetchAt(13, { failure: failed })], 13.5)).toBe(10);
+  });
+
+  it("is never before the last passed read, also when the reads come closer together", () => {
+    const records = [fetchAt(9), fetchAt(9.5, { failure: failed }), fetchAt(9.75, { failure: failed })];
+    expect(since(records, 10)).toBe(9 + 1_000 / MINUTE);
+  });
+
+  it("is the time of the change of state with no failed read", () => {
+    const quiet = { ...BASE, maxQuiet: 3 * MINUTE };
+    const records = [fetchAt(0), ...[1, 2, 3, 4, 5].map((minute) => fetchAt(minute, { fresh: 0 }))];
+    expect(run(quiet, records, START + 5.5 * MINUTE).health.state).toBe("silent");
+    const start = since(records, 5.5, quiet);
+    expect(start).toBe(3 + 1_000 / MINUTE);
+    // A failed read after it does not move the start.
+    expect(since([...records, fetchAt(6, { failure: failed })], 6.5, quiet)).toBe(start);
+  });
+
+  it("is the first failed read after a time with no read, and the check of a canary keeps its time", () => {
+    // The host slept from minute 1 to minute 60. Its first read after that failed.
+    expect(since([fetchAt(0), fetchAt(1), fetchAt(60, { failure: failed })], 60.5)).toBe(60);
+    const canary = { pass: false, reason: "the feed has no head" };
+    expect(since([fetchAt(0), fetchAt(1, { canary }), fetchAt(2, { failure: failed })], 2.5)).toBe(1 + 1_000 / MINUTE);
   });
 });
