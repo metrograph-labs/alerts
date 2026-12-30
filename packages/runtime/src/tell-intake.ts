@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { Client, createProcedure, HttpTransport, pathToMethod, type AnyProcedure } from "@procedures/client";
 import {
   checkWith,
+  createSource,
   DEFAULT_TELL_DAILY_CAP,
   observationId,
   reportSchema,
@@ -165,8 +166,8 @@ export function createTellIntake(options: TellIntakeOptions): TellIntake {
  * Each message with a report gives one observation, and its body holds the reports. Thus the map needs no state.
  */
 export function tellSource(intake: TellIntake, reports: () => readonly Report[], now: () => Instant): SourceProcedures {
-  return {
-    describe: () => TELL_DESCRIPTOR,
+  return createSource({
+    descriptor: TELL_DESCRIPTOR,
     fetch: async () => {
       const at = now();
       let lines = tellLines(reports(), at);
@@ -178,8 +179,8 @@ export function tellSource(intake: TellIntake, reports: () => readonly Report[],
       }
       return { ok: true, observations, complete: true };
     },
-    map: ({ observation }) => mapTell(observation),
-  };
+    map: mapTell,
+  });
 }
 
 /** This function gives the observation of the reports of one message. */

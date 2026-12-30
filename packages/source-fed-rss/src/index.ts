@@ -3,7 +3,7 @@
  * Committee and the enforcement actions give reports. The texts of the Board are public domain works of the United States.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { FED_DESCRIPTOR } from "./descriptor.ts";
 import { createFedFetch, type FedFetchOptions } from "./fetch.ts";
@@ -17,9 +17,5 @@ export { ENFORCEMENT_KIND, FEEDS, FOMC_KIND, kindOfRelease, releaseType, type Fe
 /** This function makes the procedures of the source: `describe`, `fetch` and `map`. The fetch does not use the watch. */
 export function createFedSource(options: FedFetchOptions): SourceProcedures {
   const fetch = createFedFetch(options);
-  return {
-    describe: () => FED_DESCRIPTOR,
-    fetch: (_input, signal) => fetch(signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: FED_DESCRIPTOR, fetch: (_input, signal) => fetch(signal), map: mapObservation });
 }

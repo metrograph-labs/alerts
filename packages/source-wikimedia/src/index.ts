@@ -3,7 +3,7 @@
  * event. The source measures these bursts as online attention. Its data is public, and it needs no key.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { WIKIMEDIA_DESCRIPTOR } from "./descriptor.ts";
 import { createWikimediaFetch, type WikimediaFetchOptions } from "./fetch.ts";
@@ -19,9 +19,5 @@ export { BURST_MEASURE, EDITS_MEASURE, EDITS_SERIES, mapObservation, SOURCE_ID, 
 /** This function makes the procedures of the source: `describe`, `fetch` and `map`. The fetch does not use the watch. */
 export function createWikimediaSource(options: WikimediaFetchOptions): SourceProcedures {
   const fetch = createWikimediaFetch(options);
-  return {
-    describe: () => WIKIMEDIA_DESCRIPTOR,
-    fetch: ({ cursor }, signal) => fetch(cursor, signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: WIKIMEDIA_DESCRIPTOR, fetch: ({ cursor }, signal) => fetch(cursor, signal), map: mapObservation });
 }

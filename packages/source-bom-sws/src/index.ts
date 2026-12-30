@@ -4,7 +4,7 @@
  * gives a report for each day of a storm in its forecast. Each report has the polar caps of its level of the NOAA scale G.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { BOM_SWS_DESCRIPTOR } from "./descriptor.ts";
@@ -45,12 +45,5 @@ export type { ForecastLevel, ItemBody, Method } from "./map.ts";
  * It has no `locate`: the source asks for no point.
  */
 export function createBomSwsSource(options: BomSwsFetchOptions): SourceProcedures {
-  const fetch = createBomSwsFetch(options);
-  return {
-    describe: () => BOM_SWS_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: BOM_SWS_DESCRIPTOR, fetch: createBomSwsFetch(options), map: mapObservation, check: checkCanary });
 }

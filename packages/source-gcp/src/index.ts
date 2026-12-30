@@ -7,7 +7,7 @@
  * The terms of the texts of the incidents are the terms of Google. The fixtures keep real incidents with no change.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { dashboardDescriptor } from "./descriptor.ts";
 import { GCP_DASHBOARD } from "./feed.ts";
@@ -52,12 +52,5 @@ export { HISTORY_FIELDS, INCIDENT_FIELDS, isIncident, ITEM_FIELDS, itemsOf, keys
  */
 export function createGcpSource(options: GcpFetchOptions): SourceProcedures {
   const dashboard = options.dashboard ?? GCP_DASHBOARD;
-  const descriptor = dashboardDescriptor(dashboard);
-  const fetch = createGcpFetch({ ...options, dashboard });
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation, dashboard),
-  };
+  return createSource({ descriptor: dashboardDescriptor(dashboard), fetch: createGcpFetch({ ...options, dashboard }), map: (observation) => mapObservation(observation, dashboard) });
 }

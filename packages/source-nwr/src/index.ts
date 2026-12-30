@@ -7,7 +7,7 @@
  * which fills the feed. It needs Node.js.
  */
 
-import type { RegionCode, SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type RegionCode, type SourceProcedures } from "@mark1russell7/alerts";
 import { checkCanary } from "./check.ts";
 import { nwrDescriptor } from "./descriptor.ts";
 import type { DecoderFeed } from "./feed.ts";
@@ -35,15 +35,13 @@ export interface NwrSourceOptions {
 
 /** This function makes the procedures of the weather radio source: `describe`, `fetch`, `map` and `check`. */
 export function createNwrSource(options: NwrSourceOptions): SourceProcedures {
-  const descriptor = nwrDescriptor(options.coverage);
-  const fetch = createNwrFetch(options);
-  return {
-    describe: () => descriptor,
-    fetch: () => fetch(),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => {
+  return createSource({
+    descriptor: nwrDescriptor(options.coverage),
+    fetch: createNwrFetch(options),
+    map: mapObservation,
+    check: (observations) => {
       const started = options.feed.started();
       return checkCanary(observations, started === undefined ? undefined : { started, now: options.clock.now() });
     },
-  };
+  });
 }

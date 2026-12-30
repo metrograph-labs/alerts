@@ -4,9 +4,8 @@
  */
 
 import type { MapProblem, MapResult, Observation } from "@mark1russell7/alerts";
-import { Problems } from "@mark1russell7/alerts";
+import { guardMap, Problems } from "@mark1russell7/alerts";
 import { capReports, DEFAULT_LANGUAGES, readCap } from "@mark1russell7/alerts-format-cap";
-import { errorMessage } from "@mark1russell7/text";
 
 import type { CapFeed } from "./feed.ts";
 
@@ -25,10 +24,4 @@ function mapOrThrow(observation: Observation, feed: CapFeed): MapResult {
  * This function maps one observation of a feed to reports: one report for each info block in the chosen language.
  * Each report has the source and the origin of the feed. The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation, feed: CapFeed): MapResult {
-  try {
-    return mapOrThrow(observation, feed);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: (observation: Observation, feed: CapFeed) => MapResult = guardMap(mapOrThrow);

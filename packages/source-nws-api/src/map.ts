@@ -20,9 +20,8 @@ import type {
   Status,
   Urgency,
 } from "@mark1russell7/alerts";
-import { capMessageKey, categoryOf, Problems, reportId } from "@mark1russell7/alerts";
+import { capMessageKey, categoryOf, guardMap, Problems, reportId, type ObservationMap } from "@mark1russell7/alerts";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import {
   CAP_CATEGORIES,
@@ -469,10 +468,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the NWS API to reports. The body is one alert (a GeoJSON
  * feature) or a list of alerts (a feature collection). The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

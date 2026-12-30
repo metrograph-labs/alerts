@@ -3,7 +3,7 @@
  * the volatility index of Cboe, and the fuel prices of EIA. Each price gives an indicator reading, and a sharp move gives a report.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { createPriceFetch, type PriceFetchOptions } from "./fetch.ts";
 import { checkPrices, mapPrices } from "./map.ts";
@@ -19,12 +19,7 @@ export { CRUDE_RULE, CRUDE_SERIES, CURRENCIES, DAY_MS, FX_RULE, FX_SERIES, RETAI
 /** This function makes the procedures of a price source: `describe`, `fetch`, `map` and `check`. The fetch does not use the watch. */
 export function createPriceSource(provider: PriceProvider, options: PriceFetchOptions): SourceProcedures {
   const fetch = createPriceFetch(provider, options);
-  return {
-    describe: () => provider.descriptor,
-    fetch: (_input, signal) => fetch(signal),
-    map: ({ observation }) => mapPrices(provider, observation),
-    check: ({ observations }) => checkPrices(provider, observations),
-  };
+  return createSource({ descriptor: provider.descriptor, fetch: (_input, signal) => fetch(signal), map: (observation) => mapPrices(provider, observation), check: (observations) => checkPrices(provider, observations) });
 }
 
 /** The options of a price source with no key. */

@@ -3,7 +3,7 @@
  * provider of `CSAF_PROVIDERS` is one source. Each new or changed advisory of its ROLIE feed gives a report.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { csafDescriptor } from "./descriptor.ts";
@@ -30,14 +30,5 @@ export type { CsafProvider } from "./providers.ts";
  * advisory of the feed. It has no `locate`: the source asks for no point.
  */
 export function createCsafSource(provider: CsafProvider, options: CsafFetchOptions): SourceProcedures {
-  const fetch = createCsafFetch(provider, options);
-  const map = createCsafMap(provider);
-  const descriptor = csafDescriptor(provider);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => map(observation),
-    check: ({ observations }) => checkCanary(provider, observations),
-  };
+  return createSource({ descriptor: csafDescriptor(provider), fetch: createCsafFetch(provider, options), map: createCsafMap(provider), check: (observations) => checkCanary(provider, observations) });
 }

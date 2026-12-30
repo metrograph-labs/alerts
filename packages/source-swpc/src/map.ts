@@ -15,7 +15,7 @@
  *   Earth needs the point under the Sun, and no home package has that function yet.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Area, type Certainty, type CorrelationKey, type Instant, type MapResult, type Observation, type Report, type Significance, type SourceId, type Urgency } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, type Area, type Certainty, type CorrelationKey, type Instant, type MapResult, type Observation, type ObservationMap, type Report, type Significance, type SourceId, type Urgency } from "@mark1russell7/alerts";
 import { NWS_ORIGIN } from "@mark1russell7/alerts-format-nws";
 import {
   GEOMAGNETIC_STORM_KIND,
@@ -28,7 +28,6 @@ import {
   type ScaleLevel,
 } from "@mark1russell7/alerts-space-weather";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { messageTime, parseMessage, periodEnd, polewardOf, statedScale, watchDays, type Head, type MessageText, type WatchDay } from "./text.ts";
 
@@ -381,10 +380,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the SWPC source to the reports of its message. The body is one entry of the
  * product list. The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

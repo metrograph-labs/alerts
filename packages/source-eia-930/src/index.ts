@@ -5,7 +5,7 @@
  * credit `EIA_CREDIT` with the date of the data.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { EIA_930_DESCRIPTOR } from "./descriptor.ts";
@@ -58,12 +58,5 @@ export type { HourBody } from "./map.ts";
  * demand. It has no `locate`: the source asks for no point.
  */
 export function createEia930Source(options: Eia930FetchOptions): SourceProcedures {
-  const fetch = createEia930Fetch(options);
-  return {
-    describe: () => EIA_930_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: EIA_930_DESCRIPTOR, fetch: createEia930Fetch(options), map: mapObservation, check: checkCanary });
 }

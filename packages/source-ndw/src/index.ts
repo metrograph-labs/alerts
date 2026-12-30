@@ -6,7 +6,7 @@
  * license CC0 1.0.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { NDW_DESCRIPTOR } from "./descriptor.ts";
@@ -59,12 +59,5 @@ export type { ProvinceShape, RingText } from "./province.ts";
  * has no `locate`: the source asks for no point.
  */
 export function createNdwSource(options: NdwFetchOptions): SourceProcedures {
-  const fetch = createNdwFetch(options);
-  return {
-    describe: () => NDW_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: NDW_DESCRIPTOR, fetch: createNdwFetch(options), map: mapObservation, check: checkCanary });
 }

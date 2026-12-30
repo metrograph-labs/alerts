@@ -102,7 +102,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
           sparse-checkout: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'packages/testkit' || '' }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       # Each path names a file, thus a renamed file breaks the test start-gate-workflow.test.ts of the testkit, and does
@@ -226,7 +226,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: packages/testkit
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - env:
@@ -246,7 +246,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@5ed5ba9613f48fce4c744bfbbced960d026438ac # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@638388e7584fef9d643a876bc618c4c6cea918f3 # main
         with:
           needs: ${{ toJSON(needs) }}
           # The tail gate runs only on main and with the label tail-gate, and the job halve only after a red batch. A skip of

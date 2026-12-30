@@ -19,10 +19,9 @@
  * after a review, so the first version can be an earthquake. The ids of the event join the two versions in one incident.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Area, type Certainty, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, type Area, type Certainty, type MapResult, type Observation, type ObservationMap, type Report, type SourceId } from "@mark1russell7/alerts";
 import { bandDiscs, FELT_INTENSITY, INTENSITY_BANDS, intensityAt, lawAt, type BandDisc, type IntensityBand } from "@mark1russell7/alerts-quake";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 import { readShakeContours } from "./shakemap.ts";
 
 /** The id of this source. */
@@ -223,10 +222,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the USGS source to one report for each band of the shaking. The body is one event of the feed.
  * The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

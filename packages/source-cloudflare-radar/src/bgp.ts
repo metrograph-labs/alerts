@@ -12,9 +12,8 @@
  * The times of the API have no time zone, and they are in UTC.
  */
 
-import { Problems, type Certainty, type Duration, type Instant, type MapResult, type Observation, type Severity, type SourceId } from "@mark1russell7/alerts";
+import { guardMap, Problems, type Certainty, type Duration, type Instant, type MapResult, type Observation, type Severity, type SourceId } from "@mark1russell7/alerts";
 import { numberOf, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { BGP_KIND, HIJACKS_SOURCE, LEAKS_SOURCE, ROUTING_PAGE } from "./feed.ts";
 import { listOf, networkName, networkSubject, parsedObservation, placeOf, reportOf, textOrNumberOf, textsOf, unique, type Network } from "./map.ts";
@@ -79,14 +78,10 @@ function networksOf(record: Fields, asns: readonly string[]): readonly Network[]
 }
 
 /** This function runs the map of one record. It does not throw. */
-function mapped(observation: Observation, what: string, result: (record: Fields) => MapResult): MapResult {
-  try {
-    const parsed = parsedObservation(observation, "id", what);
-    return parsed.ok ? result(parsed.record) : parsed.result;
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+const mapped = guardMap((observation: Observation, what: string, result: (record: Fields) => MapResult): MapResult => {
+  const parsed = parsedObservation(observation, "id", what);
+  return parsed.ok ? result(parsed.record) : parsed.result;
+});
 
 /** This function gives one parameter with its value as a text, or no value. */
 const parameter = (record: Fields, field: string): readonly string[] => {

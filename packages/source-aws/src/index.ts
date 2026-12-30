@@ -6,7 +6,7 @@
  * The terms of the texts of the events are the terms of Amazon. The fixture keeps one real feed with no change.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { AWS_DESCRIPTOR } from "./descriptor.ts";
 import { createAwsFetch, type AwsFetchOptions } from "./fetch.ts";
@@ -44,11 +44,5 @@ export type { HealthEvent, HealthHistory, LevelSpan } from "./history.ts";
  * the feed has no canary. It has no `locate`: the source asks for no point.
  */
 export function createAwsSource(options: AwsFetchOptions): SourceProcedures {
-  const fetch = createAwsFetch(options);
-  return {
-    describe: () => AWS_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: AWS_DESCRIPTOR, fetch: createAwsFetch(options), map: mapObservation });
 }

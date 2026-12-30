@@ -5,7 +5,7 @@
  * redistribute with a citation of the GDELT Project and a link to its site.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { GDELT_DESCRIPTOR } from "./descriptor.ts";
@@ -60,12 +60,5 @@ export type { GdeltEvent } from "./row.ts";
 
 /** This function makes the procedures of the GDELT source: describe, fetch, map and check. */
 export function createGdeltSource(options: GdeltFetchOptions): SourceProcedures {
-  const fetch = createGdeltFetch(options);
-  return {
-    describe: () => GDELT_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: GDELT_DESCRIPTOR, fetch: createGdeltFetch(options), map: mapObservation, check: checkCanary });
 }

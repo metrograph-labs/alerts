@@ -8,9 +8,8 @@
  * the titles as unstable, so a title is only a label.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Instant, type MapResult, type Observation, type Report, type Severity, type Subject, type Urgency } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, withValues, type Instant, type MapResult, type Observation, type Report, type Severity, type Subject, type Urgency } from "@mark1russell7/alerts";
 import { isRecord, textOf, timeOf, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { DOMAIN_SYSTEM, GCP_DASHBOARD, GCP_KIND, GCP_ORIGIN, REGION_SYSTEM, regionId, type GoogleDashboard, type ProductKey } from "./feed.ts";
 
@@ -99,16 +98,10 @@ export function keysOf(incident: Fields, dashboard: Pick<GoogleDashboard, "produ
  * This function maps one observation of a dashboard. The default is the dashboard of Google Cloud. It does not throw. A
  * body that it does not understand gives a fatal problem.
  */
-export function mapObservation(observation: Observation, dashboard: GoogleDashboard = GCP_DASHBOARD): MapResult {
-  try {
-    return mapOrThrow(observation, dashboard);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: (observation: Observation, dashboard?: GoogleDashboard) => MapResult = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
-function mapOrThrow(observation: Observation, dashboard: GoogleDashboard): MapResult {
+function mapOrThrow(observation: Observation, dashboard: GoogleDashboard = GCP_DASHBOARD): MapResult {
   let fields: unknown;
   try {
     fields = JSON.parse(observation.body);
@@ -189,9 +182,4 @@ function reportOf(observation: Observation, dashboard: GoogleDashboard, incident
       updates: [String(updates)],
     }),
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }

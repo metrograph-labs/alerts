@@ -6,9 +6,8 @@
  * gets the report. The report also joins the incident of the same flaw from a second source, for example the KEV catalog.
  */
 
-import { categoryOf, kindLabel, reportId, type MapResult, type Observation, type Report, type Subject, type Urgency } from "@mark1russell7/alerts";
+import { categoryOf, kindLabel, mapOfProvider, reportId, withValues, type MapResult, type Observation, type ObservationMap, type Report, type Subject, type Urgency } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import type { EntryBody } from "./fetch.ts";
 import { DAY_MS, EXPLOITED_KIND, kindOf, type CertProvider } from "./providers.ts";
@@ -38,15 +37,7 @@ export function urgencyOf(kind: string): Urgency {
 }
 
 /** This function makes the map function of one provider. The function does not throw. */
-export function createCertMap(provider: CertProvider): (observation: Observation) => MapResult {
-  return (observation) => {
-    try {
-      return mapOrThrow(provider, observation);
-    } catch (error) {
-      return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-    }
-  };
-}
+export const createCertMap: (provider: CertProvider) => ObservationMap = mapOfProvider(mapOrThrow);
 
 /** This function maps one observation, and can throw. The map function catches each error. */
 function mapOrThrow(provider: CertProvider, observation: Observation): MapResult {
@@ -104,9 +95,4 @@ function reportOf(provider: CertProvider, observation: Observation, entry: Entry
       termsUrl: provider.terms.url === null ? [] : [provider.terms.url],
     }),
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }
