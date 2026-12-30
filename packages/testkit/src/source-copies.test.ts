@@ -47,12 +47,14 @@ describe("the scan for a copy", () => {
   it("finds the guard of a map under each name", () => {
     const guard = 'export function anyName(o: Observation): MapResult {\n  try {\n    return mapOrThrow(o);\n  } catch (error) {\n    return { reports: [], problems: [{ path: "", message: `failed: ${errorMessage(error)}`, fatal: true }] };\n  }\n}';
     expect(sourceCopies(guard)).toEqual([{ of: "guardMap", line: 2 }]);
+    expect(found('try { return mapOrThrow(o); } catch (error) { return fatal("", errorMessage(error)); }')).toEqual(["guardMap"]);
     expect(found('try { return JSON.parse(a).b.map(read); } catch { return { problems: [{ path: "", message: "no", fatal: true }], reports: [] }; }')).toEqual(["guardMap"]);
     expect(found('try { const value = JSON.parse(body); return map(value); } catch { return { reports: [], problems: [{ path: "", message: "no", fatal: true }] }; }')).toEqual(["guardMap"]);
   });
 
   it("finds the map of a provider and the filter of the parameters", () => {
     expect(found("export const mapOf = (provider: Provider) => (observation: Observation) => mapObservation(provider, observation);")).toEqual(["mapOfProvider"]);
+    expect(found("const mapOf = (provider: Provider): ObservationMap => (o: Observation): MapResult => { return mapOne(provider, o); };")).toEqual(["mapOfProvider"]);
     expect(found("const filled = (all) => Object.fromEntries(Object.entries(all).filter(([, values]) => values.length > 0));")).toEqual(["withValues"]);
     expect(found("const filled = (all) => Object.fromEntries(Object.entries(all).filter(([_key, list]) => list.length !== 0));")).toEqual(["withValues"]);
   });

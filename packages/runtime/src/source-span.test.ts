@@ -1,12 +1,14 @@
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import { createSource, type FetchOutcome, type FetchSignal, type ObservationId, type PlaceId, type SourceDescriptor, type SourceId, type SourceProcedures } from "@mark1russell7/alerts";
+import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { SpanStatusCode, trace } from "@opentelemetry/api";
+import { metrics, SpanStatusCode, trace } from "@opentelemetry/api";
+import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { expect, it } from "vitest";
 import { openRuntimeLog } from "./log.ts";
 import { openRuntime } from "./runtime.ts";
-import { SOURCE_FETCH_SPAN } from "./source-span.ts";
+import { SOURCE_FETCH_METRIC, SOURCE_FETCH_SPAN } from "./source-span.ts";
 import { startTelemetry } from "./telemetry.ts";
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
@@ -29,9 +31,12 @@ const descriptor = (id: string): SourceDescriptor => ({
 const sourceOf = (id: string, fetch: (signal?: FetchSignal) => Promise<FetchOutcome>): SourceProcedures =>
   createSource({ descriptor: descriptor(id), fetch: (_input, signal) => fetch(signal), map: () => ({ reports: [], problems: [] }) });
 
-it("gives one span for each fetch of a source in the pass, with the outcome, and with no text of a failure", async () => {
+it("gives one span and one time for each fetch of a source in the pass, with the outcome, and with no text of a failure", async () => {
   const capture = captureTelemetry({ sdk: "external" });
   const context = startTelemetry({ version: "0.0.0-test", copy: "copy-a", spanProcessors: [new SimpleSpanProcessor({ exporter: capture.spanExporter })], env: {} });
+  const reader = new PullMetricReader();
+  metrics.disable();
+  metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
   const log = openRuntimeLog(":memory:");
   const stop = new AbortController();
   const tracer = trace.getTracer("test");
@@ -74,6 +79,11 @@ it("gives one span for each fetch of a source in the pass, with the outcome, and
     expect(spans.find((span) => span.name === "request")!.parentSpanContext?.spanId).toBe(good.spanContext().spanId);
     expect(JSON.stringify(fetches.map((span) => [span.attributes, span.status, span.events]))).not.toContain("secret");
 
+    const { readings } = await collectReadings(reader, T0);
+    const times = JSON.stringify(readings.filter((reading) => JSON.stringify(reading).includes(SOURCE_FETCH_METRIC)));
+    for (const part of ["good", "read", "refused", "thrown", "network"]) expect(times).toContain(part);
+    expect(times).not.toContain("secret");
+
     // The stop of the runtime is not a fault of the source.
     const stopLog = openRuntimeLog(":memory:");
     const stopping = openRuntime({
@@ -94,6 +104,7 @@ it("gives one span for each fetch of a source in the pass, with the outcome, and
     expect([cut.attributes, cut.status.code]).toEqual([{ "alerts.source": "cut", "alerts.source.fetch.outcome": "stopped" }, SpanStatusCode.UNSET]);
   } finally {
     log.close();
+    metrics.disable();
     await context.shutdown();
   }
 });

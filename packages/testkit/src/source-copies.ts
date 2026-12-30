@@ -45,7 +45,7 @@ const NAME_LIST = /\b(?:import|export)\s+(?:type\s+)?(?:\w+\s*,\s*)?\{[^}]*\}/g;
 const TRY = /\btry\s*\{/g;
 
 /** A map function that takes its provider first: `=> (observation) => map(provider, observation)`. */
-const CURRIED_MAP = /=>\s*\(?\s*(\w+)(?:\s*:\s*Observation)?\s*\)?\s*=>\s*\w+\(\s*\w+\s*,\s*\1\s*\)/g;
+const CURRIED_MAP = /=>\s*\(?\s*(\w+)(?:\s*:\s*Observation)?\s*\)?(?:\s*:\s*\w+)?\s*=>\s*(?:\{\s*return\s+)?\w+\(\s*\w+\s*,\s*\1\s*\)/g;
 
 /** The filter of the parameters with no value: `.filter(([, values]) => values.length > 0)` on the entries of an object. */
 const VALUES_FILTER = /\.filter\(\s*\(\s*\[\s*\w*\s*,\s*(\w+)\s*\]\s*\)\s*=>\s*\1\.length\s*(?:>\s*0|!==?\s*0|>=\s*1)\s*\)/g;
@@ -69,8 +69,8 @@ export function sourceCopies(source: string): readonly SourceCopy[] {
     const handler = /^\s*catch\s*(?:\([^)]*\)\s*)?\{/.exec(text.slice(open + tried.length));
     if (handler === null) continue;
     const caught = blockAt(text, open + tried.length + handler[0].length - 1) ?? "";
-    // The guard gives a result with a fatal problem and no report.
-    if (/\breports\s*:\s*\[\s*\]/.test(caught) && /\bfatal\s*:\s*true\b/.test(caught)) note("guardMap", match.index);
+    // The guard gives a fatal problem: the field `fatal: true`, or a function with `fatal` in its name.
+    if (/\bfatal\s*:\s*true\b|\b\w*fatal\w*\s*\(/i.test(caught)) note("guardMap", match.index);
   }
   return copies.sort((a, b) => a.line - b.line);
 }

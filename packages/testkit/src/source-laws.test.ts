@@ -14,6 +14,9 @@ import { brokenSourceLaws, SOURCE_LAWS, type SourceLaw } from "./source-laws.ts"
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
 
+/** The seed of the properties: each run draws the same bodies, thus a fault in CI comes back on each machine. */
+const SEED = 20261230;
+
 /** The options of a source that makes no request: a request is a fault of a law. */
 const OPTIONS = {
   pace: { scheduler: new HostScheduler(realClock, 1), now: () => T0 },
@@ -78,7 +81,7 @@ describe("the laws of a source", () => {
       fc.property(fc.array(fc.oneof(cutBody(bodies), fc.json(), fc.string()), { maxLength: 3 }), (garbage) => {
         expect(brokenSourceLaws(source, garbage.map((body) => observe(source.describe().id, contentType, body)))).toEqual([]);
       }),
-      { numRuns: 60 },
+      { numRuns: 60, seed: SEED },
     );
   });
 });
@@ -103,6 +106,7 @@ describe("the laws of the one factory", () => {
         const { reports, problems } = source.map({ observation: observations[0]! });
         expect([reports.length, problems.map((problem) => problem.fatal)]).toEqual([0, [true]]);
       }),
+      { seed: SEED },
     );
   });
 

@@ -185,7 +185,8 @@ The runtime calls each fetch in the span `alerts.source.fetch` (`source-span.ts`
 
 - The attribute `alerts.source` has the id of the source. The attribute `alerts.source.fetch.outcome` is `read`, `stopped` or the kind of the failure.
 - A fetch that passed has the count of its observations in `alerts.source.fetch.observations`. A failed fetch has `error.type` and the status error.
-- The span holds no message of a failure, because a message can quote a value.
+- The histogram `alerts.source.fetch.duration` has the time of each fetch, with the source and the outcome. The time includes the waits of the pace.
+- The signals hold no message of a failure, because a message can quote a value.
 
 The rules of each adapter:
 
