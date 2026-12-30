@@ -9,7 +9,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, secretsOfUrl, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { sourceIdOf, type FeedPlaces, type GtfsFeed } from "./feed.ts";
@@ -108,8 +108,6 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
   const source = sourceIdOf(feed);
   const target = new URL(feed.url);
   const path = `${target.pathname}${target.search}`;
-  // A failure text names the feed with no query: a query can hold a key.
-  const shown = `${target.origin}${target.pathname}`;
   const requester = createRequester({
     source,
     pace: options.pace,
@@ -119,6 +117,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
     headers: { accept: acceptAny("application/x-protobuf, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
     limits: options.limits,
+    secrets: secretsOfUrl(target),
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;
@@ -148,7 +147,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
       if (last === undefined || last.url !== url) {
         // A 304 with no earlier full answer: the next request sends no condition
         conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${shown}` } };
+        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
       }
       return outcomeOf(url, 304, last.message, latency);
     }
@@ -158,7 +157,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
       // poll keeps the condition of each 2xx answer. Bytes that do not decode must not be the base of a later 304.
       conditions.delete(url);
       last = undefined;
-      return { ok: false, failure: { kind: "network", message: `the answer is not a GTFS Realtime feed: ${shown}` } };
+      return { ok: false, failure: { kind: "network", message: `the answer is not a GTFS Realtime feed: ${url}` } };
     }
     last = { url, message };
     return outcomeOf(url, answer.reply.status, message, latency);

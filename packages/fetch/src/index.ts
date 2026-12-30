@@ -32,3 +32,4 @@ export {
   type Requester,
   type RequesterOptions,
 } from "./request.ts";
+export { secretsOfUrl } from "./url-secrets.ts";

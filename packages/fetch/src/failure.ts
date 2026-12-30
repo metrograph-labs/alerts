@@ -13,6 +13,9 @@ import { MAX_STOP_MS } from "polite-crawler/politeness";
  */
 export type Detail = (body: string) => string | undefined;
 
+/** A mask of a text: it gives the text with no secret in it. */
+export type Mask = (text: string) => string;
+
 /** The longest problem text in a message of a failure, in characters. */
 export const MAX_DETAIL = 200;
 
@@ -34,9 +37,10 @@ export function problemDetail(body: string): string | undefined {
 
 /**
  * This function gives the problem text of a body for a message. The text of a server is not safe:
- * the function changes each control character to a space and keeps `MAX_DETAIL` characters.
+ * the function changes each control character to a space and keeps `MAX_DETAIL` characters. The mask comes before the cut,
+ * because a mask does not find a secret that the cut divided.
  */
-function detailOf(body: string, detail: Detail | undefined): string | undefined {
+function detailOf(body: string, detail: Detail | undefined, mask: Mask): string | undefined {
   if (detail === undefined) return undefined;
   let text: string | undefined;
   try {
@@ -45,7 +49,7 @@ function detailOf(body: string, detail: Detail | undefined): string | undefined 
     // A reader that throws gives no text. The status line still tells the failure.
     return undefined;
   }
-  const clean = text?.replace(/\p{Cc}/gu, " ").trim().slice(0, MAX_DETAIL);
+  const clean = text === undefined ? undefined : mask(text).replace(/\p{Cc}/gu, " ").trim().slice(0, MAX_DETAIL);
   return clean === "" ? undefined : clean;
 }
 
@@ -70,11 +74,13 @@ export function passesWithTime({ reply, classified }: Answer): boolean {
  * - A 401 is `auth`. Each other refusal is `refused`.
  * - Each other outcome is `refused`, with the name of the outcome in the message.
  *
+ * The function applies `mask` to the whole problem text, before the cut to `MAX_DETAIL` characters. The default keeps the text.
+ *
  * The wait that the server asked for is at most `MAX_STOP_MS` of polite-crawler, the longest stop of a host.
  */
-export function failureOf(answer: Answer, detail?: Detail): FetchFailure {
+export function failureOf(answer: Answer, detail?: Detail, mask: Mask = (text) => text): FetchFailure {
   const { reply, classified } = answer;
-  const text = detailOf(reply.body, detail);
+  const text = detailOf(reply.body, detail, mask);
   const message = text === undefined ? statusLine(reply) : `${statusLine(reply)}: ${text}`;
   const retryAfter = classified.retryAfterMs === undefined ? {} : { retryAfter: Math.min(classified.retryAfterMs, MAX_STOP_MS) };
   if (classified.outcome !== "rate-limited" && passesWithTime(answer)) return { kind: "server", message, ...retryAfter };

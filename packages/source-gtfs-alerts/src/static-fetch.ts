@@ -4,10 +4,10 @@
  */
 
 import type { FetchFailure, FetchSignal, SourceId } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type Requester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, secretsOfUrl } from "@mark1russell7/alerts-fetch";
 import { streamZipEntry } from "@mark1russell7/files/archive";
 import { textLines } from "@mark1russell7/text/lines";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import type { Condition, Conditions, Pace, Transport } from "polite-crawler/api";
 import type { StaticLines } from "./static.ts";
 
 /** The id of the requests of the static feeds in each message of polite-crawler. */
@@ -52,30 +52,13 @@ export interface StaticFetchOptions {
 }
 
 /**
- * This function makes the fetch of the static feeds. It makes one requester for each host, so each host keeps its pace.
+ * This function makes the fetch of the static feeds. The host scheduler of `pace` keeps the pace of each host.
  * The fetch does not throw for a failure of the server. It throws only when the signal of the caller aborts.
  *
  * - A 304 answer with validators gives no bytes. A 304 answer with no validators is a failure.
  * - A URL that is not https or http is a failure.
  */
 export function createStaticFetch(options: StaticFetchOptions): StaticFetch {
-  const requesters = new Map<string, Requester>();
-  const requesterOf = (origin: string): Requester => {
-    let requester = requesters.get(origin);
-    if (requester === undefined) {
-      requester = createRequester({
-        source: STATIC_SOURCE,
-        pace: options.pace,
-        transport: options.transport,
-        baseUrl: origin,
-        // A server that gives its own type refuses an Accept with no `*/*` by a 406 (AL-284).
-        headers: { accept: acceptAny("application/zip, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
-        timeoutMs: options.timeoutMs ?? STATIC_TIMEOUT_MS,
-      });
-      requesters.set(origin, requester);
-    }
-    return requester;
-  };
   return async (url, last, signal) => {
     let target: URL;
     try {
@@ -84,19 +67,28 @@ export function createStaticFetch(options: StaticFetchOptions): StaticFetch {
       return { ok: false, failure: { kind: "server", message: "the URL of the static feed is not a URL" } };
     }
     if (target.protocol !== "https:" && target.protocol !== "http:") return { ok: false, failure: { kind: "server", message: "the URL of the static feed is not https or http" } };
-    const requester = requesterOf(target.origin);
-    const full = `${requester.baseUrl}${target.pathname}${target.search}`;
-    const conditions = new Map<string, Condition>();
-    if (last !== undefined) conditions.set(full, last);
+    const requester = createRequester({
+      source: STATIC_SOURCE,
+      pace: options.pace,
+      transport: options.transport,
+      baseUrl: target.origin,
+      // A server that gives its own type refuses an Accept with no `*/*` by a 406 (AL-284).
+      headers: { accept: acceptAny("application/zip, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
+      timeoutMs: options.timeoutMs ?? STATIC_TIMEOUT_MS,
+      secrets: secretsOfUrl(target),
+    });
+    // Each fetch has a store of its own with one condition, so the store needs no URL to find it.
+    let condition = last;
+    const conditions: Conditions = { get: () => condition, set: (_url, next) => (condition = next) };
     const requested = await requester.get({ path: `${target.pathname}${target.search}`, what: "the static feed of a transit network", conditions, read: "bytes" }, signal);
     if (!requested.ok) return { ok: false, failure: requested.failure };
-    const condition = conditions.get(full);
+    const { url: shown } = requested;
     if (requested.answer.classified.outcome === "not-modified") {
-      if (last === undefined) return { ok: false, failure: { kind: "server", message: `a 304 answer with no earlier copy: ${full}` } };
+      if (last === undefined) return { ok: false, failure: { kind: "server", message: `a 304 answer with no earlier copy: ${shown}` } };
       return { ok: true, bytes: undefined, ...(condition === undefined ? {} : { condition }) };
     }
     const bytes = requested.answer.reply.bytes;
-    if (bytes === undefined) return { ok: false, failure: { kind: "server", message: `the answer has no bytes: ${full}` } };
+    if (bytes === undefined) return { ok: false, failure: { kind: "server", message: `the answer has no bytes: ${shown}` } };
     return { ok: true, bytes, ...(condition === undefined ? {} : { condition }) };
   };
 }
