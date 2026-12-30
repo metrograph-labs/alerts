@@ -11,7 +11,7 @@
  * alone sends no push. In an incident with an official warning, the merge keeps the higher urgency of the warning.
  */
 
-import { categoryOf, guardMap, kindLabel, reportId, type Area, type MapResult, type Observation, type ObservationMap, type Reading, type Report, type Severity, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, reportId, type Area, type MapResult, type Observation, type ObservationMap, type Reading, type Report, type Severity, type SourceId, withValues } from "@mark1russell7/alerts";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
 
 import { addedTime, dayStart, EVENT_FIELDS } from "./row.ts";
@@ -232,22 +232,20 @@ function mapOrThrow(observation: Observation): MapResult {
     description,
     ...(/^https?:\/\//.test(url) ? { web: url } : {}),
     observation: observation.id,
-    parameters: Object.fromEntries(
-      Object.entries({
-        cameoCode: parameter(code),
-        goldstein: parameter(number(fields, "goldstein")),
-        mentions: parameter(number(fields, "mentions")),
-        sources: parameter(sources),
-        articles: parameter(articles),
-        tone: parameter(number(fields, "tone")),
-        geoType: parameter(number(fields, "geoType")),
-        country: parameter(text(fields, "country")),
-        adm1: parameter(text(fields, "adm1")),
-        featureId: parameter(text(fields, "featureId")),
-        credit: [GDELT_CREDIT],
-        terms: [GDELT_TERMS_URL],
-      }).filter(([, values]) => values.length > 0),
-    ),
+    parameters: withValues({
+      cameoCode: parameter(code),
+      goldstein: parameter(number(fields, "goldstein")),
+      mentions: parameter(number(fields, "mentions")),
+      sources: parameter(sources),
+      articles: parameter(articles),
+      tone: parameter(number(fields, "tone")),
+      geoType: parameter(number(fields, "geoType")),
+      country: parameter(text(fields, "country")),
+      adm1: parameter(text(fields, "adm1")),
+      featureId: parameter(text(fields, "featureId")),
+      credit: [GDELT_CREDIT],
+      terms: [GDELT_TERMS_URL],
+    }),
   };
   return { reports: [report], problems: [] };
 }

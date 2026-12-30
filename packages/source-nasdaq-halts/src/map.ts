@@ -7,7 +7,7 @@
  * version of the same report, and the merge keeps one incident.
  */
 
-import { categoryOf, guardMap, kindLabel, reportId, type MapProblem, type MapResult, type Observation, type ObservationMap, type Report, type Severity, type SourceId, type SubjectSystem } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, reportId, type MapProblem, type MapResult, type Observation, type ObservationMap, type Report, type Severity, type SourceId, type SubjectSystem, withValues } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
 import { classOf, codeText, type CodeClass, type ReasonCode } from "./codes.ts";
@@ -110,8 +110,6 @@ function reportOf(observation: Observation, halt: Halt, scope: "security" | "mar
     headline: headlineOf(halt, scope),
     web: HALTS_PAGE,
     observation: observation.id,
-    parameters: Object.fromEntries(
-      Object.entries({ code: code === "" ? [] : [code], market: halt.market === undefined ? [] : [halt.market], pauseThresholdPrice: halt.pauseThresholdPrice === undefined ? [] : [halt.pauseThresholdPrice] }).filter(([, values]) => values.length > 0),
-    ),
+    parameters: withValues({ code: code === "" ? [] : [code], market: halt.market === undefined ? [] : [halt.market], pauseThresholdPrice: halt.pauseThresholdPrice === undefined ? [] : [halt.pauseThresholdPrice] }),
   };
 }
