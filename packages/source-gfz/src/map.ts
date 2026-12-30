@@ -7,10 +7,9 @@
  * that incident with the reports of the SWPC.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Area, type Instant, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, type Area, type Instant, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
 import { GEOMAGNETIC_STORM_KIND, geomagneticLevel, KP_MAX, POLEWARD_BY_LEVEL, polarCaps, SEVERITY_BY_LEVEL, thirdsText } from "@mark1russell7/alerts-space-weather";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 /** The id of the source of the index Kp. */
 export const SOURCE_ID = "gfz" as SourceId;
@@ -165,13 +164,7 @@ export function mapObservation(observation: Observation): MapResult {
 }
 
 /** This function maps one observation of an index. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapIndexObservation(index: GfzIndex, observation: Observation): MapResult {
-  try {
-    return mapOrThrow(index, observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapIndexObservation: (index: GfzIndex, observation: Observation) => MapResult = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapIndexObservation` catches each error. */
 function mapOrThrow(index: GfzIndex, observation: Observation): MapResult {

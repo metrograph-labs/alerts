@@ -3,7 +3,7 @@
  * with the certificate number of the bank as its subject. The data of BankFind is the public data of the FDIC.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { FDIC_DESCRIPTOR } from "./descriptor.ts";
 import { createFdicFetch, type FdicFetchOptions } from "./fetch.ts";
@@ -17,9 +17,5 @@ export { CERT_SYSTEM, FAILURE_KIND, FAILURE_LIFE_MS, FAILURES_PAGE, FDIC_ORIGIN,
 /** This function makes the procedures of the source: `describe`, `fetch` and `map`. The fetch does not use the watch. */
 export function createFdicSource(options: FdicFetchOptions): SourceProcedures {
   const fetch = createFdicFetch(options);
-  return {
-    describe: () => FDIC_DESCRIPTOR,
-    fetch: (_input, signal) => fetch(signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: FDIC_DESCRIPTOR, fetch: (_input, signal) => fetch(signal), map: mapObservation });
 }

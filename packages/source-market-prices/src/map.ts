@@ -4,9 +4,8 @@
  * point of the same move updates the same event.
  */
 
-import { categoryOf, kindLabel, reportId, type CanaryResult, type MapResult, type Observation, type Report } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, reportId, type CanaryResult, type MapResult, type Observation, type Report } from "@mark1russell7/alerts";
 import { isRecord, textOf } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { HISTORY_MS, type PriceProvider } from "./provider.ts";
 import { episodeOf, type Episode, type Point } from "./rule.ts";
@@ -35,24 +34,20 @@ export function readSeries(provider: PriceProvider, body: string): { readonly se
 }
 
 /** This function maps one observation of a provider. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapPrices(provider: PriceProvider, observation: Observation): MapResult {
-  try {
-    const read = readSeries(provider, observation.body);
-    if (read === undefined) return { reports: [], problems: [{ path: "", message: "the observation is not one price series of the source: the format changed", fatal: true }] };
-    const { series, points } = read;
-    const newest = points.at(-1) as Point;
-    const since = dayStart(newest[0]) - HISTORY_MS;
-    const readings = points
-      .filter(([day]) => dayStart(day) > since)
-      .map(([day, value]) => ({ source: provider.descriptor.id, measure: series.measure, series: series.id, at: dayStart(day), value, area: series.area, observation: observation.id }));
-    const episode = episodeOf(points, series.rule);
-    if (episode === "none") return { reports: [], problems: [], readings };
-    if (episode === "no-start") return { reports: [], problems: [{ path: "points", message: "the sharp move is older than the history, so it gives no report", fatal: false, skipped: true }], readings };
-    return { reports: [reportOf(provider, observation, series, newest, episode)], problems: [], readings };
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapPrices: (provider: PriceProvider, observation: Observation) => MapResult = guardMap((provider, observation) => {
+  const read = readSeries(provider, observation.body);
+  if (read === undefined) return { reports: [], problems: [{ path: "", message: "the observation is not one price series of the source: the format changed", fatal: true }] };
+  const { series, points } = read;
+  const newest = points.at(-1) as Point;
+  const since = dayStart(newest[0]) - HISTORY_MS;
+  const readings = points
+    .filter(([day]) => dayStart(day) > since)
+    .map(([day, value]) => ({ source: provider.descriptor.id, measure: series.measure, series: series.id, at: dayStart(day), value, area: series.area, observation: observation.id }));
+  const episode = episodeOf(points, series.rule);
+  if (episode === "none") return { reports: [], problems: [], readings };
+  if (episode === "no-start") return { reports: [], problems: [{ path: "points", message: "the sharp move is older than the history, so it gives no report", fatal: false, skipped: true }], readings };
+  return { reports: [reportOf(provider, observation, series, newest, episode)], problems: [], readings };
+});
 
 /** This function gives the headline of a move, for example `Diesel in the United States: 4.10 USD a gallon, +9.3% in 4 weeks`. */
 export function headlineOf(series: PriceSeries, value: number, change: number): string {

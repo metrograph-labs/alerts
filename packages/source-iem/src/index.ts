@@ -4,7 +4,7 @@
  * source contract of `@mark1russell7/alerts`.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { IEM_DESCRIPTOR } from "./descriptor.ts";
 import { createIemFetch, type IemFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
@@ -19,10 +19,5 @@ export { EVENT_PAGE, mapObservation, ROW_FIELDS, SOURCE_ID } from "./map.ts";
  * no `check`, because the list has no canary. It has no `locate`: the list has no lookup.
  */
 export function createIemSource(options: IemFetchOptions): SourceProcedures {
-  const fetch = createIemFetch(options);
-  return {
-    describe: () => IEM_DESCRIPTOR,
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: IEM_DESCRIPTOR, fetch: createIemFetch(options), map: mapObservation });
 }

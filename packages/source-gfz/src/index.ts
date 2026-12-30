@@ -4,7 +4,7 @@
  * with the polar caps of its level. The data is under the license CC BY 4.0.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkIndexCanary } from "./check.ts";
 import { descriptorOf } from "./descriptor.ts";
@@ -75,13 +75,5 @@ export function createGfzSource(options: GfzFetchOptions): SourceProcedures {
 
 /** This function makes the procedures of the GFZ source of an index, for example `HP30_INDEX`. */
 export function createIndexSource(index: GfzIndex, options: GfzFetchOptions): SourceProcedures {
-  const fetch = createIndexFetch(index, options);
-  const descriptor = descriptorOf(index);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapIndexObservation(index, observation),
-    check: ({ observations }) => checkIndexCanary(index, observations),
-  };
+  return createSource({ descriptor: descriptorOf(index), fetch: createIndexFetch(index, options), map: (observation) => mapIndexObservation(index, observation), check: (observations) => checkIndexCanary(index, observations) });
 }

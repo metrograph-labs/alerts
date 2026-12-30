@@ -3,7 +3,7 @@
  * results of markets give reports. The terms of Manifold permit bots, and they limit the use of the data to the own use of a person.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { MANIFOLD_DESCRIPTOR } from "./descriptor.ts";
 import { createManifoldFetch, type ManifoldFetchOptions } from "./fetch.ts";
@@ -17,9 +17,5 @@ export { compare, compareAll, MAX_REFERENCES, MIN_TRADERS, MOVE_CHANGE, MOVE_WIN
 /** This function makes the procedures of the source: `describe`, `fetch` and `map`. The fetch does not use the watch. */
 export function createManifoldSource(options: ManifoldFetchOptions): SourceProcedures {
   const fetch = createManifoldFetch(options);
-  return {
-    describe: () => MANIFOLD_DESCRIPTOR,
-    fetch: ({ cursor }, signal) => fetch(cursor, signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: MANIFOLD_DESCRIPTOR, fetch: ({ cursor }, signal) => fetch(cursor, signal), map: mapObservation });
 }

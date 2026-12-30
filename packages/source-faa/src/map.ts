@@ -7,9 +7,8 @@
  * of the state reads the series. The area of the reading of the whole country is the code `US` of ISO 3166-1.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type IndicatorArea, type MapResult, type Observation, type Reading, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, type IndicatorArea, type MapResult, type Observation, type ObservationMap, type Reading, type Report, type SourceId } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { AIRPORT_POINTS } from "./airports.ts";
 import { COUNTRY_REGION } from "./census.ts";
@@ -56,13 +55,7 @@ function isCount(value: unknown): value is number {
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {

@@ -17,9 +17,8 @@
  * policy, a transit report reaches the digest at most.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Area, type Instant, type MapResult, type Observation, type Reading, type Report, type Severity, type Subject } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, withValues, type Area, type Instant, type MapResult, type Observation, type Reading, type Report, type Severity, type Subject } from "@mark1russell7/alerts";
 import { isRecord, timeOf, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { boxArea, intervalOf, sourceIdOf, type GtfsFeed } from "./feed.ts";
 import type { Alert, EntitySelector, TimeRange, TranslatedString } from "./proto.ts";
@@ -254,13 +253,7 @@ export function subjectsOf(feed: Pick<GtfsFeed, "id" | "title">, selectors: read
 }
 
 /** This function maps one observation of a feed. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(feed: GtfsFeed, observation: Observation): MapResult {
-  try {
-    return mapOrThrow(feed, observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: (feed: GtfsFeed, observation: Observation) => MapResult = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(feed: GtfsFeed, observation: Observation): MapResult {
@@ -361,9 +354,4 @@ function reportOf(feed: GtfsFeed, observation: Observation, key: string, alert: 
       language: languagesOf(alert),
     }),
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }
