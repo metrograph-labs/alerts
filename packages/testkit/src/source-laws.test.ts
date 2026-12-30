@@ -49,7 +49,7 @@ const gdeltEvents = fixture("source-gdelt/fixtures/events-20261123200000.tsv").s
 
 const REAL: Readonly<Record<string, RealSource>> = {
   "nws-api": { source: createNwsSource(OPTIONS), contentType: "application/geo+json", bodies: nwsFeatures.map((feature) => JSON.stringify(feature)), reports: true },
-  iem: { source: createIemSource(OPTIONS), contentType: "application/json", bodies: iemRows.map(rowBody), reports: true },
+  iem: { source: createIemSource(OPTIONS), contentType: "application/json", bodies: iemRows.map((row) => rowBody(row)), reports: true },
   gdelt: { source: createGdeltSource(OPTIONS), contentType: "application/json", bodies: gdeltEvents.map(eventBody), reports: true },
   ipaws: { source: createIpawsSource(OPTIONS), contentType: "application/xml", bodies: [fixture("format-cap/fixtures/pairs/kewx-ff-w-0108-new.ipaws.xml")], reports: true },
   "gtfs-alerts": {

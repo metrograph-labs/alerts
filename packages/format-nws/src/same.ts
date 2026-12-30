@@ -81,16 +81,21 @@ export function parseSameHeader(text: string): SameHeader | undefined {
   };
 }
 
+/** The clock of a sender is possibly ahead of the clock of the receiver. An issue is at most this time after `now`. */
+const CLOCK_SPAN = 86_400_000;
+
 /**
  * This function gives the time of the issue of a header, in milliseconds since 1970. A header has no year. Thus the
- * function takes the year that puts the issue nearest to `now`. A day 366 in a year with 365 days gives `undefined`.
+ * function takes the last year that puts the issue before `now`, or at most one day after it. An old header stays old.
+ * The nearest year is wrong for a header of more than six months: its issue is then in the future, and its alert is
+ * live again. A day 366 in a year with 365 days gives `undefined`.
  */
 export function sameIssuedAt(header: Pick<SameHeader, "day" | "hour" | "minute">, now: number): number | undefined {
   const year = new Date(now).getUTCFullYear();
   const times = [year - 1, year, year + 1]
     .filter((each) => header.day <= (isLeapYear(each) ? 366 : 365))
     .map((each) => Date.UTC(each, 0, header.day, header.hour, header.minute));
-  return times.reduce<number | undefined>((best, time) => (best === undefined || Math.abs(time - now) < Math.abs(best - now) ? time : best), undefined);
+  return times.filter((time) => time <= now + CLOCK_SPAN).at(-1);
 }
 
 const isLeapYear = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;

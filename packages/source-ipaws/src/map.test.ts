@@ -41,7 +41,9 @@ const codesOf = (report: Report): string[] => report.areas.flatMap((area) => (ar
 const apiKeyOf = (copy: { properties: Record<string, any> }): string => {
   const vtec = parseVtec(copy.properties["parameters"]["VTEC"][0] as string);
   if (vtec === undefined) throw new Error("the fixture has no VTEC");
-  return vtecKey(vtec, Date.parse(copy.properties["sent"] as string)).id;
+  const key = vtecKey(vtec, Date.parse(copy.properties["sent"] as string));
+  if (key === undefined) throw new Error("the fixture has no known year");
+  return key.id;
 };
 
 describe("the map of the IPAWS copies of the KEWX flash flood warning", () => {
@@ -136,7 +138,7 @@ describe("the expectation of the WEA copies, in the core", () => {
       id: reportId({ source: NWS_API_SOURCE, key: copy.properties["id"] as string, sent }),
       source: NWS_API_SOURCE,
       key: copy.properties["id"] as string,
-      correlation: [vtecKey(vtec, sent)],
+      correlation: [vtecKey(vtec, sent)!],
       sent,
       received,
       parameters: { WEAHandling: copy.properties["parameters"]["WEAHandling"] as string[] },

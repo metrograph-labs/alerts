@@ -188,6 +188,41 @@ describe("the reports of one CAP message", () => {
   });
 });
 
+describe("the year of a VTEC event in a CAP message", () => {
+  const block = (vtec: string): Block => ({ event: "Flood Warning", severity: "Severe", area: "Zone A", ugc: "KSC173", vtec });
+  const FLOOD = block("/O.CON.KICT.FL.W.0005.000000T0000Z-270220T1200Z/");
+  /** This function gives the VTEC keys of a message that refers to messages with these sent times. */
+  const keysOf = (sent: string, earlier: readonly string[], one: Block = FLOOD): { ids: string[]; paths: string[] } => {
+    const list = earlier.map((time, index) => `alerts@example.org,TEST-Y${String(index)},${time}`).join(" ");
+    const { reports, problems } = mapText(messageText("TEST-Y", [one], sent).replace("</scope>", `</scope>${list === "" ? "" : `<references>${list}</references>`}`));
+    return {
+      ids: reports.flatMap((report) => report.correlation).filter((key) => key.system === "vtec").map((key) => key.id),
+      paths: problems.list.map((problem) => problem.path),
+    };
+  };
+
+  it("is the year of the oldest message that the message refers to", () => {
+    const read = keysOf("2027-01-01T04:00:00-06:00", ["2027-01-01T01:00:00-06:00", "2026-12-31T10:00:00-06:00"]);
+    expect(read).toEqual({ ids: ["KICT.FL.W.0005.2026"], paths: [] });
+  });
+
+  it("is not known when a message of the new year refers only to its last message", () => {
+    // The copies of NWWS-OI and IPAWS refer to one earlier message, so the first message is possibly of the old year.
+    expect(keysOf("2027-01-20T04:00:00-06:00", ["2027-01-19T10:00:00-06:00"]).ids).toEqual([]);
+    expect(keysOf("2027-01-20T04:00:00-06:00", []).ids).toEqual([]);
+  });
+
+  it("is the year of the sent time for the first message of an event, also in the first hour of the year", () => {
+    const first = block("/O.NEW.KICT.FL.W.0005.270101T0030Z-270102T1200Z/");
+    expect(keysOf("2027-01-01T00:30:00-00:00", [], first).ids).toEqual(["KICT.FL.W.0005.2027"]);
+  });
+
+  it("tells of a reference with a time that is not a CAP time, and uses the other references", () => {
+    const read = keysOf("2027-01-01T04:00:00-06:00", ["yesterday", "2026-12-31T10:00:00-06:00"]);
+    expect(read).toEqual({ ids: ["KICT.FL.W.0005.2026"], paths: ["references"] });
+  });
+});
+
 describe("the CAP messages with no info block (AL-251)", () => {
   const fixture = (name: string): string => readFileSync(new URL(`../fixtures/no-info/${name}.xml`, import.meta.url), "utf8");
   const advisory = (): Report[] => mapText(fixture("advisory")).reports;

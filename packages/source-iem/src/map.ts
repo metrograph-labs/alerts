@@ -21,6 +21,12 @@ export const SOURCE_ID = "iem" as SourceId;
  */
 export const ROW_FIELDS = ["wfo", "phenomena", "significance", "eventid", "ugc", "utc_issue", "utc_expire", "utc_product_issue"] as const;
 
+/**
+ * The field that the fetch adds to the body of a row when the list does not tell the year of its event. Its value is
+ * `null`. The list has a row of the same event from an earlier year, so the event number is possibly in use two times.
+ */
+export const YEAR_FIELD = "vtec_year";
+
 /** The page of IEM for one VTEC event. The map adds `<year>-O-NEW-<office>-<phenomenon>-<significance>-<number>`. */
 export const EVENT_PAGE = "https://mesonet.agron.iastate.edu/vtec/#";
 
@@ -56,8 +62,9 @@ function mapRow(row: Row, observation: Observation, problems: Problems): Report 
   }
 
   // The start of a row can be after the first issuance of the event. Thus the year comes from the earlier time.
-  const year = vtecYear(sent, issue);
-  const correlation = vtecEventKey({ office, phenomenon, significance, eventNumber, year });
+  // With no known year, the report has no VTEC key and no page, so it does not join the event of a different year.
+  const year = row[YEAR_FIELD] === null ? undefined : vtecYear({ sent, start: issue });
+  const correlation = year === undefined ? undefined : vtecEventKey({ office, phenomenon, significance, eventNumber, year });
   const found = fromPhenomenon(phenomenon, significance);
   if (found === undefined) problems.add("phenomena", `the kind tables do not know the event ${phenomenon}.${significance}`);
   const kind: Kind =
@@ -70,15 +77,16 @@ function mapRow(row: Row, observation: Observation, problems: Problems): Report 
   // A zone of a fire weather event (the phenomenon FW) is a fire zone (AL-33).
   const zones = ugcRegionCodes(ugc, [phenomenon]).map((code): Area => ({ type: "code", ...code }));
   const areas: Area[] = [...zones, ...(same === undefined ? [] : [{ type: "code" as const, system: "same", code: same }])];
-  const key = `${correlation.id}.${ugc}@${observation.id}`;
   const number = String(eventNumber).padStart(4, "0");
+  const event = correlation?.id ?? `${office}.${phenomenon}.${significance}.${number}`;
+  const key = `${event}.${ugc}@${observation.id}`;
   return {
     id: reportId({ source: SOURCE_ID, key, sent }),
     source: SOURCE_ID,
     origin: NWS_ORIGIN,
     key,
     references: [],
-    correlation: [correlation],
+    correlation: correlation === undefined ? [] : [correlation],
     status: "actual",
     op: "alert",
     kind,
@@ -96,7 +104,7 @@ function mapRow(row: Row, observation: Observation, problems: Problems): Report 
     about: [],
     sender: office,
     headline: `${kind.label} by ${office}`,
-    web: `${EVENT_PAGE}${String(year)}-O-NEW-${office}-${phenomenon}-${significance}-${number}`,
+    ...(year === undefined ? {} : { web: `${EVENT_PAGE}${String(year)}-O-NEW-${office}-${phenomenon}-${significance}-${number}` }),
     observation: observation.id,
     parameters: {},
   };

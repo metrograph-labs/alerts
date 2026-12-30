@@ -60,6 +60,11 @@ The links are transitive: when A links to B and B links to C, the three reports 
 
 ### The link rule (rule 3)
 
+The key of an NWS VTEC event has a year, because each office starts its event numbers again on 1 January. The function `vtecYear` gives the year of the first message of the event. A message that does not tell this year gets no VTEC key:
+
+- A wrong year joins a new warning to an old incident. An acknowledged incident gives no new notice, so the person does not get the new warning.
+- A missing key splits one event into two incidents at worst, and the person gets a second notice.
+
 Two sources can report one real event with different ids. Then no reference and no correlation key joins their reports, and the person gets two alerts for one event. The link rule joins them.
 
 The rule comes from a policy, `LinkPolicy`. The function `linkRule` makes the rule of a policy. The first policy, `DEFAULT_LINK_POLICY`, has two families. Two reports of the family `geo.earthquake` link when:

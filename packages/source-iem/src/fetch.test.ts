@@ -4,8 +4,8 @@ import fc from "fast-check";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { createIemFetch, isListRow, keepsRow, LIST_PATH, listTime, readAnswer, rowBody } from "./fetch.ts";
-import { ROW_FIELDS } from "./map.ts";
+import { createIemFetch, eventYears, isListRow, keepsRow, LIST_PATH, listTime, readAnswer, rowBody } from "./fetch.ts";
+import { mapObservation, ROW_FIELDS, YEAR_FIELD } from "./map.ts";
 
 const fixture = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 /** The real lists of IEM, cut to the rows of TX and KS. */
@@ -82,6 +82,66 @@ describe("keepsRow", () => {
     expect(keepsRow({ ugc: 7 }, states)).toBe(true);
     expect(keepsRow("text", states)).toBe(true);
     expect(keepsRow({ ugc: "TXC019" }, undefined)).toBe(true);
+  });
+});
+
+describe("the year of an event at the new year", () => {
+  const [real] = rowsOf(LIST);
+  const row = (eventid: number, ugc: string, issued: string, more: object = {}) =>
+    ({ ...real, wfo: "MTR", phenomena: "FA", significance: "W", eventid, ugc, utc_issue: issued, utc_product_issue: issued, utc_expire: "2027-01-09T00:00:00Z", ...more });
+  // Warning 4 of the old year with an area that it gets on 1 January, and warning 1 of the new year.
+  const old = row(4, "CAC001", "2026-12-31T17:00:00Z", { utc_product_issue: "2027-01-01T01:46:00Z" });
+  const added = row(4, "CAC085", "2027-01-01T02:40:00Z");
+  const fresh = row(1, "CAC081", "2027-01-01T03:00:00Z");
+  const read = (rows: readonly unknown[], before?: ReadonlyMap<string, number>) => readAnswer(json(listOf(rows)), URL_OF_LIST, START, 40, new Set(["CA"]), before);
+  const keysOf = (rows: readonly unknown[], before?: ReadonlyMap<string, number>) =>
+    read(rows, before)?.observations.map((observation) => mapObservation(observation).reports[0]?.correlation.map(({ id }) => id));
+
+  it("gives no VTEC key to a row of the new year when its event has a row of the old year", () => {
+    expect(keysOf([old, added, fresh])).toEqual([["KMTR.FA.W.0004.2026"], [], ["KMTR.FA.W.0001.2027"]]);
+    expect(keysOf([added, fresh])).toEqual([["KMTR.FA.W.0004.2027"], ["KMTR.FA.W.0001.2027"]]);
+  });
+
+  it("reads the old year also from a row that the states do not keep", () => {
+    const list = readAnswer(json(listOf([{ ...old, ugc: "NVC031" }, added])), URL_OF_LIST, START, 40, new Set(["CA"]));
+    expect(list?.observations.map((observation) => JSON.parse(observation.body) as unknown)).toEqual([{ ...(JSON.parse(rowBody(added)) as object), [YEAR_FIELD]: null }]);
+  });
+
+  it("adds no field to each other row, so the ids of their observations do not change", () => {
+    expect(read([old, added, fresh])?.observations.map((observation) => observation.body)).toEqual([rowBody(old), rowBody(added, true), rowBody(fresh)]);
+  });
+
+  it("keeps the old year while the event is in the list, and forgets it when the event leaves the list", () => {
+    const first = read([old, added]);
+    const second = read([added], first?.years);
+    expect(second?.observations.map(({ id }) => id)).toEqual(first?.observations.slice(1).map(({ id }) => id));
+    const third = read([fresh], second?.years);
+    expect(keysOf([added], third?.years)).toEqual([["KMTR.FA.W.0004.2027"]]);
+  });
+
+  it("keeps the years of the last complete list after a list that is not complete", () => {
+    const years = eventYears([old, added]);
+    expect(read([], years)?.years).toBe(years);
+    expect(read([{ ...added, eventid: "4" }], years)?.years).toBe(years);
+  });
+
+  it("does not depend on the order of the rows, and skips a row of a different structure", () => {
+    fc.assert(
+      fc.property(fc.shuffledSubarray([old, added, fresh, { ...old, eventid: "4" }, { ...old, utc_product_issue: "later" }, null], { minLength: 6 }), (rows) => {
+        expect(Object.fromEntries(eventYears(rows))).toEqual({ "MTR.FA.W.4": 2026, "MTR.FA.W.1": 2027 });
+      }),
+    );
+  });
+
+  it("keeps the years from one fetch to the next fetch", async () => {
+    const { fetch } = fetchWith([json(listOf([old, added])), json(listOf([added]))]);
+    const watch: Watch = { places: [place("a", [{ system: "ugc", code: "CAC085" }])] };
+    const bodies: string[][] = [];
+    for (let turn = 0; turn < 2; turn += 1) {
+      const outcome = await fetch({ watch }, new AbortController().signal);
+      if (outcome.ok) bodies.push(outcome.observations.map((observation) => observation.body));
+    }
+    expect(bodies).toEqual([[rowBody(old), rowBody(added, true)], [rowBody(added, true)]]);
   });
 });
 

@@ -173,7 +173,8 @@ interface Version {
   /** The start of the description in the text of made-up words. */
   readonly offset: number;
   readonly bytes: number;
-  readonly prior?: { readonly identifier: string; readonly sent: number };
+  /** The earlier versions of the alert, the first version first. */
+  readonly earlier: readonly { readonly identifier: string; readonly sent: number }[];
 }
 
 /** The flood warning of the fixtures of the NWS source. Each alert of the fake is a copy of it. */
@@ -287,7 +288,7 @@ export function createFakeFeeds(options: FakeFeedsOptions): FakeFeeds {
     const second = Math.floor(at / 1000) * 1000;
     if (stream.kind === "event") {
       const alert = events++;
-      live.set(alert, { alert, version: 0, identifier: identifierOf(alert, 0), sent: second, first: second, offset: offsetOf(stream.eventBytes), bytes: stream.eventBytes });
+      live.set(alert, { alert, version: 0, identifier: identifierOf(alert, 0), sent: second, first: second, offset: offsetOf(stream.eventBytes), bytes: stream.eventBytes, earlier: [] });
       return;
     }
     if (lowest === events) {
@@ -304,7 +305,7 @@ export function createFakeFeeds(options: FakeFeedsOptions): FakeFeeds {
       first: prior.first,
       offset: offsetOf(stream.eventBytes),
       bytes: stream.eventBytes,
-      prior: { identifier: prior.identifier, sent: prior.sent },
+      earlier: [...prior.earlier, { identifier: prior.identifier, sent: prior.sent }],
     });
     updates += 1;
   };
@@ -335,12 +336,12 @@ export function createFakeFeeds(options: FakeFeedsOptions): FakeFeeds {
     const ends = version.first + FEED_ALERT_LIFE_MS;
     const id = `${NWS_BASE_URL}/alerts/${version.identifier}`;
     const office = officeOf(template, version.alert);
+    const first = version.earlier.length === 0;
     const number = String((version.alert % EVENT_NUMBERS) + 1).padStart(4, "0");
     const vtec =
-      version.prior === undefined
+      first
         ? `/O.NEW.${office}.FL.W.${number}.${vtecTime(version.first)}-${vtecTime(ends)}/`
         : `/O.CON.${office}.FL.W.${number}.000000T0000Z-${vtecTime(ends)}/`;
-    const { prior } = version;
     return {
       id,
       type: "Feature",
@@ -351,13 +352,14 @@ export function createFakeFeeds(options: FakeFeedsOptions): FakeFeeds {
         id: version.identifier,
         geocode: { SAME: [same], UGC: [ugc] },
         affectedZones: [`${NWS_BASE_URL}/zones/county/${ugc}`],
-        references: prior === undefined ? [] : [{ "@id": `${NWS_BASE_URL}/alerts/${prior.identifier}`, identifier: prior.identifier, sender: template.sender, sent: capTime(prior.sent) }],
+        // As in the NWS API, an update names each earlier message of its alert.
+        references: version.earlier.map(({ identifier, sent }) => ({ "@id": `${NWS_BASE_URL}/alerts/${identifier}`, identifier, sender: template.sender, sent: capTime(sent) })),
         sent: capTime(version.sent),
         effective: capTime(version.sent),
         onset: capTime(version.first),
         expires: capTime(ends),
         ends: capTime(ends),
-        messageType: prior === undefined ? "Alert" : "Update",
+        messageType: first ? "Alert" : "Update",
         headline: template.headline,
         description: text.slice(version.offset, version.offset + version.bytes),
         parameters: { ...template.parameters, VTEC: [vtec], eventEndingTime: [capTime(ends)] },
