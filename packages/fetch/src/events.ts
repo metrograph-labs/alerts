@@ -190,16 +190,20 @@ export function createEventStream(options: EventStreamOptions): EventStream {
       state = { ...state, end: "closed" };
       for await (const event of sseEvents(chunks(reader), options.maxEventBytes ?? DEFAULT_EVENT_BYTES)) if (!takes(event)) break;
     } catch (error) {
-      signal?.throwIfAborted();
       const tooLarge = isTooLarge(error);
+      // An error in the text of a refusal is no end of a stream.
+      if (state.end !== "none") state = { ...state, end: tooLarge ? "too-large" : "cut", cause: errorMessage(signal?.aborted === true ? signal.reason : error) };
+      signal?.throwIfAborted();
       if (!tooLarge && state.events === 0) throw error;
-      state = { ...state, end: tooLarge ? "too-large" : "cut", cause: errorMessage(error) };
     } finally {
       late.removeEventListener("abort", stop);
       signal?.removeEventListener("abort", stop);
       stop();
     }
-    signal?.throwIfAborted();
+    if (signal?.aborted === true) {
+      if (state.end === "closed") state = { ...state, end: "cut", cause: errorMessage(signal.reason) };
+      throw signal.reason;
+    }
     // A read that waits ends at the time limit as a stream that closed.
     if (late.aborted && state.end === "closed") state = { ...state, end: "time" };
     return { ...reply, body: "" };

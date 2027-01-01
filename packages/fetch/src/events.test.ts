@@ -93,6 +93,7 @@ describe("createEventStream", () => {
     expect(cut.requested.ok).toBe(true);
     const empty = await readOf(streamOf([], "break").stream);
     expect(empty.requested).toMatchObject({ ok: false, failure: { kind: "network" } });
+    expect(empty.read).toEqual({ end: "cut", events: 0, bytes: 0, cause: "the connection broke" });
   });
 
   it("gives the failure of an answer that is not a stream", async () => {
@@ -109,6 +110,21 @@ describe("createEventStream", () => {
     const read = readOf(stream, { take: () => (own.abort(new Error("the program stops")), true) }, {}, own.signal);
     await expect(read).rejects.toThrow("the program stops");
     expect(seen.cancelled).toBe(1);
+  });
+
+  it("gives the end and the cause of a read that the caller stops", async () => {
+    for (const first of [[], [new TextEncoder().encode(event(1))]]) {
+      const own = new AbortController();
+      const stream = createEventStream({
+        open: async () => new Response(streamOf(first, "wait").stream, { headers: { "content-type": "text/event-stream" } }),
+        take: () => true,
+        maxBytes: 1_000_000,
+        maxMs: 5000,
+      });
+      setTimeout(() => own.abort(new Error("the program stops")), 20);
+      await expect(stream.transport({ method: "GET", url: "https://stream.example.org/changes", headers: {}, body: null }, own.signal)).rejects.toThrow("the program stops");
+      expect(stream.read()).toMatchObject({ end: "cut", events: first.length, cause: "the program stops" });
+    }
   });
 
   it("gives an error of the user to the user, and keeps the position at the event before it", async () => {

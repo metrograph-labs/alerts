@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { readFeed, type FeedRead } from "./feed.ts";
+import { atomLink, ATOM_NAMESPACE, attributeOf, listOf, nodeText, openFeed, readFeed, type FeedRead } from "./feed.ts";
 
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/feeds/${name}`, import.meta.url), "utf8");
 
@@ -173,5 +173,55 @@ describe("readFeed", () => {
         expect(typeof readFeed(text).ok).toBe("boolean");
       }),
     );
+  });
+});
+
+describe("openFeed", () => {
+  const notes = (xml: string): unknown => {
+    const open = openFeed(xml);
+    return open.ok ? [open.format, open.nodes.length, open.problems.list.map(({ path, message, lossy }) => [path, message, lossy])] : open;
+  };
+
+  it("gives the format and the items of a feed, and a note for a namespace or a version that it does not know", () => {
+    expect(notes(`<feed xmlns="${ATOM_NAMESPACE}"><entry/><entry/></feed>`)).toEqual(["atom", 2, []]);
+    expect(notes("<feed/>")).toEqual(["atom", 0, [["feed", "the namespace of the feed is absent, not the namespace of Atom 1.0", undefined]]]);
+    expect(notes(`<feed xmlns="urn:x"><entry/></feed>`)).toEqual(["atom", 1, [["feed", "the namespace of the feed is urn:x, not the namespace of Atom 1.0", undefined]]]);
+    expect(notes("<rss><channel><item/></channel></rss>")).toEqual(["rss", 1, [["rss", "the version of RSS is absent, not 2.0", undefined]]]);
+    expect(notes(`<rdf:RDF xmlns="urn:x"><channel><title>t</title></channel><item/></rdf:RDF>`)).toEqual([
+      "rss",
+      1,
+      [["rdf:RDF", "the feed is RDF with the namespace urn:x, not the namespace of RSS 1.0", undefined]],
+    ]);
+  });
+
+  it("gives the reason of each refusal", () => {
+    expect(notes("<html/>")).toEqual({ ok: false, reason: "the root element is html, not rss, rdf:RDF or an Atom feed", malformed: false });
+    expect(notes(`<?xml version="1.0"?><html/>`)).toEqual({ ok: false, reason: "the root element is html, not rss, rdf:RDF or an Atom feed", malformed: false });
+    expect(notes(`<rss version="2.0"/>`)).toEqual({ ok: false, reason: "the rss element has no channel", malformed: false });
+    expect(notes("<rdf:RDF/>")).toEqual({ ok: false, reason: "the rdf:RDF element has no channel", malformed: false });
+  });
+});
+
+describe("the parts of a feed element", () => {
+  const entry = (links: string): Record<string, unknown> => {
+    const open = openFeed(`<feed xmlns="${ATOM_NAMESPACE}"><entry>${links}</entry></feed>`);
+    return (open.ok ? open.nodes[0] : undefined) as Record<string, unknown>;
+  };
+  const LINKS = `<link rel="self" href="urn:self"/><link href="urn:page"/><link rel="enclosure" type="application/x" href="urn:x"/><link type="application/x"/>`;
+
+  it("give the link of the wanted media type, else the alternate link", () => {
+    expect(atomLink(entry(LINKS))).toBe("urn:page");
+    expect(atomLink(entry(LINKS), "application/x")).toBe("urn:x");
+    expect(atomLink(entry(LINKS), "application/y")).toBe("urn:page");
+    expect(atomLink(entry(`<link rel="alternate" href="urn:alternate"/>`))).toBe("urn:alternate");
+    expect(atomLink(entry(`<link rel="self" href="urn:self"/>`))).toBeUndefined();
+    expect(atomLink(entry("<title>x</title>"))).toBeUndefined();
+  });
+
+  it("give a list, a text and an attribute, and nothing for a value of a different form", () => {
+    expect([listOf(undefined), listOf("a"), listOf(["a", "b"])]).toEqual([[], ["a"], ["a", "b"]]);
+    const link = listOf(entry(`<link rel="self">x</link>`)["link"])[0];
+    expect([nodeText(link), attributeOf(link, "rel"), attributeOf(link, "href"), attributeOf("x", "rel")]).toEqual(["x", "self", undefined, undefined]);
+    expect([nodeText(undefined), nodeText("a")]).toEqual([undefined, "a"]);
   });
 });

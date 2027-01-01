@@ -215,7 +215,10 @@ describe("the source of Wikimedia", () => {
     // The transport of the test gives the text as one chunk or more, so the read takes one chunk past the limit.
     const outcome = await fetch();
     expect(bodyOf(outcome)["end"]).toBe("bytes");
-    expect(cursorOf(outcome)).toBeUndefined();
+    // The cursor replaces the one that the runtime has, and the next read does not resume.
+    expect(cursorOf(outcome)).toEqual({ at: expect.stringMatching(/^\d+$/) });
+    await fetch(cursorOf(outcome));
+    expect(state.opened.at(-1)?.headers).not.toHaveProperty("last-event-id");
   });
 
   it("tells the error of an event that is too large, and does not resume before it", async () => {
@@ -224,9 +227,24 @@ describe("the source of Wikimedia", () => {
     state.changes = [...fiveMinutes(NOW, editsOf(EVENT, NOW - 2 * MINUTE)).slice(0, -1), large];
     const outcome = await fetch();
     expect(bodyOf(outcome)).toMatchObject({ edits: 7, events: 7, end: "too-large", cause: expect.stringContaining("more than 1000000 bytes") });
-    expect(cursorOf(outcome)).toBeUndefined();
+    expect(cursorOf(outcome)).toEqual({ at: expect.stringMatching(/^\d+$/) });
     state.changes = [large];
-    expect(await fetch()).toMatchObject({ ok: false, failure: { kind: "server", message: expect.stringMatching(/ended with "too-large": .*more than 1000000 bytes/) } });
+    expect(await fetch(cursorOf(outcome))).toMatchObject({ ok: false, failure: { kind: "server", message: expect.stringMatching(/ended with "too-large": .*more than 1000000 bytes/) } });
+    expect(state.opened.at(-1)?.headers).not.toHaveProperty("last-event-id");
+  });
+
+  it("resumes one time only at a position whose next event is too large", async () => {
+    const { fetch, state } = sourceWith();
+    state.changes = [change(NOW - MINUTE, "enwiki", "Other", "c", { comment: "x".repeat(1_100_000) })];
+    const held = { id: "held", at: String(NOW - 5 * MINUTE) };
+    expect(await fetch(held)).toMatchObject({ ok: false });
+    expect(state.opened.at(-1)?.headers).toMatchObject({ "last-event-id": "held" });
+    // The fetch failed, so the runtime gives the same cursor again.
+    await fetch(held);
+    expect(state.opened.at(-1)?.headers).not.toHaveProperty("last-event-id");
+    // A new position resumes again.
+    await fetch({ id: "next", at: String(NOW - MINUTE) });
+    expect(state.opened.at(-1)?.headers).toMatchObject({ "last-event-id": "next" });
   });
 
   it("keeps the read when a lookup fails, and tries again", async () => {

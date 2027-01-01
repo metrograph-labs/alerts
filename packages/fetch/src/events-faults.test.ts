@@ -87,8 +87,10 @@ describe("the faults of an event stream", () => {
   });
 
   it("gives a failure for a cut before the first event", async () => {
-    const { taken, failures } = await readAll(faultPlanOf([{ connection: 0, direction: "down", at: { byte: 0 }, kind: "cut" }]));
+    const { taken, reads, failures } = await readAll(faultPlanOf([{ connection: 0, direction: "down", at: { byte: 0 }, kind: "cut" }]));
     expect(failures).toEqual([expect.objectContaining({ ok: false, failure: expect.objectContaining({ kind: "network" }) })]);
+    // The cut is before the answer, so there is no stream that ended.
+    expect(reads[0]).toEqual({ end: "none", events: 0, bytes: 0 });
     expect(taken).toEqual(ALL);
   });
 

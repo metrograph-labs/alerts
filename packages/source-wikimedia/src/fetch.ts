@@ -60,7 +60,7 @@ export interface WikimediaFetchOptions {
   readonly maxReadMs?: number;
 }
 
-/** The start of the next read, in the fields of the cursor. */
+/** The start of the next read, in the fields of the cursor. A cursor with no `id` starts a new sample. */
 function resumeOf(cursor: Cursor | undefined, now: number): string | undefined {
   const at = Number(cursor?.["at"] ?? Number.NaN);
   // After a long stop, the events of the gap cost much volume and tell nothing of the present.
@@ -161,9 +161,13 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
     return { bursts, whole };
   }
 
+  // The id of a cursor whose next event is over the limit. A failed fetch gives no cursor, so the runtime keeps the old one.
+  let blocked: string | undefined;
+
   return async (cursor, signal) => {
     const started = pace.now();
-    const resume = resumeOf(cursor, started);
+    const wanted = resumeOf(cursor, started);
+    const resume = wanted === blocked ? undefined : wanted;
     let [first, last, edits] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0];
     const stream = createEventStream({
       open: options.open,
@@ -198,6 +202,7 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
     // A resumed read starts at the last event of the read before, so the two times join.
     if (resume !== undefined) first = Math.min(first, Number(cursor?.["at"]));
     if (last <= first) {
+      if (read.end === "too-large") blocked = resume;
       const failure: FetchFailure = { kind: "server", message: `the stream gave no change with a time, and the read ended with "${read.end}"${read.cause === undefined ? "" : `: ${read.cause}`}` };
       return { ok: false, failure };
     }
@@ -221,8 +226,9 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
       ],
       complete: found && whole,
       // A read that reached the limit of the volume does not resume: the next read is a new sample. A read that met an event over the
-      // limit does not resume either, because the next read meets the same event first.
-      ...(read.lastId === undefined || read.end === "bytes" || read.end === "too-large" ? {} : { cursor: { id: read.lastId, at: String(last) } }),
+      // limit does not resume either, because the next read meets the same event first. The cursor then has no `id`. An outcome with no
+      // cursor keeps the old one in the runtime, and the next read then adds the same edits again.
+      cursor: read.lastId === undefined || read.end === "bytes" || read.end === "too-large" ? { at: String(last) } : { id: read.lastId, at: String(last) },
     };
   };
 }
