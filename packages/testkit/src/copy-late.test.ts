@@ -54,7 +54,6 @@ import {
   smallestGapOf,
   TELL_WITHIN,
   vtecOf,
-  vtecTime,
   WINDOW,
   ZONE_PATH,
 } from "./copy-late.ts";
@@ -106,7 +105,6 @@ describe("the synthetic messages", () => {
     const time = Date.parse("2026-11-09T00:19:00Z");
     expect(cstTime(time)).toBe("2026-11-08T18:19:00-06:00");
     expect(Date.parse(cstTime(time))).toBe(time);
-    expect(vtecTime(time)).toBe("261109T0019Z");
     expect(vtecOf({ etn: 2001, sent: time, expires: time + 10 * INTERVAL })).toBe("/O.NEW.KEWX.FF.W.2001.261109T0019Z-261109T0029Z/");
   });
 

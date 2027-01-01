@@ -98,28 +98,106 @@ export function prefixOf(name: string): string | undefined {
   return colon < 0 ? undefined : name.slice(0, colon);
 }
 
+const isBlank = (char: string | undefined): boolean => char !== undefined && char.trim() === "";
+
+/**
+ * This function gives the attributes of a start tag, in order, with their texts as the document has them. It reads the quotes, so
+ * a name in the value of an attribute is no attribute. An attribute with no quoted value is absent. The first of two equal names wins.
+ */
+export function attributesOf(xml: string, tag: Tag): ReadonlyMap<string, string> {
+  const attributes = new Map<string, string>();
+  const end = tag.end - 1;
+  let at = tag.start + 1 + tag.name.length;
+  const skipBlanks = (): void => {
+    while (at < end && isBlank(xml[at])) at += 1;
+  };
+  while (at < end) {
+    skipBlanks();
+    const start = at;
+    while (at < end && xml[at] !== "=" && !isBlank(xml[at])) at += 1;
+    const name = xml.slice(start, at);
+    skipBlanks();
+    if (xml[at] !== "=") continue;
+    at += 1;
+    skipBlanks();
+    const quote = xml[at];
+    if (quote !== '"' && quote !== "'") continue;
+    const close = xml.indexOf(quote, at + 1);
+    if (close < 0) break;
+    if (!attributes.has(name)) attributes.set(name, xml.slice(at + 1, close));
+    at = close + 1;
+  }
+  return attributes;
+}
+
 /**
  * This function gives the namespace that a start tag declares for a prefix, or for no prefix. A tag
  * that does not declare it gives `undefined`.
  */
 export function declaredNamespace(xml: string, tag: Tag, prefix: string | undefined): string | undefined {
-  const text = xml.slice(tag.start, tag.end);
-  const attribute = prefix === undefined ? "xmlns" : `xmlns:${prefix}`;
-  let at = text.indexOf(attribute);
-  while (at >= 0) {
-    const before = text[at - 1] ?? "";
-    let index = at + attribute.length;
-    while (text[index] !== undefined && (text[index] as string).trim() === "") index += 1;
-    if (before.trim() === "" && text[index] === "=") {
-      index += 1;
-      while (text[index] !== undefined && (text[index] as string).trim() === "") index += 1;
-      const quote = text[index];
-      if (quote === '"' || quote === "'") {
-        const close = text.indexOf(quote, index + 1);
-        if (close > index) return text.slice(index + 1, close);
-      }
+  return attributesOf(xml, tag).get(prefix === undefined ? "xmlns" : `xmlns:${prefix}`);
+}
+
+/** The entities that XML declares. Each other name needs a DTD. */
+const XML_ENTITIES: ReadonlySet<string> = new Set(["amp", "lt", "gt", "quot", "apos"]);
+
+/** A reference to a character or to an entity. */
+const REFERENCE = /&(?:#x([0-9a-f]+)|#(\d+)|([^\s;&<>"'#]+));/gi;
+
+/** This function tells if XML 1.0 permits a character, from its code point. */
+const isXmlChar = (point: number): boolean =>
+  point === 0x9 || point === 0xa || point === 0xd || (point >= 0x20 && point <= 0xd7ff) || (point >= 0xe000 && point <= 0xfffd) || (point >= 0x10000 && point <= 0x10ffff);
+
+/** The control characters that XML 1.0 does not permit in a document. */
+const CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f]/;
+
+/** One lapse of an XML text. The text stays readable. */
+export interface XmlLapse {
+  /** The lapse, for a problem. */
+  readonly message: string;
+  /** `true`: a value of the text is not the value that its writer meant, for example `&nbsp;` with no declaration. */
+  readonly changed: boolean;
+}
+
+/**
+ * This function gives the lapses of a text that `xmlFault` does not find. They are an entity with no declaration, a character that
+ * XML does not permit, and the characters `]]>` outside a CDATA section. Each kind of lapse occurs one time in the list.
+ *
+ * A document with such a lapse stays readable. Thus the caller decides: an alert arrives with a problem, and it is not lost.
+ */
+export function xmlLapses(xml: string): XmlLapse[] {
+  const names = new Set<string>();
+  let forbidden = CONTROL.test(xml);
+  let sectionEnd = false;
+  const examine = (text: string): void => {
+    for (const [, hex, decimal, name] of text.matchAll(REFERENCE)) {
+      if (name !== undefined) {
+        if (!XML_ENTITIES.has(name)) names.add(name);
+      } else if (!isXmlChar(hex === undefined ? Number(decimal) : Number.parseInt(hex, 16))) forbidden = true;
     }
-    at = text.indexOf(attribute, at + attribute.length);
+  };
+  let at = 0;
+  while (at < xml.length) {
+    const open = xml.indexOf("<", at);
+    const text = xml.slice(at, open < 0 ? undefined : open);
+    examine(text);
+    if (text.includes("]]>")) sectionEnd = true;
+    if (open < 0) break;
+    const section = SECTIONS.find(([begin]) => xml.startsWith(begin, open));
+    if (section !== undefined) {
+      const close = xml.indexOf(section[1], open + section[0].length);
+      if (close < 0) break;
+      at = close + section[1].length;
+      continue;
+    }
+    const tag = nextTag(xml, open);
+    if (tag === undefined) break;
+    examine(xml.slice(tag.start, tag.end));
+    at = tag.end;
   }
-  return undefined;
+  return [
+    ...(names.size === 0 ? [] : [{ message: `the text has an entity with no declaration: ${[...names].slice(0, 5).map((name) => name.slice(0, 40)).join(", ")}`, changed: true }]),
+    ...(forbidden ? [{ message: "the text has a character that XML does not permit", changed: true }] : []),
+    ...(sectionEnd ? [{ message: "the text has the characters ]]> outside a CDATA section", changed: false }] : []),
+  ];
 }

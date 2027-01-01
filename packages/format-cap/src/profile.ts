@@ -9,6 +9,7 @@ import type { Instant, ProblemSink, ReadCode } from "@mark1russell7/alerts";
 import { isSameCode, isUgcCode, parseVtec, ugcRegionCodes, type Vtec } from "@mark1russell7/alerts-format-nws";
 
 import type { CapInfo, CapPair } from "./read.ts";
+import { quoted } from "./quote.ts";
 import { capTime } from "./values.ts";
 
 /** One system of region codes that the messages of an authority use. */
@@ -53,7 +54,7 @@ const valuesOf = (pairs: readonly CapPair[], name: string): string[] => pairs.fi
 function nwsEventFacts({ parameters, eventCodes }: CapInfo, path: string, problems: ProblemSink): CapEventFacts {
   const vtec = valuesOf(parameters, "VTEC").flatMap((text): Vtec[] => {
     const parsed = parseVtec(text);
-    if (parsed === undefined) problems.add(`${path}.parameter.VTEC`, `the text ${JSON.stringify(text)} is not a P-VTEC string`);
+    if (parsed === undefined) problems.add(`${path}.parameter.VTEC`, `the text ${quoted(text)} is not a P-VTEC string`);
     return parsed === undefined ? [] : [parsed];
   });
   const nwsCode = NWS_CODE_NAMES.map((name) => valuesOf(eventCodes, name)[0]).find((value) => value !== undefined);

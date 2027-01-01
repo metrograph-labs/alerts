@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { defaultEnd, kindSpan } from "./end.ts";
-import { EVENT_CODES, PHENOMENA } from "./kinds.ts";
+import { NWS_CODES, PHENOMENA, SAME_CODES } from "./kinds.ts";
 import { eventSpan, parseVtec, type Vtec } from "./vtec.ts";
 
 const SENT = Date.parse("2026-11-15T12:00:00Z");
@@ -25,7 +25,7 @@ describe("kindSpan", () => {
   });
 
   it("is not less than the span of each phenomenon of the kind", () => {
-    const kinds = [...Object.values(PHENOMENA), ...Object.values(EVENT_CODES)].map((hazard) => hazard.code);
+    const kinds = [...Object.values(PHENOMENA), ...Object.values(SAME_CODES), ...Object.values(NWS_CODES)].map((hazard) => hazard.code);
     for (const kind of kinds) {
       for (const [phenomenon, hazard] of Object.entries(PHENOMENA)) if (hasKind([kind], hazard.code)) expect(kindSpan(kind)).toBeGreaterThanOrEqual(eventSpan(phenomenon));
     }

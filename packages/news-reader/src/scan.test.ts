@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { declaredNamespace, hasDoctype, localName, nextTag, prefixOf, type Tag } from "./scan.ts";
+import { attributesOf, declaredNamespace, hasDoctype, localName, nextTag, prefixOf, xmlLapses, type Tag } from "./scan.ts";
 
 describe("hasDoctype", () => {
   it.each([
@@ -104,5 +104,40 @@ describe("declaredNamespace", () => {
     const xml = `<a><b xmlns="urn:two">`;
     expect(read(xml)).toBeUndefined();
     expect(declaredNamespace(xml, nextTag(xml, 3) as Tag, undefined)).toBe("urn:two");
+  });
+});
+
+describe("attributesOf", () => {
+  const of = (xml: string) => attributesOf(xml, nextTag(xml, 0) as Tag);
+
+  it("gives each attribute of a tag, also a name in the quoted value of a different one", () => {
+    expect([...of(`<a one="1" x:two = '2 three="3"' four="&quot;"/>`)]).toEqual([["one", "1"], ["x:two", '2 three="3"'], ["four", "&quot;"]]);
+    expect([[...of("<a>")], [...of("<a/>")]]).toEqual([[], []]);
+  });
+
+  it("gives the namespace only from a real declaration", () => {
+    const xml = `<a note='xmlns="urn:false"' xmlns="urn:true">`;
+    expect(declaredNamespace(xml, nextTag(xml, 0) as Tag, undefined)).toBe("urn:true");
+  });
+});
+
+describe("xmlLapses", () => {
+  const messages = (xml: string) => xmlLapses(xml).map(({ message, changed }) => [message, changed]);
+
+  it("gives no lapse for a text with the entities of XML, and for the sections that the parser does not decode", () => {
+    expect(xmlLapses("<a b='&lt;&#39;'>&amp;&#x1F600;\t\r\n<![CDATA[&nbsp;]]><!-- &copy; --><?p &x;?></a>")).toEqual([]);
+  });
+
+  it("gives each entity with no declaration one time, from a text and from an attribute", () => {
+    expect(messages('<a b="&copy;">&nbsp;&nbsp;</a>')).toEqual([["the text has an entity with no declaration: copy, nbsp", true]]);
+  });
+
+  it("gives a character that XML does not permit: in the text and as a reference", () => {
+    const lapse = [["the text has a character that XML does not permit", true]];
+    for (const text of ["\u0001", "&#0;", "&#x1F;", "&#xFFFF;", "&#xD800;", "&#x110000;"]) expect(messages(`<a>${text}</a>`), text).toEqual(lapse);
+  });
+
+  it("gives the end of a section outside a section as a lapse that changes no value", () => {
+    expect(messages("<a>x ]]> y</a>")).toEqual([["the text has the characters ]]> outside a CDATA section", false]]);
   });
 });

@@ -109,6 +109,8 @@ describe("mapObservation", () => {
   it("gives the status of a test and of a demo", () => {
     expect(statusOf("RWT")).toBe("test");
     expect(statusOf("RMT")).toBe("test");
+    // Each test code of 47 CFR 11.31, not only the codes of the weekly and the monthly test.
+    for (const code of ["NPT", "NAT", "NST", "TST"]) expect(statusOf(code), code).toBe("test");
     expect(statusOf("DMO")).toBe("exercise");
     expect(statusOf("TOR")).toBe("actual");
   });
@@ -135,6 +137,13 @@ describe("areasOf", () => {
       { type: "code", system: "same", code: "029000" },
       { type: "code", system: "state", code: "MO" },
       { type: "code", system: "iso3166", code: "US" },
+    ]);
+  });
+
+  it("gives the code and the UGC code of a marine zone, and no state", () => {
+    expect(areasOf(["077650"])).toEqual([
+      { type: "code", system: "same", code: "077650" },
+      { type: "code", system: "ugc", code: "GMZ650" },
     ]);
   });
 });
