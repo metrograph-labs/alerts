@@ -8,8 +8,10 @@
 export const WEA_PARAMETER = "WEAHandling";
 
 /**
- * The NWS event codes of the products that can be WEA messages. The list is larger than necessary:
- * a product of the list is a WEA message only with the parameter `WEAHandling`. Examples are a flash
+ * The event codes of the products that can be WEA messages, as the filter of the NWS API reads them. Each one is a SAME code, but
+ * `TYW` (the Typhoon Warning) is a code of the NWS. A later message of a warning has the code `SVS` or `FFS`, so a filter with this list does not give it.
+ *
+ * The list is larger than necessary: a product of the list is a WEA message only with the parameter `WEAHandling`. Examples are a flash
  * flood warning and a severe thunderstorm warning with a destructive tag.
  *
  * A code that is not in the list gives no false miss. The lateness check then has fewer cases.

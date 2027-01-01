@@ -3,12 +3,11 @@
  * watched states. Then the log of an instance holds no message of a different state.
  */
 
-import type { Watch } from "@mark1russell7/alerts";
-import { stateOfCode } from "./codes.ts";
+import { stateOfCode, type Watch } from "@mark1russell7/alerts";
 
 /**
- * This function gives the states of a watch as postal codes, from the state, UGC and SAME codes of
- * its places. `undefined` means all states: a place has no code of a known state.
+ * This function gives the states of a watch as postal codes, from the codes of its places (`stateOfCode` of
+ * the core). `undefined` means all states: a place has no code of a known state.
  */
 export function statesOf(watch: Watch): ReadonlySet<string> | undefined {
   const states = new Set<string>();

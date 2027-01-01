@@ -90,3 +90,48 @@ describe("splitFeed", () => {
     expect(splitFeed(`${text}</ns1:alerts>`).whole).toBe(true);
   });
 });
+
+describe("the guards of the splitter", () => {
+  const CAP11 = "urn:oasis:names:tc:emergency:cap:1.1";
+
+  it("does not take a comment with no end after the root for a whole feed", () => {
+    expect(splitFeed(`${feed()}<!-->`).whole).toBe(false);
+    expect(splitFeed(`${feed()}<!---->`).whole).toBe(true);
+    expect(splitFeed(`${feed()}<?>`).whole).toBe(false);
+  });
+
+  it("gives an empty alert, and an alert with an element of its own name in it", () => {
+    expect(splitAlerts("<feed><alert/><alert><alert>in</alert><alert/>out</alert></feed>")).toEqual(["<alert/>", "<alert><alert>in</alert><alert/>out</alert>"]);
+  });
+
+  it("gives the alert the namespace of the envelope, so the reader finds the version of CAP", () => {
+    const body = "<cap:identifier>E-1</cap:identifier>";
+    const [nearest] = splitAlerts(`<e xmlns:cap="urn:other"><in xmlns:cap="${CAP11}"><x xmlns:cap="urn:closed"></x><cap:alert id="1">${body}</cap:alert></in></e>`);
+    expect(nearest).toBe(`<cap:alert xmlns:cap="${CAP11}" id="1">${body}</cap:alert>`);
+    expect(readCap(nearest as string)).toMatchObject({ ok: true, alert: { version: "1.1", identifier: "E-1" } });
+    expect(splitAlerts(`<e xmlns='${CAP11}'><alert/></e>`)).toEqual([`<alert xmlns="${CAP11}"/>`]);
+  });
+
+  it("keeps a namespace that is not CAP out of the alert, so the reader takes the alert as CAP 1.2", () => {
+    const alert = "<alert><identifier>E-2</identifier></alert>";
+    const alerts = splitAlerts(`<feed xmlns="http://www.w3.org/2005/Atom"><entry><content>${alert}</content></entry></feed>`);
+    expect(alerts).toEqual([alert]);
+    expect(readCap(alert)).toMatchObject({ ok: true, alert: { version: "1.2", identifier: "E-2" } });
+  });
+
+  it("does not take the text of an attribute for a declaration", () => {
+    const text = `<e data-x=' xmlns="urn:false" '><alert note='xmlns="urn:false"'/></e>`;
+    expect(splitFeed(text)).toEqual({ root: "e", alerts: [`<alert note='xmlns="urn:false"'/>`], whole: true });
+  });
+
+  it("gives back each alert of an envelope, in order", () => {
+    const text = fc.constantFrom("plain", "<!-- </alert> -->", "<![CDATA[</alert>]]>", '<x a=">"/>', "<alert>in</alert>", "<?p </alert> ?>");
+    const alert = fc.array(text, { maxLength: 4 }).map((parts) => (parts.length === 0 ? "<alert/>" : `<alert a="1">${parts.join("")}</alert>`));
+    fc.assert(
+      fc.property(fc.array(alert, { maxLength: 5 }), (alerts) => {
+        const read = splitFeed(feed(...alerts));
+        expect(read).toMatchObject({ alerts, whole: true });
+      }),
+    );
+  });
+});

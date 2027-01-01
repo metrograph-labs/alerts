@@ -2,7 +2,8 @@
   "sources": {
     "offices": "The list of the weather forecast offices of the NWS: 122 offices. The national centers come from their own VTEC strings.",
     "phenomena": "NWS Directive 10-1703, appendix A: the P-VTEC phenomena, the significance letters and the actions.",
-    "eventCodes": "47 CFR 11.31 (e), and the event codes of the NWS with no VTEC form.",
+    "sameCodes": "47 CFR 11.31 (e), and the codes SQW and TST that the NWS sends in the same field.",
+    "nwsCodes": "The event codes of the NWS that are not in 47 CFR 11.31 and that have no VTEC form.",
     "kinds": "The kind of each row is a decision of this repository. A change of a kind is a change of this file too."
   },
   "offices": {
@@ -103,7 +104,7 @@
     "outlook": "Outlook",
     "observation": "Observation"
   },
-  "eventCodes": {
+  "sameCodes": {
     "TOR": ["met.tornado", "warning", "Tornado Warning"],
     "TOA": ["met.tornado", "watch", "Tornado Watch"],
     "SVR": ["met.thunderstorm.severe", "warning", "Severe Thunderstorm Warning"],
@@ -136,9 +137,6 @@
     "DSW": ["met.dust-storm", "warning", "Dust Storm Warning"],
     "SMW": ["met.marine.special", "warning", "Special Marine Warning"],
     "SPS": ["met.special", "statement", "Special Weather Statement"],
-    "MWS": ["met.marine.special", "statement", "Marine Weather Statement"],
-    "HWO": ["met.outlook", "outlook", "Hazardous Weather Outlook"],
-    "AQA": ["env.air-quality", "advisory", "Air Quality Alert"],
     "AVW": ["geo.avalanche", "warning", "Avalanche Warning"],
     "AVA": ["geo.avalanche", "watch", "Avalanche Watch"],
     "EQW": ["geo.earthquake", "warning", "Earthquake Warning"],
@@ -168,16 +166,26 @@
     "ADR": ["system.admin", null, "Administrative Message"],
     "NMN": ["system.admin", null, "Network Message Notification"]
   },
+  "nwsCodes": {
+    "MWS": ["met.marine.special", "statement", "Marine Weather Statement"],
+    "HWO": ["met.outlook", "outlook", "Hazardous Weather Outlook"],
+    "AQA": ["env.air-quality", "advisory", "Air Quality Alert"]
+  },
+  "exactNames": {
+    "FAW": "Flood Warning",
+    "FAA": "Flood Watch",
+    "FAY": "Flood Advisory",
+    "FWW": "Red Flag Warning",
+    "RBY": "Small Craft Advisory for Rough Bar",
+    "SIY": "Small Craft Advisory for Winds",
+    "SWY": "Small Craft Advisory for Hazardous Seas"
+  },
   "names": {
     "flood warning": ["met.flood", "warning", "Flood Warning"],
     "flood watch": ["met.flood", "watch", "Flood Watch"],
     "flood advisory": ["met.flood", "advisory", "Flood Advisory"],
     "flood statement": ["met.flood", "statement", "Flood Statement"],
-    "red flag warning": ["fire.weather", "warning", "Red Flag Warning"],
-    "tsunami information": ["geo.tsunami", "statement", "Tsunami Information"],
-    "small craft advisory for hazardous seas": ["met.marine.small-craft.seas", "advisory", "Small Craft Advisory for Hazardous Seas"],
-    "small craft advisory for rough bar": ["met.marine.small-craft.rough-bar", "advisory", "Small Craft Advisory for Rough Bar"],
-    "small craft advisory for winds": ["met.marine.small-craft.wind", "advisory", "Small Craft Advisory for Winds"]
+    "tsunami information": ["geo.tsunami", "statement", "Tsunami Information"]
   },
   "closingActions": ["CAN", "EXP", "UPG"],
   "weaEventCodes": ["DSW", "EWW", "FFW", "HUW", "SQW", "SSW", "SVR", "TOR", "TSW", "TYW"],

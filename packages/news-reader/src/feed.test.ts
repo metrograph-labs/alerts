@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { atomLink, ATOM_NAMESPACE, attributeOf, listOf, nodeText, openFeed, readFeed, type FeedRead } from "./feed.ts";
+import { atomLink, ATOM_NAMESPACE, attributeOf, feedElements, hasMediaType, listOf, nodeText, openFeed, readFeed, type FeedRead } from "./feed.ts";
 
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/feeds/${name}`, import.meta.url), "utf8");
 
@@ -194,6 +194,12 @@ describe("openFeed", () => {
     ]);
   });
 
+  it("keeps the first of two channels, with a lossy problem, and does not tell that there is no channel", () => {
+    const lossy = (path: string) => [path, "the element has 2 channels: the reader keeps the first one", true];
+    expect(notes(`<rss version="2.0"><channel><item/></channel><channel><item/><item/></channel></rss>`)).toEqual(["rss", 1, [lossy("rss")]]);
+    expect(notes(`<rdf:RDF xmlns="http://purl.org/rss/1.0/"><channel><title>a</title></channel><channel/><item/></rdf:RDF>`)).toEqual(["rss", 1, [lossy("rdf:RDF"), ["rdf:RDF", "the feed is RSS 1.0", undefined]]]);
+  });
+
   it("gives the reason of each refusal", () => {
     expect(notes("<html/>")).toEqual({ ok: false, reason: "the root element is html, not rss, rdf:RDF or an Atom feed", malformed: false });
     expect(notes(`<?xml version="1.0"?><html/>`)).toEqual({ ok: false, reason: "the root element is html, not rss, rdf:RDF or an Atom feed", malformed: false });
@@ -218,10 +224,49 @@ describe("the parts of a feed element", () => {
     expect(atomLink(entry("<title>x</title>"))).toBeUndefined();
   });
 
+  it("compare a media type with no case and with no parameters", () => {
+    expect(atomLink(entry(`<link href="urn:page"/><link type="Application/CAP+xml; charset=utf-8" href="urn:cap"/>`), "application/cap+xml")).toBe("urn:cap");
+    expect([hasMediaType({ "@_type": "text/html" }, "text/htm"), hasMediaType({}, "text/html"), hasMediaType("text/html", "text/html")]).toEqual([false, false, false]);
+  });
+
   it("give a list, a text and an attribute, and nothing for a value of a different form", () => {
     expect([listOf(undefined), listOf("a"), listOf(["a", "b"])]).toEqual([[], ["a"], ["a", "b"]]);
     const link = listOf(entry(`<link rel="self">x</link>`)["link"])[0];
     expect([nodeText(link), attributeOf(link, "rel"), attributeOf(link, "href"), attributeOf("x", "rel")]).toEqual(["x", "self", undefined, undefined]);
     expect([nodeText(undefined), nodeText("a")]).toEqual([undefined, "a"]);
+  });
+});
+
+describe("the forms of a feed", () => {
+  const ENTRY = '<entry><id>urn:1</id><title type="html">A <b>b</b></title><updated>2026-12-30T10:00:00Z</updated><link href="urn:page"/></entry>';
+  const prefixed = (text: string): string => text.replace(/<(\/?)(feed|entry|id|title|updated|link)\b/g, "<$1atom:$2").replace('xmlns="', 'xmlns:atom="');
+
+  it("reads an Atom feed with a prefix as the same feed with no prefix", () => {
+    const text = `<feed xmlns="${ATOM_NAMESPACE}"><title>T</title>${ENTRY}</feed>`;
+    const read = readFeed(text);
+    expect(read).toMatchObject({ ok: true, title: "T", entries: [{ id: "urn:1", title: "A b", link: "urn:page" }], problems: [] });
+    expect(readFeed(prefixed(text))).toEqual(read);
+  });
+
+  it("does not read a root with the prefix of a different namespace as an Atom feed", () => {
+    expect(readFeed('<x:feed xmlns:x="urn:x"/>')).toEqual({ ok: false, reason: "the root element is x:feed, not rss, rdf:RDF or an Atom feed", malformed: false });
+  });
+
+  it("keeps the blank between a text and a CDATA section, and gives no text for an element with blanks only", () => {
+    const [entry] = entriesOf(readFeed(rss("<item><title>Storm <![CDATA[over Kansas]]></title><description> \n </description></item>")));
+    expect(entry).toEqual({ title: "Storm over Kansas" });
+  });
+
+  it("gives the elements of each item with its key, and only notes for the faults of the key", () => {
+    const text = rss("<item><guid>g</guid><pubDate>soon</pubDate><link>urn:a</link></item><item/>");
+    const open = openFeed(text);
+    if (!open.ok) throw new Error(open.reason);
+    const elements = feedElements(text, open);
+    expect(elements.map(({ path, key }) => [path, key])).toEqual([["item[0]", { id: "g", updated: "soon" }]]);
+    expect(nodeText(listOf(elements[0]?.node["link"])[0])).toBe("urn:a");
+    expect(open.problems.list).toEqual([
+      { path: "item[1]", message: "the item is empty", fatal: false, lossy: true },
+      { path: "item[0].pubDate", message: 'the text "soon" is not a time with a zone', fatal: false },
+    ]);
   });
 });

@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
-    "@mark1russell7/optional": "^1.11.0",
+    "@mark1russell7/optional": "^1.12.0",
     "@mark1russell7/rigor-statistics": "^0.2.30",
     "@mark1russell7/text": "^0.0.28",
     "@nodable/entities": "^3.1.0",
