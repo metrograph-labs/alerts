@@ -12,12 +12,15 @@
  * forecaster or the id of a product.
  */
 
-import { isUgcCode, PHENOMENA } from "@mark1russell7/alerts-format-nws";
+import { isUgcCode, MARINE_PHENOMENA, NATIONAL_NUMBERS, PHENOMENA } from "@mark1russell7/alerts-format-nws";
 import { parseCsv } from "@procedures/json/csv";
 
 import { queryTime, type CowWindow } from "./cow.ts";
 import { RecordFramer } from "./ncei.ts";
 import type { Years } from "./years.ts";
+
+// The two lists are facts of the VTEC. The measure keys its counts with them, and `NumberingCheck` checks them against the archive.
+export { MARINE_PHENOMENA, NATIONAL_NUMBERS };
 
 /** The URL of the CSV service of the VTEC alerts of IEM. */
 export const WATCHWARN_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/gis/watchwarn.py";
@@ -28,9 +31,6 @@ export const ALERT_SIGNIFICANCES = ["W", "A", "Y", "S"] as const;
 /** One significance of the measure. */
 export type AlertSignificance = (typeof ALERT_SIGNIFICANCES)[number];
 
-/** The marine phenomena: their alerts name marine zones. The measure does not ask for them (`MARINE_REASON`). */
-export const MARINE_PHENOMENA = ["BW", "GL", "HF", "LO", "MA", "MF", "MH", "MS", "RB", "SC", "SE", "SI", "SR", "SW", "UP", "ZY"] as const;
-
 /** The reason that the measure does not ask for the marine phenomena. */
 export const MARINE_REASON =
   "The alerts of these phenomena name marine zones. NCEI keys a marine event by a code of its water, not by the letters of a marine UGC. Thus the join places no marine event, and the counts of these alerts give no rate.";
@@ -39,21 +39,6 @@ export const MARINE_REASON =
 export const ALERT_PHENOMENA: readonly string[] = Object.keys(PHENOMENA)
   .filter((phenomenon) => !(MARINE_PHENOMENA as readonly string[]).includes(phenomenon))
   .sort();
-
-/**
- * The alerts with a national event number, and the reason. A key of two letters holds each significance of the
- * phenomenon. An office gives most alerts its own number, so a count of alerts keys each event by its office. A
- * national number is the same in each office of the event, so the count keys it with no office. The measure checks the
- * list against the data (`NumberingCheck`).
- */
-export const NATIONAL_NUMBERS: Readonly<Record<string, string>> = {
-  "TO.A": "The Storm Prediction Center gives each watch a number for the whole country. Each office of the watch sends the watch with that number.",
-  "SV.A": "The Storm Prediction Center gives each watch a number for the whole country. Each office of the watch sends the watch with that number.",
-  HU: "A tropical alert has the number of its storm from the hurricane center. Each office on the path of the storm sends that number.",
-  TR: "A tropical alert has the number of its storm from the hurricane center. Each office on the path of the storm sends that number.",
-  SS: "A storm surge alert has the number of its storm from the hurricane center. Each office on the path of the storm sends that number.",
-  TY: "A typhoon alert has the number of its storm from the typhoon center. Each office on the path of the storm sends that number.",
-};
 
 /** This function tells if an alert has a national event number (`NATIONAL_NUMBERS`). */
 export function nationalNumber(phenomenon: string, significance: string): boolean {

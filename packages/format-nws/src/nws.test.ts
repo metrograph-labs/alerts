@@ -9,9 +9,9 @@ describe("NWS_ORIGIN", () => {
 });
 
 describe("the coverage of the US warning system", () => {
-  it("has the country and its five territories, in the Atlantic and in the Pacific", () => {
+  it("has the country and its five territories, and the three countries that the office of Guam serves", () => {
     expect(NWS_API_SOURCE).toBe("nws-api");
-    expect(US_REGIONS).toEqual(["US", "PR", "GU", "AS", "VI", "MP"]);
+    expect(US_REGIONS).toEqual(["US", "PR", "GU", "AS", "VI", "MP", "FM", "MH", "PW"]);
     expect(US_COVERAGE).toEqual(US_REGIONS.map((code) => ({ type: "code", system: "iso3166", code })));
   });
 });
@@ -31,12 +31,17 @@ describe("vtecOffice", () => {
     expect(vtecOffice("SJU")).toBe("TJSJ");
   });
 
-  it("knows the 122 forecast offices and the four national centers", () => {
-    const centers = ["KNHC", "KWNS", "PAAQ", "PHEB"];
+  it("gives Pago Pago one VTEC id for its two ids", () => {
+    expect(vtecOffice("PPG")).toBe("NSTU");
+    expect(vtecOffice("STU")).toBe("NSTU");
+  });
+
+  it("knows the 122 forecast offices, the service office of Pago Pago and the four national centers", () => {
+    const others = ["KNHC", "KWNS", "PAAQ", "PHEB", "NSTU"];
     const offices = new Set(VTEC_OFFICES.values());
-    expect(centers.filter((center) => !offices.has(center))).toEqual([]);
-    expect(offices.size - centers.length).toBe(122);
-    for (const office of offices) expect(office).toMatch(/^(K[A-Z]{3}|PAFC|PAFG|PAJK|PAAQ|PHFO|PHEB|PGUM|TJSJ)$/);
+    expect(others.filter((other) => !offices.has(other))).toEqual([]);
+    expect(offices.size - others.length).toBe(122);
+    for (const office of offices) expect(office).toMatch(/^(K[A-Z]{3}|PAFC|PAFG|PAJK|PAAQ|PHFO|PHEB|PGUM|TJSJ|NSTU)$/);
   });
 
   it.each(["ZZZ", "XYZ", "TJS"])("gives no id for the unknown office %s, and it does not guess one", (id) => {

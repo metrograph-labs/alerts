@@ -58,6 +58,7 @@ import {
   personsOfStart,
 } from "@mark1russell7/alerts";
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
+import { formatVtecTime } from "@mark1russell7/alerts-format-nws";
 import { DELAY_LIMITS, openRuntime, openRuntimeLog, type RuntimeLog, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { COPY_SUFFIX, createIpawsSource, IPAWS_DESCRIPTOR } from "@mark1russell7/alerts-source-ipaws";
 import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
@@ -81,7 +82,6 @@ import {
   type RouteCounts,
   swap,
   swapParameter,
-  vtecTime,
 } from "./copy-late.ts";
 import { PUSHOVER, testKey } from "./delivery-fixture.ts";
 import { caseBodies } from "./nws.ts";
@@ -303,8 +303,8 @@ const DROPPED_FIELDS: ReadonlySet<string> = new Set(["replacedBy", "replacedAt"]
 
 /** This function gives the VTEC string of a message of a line. Only a NEW message has the start of the event. */
 export function lineVtecOf(report: Pick<LineReport, "message" | "sentAt" | "endAt">): string {
-  const begin = report.message.action === "NEW" ? vtecTime(report.sentAt) : "000000T0000Z";
-  return `/O.${report.message.action}.KEWX.FF.W.${ETN}.${begin}-${vtecTime(report.endAt)}/`;
+  const begin = report.message.action === "NEW" ? formatVtecTime(report.sentAt) : formatVtecTime(undefined);
+  return `/O.${report.message.action}.KEWX.FF.W.${ETN}.${begin}-${formatVtecTime(report.endAt)}/`;
 }
 
 const headlineOf = (report: LineReport): string => `Flash Flood Warning ${report.message.name} of the fault case by NWS Austin/San Antonio TX`;

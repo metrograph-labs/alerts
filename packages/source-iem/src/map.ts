@@ -10,7 +10,7 @@
 
 import { categoryOf, guardMap, Problems, reportId, type ObservationMap, UNKNOWN_KIND, type Area, type Kind, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
 import { capTime } from "@mark1russell7/alerts-format-cap";
-import { fromPhenomenon, NWS_ORIGIN, sameOfCountyUgc, ugcRegionCodes, vtecEventKey, vtecOffice, vtecYear } from "@mark1russell7/alerts-format-nws";
+import { eventNumberText, fromPhenomenon, isUgcCode, kindOfEvent, NWS_ORIGIN, sameOfCountyUgc, ugcRegionCodes, vtecEventKey, vtecOffice, vtecYear } from "@mark1russell7/alerts-format-nws";
 
 /** The id of this source. */
 export const SOURCE_ID = "iem" as SourceId;
@@ -34,20 +34,20 @@ type Row = Readonly<Record<string, unknown>>;
 
 const isRow = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** This function reads one text field of a row with a pattern. A different value is a fatal problem. */
-function textField(row: Row, field: string, pattern: RegExp, what: string, problems: Problems): string | undefined {
+/** This function reads one text field of a row with a test of its form. A different value is a fatal problem. */
+function textField(row: Row, field: string, accepts: (value: string) => boolean, what: string, problems: Problems): string | undefined {
   const value = row[field];
-  if (typeof value === "string" && pattern.test(value)) return value;
+  if (typeof value === "string" && accepts(value)) return value;
   problems.add(field, `the value ${JSON.stringify(value)} is not ${what}: the map makes no report`, "fatal");
   return undefined;
 }
 
 /** This function maps one row, and can throw. `mapObservation` catches each error. */
 function mapRow(row: Row, observation: Observation, problems: Problems): Report | undefined {
-  const wfo = textField(row, "wfo", /^[A-Z]{3}$/, "an office id of three letters", problems);
-  const phenomenon = textField(row, "phenomena", /^[A-Z]{2}$/, "a VTEC phenomenon", problems);
-  const significance = textField(row, "significance", /^[A-Z]$/, "a VTEC significance", problems);
-  const ugc = textField(row, "ugc", /^[A-Z]{2}[CZ]\d{3}$/, "a UGC code", problems);
+  const wfo = textField(row, "wfo", (value) => /^[A-Z]{3}$/.test(value), "an office id of three letters", problems);
+  const phenomenon = textField(row, "phenomena", (value) => /^[A-Z]{2}$/.test(value), "a VTEC phenomenon", problems);
+  const significance = textField(row, "significance", (value) => /^[A-Z]$/.test(value), "a VTEC significance", problems);
+  const ugc = textField(row, "ugc", isUgcCode, "a UGC code", problems);
   const eventNumber = row["eventid"];
   const numbered = typeof eventNumber === "number" && Number.isInteger(eventNumber) && eventNumber >= 1 && eventNumber <= 9999;
   if (!numbered) problems.add("eventid", `the value ${JSON.stringify(eventNumber)} is not a VTEC event number: the map makes no report`, "fatal");
@@ -68,18 +68,13 @@ function mapRow(row: Row, observation: Observation, problems: Problems): Report 
   const correlation = year === undefined || office === undefined ? undefined : vtecEventKey({ office, phenomenon, significance, eventNumber, year });
   const found = fromPhenomenon(phenomenon, significance);
   if (found === undefined) problems.add("phenomena", `the kind tables do not know the event ${phenomenon}.${significance}`);
-  const kind: Kind =
-    found === undefined
-      ? { code: UNKNOWN_KIND, label: `${phenomenon}.${significance}` }
-      : found.significance === undefined
-        ? { code: found.code, label: found.label }
-        : { code: found.code, significance: found.significance, label: found.label };
+  const kind: Kind = found === undefined ? { code: UNKNOWN_KIND, label: `${phenomenon}.${significance}` } : kindOfEvent(found);
   const same = sameOfCountyUgc(ugc);
   // A zone of a fire weather event (the phenomenon FW) is a fire zone (AL-33).
   const zones = ugcRegionCodes(ugc, [phenomenon]).map((code): Area => ({ type: "code", ...code }));
   const areas: Area[] = [...zones, ...(same === undefined ? [] : [{ type: "code" as const, system: "same", code: same }])];
   const sender = office ?? wfo;
-  const number = String(eventNumber).padStart(4, "0");
+  const number = eventNumberText(eventNumber);
   const event = correlation?.id ?? `${sender}.${phenomenon}.${significance}.${number}`;
   const key = `${event}.${ugc}@${observation.id}`;
   return {

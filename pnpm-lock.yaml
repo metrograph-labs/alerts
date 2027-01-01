@@ -568,8 +568,8 @@ importers:
         specifier: ^0.9.9
         version: 0.9.18(zod@4.6.7)
       '@mark1russell7/collections':
-        specifier: ^0.11.2
-        version: 0.11.6(zod@4.6.7)
+        specifier: ^0.14.0
+        version: 0.14.0(f1d4893174b46d29d47e8237e6c897f1)
       '@mark1russell7/geo':
         specifier: ^0.5.19
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
@@ -590,7 +590,7 @@ importers:
         version: 0.2.10
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.21
-        version: 0.2.45
+        version: 0.2.53
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -664,7 +664,7 @@ importers:
         version: 1.12.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
-        version: 0.2.45
+        version: 0.2.53
       '@mark1russell7/text':
         specifier: ^0.2.0
         version: 0.2.0
@@ -721,14 +721,11 @@ importers:
         specifier: workspace:*
         version: link:../news-reader
       '@mark1russell7/optional':
-        specifier: ^1.5.0
+        specifier: ^1.12.0
         version: 1.12.0
-      '@nodable/entities':
-        specifier: ^3.1.0
-        version: 3.1.0
-      fast-xml-parser:
-        specifier: ^5.12.1
-        version: 5.12.1
+      '@mark1russell7/text':
+        specifier: ^0.0.28
+        version: 0.0.28
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^9.0.0
@@ -763,12 +760,6 @@ importers:
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.12.0
-      '@nodable/entities':
-        specifier: ^3.1.0
-        version: 3.1.0
-      fast-xml-parser:
-        specifier: ^5.12.1
-        version: 5.12.1
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^9.0.0
@@ -829,11 +820,11 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@mark1russell7/optional':
-        specifier: ^1.11.0
+        specifier: ^1.12.0
         version: 1.12.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
-        version: 0.2.45
+        version: 0.2.53
       '@mark1russell7/text':
         specifier: ^0.0.28
         version: 0.0.28
@@ -910,7 +901,7 @@ importers:
         version: 1.12.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.8
-        version: 0.2.45
+        version: 0.2.53
       '@mark1russell7/text':
         specifier: ^0.0.18
         version: 0.0.18
@@ -1096,8 +1087,8 @@ importers:
         specifier: ^0.2.10
         version: 0.2.10(esbuild@0.28.2)(zod@4.6.7)
       '@mark1russell7/collections':
-        specifier: ^0.12.4
-        version: 0.12.8(f1d4893174b46d29d47e8237e6c897f1)
+        specifier: ^0.14.0
+        version: 0.14.0(f1d4893174b46d29d47e8237e6c897f1)
       '@mark1russell7/files':
         specifier: ^0.2.0
         version: 0.2.0
@@ -1127,7 +1118,7 @@ importers:
         version: 0.2.10
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
-        version: 0.2.45
+        version: 0.2.53
       '@mark1russell7/service':
         specifier: ^0.13.3
         version: 0.13.9(@mark1russell7/otel-ts@0.16.9(2c3d37107dd8aac480f23ef72bc3a11f))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.4)(zod@4.6.7)
@@ -1628,7 +1619,7 @@ importers:
         version: 1.12.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.21
-        version: 0.2.45
+        version: 0.2.53
       polite-crawler:
         specifier: ^0.8.1
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
@@ -2165,7 +2156,7 @@ importers:
         version: 9.0.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.1
-        version: 0.2.45
+        version: 0.2.53
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2852,6 +2843,9 @@ importers:
       '@mark1russell7/alerts-format-cap':
         specifier: workspace:*
         version: link:../format-cap
+      '@mark1russell7/alerts-format-nws':
+        specifier: workspace:*
+        version: link:../format-nws
       '@mark1russell7/alerts-runtime':
         specifier: workspace:*
         version: link:../runtime
@@ -2945,7 +2939,7 @@ importers:
         version: 0.3.38(esbuild@0.28.2)
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
-        version: 0.2.45
+        version: 0.2.53
       '@swc/core':
         specifier: ^1.15.0
         version: 1.16.32
@@ -3651,6 +3645,10 @@ packages:
     resolution: {integrity: sha512-A1PXFBmjIjrH72LL6yw0QlzZwCR9lbN6LepsUwYyIf/bHP9QhI8QvRPxMX9RGYj0+6eQKZ2JqFuf2Z8mnRo0Ug==}
     engines: {node: '>=22.12'}
 
+  '@mark1russell7/collections@0.14.0':
+    resolution: {integrity: sha512-hqs7OA/+LWusZQHaiZ3xeuzFaa66seQm3jfrFxzfMCwzLIxlIc+ancbw3xS/UhSLKbxlp8GPafrqnEsNgMxKgQ==}
+    engines: {node: '>=22.12'}
+
   '@mark1russell7/conventions@0.70.1':
     resolution: {integrity: sha512-JCVESbn7PTBB8ZLl4Enn/Eyyynh+ojjkRMxb41T0c+6O2PNlRPSnQ2Aq5geW3mA5LkOD8Ti9wjZJ862wAWDThw==}
     engines: {node: '>=22'}
@@ -3887,10 +3885,6 @@ packages:
 
   '@mark1russell7/rigor-statistics@0.1.29':
     resolution: {integrity: sha512-Wh91NJIwxIRN3+a5V2bqUkMhdPcjHI+gVZBCnohf12ZegdSTNqGlpqS2WXYmrRVjasF9EBgm1lC8GQNYpBSg7Q==}
-    engines: {node: '>=22'}
-
-  '@mark1russell7/rigor-statistics@0.2.45':
-    resolution: {integrity: sha512-/+NTgOj4YyNsiQwozFfzG+Hv7mzqUW/iiVZu1OmeggK4VzzOwvYzMrHgZGBBLvcyBqLIsOzufaaBoqd4/4fSOw==}
     engines: {node: '>=22'}
 
   '@mark1russell7/rigor-statistics@0.2.53':
@@ -6902,7 +6896,7 @@ snapshots:
   '@mark1russell7/algebra@0.9.18(zod@4.6.7)':
     dependencies:
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
     optionalDependencies:
       zod: 4.6.7
 
@@ -6920,7 +6914,7 @@ snapshots:
       '@mark1russell7/optional': 1.12.0
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
       '@mark1russell7/rigor-bench': 0.3.38(esbuild@0.28.2)
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
       '@mark1russell7/vex': 0.20.5(zod@4.6.7)
       '@mark1russell7/vex-compiler': 0.20.5(zod@4.6.7)
       '@mark1russell7/vex-domains': 0.20.5(zod@4.6.7)
@@ -6957,7 +6951,7 @@ snapshots:
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
       '@mark1russell7/optional': 1.12.0
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
     transitivePeerDependencies:
       - zod
 
@@ -6966,7 +6960,39 @@ snapshots:
       '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
       '@mark1russell7/optional': 1.12.0
       '@mark1russell7/otel-ts': 0.16.9(2c3d37107dd8aac480f23ef72bc3a11f)
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
+      - zod
+
+  '@mark1russell7/collections@0.14.0(f1d4893174b46d29d47e8237e6c897f1)':
+    dependencies:
+      '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
+      '@mark1russell7/optional': 1.12.0
+      '@mark1russell7/otel-ts': 0.16.9(2c3d37107dd8aac480f23ef72bc3a11f)
+      '@mark1russell7/rigor-statistics': 0.2.53
     transitivePeerDependencies:
       - '@grafana/faro-web-sdk'
       - '@mark1russell7/lag'
@@ -7067,7 +7093,7 @@ snapshots:
       '@mark1russell7/collections': 0.12.8(f1d4893174b46d29d47e8237e6c897f1)
       '@mark1russell7/predicates': 0.1.6
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
       '@mark1russell7/strategy-space': 0.1.3
       '@mark1russell7/typeset': 0.8.2(2c3d37107dd8aac480f23ef72bc3a11f)
     transitivePeerDependencies:
@@ -7265,7 +7291,7 @@ snapshots:
   '@mark1russell7/rigor-bench@0.3.38(esbuild@0.28.2)':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
       '@mark1russell7/text': 0.0.40
     optionalDependencies:
       esbuild: 0.28.2
@@ -7273,17 +7299,17 @@ snapshots:
   '@mark1russell7/rigor-chaos@0.3.6':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
 
   '@mark1russell7/rigor-chaos@0.4.0':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
 
   '@mark1russell7/rigor-chaos@0.5.0':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
 
   '@mark1russell7/rigor-generators@0.1.19': {}
 
@@ -7316,10 +7342,6 @@ snapshots:
   '@mark1russell7/rigor-statistics@0.1.29':
     dependencies:
       '@mark1russell7/rigor-generators': 0.1.19
-
-  '@mark1russell7/rigor-statistics@0.2.45':
-    dependencies:
-      '@mark1russell7/rigor-generators': 0.2.10
 
   '@mark1russell7/rigor-statistics@0.2.53':
     dependencies:
@@ -7402,7 +7424,7 @@ snapshots:
     dependencies:
       '@mark1russell7/files': 0.0.13
       '@mark1russell7/optional': 1.12.0
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
       '@mark1russell7/text': 0.0.40
 
   '@mark1russell7/sqlite@0.3.12': {}
@@ -7445,7 +7467,7 @@ snapshots:
   '@mark1russell7/stack-risk@0.2.25(2c3d37107dd8aac480f23ef72bc3a11f)':
     dependencies:
       '@mark1russell7/collections': 0.12.8(f1d4893174b46d29d47e8237e6c897f1)
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
       '@mark1russell7/system-stack': 0.1.24(2c3d37107dd8aac480f23ef72bc3a11f)
       zod: 4.6.7
     transitivePeerDependencies:
@@ -7498,7 +7520,7 @@ snapshots:
   '@mark1russell7/strategy-space@0.1.3':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
 
   '@mark1russell7/system-stack@0.1.19':
     dependencies:
@@ -8068,7 +8090,7 @@ snapshots:
     dependencies:
       '@mark1russell7/geo': 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
       '@mark1russell7/optional': 1.12.0
-      '@mark1russell7/rigor-statistics': 0.2.45
+      '@mark1russell7/rigor-statistics': 0.2.53
       '@procedures/client': 0.69.10
       '@procedures/compiler': 0.69.10
       '@procedures/json': 0.69.10

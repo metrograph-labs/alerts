@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
-import { knownKind, Problems, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
+import { hasKind, knownKind, Problems, TAXONOMY, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LANGUAGES } from "./info.ts";
-import { codedKind, METEOALARM_KINDS, meteoalarmTypeName, OET_KINDS, OET_VERSION } from "./kinds.ts";
+import { codedKind, METEOALARM_KINDS, meteoalarmTypeName, OET_TERMS, OET_VERSION, termKind } from "./kinds.ts";
 import { readCap, type CapPair } from "./read.ts";
 import { capReports, type CapReportOptions } from "./report.ts";
 
@@ -46,10 +46,10 @@ function messageText(category: string, event: string, codes: readonly CapPair[],
 describe("the tables of the kinds", () => {
   it("have one entry for each term of the OASIS list 1.2, and each code is in the taxonomy", () => {
     const codes = Array.from({ length: 224 }, (_, index) => `OET-${String(index).padStart(3, "0")}`);
-    expect(Object.keys(OET_KINDS)).toEqual(codes);
-    for (const code of Object.values(OET_KINDS)) if (code !== null) expect(knownKind(code), code).toBe(true);
+    expect(Object.keys(OET_TERMS)).toEqual(codes);
+    for (const { kind: code } of Object.values(OET_TERMS)) if (code !== null) expect(knownKind(code), code).toBe(true);
     // Only the terms that name no hazard leave the kind to the category.
-    expect(Object.entries(OET_KINDS).flatMap(([term, code]) => (code === null ? [term] : []))).toEqual(["OET-000", "OET-002", "OET-135", "OET-147", "OET-213"]);
+    expect(Object.entries(OET_TERMS).flatMap(([term, { kind }]) => (kind === null ? [term] : []))).toEqual(["OET-000", "OET-002", "OET-135", "OET-147", "OET-213"]);
   });
 
   it("give a code of the taxonomy for each awareness type of MeteoAlarm", () => {
@@ -60,7 +60,37 @@ describe("the tables of the kinds", () => {
   });
 });
 
+describe("the examined tables", () => {
+  const stored = (name: string): string => `../fixtures/kinds/${name}.json`;
+  const text = (value: unknown): string => `${JSON.stringify(value, undefined, 2)}\n`;
+
+  // A person examined the two files. A change of a name or of a kind changes them, so the review shows it.
+  it("have the examined name and kind of each OASIS term and each awareness type", async () => {
+    await expect(text({ oasis: Object.fromEntries(Object.entries(OET_TERMS).map(([code, { name, kind }]) => [code, [name, kind]])), meteoalarm: METEOALARM_KINDS })).toMatchFileSnapshot(stored("terms"));
+  });
+
+  it("have a term for each kind below the kind of a term, or the kind is in the examined list", async () => {
+    const used = new Set(Object.values(OET_TERMS).flatMap(({ kind }) => (kind === null ? [] : [kind])));
+    const below = Object.keys(TAXONOMY).filter((kind) => !used.has(kind) && hasKind([...used], kind));
+    await expect(text(below)).toMatchFileSnapshot(stored("below-a-term"));
+    expect(below).not.toContain("civic.school-closure");
+  });
+});
+
+describe("termKind", () => {
+  it("finds the kind of the name of each OASIS term that names a hazard", () => {
+    for (const { name, kind } of Object.values(OET_TERMS)) if (kind !== null) expect(knownKind(termKind(name)!), name).toBe(true);
+    expect([termKind("Landslide"), termKind("  LANDSLIDES "), termKind("School-Closing")]).toEqual(["geo.landslide", "geo.landslide", "civic.school-closure"]);
+    for (const name of ["Missing Person", "Missing Persons", "missing person(s)"]) expect(termKind(name), name).toBe("security.missing-person");
+    expect([termKind("Erdrutsch"), termKind(""), termKind("other event"), termKind(undefined)]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+});
+
 describe("codedKind", () => {
+  it("compares the name of the OASIS list with no case", () => {
+    expect(codedKind({ eventCodes: [oet("OET-218", "oet:V1.2")], parameters: [] })).toEqual({ kind: { code: "met.wind", from: "OET:v1.2 OET-218" }, unknown: [] });
+  });
+
   it("reads the kind from an OASIS code of version 1.2, and ignores the codes of other systems", () => {
     expect(codedKind({ eventCodes: [pair("SAME", "TOR"), oet("OET-218")], parameters: [] })).toEqual({ kind: { code: "met.wind", from: "OET:v1.2 OET-218" }, unknown: [] });
     expect(codedKind({ eventCodes: [oet(" oet-159 ")], parameters: [] }).kind?.code).toBe("met.rain");
@@ -87,7 +117,7 @@ describe("codedKind", () => {
   });
 
   it("gives a code of the taxonomy or no kind for any event codes and parameters", () => {
-    const text = fc.oneof(fc.string(), fc.constantFrom(...Object.keys(OET_KINDS)), fc.constantFrom(...Object.keys(METEOALARM_KINDS)));
+    const text = fc.oneof(fc.string(), fc.constantFrom(...Object.keys(OET_TERMS)), fc.constantFrom(...Object.keys(METEOALARM_KINDS)));
     const name = fc.oneof(fc.string(), fc.constantFrom(OET_VERSION, "OET:v1.0", "awareness_type", "SAME"));
     const pairs = fc.array(fc.record({ valueName: name, value: text }), { maxLength: 4 });
     fc.assert(
@@ -127,6 +157,12 @@ describe("the kind of a report of any alerting authority", () => {
     const { reports, problems } = mapText(messageText("Geo", "Erdrutsch", []));
     expect(reports[0]?.kind).toEqual({ code: "geo", label: "Erdrutsch" });
     expect(problems.list).toEqual([expect.objectContaining({ path: "info[0].event", lossy: true, message:'the kind tables do not know the event "Erdrutsch": the report has the kind of its category, geo' })]);
+  });
+
+  it("reads the name of an OASIS term in an event with no code, after the NWS names", () => {
+    const { reports, problems } = mapText(messageText("Geo", "Landslides", []));
+    expect(reports[0]?.kind).toEqual({ code: "geo.landslide", label: "Landslides" });
+    expect(problems.list).toEqual([]);
   });
 
   it("keeps the unknown kind for the category Other", () => {

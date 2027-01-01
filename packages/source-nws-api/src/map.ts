@@ -6,7 +6,6 @@
 import type {
   Area,
   Category,
-  CorrelationKey,
   Instant,
   MapProblem,
   MapResult,
@@ -37,8 +36,9 @@ import {
   capCertainty,
   capTime,
   capValue,
+  isCapValue,
 } from "@mark1russell7/alerts-format-cap";
-import { DEFAULT_END_PARAMETER, defaultEnd, hasVtec, isSameCode, isUgcCode, NWS_API_SOURCE, NWS_ORIGIN, parseVtec, resolveKind, ugcRegionCodes, US_REGIONS, vtecKey, type Vtec } from "@mark1russell7/alerts-format-nws";
+import { DEFAULT_END_PARAMETER, defaultEnd, hasVtec, isSameCode, isUgcCode, NWS_API_SOURCE, NWS_ORIGIN, parseVtec, resolveKind, ugcRegionCodes, US_REGIONS, vtecKeys, type Vtec } from "@mark1russell7/alerts-format-nws";
 
 /** The id of this source. */
 export const SOURCE_ID: SourceId = NWS_API_SOURCE;
@@ -362,11 +362,11 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
   }
   const nwsCode = textsOf(eventCode?.["NationalWeatherService"])[0];
   const sameCode = textsOf(eventCode?.["SAME"])[0];
+  const name = textAt(properties["event"], "properties.event", problems);
   // An NWS alert of a VTEC event carries its P-VTEC string. With no string, the core cannot follow the event.
-  if (vtecTexts.length === 0 && nwsCode !== undefined && hasVtec(nwsCode)) {
+  if (vtecTexts.length === 0 && nwsCode !== undefined && hasVtec(nwsCode, name)) {
     problems.add("properties.parameters.VTEC", `the alert has no P-VTEC string, and the event ${JSON.stringify(nwsCode)} has one`);
   }
-  const name = textAt(properties["event"], "properties.event", problems);
   // CAP requires the event name. With no name, the label of the report is the label of the kind
   if (name === undefined && (typeof properties["event"] === "string" || properties["event"] === undefined || properties["event"] === null)) {
     problems.add("properties.event", "the alert has no event name");
@@ -382,7 +382,7 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
   const categories = textsAt(properties["category"], "properties.category", problems)
     .map((category) => category.trim().toLowerCase())
     .filter((category) => {
-      if (CAP_CATEGORIES.has(category)) return true;
+      if (isCapValue(CAP_CATEGORIES, category)) return true;
       problems.add("properties.category", `the category ${JSON.stringify(category)} is not a CAP category`);
       return false;
     }) as Category[];
@@ -395,18 +395,13 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
   const response = textsAt(properties["response"], "properties.response", problems)
     .map((value) => value.trim().toLowerCase())
     .filter((value) => {
-      if (CAP_RESPONSES.has(value)) return true;
+      if (isCapValue(CAP_RESPONSES, value)) return true;
       problems.add("properties.response", `the response ${JSON.stringify(value)} is not a CAP response`);
       return false;
     }) as ResponseType[];
 
   const references = referencesOf(properties, key, parameters, problems);
-  const correlation = new Map<string, CorrelationKey>();
-  for (const one of vtec) {
-    if (one.productClass !== "O") continue;
-    const correlationKey = vtecKey(one, sent, { named: references.named, namesEach: true });
-    if (correlationKey !== undefined) correlation.set(correlationKey.id, correlationKey);
-  }
+  const correlation = vtecKeys(vtec, sent, { named: references.named, namesEach: true });
 
   // A field with no value is absent from the report, so two copies of one report are equal
   const op = capValue<Operation>(properties["messageType"], CAP_OPERATIONS, "alert", "properties.messageType", problems);
@@ -438,7 +433,7 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
   const sender = textAt(properties["sender"], "properties.sender", problems);
   // The key of the CAP message joins the copy of NWWS-OI or of another CAP source, also with no VTEC (AL-8).
   const messageKey = sender === undefined ? undefined : capMessageKey({ sender, identifier: key, sent });
-  if (messageKey !== undefined) correlation.set(messageKey.id, messageKey);
+  if (messageKey !== undefined) correlation.push(messageKey);
   const headline = textAt(properties["headline"], "properties.headline", problems);
   const report: Report = {
     id: reportId({ source: SOURCE_ID, key, sent }),
@@ -446,7 +441,7 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
     origin: NWS_ORIGIN,
     key,
     references: references.keys,
-    correlation: [...correlation.values()],
+    correlation,
     status: capValue<Status>(properties["status"], CAP_STATUS, "actual", "properties.status", problems),
     op,
     kind: resolved.kind,

@@ -47,6 +47,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { coverageKinds, threats, type FetchOutcome, type LatenessState, type PlaceId, type SourceProcedures, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
+import { eventNumberText, formatVtecTime } from "@mark1russell7/alerts-format-nws";
 import { DELAY_LIMITS, openRuntime, openRuntimeLog, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { COPY_SUFFIX, createIpawsSource, FEED_PATH, IPAWS_DESCRIPTOR, LOOKBACK_MS, OVERLAP_MS, WEA_EXPECTATION } from "@mark1russell7/alerts-source-ipaws";
 import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR, queriesOf, WEA_PATH } from "@mark1russell7/alerts-source-nws-api";
@@ -181,15 +182,9 @@ export function cstTime(time: number): string {
   return new Date(time - CST_OFFSET).toISOString().replace(/\.\d{3}Z$/, "-06:00");
 }
 
-/** This function gives a time in the form of a VTEC string: `261109T0019Z`. */
-export function vtecTime(time: number): string {
-  const iso = new Date(time).toISOString();
-  return `${iso.slice(2, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}T${iso.slice(11, 13)}${iso.slice(14, 16)}Z`;
-}
-
 /** This function gives the VTEC string of a synthetic message: a new Flash Flood Warning of the office KEWX. */
 export function vtecOf(message: Pick<WeaMessage, "etn" | "sent" | "expires">): string {
-  return `/O.NEW.KEWX.FF.W.${String(message.etn).padStart(4, "0")}.${vtecTime(message.sent)}-${vtecTime(message.expires)}/`;
+  return `/O.NEW.KEWX.FF.W.${eventNumberText(message.etn)}.${formatVtecTime(message.sent)}-${formatVtecTime(message.expires)}/`;
 }
 
 /** The fixtures of the real pair KEWX.FF.W.0108, and the empty IPAWS feed. */

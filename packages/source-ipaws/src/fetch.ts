@@ -9,7 +9,7 @@
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
 import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readCap, splitFeed } from "@mark1russell7/alerts-format-cap";
-import { stateOfSame, stateOfUgc, statesOf } from "@mark1russell7/alerts-format-nws";
+import { COUNTRY_SAME, stateOfSame, stateOfUgc, statesOf } from "@mark1russell7/alerts-format-nws";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { NWS_SENDER, SOURCE_ID } from "./map.ts";
@@ -88,9 +88,6 @@ export function sinceOf(cursor: Cursor | undefined, now: Instant): Since {
   if (Number.isNaN(asked) || asked < floor) return { since: floor, complete: false };
   return { since: Math.min(asked, now), complete: true };
 }
-
-// The SAME code of the full country (47 CFR 11.31).
-const COUNTRY_SAME = "000000";
 
 /**
  * This function examines one alert of the feed against the states of a watch. The fetch keeps each

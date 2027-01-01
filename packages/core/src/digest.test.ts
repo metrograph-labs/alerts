@@ -234,6 +234,25 @@ describe("planDigests", () => {
     expect(anchors({ incidents: [line], merge: { deliveries: [told(T0 + 30 * MINUTE)], reports: [REPORTS[0]!, report(second, DIGEST + 1, "Later")] } })).toEqual([]);
   });
 
+  it("tells a short fault of the system that ended in its hold time one time, after the other incidents", () => {
+    const fault = { code: "system.health.failing", label: "Source failing" };
+    const line = (id: ReportId, received: number, parameters: Report["parameters"] = {}): Report => ({ ...report(id, received, "The feed: the fetches fail."), status: "system", kind: fault, parameters });
+    const held = { ...line(second, T0, { hold: [String(T0)] }), urgency: "future" } as const;
+    const cancel = { ...line(third, T0 + HOUR), op: "cancel", urgency: "past", headline: "Source failing: the condition ended." } as const;
+    const ended = incident(second, { reports: [second, third], status: "system", kind: fault, urgency: "past", live: false });
+    const reports = [report(first, T0 + 2 * HOUR, "Flood Advisory"), held, cancel];
+    const both = { incidents: [ended, incident(first)], merge: { reports } };
+    expect(anchors(both)).toEqual([["a:digest", "b:digest"]]);
+    expect(digestMessageOf(planDigests(input(both)).sends[0]!, reports).body).toContain("- The feed: the fetches fail. It ended.");
+    // A digest told it, or no report of it has the parameter of a hold, or it is not of the system, or it is too old.
+    const told: Delivery = { key: "told", incident: second, level: "digest", person, channel: pushover, step: 0, at: T0 + 2 * HOUR, receipt: {} };
+    expect(anchors({ incidents: [ended], merge: { reports, deliveries: [told] } })).toEqual([]);
+    expect(anchors({ incidents: [ended], merge: { reports: [line(second, T0), cancel] } })).toEqual([]);
+    expect(anchors({ incidents: [{ ...ended, status: "actual" }], merge: { reports } })).toEqual([]);
+    expect(anchors({ incidents: [ended], merge: { reports }, now: DIGEST + 24 * HOUR })).toEqual([["b:digest"]]);
+    expect(anchors({ incidents: [ended], merge: { reports }, now: DIGEST + 48 * HOUR })).toEqual([]);
+  });
+
   it("keeps an incident that came after the digest time for the next digest", () => {
     const late = report(third, DIGEST + HOUR, "Flood Statement");
     const merge = { reports: [...REPORTS.slice(0, 2), late] };

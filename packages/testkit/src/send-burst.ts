@@ -16,7 +16,8 @@
  * - `split`: two runtimes that cannot read each other for `splitMs`. The burst comes in the split.
  * - `imported`: only `home` has the source. `cloud` gets the incidents and the deliveries of `home` by the exchange.
  * - `flapping`: the arm `two-copies`, and each copy has a second source that fails 2 fetches of each 4 for `flapMs`.
- *   The person watches the health of the sources, thus each flap of the source is a new system incident at `notice`.
+ *   The person watches the health of the sources, and the hold time of a source fault is zero in this arm. Thus each
+ *   flap of the source is a new system incident at `notice`, and the arm measures the throttle and not the hold time.
  * - `rollback`: an older build with no limit sends each alert in a first life. A newer build then ends each episode of
  *   each `notice` escalation. A second life with the limit opens the log `rollbackMs` after the start, and it opens each
  *   episode again. A second wave of new flood statements comes `waveAtMs` after the start of the second life. Only the
@@ -498,6 +499,9 @@ function recipientOf(subjects: boolean): Recipient {
 
 const VIEW: RuntimeOptions["view"] = { places: [FIXTURE_PLACE], kinds: ["met"], expectations: [], delay: { quantile: 0.9, level: 0.9 } };
 
+// The view of the arm `flapping`. With the default hold time each short flap goes to the digest, and no flap is a send.
+const FLAP_VIEW: RuntimeOptions["view"] = { ...VIEW, systemHolds: [{ kinds: ["system.health"], hold: 0 }] };
+
 interface Checks extends CopyChecks {
   mark(at: number): void;
 }
@@ -548,7 +552,7 @@ function openCopy(input: OpenInput): Copy {
     clock: input.clock,
     sources,
     watch: () => ({ places: [FIXTURE_PLACE], kinds: ["met"] }),
-    view: VIEW,
+    view: input.arm === "flapping" ? FLAP_VIEW : VIEW,
     run: `run-${input.id}-${String(input.life)}`,
     ...(checks === undefined ? {} : { copy: input.id, copies: checks }),
     delivery: {

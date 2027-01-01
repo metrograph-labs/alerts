@@ -31,6 +31,7 @@ BASE_DEFAULTS: build/index.d.ts#BASE_DEFAULTS
 BASE_DEFAULTS_DATE: build/index.d.ts#BASE_DEFAULTS_DATE
 BASE_SOURCE: build/index.d.ts#BASE_SOURCE
 BILLING_FIELD: build/index.d.ts#BILLING_FIELD
+BLOCKED_HOLD: build/index.d.ts#BLOCKED_HOLD
 BalanceHealth: build/index.d.ts#BalanceHealth
 BalanceRead: build/index.d.ts#BalanceRead
 BalanceStage: build/index.d.ts#BalanceStage
@@ -188,6 +189,7 @@ DEFAULT_SEND_LIMITS: build/index.d.ts#DEFAULT_SEND_LIMITS
 DEFAULT_SOURCE_CLEAR: build/index.d.ts#DEFAULT_SOURCE_CLEAR
 DEFAULT_STALE_INTERVALS: build/index.d.ts#DEFAULT_STALE_INTERVALS
 DEFAULT_STATUS_CALM: build/index.d.ts#DEFAULT_STATUS_CALM
+DEFAULT_SYSTEM_HOLDS: build/index.d.ts#DEFAULT_SYSTEM_HOLDS
 DEFAULT_TELL_DAILY_CAP: build/index.d.ts#DEFAULT_TELL_DAILY_CAP
 DEFAULT_THROTTLE: build/index.d.ts#DEFAULT_THROTTLE
 DIMENSIONS: build/index.d.ts#DIMENSIONS
@@ -269,6 +271,7 @@ FEED_LAG_WINDOW: build/index.d.ts#FEED_LAG_WINDOW
 FIX_FUTURE_LIMIT_MS: build/index.d.ts#FIX_FUTURE_LIMIT_MS
 FLOAT_REACH: build/index.d.ts#FLOAT_REACH
 FOREIGN_TABLE: build/index.d.ts#FOREIGN_TABLE
+FUNCTION_HOLD: build/index.d.ts#FUNCTION_HOLD
 FUNCTION_SUBJECT: build/index.d.ts#FUNCTION_SUBJECT
 FeedChange: build/index.d.ts#FeedChange
 FeedIncident: build/index.d.ts#FeedIncident
@@ -295,6 +298,7 @@ HISTORY_BUCKET: build/index.d.ts#HISTORY_BUCKET
 HISTORY_FORMAT: build/index.d.ts#HISTORY_FORMAT
 HISTORY_STEP_ITEMS: build/index.d.ts#HISTORY_STEP_ITEMS
 HOLDING_SYSTEMS: build/index.d.ts#HOLDING_SYSTEMS
+HOLD_PARAMETER: build/index.d.ts#HOLD_PARAMETER
 HOLD_PERSONS: build/index.d.ts#HOLD_PERSONS
 HOLD_TOKEN_LIMIT: build/index.d.ts#HOLD_TOKEN_LIMIT
 HealthOptions: build/index.d.ts#HealthOptions
@@ -596,6 +600,7 @@ STORE_FILL_WINDOW: build/index.d.ts#STORE_FILL_WINDOW
 STORE_KIND: build/index.d.ts#STORE_KIND
 STORE_SUBJECT: build/index.d.ts#STORE_SUBJECT
 SUBJECT_SYSTEMS: build/index.d.ts#SUBJECT_SYSTEMS
+SYSTEM_HOLD: build/index.d.ts#SYSTEM_HOLD
 SYSTEM_SOURCE: build/index.d.ts#SYSTEM_SOURCE
 SchemaDrift: build/index.d.ts#SchemaDrift
 ScoreFactor: build/index.d.ts#ScoreFactor
@@ -662,6 +667,7 @@ SubjectWatch: build/index.d.ts#SubjectWatch
 type Suppression: build/index.d.ts#Suppression
 type SuppressionReason: build/index.d.ts#SuppressionReason
 Surprise: build/index.d.ts#Surprise
+SystemHold: build/index.d.ts#SystemHold
 SystemLine: build/index.d.ts#SystemLine
 SystemLines: build/index.d.ts#SystemLines
 SystemSnapshot: build/index.d.ts#SystemSnapshot
@@ -1259,6 +1265,7 @@ spendConfigSchema: build/index.d.ts#spendConfigSchema
 staleMovingPlaces: build/index.d.ts#staleMovingPlaces
 staleTime: build/index.d.ts#staleTime
 startHealth: build/index.d.ts#startHealth
+stateOfCode: build/index.d.ts#stateOfCode
 statusConfigSchema: build/index.d.ts#statusConfigSchema
 statusLevelText: build/index.d.ts#statusLevelText
 statusName: build/index.d.ts#statusName
@@ -1274,6 +1281,8 @@ subjectNode: build/index.d.ts#subjectNode
 subjectSchema: build/index.d.ts#subjectSchema
 subjectWatchSchema: build/index.d.ts#subjectWatchSchema
 surpriseOf: build/index.d.ts#surpriseOf
+systemHoldOf: build/index.d.ts#systemHoldOf
+systemHoldSchema: build/index.d.ts#systemHoldSchema
 systemReports: build/index.d.ts#systemReports
 tableLevel: build/index.d.ts#tableLevel
 takesAckPress: build/index.d.ts#takesAckPress
@@ -1382,6 +1391,7 @@ export interface AlertConfig {
   readonly channelReach?: ChannelReachConfig;
   readonly sourceClear?: SourceClearConfig;
   readonly coverageHold?: Duration;
+  readonly systemHolds?: readonly SystemHold[];
   readonly sendLimit?: SendLimitConfig;
   readonly throttle?: ThrottleConfig;
   readonly tell?: TellConfig;
@@ -1539,6 +1549,9 @@ export declare const BASE_SOURCE = "base:each-person";
 
 ### build/index.d.ts#BILLING_FIELD
 export declare const BILLING_FIELD: RegExp;
+
+### build/index.d.ts#BLOCKED_HOLD
+export declare const BLOCKED_HOLD: Duration;
 
 ### build/index.d.ts#BalanceHealth
 export interface BalanceHealth {
@@ -2436,6 +2449,9 @@ export declare const DEFAULT_STALE_INTERVALS = 3;
 ### build/index.d.ts#DEFAULT_STATUS_CALM
 export declare const DEFAULT_STATUS_CALM: Duration;
 
+### build/index.d.ts#DEFAULT_SYSTEM_HOLDS
+export declare const DEFAULT_SYSTEM_HOLDS: readonly SystemHold[];
+
 ### build/index.d.ts#DEFAULT_TELL_DAILY_CAP
 export declare const DEFAULT_TELL_DAILY_CAP = 20;
 
@@ -3057,6 +3073,9 @@ export declare const FLOAT_REACH: ReachArithmetic<number>;
 ### build/index.d.ts#FOREIGN_TABLE
 export declare const FOREIGN_TABLE: LevelTable;
 
+### build/index.d.ts#FUNCTION_HOLD
+export declare const FUNCTION_HOLD: Duration;
+
 ### build/index.d.ts#FUNCTION_SUBJECT
 export declare const FUNCTION_SUBJECT = "alerts.function";
 
@@ -3261,6 +3280,9 @@ export declare const HISTORY_STEP_ITEMS = 2048;
 
 ### build/index.d.ts#HOLDING_SYSTEMS
 export declare const HOLDING_SYSTEMS: Readonly<Record<keyof HoldingsConfig, string>>;
+
+### build/index.d.ts#HOLD_PARAMETER
+export declare const HOLD_PARAMETER = "hold";
 
 ### build/index.d.ts#HOLD_PERSONS
 export declare const HOLD_PERSONS: typeof RECORD_PERSONS;
@@ -5175,6 +5197,9 @@ export declare const STORE_SUBJECT = "alerts.store";
 ### build/index.d.ts#SUBJECT_SYSTEMS
 export declare const SUBJECT_SYSTEMS: Readonly<Record<SubjectSystem, SubjectKind>>;
 
+### build/index.d.ts#SYSTEM_HOLD
+export declare const SYSTEM_HOLD: Duration;
+
 ### build/index.d.ts#SYSTEM_SOURCE
 export declare const SYSTEM_SOURCE: SourceId;
 
@@ -5685,6 +5710,12 @@ export interface Surprise {
   readonly pairs?: readonly PairSurprise[];
 }
 
+### build/index.d.ts#SystemHold
+export interface SystemHold {
+  readonly kinds: readonly string[];
+  readonly hold: Duration | "digest";
+}
+
 ### build/index.d.ts#SystemLine
 export interface SystemLine {
   readonly key: string;
@@ -5711,6 +5742,9 @@ export interface SystemSnapshot {
   readonly losses?: readonly CoverageLoss[];
   readonly stops?: readonly CoverageLoss[];
   readonly coverageHold?: Duration;
+  readonly holds?: readonly SystemHold[];
+  readonly down?: ReadonlyMap<SourceId, Instant>;
+  readonly candidates?: readonly CoverageCandidates[];
   readonly lateness?: readonly Lateness[];
   readonly quotas?: readonly ChannelQuota[];
   readonly balances?: readonly ProviderBalance[];
@@ -5748,6 +5782,7 @@ export interface SystemStep {
   readonly lines: SystemLines;
   readonly reports: readonly Report[];
   readonly observations: readonly Observation[];
+  readonly holdAt?: Instant;
 }
 
 ### build/index.d.ts#TAXONOMY
@@ -6414,7 +6449,7 @@ export declare function coverage(input: CoverageInput, policy?: CoveragePolicy):
 export declare function coverageCandidates(input: Pick<CoverageInput, "sources" | "places" | "kinds" | "containing">): CoverageCandidates[];
 
 ### build/index.d.ts#coverageHoldAt
-export declare function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold">, at: Instant): Instant[];
+export declare function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold" | "holds" | "stops">, at: Instant): Instant[];
 
 ### build/index.d.ts#coverageKinds
 export declare function coverageKinds(sources: readonly Pick<SourceDescriptor, "kinds" | "exact">[]): string[];
@@ -7649,6 +7684,9 @@ export declare function staleTime(latest: Reading, measure: MeasureDeclaration, 
 ### build/index.d.ts#startHealth
 export declare function startHealth(source: SourceId, at: Instant): HealthTrack;
 
+### build/index.d.ts#stateOfCode
+export declare function stateOfCode({ system, code }: RegionCode): string | undefined;
+
 ### build/index.d.ts#statusConfigSchema
 export declare const statusConfigSchema: z.ZodType<StatusConfig, StatusConfig>;
 
@@ -7693,6 +7731,12 @@ export declare const subjectWatchSchema: z.ZodType<SubjectWatch, SubjectWatch>;
 
 ### build/index.d.ts#surpriseOf
 export declare function surpriseOf(units: readonly SignalUnit[], histories: readonly SignalHistory[], minReads?: number): Surprise;
+
+### build/index.d.ts#systemHoldOf
+export declare function systemHoldOf(holds: readonly SystemHold[], ...kinds: readonly string[]): Duration | "digest";
+
+### build/index.d.ts#systemHoldSchema
+export declare const systemHoldSchema: z.ZodType<SystemHold, SystemHold>;
 
 ### build/index.d.ts#systemReports
 export declare function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: Instant): SystemStep;
