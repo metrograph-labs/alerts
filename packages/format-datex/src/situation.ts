@@ -7,7 +7,7 @@
  * the validity, the cause, the times of the record and its location. The function `readLocation` reads the location.
  */
 
-import { parseXml, xmlFault } from "@mark1russell7/alerts-format-cap";
+import { parseXml, xmlFault } from "@mark1russell7/alerts-news-reader/xml";
 import { isRecord } from "@mark1russell7/optional/read";
 import { ENTITY_ACTION, EntityDecoder } from "@nodable/entities";
 import { XMLParser } from "fast-xml-parser";

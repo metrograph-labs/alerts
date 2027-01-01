@@ -7,8 +7,8 @@
  * route events have their own rule of the end (`bgp.ts`). A series gives one body for the whole series (`series.ts`).
  */
 
-import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Failed, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type FetchOutcome, type FetchSignal, type Instant, type SourceId, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, errorCodes, errorItemsDetail, type FailureCodes, failureByCode, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, readHttpTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -44,6 +44,12 @@ export const RECORD_CONTENT_TYPE = "application/json";
  * code 10000 tells of an unknown token.
  */
 export const AUTH_ERROR_CODES: readonly number[] = [9106, 10000];
+
+/**
+ * The error codes of the API as failures. An error code of `AUTH_ERROR_CODES` makes the failure `auth`. The API answers 400 to a
+ * request with no token, and the requester reads a 400 as a refusal.
+ */
+export const RADAR_FAILURES: FailureCodes = { codesOf: errorCodes, rules: [{ codes: AUTH_ERROR_CODES, kind: "auth" }] };
 
 /** The lists of Cloudflare Radar with one record for each event. */
 export type RadarEventList = "outages" | "anomalies" | "hijacks" | "leaks";
@@ -128,45 +134,6 @@ export interface RadarFetchOptions {
 /** The input of the fetch function, as the contract gives it. */
 export interface RadarFetchInput {
   readonly watch: Watch;
-}
-
-/** One error of an answer of the API. */
-interface ApiError {
-  readonly code?: number;
-  readonly message: string;
-}
-
-/** This function gives the errors of an answer of the API. A body that is not JSON gives no error. */
-function errorsOf(body: string): readonly ApiError[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return [];
-  }
-  const errors = isRecord(parsed) && Array.isArray(parsed["errors"]) ? (parsed["errors"] as unknown[]) : [];
-  return errors.flatMap((error) => {
-    if (!isRecord(error) || typeof error["message"] !== "string") return [];
-    return [typeof error["code"] === "number" ? { code: error["code"], message: error["message"] } : { message: error["message"] }];
-  });
-}
-
-/**
- * This function gives the problem text of an answer that is not a success: each error with its code, for example
- * `10000 Authentication error`. The requester removes the token from each message.
- */
-export function errorsDetail(body: string): string | undefined {
-  const errors = errorsOf(body);
-  return errors.length === 0 ? undefined : errors.map((error) => (error.code === undefined ? error.message : `${error.code} ${error.message}`)).join("; ");
-}
-
-/**
- * This function gives the failure of a request. An error code of `AUTH_ERROR_CODES` makes it the failure `auth`. The API
- * answers 400 to a request with no token, and the requester reads a 400 as a refusal.
- */
-export function failureOfRequest(requested: Failed): FetchFailure {
-  const codes = requested.answer === undefined ? [] : errorsOf(requested.answer.reply.body).map((error) => error.code);
-  return codes.some((code) => code !== undefined && AUTH_ERROR_CODES.includes(code)) ? { kind: "auth", message: requested.failure.message } : requested.failure;
 }
 
 /**
@@ -258,34 +225,31 @@ export function createRadarFetch(options: RadarFetchOptions): (input: RadarFetch
     headers: { accept: "application/json", authorization: `Bearer ${options.token}`, "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? RADAR_TIMEOUT_MS,
     limits: options.limits,
-    detail: errorsDetail,
+    detail: errorItemsDetail,
     secrets: [options.token],
-    refine: failureOfRequest,
+    refine: failureByCode(RADAR_FAILURES),
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
+  const reader = createDocumentReader<Records>(requester, { keep: "nothing" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: facts.path, what: facts.what }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const fetched = now();
-    const read = readRecords(options.list, answer.reply.body, fetched);
-    if (read === undefined) {
-      // A body that does not parse is a cut answer. A body that parses is an answer of a different form.
-      const failure: FetchFailure = parses(answer.reply.body) ? { kind: "server", message: `the answer is not the list of ${facts.what}: ${url}` } : { kind: "network", message: `truncated or malformed body: ${url}` };
-      return { ok: false, failure };
-    }
-    const transport = { url, status: answer.reply.status, latency };
-    const observations: Observation[] = read.bodies.map((body) => ({
-      id: observationId({ source: facts.source, contentType: RECORD_CONTENT_TYPE, url, body }),
-      source: facts.source,
-      fetched,
-      contentType: RECORD_CONTENT_TYPE,
-      body,
-      transport,
-    }));
-    const modified = readHttpTime(answer.reply.headers["last-modified"]);
+    const document = await reader.get(
+      {
+        path: facts.path,
+        what: facts.what,
+        parse: ({ body }, { fetched }) => {
+          const value = readRecords(options.list, body, fetched);
+          if (value !== undefined) return { ok: true, value };
+          // A body that does not parse is a cut answer. A body that parses is an answer of a different form.
+          return parses(body) ? { ok: false, kind: "server", message: `the answer is not the list of ${facts.what}` } : MALFORMED_BODY;
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const read = document.value;
+    const observations = read.bodies.map((body) => document.observation({ contentType: RECORD_CONTENT_TYPE, body }));
+    const modified = readHttpTime(document.reply?.headers["last-modified"]);
     return { ok: true, observations, complete: read.complete, ...(read.complete && modified !== undefined ? { asOf: modified } : {}) };
   };
 }

@@ -8,9 +8,9 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createChangeReader, createRequester, MALFORMED_BODY, type ParsedDocument, type Requester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readCapIndex, splitFeed, type CapIndexEntry } from "@mark1russell7/alerts-format-cap";
-import type { Condition, Pace, Reply, Transport } from "polite-crawler/api";
+import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { DEFAULT_PER_FETCH, feedProblems, httpsBase, type CapFeed } from "./feed.ts";
 
@@ -129,33 +129,16 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
     requesters.set(base, requester);
     return requester;
   };
-  const conditions = new Map<string, Condition>();
-  let answered = false;
+  // The value of the index is the refusals of its new entries. An index that did not change has none.
+  const indexes = createChangeReader<readonly FetchFailure[]>(requesterOf(indexBase));
   // The entries of the last index, in its order, and a lossy problem of the last index: an entry with no link.
   let entries = new Map<string, EntryState>();
   let lossy = false;
 
-  /** This function reads the index. It gives the failure of the index, or the refusals of the new entries. */
-  const readIndex = async (signal: FetchSignal | undefined): Promise<{ readonly failure?: FetchFailure; readonly refused: readonly FetchFailure[] }> => {
-    const requested = await requesterOf(indexBase).get({ path: indexPath, what: `the index of the CAP feed ${feed.title}`, conditions }, signal);
-    if (!requested.ok) return { failure: requested.failure, refused: [] };
-    const { url, answer } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (answered) return { refused: [] };
-      // A 304 with no earlier full answer: the next request sends no condition
-      conditions.delete(url);
-      return { failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` }, refused: [] };
-    }
-    const body = answer.reply.body;
+  /** This function reads the index, and it puts its entries in the state. It gives the refusals of the new entries. */
+  const takeIndex = (body: string): ParsedDocument<readonly FetchFailure[]> => {
     const read = readCapIndex(body);
-    if (!read.ok) {
-      // poll keeps the condition of each 2xx answer. A bad body must not be the base of a later 304.
-      conditions.delete(url);
-      answered = false;
-      const whole = splitFeed(body).whole;
-      return { failure: whole ? { kind: "server", message: `the answer is not the index of a CAP feed (${read.reason}): ${url}` } : { kind: "network", message: `truncated or malformed body: ${url}` }, refused: [] };
-    }
-    answered = true;
+    if (!read.ok) return splitFeed(body).whole ? { ok: false, kind: "server", message: `the answer is not the index of a CAP feed (${read.reason})` } : MALFORMED_BODY;
     lossy = read.problems.some((problem) => problem.lossy === true);
     const refused: FetchFailure[] = [];
     const next = new Map<string, EntryState>();
@@ -176,13 +159,13 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
       next.set(key, { url: link, base, given: false, failures: 0 });
     }
     entries = next;
-    return { refused };
+    return { ok: true, value: refused };
   };
 
   return async (_input, signal) => {
-    const index = await readIndex(signal);
-    if (index.failure !== undefined) return { ok: false, failure: index.failure };
-    let failure: FetchFailure | undefined = index.refused[0];
+    const index = await indexes.get({ path: indexPath, what: `the index of the CAP feed ${feed.title}`, parse: ({ body }) => takeIndex(body) }, signal);
+    if (!index.ok) return index;
+    let failure: FetchFailure | undefined = index.value?.[0];
     let asked = 0;
     for (const state of entries.values()) {
       if (asked >= perFetch) break;
@@ -198,7 +181,7 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
         continue;
       }
       if (!splitFeed(requested.answer.reply.body).whole) {
-        failure = { kind: "network", message: `truncated or malformed body: ${requested.url}` };
+        failure = { kind: MALFORMED_BODY.kind, message: `${MALFORMED_BODY.message}: ${requested.url}` };
         state.failures += 1;
         continue;
       }

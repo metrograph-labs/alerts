@@ -6,8 +6,8 @@
  * The source is a snapshot. Each answer gives the items that are current, and an empty list tells of no item.
  */
 
-import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Failed, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, errorCodes, errorItemsDetail, type FailureCodes, failureByCode, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -24,6 +24,9 @@ export const ACCEPT = "application/json, */*;q=0.5";
 
 /** The error codes of the API that tell of the key. The codes are 21 (no key), 22 (an unknown key) and 23 (no permission). */
 export const KEY_ERROR_CODES: readonly number[] = [21, 22, 23];
+
+/** The error codes of the API as failures. An error code of `KEY_ERROR_CODES` makes the failure `auth`. */
+export const BOM_SWS_FAILURES: FailureCodes = { codesOf: errorCodes, rules: [{ codes: KEY_ERROR_CODES, kind: "auth" }] };
 
 /** The methods of each fetch, in this order, and the words of each in a message of polite-crawler. */
 export const FETCH_METHODS: readonly (readonly [Method, string])[] = [
@@ -60,43 +63,6 @@ export interface BomSwsFetchInput {
 /** This function gives the body of the POST of a method. The K index asks for the Australian region. */
 export function requestBody(method: Method, apiKey: string): string {
   return JSON.stringify(method === METHODS.kIndex ? { api_key: apiKey, options: { location: REGION } } : { api_key: apiKey });
-}
-
-/** One error of an answer that is not a success: its code, when it has one, and its message. */
-export interface ApiErrorItem {
-  readonly code?: number;
-  readonly message: string;
-}
-
-/** This function reads the list `errors` of an answer. A body with no such list gives an empty list. */
-export function errorsOf(body: string): ApiErrorItem[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return [];
-  }
-  const errors = isRecord(parsed) && Array.isArray(parsed["errors"]) ? (parsed["errors"] as unknown[]) : [];
-  return errors.flatMap((error) => {
-    if (!isRecord(error) || typeof error["message"] !== "string") return [];
-    const code = typeof error["code"] === "number" ? error["code"] : Number.parseInt(String(error["code"]), 10);
-    return [Number.isInteger(code) ? { code, message: error["message"] } : { message: error["message"] }];
-  });
-}
-
-/**
- * This function gives the problem text of an answer that is not a success: each error with its code, for example
- * `43 Unsupported option value`. The message of an error can hold the key, so the requester removes the key.
- */
-export function errorsDetail(body: string): string | undefined {
-  const errors = errorsOf(body);
-  return errors.length === 0 ? undefined : errors.map((error) => (error.code === undefined ? error.message : `${error.code} ${error.message}`)).join("; ");
-}
-
-/** This function gives the failure of a request. An error code of `KEY_ERROR_CODES` makes it the failure `auth`. */
-export function failureOfRequest(requested: Failed): FetchFailure {
-  const codes = requested.answer === undefined ? [] : errorsOf(requested.answer.reply.body).map((error) => error.code);
-  return codes.some((code) => code !== undefined && KEY_ERROR_CODES.includes(code)) ? { kind: "auth", message: requested.failure.message } : requested.failure;
 }
 
 /** The observations of one answer, and the value `complete`. */
@@ -151,30 +117,26 @@ export function createBomSwsFetch(options: BomSwsFetchOptions): (input: BomSwsFe
     transport: options.transport,
     baseUrl: options.baseUrl ?? BOM_SWS_BASE_URL,
     headers: { accept: ACCEPT, "content-type": "application/json", "user-agent": options.userAgent },
-    detail: errorsDetail,
+    detail: errorItemsDetail,
     secrets: [options.apiKey],
-    refine: failureOfRequest,
+    refine: failureByCode(BOM_SWS_FAILURES),
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
   });
-  const now = options.pace.now;
+  const reader = createDocumentReader<Read>(requester, { keep: "nothing" });
 
   return async (_input, signal) => {
     const observations: Observation[] = [];
     let complete = true;
     for (const [method, what] of FETCH_METHODS) {
-      const requested = await requester.get({ path: `/${method}`, what, body: requestBody(method, options.apiKey), optional: method === METHODS.kIndex }, signal);
-      if (!requested.ok) {
+      const request = { path: `/${method}`, what, body: requestBody(method, options.apiKey), optional: method === METHODS.kIndex };
+      const answer = await reader.get({ ...request, parse: (reply, { url, fetched, latency }) => parsedOr(readAnswer(method, reply, url, fetched, latency)) }, signal);
+      if (!answer.ok) {
         if (method === METHODS.kIndex) continue;
-        return { ok: false, failure: requested.failure };
+        return answer;
       }
-      const { url, answer, latency } = requested;
-      const read = readAnswer(method, answer.reply, url, now(), latency);
-      if (read === undefined) {
-        if (method === METHODS.kIndex) continue;
-        return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-      }
+      const read = answer.value;
       observations.push(...read.observations);
       complete &&= read.complete || method === METHODS.kIndex;
     }

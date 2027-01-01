@@ -3,11 +3,11 @@
  * through polite-crawler, and gives one observation for each alert.
  */
 
-import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, problemDetail, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, problemDetail, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isUgcCode, WEA_EVENT_CODES } from "@mark1russell7/alerts-format-nws";
 import { isRecord } from "@mark1russell7/optional/read";
-import { keptReplies, type Condition, type Pace, type Reply, type Transport } from "polite-crawler/api";
+import { type Pace, type Reply, type Transport } from "polite-crawler/api";
 
 import { SOURCE_ID } from "./map.ts";
 
@@ -158,18 +158,14 @@ export function readAnswer(reply: Reply, url: string, fetched: Instant, latency:
   return { observations: features.map((feature) => observation(JSON.stringify(feature))), complete: true };
 }
 
-/** The result of one query. */
-type QueryResult = { readonly ok: true; readonly read: Read } | { readonly ok: false; readonly failure: FetchFailure };
-
 /**
  * This function makes the fetch function of the NWS API source. The fetch does not throw for a
  * failure of the source: it gives `{ ok: false }`. It throws only when the signal of the caller aborts.
  *
  * Each query is a conditional GET (`poll` of polite-crawler), with the ETag and the date of the last
  * full answer of its URL. A 304 answer has no body. Then the query gives the observations of the
- * last full answer again, unchanged. No message is new, so the log gets no new fact. The fetch keeps the last full
- * answer of each URL as compressed bytes (`keptReplies` of `polite-crawler/api`, AL-145), and it reads the answer
- * again at a 304.
+ * last full answer again, unchanged. No message is new, so the log gets no new fact. The reader of
+ * documents keeps the last full answer of each URL as compressed bytes (AL-145), and it reads the answer again at a 304.
  *
  * The requester of `@mark1russell7/alerts-fetch` sends each query. It reads the problem text of the
  * NWS API (RFC 9457) into the message of a failure.
@@ -186,36 +182,9 @@ export function createNwsFetch(options: NwsFetchOptions): (input: NwsFetchInput,
     limits: options.limits,
     detail: problemDetail,
   });
-  const now = options.pace.now;
-  // One store of conditions, because each query sends the same accept header
-  const conditions = new Map<string, Condition>();
-  // The last full answer of each URL, with its time of fetch and its latency. A 304 answer gives its read again.
-  const lastAnswer = keptReplies<{ readonly fetched: Instant; readonly latency: number }>();
-
-  async function query({ path, main }: Query, signal: FetchSignal | undefined): Promise<QueryResult> {
-    const requested = await requester.get({ path, what: `the alerts ${path}`, conditions, optional: !main }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      const previous = await lastAnswer.get(url).catch(() => undefined);
-      const read = previous === undefined ? undefined : readAnswer(previous.reply, url, previous.extra.fetched, previous.extra.latency);
-      if (read !== undefined) return { ok: true, read };
-      lastAnswer.delete(url);
-      // A 304 with no earlier full answer: the next request of the URL sends no condition
-      conditions.delete(url);
-      return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-    }
-    const fetched = now();
-    const read = readAnswer(answer.reply, url, fetched, latency);
-    if (read === undefined) {
-      // poll keeps the condition of each 2xx answer. A body that does not parse must not be the base of a later 304.
-      conditions.delete(url);
-      lastAnswer.delete(url);
-      return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    }
-    lastAnswer.keep(url, answer.reply, { fetched, latency });
-    return { ok: true, read };
-  }
+  // One reader, because each query sends the same accept header. It keeps each answer as compressed bytes, for the read after a 304.
+  const reader = createDocumentReader<Read>(requester, { keep: "reply" });
+  const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts): ParsedDocument<Read> => parsedOr(readAnswer(reply, url, fetched, latency));
 
   return async ({ watch }, signal) => {
     const queries = queriesOf(watch, options.weaCopies === undefined ? {} : { weaCopies: options.weaCopies });
@@ -224,19 +193,19 @@ export function createNwsFetch(options: NwsFetchOptions): (input: NwsFetchInput,
     const bodies = new Set<string>();
     let complete = true;
     for (const one of queries) {
-      const { main } = one;
-      const result = await query(one, signal);
+      const { path, main } = one;
+      const result = await reader.get({ path, what: `the alerts ${path}`, optional: !main, parse }, signal);
       if (!result.ok) {
         // The failure of a health query does not fail the fetch. The canary check, or the lateness check, then has less data.
-        if (main) return { ok: false, failure: result.failure };
+        if (main) return result;
         continue;
       }
-      for (const observation of result.read.observations) {
+      for (const observation of result.value.observations) {
         if (bodies.has(observation.body)) continue;
         bodies.add(observation.body);
         observations.push(observation);
       }
-      if (main && !result.read.complete) complete = false;
+      if (main && !result.value.complete) complete = false;
     }
     return { ok: true, observations, complete };
   };

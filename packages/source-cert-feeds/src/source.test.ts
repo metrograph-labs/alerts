@@ -136,6 +136,13 @@ describe("the fetch", () => {
     expect(entries[0]).toMatchObject({ title: ITEMS[0]!.title, summary: "CISA added CVE-2026-1001 and CVE-2026-1002, and CVE-2026-1001 again.", cves: ["CVE-2026-1001", "CVE-2026-1002"] });
   });
 
+  it("counts an entry with a time that has no zone, because that time is no instant", async () => {
+    const local = rss([ITEMS[0]!, ITEMS[1]!]).replace(" +0000</pubDate>", "</pubDate>");
+    const [head, ...entries] = bodiesOf(await fetchWith([xml(local)]).fetch({ watch: WATCH }));
+    expect(head).toMatchObject({ entries: 2, invalid: 1 });
+    expect(entries.map((body) => body["key"])).toEqual([ITEMS[1]!.path]);
+  });
+
   it("does not take the wrong date of one entry as the newest time of the feed", async () => {
     const { fetch } = fetchWith([xml(rss([{ title: "Wrong date", path: "/wrong", time: NOW + 30 * DAY_MS }, ...ITEMS]))]);
     const [head] = bodiesOf(await fetch({ watch: WATCH }));

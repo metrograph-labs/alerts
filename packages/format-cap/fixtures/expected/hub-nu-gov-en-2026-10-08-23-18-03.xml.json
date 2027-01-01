@@ -1,0 +1,71 @@
+{
+  "reports": [
+    {
+      "id": "5d099c115b1ccd21cdd839df10a60a8f6e343501ce4ecfb5aa02927aa660dc41",
+      "source": "test-nu",
+      "origin": "nu-met",
+      "key": "urn:oid:2.49.0.1.570.0.2026.10.8.23.18.3",
+      "references": [],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "94faecc671bd47c4bba205607669535e9b2c49f6399be6bafb83d4c688a156af"
+        }
+      ],
+      "status": "actual",
+      "op": "alert",
+      "kind": {
+        "code": "met.wind",
+        "label": "Strong Winds"
+      },
+      "categories": [
+        "met"
+      ],
+      "severity": "moderate",
+      "urgency": "immediate",
+      "certainty": "observed",
+      "response": [
+        "avoid"
+      ],
+      "sent": 1791501483000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "circle",
+          "center": [
+            -169.8619,
+            -19.0487
+          ],
+          "radiusKm": 14
+        }
+      ],
+      "about": [],
+      "sender": "Niue Meteorological Service",
+      "headline": "STRONG WIND WARNING FOR NIUE LAND AREAS AND COASTAL WATERS",
+      "observation": "test-observation",
+      "parameters": {
+        "eventCode.OET:v1.2": [
+          "OET-218"
+        ],
+        "scope": [
+          "Public"
+        ],
+        "language": [
+          "en"
+        ],
+        "contact": [
+          "Niue Meteorological Service"
+        ],
+        "cap.sender": [
+          "8f64475090b4d25a938f6e5a8af94ef2c11fe4ac5c53f579680c604fc99ae93a"
+        ]
+      },
+      "onset": 1791500400000,
+      "expires": 1792105200000,
+      "areaText": "Niue Island",
+      "description": "Strong winds are expected across Niue and surrounding coastal waters. Strong gusts may damage loose objects, tree branches and weak structures. Rough and hazardous sea conditions are also expected.",
+      "instruction": "Secure loose outdoor objects and take care when outdoors or driving. Avoid exposed coastal areas. Mariners and small craft operators should exercise caution and avoid unnecessary travel at sea. Continue to monitor official weather updates."
+    }
+  ],
+  "problems": []
+}

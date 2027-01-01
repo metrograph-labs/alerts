@@ -191,8 +191,27 @@ The core makes these procedures (`createSource` in `source.ts`). A source packag
 - The parts are the descriptor, the fetch, the map function of one observation, and the optional `check`, `locate` and `close`.
 - `createSource` puts `guardMap` around the map function. An error of the map function gives no report and one fatal problem.
 - `guardMap` guards a map function that a package exports. `mapOfProvider` gives the guarded map function of each provider of a package.
+- `mapCap` of `format-cap` is the map function of each source of CAP messages. The source gives its options only.
+- `readFeed` of the entry `/feed` of `news-reader` reads each RSS and Atom feed. Its entry `/xml` has the helpers for an XML text. `format-cap` has only the index of a CAP feed.
+- A `CapProfile` of `format-cap` names the region codes and the parameters of one authority. `NWS_PROFILE` is the profile of the US warning system. A new authority gets its own profile, with no change of the map.
 - `withValues` removes each parameter of a report that has no value.
 - The test `source-copies.test.ts` of the testkit fails when a source package defines one of these functions again. Its message has the file, the line and the function of the core.
+
+A fetch reads each document with the reader of `@mark1russell7/alerts-fetch`. A source gives the path and the parser of the body. The reader has four steps:
+
+- The conditional request. The reader keeps the validators of an answer only together with its parsed body.
+- The 304 rule. A 304 gives the kept document again. A 304 with no kept document is a failure of the kind `network`.
+- The bad-body rule. A body that does not parse is a failure, and its validators go.
+- The observation. Its id, its time and its URL come from the request, and the URL has no secret.
+
+Use these functions:
+
+- `createDocumentReader` keeps the documents of a source in memory.
+- `createChangeReader` keeps only the validators, for a source that gives each document one time.
+- `readDocument` reads one document with a copy from a store of the caller.
+- `failureByCode` gives the kind of a failure from the error codes of a service. The codes are data in the source package.
+
+The test `document-copies.test.ts` of the testkit fails when a package has one of these steps again.
 
 The runtime calls each fetch in the span `alerts.source.fetch` (`source-span.ts`). The client spans of the requests are its children:
 
@@ -1373,6 +1392,24 @@ The repeated ends of one copy are one incident of its first check (`repeated-end
 - systemd stops the supervisor with SIGTERM. The supervisor sends the message `shutdown` to the runtime, as on Windows.
 - A cloud copy runs far from the places. Thus one storm or one power cut does not stop the two copies.
 - A change of the supervisor needs a restart of the unit. The section "The deploy of new code" tells the steps.
+
+## The mutation run
+
+The lane file `mutation.json` names the packages whose tests have a mutation score, and the lowest score of each one. The section "Mutation" of [`CI.md`](../CI.md) tells how the lane works.
+
+No workflow starts the lane yet, so CI does not hold these scores. The patch `notes/mutation-lane.patch` adds the workflow. To start the lane in CI, a maintainer does these steps:
+
+1. Start `git apply notes/mutation-lane.patch`.
+2. Delete the patch and this step list.
+3. Start one full run, and compare each score with its lowest score.
+
+To calculate the score of one package on a computer, for example `fetch`, use these commands:
+
+```sh
+pnpm exec rigor-mutation config fetch --out "$PWD/packages/fetch/reports/mutation/stryker.json"
+cd packages/fetch && pnpm exec stryker run reports/mutation/stryker.json
+cd ../.. && pnpm exec rigor-mutation scores fetch
+```
 
 ## The taxonomy
 

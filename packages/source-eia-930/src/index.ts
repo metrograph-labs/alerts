@@ -22,6 +22,8 @@ export {
   DATA_PATH,
   DATE_FORMAT,
   EIA_BASE_URL,
+  EIA_FAILURES,
+  EIA_KEY_ERRORS,
   hoursOf,
   LIVE_HOURS,
   MAX_PAGES,

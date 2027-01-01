@@ -8,7 +8,7 @@
  */
 
 import { categoryOf, kindLabel, Problems, reportId, type MapResult, type Observation, type Report, type Severity } from "@mark1russell7/alerts";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import { isRecord, readHttpTime, textOf, type Fields } from "@mark1russell7/optional/read";
 
 import type { Summary } from "./summary.ts";

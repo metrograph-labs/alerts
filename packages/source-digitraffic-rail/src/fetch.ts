@@ -10,8 +10,8 @@
  */
 
 import { localTime } from "@mark1russell7/algebra/clock";
-import { newestAt, observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { newestAt, type FetchOutcome, type FetchSignal, type Instant, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -196,29 +196,26 @@ export function createRailFetch(options: RailFetchOptions): (input: RailFetchInp
     limits: options.limits,
   });
   const now = options.pace.now;
-  const endpoint = `${requester.baseUrl}${GRAPHQL_PATH}`;
+  const reader = createDocumentReader<Extract<ReturnType<typeof readAnswer>, { ok: true }>["counts"]>(requester, { keep: "nothing" });
 
   return async (_input, signal) => {
     const date = departureDate(now());
     if (date === undefined) return { ok: false, failure: { kind: "network", message: `the clock gives no date in ${RAIL_TIME_ZONE}` } };
-    const requested = await requester.get({ path: GRAPHQL_PATH, what: "the running and cancelled trains of Finland", body: JSON.stringify({ query: railQuery(date) }) }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const reply = answer.reply;
-    if (reply === undefined) return { ok: false, failure: { kind: "server", message: `the answer has no body: ${endpoint}` } };
-    const fetched = now();
-    const read = readAnswer(reply.body, fetched);
-    if (!read.ok) return { ok: false, failure: { kind: "server", message: `the answer is not an answer of the rail query: ${read.reason}: ${endpoint}` } };
-    const { counts } = read;
-    const body = railBody(counts.newest, date, counts.trains, counts.series);
-    const observation: Observation = {
-      id: observationId({ source: SOURCE_ID, contentType: BODY_TYPE, url: endpoint, body }),
-      source: SOURCE_ID,
-      fetched,
-      contentType: BODY_TYPE,
-      body,
-      transport: { url, status: reply.status, latency },
-    };
+    const document = await reader.get(
+      {
+        path: GRAPHQL_PATH,
+        what: "the running and cancelled trains of Finland",
+        body: JSON.stringify({ query: railQuery(date) }),
+        parse: ({ body }, facts) => {
+          const read = readAnswer(body, facts.fetched);
+          return read.ok ? { ok: true, value: read.counts } : { ok: false, kind: "server", message: `the answer is not an answer of the rail query: ${read.reason}` };
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { value: counts, fetched } = document;
+    const observation = document.observation({ contentType: BODY_TYPE, body: railBody(counts.newest, date, counts.trains, counts.series) });
     // The newest actual time of a train is the time of the data. A time after the fetch is a difference of the two clocks.
     return { ok: true, observations: [observation], complete: true, asOf: Math.min(counts.newest ?? fetched, fetched) };
   };

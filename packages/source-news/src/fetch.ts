@@ -18,11 +18,11 @@
  * call before the call. Thus a lost cursor, a failed fetch, a crash or a restart does not lose the spend of the month.
  */
 
-import { newestAt, observationId, type Cursor, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { newestAt, type Cursor, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createRequester, type ParsedDocument, readDocument } from "@mark1russell7/alerts-fetch";
 import { createLadder, DEFAULT_RULES, DEFAULT_UNSURE, type Ladder, type RulesConfig, type SpendStore } from "@mark1russell7/alerts-news-reader";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import type { Pace, Transport } from "polite-crawler/api";
+import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { itemOf, NEWS_FEED, readArticles } from "./article.ts";
 import { headBody, newsBody, traceOf, type Located, type ReadMode } from "./body.ts";
@@ -211,23 +211,15 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
     const state = readCursor(input.cursor);
     const finder = options.geocoder === undefined ? undefined : createPlaceFinder(options.geocoder, state.geocodes, now);
     const path = docPath();
-    const listed = await requester.get({ path, what: "the newest news articles about hazards" }, signal);
-    if (!listed.ok) return { ok: false, failure: listed.failure };
-    const body = listed.answer.reply.body;
-    const list = readArticles(body);
-    if (typeof list === "string") {
+    const parse = ({ body }: Reply): ParsedDocument<Exclude<ReturnType<typeof readArticles>, string>> => {
+      const read = readArticles(body);
       // The DOC API answers a request before the end of its interval with a plain text, not with the status 429.
-      const kind = /limit requests/i.test(body) ? "rate-limited" : "server";
-      return { ok: false, failure: { kind, message: `${list}: ${listed.url}` } };
-    }
-    const observe = (text: string): Observation => ({
-      id: observationId({ source: SOURCE_ID, contentType: BODY_TYPE, url: listed.url, body: text }),
-      source: SOURCE_ID,
-      fetched: now(),
-      contentType: BODY_TYPE,
-      body: text,
-      transport: { url: listed.url, status: listed.answer.reply.status, latency: listed.latency },
-    });
+      return typeof read === "string" ? { ok: false, kind: /limit requests/i.test(body) ? "rate-limited" : "server", message: read } : { ok: true, value: read };
+    };
+    const listed = await readDocument(requester, { path, what: "the newest news articles about hazards", parse }, undefined, signal);
+    if (!listed.ok) return { ok: false, failure: listed.failure };
+    const list = listed.value;
+    const observe = (body: string): Observation => listed.observation({ contentType: BODY_TYPE, body });
     const seen = new Set(state.seen);
     const order = [...state.seen];
     const observations: Observation[] = [];
@@ -260,7 +252,7 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
       }
       observations.push(observe(newsBody({ item, reading, trace: traceOf(result, mode), ...(located === undefined ? {} : { located }) })));
     }
-    const newest = newestAt(list.articles, options.pace.now(), (article) => article.seen)?.seen ?? null;
+    const newest = newestAt(list.articles, listed.fetched, (article) => article.seen)?.seen ?? null;
     observations.push(observe(headBody({ head: NEWS_FEED, articles: list.articles.length, read, kept: observations.length, newest })));
     const geocodes = finder?.state() ?? state.geocodes;
     return { ok: true, observations, complete, cursor: cursorOf({ seen: order, ...(geocodes === undefined ? {} : { geocodes }) }) };

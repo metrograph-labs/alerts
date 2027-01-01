@@ -1,0 +1,48 @@
+{
+  "reports": [
+    {
+      "id": "663339e93c373f9b30c790d2497d4208166ddf48dfe789b588c410e2caad304a",
+      "source": "test-us",
+      "origin": "nws",
+      "key": "TEST-TSU-3-0001",
+      "references": [
+        "TEST-TSU-1-0001"
+      ],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "03f0afcb87c705109f420ba7088f67423813d009a9157a634756ff4833bdfe82"
+        }
+      ],
+      "status": "actual",
+      "op": "cancel",
+      "kind": {
+        "code": "other.unknown",
+        "label": "Unknown event"
+      },
+      "categories": [
+        "other"
+      ],
+      "severity": "unknown",
+      "urgency": "unknown",
+      "certainty": "unknown",
+      "response": [],
+      "sent": 1796036400000,
+      "received": 0,
+      "areas": [],
+      "about": [],
+      "sender": "tsunami@example.test",
+      "headline": "TEST-TSU-3-0001",
+      "observation": "test-observation",
+      "parameters": {
+        "scope": [
+          "Public"
+        ],
+        "cap.sender": [
+          "f9ad10263851113c2f9a1fdc036c4edf931ee79adee1a54f439a681703f3b24f"
+        ]
+      }
+    }
+  ],
+  "problems": []
+}

@@ -14,7 +14,7 @@
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
     "@mark1russell7/alerts-fetch": "workspace:*",
-    "@mark1russell7/alerts-format-cap": "workspace:*",
+    "@mark1russell7/alerts-news-reader": "workspace:*",
     "@mark1russell7/optional": "^1.5.0",
     "polite-crawler": "^0.8.1"
   },

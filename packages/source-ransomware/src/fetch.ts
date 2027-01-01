@@ -6,9 +6,9 @@
  * report has ended. Two fetches of one claim give one body, and thus one observation id, so the runtime keeps one copy.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import { type FetchOutcome, type FetchSignal, type Instant } from "@mark1russell7/alerts";
+import { acceptAny, createDocumentReader, createRequester, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { CLAIM_LIFE_MS, DAY_MS, type ClaimBody } from "./claim.ts";
 import type { RansomProvider } from "./providers.ts";
@@ -76,44 +76,25 @@ export function createRansomFetch(provider: RansomProvider, options: RansomFetch
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
     limits: options.limits,
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly claims: readonly ClaimBody[] } | undefined;
+  const reader = createDocumentReader<readonly ClaimBody[]>(requester, { keep: "value" });
 
   return async (signal) => {
-    const requested = await requester.get({ path: `${feedUrl.pathname}${feedUrl.search}`, what: `the claims of ${provider.short}`, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    let claims: readonly ClaimBody[];
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      claims = last.claims;
-    } else {
-      const read = provider.read(answer.reply.body);
-      if (!read.ok) {
-        // A body that does not parse must not be the base of a later 304.
-        conditions.delete(url);
-        last = undefined;
-        return { ok: false, failure: read.malformed ? { kind: "network", message: `truncated or malformed answer: ${url}` } : { kind: "server", message: `the answer is not a list of claims (${read.reason}): ${url}` } };
-      }
-      // An answer whose items all fail the reader tells of a change of the format, not of a quiet day.
-      if (read.claims.length === 0 && read.invalid > 0) {
-        conditions.delete(url);
-        last = undefined;
-        return { ok: false, failure: { kind: "server", message: `no item of the answer is a valid claim (${String(read.invalid)} items): ${url}` } };
-      }
-      claims = read.claims;
-      last = { url, claims };
-    }
-    const fetched = now();
-    const status = answer.reply?.status ?? 304;
-    const observations = recentClaims(claims, fetched).map((claim): Observation => {
-      const body = JSON.stringify(claim);
-      return { id: observationId({ source, contentType: CLAIM_CONTENT_TYPE, url, body }), source, fetched, contentType: CLAIM_CONTENT_TYPE, body, transport: { url, status, latency } };
-    });
-    return { ok: true, observations, complete: true };
+    const document = await reader.get(
+      {
+        path: `${feedUrl.pathname}${feedUrl.search}`,
+        what: `the claims of ${provider.short}`,
+        parse: ({ body }) => {
+          const read = provider.read(body);
+          if (!read.ok) return read.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: `the answer is not a list of claims (${read.reason})` };
+          // An answer whose items all fail the reader tells of a change of the format, not of a quiet day.
+          if (read.claims.length === 0 && read.invalid > 0) return { ok: false, kind: "server", message: `no item of the answer is a valid claim (${String(read.invalid)} items)` };
+          return { ok: true, value: read.claims };
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const claims = recentClaims(document.value, document.fetched);
+    return { ok: true, observations: claims.map((claim) => document.observation({ contentType: CLAIM_CONTENT_TYPE, body: JSON.stringify(claim) })), complete: true };
   };
 }

@@ -12,11 +12,11 @@
  */
 
 import { gunzipSync } from "node:zlib";
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type FetchOutcome, type FetchSignal, type Instant, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isValidAt, readSituationPublication, RECORD_GROUPS, recordGroup, type RecordGroup, type SituationPublication } from "@mark1russell7/alerts-format-datex";
 import { errorMessage } from "@mark1russell7/text";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { countBody, SOURCE_ID, type GroupCounts, type ProvinceCounts } from "./map.ts";
 import { PROVINCE_CODES, provinceOf } from "./province.ts";
@@ -123,6 +123,14 @@ export function readFile(bytes: Uint8Array): FileRead {
   return read.ok ? { ok: true, counts: countsOf(read.publication), records: reportRecords(read.publication) } : { ok: false, reason: read.reason };
 }
 
+/** The value of one answer: the body of the counts, and the records with a place. */
+interface Publication {
+  readonly body: string;
+  readonly published: Instant;
+  readonly country: string;
+  readonly records: readonly LocatedRecord[];
+}
+
 /**
  * This function makes the fetch function of the NDW source. The fetch does not throw for a failure of the source: it gives
  * `{ ok: false }`. It throws only when the signal of the caller aborts.
@@ -141,51 +149,31 @@ export function createNdwFetch(options: NdwFetchOptions): (input: NdwFetchInput,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
     limits: options.limits,
   });
-  const now = options.pace.now;
-  const file = `${requester.baseUrl}${SITUATIONS_PATH}`;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly body: string; readonly published: Instant; readonly country: string; readonly records: readonly LocatedRecord[] } | undefined;
-
-  const outcomeOf = (input: NdwFetchInput, url: string, status: number, read: NonNullable<typeof last>, latency: number): FetchOutcome => {
-    const fetched = now();
-    const observe = (body: string): Observation => ({
-      id: observationId({ source: SOURCE_ID, contentType: BODY_TYPE, url: file, body }),
-      source: SOURCE_ID,
-      fetched,
-      contentType: BODY_TYPE,
-      body,
-      transport: { url, status, latency },
-    });
-    // The watch of each fetch decides the records: a 304 answer also gives the records of a new place.
-    const near = read.records.filter((record) => reachesPlace(record.location, input.watch.places));
-    // The time of the publication is the time of the data: NDW writes the file each minute.
-    return { ok: true, observations: [observe(read.body), ...near.map((record) => observe(recordBody(record, read.country)))], complete: true, asOf: read.published };
-  };
+  const reader = createDocumentReader<Publication>(requester, { keep: "value" });
 
   return async (input, signal) => {
-    const requested = await requester.get({ path: SITUATIONS_PATH, what: "the current road situations", conditions, read: "bytes" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${file}` } };
-      }
-      return outcomeOf(input, url, 304, last, latency);
-    }
-    const bytes = answer.reply.bytes;
-    const read = bytes === undefined ? undefined : readFile(bytes);
-    if (read === undefined || !read.ok) {
-      // poll keeps the condition of each 2xx answer. A file that does not read must not be the base of a later 304.
-      conditions.delete(url);
-      last = undefined;
-      return { ok: false, failure: { kind: "network", message: `the answer is not a DATEX II situation publication: ${read?.reason ?? "no body"}: ${file}` } };
-    }
-    const { counts, records } = read;
-    // The body has the country of the file: the map refuses a country that is not the Netherlands.
-    const body = countBody(counts.published, counts.country, counts.groups, counts.unreal, counts.faults, counts);
-    last = { url, body, published: counts.published, country: counts.country, records };
-    return outcomeOf(input, url, answer.reply.status, last, latency);
+    const document = await reader.get(
+      {
+        path: SITUATIONS_PATH,
+        what: "the current road situations",
+        read: "bytes",
+        parse: ({ bytes }) => {
+          const read = bytes === undefined ? undefined : readFile(bytes);
+          if (read?.ok !== true) return { ok: false, kind: "network", message: `the answer is not a DATEX II situation publication: ${read?.reason ?? "no body"}` };
+          const { counts, records } = read;
+          // The body has the country of the file: the map refuses a country that is not the Netherlands.
+          const body = countBody(counts.published, counts.country, counts.groups, counts.unreal, counts.faults, counts);
+          return { ok: true, value: { body, published: counts.published, country: counts.country, records } };
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { body, published, country, records } = document.value;
+    // The watch of each fetch decides the records: a 304 answer also gives the records of a new place.
+    const near = records.filter((record) => reachesPlace(record.location, input.watch.places));
+    const observations = [body, ...near.map((record) => recordBody(record, country))].map((text) => document.observation({ contentType: BODY_TYPE, body: text }));
+    // The time of the publication is the time of the data: NDW writes the file each minute.
+    return { ok: true, observations, complete: true, asOf: published };
   };
 }

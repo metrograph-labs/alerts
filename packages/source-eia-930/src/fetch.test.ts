@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { observationId, readingProblems, type Cursor, type FetchOutcome, type Instant, type PlaceId, type Watch } from "@mark1russell7/alerts";
 import type { RequestTime } from "@mark1russell7/alerts-fetch";
-import { DATA_GOV_KEY_ERRORS } from "@mark1russell7/alerts-fetch";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import fc from "fast-check";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
@@ -198,7 +197,7 @@ describe("createEia930Fetch", () => {
     // The real body of the answer to a bad key on 2026-11-18.
     const invalid = `{"error":{"code":"API_KEY_INVALID","message":"An invalid api_key was supplied. Get one at https://api.eia.gov:443"}}`;
     expect(await fetchWith([json(invalid, 403)], LIVE_AT).fetch({ watch: WATCH })).toMatchObject({ ok: false, failure: { kind: "auth" } });
-    for (const code of DATA_GOV_KEY_ERRORS) {
+    for (const code of ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED"]) {
       const outcome = await fetchWith([json(JSON.stringify({ error: { code, message: "no" } }), 403)], LIVE_AT).fetch({ watch: WATCH });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: "auth" } });
     }

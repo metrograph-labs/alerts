@@ -1,0 +1,112 @@
+{
+  "reports": [
+    {
+      "id": "36acc695d246ebc7b8866b009098519878d6f64270c8dae321e11273d2d3c5a6",
+      "source": "test-nu",
+      "origin": "nu-met",
+      "key": "urn:oid:2.49.0.1.634.0.2026.11.11.6.5.50",
+      "references": [],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "5efe3b88ad6cf2b165c6e23d0616b60304d547535ffbb4ed9b3821a7c52a4edb"
+        }
+      ],
+      "status": "actual",
+      "op": "alert",
+      "kind": {
+        "code": "met.thunderstorm",
+        "label": "thunderstorm"
+      },
+      "categories": [
+        "met"
+      ],
+      "severity": "moderate",
+      "urgency": "immediate",
+      "certainty": "likely",
+      "response": [
+        "monitor"
+      ],
+      "sent": 1794377150000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "polygon",
+          "rings": [
+            [
+              [
+                50.7081,
+                24.8618
+              ],
+              [
+                51.1414,
+                24.5014
+              ],
+              [
+                51.5137,
+                24.6568
+              ],
+              [
+                52.0997,
+                24.9504
+              ],
+              [
+                52.4537,
+                25.4254
+              ],
+              [
+                52.6185,
+                25.9095
+              ],
+              [
+                51.9898,
+                26.5446
+              ],
+              [
+                51.3489,
+                26.6265
+              ],
+              [
+                50.879,
+                26.3041
+              ],
+              [
+                50.5433,
+                25.5962
+              ],
+              [
+                50.7081,
+                24.8618
+              ]
+            ]
+          ]
+        }
+      ],
+      "about": [],
+      "sender": "QMD",
+      "headline": "Thunderstorms",
+      "observation": "test-observation",
+      "parameters": {
+        "eventCode.OET:v1.2": [
+          "OET-194"
+        ],
+        "scope": [
+          "Public"
+        ],
+        "language": [
+          "en"
+        ],
+        "cap.sender": [
+          "cd0c5ecd89634a6eba116cc3bfc87e0f31a08a48f5a552888dcfcad89b4327cf"
+        ]
+      },
+      "onset": 1794377122000,
+      "expires": 1794452722000,
+      "areaText": "Qatar",
+      "description": "The area is expected to be affected by scattered rain, which may become thundery at times, accompanied by sudden strong gusty winds reaching up to 35 knots.\n.",
+      "instruction": "he public and relevant authorities are advised to exercise caution,  and closely monitor official updates issued by the Meteorology Department.",
+      "web": "https://caa.gov.qa/ar/weather-information"
+    }
+  ],
+  "problems": []
+}

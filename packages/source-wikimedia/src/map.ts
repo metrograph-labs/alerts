@@ -44,6 +44,8 @@ export interface ReadBody {
   readonly bytes: number;
   /** Why the read ended. The value `taken` tells that the read reached the present. */
   readonly end: string;
+  /** The error that ended the read, when one did. */
+  readonly cause?: string;
   readonly bursts: readonly Burst[];
 }
 

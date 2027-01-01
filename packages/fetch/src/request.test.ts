@@ -77,6 +77,16 @@ describe("createRequester", () => {
     expect(sent[0]?.headers).toMatchObject({ accept: "application/json", "user-agent": "alerts-tests" });
   });
 
+  it("keeps one second between two requests to a host, when the source gives no interval", async () => {
+    const { requester, clock } = requesterWith([reply(200, "{}")], { minIntervalMs: undefined as never });
+    const times: number[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      await requester.get({ path: "/", what: "the root" });
+      times.push(clock.now() - START);
+    }
+    expect(times).toEqual([0, 1000, 2000]);
+  });
+
   it("gives the latency of the transport", async () => {
     const steps: Step[] = [];
     const { requester, clock } = requesterWith(steps);

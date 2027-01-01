@@ -10,8 +10,8 @@
  * gives. Each fetch first reads the dates of the data of each product. The canary reads them.
  */
 
-import { matchPlaces, observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Near, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type Failed, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { matchPlaces, observationId, type FetchOutcome, type FetchSignal, type Near, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, type FailureCodes, failureByCode, type ParsedDocument, type RequestLimits, textsIn } from "@mark1russell7/alerts-fetch";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { AVAILABILITY_TYPE, hotspotArea, hotspotBody, HOTSPOT_TYPE, REPORT_CONFIDENCES, SOURCE_ID, type HotspotBody, type ReportConfidence } from "./map.ts";
@@ -185,15 +185,16 @@ export const LIMIT_TEXT = "transaction limit";
 export const LIMIT_WAIT_MS = 600_000;
 
 /**
- * This function gives the failure of a request. A 400 with the text `INVALID_KEY_TEXT` is `auth`: the key is bad, and a new
- * try does not help. An answer with the text of the limit is `rate-limited`. Each other failure stays as the requester gives it.
+ * The error texts of FIRMS. A 400 with the text `INVALID_KEY_TEXT` is `auth`: the key is bad, and a new try does not help. An
+ * answer with the text of the limit is `rate-limited`.
  */
-export function failureOfRequest(requested: Failed): FetchFailure {
-  const body = requested.answer?.reply.body ?? "";
-  if (requested.answer?.reply.status === 400 && body.includes(INVALID_KEY_TEXT)) return { kind: "auth", message: requested.failure.message };
-  if (body.toLowerCase().includes(LIMIT_TEXT)) return { kind: "rate-limited", message: requested.failure.message, retryAfter: LIMIT_WAIT_MS };
-  return requested.failure;
-}
+export const FIRMS_FAILURES: FailureCodes = {
+  codesOf: textsIn([INVALID_KEY_TEXT, LIMIT_TEXT]),
+  rules: [
+    { status: 400, codes: [INVALID_KEY_TEXT], kind: "auth" },
+    { codes: [LIMIT_TEXT], kind: "rate-limited", retryAfter: LIMIT_WAIT_MS },
+  ],
+};
 
 /**
  * This function makes the fetch function of the FIRMS source. The fetch does not throw for a failure of the source: it
@@ -214,35 +215,38 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
     limits: options.limits,
     secrets: [options.mapKey],
-    refine: failureOfRequest,
+    refine: failureByCode(FIRMS_FAILURES),
   });
   const now = options.pace.now;
   const key = encodeURIComponent(options.mapKey);
-  const malformed = (url: string, body: string): FetchOutcome => ({ ok: false, failure: { kind: "server", message: `the answer is not the CSV of FIRMS: ${url}: ${JSON.stringify(body.slice(0, 120))}` } });
+  const csvOf = <T>(value: T | undefined, body: string): ParsedDocument<T> =>
+    value === undefined ? { ok: false, kind: "server", message: `the answer is not the CSV of FIRMS: ${JSON.stringify(body.slice(0, 120))}` } : { ok: true, value };
+  const availabilities = createDocumentReader<Readonly<Record<string, string>>>(requester, { keep: "nothing" });
+  const tables = createDocumentReader<ProductRows>(requester, { keep: "nothing" });
 
   return async (input, signal) => {
     const places = input.watch.places.filter((place) => place.at !== undefined);
     // The match on the machine of the instance (AL-229) decides. With no near, a watch with no position needs no hotspot.
     const near: Near | undefined = input.near ?? (places.length === 0 ? undefined : (areas) => matchPlaces({ areas }, places).length > 0);
-    const dates = await requester.get({ path: `/api/data_availability/csv/${key}/ALL`, what: "the dates of the data" }, signal);
-    if (!dates.ok) return { ok: false, failure: dates.failure };
-    const products = readAvailability(dates.answer.reply.body);
-    if (products === undefined) return malformed(dates.url, dates.answer.reply.body);
+    const dates = await availabilities.get({ path: `/api/data_availability/csv/${key}/ALL`, what: "the dates of the data", parse: ({ body }) => csvOf(readAvailability(body), body) }, signal);
+    if (!dates.ok) return dates;
+    const products = dates.value;
     let latency = dates.latency;
     const found = new Set<string>();
     let invalid = 0;
     for (const product of near === undefined ? [] : PRODUCTS) {
-      const requested = await requester.get({ path: `/api/area/csv/${key}/${product}/${WORLD_AREA}/${String(DAY_RANGE)}`, what: `the hotspots of ${product}` }, signal);
-      if (!requested.ok) return { ok: false, failure: requested.failure };
-      latency += requested.latency;
       // The core matches each report with the places. The read keeps only the hotspots that the core matches.
-      const rows = readProduct(product, requested.answer.reply.body, near);
-      if (rows === undefined) return malformed(requested.url, requested.answer.reply.body);
-      invalid += rows.invalid.length;
-      for (const hotspot of rows.hotspots) found.add(hotspotBody(hotspot));
+      const table = await tables.get(
+        { path: `/api/area/csv/${key}/${product}/${WORLD_AREA}/${String(DAY_RANGE)}`, what: `the hotspots of ${product}`, parse: ({ body }) => csvOf(readProduct(product, body, near), body) },
+        signal,
+      );
+      if (!table.ok) return table;
+      latency += table.latency;
+      invalid += table.value.invalid.length;
+      for (const hotspot of table.value.hotspots) found.add(hotspotBody(hotspot));
     }
     const fetched = now();
-    const transport = { url: dates.url, status: dates.answer.reply.status, latency };
+    const transport = { url: dates.url, status: dates.status, latency };
     const series = `${requester.baseUrl}/api/area/csv`;
     const observation = (body: string, url: string): Observation => ({
       id: observationId({ source: SOURCE_ID, contentType: "application/json", url, body }),

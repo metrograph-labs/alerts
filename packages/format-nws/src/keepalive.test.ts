@@ -38,4 +38,9 @@ describe("keepaliveCheck", () => {
     expect(check([good, wrong])).toMatchObject({ pass: true, age: 180_000 });
     expect(check([wrong, { sent: fetched - 600_000, fetched }, good])).toMatchObject({ pass: true, age: 180_000 });
   });
+
+  it.each([NaN, Infinity, -Infinity])("does not count a keepalive with the sent time %s", (sent) => {
+    expect(check([{ sent, fetched: 0 }])).toEqual({ pass: false, reason: "the fetch has no keepalive message of the NWS" });
+    expect(check([{ sent, fetched: 60_000 }, { sent: 0, fetched: 60_000 }])).toMatchObject({ pass: true, age: 60_000 });
+  });
 });

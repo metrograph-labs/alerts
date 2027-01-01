@@ -4,7 +4,7 @@
  * The result is an answer, or a failure of the fetch. Only the abort of the caller throws.
  */
 
-import type { FetchFailure, FetchSignal, SourceId } from "@mark1russell7/alerts";
+import type { FetchFailure, FetchSignal, Instant, SourceId } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { ApiError, poll, send, type Answer, type Conditions, type Pace, type Reply, type Send, type Transport } from "polite-crawler/api";
@@ -120,6 +120,10 @@ export type Requested = { readonly ok: true; readonly url: string; readonly answ
 
 /** The requests of one source, on one base URL. */
 export interface Requester {
+  /** The source of the requests. */
+  readonly source: SourceId;
+  /** The clock of the pace. */
+  readonly now: () => Instant;
   /** The base URL, with no slash at its end. */
   readonly baseUrl: string;
   /** The host of the base URL. The scheduler of polite-crawler keeps one pace for each host. */
@@ -250,5 +254,5 @@ export function createRequester(options: RequesterOptions): Requester {
     }
   }
 
-  return { baseUrl, host, timeoutMs, get };
+  return { source, now, baseUrl, host, timeoutMs, get };
 }

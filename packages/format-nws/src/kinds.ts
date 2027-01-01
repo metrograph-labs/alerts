@@ -189,8 +189,8 @@ export const EVENT_CODES: Readonly<Record<string, EventCode>> = {
 
 /** This function calculates the event code of a phenomenon and a significance, for example `TO` and `W`. */
 export function fromPhenomenon(phenomenon: string, significance: string): EventCode | undefined {
-  const hazard = PHENOMENA[phenomenon];
-  const stage = SIGNIFICANCE[significance];
+  const hazard = Object.hasOwn(PHENOMENA, phenomenon) ? PHENOMENA[phenomenon] : undefined;
+  const stage = Object.hasOwn(SIGNIFICANCE, significance) ? SIGNIFICANCE[significance] : undefined;
   if (hazard === undefined || stage === undefined) return undefined;
   return { code: hazard.code, label: `${hazard.label} ${STAGE_WORDS[stage]}`, significance: stage };
 }
@@ -202,18 +202,37 @@ export function fromPhenomenon(phenomenon: string, significance: string): EventC
 const NO_VTEC: ReadonlySet<string> = new Set(["HWO", "FRW", "LEW"]);
 
 /**
+ * The significance letters that a three-letter event code can end with. The letters `F` (a forecast) and `N` (a synopsis) occur
+ * only in a VTEC string. The names of some products end with them, for example `CWF` (the Coastal Waters Forecast). They are no event codes.
+ */
+const CODE_LETTERS: ReadonlySet<string> = new Set(["W", "A", "Y", "S", "O"]);
+
+/** This function reads a three-letter code in capitals as a phenomenon and a significance, for example `GLW`. */
+const splitCode = (upper: string): EventCode | undefined =>
+  upper.length === 3 && CODE_LETTERS.has(upper.slice(2)) ? fromPhenomenon(upper.slice(0, 2), upper.slice(2)) : undefined;
+
+/**
  * This function tells if the alerts of an NWS event code carry a P-VTEC string. The NWS API gives a
  * VTEC event the code of its phenomenon and its significance, for example `BZW` for `BZ.W`.
  */
 export function hasVtec(nwsCode: string): boolean {
   const upper = nwsCode.trim().toUpperCase();
-  return upper.length === 3 && !NO_VTEC.has(upper) && fromPhenomenon(upper.slice(0, 2), upper.slice(2)) !== undefined;
+  return !NO_VTEC.has(upper) && splitCode(upper) !== undefined;
 }
 
 /** This function gives the event code of a three-letter code: a row of the table, or a phenomenon and a significance. */
 export function fromEventCode(value: string): EventCode | undefined {
   const upper = value.trim().toUpperCase();
-  return EVENT_CODES[upper] ?? (upper.length === 3 ? fromPhenomenon(upper.slice(0, 2), upper.slice(2)) : undefined);
+  return Object.hasOwn(EVENT_CODES, upper) ? EVENT_CODES[upper] : splitCode(upper);
+}
+
+/**
+ * This function gives a SAME value as an event code in capitals. The NWS writes the value `NWS` when a message has no SAME code.
+ * That value and an empty text are no code, and they give `undefined`.
+ */
+export function sameEventCode(value: string): string | undefined {
+  const upper = value.trim().toUpperCase();
+  return upper === "" || upper === "NWS" ? undefined : upper;
 }
 
 /**
@@ -278,7 +297,7 @@ const NAMES: ReadonlyMap<string, EventCode> = (() => {
     if (!index.has(name)) index.set(name, event);
   };
   for (const phenomenon of Object.keys(PHENOMENA)) {
-    for (const letter of ["W", "A", "Y", "S", "O"]) {
+    for (const letter of CODE_LETTERS) {
       const event = fromPhenomenon(phenomenon, letter);
       if (event !== undefined) add(event);
     }
@@ -317,10 +336,11 @@ export interface ResolvedKind {
  */
 export function resolveKind(facts: KindFacts): ResolvedKind {
   const vtec = mainVtec(facts.vtec ?? []);
+  const sameCode = facts.sameCode === undefined ? undefined : sameEventCode(facts.sameCode);
   const found =
     (vtec === undefined ? undefined : fromPhenomenon(vtec.phenomenon, vtec.significance)) ??
     (facts.nwsCode === undefined ? undefined : fromEventCode(facts.nwsCode)) ??
-    (facts.sameCode === undefined || facts.sameCode.toUpperCase() === "NWS" ? undefined : fromEventCode(facts.sameCode)) ??
+    (sameCode === undefined ? undefined : fromEventCode(sameCode)) ??
     (facts.name === undefined ? undefined : fromEventName(facts.name));
   const label = facts.name !== undefined && facts.name.trim() !== "" ? facts.name.trim() : (found?.label ?? "Unknown event");
   if (found === undefined) return { kind: { code: UNKNOWN_KIND, label }, known: false };

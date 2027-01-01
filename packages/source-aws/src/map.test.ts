@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { categoryOf, knownKind, SUBJECT_SYSTEMS, type Observation, type ObservationId, type SubjectSystem } from "@mark1russell7/alerts";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { AWS_SOURCE, REGION_SYSTEM } from "./feed.ts";

@@ -107,3 +107,7 @@ temp/
 *.tmp
 *.bak
 *.orig
+
+# The mutation lane (mutation.json): the copies of Stryker and the reports of each package
+.stryker-tmp/
+**/reports/mutation/

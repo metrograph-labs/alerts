@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 
 import { claimCorrelation, cleanName, domainOf, isClaimBody, MAX_NAME } from "./claim.ts";
-import { readPubDate, readRansomfeed } from "./ransomfeed.ts";
+import { readRansomfeed } from "./ransomfeed.ts";
 import { readDiscovered, readRansomLook } from "./ransomlook.ts";
 
 /** The synthetic answers (`fixtures/README.md`). */
@@ -76,12 +76,16 @@ describe("the reader of Ransomfeed", () => {
   });
 
   it("reads the zones of the feed and refuses a zone that it does not know", () => {
-    expect(readPubDate("Sat, 28 Nov 2026 18:17:05 CET")).toBe(Date.parse("2026-11-28T17:17:05Z"));
-    expect(readPubDate("Sat, 27 Jun 2026 18:17:05 CEST")).toBe(Date.parse("2026-06-27T16:17:05Z"));
-    expect(readPubDate("Sat, 28 Nov 2026 18:17:05 GMT")).toBe(Date.parse("2026-11-28T18:17:05Z"));
-    expect(readPubDate("Sat, 28 Nov 2026 18:17:05 +0100")).toBe(Date.parse("2026-11-28T17:17:05Z"));
-    expect(readPubDate("Wed, 25 Nov 2026 07:00:00 XYZ")).toBeUndefined();
-    expect(readPubDate("soon")).toBeUndefined();
+    const timeAt = (text: string): string | undefined => {
+      const read = readRansomfeed(FEED.replace(/<pubDate>[^<]*<\/pubDate>/g, `<pubDate>${text}</pubDate>`));
+      return read.ok ? read.claims[0]?.time : undefined;
+    };
+    expect(timeAt("Sat, 28 Nov 2026 18:17:05 CET")).toBe("2026-11-28T17:17:05.000Z");
+    expect(timeAt("Sat, 27 Jun 2026 18:17:05 CEST")).toBe("2026-06-27T16:17:05.000Z");
+    expect(timeAt("Sat, 28 Nov 2026 18:17:05 GMT")).toBe("2026-11-28T18:17:05.000Z");
+    expect(timeAt("Sat, 28 Nov 2026 18:17:05 +0100")).toBe("2026-11-28T17:17:05.000Z");
+    expect(timeAt("Wed, 25 Nov 2026 07:00:00 XYZ")).toBeUndefined();
+    expect(timeAt("soon")).toBeUndefined();
   });
 
   it("tells a cut feed and a body that is not a feed", () => {

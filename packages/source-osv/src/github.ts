@@ -13,10 +13,9 @@
  * - A file that the raw host does not find (a 404 or a 410) is passed. Each other failure ends the fetch at that file.
  */
 
-import { newestAt, type Cursor, type FetchFailure, type Observation } from "@mark1russell7/alerts";
-import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
+import { newestAt, type Cursor, type Observation } from "@mark1russell7/alerts";
+import { type BadDocument, createDocumentReader, createRequester, parsedOr } from "@mark1russell7/alerts-fetch";
 import { arrayOf, isRecord, recordOf, textOf } from "@mark1russell7/optional/read";
-import { keptReplies, type Condition, type KeptReplies } from "polite-crawler/api";
 
 import { fileBody, type HeadBody } from "./body.ts";
 import { observer, OSV_TIMEOUT_MS, RECORDS_PER_FETCH, type OsvFetch, type OsvFetchOptions } from "./options.ts";
@@ -137,12 +136,8 @@ export function recordFiles(comparison: Comparison, feed: GithubFeed, prefixes: 
   return [...found].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** One requester of the API with its conditions and its last full answers, for the replay of a 304 answer. */
-interface ApiReader {
-  readonly requester: Requester;
-  readonly conditions: Map<string, Condition>;
-  readonly last: KeptReplies<null>;
-}
+/** The result of a parse for an answer of the API with a different form. */
+const UNKNOWN_FORM: BadDocument = { ok: false, kind: "server", message: "the answer of the GitHub API has an unknown form" };
 
 /** This function makes the fetch function of a provider of a GitHub repository. */
 export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, options: OsvFetchOptions): OsvFetch {
@@ -154,54 +149,48 @@ export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, optio
     limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   };
-  const api: ApiReader = {
-    requester: createRequester({ ...common, baseUrl: new URL(options.baseUrl ?? feed.api).origin, headers: { accept: "application/vnd.github+json", "x-github-api-version": GITHUB_API_VERSION, "user-agent": options.userAgent } }),
-    conditions: new Map(),
-    last: keptReplies<null>(),
-  };
+  const api = createRequester({
+    ...common,
+    baseUrl: new URL(options.baseUrl ?? feed.api).origin,
+    headers: { accept: "application/vnd.github+json", "x-github-api-version": GITHUB_API_VERSION, "user-agent": options.userAgent },
+  });
+  // Each reader keeps its answers as compressed bytes. The path of a comparison changes with each commit, so it has one name.
+  const newestCommits = createDocumentReader<CommitRef>(api, { keep: "reply" });
+  const comparisons = createDocumentReader<Comparison>(api, { keep: "reply" });
   const raw = createRequester({ ...common, baseUrl: new URL(options.rawUrl ?? feed.raw).origin, headers: { accept: "application/json, text/plain;q=0.9", "user-agent": options.userAgent } });
   const observation = observer(provider.id);
   const now = options.pace.now;
   const repo = feed.repo.split("/").map(encodeURIComponent).join("/");
 
-  // One GET of the API, conditional. A 304 gives the body of the last full answer of the URL in this process.
-  const ask = async (path: string, what: string, signal: Parameters<OsvFetch>[1]): Promise<{ readonly ok: true; readonly url: string; readonly body: string; readonly status: number; readonly latency: number } | { readonly ok: false; readonly failure: FetchFailure }> => {
-    const requested = await api.requester.get({ path, what, conditions: api.conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      const last = await api.last.get(url).catch(() => undefined);
-      if (last === undefined) {
-        api.conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      return { ok: true, url, body: last.reply.body, status: 304, latency };
-    }
-    api.last.keep(url, answer.reply, null);
-    return { ok: true, url, body: answer.reply.body, status: answer.reply.status, latency };
-  };
-  const malformed = (url: string): { readonly ok: false; readonly failure: FetchFailure } => {
-    api.conditions.delete(url);
-    api.last.delete(url);
-    return { ok: false, failure: { kind: "server", message: `the answer of the GitHub API has an unknown form: ${url}` } };
-  };
-
   return async (input, signal) => {
     const position = readGithubCursor(input.cursor);
     if (position === undefined) {
-      const branch = await ask(`/repos/${repo}/commits?sha=${encodeURIComponent(feed.branch)}&per_page=1`, `the newest commit of ${feed.repo}`, signal);
+      const branch = await newestCommits.get(
+        {
+          path: `/repos/${repo}/commits?sha=${encodeURIComponent(feed.branch)}&per_page=1`,
+          what: `the newest commit of ${feed.repo}`,
+          parse: ({ body }) => parsedOr(readCommits(body)?.[0], UNKNOWN_FORM),
+        },
+        signal,
+      );
       if (!branch.ok) return branch;
-      const newest = readCommits(branch.body)?.[0];
-      if (newest === undefined) return malformed(branch.url);
+      const newest = branch.value;
       const head: HeadBody = { feed: provider.id, newest: newest.time, pending: 0, read: 0, gap: false, commit: newest.sha };
       return { ok: true, observations: [observation(branch.url, head, branch.status, branch.latency, now())], cursor: githubCursor({ base: newest.sha, offset: 0, newest: newest.time }), complete: true };
     }
 
     const target = position.head ?? feed.branch;
-    const compared = await ask(`/repos/${repo}/compare/${position.base}...${encodeURIComponent(target)}`, `the new commits of ${feed.repo}`, signal);
+    const compared = await comparisons.get(
+      {
+        name: "the new commits",
+        path: `/repos/${repo}/compare/${position.base}...${encodeURIComponent(target)}`,
+        what: `the new commits of ${feed.repo}`,
+        parse: ({ body }) => parsedOr(readComparison(body), UNKNOWN_FORM),
+      },
+      signal,
+    );
     if (!compared.ok) return compared;
-    const comparison = readComparison(compared.body);
-    if (comparison === undefined) return malformed(compared.url);
+    const comparison = compared.value;
     const top = comparison.commits.at(-1);
     const headSha = top?.sha ?? position.base;
     // The time of a commit is from the clock of its author. Thus one commit with a wrong time is not the newest one.

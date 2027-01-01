@@ -7,7 +7,7 @@
  */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readCap, splitFeed } from "@mark1russell7/alerts-format-cap";
 import { stateOfSame, stateOfUgc, statesOf } from "@mark1russell7/alerts-format-nws";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
@@ -172,17 +172,17 @@ export function createIpawsFetch(options: IpawsFetchOptions): (input: IpawsFetch
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
   });
+  const reader = createDocumentReader<NonNullable<ReturnType<typeof readAnswer>>>(requester, { keep: "nothing" });
   const feedUrl = `${requester.baseUrl}${FEED_PATH}`;
   const now = options.pace.now;
 
   return async ({ watch, cursor }, signal) => {
     const started = now();
     const { since, complete } = sinceOf(cursor, started);
-    const requested = await requester.get({ path: `${FEED_PATH}/${feedTime(since)}`, what: "the recent alerts" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const read = readAnswer(answer.reply, url, feedUrl, now(), latency, statesOf(watch));
-    if (read === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts) => parsedOr(readAnswer(reply, url, feedUrl, fetched, latency, statesOf(watch)));
+    const document = await reader.get({ path: `${FEED_PATH}/${feedTime(since)}`, what: "the recent alerts", parse }, signal);
+    if (!document.ok) return document;
+    const read = document.value;
     return {
       ok: true,
       observations: read.observations,

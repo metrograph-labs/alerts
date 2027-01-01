@@ -13,10 +13,10 @@
  * incident leaves the list. A new update gives a new body, and the old body leaves the list.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type FetchOutcome, type FetchSignal, type Watch } from "@mark1russell7/alerts";
+import { acceptAny, createDocumentReader, createRequester, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, timeOf, type Fields } from "@mark1russell7/optional/read";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { HISTORY_PATH } from "./history.ts";
 import { COMPONENT_FIELDS, INCIDENT_FIELDS, isIncident, PAGE_FIELDS, UPDATE_FIELDS } from "./map.ts";
@@ -184,45 +184,24 @@ export function createStatusPageFetch(options: StatusPageFetchOptions): (input: 
     limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly summary: Summary; readonly contentType: string } | undefined;
-
-  const outcomeOf = (url: string, status: number, contentType: string, summary: Summary, latency: number): FetchOutcome => {
-    const fetched = now();
-    const transport = { url, status, latency };
-    const observations: Observation[] = [summary.head, ...summary.incidents].map((body) => ({
-      id: observationId({ source: page.id, contentType, url: `${requester.baseUrl}${format.path}`, body }),
-      source: page.id,
-      fetched,
-      contentType,
-      body,
-      transport,
-    }));
-    return { ok: true, observations, complete: summary.complete, ...(summary.asOf === undefined ? {} : { asOf: summary.asOf }) };
-  };
+  const reader = createDocumentReader<{ readonly summary: Summary; readonly contentType: string }>(requester, { keep: "value" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: format.path, what: format.what, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      return outcomeOf(url, 304, last.contentType, last.summary, latency);
-    }
-    const summary = format.read(answer.reply.body);
-    if (summary === undefined) {
-      // poll keeps the condition of each 2xx answer. A body that does not parse must not be the base of a later 304.
-      conditions.delete(url);
-      last = undefined;
-      return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    }
-    const contentType = format.bodyType ?? answer.reply.headers["content-type"] ?? "application/json";
-    last = { url, summary, contentType };
-    return outcomeOf(url, answer.reply.status, contentType, summary, latency);
+    const document = await reader.get(
+      {
+        path: format.path,
+        what: format.what,
+        parse: ({ body, headers }) => {
+          const summary = format.read(body);
+          return parsedOr(summary && { summary, contentType: format.bodyType ?? headers["content-type"] ?? "application/json" });
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { summary, contentType } = document.value;
+    const idUrl = `${requester.baseUrl}${format.path}`;
+    const observations = [summary.head, ...summary.incidents].map((body) => document.observation({ contentType, body, idUrl }));
+    return { ok: true, observations, complete: summary.complete, ...(summary.asOf === undefined ? {} : { asOf: summary.asOf }) };
   };
 }

@@ -34,6 +34,8 @@ export interface CanarySession {
  */
 export function checkCanary(observations: readonly Observation[], session?: CanarySession): CanaryResult | undefined {
   const result = keepaliveCheck(observations, keepaliveSent);
-  if (result.pass || session === undefined || session.now - session.joined >= KEEPALIVE_MAX_AGE_MS) return result;
+  // A keepalive that is there and not late has a fault of the clock. A new session does not explain it.
+  const clockFault = !result.pass && result.late !== true && observations.some((observation) => keepaliveSent(observation) !== undefined);
+  if (result.pass || clockFault || session === undefined || session.now - session.joined >= KEEPALIVE_MAX_AGE_MS) return result;
   return undefined;
 }

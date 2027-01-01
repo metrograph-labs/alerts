@@ -3,7 +3,7 @@
  * or an EDXL envelope. Each alert becomes one observation, so the id of each observation is stable.
  */
 
-import { declaredNamespace, localName, nextTag, prefixOf } from "./scan.ts";
+import { declaredNamespace, localName, nextTag, prefixOf } from "@mark1russell7/alerts-news-reader/xml";
 
 /** A document that holds CAP alerts, as `splitFeed` reads it. */
 export interface CapFeed {

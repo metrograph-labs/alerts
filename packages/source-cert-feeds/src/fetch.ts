@@ -7,11 +7,11 @@
  * and thus one observation id, so the runtime keeps one copy.
  */
 
-import { newestAt, observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { newestAt, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { acceptAny, createDocumentReader, createRequester, MALFORMED_BODY, type ParsedDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import { plainText } from "@mark1russell7/text/plain-text";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { DAY_MS, type CertProvider } from "./providers.ts";
 
@@ -126,9 +126,9 @@ export function datedEntries(entries: readonly FeedEntry[]): DatedEntries {
   const dated: DatedEntry[] = [];
   let invalid = 0;
   for (const entry of entries) {
-    const time = entry.updated === undefined ? Number.NaN : Date.parse(entry.updated);
+    const { time } = entry;
     const key = entry.id ?? entry.link;
-    if (key === undefined || !Number.isFinite(time)) invalid += 1;
+    if (key === undefined || time === undefined) invalid += 1;
     else dated.push({ entry, key, time });
   }
   dated.sort((a, b) => b.time - a.time || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -155,49 +155,25 @@ export function createCertFetch(provider: CertProvider, options: CertFetchOption
     limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly read: DatedEntries } | undefined;
-
-  const observation = (url: string, body: string, status: number, latency: number, fetched: Instant): Observation => ({
-    id: observationId({ source, contentType: CERT_CONTENT_TYPE, url, body }),
-    source,
-    fetched,
-    contentType: CERT_CONTENT_TYPE,
-    body,
-    transport: { url, status, latency },
-  });
+  const reader = createDocumentReader<DatedEntries>(requester, { keep: "value" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: `${feedUrl.pathname}${feedUrl.search}`, what: `the feed of ${provider.short}`, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    let read: DatedEntries;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      read = last.read;
-    } else {
-      const feed = readFeed(answer.reply.body);
-      if (!feed.ok) {
-        // A body that does not parse must not be the base of a later 304.
-        conditions.delete(url);
-        last = undefined;
-        return { ok: false, failure: feed.malformed ? { kind: "network", message: `truncated or malformed feed: ${url}` } : { kind: "server", message: `the answer is not a feed (${feed.reason}): ${url}` } };
-      }
-      read = datedEntries(feed.entries);
-      last = { url, read };
-    }
-    const fetched = now();
-    const status = answer.reply?.status ?? 304;
+    const parse = ({ body }: Reply): ParsedDocument<DatedEntries> => {
+      const feed = readFeed(body);
+      if (feed.ok) return { ok: true, value: datedEntries(feed.entries) };
+      return feed.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: `the answer is not a feed (${feed.reason})` };
+    };
+    const document = await reader.get({ path: `${feedUrl.pathname}${feedUrl.search}`, what: `the feed of ${provider.short}`, parse }, signal);
+    if (!document.ok) return document;
+    const { value: read, fetched } = document;
+    const observation = (body: unknown, idUrl?: string): Observation =>
+      document.observation({ contentType: CERT_CONTENT_TYPE, body: JSON.stringify(body), ...(idUrl === undefined ? {} : { idUrl }) });
     const newest = newestAt(read.dated, fetched, (dated) => dated.time);
     const head: HeadBody = { feed: provider.feed, newest: newest === undefined ? null : new Date(newest.time).toISOString(), entries: read.dated.length + read.invalid, invalid: read.invalid };
-    const observations: Observation[] = [observation(url, JSON.stringify(head), status, latency, fetched)];
+    const observations: Observation[] = [observation(head)];
     for (const dated of read.dated.slice(0, ENTRIES_PER_FETCH)) {
       if (fetched - dated.time > ENTRY_WINDOW_MS) break;
-      observations.push(observation(dated.entry.link ?? url, JSON.stringify(entryBody(dated)), status, latency, fetched));
+      observations.push(observation(entryBody(dated), dated.entry.link));
     }
     return { ok: true, observations, complete: true };
   };

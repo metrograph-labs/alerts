@@ -6,9 +6,7 @@
 import type { MapProblem, Problems } from "@mark1russell7/alerts";
 
 import { isRecord } from "@mark1russell7/optional/read";
-import { atomLink, attributeOf, listOf, openFeed, textOf, type XmlObject } from "./feed.ts";
-
-export { ATOM_NAMESPACE } from "./feed.ts";
+import { atomLink, attributeOf, listOf, openFeed, nodeText, type XmlObject } from "@mark1russell7/alerts-news-reader/feed";
 
 /** The media type of a CAP message in the link of an entry. */
 export const CAP_MEDIA_TYPE = "application/cap+xml";
@@ -33,11 +31,11 @@ export type CapIndexRead =
  * media type of CAP, then a `guid` that is a URL and a permanent link.
  */
 function rssLink(item: XmlObject): string | undefined {
-  const text = listOf(item["link"]).map(textOf).find((link) => link !== undefined);
+  const text = listOf(item["link"]).map(nodeText).find((link) => link !== undefined);
   if (text !== undefined) return text;
   const enclosure = listOf(item["enclosure"]).find((one) => attributeOf(one, "type") === CAP_MEDIA_TYPE && attributeOf(one, "url") !== undefined);
   if (enclosure !== undefined) return attributeOf(enclosure, "url");
-  const guid = textOf(item["guid"]);
+  const guid = nodeText(item["guid"]);
   return guid !== undefined && attributeOf(item["guid"], "isPermaLink") !== "false" && /^https?:\/\//i.test(guid) ? guid : undefined;
 }
 
@@ -57,13 +55,13 @@ function entriesOf(format: "rss" | "atom", nodes: readonly unknown[], problems: 
       problems.add(path, `the ${name} has no link to a CAP message`);
       return;
     }
-    const id = (format === "rss" ? textOf(node["guid"]) : textOf(node["id"])) ?? link;
+    const id = (format === "rss" ? nodeText(node["guid"]) : nodeText(node["id"])) ?? link;
     if (ids.has(id)) {
       problems.add(path, `the id ${id} is not unique: the reader keeps the first ${name} of the id`, "note");
       return;
     }
     ids.add(id);
-    const updated = format === "rss" ? textOf(node["pubDate"]) : (textOf(node["updated"]) ?? textOf(node["published"]));
+    const updated = format === "rss" ? nodeText(node["pubDate"]) : (nodeText(node["updated"]) ?? nodeText(node["published"]));
     entries.push({ id, link, ...(updated === undefined ? {} : { updated }) });
   });
   return entries;

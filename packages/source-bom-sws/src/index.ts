@@ -13,8 +13,8 @@ import { mapObservation } from "./map.ts";
 
 export { checkCanary, NEWEST_MAX_AGE_MS } from "./check.ts";
 export { BOM_SWS_DESCRIPTOR } from "./descriptor.ts";
-export { ACCEPT, BOM_SWS_BASE_URL, createBomSwsFetch, errorsDetail, errorsOf, failureOfRequest, FETCH_METHODS, KEY_ERROR_CODES, readAnswer, requestBody } from "./fetch.ts";
-export type { ApiErrorItem, BomSwsFetchInput, BomSwsFetchOptions, Read } from "./fetch.ts";
+export { ACCEPT, BOM_SWS_FAILURES, BOM_SWS_BASE_URL, createBomSwsFetch, FETCH_METHODS, KEY_ERROR_CODES, readAnswer, requestBody } from "./fetch.ts";
+export type { BomSwsFetchInput, BomSwsFetchOptions, Read } from "./fetch.ts";
 export {
   ALERT_SYSTEM,
   alertLevel,

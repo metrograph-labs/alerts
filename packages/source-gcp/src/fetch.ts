@@ -7,10 +7,10 @@
  * new body, and the old body leaves the list.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type FetchOutcome, type FetchSignal, type Instant, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, readHttpTime, timeOf, type Fields } from "@mark1russell7/optional/read";
-import { keptReplies, type Condition, type Pace, type Transport } from "polite-crawler/api";
+import { type Pace, type Transport } from "polite-crawler/api";
 
 import { GCP_DASHBOARD, INCIDENTS_PATH, type GoogleDashboard } from "./feed.ts";
 import { HISTORY_FIELDS, INCIDENT_FIELDS, isIncident, ITEM_FIELDS, UPDATE_FIELDS } from "./map.ts";
@@ -108,9 +108,9 @@ export function readIncidents(body: string, now: Instant): Incidents | undefined
   };
 }
 
-// The last full answer: its body, its content type and its `Last-Modified` time.
+/** The incidents of one answer, with its content type and its `Last-Modified` time. */
 interface Full {
-  readonly body: string;
+  readonly incidents: NonNullable<ReturnType<typeof readIncidents>>;
   readonly contentType: string;
   readonly asOf?: Instant;
 }
@@ -137,54 +137,25 @@ export function createGcpFetch(options: GcpFetchOptions): (input: GcpFetchInput,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  const lastAnswer = keptReplies<{ readonly contentType: string; readonly asOf?: Instant }>();
-  let keptUrl: string | undefined;
-
-  const outcomeOf = (url: string, status: number, full: Full, latency: number): FetchOutcome => {
-    const fetched = now();
-    const incidents = readIncidents(full.body, fetched)!;
-    const transport = { url, status, latency };
-    const observations: Observation[] = incidents.bodies.map((body) => ({
-      id: observationId({ source: dashboard.id, contentType: full.contentType, url: `${requester.baseUrl}${INCIDENTS_PATH}`, body }),
-      source: dashboard.id,
-      fetched,
-      contentType: full.contentType,
-      body,
-      transport,
-    }));
-    return { ok: true, observations, complete: incidents.complete, ...(full.asOf === undefined ? {} : { asOf: full.asOf }) };
-  };
-
-  const forget = (): void => {
-    if (keptUrl !== undefined) lastAnswer.delete(keptUrl);
-    keptUrl = undefined;
-  };
+  const reader = createDocumentReader<Full>(requester, { keep: "reply" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: INCIDENTS_PATH, what: `the incidents of ${dashboard.sender}`, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      const previous = keptUrl === url ? await lastAnswer.get(url).catch(() => undefined) : undefined;
-      if (previous === undefined) {
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      return outcomeOf(url, 304, { body: previous.reply.body, ...previous.extra }, latency);
-    }
-    if (readIncidents(answer.reply.body, now()) === undefined) {
-      // poll keeps the condition of each 2xx answer. A body that does not parse must not be the base of a later 304.
-      conditions.delete(url);
-      forget();
-      return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    }
-    const modified = readHttpTime(answer.reply.headers["last-modified"]);
-    const extra = { contentType: answer.reply.headers["content-type"] ?? "application/json", ...(modified === undefined ? {} : { asOf: modified }) };
-    forget();
-    lastAnswer.keep(url, answer.reply, extra);
-    keptUrl = url;
-    return outcomeOf(url, answer.reply.status, { body: answer.reply.body, ...extra }, latency);
+    const document = await reader.get(
+      {
+        path: INCIDENTS_PATH,
+        what: `the incidents of ${dashboard.sender}`,
+        parse: ({ body, headers }) => {
+          // The list has each incident of the past. The read of a kept answer uses the present time, so an old incident goes out of it.
+          const incidents = readIncidents(body, now());
+          const asOf = readHttpTime(headers["last-modified"]);
+          return parsedOr(incidents && { incidents, contentType: headers["content-type"] ?? "application/json", ...(asOf === undefined ? {} : { asOf }) });
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { incidents, contentType, asOf } = document.value;
+    const observations = incidents.bodies.map((body) => document.observation({ contentType, body, idUrl: `${requester.baseUrl}${INCIDENTS_PATH}` }));
+    return { ok: true, observations, complete: incidents.complete, ...(asOf === undefined ? {} : { asOf }) };
   };
 }

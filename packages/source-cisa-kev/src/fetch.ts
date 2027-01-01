@@ -8,10 +8,10 @@
  * old body leaves the list.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type FetchOutcome, type FetchSignal, type Instant, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, timeOf, type Fields } from "@mark1russell7/optional/read";
-import type { Condition, Pace, Reply, Transport } from "polite-crawler/api";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { dueEnd, ENTRY_FIELDS, HEAD_FIELDS, isKevEntry, SOURCE_ID } from "./map.ts";
 
@@ -130,46 +130,24 @@ export function createKevFetch(options: KevFetchOptions): (input: KevFetchInput,
     limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly catalog: Catalog; readonly contentType: string } | undefined;
-
-  const observationsOf = (reply: Reply | undefined, url: string, contentType: string, catalog: Catalog, latency: number): Observation[] => {
-    const fetched = now();
-    const transport = { url, status: reply?.status ?? 304, latency };
-    return listedAt(catalog, fetched).map((body) => ({
-      id: observationId({ source: SOURCE_ID, contentType, url: `${requester.baseUrl}${CATALOG_PATH}`, body }),
-      source: SOURCE_ID,
-      fetched,
-      contentType,
-      body,
-      transport,
-    }));
-  };
+  const reader = createDocumentReader<{ readonly catalog: Catalog; readonly contentType: string }>(requester, { keep: "value" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: CATALOG_PATH, what: "the catalog of known exploited vulnerabilities", conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      const { catalog, contentType } = last;
-      return { ok: true, observations: observationsOf(undefined, url, contentType, catalog, latency), complete: catalog.complete, ...(catalog.asOf === undefined ? {} : { asOf: catalog.asOf }) };
-    }
-    const catalog = readCatalog(answer.reply.body, now());
-    if (catalog === undefined) {
-      // poll keeps the condition of each 2xx answer. A body that does not parse must not be the base of a later 304.
-      conditions.delete(url);
-      last = undefined;
-      return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    }
-    const contentType = answer.reply.headers["content-type"] ?? "application/json";
-    last = { url, catalog, contentType };
-    return { ok: true, observations: observationsOf(answer.reply, url, contentType, catalog, latency), complete: catalog.complete, ...(catalog.asOf === undefined ? {} : { asOf: catalog.asOf }) };
+    const document = await reader.get(
+      {
+        path: CATALOG_PATH,
+        what: "the catalog of known exploited vulnerabilities",
+        parse: ({ body, headers }, { fetched }) => {
+          const catalog = readCatalog(body, fetched);
+          return parsedOr(catalog && { catalog, contentType: headers["content-type"] ?? "application/json" });
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { catalog, contentType } = document.value;
+    const observations = listedAt(catalog, document.fetched).map((body) => document.observation({ contentType, body, idUrl: `${requester.baseUrl}${CATALOG_PATH}` }));
+    return { ok: true, observations, complete: catalog.complete, ...(catalog.asOf === undefined ? {} : { asOf: catalog.asOf }) };
   };
 }
 

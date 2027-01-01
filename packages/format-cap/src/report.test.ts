@@ -4,11 +4,12 @@ import { DEFAULT_END_PARAMETER, eventSpan } from "@mark1russell7/alerts-format-n
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LANGUAGES } from "./info.ts";
+import { NWS_PROFILE, type CapProfile } from "./profile.ts";
 import { readCap } from "./read.ts";
-import { capReports, type CapReportOptions } from "./report.ts";
+import { capReports, mapCap, type CapReportOptions } from "./report.ts";
 
 const SOURCE = "test-cap" as SourceId;
-const OPTIONS: CapReportOptions = { source: SOURCE, origin: "nws", keyed: true, languages: DEFAULT_LANGUAGES, region: ["US"] };
+const OPTIONS: CapReportOptions = { source: SOURCE, origin: "nws", keyed: true, languages: DEFAULT_LANGUAGES, region: ["US"], profile: NWS_PROFILE };
 const SENT = "2026-11-15T12:00:00-00:00";
 const SENT_MS = Date.parse(SENT);
 const SENDER = "alerts@example.org";
@@ -443,5 +444,105 @@ describe("an alert with no expiry time", () => {
     expect(incidents(state, SENT_MS + eventSpan("TO") - 1).map((incident) => incident.live)).toEqual([true]);
     expect(incidents(state, SENT_MS + eventSpan("TO")).map((incident) => incident.live)).toEqual([false]);
     expect(problems.list).toEqual([{ path: "info[0].expires", message: "the alert has no expiry time: the map uses the longest time of its kind", fatal: false }]);
+  });
+});
+
+describe("the profile of an authority", () => {
+  const code = (name: string, value: string): string => `<geocode><valueName>${name}</valueName><value>${value}</value></geocode>`;
+  const withCodes = (...codes: readonly string[]): string =>
+    messageText("TEST-P", [{ event: "Tornado Warning", severity: "Extreme", area: "Zone A", ugc: "KSZ083", expires: "2026-11-15T13:00:00-00:00" }]).replace(/<geocode>.*<\/geocode>/, codes.join(""));
+
+  /** The codes of MeteoAlarm: the NUTS regions of the European Union and the codes of its own regions. */
+  const EUROPE: CapProfile = {
+    geocodes: [
+      { name: "NUTS3", read: (one) => ({ codes: [{ system: "nuts3", code: one }], readable: /^[A-Z]{2}[0-9A-Z]{3}$/.test(one) }) },
+      { name: "EMMA_ID", read: (one) => ({ codes: [{ system: "emma", code: one }], readable: /^[A-Z]{2}\d{3}$/.test(one) }) },
+    ],
+  };
+
+  it("reads the region codes of a second authority from its profile, with no problem and no region of the source", () => {
+    const { reports, problems } = mapText(withCodes(code("NUTS3", "FRK21"), code("EMMA_ID", "IT020")), { ...OPTIONS, profile: EUROPE });
+    expect(reports.flatMap(codesOf)).toEqual(["nuts3:FRK21", "emma:IT020"]);
+    expect(problems.list).toEqual([]);
+  });
+
+  it("compares the name of a region code with no case", () => {
+    const { reports, problems } = mapText(withCodes(code("ugc", "ksz083"), code("Same", "020173")));
+    expect(reports.flatMap(codesOf)).toEqual(["ugc:KSZ083", "same:020173"]);
+    expect(problems.list).toEqual([]);
+  });
+
+  it("reads each code of a value with blanks between its codes", () => {
+    const { reports, problems } = mapText(withCodes(code("SAME", " 020173 020015\n020079 "), code("UGC", "KSC173 KSC015")));
+    expect(reports.flatMap(codesOf)).toEqual(["same:020173", "same:020015", "same:020079", "ugc:KSC173", "ugc:KSC015"]);
+    expect(problems.list).toEqual([]);
+    expect(mapText(withCodes(code("SAME", "020173 20015"))).problems.list[0]).toEqual({ path: "info[0].area[0].geocode", message: 'the value "20015" is not a SAME code', fatal: false, lossy: true });
+  });
+
+  it("keeps a code of an unknown system with the name of its value, and tells of the name", () => {
+    const { reports, problems } = mapText(withCodes(code("NUTS3", "FRK21")));
+    expect(reports[0]?.areas).toEqual([
+      { type: "code", system: "nuts3", code: "FRK21", block: "info[0].area[0]" },
+      { type: "code", system: "source-region", code: "US" },
+    ]);
+    expect(problems.list.map((problem) => problem.message)).toEqual(['the map function does not know the geocode "NUTS3"', expect.stringContaining("no readable form")]);
+    expect(mapText(withCodes(code("NUTS3", "FRK21")), { ...OPTIONS, keyed: false }).reports[0]?.areas[0]).toEqual({ type: "code", system: "nuts3", code: "FRK21" });
+  });
+
+  it("does not take the region of the source from a message", () => {
+    const { reports } = mapText(withCodes(code("source-region", "GB"), code(" ", "X"), code("OTHER", " "), code("UGC", "KSZ083")));
+    expect(reports.flatMap(codesOf)).toEqual(["ugc:KSZ083"]);
+  });
+
+  it("reads the parameters of the NWS only with the profile of the NWS", () => {
+    const parameters =
+      "<parameter><valueName>VTEC</valueName><value>/O.NEW.KICT.TO.W.0005.261115T1200Z-261115T1300Z/</value></parameter><parameter><valueName>VTEC</valueName><value>no VTEC</value></parameter>" +
+      "<parameter><valueName>NWSheadline</valueName><value>A TORNADO IS NEAR</value></parameter><parameter><valueName>eventEndingTime</valueName><value>2026-11-15T12:45:00-00:00</value></parameter>";
+    const body = withCodes(code("UGC", "KSZ083")).replace("<area>", `${parameters}<area>`);
+    const facts = ({ reports: [report], problems }: ReturnType<typeof mapText>) => [report?.correlation.map((key) => key.system), report?.headline, report?.ends, problems.list.map((problem) => problem.path)];
+    expect(facts(mapText(body))).toEqual([["vtec", CAP_MESSAGE_SYSTEM], "A TORNADO IS NEAR", Date.parse("2026-11-15T12:45:00Z"), ["info[0].parameter.VTEC"]]);
+    expect(facts(mapText(body, { ...OPTIONS, profile: { geocodes: NWS_PROFILE.geocodes } }))).toEqual([[CAP_MESSAGE_SYSTEM], "Tornado Warning", undefined, []]);
+  });
+
+  it("reads the kind from the NWS code, then from the SAME code, when the event has no known name", () => {
+    const kindOf = (name: string, value: string): string | undefined =>
+      mapText(withCodes(code("UGC", "KSZ083")).replace("<event>Tornado Warning</event>", "<event>Something</event>").replace("<area>", `<eventCode><valueName>${name}</valueName><value>${value}</value></eventCode><area>`)).reports[0]?.kind.code;
+    const tornado = mapText(withCodes(code("UGC", "KSZ083"))).reports[0]?.kind.code;
+    expect(tornado).toMatch(/tornado/);
+    expect([kindOf("SAME", "TOR"), kindOf("NationalWeatherService", "TOW"), kindOf("NWS", "TOW")]).toEqual([tornado, tornado, tornado]);
+    expect(kindOf("SAME", "XXX")).not.toBe(tornado);
+  });
+
+  it("joins only an operational VTEC event to its incident", () => {
+    const systems = (type: string) => mapText(messageText("TEST-V", [{ ...THREE[0]!, vtec: THREE[0]!.vtec!.replace("/O.", `/${type}.`) }])).reports.flatMap((report) => report.correlation.map((key) => key.system));
+    expect(systems("O")).toEqual(["vtec", CAP_MESSAGE_SYSTEM]);
+    for (const type of ["T", "E", "X"]) expect(systems(type), type).toEqual([CAP_MESSAGE_SYSTEM]);
+  });
+});
+
+describe("mapCap", () => {
+  const body = messageText("TEST-M", [THREE[0]!]);
+
+  it("gives the reports of the message, and the problems of the reader before the problems of the map", () => {
+    const text = body.replace("<scope>", "<novel>1</novel><scope>").replace("KSZ083", "KS-Z-083");
+    const result = mapCap(observe(text), OPTIONS);
+    const { reports, problems } = mapText(text);
+    expect(result.reports).toEqual(reports);
+    const read = readCap(text);
+    expect(read.ok && read.problems.length > 0 && problems.list.length > 0).toBe(true);
+    expect(result.problems).toEqual([...(read.ok ? read.problems : []), ...problems.list]);
+  });
+
+  it("gives the options from the message", () => {
+    const result = mapCap(observe(body), ({ sender }) => ({ source: SOURCE, origin: `of ${sender}`, keyed: false, region: ["US"], profile: NWS_PROFILE }));
+    expect(result.reports[0]).toMatchObject({ origin: "of alerts@example.org", areas: [{ type: "code", system: "ugc", code: "KSZ083" }] });
+  });
+
+  it("gives a fatal problem for a body that is not a CAP message, and for an error of the options", () => {
+    expect(mapCap(observe("<html/>"), OPTIONS)).toEqual({ reports: [], problems: [{ path: "", message: "the body is not a CAP message: the root element is html, not a CAP alert", fatal: true }] });
+    const failed = mapCap(observe(body), () => {
+      throw new Error("no config");
+    });
+    expect(failed).toEqual({ reports: [], problems: [{ path: "", message: expect.stringContaining("no config"), fatal: true }] });
   });
 });

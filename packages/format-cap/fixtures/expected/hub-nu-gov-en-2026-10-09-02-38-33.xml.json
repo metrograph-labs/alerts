@@ -1,0 +1,71 @@
+{
+  "reports": [
+    {
+      "id": "6a977a05e019bed26c3cd77c0ac043136b16390c4e5211297ed7c3eb6bbc049d",
+      "source": "test-nu",
+      "origin": "nu-met",
+      "key": "urn:oid:2.49.0.1.570.0.2026.10.9.2.38.33",
+      "references": [],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "4c668f8554c0a4f8d313d281911f0a0c27c04b607f5d6c1a43d92f11cde04810"
+        }
+      ],
+      "status": "actual",
+      "op": "alert",
+      "kind": {
+        "code": "met.drought",
+        "label": "drought"
+      },
+      "categories": [
+        "met"
+      ],
+      "severity": "severe",
+      "urgency": "immediate",
+      "certainty": "observed",
+      "response": [
+        "monitor"
+      ],
+      "sent": 1791513513000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "circle",
+          "center": [
+            -169.8619,
+            -19.0487
+          ],
+          "radiusKm": 14
+        }
+      ],
+      "about": [],
+      "sender": "Niue Meteorological Service",
+      "headline": "Drought: YELLOW ALERT REMAINS IN FORCE FOR NIUE",
+      "observation": "test-observation",
+      "parameters": {
+        "eventCode.OET:v1.2": [
+          "OET-063"
+        ],
+        "scope": [
+          "Public"
+        ],
+        "language": [
+          "en"
+        ],
+        "contact": [
+          "Niue Meteorological Service"
+        ],
+        "cap.sender": [
+          "8f64475090b4d25a938f6e5a8af94ef2c11fe4ac5c53f579680c604fc99ae93a"
+        ]
+      },
+      "onset": 1791421200000,
+      "expires": 1792112400000,
+      "areaText": "Niue Island",
+      "description": "Dry and windy conditions continue across Niue. Below-normal rainfall is forecast for the next three months, while strong winds may further increase the risk of bushfires.",
+      "instruction": "Use water wisely and avoid unnecessary water use. Avoid activities that could start a fire and follow the Yellow Alert and fire ban advice issued by NDMO."
+    }
+  ],
+  "problems": []
+}

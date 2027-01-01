@@ -2,7 +2,7 @@ import type { SourceId } from "@mark1russell7/alerts";
 import type { Reply, Transport } from "polite-crawler/api";
 import { HostScheduler, MAX_STOP_MS } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { dataGovFailure } from "./data-gov.ts";
+import { errorCode, failureByCode } from "./codes.ts";
 import { createRequester, type RequesterOptions } from "./request.ts";
 
 const START = Date.parse("2026-11-15T00:00:00.000Z");
@@ -68,7 +68,7 @@ describe("a request of a host that rests", () => {
 
   it("keeps the cause that the source reads from the answer", async () => {
     const { requester } = bench([reply(403, {}, '{"error":{"code":"API_KEY_INVALID"}}')]);
-    const api = requester({ refine: dataGovFailure });
+    const api = requester({ refine: failureByCode({ codesOf: errorCode, rules: [{ codes: ["API_KEY_INVALID"], kind: "auth" }] }) });
     expect(await api.get(ask)).toMatchObject({ failure: { kind: "auth" } });
     expect(await api.get(ask)).toMatchObject({ failure: { kind: "auth" }, notSent: {} });
   });
