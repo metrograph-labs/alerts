@@ -1,6 +1,6 @@
 /**
- * The reader of a feed: an RSS 2.0, RSS 1.0 (RDF) or Atom 1.0 document. The reader of the index of a CAP feed uses it, and each source
- * that reads a feed of texts uses it too. The reader refuses a DOCTYPE and a text that is not well formed.
+ * The reader of a feed: an RSS 2.0, RSS 1.0 (RDF) or Atom 1.0 document. Each source that reads a list of news or
+ * of alerts uses it, and the index of a CAP feed does too. It names no source and no format of an alert. The reader refuses a DOCTYPE and a text that is not well formed.
  */
 import { Problems, type Instant, type MapProblem } from "@mark1russell7/alerts";
 import { isRecord, readHttpTime, readTime } from "@mark1russell7/optional/read";

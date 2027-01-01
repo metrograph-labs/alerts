@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import type { ObservationId, SourceId } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { readCapIndex } from "./feed-index.ts";
-import { readFeed } from "./feed.ts";
 import { NWS_PROFILE } from "./profile.ts";
 import { mapCap, type CapReportOptions } from "./report.ts";
 
@@ -30,6 +29,6 @@ describe("the expected answer for each recorded document", () => {
   });
 
   it.each(["index/dwd-en.atom.xml", "index/geonet-quake.atom.xml", "index/nu-gov-en.rss.xml"])("reads %s", async (name) => {
-    await expect(text({ feed: readFeed(fixture(name)), index: readCapIndex(fixture(name)) })).toMatchFileSnapshot(expected(name));
+    await expect(text(readCapIndex(fixture(name)))).toMatchFileSnapshot(expected(name));
   });
 });

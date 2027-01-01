@@ -8,7 +8,7 @@
 
 import { type FetchOutcome, type FetchSignal, type Watch } from "@mark1russell7/alerts";
 import { createDocumentReader, createRequester, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { AZURE_BASE, AZURE_SOURCE, FEED_PATH } from "./feed.ts";

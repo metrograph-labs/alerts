@@ -1,15 +1,6 @@
 {
-  "feed": {
-    "ok": true,
-    "format": "atom",
-    "title": "CAP quakes",
-    "entries": [],
-    "problems": []
-  },
-  "index": {
-    "ok": true,
-    "format": "atom",
-    "entries": [],
-    "problems": []
-  }
+  "ok": true,
+  "format": "atom",
+  "entries": [],
+  "problems": []
 }

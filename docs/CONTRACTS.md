@@ -192,6 +192,7 @@ The core makes these procedures (`createSource` in `source.ts`). A source packag
 - `createSource` puts `guardMap` around the map function. An error of the map function gives no report and one fatal problem.
 - `guardMap` guards a map function that a package exports. `mapOfProvider` gives the guarded map function of each provider of a package.
 - `mapCap` of `format-cap` is the map function of each source of CAP messages. The source gives its options only.
+- `readFeed` of the entry `/feed` of `news-reader` reads each RSS and Atom feed. Its entry `/xml` has the helpers for an XML text. `format-cap` has only the index of a CAP feed.
 - A `CapProfile` of `format-cap` names the region codes and the parameters of one authority. `NWS_PROFILE` is the profile of the US warning system. A new authority gets its own profile, with no change of the map.
 - `withValues` removes each parameter of a report that has no value.
 - The test `source-copies.test.ts` of the testkit fails when a source package defines one of these functions again. Its message has the file, the line and the function of the core.

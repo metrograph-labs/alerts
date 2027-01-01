@@ -3,9 +3,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readFeed, type FeedRead } from "./feed.ts";
 
-const fixture = (name: string): string => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
+const fixture = (name: string): string => readFileSync(new URL(`../../format-cap/fixtures/${name}`, import.meta.url), "utf8");
 
-/** The real feeds (`fixtures/index/README.md`). */
+/** The real feeds (`format-cap/fixtures/index/README.md`). */
 const NIUE = fixture("index/nu-gov-en.rss.xml");
 const DWD = fixture("index/dwd-en.atom.xml");
 
@@ -160,6 +160,11 @@ describe("readFeed", () => {
 
   it("reads the numeric references of a text", () => {
     expect(entriesOf(readFeed(rss("<item><title>It&#8217;s &#x26; done</title></item>")))[0]?.title).toBe("It’s & done");
+  });
+
+  // After a wanted change, `vitest run -u src/feed.test.ts` writes the expected answers again.
+  it.each(["dwd-en.atom.xml", "geonet-quake.atom.xml", "nu-gov-en.rss.xml"])("gives the expected full answer for the recorded feed %s", async (name) => {
+    await expect(`${JSON.stringify(readFeed(fixture(`index/${name}`)), undefined, 2)}\n`).toMatchFileSnapshot(`../fixtures/expected/${name}.json`);
   });
 
   it("does not throw for any text", () => {

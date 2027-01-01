@@ -6,9 +6,7 @@
 import type { MapProblem, Problems } from "@mark1russell7/alerts";
 
 import { isRecord } from "@mark1russell7/optional/read";
-import { atomLink, attributeOf, listOf, openFeed, textOf, type XmlObject } from "./feed.ts";
-
-export { ATOM_NAMESPACE } from "./feed.ts";
+import { atomLink, attributeOf, listOf, openFeed, textOf, type XmlObject } from "@mark1russell7/alerts-news-reader/feed";
 
 /** The media type of a CAP message in the link of an entry. */
 export const CAP_MEDIA_TYPE = "application/cap+xml";

@@ -5,7 +5,7 @@
  */
 
 import type { MapProblem } from "@mark1russell7/alerts";
-import { openFeed, textOf } from "@mark1russell7/alerts-format-cap";
+import { openFeed, textOf } from "@mark1russell7/alerts-news-reader/feed";
 import { isRecord } from "@mark1russell7/optional/read";
 
 /** The namespace of the fields of the feed. */

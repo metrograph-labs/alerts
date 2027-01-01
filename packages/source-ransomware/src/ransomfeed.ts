@@ -4,7 +4,7 @@
  * reader takes only the country and the website of the victim from it, and it keeps no other part of the text.
  */
 
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 
 import { cleanName, domainOf, type AnswerRead, type ClaimBody } from "./claim.ts";
 

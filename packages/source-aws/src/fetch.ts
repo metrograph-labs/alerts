@@ -9,7 +9,7 @@
 
 import { type FetchOutcome, type FetchSignal, type Instant, type Watch } from "@mark1russell7/alerts";
 import { createDocumentReader, createRequester, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import { readHttpTime } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
 

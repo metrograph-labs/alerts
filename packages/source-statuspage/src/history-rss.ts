@@ -12,7 +12,7 @@
  * This module only reads the bodies. It sends no request and holds no statistics.
  */
 
-import { readFeed } from "@mark1russell7/alerts-format-cap";
+import { readFeed } from "@mark1russell7/alerts-news-reader/feed";
 
 import { ENDED_STATUSES } from "./fetch.ts";
 import { MONTHS, yearNear, ZONE_OFFSETS } from "./history.ts";

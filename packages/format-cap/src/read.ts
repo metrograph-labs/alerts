@@ -7,9 +7,8 @@ import { Problems, type MapProblem } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 import { ENTITY_ACTION, EntityDecoder } from "@nodable/entities";
 import { XMLParser } from "fast-xml-parser";
-import { declaredNamespace, hasDoctype, localName, nextTag, prefixOf } from "./scan.ts";
+import { declaredNamespace, hasDoctype, localName, nextTag, parseXml, prefixOf, xmlFault } from "@mark1russell7/alerts-news-reader/xml";
 import { capList } from "./values.ts";
-import { parseXml, xmlFault } from "./well-formed.ts";
 
 /** The namespaces of CAP that the reader knows, with their versions. */
 export const CAP_NAMESPACES: Readonly<Record<string, CapVersion>> = {

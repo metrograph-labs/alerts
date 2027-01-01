@@ -11,7 +11,7 @@
  * This module only reads the body. It sends no request and keeps no state.
  */
 
-import { readFeed } from "@mark1russell7/alerts-format-cap";
+import { readFeed } from "@mark1russell7/alerts-news-reader/feed";
 
 /** The host of the status page of Hetzner. */
 export const HETZNER_STATUS_HOST = "status.hetzner.com";
