@@ -1,29 +1,30 @@
 /**
  * The CAP 1.2 values (OASIS CAP 1.2, section 3.2) and the readers of the texts of a CAP message. The
- * readers give the values of each list, the times and the lists that CAP separates with spaces.
- *
- * Each source of CAP messages uses these readers: the NWS API, FEMA IPAWS and NWWS-OI.
+ * readers give the values of each list, the times and the lists that CAP separates with spaces. A source that gets
+ * the same values in a different form, for example in JSON, uses these readers too.
  */
 
+import { readTime } from "@mark1russell7/optional/read";
+import { quoted } from "./quote.ts";
 import type { Category, Certainty, Instant, Operation, ProblemSink, ResponseType, Severity, Status, Urgency } from "@mark1russell7/alerts";
 
 /** The CAP status values, in lower case. */
-export const CAP_STATUS: ReadonlySet<string> = new Set<Status>(["actual", "exercise", "system", "test", "draft"]);
+export const CAP_STATUS: ReadonlySet<Status> = new Set<Status>(["actual", "exercise", "system", "test", "draft"]);
 
 /** The CAP message types that give a report, in lower case. */
-export const CAP_OPERATIONS: ReadonlySet<string> = new Set<Operation>(["alert", "update", "cancel"]);
+export const CAP_OPERATIONS: ReadonlySet<Operation> = new Set<Operation>(["alert", "update", "cancel"]);
 
 /** The CAP message types that are not alerts. They give no report and no problem. */
 export const CAP_NOT_ALERTS: ReadonlySet<string> = new Set(["ack", "error"]);
 
 /** The CAP severity values, in lower case. */
-export const CAP_SEVERITY: ReadonlySet<string> = new Set<Severity>(["extreme", "severe", "moderate", "minor", "unknown"]);
+export const CAP_SEVERITY: ReadonlySet<Severity> = new Set<Severity>(["extreme", "severe", "moderate", "minor", "unknown"]);
 
 /** The CAP urgency values, in lower case. */
-export const CAP_URGENCY: ReadonlySet<string> = new Set<Urgency>(["immediate", "expected", "future", "past", "unknown"]);
+export const CAP_URGENCY: ReadonlySet<Urgency> = new Set<Urgency>(["immediate", "expected", "future", "past", "unknown"]);
 
 /** The CAP certainty values, in lower case. */
-export const CAP_CERTAINTY: ReadonlySet<string> = new Set<Certainty>(["observed", "likely", "possible", "unlikely", "unknown"]);
+export const CAP_CERTAINTY: ReadonlySet<Certainty> = new Set<Certainty>(["observed", "likely", "possible", "unlikely", "unknown"]);
 
 /**
  * The deprecated CAP certainty values, in lower case, with their equivalents. CAP 1.2 (section 3.2.2) treats
@@ -67,7 +68,7 @@ export const CAP_CERTAINTY_BANDS: Readonly<Record<Certainty, CertaintyBand>> = {
 };
 
 /** The CAP response types, in lower case. */
-export const CAP_RESPONSES: ReadonlySet<string> = new Set<ResponseType>([
+export const CAP_RESPONSES: ReadonlySet<ResponseType> = new Set<ResponseType>([
   "shelter",
   "evacuate",
   "prepare",
@@ -80,7 +81,7 @@ export const CAP_RESPONSES: ReadonlySet<string> = new Set<ResponseType>([
 ]);
 
 /** The CAP categories, in lower case. The core adds categories that CAP does not have. */
-export const CAP_CATEGORIES: ReadonlySet<string> = new Set<Category>([
+export const CAP_CATEGORIES: ReadonlySet<Category> = new Set<Category>([
   "geo",
   "met",
   "safety",
@@ -101,25 +102,39 @@ export const CAP_CATEGORIES: ReadonlySet<string> = new Set<Category>([
  */
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
-/** This function reads a time of a message. An absent time gives `undefined`, and a bad time is a lossy problem. */
+/** The end of a day, `24:00:00`. XML Schema permits it in a time, and it is the first instant of the next day. */
+const END_OF_DAY = /T24:00(?=(?::00(?:\.0+)?)?(?:Z|[+-]))/;
+
+/** One day in milliseconds. */
+const DAY_MS = 86_400_000;
+
+/**
+ * This function reads a time of a message. An absent time gives `undefined`, and a bad time is a lossy problem.
+ *
+ * A date that does not exist, for example 30 February, is a bad time. `24:00:00` is a good time: it is the first instant of the next day.
+ * With a refusal of it, an alert loses its end.
+ */
 export function capTime(value: unknown, path: string, problems: ProblemSink): Instant | undefined {
   if (value === null || value === undefined) return undefined;
-  if (typeof value !== "string" || !ISO_TIME.test(value) || Number.isNaN(Date.parse(value))) {
-    problems.add(path, `the time ${JSON.stringify(value)} is not an ISO 8601 time with a zone`);
-    return undefined;
-  }
-  return Date.parse(value);
+  const text = typeof value === "string" && ISO_TIME.test(value) ? value : undefined;
+  const midnight = text?.replace(END_OF_DAY, "T00:00");
+  const time = midnight === undefined ? undefined : readTime(midnight);
+  if (time === undefined) problems.add(path, `the time ${quoted(value)} is not an ISO 8601 time with a zone`);
+  return time === undefined || midnight === text ? time : time + DAY_MS;
 }
+
+/** This function tells if a text is a value of a CAP list of values. */
+export const isCapValue = <T extends string>(allowed: ReadonlySet<T>, text: string): text is T => (allowed as ReadonlySet<string>).has(text);
 
 /**
  * This function reads one value of a CAP list of values, in lower case. In CAP 1.2, each element of
  * these lists is necessary. So an unknown value and an absent value are lossy problems, and the function
- * gives the fallback.
+ * gives the fallback. The set of the values gives the type of the result, and the fallback is a value of the set.
  */
-export function capValue<T extends string>(value: unknown, allowed: ReadonlySet<string>, fallback: T, path: string, problems: ProblemSink): T {
+export function capValue<T extends string>(value: unknown, allowed: ReadonlySet<T>, fallback: NoInfer<T>, path: string, problems: ProblemSink): T {
   const text = typeof value === "string" ? value.trim().toLowerCase() : undefined;
-  if (text !== undefined && text !== "" && allowed.has(text)) return text as T;
-  if (value !== null && value !== undefined && text !== "") problems.add(path, `the value ${JSON.stringify(value)} is not known: the map uses ${fallback}`);
+  if (text !== undefined && isCapValue(allowed, text)) return text;
+  if (value !== null && value !== undefined && text !== "") problems.add(path, `the value ${quoted(value)} is not known: the map uses ${fallback}`);
   else problems.add(path, `the value is absent: the map uses ${fallback}`);
   return fallback;
 }
@@ -130,7 +145,7 @@ export function capValue<T extends string>(value: unknown, allowed: ReadonlySet<
  */
 export function capCertainty(value: unknown, path: string, problems: ProblemSink): Certainty {
   const alias = typeof value === "string" ? CAP_CERTAINTY_ALIASES.get(value.trim().toLowerCase()) : undefined;
-  return alias ?? capValue<Certainty>(value, CAP_CERTAINTY, "unknown", path, problems);
+  return alias ?? capValue(value, CAP_CERTAINTY, "unknown", path, problems);
 }
 
 /**

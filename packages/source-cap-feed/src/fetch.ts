@@ -138,7 +138,7 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
   /** This function reads the index, and it puts its entries in the state. It gives the refusals of the new entries. */
   const takeIndex = (body: string): ParsedDocument<readonly FetchFailure[]> => {
     const read = readCapIndex(body);
-    if (!read.ok) return splitFeed(body).whole ? { ok: false, kind: "server", message: `the answer is not the index of a CAP feed (${read.reason})` } : MALFORMED_BODY;
+    if (!read.ok) return read.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: `the answer is not the index of a CAP feed (${read.reason})` };
     lossy = read.problems.some((problem) => problem.lossy === true);
     const refused: FetchFailure[] = [];
     const next = new Map<string, EntryState>();

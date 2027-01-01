@@ -78,7 +78,7 @@ describe("readCapIndex", () => {
     expect(problemsOf(read)).toEqual([{ path: "entry[3]", message: "the entry has no link to a CAP message", fatal: false, lossy: true }]);
   });
 
-  it("chooses the link of an RSS item: the link, then an enclosure of the CAP media type, then a guid that is a permanent URL", () => {
+  it("chooses the link of an RSS item: an enclosure of the CAP media type, then the link, then a guid that is a permanent URL", () => {
     const read = readCapIndex(
       rss(
         [
@@ -88,6 +88,8 @@ describe("readCapIndex", () => {
           '<item><guid isPermaLink="false">https://x.test/4.xml</guid></item>',
           "<item><title>no link</title></item>",
           "<item><link>https://x.test/6.xml</link></item>",
+          '<item><guid>g7</guid><link>https://x.test/7.html</link><enclosure type="Application/CAP+XML; charset=utf-8" url="https://x.test/7.xml" length="1"/></item>',
+          '<item><guid>g8</guid><link>https://x.test/8.xml</link><enclosure type="image/png" url="https://x.test/8.png" length="1"/></item>',
         ].join(""),
       ),
     );
@@ -96,14 +98,16 @@ describe("readCapIndex", () => {
       { id: "g2", link: "https://x.test/2.xml" },
       { id: "https://x.test/3.xml", link: "https://x.test/3.xml" },
       { id: "https://x.test/6.xml", link: "https://x.test/6.xml" },
+      { id: "g7", link: "https://x.test/7.xml" },
+      { id: "g8", link: "https://x.test/8.xml" },
     ]);
     expect(problemsOf(read).map((problem) => problem.path)).toEqual(["item[3]", "item[4]"]);
   });
 
-  it("keeps the first entry of an id, with a note", () => {
+  it("keeps the first entry of an id when the entries have no time, with a note", () => {
     const read = readCapIndex(rss("<item><guid>g</guid><link>https://x.test/1.xml</link></item><item><guid>g</guid><link>https://x.test/2.xml</link></item>"));
     expect(entriesOf(read)).toEqual([{ id: "g", link: "https://x.test/1.xml" }]);
-    expect(problemsOf(read)).toEqual([{ path: "item[1]", message: "the id g is not unique: the reader keeps the first item of the id", fatal: false }]);
+    expect(problemsOf(read)).toEqual([{ path: "item[1]", message: "the id \"g\" is not unique: the reader keeps the newest item of the id", fatal: false }]);
   });
 
   it("gives a note for an RSS version that is not 2.0 and for a feed with no Atom namespace", () => {
@@ -115,8 +119,8 @@ describe("readCapIndex", () => {
     expect(readCapIndex(`<!DOCTYPE rss [<!ENTITY e "x">]>${rss("")}`)).toMatchObject({ ok: false, reason: expect.stringContaining("DOCTYPE") });
     expect(readCapIndex(NIUE.slice(0, NIUE.indexOf("</channel>")))).toMatchObject({ ok: false, reason: expect.stringContaining("not well formed") });
     expect(readCapIndex(fixture("hub/oet-wind.xml"))).toMatchObject({ ok: false, reason: "the root element is cap:alert, not rss, rdf:RDF or an Atom feed" });
-    expect(readCapIndex('<rss version="2.0"></rss>')).toEqual({ ok: false, reason: "the rss element has no channel" });
-    expect(readCapIndex("")).toMatchObject({ ok: false });
+    expect(readCapIndex('<rss version="2.0"></rss>')).toEqual({ ok: false, reason: "the rss element has no channel", malformed: false });
+    expect(readCapIndex("")).toEqual({ ok: false, reason: "the text is empty", malformed: true });
   });
 
   it("refuses each cut of a real index before the end of its root, so a cut index is never a short index", () => {
@@ -129,5 +133,39 @@ describe("readCapIndex", () => {
         { numRuns: 200 },
       );
     }
+  });
+});
+
+describe("the entries of one message", () => {
+  const item = (id: string, link: string, time?: string): string => `<item><guid>${id}</guid><link>https://x.test/${link}</link>${time === undefined ? "" : `<pubDate>${time}</pubDate>`}</item>`;
+  const EARLY = "Mon, 16 Nov 2026 10:00:00 GMT";
+  const LATE = "Mon, 16 Nov 2026 12:00:00 GMT";
+
+  it("keeps the newest entry of an id, in each order of the two", () => {
+    for (const items of [item("g", "1", EARLY) + item("g", "2", LATE), item("g", "2", LATE) + item("g", "1", EARLY)]) {
+      expect(entriesOf(readCapIndex(rss(items)))).toEqual([{ id: "g", link: "https://x.test/2", updated: LATE }]);
+    }
+    expect(entriesOf(readCapIndex(rss(item("g", "1", EARLY) + item("g", "2", EARLY))))[0]?.link).toBe("https://x.test/1");
+  });
+
+  it("gives one entry for each link, with the ids that it joins and the newest time", () => {
+    const read = readCapIndex(rss(item("a", "1", EARLY) + item("b", "2") + item("c", "1", LATE) + item("d", "1")));
+    expect(entriesOf(read)).toEqual([
+      { id: "a", link: "https://x.test/1", joined: ["c", "d"], updated: LATE },
+      { id: "b", link: "https://x.test/2" },
+    ]);
+    expect(problemsOf(read)).toEqual([]);
+  });
+
+  it("reads the id and the time of RSS 1.0 from rdf:about and dc:date", () => {
+    const head = 'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"';
+    const read = readCapIndex(`<rdf:RDF ${head}><channel/><item rdf:about="urn:1"><link>https://x.test/1</link><dc:date>2026-11-16T10:00:00Z</dc:date></item></rdf:RDF>`.replace("<channel/>", "<channel><title>t</title></channel>"));
+    expect(entriesOf(read)).toEqual([{ id: "urn:1", link: "https://x.test/1", updated: "2026-11-16T10:00:00Z" }]);
+  });
+
+  it("gives a note, and no lossy problem, for a time that the reader cannot read", () => {
+    const read = readCapIndex(rss(item("a", "1", "yesterday")));
+    expect(entriesOf(read)).toEqual([{ id: "a", link: "https://x.test/1", updated: "yesterday" }]);
+    expect(problemsOf(read)).toEqual([{ path: "item[0].pubDate", message: 'the text "yesterday" is not a time with a zone', fatal: false }]);
   });
 });

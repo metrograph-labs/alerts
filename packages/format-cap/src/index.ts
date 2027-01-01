@@ -1,26 +1,21 @@
 /**
- * The reader of CAP 1.2 messages (the Common Alerting Protocol of OASIS) for the sources of the alert
- * system: FEMA IPAWS, the NWS, NWWS-OI and other CAP feeds.
+ * The reader of CAP 1.2 messages (the Common Alerting Protocol of OASIS) for the sources of the alert system. The file `README.md`
+ * gives the order of the calls.
  *
  * `readCap` gives the elements of a message as texts. `splitAlerts` splits a feed into its alerts, and
  * `splitFeed` also finds a cut feed.
  *
  * `readCapIndex` reads the index of a CAP feed: the link of each CAP message. The reader of each other feed is the entry `/feed` of
  * the news reader package.
- * `chooseInfo` chooses one info block. `capPolygon` and `capCircle` give the areas in the order of the
- * core. The package also has the readers of the CAP values. The check of XML signatures comes later.
+ * The package also has the readers of the CAP values. The package does not check the XML signature of a message.
  *
  * `mapCap` maps an observation with one message, and `capReports` maps one message: one report for each info block in the
- * chosen language. A `CapProfile` gives the names of the codes and the parameters of one authority. `codedKind` reads the kind of
+ * chosen language. A `CapProfile` gives the names of the codes and the parameters of one authority. The map reads the kind of
  * a block from the event codes of the OASIS list and the awareness types of MeteoAlarm.
  */
 
-export { capCircle, capPolygon, capPosition } from "./geometry.ts";
-export { CAP_MEDIA_TYPE, readCapIndex, type CapIndexEntry, type CapIndexRead } from "./feed-index.ts";
-export { chooseInfo, DEFAULT_LANGUAGES, type ChosenInfo } from "./info.ts";
-export { codedKind, meteoalarmTypeName, METEOALARM_KINDS, METEOALARM_TYPE, OET_KINDS, OET_VERSION, type CodedKind, type CodedKinds } from "./kinds.ts";
+export { readCapIndex, type CapIndexEntry, type CapIndexRead } from "./feed-index.ts";
 export {
-  CAP_NAMESPACES,
   readCap,
   type CapAlert,
   type CapArea,
@@ -47,8 +42,8 @@ export {
   CAP_STATUS,
   CAP_URGENCY,
   capCertainty,
-  capList,
   capTime,
   capValue,
+  isCapValue,
   type CertaintyBand,
 } from "./values.ts";
