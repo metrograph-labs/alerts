@@ -5,7 +5,7 @@
  */
 
 import type { MapProblem } from "@mark1russell7/alerts";
-import { openFeed, textOf } from "@mark1russell7/alerts-news-reader/feed";
+import { openFeed, nodeText } from "@mark1russell7/alerts-news-reader/feed";
 import { isRecord } from "@mark1russell7/optional/read";
 
 /** The namespace of the fields of the feed. */
@@ -57,7 +57,7 @@ export function rawItemOf(node: Readonly<Record<string, unknown>>): RawItem {
   for (const [name, value] of Object.entries(node)) {
     const local = localName(name);
     if (local === undefined || !FIELD_NAMES.has(local)) continue;
-    const text = textOf(value);
+    const text = nodeText(value);
     if (text !== undefined) item[local as ItemField] = text;
   }
   return item;
@@ -79,6 +79,6 @@ export function readHaltsFeed(xml: string): HaltsFeed {
     else items.push(item);
   });
   const count = Object.entries(open.head).find(([name]) => localName(name) === "numItems")?.[1];
-  const declared = Number(textOf(count));
-  return { ok: true, items, ...(Number.isSafeInteger(declared) && declared >= 0 && textOf(count) !== undefined ? { declared } : {}), problems };
+  const declared = Number(nodeText(count));
+  return { ok: true, items, ...(Number.isSafeInteger(declared) && declared >= 0 && nodeText(count) !== undefined ? { declared } : {}), problems };
 }

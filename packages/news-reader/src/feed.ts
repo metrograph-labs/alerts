@@ -79,7 +79,7 @@ export type XmlObject = { readonly [name: string]: unknown };
 export const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
 
 /** This function gives the text of an element: a string, or the text of an element with attributes. An empty text gives `undefined`. */
-export function textOf(value: unknown): string | undefined {
+export function nodeText(value: unknown): string | undefined {
   const text = typeof value === "string" ? value : isRecord(value) && typeof value["#text"] === "string" ? value["#text"] : undefined;
   return text === undefined || text.trim() === "" ? undefined : text.trim();
 }
@@ -224,7 +224,7 @@ interface EntryNode {
 function elementText({ node, path, ordered }: EntryNode, name: string, problems: Problems): string | undefined {
   const values = listOf(node[name]);
   if (values.length > 1) problems.add(`${path}.${name}`, `the element occurs ${String(values.length)} times: the reader keeps its first text`);
-  const texts = values.map((value, index) => (hasElements(value) ? textOf(mixedText(orderedChildren(ordered(), name)[index] ?? []).replace(/\s+/g, " ")) : textOf(value)));
+  const texts = values.map((value, index) => (hasElements(value) ? nodeText(mixedText(orderedChildren(ordered(), name)[index] ?? []).replace(/\s+/g, " ")) : nodeText(value)));
   return texts.find((text) => text !== undefined);
 }
 
@@ -256,14 +256,14 @@ function entryOf(format: "rss" | "atom", entry: EntryNode, zones: Readonly<Recor
     id: first(atom ? "id" : "guid")?.text ?? (atom ? undefined : attributeOf(node, "rdf:about")),
     title: title?.text,
     titleType: atom && title !== undefined ? textType(node[title.name]) : undefined,
-    link: atom ? atomLink(node) : listOf(node["link"]).map(textOf).find((link) => link !== undefined),
+    link: atom ? atomLink(node) : listOf(node["link"]).map(nodeText).find((link) => link !== undefined),
     updated: updated?.text,
     time,
     summary: summary?.text,
     summaryType: atom && summary !== undefined ? textType(node[summary.name]) : undefined,
   };
   const categories = listOf(node["category"])
-    .map((category) => (atom ? attributeOf(category, "term") : textOf(category)))
+    .map((category) => (atom ? attributeOf(category, "term") : nodeText(category)))
     .filter((category) => category !== undefined);
   const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as FeedEntry;
   return categories.length === 0 ? present : { ...present, categories };
@@ -286,6 +286,6 @@ export function readFeed(xml: string, { zones = {} }: FeedOptions = {}): FeedRea
     if (isRecord(node)) entries.push(entryOf(open.format, { node, path, ordered: () => (all ??= orderedEntries(xml))[index] ?? [] }, zones, open.problems));
     else open.problems.add(path, `the ${name} is empty`);
   });
-  const title = textOf(open.head["title"]);
+  const title = nodeText(open.head["title"]);
   return { ok: true, format: open.format, ...(title === undefined ? {} : { title }), entries, problems: open.problems.list };
 }
