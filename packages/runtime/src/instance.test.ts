@@ -1980,7 +1980,7 @@ describe("the webhook channel of the instance (AL-55)", () => {
 
   describe("with a receiver on the computer of the home copy", () => {
     const MACHINE = { channelReach: { [WEBHOOK_CHANNEL]: "machine" } } as const;
-    const LOCAL_URL = "http://127.0.0.1:4731/hooks/alerts";
+    const LOCAL_URL = "http://127.0.0.1:8099/hooks/receiver";
     const local: AlertConfig = { ...hooked(), ...MACHINE, contacts: [...CONFIG.contacts, { person, channel: WEBHOOK_CHANNEL, address: { url: LOCAL_URL } }] };
     const relayed: CopySettings = { ...CLOUD, peers: [{ id: "home", url: "http://home.example:4751", relayUrl: "http://home.example:4753" }] };
     const token = "fake-copy-token-".padEnd(32, "0");

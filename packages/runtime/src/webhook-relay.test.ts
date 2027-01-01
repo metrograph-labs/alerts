@@ -123,7 +123,7 @@ describe("the webhook relay of a copy", () => {
   });
 
   it("gives each signed text to the receiver with no change, and no text with a change in one field", async () => {
-    const url = "http://127.0.0.1:4731/hooks/alerts";
+    const url = "http://127.0.0.1:8099/hooks/receiver";
     await fc.assert(
       fc.asyncProperty(fc.string({ unit: "binary" }), fc.stringMatching(/^[a-z0-9-]{1,40}$/u), fc.constantFrom("id", "timestamp", "signature", "body"), async (title, id, field) => {
         const sent: Array<{ headers: Record<string, string>; body: string | undefined }> = [];
@@ -239,7 +239,7 @@ describe("the webhook relay of a copy", () => {
 describe("the relay of a supervisor", () => {
   const HOME: CopySettings = { format: COPY_FORMAT, id: "home", rank: 0, listen: { host: "100.64.0.1", port: 4751 }, peers: [{ id: "cloud", url: "http://cloud.example.ts.net:4751" }], relayListen: { host: "100.64.0.1", port: 4753 } };
   const SECRET_TEXT = `whsec_${Buffer.alloc(32, 7).toString("base64")}`;
-  const receiver = { url: "http://127.0.0.1:4731/hooks/alerts", secrets: SECRETS };
+  const receiver = { url: "http://127.0.0.1:8099/hooks/receiver", secrets: SECRETS };
   const KEYS: Readonly<Record<string, string>> = { COPY_TOKEN: TOKEN, WEBHOOK_SECRET: SECRET_TEXT, SUPERVISOR_WEBHOOK_URL: receiver.url };
   const lookup = (more: Readonly<Record<string, string>>) => (name: string) => ({ ...KEYS, ...more })[name];
 

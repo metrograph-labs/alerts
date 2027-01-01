@@ -88,7 +88,7 @@ let handled: Promise<void> | undefined;
 /** The address of each listener. */
 const at = { exchange: "", tell: "", api: "", relay: "" };
 /** The receiver of the relay. The relay runs the handler of the gate in place of the request to it. */
-const RECEIVER = "http://127.0.0.1:4731/hooks/alerts";
+const RECEIVER = "http://127.0.0.1:8099/hooks/receiver";
 const relaySecrets = (() => {
   const parsed = parseWebhookSecrets(`whsec_${Buffer.alloc(32, 7).toString("base64")}`);
   if (!parsed.ok) throw new Error(parsed.problem);
