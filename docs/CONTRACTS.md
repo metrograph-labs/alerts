@@ -1184,7 +1184,7 @@ A receiver on the loopback host takes requests only from its own computer. With 
 The near copy serves the relay:
 
 - `relayListen` of `copy.json`: the address and the port of the relay. The address is the tailnet address of the computer, and not all the interfaces. The port is not the port of `listen`.
-- `SUPERVISOR_WEBHOOK_URL` of `secrets.env`: the receiver. The relay sends to no other URL. The value is the same as the URL of the contact of the webhook channel.
+- `SUPERVISOR_WEBHOOK_URL` of `secrets.env`: the receiver. The relay sends to no other URL. The value is the same text as the URL of the contact of the webhook channel. With no value or another value, the runtime of this copy does not start.
 - `WEBHOOK_SECRET` of `secrets.env`: the secrets that check each signature.
 - `COPY_TOKEN` of `secrets.env`: each call needs it, as a call of the exchange does.
 
@@ -2281,7 +2281,7 @@ The two slots keep each start on the code of one commit:
 The supervisor keeps the code of its own start:
 
 - The supervisor loads its own files only at its start. A swap and a restart of the runtime do not change them.
-- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts`, `host.ts`, `standby.ts`, `hold.ts`, `webhook-relay-host.ts` and `webhook-relay.ts`) and the version of `@mark1russell7/service`.
+- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts`, `host.ts`, `standby.ts`, `hold.ts`, `webhook-relay-host.ts`, `webhook-relay.ts`, `exchange-http.ts` and `loop-notice.ts`) and the version of `@mark1russell7/service`.
 - `host.ts` gives the ready spec, and `@mark1russell7/service` measures the window. Thus a change of the ready window is a change of the supervisor.
 - The supervisor measures each start of the runtime from its spawn to the first pass of `/readiness`. The file `host/runtime.ready.json` keeps the last 20 times (AL-84).
 - The window is 120 s until 5 ready starts. Then it is the worst time plus the worst minus the best, from 35 s to 10 minutes.

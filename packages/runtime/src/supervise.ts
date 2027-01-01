@@ -83,8 +83,9 @@ export interface SupervisorRelay {
 export async function relayOf(home: string, clock: Clock, out: Output, start: StartInside): Promise<SupervisorRelay | undefined> {
   const first = await readCopySettings(home);
   if (first.tag === "ok" && first.value.relayListen === undefined) return undefined;
-  const { openRelay, relayKeeper, RelayProblem, relaySetup, relayTelemetry } = await import("./webhook-relay-host.ts");
+  const { causeOf, openRelay, relayKeeper, RelayProblem, relaySetup, relayTelemetry } = await import("./webhook-relay-host.ts");
   let telemetry: { readonly shutdown: () => Promise<void> } | undefined;
+  let told: string | undefined;
   const open = async () => {
     const copy = await readCopySettings(home);
     if (copy.tag === "err") throw new RelayProblem(copy.error.join(" "));
@@ -92,9 +93,11 @@ export async function relayOf(home: string, clock: Clock, out: Output, start: St
     if (secrets.tag === "err") throw new RelayProblem(secrets.error.join(" "));
     const setup = relaySetup(copy.value, (name) => secrets.value[name]);
     if (setup === undefined) return undefined;
-    telemetry ??= await relayTelemetry(home, copy.value.id).catch(() => {
-      out.warn("The webhook relay has no telemetry, because its start failed.");
-      return { shutdown: () => Promise.resolve() };
+    telemetry ??= await relayTelemetry(home, copy.value.id).catch((error: unknown) => {
+      const cause = causeOf(error);
+      if (cause !== told) out.warn(`The webhook relay has no telemetry, because its start with the file otel.env failed. ${cause}`);
+      told = cause;
+      return undefined;
     });
     return openRelay({ ...setup, fetch, userAgent: WEBHOOK_USER_AGENT, wall: () => Date.now() }, start);
   };
@@ -104,7 +107,8 @@ export async function relayOf(home: string, clock: Clock, out: Output, start: St
     ready: keeper.idle,
     stop: async () => {
       await keeper.stop();
-      await telemetry?.shutdown();
+      // A fault of the telemetry does not end the wait for the runtime, which stops at the same time.
+      await telemetry?.shutdown().catch((error: unknown) => out.warn(`The stop of the telemetry of the webhook relay failed. ${causeOf(error)}`));
     },
   };
 }

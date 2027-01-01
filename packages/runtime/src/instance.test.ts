@@ -88,7 +88,7 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
+import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, SUPERVISOR_WEBHOOK_KEY, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeat, heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -2013,6 +2013,16 @@ describe("the webhook channel of the instance (AL-55)", () => {
       } finally {
         await relay.stop();
       }
+    });
+
+    it("does not start a copy that serves the relay with no URL of the receiver, or with a URL that no webhook contact has", () => {
+      const copy: CopySettings = { ...ONLY_COPY, relayListen: { host: "100.64.0.1", port: 4753 } };
+      const start = (url: string) => () => open(store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET, [SUPERVISOR_WEBHOOK_KEY]: url }), local, undefined, undefined, { webhook: receiver().fetch, copy });
+      expect(start(LOCAL_URL)).not.toThrow();
+      expect(messageOf(start(""))).toContain("needs the key SUPERVISOR_WEBHOOK_URL");
+      const other = messageOf(start(LOCAL_URL.replace("127.0.0.1", "localhost")));
+      expect(other).toContain("is not the URL of a contact of the channel webhook.");
+      expect(other).not.toContain("localhost");
     });
 
     it("does not start with a relay and the channel in leaveChannels, or with no reach machine of the channel", () => {

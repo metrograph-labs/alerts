@@ -154,8 +154,14 @@ export interface RelayKeeper {
   readonly stop: () => Promise<void>;
 }
 
-// The cause of a failed start. The message of another error can hold the address, and its system code tells enough, for example `EADDRNOTAVAIL`.
-const causeOf = (error: unknown): string => (error instanceof RelayProblem ? error.message : `The cause is ${/\bE[A-Z]{4,}\b/u.exec(String(error))?.[0] ?? "an error with no system code"}.`);
+/**
+ * This function gives the cause of a failed start. The message of another error can hold an address or a value. Thus the cause
+ * has only its system code, for example `EADDRNOTAVAIL`, or the name of the error.
+ */
+export function causeOf(error: unknown): string {
+  if (error instanceof RelayProblem) return error.message;
+  return `The cause is ${/\bE[A-Z]{4,}\b/u.exec(String(error))?.[0] ?? (error instanceof Error ? error.name : "an unknown error")}.`;
+}
 
 /** This function keeps the relay of a supervisor. A start that fails goes again after `RELAY_RETRY`. Each new cause writes one warning. */
 export function relayKeeper(options: RelayKeeperOptions): RelayKeeper {

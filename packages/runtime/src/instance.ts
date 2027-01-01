@@ -351,6 +351,9 @@ export const TWILIO_TEXT_FROM_KEY = "TWILIO_TEXT_FROM";
  */
 export const WEBHOOK_SECRET_KEY = "WEBHOOK_SECRET";
 
+/** The key of `secrets.env` with the URL of the receiver of the notices of the supervisor of this copy. */
+export const SUPERVISOR_WEBHOOK_KEY = "SUPERVISOR_WEBHOOK_URL";
+
 /**
  * The names of the keys of `secrets.env` for the email channel. The user is the address of the sender
  * account, and the password is an app password of that account. The port is optional. Without the keys, the instance has
@@ -490,6 +493,19 @@ export function relayProblems(copy: CopySettings, reach: AlertConfig["channelRea
     ...((copy.leaveChannels ?? []).includes(WEBHOOK_CHANNEL) ? [`The file ${COPY_FILE}: a copy in peers has the field relayUrl, and the field leaveChannels names the channel ${WEBHOOK_CHANNEL}. A copy that leaves the channel sends nothing through the relay.`] : []),
     ...(reach?.[WEBHOOK_CHANNEL] === "machine" ? [] : [`The file ${COPY_FILE}: a copy in peers has the field relayUrl. Then the configuration needs the value machine for the channel ${WEBHOOK_CHANNEL} in channelReach.`]),
   ];
+}
+
+/**
+ * This function gives the problems of a copy that serves the webhook relay (`relayListen`). The relay sends only to the URL of
+ * `SUPERVISOR_WEBHOOK_URL`, and it compares the full text. Thus the webhook channel needs a contact with the same text. A
+ * problem holds no URL.
+ */
+export function relayListenProblems(copy: CopySettings, secret: SecretLookup, contacts: AlertConfig["contacts"]): string[] {
+  if (copy.relayListen === undefined) return [];
+  const url = (secret(SUPERVISOR_WEBHOOK_KEY) ?? "").trim();
+  if (url === "") return [`The file ${COPY_FILE} has the field relayListen. Then the file secrets.env needs the key ${SUPERVISOR_WEBHOOK_KEY}, the URL of the receiver.`];
+  const same = contacts.some((contact) => contact.channel === WEBHOOK_CHANNEL && contact.address["url"] === url);
+  return same ? [] : [`The file ${COPY_FILE} has the field relayListen, and the value of ${SUPERVISOR_WEBHOOK_KEY} is not the URL of a contact of the channel ${WEBHOOK_CHANNEL}. The relay then refuses each message.`];
 }
 
 /**
@@ -995,6 +1011,7 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...accountProblems(copy),
     ...leaveProblems(copy),
     ...relayProblems(copy, parsed.config.channelReach),
+    ...relayListenProblems(copy, secret, parsed.config.contacts),
     ...copySounderProblems(copy),
     ...copyMeshProblems(copy),
     ...newsProblems,

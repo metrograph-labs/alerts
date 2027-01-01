@@ -354,6 +354,20 @@ describe("the relay of a supervisor", () => {
     expect(await send(relayUrl, hubServer.url)).toMatchObject({ ok: false, kind: "network" });
   });
 
+  it("serves the relay with no telemetry when the file otel.env cannot be read, and tells the cause", async () => {
+    const hubServer = await hub();
+    const { home, relayUrl } = await homeFolder(hubServer.url);
+    await mkdir(join(home, "otel.env"));
+    const lines: string[] = [];
+    const line = (text: string): void => void lines.push(text);
+    const { relayOf } = await import("./supervise.ts");
+    const relay = await relayOf(home, fakeClock(0), { log: line, warn: line, error: line }, startInside);
+    ends.push(async () => relay?.stop());
+    await relay?.ready();
+    expect(lines).toEqual(["The webhook relay has no telemetry, because its start with the file otel.env failed. The cause is EISDIR.", "The webhook relay of this copy listens."]);
+    expect(await send(relayUrl, hubServer.url)).toMatchObject({ ok: true });
+  });
+
   it("starts the relay after a correction of a bad file, and has none with no field relayListen", async () => {
     const hubServer = await hub();
     const { home, copy, relayUrl } = await homeFolder(hubServer.url);
