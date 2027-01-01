@@ -201,8 +201,8 @@ importers:
         specifier: ^0.70.0
         version: 0.70.1
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-mutation':
         specifier: ^0.4.9
         version: 0.4.12(vitest@5.1.2)
@@ -343,8 +343,8 @@ importers:
         specifier: workspace:*
         version: link:../source-wikimedia
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -368,8 +368,8 @@ importers:
         version: 0.75.1(911b0fd8540d3c2e0475b728c94e9b5e)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-chaos':
         specifier: ^0.4.0
         version: 0.4.0
@@ -408,8 +408,8 @@ importers:
         version: 0.0.19
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-chaos':
         specifier: ^0.4.0
         version: 0.4.0
@@ -451,8 +451,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -473,8 +473,8 @@ importers:
         version: link:../core
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -522,8 +522,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -547,8 +547,8 @@ importers:
         version: 0.75.1(eb20bcdf2741fc0c7f114b84cc56a4c2)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -599,8 +599,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rational':
         specifier: ^0.1.3
         version: 0.1.8
@@ -633,8 +633,8 @@ importers:
         version: 0.69.10(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2))(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -670,8 +670,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-chaos':
         specifier: ^0.4.0
         version: 0.4.0
@@ -722,8 +722,8 @@ importers:
         version: 0.0.28
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@stryker-mutator/core':
         specifier: ^10.2.0
         version: 10.3.0(@types/node@26.6.12)
@@ -756,8 +756,8 @@ importers:
         version: 1.12.0
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -781,8 +781,8 @@ importers:
         version: link:../core
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.4
         version: 0.2.10
@@ -830,8 +830,8 @@ importers:
         version: 5.12.1
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@stryker-mutator/core':
         specifier: ^10.2.0
         version: 10.3.0(@types/node@26.6.12)
@@ -861,8 +861,8 @@ importers:
         version: link:../core
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -907,8 +907,8 @@ importers:
         specifier: workspace:*
         version: link:../fetch
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@procedures/geo':
         specifier: ^0.69.7
         version: 0.69.10(05d3cff0a1435fa837e41db1a4f38524)
@@ -1205,8 +1205,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.0
         version: 0.2.17(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)(vitest@5.1.2)
@@ -1260,8 +1260,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1287,8 +1287,8 @@ importers:
         specifier: workspace:*
         version: link:../source-nws-api
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/geo':
         specifier: ^0.5.2
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
@@ -1354,8 +1354,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1394,8 +1394,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1428,8 +1428,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1468,8 +1468,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1499,8 +1499,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1539,8 +1539,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1570,8 +1570,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1619,8 +1619,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1653,8 +1653,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1687,8 +1687,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1718,8 +1718,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/quantity':
         specifier: ^0.4.3
         version: 0.4.8(zod@4.6.7)
@@ -1764,8 +1764,8 @@ importers:
         specifier: workspace:*
         version: link:../source-usgs
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1798,8 +1798,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/quantity':
         specifier: ^0.4.3
         version: 0.4.8(zod@4.6.7)
@@ -1838,8 +1838,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1869,8 +1869,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1906,8 +1906,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1937,8 +1937,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1971,8 +1971,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2014,8 +2014,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2054,8 +2054,8 @@ importers:
         specifier: workspace:*
         version: link:../source-swpc
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2100,8 +2100,8 @@ importers:
         version: 8.8.1
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2146,8 +2146,8 @@ importers:
         specifier: ^0.9.9
         version: 0.9.18(zod@4.6.7)
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.1
         version: 0.2.53
@@ -2189,8 +2189,8 @@ importers:
         specifier: workspace:*
         version: link:../source-nws-api
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2223,8 +2223,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2257,8 +2257,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2294,8 +2294,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2334,8 +2334,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2380,8 +2380,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2420,8 +2420,8 @@ importers:
         version: 0.68.19(@mark1russell7/otel-ts@0.16.9(2c3d37107dd8aac480f23ef72bc3a11f))
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.4
         version: 0.2.10
@@ -2463,8 +2463,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2509,8 +2509,8 @@ importers:
         specifier: workspace:*
         version: link:../source-nws-api
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-testkit':
         specifier: ^0.1.20
         version: 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)
@@ -2552,8 +2552,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2589,8 +2589,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2626,8 +2626,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2666,8 +2666,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2703,8 +2703,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2743,8 +2743,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2780,8 +2780,8 @@ importers:
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2805,8 +2805,8 @@ importers:
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2923,8 +2923,8 @@ importers:
         specifier: ^0.4.0
         version: 0.4.3(@swc/core@1.16.32)(dependency-cruiser@18.9.1)
       '@mark1russell7/cue':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@mark1russell7/rigor-bench':
         specifier: ^0.3.2
         version: 0.3.38(esbuild@0.28.2)
@@ -3662,8 +3662,8 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/cue@9.0.0':
-    resolution: {integrity: sha512-9Bqys10J2t6fTEfjmcry8jdlQXQJfDTjLA1MqferLTo/4m7gb/od9GV05cIezusZ8jNBapo7BE3eEVZx0Mp/iA==}
+  '@mark1russell7/cue@10.0.0':
+    resolution: {integrity: sha512-MeCDMvSy0OHz2+bhZGCXkAt4vN6RvnT+sC27fPT720JSEksF5nYl9GaU1bERF0TIz5qBbqPXLbRZ6GSHWdPdHA==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -4185,6 +4185,10 @@ packages:
 
   '@mark1russell7/text@0.2.0':
     resolution: {integrity: sha512-RwATyhH9VchY4BdPh46isz+Zi7ebZwF89JcvKnZ+Cr4ie/FAPZSpfZu50ziHxtnLCzAxgNddit0CuYDPZs5TEQ==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.3.0':
+    resolution: {integrity: sha512-2OHF4nxqeMi5g7t0b32HiIdpwrJcmxlXaLybXMbwLFf+8Ll56UA4Zq/jWl8qWZsL56Oade/VaPPdGuDyQQ7e8A==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/typeset@0.8.2':
@@ -7113,9 +7117,9 @@ snapshots:
       - pg
       - ws
 
-  '@mark1russell7/cue@9.0.0':
+  '@mark1russell7/cue@10.0.0':
     dependencies:
-      '@mark1russell7/text': 0.2.0
+      '@mark1russell7/text': 0.3.0
 
   '@mark1russell7/files@0.0.13': {}
 
@@ -7674,6 +7678,8 @@ snapshots:
   '@mark1russell7/text@0.0.6': {}
 
   '@mark1russell7/text@0.2.0': {}
+
+  '@mark1russell7/text@0.3.0': {}
 
   '@mark1russell7/typeset@0.8.2(f1d4893174b46d29d47e8237e6c897f1)':
     dependencies:
