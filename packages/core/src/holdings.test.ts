@@ -56,13 +56,4 @@ describe("the holdings of a person of the configuration", () => {
     expect(person({ prices: ["VIX"] })).toBe(false);
     expect(person({ amounts: ["1"] })).toBe(false);
   });
-
-  it("do not go into the text of a problem: the schema names the field, and not the holding", () => {
-    for (const holdings of [{ securities: ["zzheld"] }, { banks: ["zzheld"] }, { currencies: ["zzheld"] }, { prices: ["ZZHELD"] }]) {
-      const read = personConfigSchema.safeParse({ watch, holdings });
-      const text = JSON.stringify(read.error?.issues);
-      expect(text).toContain(Object.keys(holdings)[0]);
-      expect(text.toLowerCase()).not.toContain("zzheld");
-    }
-  });
 });

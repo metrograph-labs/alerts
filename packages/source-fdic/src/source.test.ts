@@ -50,6 +50,22 @@ describe("the observations of one answer", () => {
   });
 });
 
+describe("the completeness of one answer", () => {
+  const completeOf = (body: string) => {
+    const outcome = readAnswer(reply(body), URL_TEXT, NOW, 1);
+    return outcome.ok && outcome.complete;
+  };
+
+  it("is given only when the map can read each recent record, so a change of the format ends no failure", () => {
+    expect(completeOf(BODY)).toBe(true);
+    for (const [from, to] of [["12/18/2026", "2026-12-18"], ['"SAMPLE RIVER BANK"', "null"], ["90001", "null"]] as const) {
+      const changed = BODY.replace(from, to);
+      expect(changed).not.toBe(BODY);
+      expect(completeOf(changed), to).toBe(false);
+    }
+  });
+});
+
 describe("the map of a failure", () => {
   const reports = observationsOf(BODY).flatMap((observation) => mapObservation(observation).reports);
 

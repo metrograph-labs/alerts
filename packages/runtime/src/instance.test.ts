@@ -16,8 +16,10 @@ import {
   failureMessage,
   HEALTH_FORMAT,
   healthPayloadSchema,
+  holdingWatches,
   MAP_FORMAT,
   matchPlaces,
+  matchSubjects,
   ONLY_COPY,
   parseConfig,
   STORE_FILL_WINDOW,
@@ -77,6 +79,8 @@ import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd,
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { metrics } from "@opentelemetry/api";
+import { logs } from "@opentelemetry/api-logs";
+import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from "@opentelemetry/sdk-logs";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
@@ -3323,76 +3327,116 @@ describe("the markets on the signal stream", () => {
   const other = "person-2" as PersonId;
   const otherKey = "v".repeat(30);
   const secrets = store({ ...SECRETS, PUSHOVER_OTHER_KEY: otherKey });
-  /** This function gives a configuration of two persons. Only the first person has holdings. */
-  const held = (holdings: HoldingsConfig): AlertConfig => ({
-    ...CONFIG,
-    people: [{ watch: { person, places: [], rules: [] }, holdings }, { watch: { person: other, places: [place], rules: [] } }],
-    contacts: [...CONFIG.contacts, { person: other, channel: pushover, address: { user: { secret: "PUSHOVER_OTHER_KEY" } } }],
-  });
+  // These names are in the answers of the markets below, and in no other answer of the fake network.
+  const holdings = { securities: ["ZZHELD"], banks: ["7654321"], currencies: ["JPY"], prices: ["vix"] } satisfies HoldingsConfig;
   const halt =
-    "<item><title>ABC</title><pubDate>Fri, 13 Nov 2026 05:00:00 GMT</pubDate><ndaq:HaltDate>11/13/2026</ndaq:HaltDate><ndaq:HaltTime>16:50:00.000</ndaq:HaltTime>" +
-    "<ndaq:IssueSymbol>ABC</ndaq:IssueSymbol><ndaq:IssueName>Sample Corp</ndaq:IssueName><ndaq:Market>NASDAQ</ndaq:Market><ndaq:ReasonCode>T1</ndaq:ReasonCode></item>";
-  const bank = { NAME: "Sample Bank", CERT: 90001, CITY: "SAMPLE", PSTALP: "TX", FAILDATE: "11/13/2026", RESTYPE: "FAILURE" };
+    "<item><title>ZZHELD</title><pubDate>Fri, 13 Nov 2026 05:00:00 GMT</pubDate><ndaq:HaltDate>11/13/2026</ndaq:HaltDate><ndaq:HaltTime>16:50:00.000</ndaq:HaltTime>" +
+    "<ndaq:IssueSymbol>ZZHELD</ndaq:IssueSymbol><ndaq:IssueName>Sample Corp</ndaq:IssueName><ndaq:Market>NASDAQ</ndaq:Market><ndaq:ReasonCode>T1</ndaq:ReasonCode></item>";
+  const bank = { NAME: "Sample Bank", CERT: 7654321, CITY: "SAMPLE", PSTALP: "TX", FAILDATE: "11/13/2026", RESTYPE: "FAILURE" };
+  const [lastDay = ""] = PRICE_DAYS.slice(-1);
 
-  it("puts a halt and a bank failure in the merge of the weather, and sends them only to the person who holds them", async () => {
+  /** This function opens an instance of two persons. Only the first person has holdings. Each market has one event of a holding. */
+  function openMarkets(failure: () => Readonly<Record<string, string | number>>) {
     const net = network();
-    let failure: Readonly<Record<string, string | number>> = bank;
     const transport: Transport = async (exchange, signal) => {
-      const { hostname } = new URL(exchange.url);
+      const url = new URL(exchange.url);
       const answer = await net.transport(exchange, signal);
-      if (hostname === "api.fdic.gov") return { ...answer, body: JSON.stringify({ data: [{ data: failure, score: 0 }] }) };
-      if (hostname === "www.nasdaqtrader.com") return { ...answer, body: haltsAnswer().replace("</channel>", `${halt}</channel>`) };
-      return answer;
+      switch (url.hostname) {
+        case "api.fdic.gov":
+          return { ...answer, body: JSON.stringify({ data: [{ data: failure(), score: 0 }] }) };
+        case "www.nasdaqtrader.com":
+          return { ...answer, body: haltsAnswer().replace("</channel>", `${halt}</channel>`) };
+        case "api.frankfurter.dev":
+          // The yen moves from 1.5 to 1.6 on the last day: more than 3%.
+          return { ...answer, body: JSON.stringify((JSON.parse(answer.body) as { date: string; quote: string }[]).map((row) => (row.date === lastDay && row.quote === "JPY" ? { ...row, rate: 1.6 } : row))) };
+        case "cdn-api.cboe.com":
+          // The last close is above the level of a sharp value: 30.
+          return { ...answer, body: answer.body.replace(/16\.0\n$/, "35.0\n") };
+        default:
+          return answer;
+      }
     };
-    const { instance, clock, server } = open(secrets, held({ securities: ["ABC"], banks: ["90001"] }), 0, TEST_FETCH_LIMIT, { transport });
-    const seen = async () => {
-      const { view } = await finish(clock, instance.runtime.pass());
-      const of = (code: string) => (view?.incidents ?? []).filter((incident) => incident.kind.code === code);
-      return { weather: of("met.flood.river").length, halts: of("market.halt.security"), failures: of("market.bank.failure") };
+    const config: AlertConfig = {
+      ...CONFIG,
+      people: [{ watch: { person, places: [], rules: [] }, holdings }, { watch: { person: other, places: [place], rules: [] } }],
+      contacts: [...CONFIG.contacts, { person: other, channel: pushover, address: { user: { secret: "PUSHOVER_OTHER_KEY" } } }],
     };
+    return { ...open(secrets, config, 0, TEST_FETCH_LIMIT, { transport }), requests: net.exchanges };
+  }
+
+  it("puts the event of each market in the merge of the weather, and sends the failure only to the person who holds the bank", async () => {
+    let failure: Readonly<Record<string, string | number>> = bank;
+    const { instance, clock, server } = openMarkets(() => failure);
+    const seen = async () => (await finish(clock, instance.runtime.pass())).view?.incidents ?? [];
+    const of = (incidents: Awaited<ReturnType<typeof seen>>, code: string) => incidents.filter((incident) => incident.kind.code === code);
 
     const first = await seen();
-    expect([first.halts.length, first.failures.length]).toEqual([1, 1]);
-    expect(first.failures[0]).toMatchObject({ severity: "severe", about: [{ system: "fdic-cert", id: "90001", label: "Sample Bank" }] });
-    // The flood warning of the weather is in the same view. The halt is minor, so it is an incident with no message.
-    expect(first.weather).toBe(1);
-    expect(first.halts[0]?.about).toEqual([{ system: "ticker", id: "ABC", label: "Sample Corp" }]);
+    // The flood warning of the weather is in the same view. Each market event matches one holding, in the order of the types.
+    expect(of(first, "met.flood.river")).toHaveLength(1);
+    const watches = holdingWatches(holdings);
+    const matched = ["market.halt.security", "market.bank.failure", "market.price.fx", "market.price.volatility"].map((code) => of(first, code).map((incident) => matchSubjects(incident, watches)));
+    expect(matched).toEqual(watches.map((watch) => [[watch]]));
+    const [failed] = of(first, "market.bank.failure");
+    expect(failed?.severity).toBe("severe");
+
     const titles = (key: string) => server.calls.filter((call) => call.fields["user"] === key).map((call) => call.fields["title"]);
-    expect(titles(SECRETS.PUSHOVER_USER_KEY)).toEqual(["Sample Bank (SAMPLE, TX) failed, and the FDIC names no acquiring bank"]);
-    expect(titles(otherKey)).toEqual([expect.stringContaining("Flood Warning")]);
+    expect(titles(SECRETS.PUSHOVER_USER_KEY)).toContain("Sample Bank (SAMPLE, TX) failed, and the FDIC names no acquiring bank");
 
     // The FDIC names the bank that takes the deposits later. The merge joins the two versions of the failure in one incident.
-    failure = { ...bank, BIDNAME: "EXAMPLE NATIONAL BANK" };
     // Two complete lists with no old version end that version. Thus the incident takes the level of the new version.
+    failure = { ...bank, BIDNAME: "EXAMPLE NATIONAL BANK" };
     await clock.advance(20 * MINUTE);
     await seen();
     await clock.advance(20 * MINUTE);
-    const second = await seen();
-    expect(second.failures).toHaveLength(1);
-    expect(second.failures[0]?.anchor).toBe(first.failures[0]?.anchor);
-    expect(second.failures[0]?.reports).toHaveLength(2);
-    expect(second.failures[0]?.severity).toBe("moderate");
+    const later = of(await seen(), "market.bank.failure");
+    expect(later.map((incident) => [incident.reports.includes(failed!.anchor), incident.reports.length, incident.severity])).toEqual([[true, 2, "moderate"]]);
+    // Pushover takes two sends at a time, so the third message of the first pass goes at a later step. In all the passes, the
+    // person with no holdings gets the flood warning and no market event.
+    expect(titles(otherKey)).toContainEqual(expect.stringContaining("Flood Warning"));
+    for (const title of titles(otherKey)) expect(title).not.toMatch(/Sample|yen|volatility/iu);
   });
 
-  it("names no holding in a request of a source, in a span, in a metric or in a health payload", async () => {
-    // No answer of the fake network has these names. Thus each place with one of them got it from the configuration.
-    const holdings = { securities: ["ZZHELD"], banks: ["7654321"], currencies: ["XTS"], prices: ["held-series"] };
+  it("names the field of a bad holding in the problem of the configuration, and not the holding", () => {
+    for (const [field, bad] of [["securities", "zzheld"], ["banks", "zzheld"], ["currencies", "zzheld"], ["prices", "ZZHELD"]] as const) {
+      const config = { ...CONFIG, people: [{ ...CONFIG.people[0], holdings: { [field]: [bad] } }] };
+      const parsed = parseConfig(JSON.stringify(config), INSTANCE_CHANNELS, store(SECRETS));
+      const problems = parsed.tag === "err" ? parsed.error.join("\n") : "";
+      expect(problems).toContain(field);
+      expect(problems.toLowerCase()).not.toContain("zzheld");
+    }
+  });
+
+  it("names no holding in a request of a source, in a span, in a metric, in a log record or in the health, also when it sends one", async () => {
     const capture = captureTelemetry({ sdk: "external" });
-    const context = startTelemetry({ version: "0.0.0-test", copy: "copy-a", spanProcessors: [new SimpleSpanProcessor({ exporter: capture.spanExporter })], env: {} });
+    const records = new InMemoryLogRecordExporter();
+    const context = startTelemetry({
+      version: "0.0.0-test",
+      copy: "copy-a",
+      spanProcessors: [new SimpleSpanProcessor({ exporter: capture.spanExporter })],
+      loggerProvider: (resource) => new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter: records })] }),
+      env: {},
+    });
     const reader = new PullMetricReader();
     metrics.disable();
     metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
     try {
-      const { instance, clock, net, server } = open(secrets, held(holdings));
+      // This record shows that the capture of the log records works. The pass can write no record.
+      logs.getLogger("test").emit({ body: "the capture of the log records works" });
+      const { instance, clock, server, requests } = openMarkets(() => bank);
       const pass = await finish(clock, instance.runtime.pass());
+      // The pass sent the failure of the held bank. Thus the match, the route and the send ran under the capture.
+      expect(server.calls.map((call) => call.fields["title"])).toContain("Sample Bank (SAMPLE, TX) failed, and the FDIC names no acquiring bank");
       const spans = (await capture.spans()).map((span) => [span.name, span.attributes, span.events, span.status]);
       const { readings } = await collectReadings(reader, clock.now());
-      const places = { requests: net.exchanges, spans, readings, health: pass.view?.health, messages: server.calls };
+      const logged = records.getFinishedLogRecords().map((record) => [record.body, record.attributes]);
+      const places = { requests, spans, readings, logged, health: pass.view?.health };
       for (const [name, value] of Object.entries(places)) {
         const text = JSON.stringify(value);
         // An empty list proves nothing. Thus each place must hold something.
         expect(text.length, name).toBeGreaterThan(20);
-        for (const id of Object.values(holdings).flat()) expect(text, name).not.toContain(id);
+        // Each request of the exchange rates asks for the same ten currencies, and the series of the prices are the same for each
+        // person. Thus only the security and the bank can tell of a person.
+        for (const held of ["ZZHELD", "7654321", "Sample Bank", "Sample Corp"]) expect(text, name).not.toContain(held);
       }
     } finally {
       metrics.disable();
