@@ -2037,6 +2037,14 @@ A script and a procedure make the records of a test of the news reader. No recor
 - The record of `alerts.news.week` counts the articles that the reader kept with no point, because they give no report. With a cap, it has the spend of the month. The field `read` is `false` for a window with no good fetch.
 - The span, the log record and the histogram of `alerts.news.week` have the outcome in `alerts.news.week.outcome`.
 
+A procedure gives the ask to the owner for the next copy, from the front file of `placement-plan.ts` in the private folder:
+
+- The procedure `alerts.placement.ask` reads `placement-front.json`: `POST /tell/alerts.placement/ask`, on the listener of the intake of the operator. Only the token of `tell.token` gets it. It has no input.
+- An ask has the provider, the region, the cost, the steps, the limit of cost of a month and the rights of the key. Its provider has no live copy.
+- The answer has `ok: false` and a list `holds` when the front does not carry an ask. An assumed shared need, no joint measure, no limit of cost and a front older than 7 days each hold it.
+- The procedure opens no account and calls no provider. No account and no cost exists before the answer of the owner.
+- The signals have the outcome in `alerts.placement.ask.outcome`: `ready` or `held`. The span and the log record have the codes of the causes in `alerts.placement.ask.holds`. No signal names a provider.
+
 The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks, and `request-times.json` holds the measured times of the requests. The file `kept-pages.json` names the status pages with no history that the runtime reads, for example `{"pages": ["hetzner"]}`. The file `kept-reports.json` holds their reports. After 30 days of reads, they give a measured input of the placement. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
 
 Each runtime takes the lock `home.lock` of the folder at its start, before it reads or writes a file of the folder (AL-58). The lock is the instance lock of `@mark1russell7/service/host`:

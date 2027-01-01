@@ -82,6 +82,8 @@ import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { createGapLedger } from "./gap-ledger-call.ts";
 import { createNewsWeek } from "./news-week-call.ts";
+import { createPlacementAsk } from "./placement-ask-call.ts";
+import { FRONT_FILE } from "./placement-front.ts";
 import { heartbeat, HEARTBEAT_EVERY, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
 import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
@@ -841,6 +843,13 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
                   },
                 }),
               }),
+          // The ask reads the front file of the private folder, only at a call of the operator. The first call loads its module.
+          placementAsk: createPlacementAsk({
+            read: async () => {
+              const { readPlacementAsk } = await import("./placement-ask.ts");
+              return readPlacementAsk(join(home, FRONT_FILE), wall.now());
+            },
+          }),
           ...(copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
@@ -996,7 +1005,7 @@ if (mode !== undefined && !MODES.includes(mode)) throw new Error(`The first argu
 // The static imports above loaded each module of the start. The ledgers load at the first call of the operator, thus `load`
 // loads them here. Then it stops, before a service starts.
 if (mode === "load") {
-  await Promise.all([import("./drill-ledger.ts"), import("./gap-ledger.ts"), import("./news-week.ts")]);
+  await Promise.all([import("./drill-ledger.ts"), import("./gap-ledger.ts"), import("./news-week.ts"), import("./placement-ask.ts")]);
   out.log("Each module of the runtime loads.");
   process.exit(0);
 }

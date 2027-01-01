@@ -66,6 +66,9 @@
  * - `--azure-sizes` is the count of Azure sizes to read (`azureSizesFor` of `placement.ts`). The default is
  *   `AZURE_SIZES` (8). The value 0 reads no Azure price. The script keeps only the Linux offers.
  *
+ * After the front, it prints the ask to the owner for the next copy, or each cause that holds it (`placement-ask.ts`). The
+ * procedure `alerts.placement.ask` gives the same answer from the file.
+ *
  * It prints the front, and writes it to the file `placement-front.json` in the private folder with the mode 0o600.
  * The environment gives `ALERTS_HOME`, as for `main.ts`. The exit code is 0 for a front, 1 for a failed read and 2
  * for a wrong command.
@@ -110,8 +113,6 @@ import {
   assumedInputs,
   azureSizesFor,
   distinctRows,
-  FRONT_FILE,
-  FRONT_FORMAT,
   baseAssumed,
   baseInputLines,
   frontLevels,
@@ -135,6 +136,8 @@ import {
   type PlacementBuild,
   type PlacementChances,
 } from "./placement.ts";
+import { askLines, placementAsk, type FrontFields } from "./placement-ask.ts";
+import { FRONT_FILE, FRONT_FORMAT } from "./placement-front.ts";
 
 // The output of this command for a person goes through one printer, which removes the shapes of tokens (no raw console).
 const print = createPrinter({ out: process.stdout, err: process.stderr });
@@ -525,6 +528,7 @@ if (typeof parsed === "string") {
       gaps,
       offers: build.offers,
       skipped: build.skipped,
+      countries: Object.fromEntries(offers.flatMap(({ offer }) => (offer.location.country === undefined ? [] : [[`${offer.location.provider}/${offer.location.region ?? "any"}`, offer.location.country]]))),
       unplaced: build.unplaced,
       unpointed: build.unpointed,
       metroKm: chances.metro === undefined ? null : (parsed.metroKm ?? DEFAULT_METRO_KM),
@@ -535,5 +539,6 @@ if (typeof parsed === "string") {
     const path = join(home, FRONT_FILE);
     await writeFileAtomic(path, `${JSON.stringify(front, null, 2)}\n`, { mode: 0o600 });
     print.line(`The front is in the file ${FRONT_FILE} of the private folder.`);
+    for (const line of askLines(placementAsk(front satisfies FrontFields, Date.now()))) print.line(line);
   }
 }
