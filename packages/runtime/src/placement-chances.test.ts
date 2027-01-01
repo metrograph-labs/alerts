@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChannelId } from "@mark1russell7/alerts";
 import { VM_PRODUCTS, type PastIncident } from "@mark1russell7/alerts-source-gcp";
+import { AZURE_SOURCE, PLAN_PROVIDERS } from "@mark1russell7/market-sources";
 import { openDatabase } from "@mark1russell7/sqlite";
 import type { HistoryIncident, HistoryRead } from "@mark1russell7/alerts-source-statuspage";
 import { HostScheduler } from "polite-crawler/politeness";
@@ -207,8 +208,16 @@ describe("the records of the providers", () => {
     expect(sources.filter((provider) => gaps.includes(provider))).toEqual([]);
   });
 
-  // A provider that is in no list gets only the text that no history of it is known. Thus each one has its name here.
-  it("names each provider of the offers: six with a history, and two gaps with the reason of each", () => {
+  // A provider that is in no list gets only the text that no history of it is known. The script reads the offers of the
+  // plan providers and of Azure, thus a new one fails here until it has a history or a gap.
+  it("names each provider of the offers", () => {
+    const named = new Set([...HISTORY_SOURCES, ...HISTORY_GAPS].map((record) => record.provider));
+    const offered = [...PLAN_PROVIDERS.map((provider) => provider.provider), AZURE_SOURCE];
+    expect(offered.length).toBeGreaterThan(1);
+    expect(offered.filter((provider) => !named.has(provider))).toEqual([]);
+  });
+
+  it("holds six providers with a history, and two gaps with the reason of each", () => {
     expect(HISTORY_SOURCES.map((source) => source.provider).sort()).toEqual(["aws", "azure", "digitalocean", "gcp", "linode", "oracle"]);
     const reasons = Object.fromEntries(HISTORY_GAPS.map((gap) => [gap.provider, gap.reason]));
     expect(Object.keys(reasons).sort()).toEqual(["hetzner", "vultr"]);
