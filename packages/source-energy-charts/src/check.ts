@@ -3,7 +3,7 @@
  * each minute. Thus a fetch with no recent complete minute tells of an old series.
  */
 
-import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
+import { ageCanary, newestObserved, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
 import { MEASURE_DELAY_MS } from "./descriptor.ts";
@@ -30,14 +30,10 @@ function startOf(observation: Observation): Instant | undefined {
  * newest minute is at most `NEWEST_MAX_AGE_MS` older than its fetch. The function is pure.
  */
 export function checkCanary(observations: readonly Observation[]): CanaryResult {
-  let newest: { readonly start: Instant; readonly fetched: Instant } | undefined;
-  for (const observation of observations) {
-    const start = startOf(observation);
-    if (start !== undefined && (newest === undefined || start > newest.start)) newest = { start, fetched: observation.fetched };
-  }
+  const newest = newestObserved(observations, startOf);
   // No observation: the window has no complete minute, so the newest minute is older than the window (AL-269).
   if (observations.length === 0) return { pass: false, reason: "the fetch has no complete minute of the grid frequency: the meter has a gap", late: true };
   if (newest === undefined) return { pass: false, reason: "the fetch has no complete minute of the grid frequency" };
-  const text = new Date(newest.start).toISOString().replace(".000Z", "Z");
-  return ageCanary({ item: `the newest minute of the grid frequency starts at ${text}`, newest: newest.start, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
+  const text = new Date(newest.time).toISOString().replace(".000Z", "Z");
+  return ageCanary({ item: `the newest minute of the grid frequency starts at ${text}`, newest: newest.time, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
 }

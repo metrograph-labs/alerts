@@ -430,7 +430,7 @@ describe("the parts of the supervisor and the calls of pnpm (AL-89)", () => {
     expect(stageScope(100 * 2 ** 20)).toContain(`MemoryHigh=${64 * 2 ** 20}`);
   });
 
-  it("caps a stage at the free memory less the reserve of the host, when the runtime is down", () => {
+  it("caps a stage at the free memory less the reserve of the host, when the runtime is down", async () => {
     const total = 768 * 2 ** 20;
     const capOf = (available: number, reserve?: number): string | undefined => stageScope(total, { available, swap: 900 }, reserve).find((each) => each.startsWith("MemoryHigh="));
     // The small host of 2026-12-30: a quarter is 192 MiB, and the install stood at that limit for minutes. The swap is not in the limit.
@@ -441,6 +441,9 @@ describe("the parts of the supervisor and the calls of pnpm (AL-89)", () => {
     expect(capOf(588, 4096)).toBe(`MemoryHigh=${192 * 2 ** 20}`);
     // With a live runtime, the same host keeps the quarter.
     expect(stageScope(total)).toContain(`MemoryHigh=${192 * 2 ** 20}`);
+    // The script runs at its import. Thus the gate reads its text: only the stop of the deploy lifts the limit.
+    const script = await readFile(new URL("./deploy.ts", import.meta.url), "utf8");
+    expect([...script.matchAll(/await stage\(([^;]*)\);/g)].map((match) => match[1]!.split(", ").at(-1)).sort()).toEqual(["false", "stopped"]);
   });
 });
 

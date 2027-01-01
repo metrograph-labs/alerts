@@ -78,6 +78,10 @@ describe("the scan for a copy", () => {
     expect(found(check("const age: number = newest.fetched - newest.start;\nif (age > LIMIT) return { pass: false, reason, late: true };"))).toEqual(["ageCanary"]);
   });
 
+  it("finds the age rule in a file that does not name the type of the result", () => {
+    expect(found("return createSource({ check: ([one]) => (one.fetched - newestOf(one) > LIMIT ? { pass: false, reason, late: true } : { pass: true, reason }) });")).toEqual(["ageCanary"]);
+  });
+
   it("blanks each template text with its parts, and reads a long text in a short time", () => {
     const blank = (text: string): string => withoutTemplates(text).replace(/ +/g, "_");
     expect(blank("a(`x`, { b })")).toBe("a(_,_{_b_})");

@@ -95,6 +95,21 @@ describe("the fetch of the source", () => {
     expect(source.check?.({ observations: fourth.observations })?.pass).toBe(true);
   });
 
+  it("takes each good keepalive when the clock of the host is a little slow", async () => {
+    const { clock, fake, source } = setup();
+    let cursor = ok(await source.fetch({ watch })).cursor;
+    // Each keepalive has a sent time one minute after the time of the host.
+    for (let round = 0; round < 4; round += 1) {
+      const sent = new Date(START + round * 10 * MINUTE + MINUTE).toISOString().replace(".000Z", "-00:00").replace(/\.\d+Z$/, "-00:00");
+      fake.last().send({ ...KEEPALIVE, attributes: { ...KEEPALIVE.attributes, id: `nwws_processor.${String(3243 + round)}` }, text: KEEPALIVE.text.replace(/<sent>[^<]*<\/sent>/, () => `<sent>${sent}</sent>`) });
+      cursor = ok(await source.fetch({ watch, cursor })).cursor;
+      await clock.advance(9 * MINUTE);
+      const again = ok(await source.fetch({ watch, cursor }));
+      expect(source.check?.({ observations: again.observations }), String(round)).toMatchObject({ pass: true });
+      await clock.advance(MINUTE);
+    }
+  });
+
   it("gives no read of the canary in the first 15 minutes of each session with no keepalive, and fails after them", async () => {
     const { clock, fake, source } = setup();
     const first = ok(await source.fetch({ watch }));

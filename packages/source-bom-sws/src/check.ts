@@ -4,7 +4,7 @@
  * API is current.
  */
 
-import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
+import { ageCanary, newestObserved, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 
 import { bomTime, bomTimeText, METHODS, readItemBody } from "./map.ts";
 
@@ -25,11 +25,7 @@ function startOf(observation: Observation): Instant | undefined {
  * newest period of the K index is at most `NEWEST_MAX_AGE_MS` older than its fetch. The function is pure.
  */
 export function checkCanary(observations: readonly Observation[]): CanaryResult {
-  let newest: { readonly start: Instant; readonly fetched: Instant } | undefined;
-  for (const observation of observations) {
-    const start = startOf(observation);
-    if (start !== undefined && (newest === undefined || start > newest.start)) newest = { start, fetched: observation.fetched };
-  }
+  const newest = newestObserved(observations, startOf);
   if (newest === undefined) return { pass: false, reason: "the fetch has no K index of the Australian region" };
-  return ageCanary({ item: `the newest period of the K index starts at ${bomTimeText(newest.start)} UTC`, newest: newest.start, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
+  return ageCanary({ item: `the newest period of the K index starts at ${bomTimeText(newest.time)} UTC`, newest: newest.time, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
 }

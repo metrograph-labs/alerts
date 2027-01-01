@@ -1076,6 +1076,7 @@ muteEffectSchema: build/index.d.ts#muteEffectSchema
 muteOf: build/index.d.ts#muteOf
 muteSchema: build/index.d.ts#muteSchema
 newestAt: build/index.d.ts#newestAt
+newestObserved: build/index.d.ts#newestObserved
 nextDrillAt: build/index.d.ts#nextDrillAt
 nextFix: build/index.d.ts#nextFix
 nodeCovers: build/index.d.ts#nodeCovers
@@ -7093,6 +7094,14 @@ export declare const muteSchema: z.ZodType<Mute, Mute>;
 
 ### build/index.d.ts#newestAt
 export declare function newestAt<T>(records: readonly T[], fetched: Instant, timeOf: (record: T) => Instant): T | undefined;
+
+### build/index.d.ts#newestObserved
+export declare function newestObserved<T extends {
+  readonly fetched: Instant;
+}>(observations: readonly T[], timeOf: (observation: T) => Instant | undefined): {
+  readonly time: Instant;
+  readonly fetched: Instant;
+} | undefined;
 
 ### build/index.d.ts#nextDrillAt
 export declare function nextDrillAt(drill: DrillConfig, runs: readonly DrillRun[], at: Instant, quiet?: QuietWindow): Instant | undefined;

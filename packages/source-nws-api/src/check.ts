@@ -32,8 +32,5 @@ export function keepaliveSent(observation: Observation): number | undefined {
  * The function is pure.
  */
 export function checkCanary(observations: readonly Observation[]): CanaryResult {
-  return keepaliveCheck(observations.flatMap((observation) => {
-    const sent = keepaliveSent(observation);
-    return sent === undefined ? [] : [{ sent, fetched: observation.fetched }];
-  }));
+  return keepaliveCheck(observations, keepaliveSent);
 }

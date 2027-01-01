@@ -124,8 +124,9 @@ export function sourceCopies(source: string): readonly SourceCopy[] {
   const plain = withoutTemplates(text);
   for (const match of plain.matchAll(FLAT_OBJECT)) if (PASS_MEMBER.test(match[0]) && AGE_MEMBER.test(match[0])) note("ageCanary", match.index);
   for (const match of plain.matchAll(PASS_COMPARE)) note("ageCanary", match.index);
-  // A fetch also compares an age, to leave out an old entry. Only a file with the result of a canary has the age rule.
-  if (/\bCanaryResult\b/.test(plain)) {
+  // A fetch also compares an age, to leave out an old entry. Only a file with the result of a canary has the age rule: the
+  // name of its type, or the member `pass` of a result with no named type.
+  if (/\bCanaryResult\b/.test(plain) || PASS_MEMBER.test(plain)) {
     for (const form of [FETCH_COMPARE, COMPARE_FETCH]) for (const match of plain.matchAll(form)) note("ageCanary", match.index);
     for (const [, name] of plain.matchAll(AGE_NAME)) for (const match of plain.matchAll(new RegExp(`\\b${name}\\s*(?:<=?|>=?)|(?:<=?|>=?)\\s*${name}\\b`, "g"))) note("ageCanary", match.index);
   }

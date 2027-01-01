@@ -3,7 +3,7 @@
  * release tells of a file that CISA no longer keeps current, for example after a move of the feed.
  */
 
-import { ageCanary, canaryLimit, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
+import { ageCanary, canaryLimit, newestObserved, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 
 import { ADDED_DATES } from "./added.ts";
 import { releasedOf } from "./fetch.ts";
@@ -30,11 +30,7 @@ export const RELEASE_MAX_AGE_MS: number = canaryLimit(ADDED_TIMES, { margin: DAY
  * catalog is at most `RELEASE_MAX_AGE_MS` older than its fetch. The function is pure.
  */
 export function checkCanary(observations: readonly Observation[]): CanaryResult {
-  let newest: { readonly released: Instant; readonly fetched: Instant } | undefined;
-  for (const observation of observations) {
-    const released = releasedOf(observation.body);
-    if (released !== undefined && (newest === undefined || released > newest.released)) newest = { released, fetched: observation.fetched };
-  }
+  const newest = newestObserved(observations, (observation) => releasedOf(observation.body));
   if (newest === undefined) return { pass: false, reason: "the fetch has no head of the catalog with a release time" };
-  return ageCanary({ item: `the catalog was released at ${new Date(newest.released).toISOString()}`, newest: newest.released, fetched: newest.fetched, limit: RELEASE_MAX_AGE_MS });
+  return ageCanary({ item: `the catalog was released at ${new Date(newest.time).toISOString()}`, newest: newest.time, fetched: newest.fetched, limit: RELEASE_MAX_AGE_MS });
 }

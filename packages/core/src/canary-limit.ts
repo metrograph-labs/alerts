@@ -116,6 +116,19 @@ export function newestAt<T>(records: readonly T[], fetched: Instant, timeOf: (re
   return (before ?? after)?.record;
 }
 
+/**
+ * This function gives the time of the newest item in the observations of a fetch, with the time of its fetch. The function
+ * `timeOf` gives the time of an observation, or `undefined` for an observation with no time. The choice is that of
+ * `newestAt`: an item after its own fetch counts only when no other item has a time.
+ */
+export function newestObserved<T extends { readonly fetched: Instant }>(observations: readonly T[], timeOf: (observation: T) => Instant | undefined): { readonly time: Instant; readonly fetched: Instant } | undefined {
+  const timed = observations.flatMap((observation) => {
+    const time = timeOf(observation);
+    return time === undefined ? [] : [{ time, fetched: observation.fetched }];
+  });
+  return newestAt(timed, 0, ({ time, fetched }) => time - fetched);
+}
+
 /** The newest item of a fetch, for `ageCanary`. */
 export interface CanaryAge {
   /** The item and its time in words, as the start of the reason: "the newest file is of 2026-11-25T13:32:43.000Z". */

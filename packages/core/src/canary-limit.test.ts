@@ -1,6 +1,6 @@
 import { quantileInterval, quantileSamples } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
-import { ageCanary, CANARY_AGE_WINDOW, CANARY_CLOCK_SHARE, CANARY_LIMIT_CEILING, CANARY_LIMITS, canaryLimit, judgeCanary, liveCanaryLimit, newestAt, publishGaps } from "./canary-limit.ts";
+import { ageCanary, CANARY_AGE_WINDOW, CANARY_CLOCK_SHARE, CANARY_LIMIT_CEILING, CANARY_LIMITS, canaryLimit, judgeCanary, liveCanaryLimit, newestAt, newestObserved, publishGaps } from "./canary-limit.ts";
 
 const MINUTE = 60_000;
 
@@ -52,6 +52,21 @@ describe("canaryLimit", () => {
     const times = [...regular(400, 7 * MINUTE), 400 * 7 * MINUTE + 3 * MINUTE];
     const reversed = [...times].reverse();
     expect(canaryLimit(reversed, { margin: MINUTE })).toBe(canaryLimit(times, { margin: MINUTE }));
+  });
+});
+
+describe("newestObserved", () => {
+  const pick = (...items: readonly (readonly [number | undefined, number])[]) => newestObserved(items.map(([time, fetched]) => ({ time, fetched })), ({ time }) => time);
+
+  it("gives the newest time with the time of its fetch, and leaves out an observation with no time", () => {
+    expect(pick([10, 100], [undefined, 100], [90, 101], [50, 102])).toEqual({ time: 90, fetched: 101 });
+    expect(pick([undefined, 100])).toBeUndefined();
+    expect(pick()).toBeUndefined();
+  });
+
+  it("leaves out an item after its own fetch when a second item has a time", () => {
+    expect(pick([900, 100], [40, 100], [60, 100])).toEqual({ time: 60, fetched: 100 });
+    expect(pick([900, 100])).toEqual({ time: 900, fetched: 100 });
   });
 });
 
