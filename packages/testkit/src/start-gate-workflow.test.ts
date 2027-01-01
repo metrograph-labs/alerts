@@ -228,6 +228,39 @@ describe("the triggers of the two gates", () => {
     expect(Object.keys(recordIn(FOLD_WORKFLOW, "on"))).toEqual(["workflow_call", "schedule", "workflow_dispatch"]);
   });
 
+  // The gates took a large part of the minutes of CI when more events and more paths started them. Thus a trigger that
+  // comes back, or a new one, fails here. A person who wants it changes this list, with the reason.
+  it("start the gates only on these events, and a pull request only on these types, and a push only on main", () => {
+    expect(Object.keys(recordAt("on")).sort()).toEqual(["merge_group", "pull_request", "push", "schedule", "workflow_dispatch"]);
+    expect(recordAt("on", "pull_request")).toEqual({ types: ["opened", "synchronize", "reopened", "labeled", "ready_for_review"] });
+    expect(recordAt("on", "push")).toEqual({ branches: ["main"] });
+    expect(Object.keys(recordIn(GATES_WORKFLOW, "on")).sort()).toEqual(["merge_group", "pull_request", "push", "workflow_dispatch"]);
+    expect(recordIn(GATES_WORKFLOW, "on", "pull_request")).toEqual({ types: ["opened", "synchronize", "reopened", "ready_for_review"] });
+    const push = recordIn(GATES_WORKFLOW, "on", "push");
+    expect(Object.keys(push).sort()).toEqual(["branches", "paths"]);
+    expect(push["branches"]).toEqual(["main"]);
+    // Each path names one package, the lockfile or the workflow. A path that no input of the two push gates needs fails.
+    const paths: unknown = push["paths"];
+    if (!Array.isArray(paths)) throw new Error("The push of the gates workflow has no paths.");
+    expect(paths.map(String).filter((path) => !/^packages\/[a-z0-9-]+\/\*\*$/.test(path)).sort()).toEqual([".github/workflows/gates.yml", "pnpm-lock.yaml"]);
+    const inputs = [...inputFiles("faults"), ...inputFiles("nwr"), LOCK, ".github/workflows/gates.yml"];
+    expect(paths.map(String).filter((path) => !inputs.some((input) => selects([path], input)))).toEqual([]);
+  });
+
+  it("start only its own part in each nightly run: no fold in the start gate, and only the pair jobs in Measure fold", () => {
+    // The list of the jobs is exact, thus a new job with its own steps fails here too.
+    expect(Object.keys(recordAt("jobs")).sort()).toEqual(["changes", "halve", "start-gate", "start-gate-tail", "summary"]);
+    expect(JSON.stringify(recordAt("jobs"))).not.toMatch(/fold-(?:pair|profile)\.ts/);
+    const calls = Object.values(recordAt("jobs")).flatMap((job) => (isRecord(job) && job["uses"] !== undefined ? [String(job["uses"]).split("@")[0]] : []));
+    expect(new Set(calls)).toEqual(new Set(["metrograph-labs/capacity/.github/workflows/start-gate.yml"]));
+    const jobs = Object.keys(recordIn(FOLD_WORKFLOW, "jobs"));
+    expect(jobs.filter((job) => conditionOf(FOLD_WORKFLOW, job).includes("schedule"))).toEqual(["pair", "pair-verdict"]);
+    // A job with no condition starts on each event, thus each other job names the events that start it.
+    for (const job of jobs.filter((each) => !["pair", "pair-verdict"].includes(each))) {
+      expect(conditionOf(FOLD_WORKFLOW, job), job).toMatch(/^\(github\.event_name == 'pull_request' && [^|]+\) \|\| \(github\.event_name == 'workflow_dispatch' && [^|]+\)$/);
+    }
+  });
+
   it("run both gates each night on main against one fixed base, a full commit of a day that is not in the future", () => {
     const bases = [START_WORKFLOW, FOLD_WORKFLOW].map((workflow) => recordIn(workflow, "env"));
     for (const env of bases) {
