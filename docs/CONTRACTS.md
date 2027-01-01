@@ -2002,6 +2002,7 @@ The loop of the runtime is the worker `passes`:
 - The worker does one pass at a time. After a pass, it sleeps until the wake time of the pass, or until `wake()`.
 - The function `loopTimes` gives the times of the loop from the limits of the runtime. No time of the loop is set by hand.
 - The bound of a pass is the longest fetch limit, plus two calls of the delivery. A failed pass waits its retry, and the wait doubles up to the shortest interval of a source.
+- A pass has at most `FETCHES_AT_ONCE` (1,000) fetches in flight. A live copy has far fewer sources, so each due fetch starts at once. Only a start of the capacity lab reaches this number.
 - The loop reads two clocks. The monotonic clock of the lifecycle gives its waits and its bounds. The wall clock gives the instants of the runtime.
 - A test gives `fakeClock` and `fakeWallClock` of `@mark1russell7/algebra/clock`.
 
