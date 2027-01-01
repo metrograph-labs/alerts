@@ -1,6 +1,6 @@
 /**
- * The keepalive of the NWS. The NWS sends a test message each 10 minutes, with the AWIPS id `KEPWBC`. A recent
- * keepalive proves that the full path works: the alert system of the NWS, the path of the source and the network. The NWS API source and the NWWS-OI source use the same rule for their canary checks.
+ * The keepalive of the NWS. The NWS sends a test message each 10 minutes, with the AWIPS id `KEPWBC`. A recent keepalive
+ * proves that the full path works: the alert system of the NWS, the path of the source and the network. This rule serves the canary check of each such source.
  */
 
 import { ageCanary, newestObserved, type CanaryResult, type Instant } from "@mark1russell7/alerts";

@@ -43,7 +43,7 @@ import { DEFAULT_ENTRY_MAX, DEFAULT_RELEVANCE_POLICY, canReach, graphForSize, re
 import { shadowScore } from "./score.ts";
 import { SOFTWARE_PART_SYSTEM, softwareMatches, versRangeCheck, type SoftwareMatch, type SoftwareStack } from "./software.ts";
 import { isShape, shapeDistanceKm } from "./shapes.ts";
-import { STATE_POSTAL } from "./state-codes.ts";
+import { stateOfCode } from "./state-codes.ts";
 import { kindOfNode, nodesOverlap, placeNode, subjectNode } from "./why.ts";
 
 export { hasKind } from "./kind-prefix.ts";
@@ -731,10 +731,9 @@ function isZoneCode(code: RegionCode): boolean {
 // The postal code of the state of a county code: a UGC code with the letter C, a SAME code or a FIPS code. A SAME code of the
 // full state or of the full country, and each other code, give `undefined`.
 function countyState(code: RegionCode): string | undefined {
-  if (code.system === "ugc") return code.code.charAt(2) === "C" ? code.code.slice(0, 2) : undefined;
-  if (code.system === "same") return SAME.test(code.code) && code.code.slice(3) !== "000" ? STATE_POSTAL[code.code.slice(1, 3)] : undefined;
-  if (code.system === "fips") return /^\d{5}$/.test(code.code) && code.code.slice(2) !== "000" ? STATE_POSTAL[code.code.slice(0, 2)] : undefined;
-  return undefined;
+  const text = code.code;
+  const county = code.system === "ugc" ? text.charAt(2) === "C" : code.system === "same" ? !text.endsWith("000") : code.system === "fips" && text.length === 5 && !text.endsWith("000");
+  return county ? stateOfCode(code) : undefined;
 }
 
 // A county code of a place that a block with zone codes does not use: the block and the place have a zone code of one kind

@@ -6,12 +6,13 @@ import { statesOf } from "./watch.ts";
 const place = (id: string, codes: WatchedPlace["codes"]): WatchedPlace => ({ id: id as PlaceId, codes, bufferKm: 0 });
 const KANSAS = place("a", [{ system: "ugc", code: "KSZ083" }]);
 const TEXAS = place("b", [{ system: "state", code: "tx" }]);
-const NO_STATE = place("c", [{ system: "fips", code: "20173" }]);
+const NO_STATE = place("c", [{ system: "fema-region", code: "7" }]);
 
 describe("statesOf", () => {
-  it("gives the states of the places from the state, UGC and SAME codes", () => {
+  it("gives the states of the places from the state, UGC, SAME and FIPS codes", () => {
     expect(statesOf({ places: [KANSAS, TEXAS] })).toEqual(new Set(["KS", "TX"]));
     expect(statesOf({ places: [place("d", [{ system: "same", code: "048019" }])] })).toEqual(new Set(["TX"]));
+    expect(statesOf({ places: [place("g", [{ system: "fips", code: "20173" }])] })).toEqual(new Set(["KS"]));
   });
 
   it("gives all states when a place has no code of a state", () => {

@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { CAP_MESSAGE_SYSTEM, CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER, capSenderMark, incidents, normalize, Problems, reportId, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
+import { CAP_MESSAGE_SYSTEM, CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER, capSenderMark, incidents, normalize, Problems, reportId, reportSchema, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
 import { DEFAULT_END_PARAMETER, eventSpan } from "@mark1russell7/alerts-format-nws";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LANGUAGES } from "./info.ts";
+import { OET_TERMS } from "./kinds.ts";
 import { NWS_PROFILE, type CapProfile } from "./profile.ts";
 import { readCap } from "./read.ts";
 import { capReports, mapCap, type CapReportOptions } from "./report.ts";
@@ -539,10 +540,111 @@ describe("mapCap", () => {
   });
 
   it("gives a fatal problem for a body that is not a CAP message, and for an error of the options", () => {
-    expect(mapCap(observe("<html/>"), OPTIONS)).toEqual({ reports: [], problems: [{ path: "", message: "the body is not a CAP message: the root element is html, not a CAP alert", fatal: true }] });
+    expect(mapCap(observe("<html/>"), OPTIONS)).toEqual({ reports: [], problems: [{ path: "", message: "the body is not a CAP message: the root element is \"html\", not a CAP alert", fatal: true }] });
     const failed = mapCap(observe(body), () => {
       throw new Error("no config");
     });
     expect(failed).toEqual({ reports: [], problems: [{ path: "", message: expect.stringContaining("no config"), fatal: true }] });
+  });
+});
+
+describe("the small faults of the map", () => {
+  const LF = { category: "Geo", event: "Landslide" };
+  /** One message with the elements of its head, and with each text as the content of one info block after the necessary elements. */
+  const text = (head: string, ...infos: readonly string[]): string =>
+    `<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><identifier>S-1</identifier><sender>${SENDER}</sender><sent>${SENT}</sent><status>Actual</status>${head.includes("<msgType>") ? "" : "<msgType>Alert</msgType>"}<scope>Public</scope>${head}` +
+    infos.map((info) => `<info><category>${LF.category}</category>${info.includes("<event>") ? "" : `<event>${LF.event}</event>`}<urgency>Expected</urgency><severity>Minor</severity><certainty>Likely</certainty><expires>2099-01-01T00:00:00Z</expires>${info.includes("<area>") ? info : `${info}<area><areaDesc>A</areaDesc><circle>10,20 5</circle></area>`}</info>`).join("") +
+    "</alert>";
+  const pair = (element: string, valueName: string, value: string): string => `<${element}><valueName>${valueName}</valueName><value>${value}</value></${element}>`;
+  const notesOf = (problems: Problems) => problems.list.filter((one) => one.lossy !== true && !one.fatal && one.skipped !== true).map(({ path, message }) => `${path}: ${message}`);
+
+  it("reads a parameter, an event code and a geocode with the name of any property of an object", () => {
+    const names = Object.getOwnPropertyNames(Object.prototype);
+    fc.assert(
+      fc.property(fc.constantFrom(...names), fc.constantFrom(...names), (one, two) => {
+        const body = text("", pair("parameter", one, "1") + pair("parameter", one, "2") + pair("eventCode", two, "3") + `<area><areaDesc>A</areaDesc>${pair("geocode", two, "4")}</area>`);
+        const { reports } = mapCap(observe(body), OPTIONS);
+        expect(reports).toHaveLength(1);
+        const [report] = reports;
+        expect(Object.entries(report!.parameters)).toEqual(expect.arrayContaining([[one, ["1", "2"]], [`eventCode.${two}`, ["3"]]]));
+        expect(report!.areas[0]).toMatchObject({ type: "code", system: two.toLowerCase(), code: "4" });
+        expect(reportSchema.safeParse(report).success).toBe(true);
+      }),
+    );
+  });
+
+  it("keeps a parameter with the name of an element after the value of the element, and tells of a parameter that the map writes", () => {
+    const body = text("<note>the note</note><code>c1</code>", pair("parameter", "note", "mine") + pair("parameter", "note", "the note") + pair("parameter", "code", "c2") + pair("parameter", CAP_SENDER_PARAMETER, "false mark"));
+    const { reports, problems } = mapText(body);
+    expect(reports[0]?.parameters).toMatchObject({ note: ["the note", "mine"], code: ["c1", "c2"], [CAP_SENDER_PARAMETER]: [MARK] });
+    expect(notesOf(problems)).toEqual([`info[0].parameter: the map writes the parameter "${CAP_SENDER_PARAMETER}", so the value of the message stays out`]);
+  });
+
+  it("gives a report for a block of the same language with a different tag, when no chosen block has its event", () => {
+    const block = (language: string, event: string): string => `<language>${language}</language><event>${event}</event>`;
+    const { reports, problems } = mapText(text("", block("en-US", "Flood"), block("en", "Landslide"), block("en", " flood "), block("es", "Inundación"), block("en-GB", "Landslide")));
+    expect(reports.map((report) => report.kind.label)).toEqual(["Flood", "Landslide"]);
+    expect(new Set(reports.map((report) => report.id)).size).toBe(2);
+    expect(notesOf(problems)).toEqual(['info[1].language: no block in "en-US" has the event of this block in "en", so it gives a report too']);
+  });
+
+  it("gives no second report for a block of a different region or script, because it can be a translation", () => {
+    const block = (language: string, event: string): string => `<language>${language}</language><event>${event}</event>`;
+    for (const [one, other] of [["zh-CN", "zh-TW"], ["sr-Latn", "sr-Cyrl"]] as const) {
+      const { reports, problems } = mapText(text("", block(one, "A"), block(other, "B"), block(other, "a")));
+      expect(reports.map((report) => report.kind.label)).toEqual(["A"]);
+      expect(notesOf(problems)).toEqual([`info[1].language: the block in "${other}" can be a translation of a block in "${one}", so it gives no report`]);
+    }
+  });
+
+  it("keeps the skip of a message with no scope next to the problem of the reader", () => {
+    for (const scope of ["", "<scope> </scope>"]) {
+      const { reports, problems } = mapCap(observe(text("", "").replace("<scope>Public</scope>", scope)), OPTIONS);
+      expect(reports).toEqual([]);
+      expect(problems.filter((problem) => problem.path === "scope").map((problem) => problem.skipped === true)).toEqual([false, true]);
+    }
+  });
+
+  it("gives a note for each element that has no place in a report", () => {
+    const body = text("<addresses>one two</addresses>", "<resource><resourceDesc>map</resourceDesc><mimeType>image/png</mimeType></resource><area><areaDesc>A</areaDesc><circle>10,20 5</circle><altitude>100</altitude><ceiling>200</ceiling></area>");
+    const { reports, problems } = mapText(body);
+    expect(reports).toHaveLength(1);
+    expect(problems.lossy).toBe(0);
+    expect(notesOf(problems).sort()).toEqual([
+      "addresses: the report does not hold the addresses of the message: 2",
+      "info[0].area[0].altitude: the report does not hold the altitude, so the area has each height",
+      "info[0].area[0].ceiling: the report does not hold the ceiling, so the area has each height",
+      "info[0].resource: the report does not hold the resources of the block: 1",
+    ]);
+  });
+
+  it("gives a skip for an acknowledgment or an error, with its type and its references", () => {
+    const { reports, problems } = mapText(text(`<msgType>Ack</msgType><references>${SENDER},A-1,${SENT}</references>`));
+    expect([reports, problems.list]).toEqual([[], [{ path: "msgType", message: 'the message has the type "Ack", so the map gives no report. Its references: "A-1"', fatal: false, skipped: true }]]);
+    expect(mapText(text("<msgType>Error</msgType>")).problems.list[0]?.message).toContain("Its references: none");
+  });
+
+  it("lets the codes of a keyed area decide when its circle has the radius 0", () => {
+    const area = (circle: string, code: string): string => `<area><areaDesc>A</areaDesc><circle>10,20 ${circle}</circle>${pair("geocode", "SAME", code)}</area>`;
+    const typesOf = (body: string, options = OPTIONS) => mapText(body, options).reports[0]?.areas.map((one) => one.type);
+    expect(typesOf(text("", area("0", "048019")))).toEqual(["code"]);
+    expect(notesOf(mapText(text("", area("0", "048019"))).problems)).toEqual(["info[0].area[0].circle: a circle with the radius 0 holds no place: the codes of the area decide"]);
+    expect(typesOf(text("", area("1", "048019")))).toEqual(["circle", "code"]);
+    expect(typesOf(text("", area("0", "bad")))?.[0]).toBe("circle");
+    expect(typesOf(text("", area("0", "048019")), { ...OPTIONS, keyed: false })).toEqual(["circle", "code"]);
+  });
+
+  it("keeps the stage of the VTEC next to an OASIS code of the same kind, and not next to a different kind", () => {
+    const kindOf = (code: string) => mapText(text("", `<event>Flood Warning</event>${pair("eventCode", "OET:v1.2", code)}${pair("parameter", "VTEC", "/O.NEW.KICT.FL.W.0005.261115T1200Z-261116T1200Z/")}`)).reports[0]?.kind;
+    expect(OET_TERMS["OET-081"]?.name).toBe("flood");
+    expect(kindOf("OET-081")).toMatchObject({ significance: "warning" });
+    expect(kindOf("OET-218")).toEqual({ code: "met.wind", label: "Flood Warning" });
+  });
+
+  it("names the element of the document after an empty element, and tells of an absent element one time", () => {
+    const body = text("", "<area/><area><areaDesc>second</areaDesc><polygon>bad</polygon></area>").replace("<severity>Minor</severity>", "").replace("<info>", "<info/><info>").replace("<status>Actual</status>", "<status> </status>");
+    const { reports, problems } = mapCap(observe(body), OPTIONS);
+    expect(reports[0]).toMatchObject({ severity: "unknown", status: "actual" });
+    expect(problems.map((problem) => problem.path)).toEqual(["status", "info[0]", "info[1].severity", "info[1].area[0]", "info[1].area[1].polygon[0]", "info[1].area[1]"]);
   });
 });

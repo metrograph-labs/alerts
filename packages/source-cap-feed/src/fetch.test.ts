@@ -175,6 +175,20 @@ describe("createCapFeedFetch", () => {
     expect(completeOf(outcome)).toBe(true);
   });
 
+  it("asks one time for a message with an entry for each area, also when its newest entry leaves the index", async () => {
+    const item = (id: string, time: string): string => `<item><guid>${id}</guid><link>${URLS[0] as string}</link><pubDate>${time}</pubDate></item>`;
+    const [area, later, last] = [item("area-1", "Fri, 16 Oct 2026 01:00:00 GMT"), item("area-2", "Fri, 16 Oct 2026 02:00:00 GMT"), item("area-3", "Fri, 16 Oct 2026 03:00:00 GMT")];
+    let items = area + later;
+    const fake = hub();
+    fake.rules.push((exchange) => (exchange.url === INDEX_URL ? xml(`<rss version="2.0"><channel><title>t</title>${items}</channel></rss>`) : undefined));
+    expect((await fake.run()).asked).toEqual([INDEX_URL, URLS[0]]);
+    items = area;
+    expect(await fake.run()).toEqual({ outcome: { ok: true, observations: [], complete: true }, asked: [INDEX_URL] });
+    // A new entry of the message can tell of a new text, so the fetch asks for it.
+    items = area + last;
+    expect((await fake.run()).asked).toEqual([INDEX_URL, URLS[0]]);
+  });
+
   it("stops at a failure of the host, gives the messages of the fetch, and asks for the others in the next fetch", async () => {
     const { run, rules, advance } = hub();
     let down = true;

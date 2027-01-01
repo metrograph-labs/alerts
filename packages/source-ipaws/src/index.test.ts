@@ -1,5 +1,5 @@
 import { hasKind } from "@mark1russell7/alerts";
-import { fromEventCode, NWS_KINDS, WEA_EVENT_CODES } from "@mark1russell7/alerts-format-nws";
+import { fromNwsCode, NWS_KINDS, WEA_EVENT_CODES } from "@mark1russell7/alerts-format-nws";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { createIpawsSource, IPAWS_BASE_URL, IPAWS_CARRIES, IPAWS_DESCRIPTOR, SOURCE_ID } from "./index.ts";
@@ -54,7 +54,7 @@ describe("createIpawsSource", () => {
     expect(kinds.filter((kind) => !NWS_KINDS.includes(kind))).toEqual([]);
     // Each part of the list has a code of the tables, and each message for the phones has its code in the claims.
     expect(IPAWS_CARRIES.filter((part) => !kinds.some((kind) => hasKind([part], kind)))).toEqual([]);
-    expect(WEA_EVENT_CODES.filter((code) => !kinds.includes(fromEventCode(code)?.code ?? ""))).toEqual([]);
+    expect(WEA_EVENT_CODES.filter((code) => !kinds.includes(fromNwsCode(code)?.code ?? ""))).toEqual([]);
     expect(NWS_KINDS.filter((kind) => !kinds.includes(kind))).toEqual(NOT_CARRIED);
   });
 

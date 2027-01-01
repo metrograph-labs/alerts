@@ -1,0 +1,914 @@
+{
+  "oasis": {
+    "OET-000": [
+      "other event",
+      null
+    ],
+    "OET-001": [
+      "active shooter situation",
+      "security.active-threat"
+    ],
+    "OET-002": [
+      "administrative activity",
+      null
+    ],
+    "OET-003": [
+      "air hazard",
+      "transport.air.hazard-weather"
+    ],
+    "OET-004": [
+      "air quality",
+      "env.air-quality"
+    ],
+    "OET-005": [
+      "air search",
+      "rescue.search-and-rescue"
+    ],
+    "OET-006": [
+      "air stagnation",
+      "env.air-stagnation"
+    ],
+    "OET-007": [
+      "aircraft crash",
+      "transport.air.accident"
+    ],
+    "OET-008": [
+      "aircraft incident",
+      "transport.air.accident"
+    ],
+    "OET-009": [
+      "airport closure",
+      "transport.air.disruption"
+    ],
+    "OET-010": [
+      "airspace closure",
+      "transport.air.disruption"
+    ],
+    "OET-011": [
+      "airspace restriction",
+      "transport.air.notam"
+    ],
+    "OET-012": [
+      "ambulance",
+      "health"
+    ],
+    "OET-013": [
+      "animal disease",
+      "health.animal-disease"
+    ],
+    "OET-014": [
+      "animal feed",
+      "health"
+    ],
+    "OET-015": [
+      "animal health",
+      "health.animal-disease"
+    ],
+    "OET-016": [
+      "arctic outflow",
+      "met.cold"
+    ],
+    "OET-017": [
+      "ashfall",
+      "geo.volcano.ashfall"
+    ],
+    "OET-018": [
+      "avalanche",
+      "geo.avalanche"
+    ],
+    "OET-019": [
+      "aviation hazard",
+      "transport.air"
+    ],
+    "OET-020": [
+      "aviation security",
+      "security"
+    ],
+    "OET-021": [
+      "beach hazard",
+      "met.beach-hazards"
+    ],
+    "OET-022": [
+      "biological",
+      "cbrne.biological"
+    ],
+    "OET-023": [
+      "blizzard",
+      "met.winter.blizzard"
+    ],
+    "OET-024": [
+      "blood supply",
+      "health"
+    ],
+    "OET-025": [
+      "blowing dust",
+      "met.blowing-dust"
+    ],
+    "OET-026": [
+      "blowing snow",
+      "met.winter"
+    ],
+    "OET-027": [
+      "blue-green algae",
+      "env.water.harmful-algal-bloom"
+    ],
+    "OET-028": [
+      "bomb threat",
+      "security"
+    ],
+    "OET-029": [
+      "bridge closure",
+      "transport.road"
+    ],
+    "OET-030": [
+      "bridge collapse",
+      "infra.structure.collapse"
+    ],
+    "OET-031": [
+      "building collapse",
+      "infra.structure.collapse"
+    ],
+    "OET-032": [
+      "building structure hazard",
+      "infra.structure"
+    ],
+    "OET-033": [
+      "bush fire",
+      "fire.wildfire"
+    ],
+    "OET-034": [
+      "cable service issue",
+      "infra.telecom.outage"
+    ],
+    "OET-035": [
+      "canal",
+      "infra"
+    ],
+    "OET-036": [
+      "chemical fire",
+      "cbrne.hazardous-materials"
+    ],
+    "OET-037": [
+      "chemical hazard",
+      "cbrne.hazardous-materials"
+    ],
+    "OET-038": [
+      "child abduction",
+      "security.child-abduction"
+    ],
+    "OET-039": [
+      "civil",
+      "security.civil-unrest"
+    ],
+    "OET-040": [
+      "civil protest",
+      "security.civil-unrest"
+    ],
+    "OET-041": [
+      "coal gas",
+      "infra.gas"
+    ],
+    "OET-042": [
+      "coastal flood",
+      "met.flood.coastal"
+    ],
+    "OET-043": [
+      "cold",
+      "met.cold"
+    ],
+    "OET-044": [
+      "cold weather",
+      "met.cold"
+    ],
+    "OET-045": [
+      "communications service disruption",
+      "infra.telecom.outage"
+    ],
+    "OET-046": [
+      "contagious disease",
+      "health.outbreak"
+    ],
+    "OET-047": [
+      "contaminated water",
+      "env.water.drinking-advisory"
+    ],
+    "OET-048": [
+      "contamination",
+      "cbrne"
+    ],
+    "OET-049": [
+      "criminal activity",
+      "security.crime"
+    ],
+    "OET-050": [
+      "cybercrime threat",
+      "cyber"
+    ],
+    "OET-051": [
+      "cyclone",
+      "met.tropical"
+    ],
+    "OET-052": [
+      "dam break",
+      "infra.dam.failure"
+    ],
+    "OET-053": [
+      "dam issue",
+      "infra.dam"
+    ],
+    "OET-054": [
+      "dangerous animal",
+      "safety.wildlife"
+    ],
+    "OET-055": [
+      "dangerous person threat",
+      "security.active-threat"
+    ],
+    "OET-056": [
+      "debris flow",
+      "geo.debris-flow"
+    ],
+    "OET-057": [
+      "demonstration",
+      "security.civil-unrest"
+    ],
+    "OET-058": [
+      "dense fog",
+      "met.fog"
+    ],
+    "OET-059": [
+      "dense smoke",
+      "env.smoke"
+    ],
+    "OET-060": [
+      "diesel fuel issue",
+      "infra.fuel"
+    ],
+    "OET-061": [
+      "disease",
+      "health"
+    ],
+    "OET-062": [
+      "disease outbreak",
+      "health.outbreak"
+    ],
+    "OET-063": [
+      "drought",
+      "met.drought"
+    ],
+    "OET-064": [
+      "drug safety",
+      "safety.recall.drug"
+    ],
+    "OET-065": [
+      "drug supply",
+      "health.drug-shortage"
+    ],
+    "OET-066": [
+      "dust storm",
+      "met.dust-storm"
+    ],
+    "OET-067": [
+      "dyke break",
+      "met.flood"
+    ],
+    "OET-068": [
+      "earthquake",
+      "geo.earthquake"
+    ],
+    "OET-069": [
+      "electronic infrastructure",
+      "infra"
+    ],
+    "OET-070": [
+      "emergency responder incident",
+      "safety"
+    ],
+    "OET-071": [
+      "emergency responder threat",
+      "safety"
+    ],
+    "OET-072": [
+      "emergency support facilities incident",
+      "infra"
+    ],
+    "OET-073": [
+      "emergency support services incident",
+      "infra"
+    ],
+    "OET-074": [
+      "emergency telephone outage",
+      "infra.telecom.911-outage"
+    ],
+    "OET-075": [
+      "environmental issue",
+      "env"
+    ],
+    "OET-076": [
+      "explosion threat",
+      "cbrne.explosion"
+    ],
+    "OET-077": [
+      "falling object",
+      "safety"
+    ],
+    "OET-078": [
+      "fire",
+      "fire"
+    ],
+    "OET-079": [
+      "flash flood",
+      "met.flood.flash"
+    ],
+    "OET-080": [
+      "flash freeze",
+      "met.freeze"
+    ],
+    "OET-081": [
+      "flood",
+      "met.flood"
+    ],
+    "OET-082": [
+      "fog",
+      "met.fog"
+    ],
+    "OET-083": [
+      "food contamination",
+      "safety.recall.food"
+    ],
+    "OET-084": [
+      "food safety",
+      "safety.recall.food"
+    ],
+    "OET-085": [
+      "food supply",
+      "infra.supply-chain.food"
+    ],
+    "OET-086": [
+      "forest fire",
+      "fire.wildfire"
+    ],
+    "OET-087": [
+      "freeze",
+      "met.freeze"
+    ],
+    "OET-088": [
+      "freezing drizzle",
+      "met.winter.freezing-rain"
+    ],
+    "OET-089": [
+      "freezing rain",
+      "met.winter.freezing-rain"
+    ],
+    "OET-090": [
+      "freezing spray",
+      "met.marine.freezing-spray"
+    ],
+    "OET-091": [
+      "frost",
+      "met.frost"
+    ],
+    "OET-092": [
+      "fuel issue",
+      "infra.fuel"
+    ],
+    "OET-093": [
+      "geophysical issue",
+      "geo"
+    ],
+    "OET-094": [
+      "grass fire",
+      "fire.wildfire"
+    ],
+    "OET-095": [
+      "hail",
+      "met.thunderstorm"
+    ],
+    "OET-096": [
+      "hazardous seas",
+      "met.marine.hazardous-seas"
+    ],
+    "OET-097": [
+      "health issue",
+      "health"
+    ],
+    "OET-098": [
+      "heat",
+      "met.heat"
+    ],
+    "OET-099": [
+      "heating oil issue",
+      "infra.fuel"
+    ],
+    "OET-100": [
+      "high seas",
+      "met.marine.hazardous-seas"
+    ],
+    "OET-101": [
+      "high surf",
+      "met.surf"
+    ],
+    "OET-102": [
+      "high tide",
+      "met.flood.coastal"
+    ],
+    "OET-103": [
+      "high water",
+      "met.flood"
+    ],
+    "OET-104": [
+      "home crime",
+      "security.crime"
+    ],
+    "OET-105": [
+      "humidity issue",
+      "met"
+    ],
+    "OET-106": [
+      "hurricane",
+      "met.tropical.hurricane"
+    ],
+    "OET-107": [
+      "ice",
+      "met.winter"
+    ],
+    "OET-108": [
+      "ice pressure issue",
+      "met.marine"
+    ],
+    "OET-109": [
+      "ice storm",
+      "met.winter.ice-storm"
+    ],
+    "OET-110": [
+      "iceberg",
+      "met.marine"
+    ],
+    "OET-111": [
+      "industrial crime",
+      "security.crime"
+    ],
+    "OET-112": [
+      "industrial facility",
+      "safety"
+    ],
+    "OET-113": [
+      "industrial fire",
+      "fire.structure"
+    ],
+    "OET-114": [
+      "infrastructure",
+      "infra"
+    ],
+    "OET-115": [
+      "internet service",
+      "infra.internet.outage"
+    ],
+    "OET-116": [
+      "lake effect snow",
+      "met.winter.lake-effect-snow"
+    ],
+    "OET-117": [
+      "lake wind",
+      "met.wind.lake"
+    ],
+    "OET-118": [
+      "landline service",
+      "infra.telecom.outage"
+    ],
+    "OET-119": [
+      "landslide",
+      "geo.landslide"
+    ],
+    "OET-120": [
+      "law enforcement",
+      "security.law-enforcement"
+    ],
+    "OET-121": [
+      "levee break",
+      "met.flood"
+    ],
+    "OET-122": [
+      "lightning",
+      "met.lightning"
+    ],
+    "OET-123": [
+      "limited visibility",
+      "met.fog"
+    ],
+    "OET-124": [
+      "low tide",
+      "met.marine.low-water"
+    ],
+    "OET-125": [
+      "low water",
+      "met.marine.low-water"
+    ],
+    "OET-126": [
+      "low water pressure",
+      "infra.water"
+    ],
+    "OET-127": [
+      "meteoroid",
+      "geo.fireball"
+    ],
+    "OET-128": [
+      "meteorological issue",
+      "met"
+    ],
+    "OET-129": [
+      "missile threat",
+      "security.air-raid"
+    ],
+    "OET-130": [
+      "missing person(s)",
+      "security.missing-person"
+    ],
+    "OET-131": [
+      "mobile communication",
+      "infra.telecom.outage"
+    ],
+    "OET-132": [
+      "monsoon",
+      "met"
+    ],
+    "OET-133": [
+      "mudslide",
+      "geo.debris-flow"
+    ],
+    "OET-134": [
+      "natural gas",
+      "infra.gas"
+    ],
+    "OET-135": [
+      "network message notification",
+      null
+    ],
+    "OET-136": [
+      "nuclear power plant",
+      "cbrne.nuclear-plant"
+    ],
+    "OET-137": [
+      "oil leak",
+      "env.spill"
+    ],
+    "OET-138": [
+      "oil spill",
+      "env.spill"
+    ],
+    "OET-139": [
+      "over water search",
+      "rescue.search-and-rescue"
+    ],
+    "OET-140": [
+      "overland flood",
+      "met.flood.areal"
+    ],
+    "OET-141": [
+      "overland search",
+      "rescue.search-and-rescue"
+    ],
+    "OET-142": [
+      "pipeline rupture",
+      "infra.gas.pipeline-incident"
+    ],
+    "OET-143": [
+      "plant health issue",
+      "env.pest-quarantine"
+    ],
+    "OET-144": [
+      "potable water",
+      "env.water.drinking-advisory"
+    ],
+    "OET-145": [
+      "power outage",
+      "infra.power.outage"
+    ],
+    "OET-146": [
+      "power utility",
+      "infra.power"
+    ],
+    "OET-147": [
+      "practice",
+      null
+    ],
+    "OET-148": [
+      "product safety",
+      "safety.recall.consumer-product"
+    ],
+    "OET-149": [
+      "public facility",
+      "infra"
+    ],
+    "OET-150": [
+      "public health",
+      "health"
+    ],
+    "OET-151": [
+      "public service issue",
+      "infra"
+    ],
+    "OET-152": [
+      "public transit issue",
+      "transport.transit.service-alert"
+    ],
+    "OET-153": [
+      "pyroclastic flow",
+      "geo.volcano.eruption"
+    ],
+    "OET-154": [
+      "radiation",
+      "cbrne.radiological"
+    ],
+    "OET-155": [
+      "radio transmitter",
+      "infra.telecom"
+    ],
+    "OET-156": [
+      "radioactive material release",
+      "cbrne.radiological"
+    ],
+    "OET-157": [
+      "radiological fire",
+      "cbrne.radiological"
+    ],
+    "OET-158": [
+      "railway issue",
+      "transport.rail"
+    ],
+    "OET-159": [
+      "rain",
+      "met.rain"
+    ],
+    "OET-160": [
+      "rapid ice closing of water passage",
+      "transport.sea"
+    ],
+    "OET-161": [
+      "red tide",
+      "env.water.harmful-algal-bloom"
+    ],
+    "OET-162": [
+      "rescue",
+      "rescue"
+    ],
+    "OET-163": [
+      "retail crime issue",
+      "security.crime"
+    ],
+    "OET-164": [
+      "rip current issue",
+      "met.rip-current"
+    ],
+    "OET-165": [
+      "road closure",
+      "transport.road"
+    ],
+    "OET-166": [
+      "road issue",
+      "transport.road"
+    ],
+    "OET-167": [
+      "road vehicle accident",
+      "transport.road.incident"
+    ],
+    "OET-168": [
+      "rogue waves",
+      "met.marine.hazardous-seas"
+    ],
+    "OET-169": [
+      "safety",
+      "safety"
+    ],
+    "OET-170": [
+      "sandstorm",
+      "met.dust-storm"
+    ],
+    "OET-171": [
+      "satellite debris",
+      "geo.space-debris"
+    ],
+    "OET-172": [
+      "satellite service",
+      "infra.telecom"
+    ],
+    "OET-173": [
+      "school bus issue",
+      "transport.road"
+    ],
+    "OET-174": [
+      "school closing",
+      "civic.school-closure"
+    ],
+    "OET-175": [
+      "school lockdown",
+      "security.active-threat"
+    ],
+    "OET-176": [
+      "search event",
+      "rescue.search-and-rescue"
+    ],
+    "OET-177": [
+      "security",
+      "security"
+    ],
+    "OET-178": [
+      "sewer",
+      "env.water.sewage-overflow"
+    ],
+    "OET-179": [
+      "shoreline threat",
+      "met.beach-hazards"
+    ],
+    "OET-180": [
+      "sinkhole",
+      "geo.subsidence"
+    ],
+    "OET-181": [
+      "sleet",
+      "met.winter.weather"
+    ],
+    "OET-182": [
+      "snow",
+      "met.winter.weather"
+    ],
+    "OET-183": [
+      "snowstorm",
+      "met.winter.storm"
+    ],
+    "OET-184": [
+      "space debris",
+      "geo.space-debris"
+    ],
+    "OET-185": [
+      "space weather",
+      "geo.space-weather"
+    ],
+    "OET-186": [
+      "squall",
+      "met.wind"
+    ],
+    "OET-187": [
+      "storm",
+      "met.severe-weather"
+    ],
+    "OET-188": [
+      "storm drain",
+      "infra.water"
+    ],
+    "OET-189": [
+      "storm surge",
+      "met.surge"
+    ],
+    "OET-190": [
+      "structure fire",
+      "fire.structure"
+    ],
+    "OET-191": [
+      "swells",
+      "met.marine.hazardous-seas"
+    ],
+    "OET-192": [
+      "telephone",
+      "infra.telecom.outage"
+    ],
+    "OET-193": [
+      "terrorist incident",
+      "security.terrorism"
+    ],
+    "OET-194": [
+      "thunderstorm",
+      "met.thunderstorm"
+    ],
+    "OET-195": [
+      "tornadic waterspout",
+      "met.tornado"
+    ],
+    "OET-196": [
+      "tornado",
+      "met.tornado"
+    ],
+    "OET-197": [
+      "toxic plume",
+      "cbrne.hazardous-materials"
+    ],
+    "OET-198": [
+      "toxic spill",
+      "cbrne.hazardous-materials"
+    ],
+    "OET-199": [
+      "traffic",
+      "transport.road"
+    ],
+    "OET-200": [
+      "transportation",
+      "transport"
+    ],
+    "OET-201": [
+      "tropical depression",
+      "met.tropical"
+    ],
+    "OET-202": [
+      "tropical storm",
+      "met.tropical.storm"
+    ],
+    "OET-203": [
+      "tsunami",
+      "geo.tsunami"
+    ],
+    "OET-204": [
+      "typhoon",
+      "met.tropical.typhoon"
+    ],
+    "OET-205": [
+      "ultraviolet",
+      "env.uv"
+    ],
+    "OET-206": [
+      "utility",
+      "infra"
+    ],
+    "OET-207": [
+      "vehicle crime",
+      "security.crime"
+    ],
+    "OET-208": [
+      "volcanic activity",
+      "geo.volcano"
+    ],
+    "OET-209": [
+      "volcanic eruption",
+      "geo.volcano.eruption"
+    ],
+    "OET-210": [
+      "volcanic lahar",
+      "geo.volcano"
+    ],
+    "OET-211": [
+      "volcanic lava",
+      "geo.volcano.eruption"
+    ],
+    "OET-212": [
+      "waste management",
+      "infra"
+    ],
+    "OET-213": [
+      "water",
+      null
+    ],
+    "OET-214": [
+      "water main break",
+      "infra.water.outage"
+    ],
+    "OET-215": [
+      "waterspout",
+      "met.tornado"
+    ],
+    "OET-216": [
+      "weather",
+      "met"
+    ],
+    "OET-217": [
+      "wildfire",
+      "fire.wildfire"
+    ],
+    "OET-218": [
+      "wind",
+      "met.wind"
+    ],
+    "OET-219": [
+      "wind change",
+      "met.wind"
+    ],
+    "OET-220": [
+      "wind chill",
+      "met.cold.wind-chill"
+    ],
+    "OET-221": [
+      "wind shear",
+      "transport.air.hazard-weather"
+    ],
+    "OET-222": [
+      "winter storm",
+      "met.winter.storm"
+    ],
+    "OET-223": [
+      "winter weather",
+      "met.winter.weather"
+    ]
+  },
+  "meteoalarm": {
+    "wind": "met.wind",
+    "snow-ice": "met.winter",
+    "thunderstorm": "met.thunderstorm",
+    "fog": "met.fog",
+    "high-temperature": "met.heat",
+    "low-temperature": "met.cold",
+    "coastalevent": "met.flood.coastal",
+    "forest-fire": "fire.weather",
+    "avalanches": "geo.avalanche",
+    "rain": "met.rain",
+    "flooding": "met.flood",
+    "rain-flood": "met.flood"
+  }
+}
