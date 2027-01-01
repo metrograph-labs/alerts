@@ -67,5 +67,6 @@ export function readFile(body: string): ParsedDocument<readonly Minute[]> {
     from = Math.min(from, time);
     if (value !== null) until = Math.max(until, time);
   }
-  return { ok: true, value: completeMinutes(rows, from, until) };
+  // A minute with no value is a gap that the meter can fill later. It stays missing, thus the next queries ask for it again.
+  return { ok: true, value: completeMinutes(rows, from, until).filter(([, seconds]) => seconds.some((value) => value !== null)) };
 }

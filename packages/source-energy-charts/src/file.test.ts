@@ -64,6 +64,12 @@ describe("readFile", () => {
     expect(padded.ok && padded.value.map(([start]) => start)).toEqual([at("12:15:00"), at("12:16:00")]);
   });
 
+  it("gives no minute for a gap in the middle of the file, and keeps a minute with some values", () => {
+    const times = Array.from({ length: 240 }, (_, second) => at("12:15:00") + second * 1000);
+    const gap = readFile(fileOf(0, 0, { xAxisValues: times, data: times.map((_, second) => (second >= 60 && second < 150 ? null : 50)) }));
+    expect(gap.ok && gap.value.map(([start]) => start)).toEqual([at("12:15:00"), at("12:17:00"), at("12:18:00")]);
+  });
+
   it("refuses a body of a different form", () => {
     const changes = [{ name: [{ en: "Voltage" }] }, { name: "Frequency" }, { xAxisFormat: "text" }, { timeZone: "CET" }, { xAxisValues: [0] }, { data: "50" }, { data: ["50"], xAxisValues: [0] }, { data: [50], xAxisValues: [500] }, { data: [50], xAxisValues: ["0"] }];
     for (const change of changes) expect(readFile(fileOf(at("12:15:00"), at("12:16:00"), change)), JSON.stringify(change)).toMatchObject({ ok: false, kind: "server" });
@@ -90,9 +96,9 @@ describe("the cover of an outage of the API", () => {
     }
   });
 
-  it("does not read the file when the API answers, or when the API refuses the query", async () => {
+  it("does not read the file when the API answers, or when its answer tells of a change of the API", async () => {
     const answer = { endpoint: "frequency", unit: "Hz", timezone: "UTC", license: ENERGY_CHARTS_LICENSE, available_from: minuteText(at("12:33:00")), available_until: minuteText(at("12:42:00")), data: [] };
-    for (const [api, ok] of [[reply(200, JSON.stringify(answer)), true], [reply(400, "no such region"), false], [reply(403, ""), false]] as const) {
+    for (const [api, ok] of [[reply(200, JSON.stringify(answer)), true], [reply(200, "<html>A new page</html>"), false], [reply(400, "no such region"), false], [reply(403, ""), false]] as const) {
       const { fetch, sent } = fetchOf([api], [reply(200, FILE)]);
       expect((await fetch({ watch: WATCH })).ok).toBe(ok);
       expect(sent).toHaveLength(1);
@@ -126,6 +132,7 @@ describe("the cover of an outage of the API", () => {
     const newest = at("12:41:00");
     const aged = (age: number) => checkCanary(observations.map((observation) => ({ ...observation, fetched: newest + age })));
     expect(checkCanary(observations)).toMatchObject({ pass: true });
+    expect(aged(NEWEST_MAX_AGE_MS + 1).reason).toContain("in the hourly file, because the API did not answer");
     expect(aged(NEWEST_MAX_AGE_MS)).toMatchObject({ pass: true, limit: NEWEST_MAX_AGE_MS });
     expect(aged(NEWEST_MAX_AGE_MS + 1)).toMatchObject({ pass: false, late: true });
   });

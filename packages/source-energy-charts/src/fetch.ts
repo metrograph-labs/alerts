@@ -197,7 +197,8 @@ export function readAnswer(reply: Reply, url: string, series: string, fetched: I
 
 /**
  * This function tells if the file covers a failure of the API. It covers a server that did not answer, a fault of the
- * server and too many requests. A refusal tells of a change of the API that a person must read, so no file hides it.
+ * server and too many requests. A refusal tells of a change of the API that a person must read, so no file hides it. An answer
+ * with a good status and a body that does not parse can also tell of such a change. The caller does not ask for it.
  */
 function isCovered({ kind }: FetchFailure): boolean {
   return kind === "network" || kind === "timeout" || kind === "server" || kind === "rate-limited";
@@ -257,7 +258,7 @@ export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (inp
     const document = await readDocument(requester, { path: queryPath(asked, start), what: "the grid frequency of the past minutes", parse }, undefined, signal);
     // An empty window is a gap of the meter, not a refusal (AL-269). The canary tells of the old series.
     if (!document.ok && isEmptyWindow(document.requested?.answer?.reply)) return { ok: true, observations: [], complete: true, cursor: cursorOf(start) };
-    if (!document.ok) return isCovered(document.failure) ? covered(asked, start, document.failure, signal) : { ok: false, failure: document.failure };
+    if (!document.ok) return document.requested !== undefined && isCovered(document.failure) ? covered(asked, start, document.failure, signal) : { ok: false, failure: document.failure };
     const read = document.value;
     const cursor = read.minutes.length === 0 && !read.complete ? {} : { cursor: cursorOf(oldestMissing(start, read.minutes)) };
     return { ok: true, observations: read.observations, complete: read.complete, ...cursor };

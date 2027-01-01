@@ -146,9 +146,7 @@ describe("createEnergyChartsFetch", () => {
 
   it("fails for a body that does not parse, and for a failure of the server", async () => {
     const cut = await fetchWith([json(LIVE.slice(0, 4000))], LIVE_AT).fetch({ watch: WATCH });
-    // The transport gives the same cut body to the read of the hourly file, so the failure tells of both servers.
-    const message = `truncated or malformed body: ${BASE}${queryPath(LIVE_AT)}. The hourly file also failed: `;
-    expect(cut).toMatchObject({ ok: false, failure: { kind: "network", message: expect.stringContaining(message) as string } });
+    expect(cut).toEqual({ ok: false, failure: { kind: "network", message: `truncated or malformed body: ${BASE}${queryPath(LIVE_AT)}` } });
     const down = await fetchWith([json("{}", 503)], LIVE_AT).fetch({ watch: WATCH });
     expect(down).toMatchObject({ ok: false, failure: { kind: "server" } });
   });
