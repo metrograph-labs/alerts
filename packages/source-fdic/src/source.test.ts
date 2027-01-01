@@ -100,7 +100,7 @@ describe("the source", () => {
     expect(outcome).toMatchObject({ ok: true, complete: true });
     expect(urls).toEqual([`https://api.fdic.gov${FAILURES_PATH}`]);
     expect(source.describe()).toBe(FDIC_DESCRIPTOR);
-    expect(FDIC_DESCRIPTOR).toMatchObject({ kinds: ["market.bank.failure"], auth: "none" });
+    expect(FDIC_DESCRIPTOR).toMatchObject({ kinds: ["market.bank.failure"], auth: "none", listing: "snapshot" });
   });
 
   it("gives a failure for a server error, a cut answer and an answer with no list", async () => {

@@ -13,6 +13,10 @@ export const FDIC_SLOW_AFTER: Duration = 15_000;
 /**
  * The descriptor of the source. It has no canary: a month with no failure is normal. Each answer holds the newest failures of
  * all years, so an empty answer is a failure of the fetch. A failure has no area, so the coverage is the whole Earth.
+ *
+ * Each answer holds all the failures in effect, so the listing is a snapshot. The FDIC can name the acquirer after the first
+ * record. The record then changes, and the old version leaves the list and ends. Without the snapshot, the old version stays in
+ * effect for 30 days, and the incident keeps its higher severity.
  */
 export const FDIC_DESCRIPTOR: SourceDescriptor = {
   id: SOURCE_ID,
@@ -26,4 +30,5 @@ export const FDIC_DESCRIPTOR: SourceDescriptor = {
   interval: FDIC_INTERVAL,
   slowAfter: FDIC_SLOW_AFTER,
   auth: "none",
+  listing: "snapshot",
 };

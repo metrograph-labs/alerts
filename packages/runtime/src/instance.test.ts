@@ -27,6 +27,7 @@ import {
   type DrillConfig,
   type Delivery,
   type EscalationPolicy,
+  type HoldingsConfig,
   type PersonId,
   type PlaceId,
   type ReportId,
@@ -74,7 +75,10 @@ import { CERT_PROVIDERS } from "@mark1russell7/alerts-source-cert-feeds";
 import { CSAF_PROVIDERS } from "@mark1russell7/alerts-source-csaf";
 import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd, periodText } from "@mark1russell7/alerts-source-eia-930";
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { metrics } from "@opentelemetry/api";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
+import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -100,6 +104,7 @@ import { modeEvents } from "./observe.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { partChanges } from "./slots.ts";
 import { KEPT_PAGES } from "./kept-reports.ts";
+import { startTelemetry } from "./telemetry.ts";
 
 // The Flood Warning was sent at 14:54 UTC on 2026-11-14, and it expires at 06:00 UTC on 2026-11-15.
 // The keepalive was sent at 22:44:55 UTC. Thus at T0 the warning is active, and the keepalive is recent.
@@ -3311,5 +3316,87 @@ describe("the context key of an instance (AL-169)", () => {
     // One key of EIA opens two sources: the electric demand and the fuel prices.
     expect(changes).toHaveLength(2);
     for (const change of changes) expect(change).toMatch(/^the new source /u);
+  });
+});
+
+describe("the markets on the signal stream", () => {
+  const other = "person-2" as PersonId;
+  const otherKey = "v".repeat(30);
+  const secrets = store({ ...SECRETS, PUSHOVER_OTHER_KEY: otherKey });
+  /** This function gives a configuration of two persons. Only the first person has holdings. */
+  const held = (holdings: HoldingsConfig): AlertConfig => ({
+    ...CONFIG,
+    people: [{ watch: { person, places: [], rules: [] }, holdings }, { watch: { person: other, places: [place], rules: [] } }],
+    contacts: [...CONFIG.contacts, { person: other, channel: pushover, address: { user: { secret: "PUSHOVER_OTHER_KEY" } } }],
+  });
+  const halt =
+    "<item><title>ABC</title><pubDate>Fri, 13 Nov 2026 05:00:00 GMT</pubDate><ndaq:HaltDate>11/13/2026</ndaq:HaltDate><ndaq:HaltTime>16:50:00.000</ndaq:HaltTime>" +
+    "<ndaq:IssueSymbol>ABC</ndaq:IssueSymbol><ndaq:IssueName>Sample Corp</ndaq:IssueName><ndaq:Market>NASDAQ</ndaq:Market><ndaq:ReasonCode>T1</ndaq:ReasonCode></item>";
+  const bank = { NAME: "Sample Bank", CERT: 90001, CITY: "SAMPLE", PSTALP: "TX", FAILDATE: "11/13/2026", RESTYPE: "FAILURE" };
+
+  it("puts a halt and a bank failure in the merge of the weather, and sends them only to the person who holds them", async () => {
+    const net = network();
+    let failure: Readonly<Record<string, string | number>> = bank;
+    const transport: Transport = async (exchange, signal) => {
+      const { hostname } = new URL(exchange.url);
+      const answer = await net.transport(exchange, signal);
+      if (hostname === "api.fdic.gov") return { ...answer, body: JSON.stringify({ data: [{ data: failure, score: 0 }] }) };
+      if (hostname === "www.nasdaqtrader.com") return { ...answer, body: haltsAnswer().replace("</channel>", `${halt}</channel>`) };
+      return answer;
+    };
+    const { instance, clock, server } = open(secrets, held({ securities: ["ABC"], banks: ["90001"] }), 0, TEST_FETCH_LIMIT, { transport });
+    const seen = async () => {
+      const { view } = await finish(clock, instance.runtime.pass());
+      const of = (code: string) => (view?.incidents ?? []).filter((incident) => incident.kind.code === code);
+      return { weather: of("met.flood.river").length, halts: of("market.halt.security"), failures: of("market.bank.failure") };
+    };
+
+    const first = await seen();
+    expect([first.halts.length, first.failures.length]).toEqual([1, 1]);
+    expect(first.failures[0]).toMatchObject({ severity: "severe", about: [{ system: "fdic-cert", id: "90001", label: "Sample Bank" }] });
+    // The flood warning of the weather is in the same view. The halt is minor, so it is an incident with no message.
+    expect(first.weather).toBe(1);
+    expect(first.halts[0]?.about).toEqual([{ system: "ticker", id: "ABC", label: "Sample Corp" }]);
+    const titles = (key: string) => server.calls.filter((call) => call.fields["user"] === key).map((call) => call.fields["title"]);
+    expect(titles(SECRETS.PUSHOVER_USER_KEY)).toEqual(["Sample Bank (SAMPLE, TX) failed, and the FDIC names no acquiring bank"]);
+    expect(titles(otherKey)).toEqual([expect.stringContaining("Flood Warning")]);
+
+    // The FDIC names the bank that takes the deposits later. The merge joins the two versions of the failure in one incident.
+    failure = { ...bank, BIDNAME: "EXAMPLE NATIONAL BANK" };
+    // Two complete lists with no old version end that version. Thus the incident takes the level of the new version.
+    await clock.advance(20 * MINUTE);
+    await seen();
+    await clock.advance(20 * MINUTE);
+    const second = await seen();
+    expect(second.failures).toHaveLength(1);
+    expect(second.failures[0]?.anchor).toBe(first.failures[0]?.anchor);
+    expect(second.failures[0]?.reports).toHaveLength(2);
+    expect(second.failures[0]?.severity).toBe("moderate");
+  });
+
+  it("names no holding in a request of a source, in a span, in a metric or in a health payload", async () => {
+    // No answer of the fake network has these names. Thus each place with one of them got it from the configuration.
+    const holdings = { securities: ["ZZHELD"], banks: ["7654321"], currencies: ["XTS"], prices: ["held-series"] };
+    const capture = captureTelemetry({ sdk: "external" });
+    const context = startTelemetry({ version: "0.0.0-test", copy: "copy-a", spanProcessors: [new SimpleSpanProcessor({ exporter: capture.spanExporter })], env: {} });
+    const reader = new PullMetricReader();
+    metrics.disable();
+    metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
+    try {
+      const { instance, clock, net, server } = open(secrets, held(holdings));
+      const pass = await finish(clock, instance.runtime.pass());
+      const spans = (await capture.spans()).map((span) => [span.name, span.attributes, span.events, span.status]);
+      const { readings } = await collectReadings(reader, clock.now());
+      const places = { requests: net.exchanges, spans, readings, health: pass.view?.health, messages: server.calls };
+      for (const [name, value] of Object.entries(places)) {
+        const text = JSON.stringify(value);
+        // An empty list proves nothing. Thus each place must hold something.
+        expect(text.length, name).toBeGreaterThan(20);
+        for (const id of Object.values(holdings).flat()) expect(text, name).not.toContain(id);
+      }
+    } finally {
+      metrics.disable();
+      await context.shutdown();
+    }
   });
 });
