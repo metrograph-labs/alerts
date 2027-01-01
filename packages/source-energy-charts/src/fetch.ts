@@ -240,9 +240,12 @@ export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (inp
   /** This function reads the minutes from `start` in the hourly file, after the failure `failure` of the API. */
   const covered = async (asked: Instant, start: Instant, failure: FetchFailure, signal: FetchSignal | undefined): Promise<FetchOutcome> => {
     const file = await files.get({ path: filePath(asked), name: "the hourly file", what: "the hourly file of the grid frequency", parse: ({ body }) => readFile(body) }, signal);
-    if (!file.ok) return { ok: false, failure: { ...failure, message: `${failure.message}. The hourly file also failed: ${file.failure.message}` } };
+    const failed = (why: string): FetchOutcome => ({ ok: false, failure: { ...failure, message: `${failure.message}. The hourly file also failed: ${why}` } });
+    if (!file.ok) return failed(file.failure.message);
     const { fetched, latency, url, status } = file;
     const minutes = file.value.filter(([minute]) => minute >= start);
+    // The server stopped its writes. A pass with no minute hides the failure of the API.
+    if (minutes.length === 0) return failed(`it has no complete minute from ${minuteText(start)}`);
     const observations = minutes.map(([minute, values]): Observation => {
       const body = minuteBody(minute, values, ENERGY_CHARTS_FILE_LICENSE);
       const contentType = "application/json";

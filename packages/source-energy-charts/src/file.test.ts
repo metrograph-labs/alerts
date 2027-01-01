@@ -125,6 +125,9 @@ describe("the cover of an outage of the API", () => {
     const message = outcome.ok ? "" : outcome.failure.message;
     expect(message).toContain("504");
     expect(message).toMatch(/The hourly file also failed: .*404/);
+    // A file that the server wrote last at 12:16 has no minute of the query, which starts at 12:33.
+    const old = await fetchOf([GATEWAY], [reply(200, fileOf(at("11:15:00"), at("12:16:54")))]).fetch({ watch: WATCH });
+    expect(old).toMatchObject({ ok: false, failure: { kind: "server", message: expect.stringContaining("The hourly file also failed: it has no complete minute from 2027-01-01T12:33:00Z") as string } });
   });
 
   it("passes the canary with the age limit of the API, because the server writes the file each minute", async () => {
