@@ -23,6 +23,8 @@ export interface LabelledItem {
 export interface ReaderVerdict {
   readonly kind: string | null;
   readonly cost: number;
+  /** The value `true` tells that a model gave no reading: a failed call, a bad answer or a stop of the cap. The kind is then no judgment of the reader. */
+  readonly unread?: boolean;
 }
 
 /** A reader in a comparison. */
@@ -42,6 +44,8 @@ export interface ReaderScore {
   readonly high: number;
   /** The total cost of the reads. */
   readonly cost: number;
+  /** The count of items with no reading of a model (`ReaderVerdict.unread`). Above 0, the hit rate does not measure the reader. */
+  readonly unread: number;
 }
 
 /**
@@ -53,13 +57,15 @@ export async function compareReaders(items: readonly LabelledItem[], readers: Re
   for (const [name, read] of Object.entries(readers)) {
     let hits = 0;
     let cost = 0;
+    let unread = 0;
     for (const labelled of items) {
       const verdict = await read(labelled.item);
       if (verdict.kind === labelled.kind) hits += 1;
       cost += verdict.cost;
+      if (verdict.unread === true) unread += 1;
     }
     const interval = wilson(hits, items.length);
-    scores.push({ name, n: items.length, hits, rate: items.length === 0 ? 0 : hits / items.length, low: interval.low, high: interval.high, cost });
+    scores.push({ name, n: items.length, hits, rate: items.length === 0 ? 0 : hits / items.length, low: interval.low, high: interval.high, cost, unread });
   }
   return scores;
 }
@@ -75,7 +81,7 @@ export function ladderReader(ladder: Ladder, options: AdapterOptions): ComparedR
   return async (item) => {
     const result = await ladder.read(item, { now: options.now(), spend: options.spend });
     const kind = result.outcome === "keep" && result.reading !== undefined ? result.reading.kind : null;
-    return { kind, cost: result.cost };
+    return { kind, cost: result.cost, unread: result.steps.some((step) => step.status !== "read") };
   };
 }
 
@@ -107,7 +113,7 @@ export function singleModelReader(options: SingleModelOptions): ComparedReader {
       state: { now: options.now(), spend: options.spend },
     });
     const kind = step.status === "read" && step.reading.probability >= options.keepAt ? step.reading.kind : null;
-    return { kind, cost: step.cost };
+    return { kind, cost: step.cost, unread: step.status !== "read" };
   };
 }
 
