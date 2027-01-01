@@ -1093,8 +1093,8 @@ importers:
         specifier: ^0.12.4
         version: 0.12.8(f1d4893174b46d29d47e8237e6c897f1)
       '@mark1russell7/files':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/geo':
         specifier: ^0.5.29
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
@@ -2007,8 +2007,8 @@ importers:
         specifier: workspace:*
         version: link:../fetch
       '@mark1russell7/files':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/geo':
         specifier: ^0.5.22
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
@@ -2090,8 +2090,8 @@ importers:
         specifier: workspace:*
         version: link:../fetch
       '@mark1russell7/files':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.12.0
@@ -2874,8 +2874,8 @@ importers:
         specifier: ^0.9.9
         version: 0.9.18(zod@4.6.7)
       '@mark1russell7/files':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/lag':
         specifier: ^0.5.4
         version: 0.5.4(@opentelemetry/api@1.10.0)
@@ -3664,8 +3664,8 @@ packages:
     resolution: {integrity: sha512-Pb978ZnvlAxzcdWtRtqTGb7mZFCvlNrdKnpZqhxQ7gafzeNGf1JqYFuB4RWiLbJzRuFUWjEoAVG5f2TndCIlSg==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/files@0.1.0':
-    resolution: {integrity: sha512-fLusqxHmmj9l5xy/ZTrTUoBp/hoZwP9kRDvElFcD58FQviSw60UFg8/jyPZIXMD7Yvsw0DgvIATVl+kYPtZy0w==}
+  '@mark1russell7/files@0.2.0':
+    resolution: {integrity: sha512-3l3OF+u/zGqDmoOzXaKrfoTaY1AE/tedQ90FMkVnFeDq3Owvo7gOyc1Hrx+Qzl+fmSGhWWLNy+wX5j0slnVGPA==}
     engines: {node: '>=22'}
 
   '@mark1russell7/geo@0.5.31':
@@ -6997,7 +6997,7 @@ snapshots:
 
   '@mark1russell7/files@0.0.4': {}
 
-  '@mark1russell7/files@0.1.0': {}
+  '@mark1russell7/files@0.2.0': {}
 
   '@mark1russell7/geo@0.5.31(f1d4893174b46d29d47e8237e6c897f1)':
     dependencies:
