@@ -21,6 +21,9 @@ const FIRST_CALL = ["./gap-ledger.ts", "./drill-ledger.ts", "./news-week.ts"];
 // The root entry of the collections: about 190 KB of source text, which the start of the runtime does not need.
 const COLLECTIONS_ROOT = "/node_modules/@mark1russell7/collections/build/index.js";
 
+// The version of the statistics in the URL of one of its files, from the name of its folder in the store of pnpm.
+const STATISTICS = /\/@mark1russell7\+rigor-statistics@([\d.]+)[^/]*\//u;
+
 /** This function gives the URLs of the files that a fresh Node process loads for the modules of this folder, in the order of the load. */
 async function loadedFiles(modules: readonly string[], use = ""): Promise<readonly string[]> {
   const script = [
@@ -54,6 +57,13 @@ describe("the modules that the start of a runtime loads", () => {
     // The read finds the packages: the start always loads these two.
     expect([...names]).toEqual(expect.arrayContaining(["polite-crawler", "@procedures/client"]));
     expect(Object.keys(LAZY).filter((name) => names.has(name))).toEqual([]);
+  });
+
+  it("loads one version of the statistics", { timeout: 60_000 }, async () => {
+    // The core and the collections use this package. With two versions in the lockfile, each start holds the code of the two.
+    const versions = new Set((await loadedFiles(["./index.ts", "./measured-start.ts"])).flatMap((url) => STATISTICS.exec(url)?.[1] ?? []));
+    // An old version of the collections brings the line 0.1. It comes with another package, as the check of the root entry tells.
+    expect([...versions].filter((version) => !version.startsWith("0.1."))).toHaveLength(1);
   });
 
   it("loads the calculation of the ledgers at the first call, not at the start", { timeout: 60_000 }, async () => {
