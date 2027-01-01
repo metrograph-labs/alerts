@@ -41,8 +41,9 @@ import {
   type SpendConfig,
   type TellConfig,
 } from "@mark1russell7/alerts";
+import { embeddedProcess } from "@mark1russell7/service";
 import { CALL_LAST_SENTENCE, type TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
-import { WEBHOOK_CHANNEL, WEBHOOK_EVENT, type WebhookFetch } from "@mark1russell7/alerts-channel-webhook";
+import { parseWebhookSecrets, WEBHOOK_CHANNEL, WEBHOOK_EVENT, type WebhookFetch } from "@mark1russell7/alerts-channel-webhook";
 import { EMAIL_CHANNEL, type EmailRaw, type EmailTransport, type SmtpConnection } from "@mark1russell7/alerts-channel-email";
 import { MESH_CHANNEL, type LineReader, type LinkRunner } from "@mark1russell7/alerts-channel-mesh";
 import { SOUNDER_CHANNEL, type CommandRunner } from "@mark1russell7/alerts-channel-sounder";
@@ -87,7 +88,7 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
+import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, SUPERVISOR_WEBHOOK_KEY, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeat, heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -110,6 +111,7 @@ import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { partChanges } from "./slots.ts";
 import { KEPT_PAGES } from "./kept-reports.ts";
 import { startTelemetry } from "./telemetry.ts";
+import { openRelay } from "./webhook-relay-host.ts";
 
 // The Flood Warning was sent at 14:54 UTC on 2026-11-14, and it expires at 06:00 UTC on 2026-11-15.
 // The keepalive was sent at 22:44:55 UTC. Thus at T0 the warning is active, and the keepalive is recent.
@@ -1985,6 +1987,65 @@ describe("the webhook channel of the instance (AL-55)", () => {
   it("does not start with a name in the field leaveChannels that is not a channel of the instance", () => {
     const copy: CopySettings = { ...CLOUD, leaveChannels: ["web-hook" as ChannelId] };
     expect(messageOf(() => open(store(SECRETS), hooked(false), undefined, undefined, { copy }))).toContain("the field leaveChannels names the channel web-hook.");
+  });
+
+  describe("with a receiver on the computer of the home copy", () => {
+    const MACHINE = { channelReach: { [WEBHOOK_CHANNEL]: "machine" } } as const;
+    const LOCAL_URL = "http://127.0.0.1:8099/hooks/receiver";
+    const local: AlertConfig = { ...hooked(), ...MACHINE, contacts: [...CONFIG.contacts, { person, channel: WEBHOOK_CHANNEL, address: { url: LOCAL_URL } }] };
+    const relayed: CopySettings = { ...CLOUD, peers: [{ id: "home", url: "http://home.example:4751", relayUrl: "http://home.example:4753" }] };
+    const token = "fake-copy-token-".padEnd(32, "0");
+    const secret = store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET, [COPY_TOKEN_KEY]: token });
+
+    it("sends the alert of the cloud copy through the relay when the home copy is down, after the wait of its rank", async () => {
+      const hooks = receiver();
+      const parsed = parseWebhookSecrets(SECRET);
+      if (!parsed.ok) throw new Error(parsed.problem);
+      let wall = T0;
+      // The supervisor of the home copy serves the relay. The home copy has no runtime in this test.
+      const relay = await openRelay({ listen: { host: "127.0.0.1", port: 0 }, token, receiver: { url: LOCAL_URL, secrets: parsed.secrets }, fetch: hooks.fetch, userAgent: "supervisor (test)", wall: () => wall }, (declared) => declared.run({ process: embeddedProcess(), telemetry: false }));
+      try {
+        const relayUrl = new URL(relay.address).origin;
+        const direct: WebhookFetch = async () => {
+          throw new Error("The request went direct.");
+        };
+        const { instance, clock } = open(secret, local, undefined, undefined, { copy: { ...relayed, peers: [{ ...relayed.peers![0]!, relayUrl }] }, webhook: direct, relay: fetch });
+        await finish(clock, instance.runtime.pass());
+        expect(hooks.calls).toEqual([]);
+        for (let pass = 0; pass < 15 && hooks.calls.length === 0; pass += 1) {
+          await clock.advance(MINUTE);
+          wall = clock.now();
+          await finish(clock, instance.runtime.pass());
+        }
+        expect(hooks.calls.map((call) => call.url)).toEqual([LOCAL_URL]);
+        const event = JSON.parse(hooks.calls[0]!.body) as { data: { key: string; title: string } };
+        expect(event.data.title).toContain("Flood Warning");
+        expect(hooks.calls[0]!.headers["webhook-id"]).toBe(event.data.key);
+      } finally {
+        await relay.stop();
+      }
+    });
+
+    it("does not start a copy that serves the relay with no URL of the receiver, or with a URL that no webhook contact has", () => {
+      const copy: CopySettings = { ...ONLY_COPY, relayListen: { host: "100.64.0.1", port: 4753 } };
+      const start = (url: string) => () => open(store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET, [SUPERVISOR_WEBHOOK_KEY]: url }), local, undefined, undefined, { webhook: receiver().fetch, copy });
+      expect(start(LOCAL_URL)).not.toThrow();
+      expect(messageOf(start(""))).toContain("needs the key SUPERVISOR_WEBHOOK_URL");
+      const other = messageOf(start(LOCAL_URL.replace("127.0.0.1", "localhost")));
+      expect(other).toContain("is not the URL of a contact of the channel webhook.");
+      expect(other).not.toContain("localhost");
+    });
+
+    it("does not start with a relay and the channel in leaveChannels, or with no reach machine of the channel", () => {
+      const start = (copy: CopySettings, config: AlertConfig): string => messageOf(() => open(secret, config, undefined, undefined, { webhook: receiver().fetch, relay: fetch, copy }));
+      expect(() => open(secret, local, undefined, undefined, { webhook: receiver().fetch, relay: fetch, copy: relayed })).not.toThrow();
+      // An entry that gives no fetch of the relay does not start. Without this rule, the copy sends to its own loopback host.
+      expect(messageOf(() => open(secret, local, undefined, undefined, { webhook: receiver().fetch, copy: relayed }))).toContain("the instance has no fetch of the relay");
+      expect(start({ ...relayed, leaveChannels: [WEBHOOK_CHANNEL] }, local)).toContain("A copy that leaves the channel sends nothing through the relay.");
+      const { channelReach: _reach, ...unstated } = local;
+      expect(start(relayed, unstated)).toContain("needs the value machine for the channel webhook in channelReach.");
+      expect(() => open(secret, unstated, undefined, undefined, { webhook: receiver().fetch, copy: CLOUD })).not.toThrow();
+    });
   });
 
   it("gives each life-safety message the acknowledgment link of the copy, only with the token and the phone origin", async () => {

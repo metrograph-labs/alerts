@@ -2268,6 +2268,7 @@ export interface CopyPeer {
   readonly id: string;
   readonly url: string;
   readonly billing?: CopyBillingConfig;
+  readonly relayUrl?: string;
 }
 
 ### .#CopyRead
@@ -2285,6 +2286,7 @@ export interface CopySettings {
   readonly rank: number;
   readonly listen?: CopyListen;
   readonly peers?: readonly CopyPeer[];
+  readonly relayListen?: CopyListen;
   readonly pingKey?: string;
   readonly accounts?: Readonly<Record<string, number>>;
   readonly configFrom?: string;
