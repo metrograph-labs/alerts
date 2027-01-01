@@ -6,6 +6,27 @@
       "vitestConfig": "vitest.config.ts",
       "gate": 80,
       "stryker": { "vitest": { "configFile": "vitest.config.ts", "related": false } }
+    },
+    "format-cap": {
+      "dir": "packages/format-cap",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
+      "vitestConfig": "vitest.config.ts",
+      "gate": 76,
+      "stryker": { "vitest": { "configFile": "vitest.config.ts", "related": false } }
+    },
+    "format-nws": {
+      "dir": "packages/format-nws",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
+      "vitestConfig": "vitest.config.ts",
+      "gate": 88,
+      "stryker": { "vitest": { "configFile": "vitest.config.ts", "related": false } }
+    },
+    "news-reader": {
+      "dir": "packages/news-reader",
+      "mutate": ["src/feed.ts", "src/scan.ts", "src/well-formed.ts"],
+      "vitestConfig": "vitest.config.ts",
+      "gate": 76,
+      "stryker": { "vitest": { "configFile": "vitest.config.ts", "related": false } }
     }
   }
 }

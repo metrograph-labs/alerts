@@ -35,10 +35,10 @@ index 00000000..ad99425a
 +  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 +
 +env:
-+  # The plan, one runner for each of the 3 packages of the lane file, the changes job and the gate.
-+  STATED_JOBS: 6
++  # The plan, one runner for each of the 4 packages of the lane file, the changes job and the gate.
++  STATED_JOBS: 7
 +  STATED_JOB_MINUTES: 60
-+  STATED_REASON: one runner for each of the 3 packages of the lane file, a few minutes for each
++  STATED_REASON: one runner for each of the 4 packages of the lane file, a few minutes for each
 +
 +jobs:
 +  changes:
