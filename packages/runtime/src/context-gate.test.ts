@@ -204,7 +204,7 @@ beforeAll(async () => {
     },
     userAgent: "context-gate-test",
     wall: () => wall.now(),
-  });
+  }, (declared) => declared.run({ process: embeddedProcess(), telemetry: false }));
   stops.push(() => relay.stop());
   at.relay = new URL(relay.address).origin;
 });

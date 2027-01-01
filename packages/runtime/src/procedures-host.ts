@@ -20,7 +20,6 @@
  * - With drills, the listener also takes the procedure `alerts.drill.start`. Only the token of the operator gets it.
  * - The face of the intake permits the phone origin of the links in its browser checks. A proxy takes that origin to the listener.
  */
-import { timingSafeEqual } from "node:crypto";
 import { createRegistry, hostPolicy, methodToPath, ms, type Credentials, type Method, type RequestIdentity } from "@procedures/client";
 import { createProcedureHost, httpFace, LOCAL_LISTENER_KNOBS, staticFace, type HostListener, type ProcedureHost, type ProcedureHostFaces } from "@procedures/peer";
 import type { CopyListen } from "@mark1russell7/alerts";
@@ -33,7 +32,7 @@ import { DRILL_START_KEY, drillProcedures, type DrillIntake } from "./drill-inta
 import { DRILL_RUNS_KEY, drillLedgerProcedures, type DrillLedgerReader } from "./drill-ledger-call.ts";
 import { gapLedgerProcedures, UPTIME_GAPS_KEY, type GapLedgerReader } from "./gap-ledger-call.ts";
 import { NEWS_WEEK_KEY, newsWeekProcedures, type NewsWeekReader } from "./news-week-call.ts";
-import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures } from "./exchange-http.ts";
+import { CONFIG_FILES_KEY, ENTRIES_KEY, EXCHANGE_BASE_PATH, EXCHANGE_TOKEN_LENGTH, entriesProcedures, sameToken } from "./exchange-http.ts";
 import type { EntriesSource } from "./peers.ts";
 import { CHECK_IN_KEY, checkInProcedures, type CheckInIntake } from "./checkin-intake.ts";
 import { CHECK_IN_PAGE_FACE, checkInPageFace } from "./checkin-page.ts";
@@ -293,11 +292,4 @@ function identityOf(face: Face | undefined, credentials: Credentials, method: Me
   const matched = face.tokens.find((item) => sameToken(sent, item.token));
   if (matched === undefined || !matched.keys.includes(methodToPath(method).join("."))) return undefined;
   return { principal: { id: matched.principal, via: "token" } };
-}
-
-// The comparison of two tokens in a time that does not depend on the first different character.
-function sameToken(sent: string, token: string): boolean {
-  const a = Buffer.from(sent, "utf8");
-  const b = Buffer.from(token, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
 }

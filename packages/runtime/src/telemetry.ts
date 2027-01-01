@@ -55,15 +55,36 @@ export interface TelemetryOptions {
 /** The name of the file of the settings of the export, in the folder of the private files. */
 export const OTEL_ENV_FILE = "otel.env";
 
+/** The parts of `startTelemetry` that export the signals. */
+type ExportParts = Pick<TelemetryOptions, "spanProcessors" | "meterProvider" | "loggerProvider">;
+
 /**
  * This function gives the span processors, the meter provider and the logger provider of `startTelemetry`. They export the
  * spans, the metrics and the log records of the runtime. With no value in `OTEL_EXPORTER_OTLP_ENDPOINT`, it gives none and it
  * does not load the entry `/node/export`, which loads the exporters. `OTEL_TRACES_EXPORTER=none` gives no span processor,
  * `OTEL_METRICS_EXPORTER=none` gives no meter provider, and `OTEL_LOGS_EXPORTER=none` gives no logger provider.
  */
-export async function runtimeExport(env: NodeJS.ProcessEnv = process.env): Promise<Pick<TelemetryOptions, "spanProcessors" | "meterProvider" | "loggerProvider">> {
+export async function runtimeExport(env: NodeJS.ProcessEnv = process.env): Promise<ExportParts> {
   if (!env["OTEL_EXPORTER_OTLP_ENDPOINT"]) return {};
-  const { exportLoggerProvider, exportMeterProvider, exportSpanProcessors } = await import("@mark1russell7/otel-ts/node/export");
+  return exportWith(await import("@mark1russell7/otel-ts/node/export"), env);
+}
+
+/** The module of the exporters. */
+type ExportModule = typeof import("@mark1russell7/otel-ts/node/export");
+
+/**
+ * This function loads the module of the exporters and the exporters that `env` names. The result gives the parts of
+ * `runtimeExport` with no wait. Thus a caller can hold the variables in the environment for one step of the event loop only.
+ */
+export async function preloadExport(env: NodeJS.ProcessEnv): Promise<(env: NodeJS.ProcessEnv) => ExportParts> {
+  if (!env["OTEL_EXPORTER_OTLP_ENDPOINT"]) return () => ({});
+  const module = await import("@mark1russell7/otel-ts/node/export");
+  await module.preloadOtlpExporters(env);
+  return (now) => exportWith(module, now);
+}
+
+// The parts of the export from the variables of `env`. The function does not wait.
+function exportWith({ exportLoggerProvider, exportMeterProvider, exportSpanProcessors }: ExportModule, env: NodeJS.ProcessEnv): ExportParts {
   const meterProvider = exportMeterProvider({ env });
   const loggerProvider = exportLoggerProvider({ env });
   return {

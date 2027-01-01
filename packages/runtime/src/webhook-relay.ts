@@ -11,12 +11,11 @@
  *   receiver does its own check, and it drops an id that it has already.
  * - The signals of a call hold its outcome and its HTTP status. They hold no URL, no text of the message and no secret.
  */
-import { WEBHOOK_HEADERS, verifyWebhook, type WebhookFetch } from "@mark1russell7/alerts-channel-webhook";
+import { WEBHOOK_HEADERS, verifyWebhook, type WebhookFetch, type WebhookSecret } from "@mark1russell7/alerts-channel-webhook";
 import type { Duration, Instant } from "@mark1russell7/alerts";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { Client, ClientError, createProcedure, HttpTransport, pathToMethod, type AnyProcedure } from "@procedures/client";
 import * as z from "zod";
-import type { LoopReceiver } from "./loop-notice.ts";
 import { asyncProcedureSignals, type SignalSources } from "./procedure-signals.ts";
 import { SERVICE_NAME } from "./telemetry.ts";
 
@@ -87,7 +86,7 @@ export type RelayOutcome = "delivered" | "receiver-refused" | "bad-signature" | 
 /** The options of the relay. */
 export interface WebhookRelayOptions {
   /** The receiver of this copy, and the secrets that check each signature. */
-  readonly receiver: LoopReceiver;
+  readonly receiver: { readonly url: string; readonly secrets: readonly WebhookSecret[] };
   /** The fetch of the request to the receiver. */
   readonly fetch: WebhookFetch;
   /** The User-Agent of the request to the receiver. */

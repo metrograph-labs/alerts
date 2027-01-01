@@ -4,17 +4,23 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createSocketServer, type AddressInfo, type Server as SocketServer } from "node:net";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { COPY_FORMAT, type CopySettings } from "@mark1russell7/alerts";
 import { parseWebhookSecrets, sendWebhookEvent, verifyWebhook, WEBHOOK_HEADERS, type WebhookFetch, type WebhookSecret } from "@mark1russell7/alerts-channel-webhook";
 import { fakeClock } from "@mark1russell7/algebra/clock";
+import { embeddedProcess, type ServiceBuilder } from "@mark1russell7/service";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { EXCHANGE_TOKEN_LENGTH } from "./exchange-http.ts";
-import { openRelay, relayKeeper, relaySetup, RELAY_RETRY, webhookRelayHost, type OpenRelay, type RelayHostOptions } from "./webhook-relay-host.ts";
+import { holdPath, holdText } from "./hold.ts";
+import { hostFolder } from "./host.ts";
+import { openRelay, relayKeeper, relaySetup, RELAY_RETRY, RelayProblem, webhookRelayHost, type OpenRelay, type RelayHostOptions } from "./webhook-relay-host.ts";
 import { RELAY_BASE_PATH, RELAY_BODY_LIMIT, relayBaseUrl, relayedFetch, webhookRelay, type RelayRequest } from "./webhook-relay.ts";
+
+/** The start of a service in the process of the test, as the entry gives it. */
+const startInside = (declared: ServiceBuilder) => declared.run({ process: embeddedProcess(), telemetry: false });
 
 const TOKEN = "fake-copy-token-".padEnd(EXCHANGE_TOKEN_LENGTH, "0");
 const OTHER_TOKEN = "fake-other-token-".padEnd(EXCHANGE_TOKEN_LENGTH, "1");
@@ -70,7 +76,7 @@ async function hub() {
 
 /** This function starts the relay of the home copy for a receiver. */
 async function relayFor(url: string, more: Partial<RelayHostOptions> = {}): Promise<{ readonly relayUrl: string; readonly relay: OpenRelay }> {
-  const relay = await openRelay({ listen: { host: "127.0.0.1", port: 0 }, token: TOKEN, receiver: { url, secrets: SECRETS }, fetch, userAgent: "alerts-runtime (test)", wall: () => Date.now(), ...more });
+  const relay = await openRelay({ listen: { host: "127.0.0.1", port: 0 }, token: TOKEN, receiver: { url, secrets: SECRETS }, fetch, userAgent: "alerts-runtime (test)", wall: () => Date.now(), ...more }, startInside);
   ends.push(relay.stop);
   return { relay, relayUrl: relay.address.slice(0, -RELAY_BASE_PATH.length) };
 }
@@ -232,16 +238,53 @@ describe("the webhook relay of a copy", () => {
 
 describe("the relay of a supervisor", () => {
   const HOME: CopySettings = { format: COPY_FORMAT, id: "home", rank: 0, listen: { host: "100.64.0.1", port: 4751 }, peers: [{ id: "cloud", url: "http://cloud.example.ts.net:4751" }], relayListen: { host: "100.64.0.1", port: 4753 } };
+  const SECRET_TEXT = `whsec_${Buffer.alloc(32, 7).toString("base64")}`;
   const receiver = { url: "http://127.0.0.1:4731/hooks/alerts", secrets: SECRETS };
+  const KEYS: Readonly<Record<string, string>> = { COPY_TOKEN: TOKEN, WEBHOOK_SECRET: SECRET_TEXT, SUPERVISOR_WEBHOOK_URL: receiver.url };
+  const lookup = (more: Readonly<Record<string, string>>) => (name: string) => ({ ...KEYS, ...more })[name];
+
+  /** This function gives a free loopback port. */
+  async function freePort(): Promise<number> {
+    const free = createSocketServer();
+    await new Promise<void>((resolve) => free.listen(0, "127.0.0.1", resolve));
+    const { port } = free.address() as AddressInfo;
+    await new Promise((resolve) => free.close(resolve));
+    return port;
+  }
+
+  /** This function makes the folder of a home copy with a relay, and gives the folder and the URL of its relay. */
+  async function homeFolder(hubUrl: string) {
+    const home = await mkdtemp(join(tmpdir(), "alerts-relay-"));
+    ends.push(() => rm(home, { recursive: true, force: true }));
+    const port = await freePort();
+    const copy = JSON.stringify({ ...HOME, relayListen: { host: "127.0.0.1", port } });
+    await writeFile(join(home, "copy.json"), copy);
+    await writeFile(join(home, "secrets.env"), `COPY_TOKEN=${TOKEN}\nWEBHOOK_SECRET=${SECRET_TEXT}\nSUPERVISOR_WEBHOOK_URL=${hubUrl}\n`);
+    return { home, copy, relayUrl: `http://127.0.0.1:${String(port)}` };
+  }
 
   it("needs the field relayListen, the receiver and the token, and no problem holds a value", () => {
     const { relayListen, ...without } = HOME;
-    expect(relaySetup(without, () => TOKEN, receiver)).toBeUndefined();
-    expect(relaySetup(HOME, () => TOKEN, receiver)).toEqual({ listen: relayListen, token: TOKEN, receiver });
-    expect(relaySetup(HOME, () => TOKEN, undefined)).toEqual({ problem: expect.stringContaining("SUPERVISOR_WEBHOOK_URL") });
-    const short = relaySetup(HOME, () => "short-token", receiver);
-    expect(short).toEqual({ problem: expect.stringContaining("COPY_TOKEN") });
-    expect(JSON.stringify(short)).not.toContain("short-token");
+    expect(relaySetup(without, lookup({}))).toBeUndefined();
+    expect(relaySetup(HOME, lookup({}))).toEqual({ listen: relayListen, token: TOKEN, receiver });
+    const problems: ReadonlyArray<readonly [Record<string, string>, string]> = [
+      [{ SUPERVISOR_WEBHOOK_URL: "" }, "The relay needs the key SUPERVISOR_WEBHOOK_URL"],
+      [{ COPY_TOKEN: "short-value" }, "The relay needs the key COPY_TOKEN"],
+      // A bad secret names its own key, and not the key of the URL.
+      [{ WEBHOOK_SECRET: "whsec_short-value!" }, "The value of WEBHOOK_SECRET is not a list of secrets"],
+    ];
+    for (const [keys, text] of problems) {
+      const thrown = (() => {
+        try {
+          return relaySetup(HOME, lookup(keys));
+        } catch (error) {
+          return error;
+        }
+      })();
+      expect(thrown).toBeInstanceOf(RelayProblem);
+      expect(String(thrown)).toContain(text);
+      expect(String(thrown)).not.toContain("short-value");
+    }
     expect(() => webhookRelayHost({ listen: HOME.relayListen!, token: "short-token", receiver, fetch, userAgent: "x", wall: () => 0 })).toThrow(/fewer than 32/u);
   });
 
@@ -267,7 +310,7 @@ describe("the relay of a supervisor", () => {
     }
     await keeper.idle();
     expect(starts).toBe(3);
-    expect(lines).toEqual([expect.stringContaining("warn The webhook relay of this copy did not start (EADDRNOTAVAIL)."), "log The webhook relay of this copy listens."]);
+    expect(lines).toEqual(["warn The webhook relay of this copy did not start. It starts again each 60 s. The cause is EADDRNOTAVAIL.", "log The webhook relay of this copy listens."]);
     expect(lines.join()).not.toContain("100.64");
     await keeper.stop();
     expect(stops).toBe(1);
@@ -285,34 +328,50 @@ describe("the relay of a supervisor", () => {
     await new Promise<void>((resolve) => blocker.listen(0, "127.0.0.1", resolve));
     const listen = { host: "127.0.0.1", port: (blocker.address() as AddressInfo).port };
     const options: RelayHostOptions = { listen, token: TOKEN, receiver, fetch, userAgent: "x", wall: () => Date.now() };
-    await expect(openRelay(options)).rejects.toThrow(/EADDRINUSE/u);
+    await expect(openRelay(options, startInside)).rejects.toThrow(/EADDRINUSE/u);
     await new Promise((resolve) => blocker.close(resolve));
-    const relay = await openRelay(options);
+    const relay = await openRelay(options, startInside);
     expect(new URL(relay.address).port).toBe(String(listen.port));
     await relay.stop();
   });
 
-  it("serves the relay from the files of the copy while no runtime runs", async () => {
+  it("serves the relay from the supervisor while a hold keeps the runtime down, and stops it with the supervisor", async () => {
     const hubServer = await hub();
-    const home = await mkdtemp(join(tmpdir(), "alerts-relay-"));
-    ends.push(() => rm(home, { recursive: true, force: true }));
-    const free = createSocketServer();
-    await new Promise<void>((resolve) => free.listen(0, "127.0.0.1", resolve));
-    const { port } = free.address() as AddressInfo;
-    await new Promise((resolve) => free.close(resolve));
-    await writeFile(join(home, "copy.json"), JSON.stringify({ ...HOME, relayListen: { host: "127.0.0.1", port } }));
-    await writeFile(join(home, "secrets.env"), `COPY_TOKEN=${TOKEN}\nWEBHOOK_SECRET=whsec_${Buffer.alloc(32, 7).toString("base64")}\nSUPERVISOR_WEBHOOK_URL=${hubServer.url}\n`);
+    const { home, relayUrl } = await homeFolder(hubServer.url);
+    const { supervisor } = await import("./supervise.ts");
+    // The hold mark of a deploy: the supervisor starts no runtime.
+    await mkdir(hostFolder(home), { recursive: true });
+    await writeFile(holdPath(hostFolder(home)), holdText({ token: "test", until: Date.now() + 10 * 60_000 }));
+    const life = await startInside(supervisor(home, startInside));
+    try {
+      await life.started;
+      await expect.poll(async () => (await send(relayUrl, hubServer.url)).ok, { timeout: 5_000 }).toBe(true);
+      expect(hubServer.notices).toEqual([{ role: "alerts", title: "Flood Warning – é" }]);
+    } finally {
+      await life.shutdown("the test ended");
+      await life.done;
+    }
+    expect(await send(relayUrl, hubServer.url)).toMatchObject({ ok: false, kind: "network" });
+  });
+
+  it("starts the relay after a correction of a bad file, and has none with no field relayListen", async () => {
+    const hubServer = await hub();
+    const { home, copy, relayUrl } = await homeFolder(hubServer.url);
+    const clock = fakeClock(0);
     const lines: string[] = [];
-    const out = { log: (text: string) => lines.push(text), warn: (text: string) => lines.push(text), error: (text: string) => lines.push(text) };
+    const line = (text: string): void => void lines.push(text);
     const { relayOf } = await import("./supervise.ts");
-    const relay = await relayOf(home, fakeClock(0), out);
+    await writeFile(join(home, "copy.json"), copy.slice(1));
+    const relay = await relayOf(home, clock, { log: line, warn: line, error: line }, startInside);
     ends.push(async () => relay?.stop());
     await relay?.ready();
-    expect(lines).toEqual(["The webhook relay of this copy listens."]);
-    expect(await send(`http://127.0.0.1:${String(port)}`, hubServer.url)).toMatchObject({ ok: true });
-    expect(hubServer.notices).toHaveLength(1);
-    // A copy with no field relayListen has no relay.
+    expect(lines).toEqual([expect.stringMatching(/did not start\. .*The file copy\.json/u)]);
+    await writeFile(join(home, "copy.json"), copy);
+    await clock.advance(RELAY_RETRY);
+    await relay?.ready();
+    expect(lines.slice(1)).toEqual(["The webhook relay of this copy listens."]);
+    expect(await send(relayUrl, hubServer.url)).toMatchObject({ ok: true });
     await writeFile(join(home, "copy.json"), JSON.stringify({ format: COPY_FORMAT, id: "home", rank: 0 }));
-    expect(await relayOf(home, fakeClock(0), out)).toBeUndefined();
+    expect(await relayOf(home, clock, { log: line, warn: line, error: line }, startInside)).toBeUndefined();
   });
 });

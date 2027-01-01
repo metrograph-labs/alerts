@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseWebhookSecrets, sendWebhookEvent } from "@mark1russell7/alerts-channel-webhook";
+import { embeddedProcess } from "@mark1russell7/service";
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { metrics } from "@opentelemetry/api";
@@ -43,7 +44,7 @@ it("gives each call of the relay a span, a log record and the histogram with its
   const server = createServer((request, response) => void request.resume().on("end", () => response.writeHead(statuses.shift() ?? 204).end()));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/hooks/private-path`;
-  const relay = await openRelay({ listen: { host: "127.0.0.1", port: 0 }, token: TOKEN, receiver: { url, secrets: secretsOf(SECRET) }, fetch, userAgent: "test", wall: () => Date.now() });
+  const relay = await openRelay({ listen: { host: "127.0.0.1", port: 0 }, token: TOKEN, receiver: { url, secrets: secretsOf(SECRET) }, fetch, userAgent: "test", wall: () => Date.now() }, (declared) => declared.run({ process: embeddedProcess(), telemetry: false }));
   try {
     const through = relayedFetch({ relayUrl: new URL(relay.address).origin, token: TOKEN, direct: fetch });
     const send = (to: string, secret: string) => sendWebhookEvent({ secrets: secretsOf(secret), fetch: through }, { url: to, type: "alert.message", id: "key-of-a-person", data: { title: "A private title" } });
@@ -75,11 +76,19 @@ it("gives each call of the relay a span, a log record and the histogram with its
     metrics.disable();
   }
 
-  // The settings of the file are in the environment only at the start of the telemetry, because the runtime reads the file itself.
+  // No other step of the process sees the settings of the file in the environment, because a runtime that starts then keeps them.
   const home = await mkdtemp(join(tmpdir(), "alerts-relay-otel-"));
   await writeFile(join(home, "otel.env"), "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:9\nOTEL_TRACES_EXPORTER=none\nOTEL_METRICS_EXPORTER=none\nOTEL_LOGS_EXPORTER=none\n");
   const env: NodeJS.ProcessEnv = { OTEL_LOGS_EXPORTER: "none" };
-  const started = await relayTelemetry(home, "home", env);
+  let ended = false;
+  const starting = relayTelemetry(home, "home", env).finally(() => (ended = true));
+  const seen = new Set<string>();
+  for (let step = 0; !ended; step += 1) {
+    for (const name of Object.keys(env)) seen.add(name);
+    await (step % 2 === 0 ? Promise.resolve() : new Promise((resolve) => setImmediate(resolve)));
+  }
+  const started = await starting;
+  expect([...seen]).toEqual(["OTEL_LOGS_EXPORTER"]);
   expect(env).toEqual({ OTEL_LOGS_EXPORTER: "none" });
   await started.shutdown();
   await rm(home, { recursive: true });

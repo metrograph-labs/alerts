@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { ONLY_COPY } from "@mark1russell7/alerts";
 import type { Clock } from "@mark1russell7/algebra/clock";
 import type { Logger, ServiceBuilder } from "@mark1russell7/service";
+import type { StartInside } from "./webhook-relay-host.ts";
 import { discoveryOf, type GroupSupervisor, nodeHostPorts, removeDiscovery, superviseGroup, writeDiscovery } from "@mark1russell7/service/host";
 import { parseSecrets, readText, SECRETS_FILE } from "./config.ts";
 import { readCopySettings } from "./copy.ts";
@@ -76,40 +77,36 @@ export interface SupervisorRelay {
 
 /**
  * This function starts the webhook relay of the copy, when `copy.json` has the field `relayListen`. It loads the modules of
- * the relay only then. A problem writes one warning and gives no relay, because a relay does not stop the supervisor.
+ * the relay only then. A problem writes a warning and the start goes again, because a relay does not stop the supervisor.
+ * A file `copy.json` with a bad text is such a problem too, because its good text can have the field.
  */
-export async function relayOf(home: string, clock: Clock, out: Output): Promise<SupervisorRelay | undefined> {
-  const copy = await readCopySettings(home);
-  // The notifier and the runtime tell a bad file.
-  if (copy.tag === "err" || copy.value.relayListen === undefined) return undefined;
-  try {
-    const { openRelay, relayKeeper, relaySetup, relayTelemetry } = await import("./webhook-relay-host.ts");
+export async function relayOf(home: string, clock: Clock, out: Output, start: StartInside): Promise<SupervisorRelay | undefined> {
+  const first = await readCopySettings(home);
+  if (first.tag === "ok" && first.value.relayListen === undefined) return undefined;
+  const { openRelay, relayKeeper, RelayProblem, relaySetup, relayTelemetry } = await import("./webhook-relay-host.ts");
+  let telemetry: { readonly shutdown: () => Promise<void> } | undefined;
+  const open = async () => {
+    const copy = await readCopySettings(home);
+    if (copy.tag === "err") throw new RelayProblem(copy.error.join(" "));
     const secrets = parseSecrets(await readText(() => readFile(join(home, SECRETS_FILE), "utf8")));
-    const secret = (name: string): string | undefined => (secrets.tag === "ok" ? secrets.value[name] : undefined);
-    const receiver = loopReceiver(secret);
-    const setup = relaySetup(copy.value, secret, receiver.tag === "ok" ? receiver.value : undefined);
+    if (secrets.tag === "err") throw new RelayProblem(secrets.error.join(" "));
+    const setup = relaySetup(copy.value, (name) => secrets.value[name]);
     if (setup === undefined) return undefined;
-    if ("problem" in setup) {
-      out.warn(`The supervisor has no webhook relay. ${setup.problem}`);
-      return undefined;
-    }
-    const telemetry = await relayTelemetry(home, copy.value.id).catch(() => {
+    telemetry ??= await relayTelemetry(home, copy.value.id).catch(() => {
       out.warn("The webhook relay has no telemetry, because its start failed.");
-      return undefined;
+      return { shutdown: () => Promise.resolve() };
     });
-    const keeper = relayKeeper({ open: () => openRelay({ ...setup, fetch, userAgent: WEBHOOK_USER_AGENT, wall: () => Date.now() }), clock, log: (text) => out.log(text), warn: (text) => out.warn(text) });
-    keeper.start();
-    return {
-      ready: keeper.idle,
-      stop: async () => {
-        await keeper.stop();
-        await telemetry?.shutdown();
-      },
-    };
-  } catch (error) {
-    out.warn(`The supervisor has no webhook relay, because its start failed (${error instanceof Error ? error.name : "no error"}).`);
-    return undefined;
-  }
+    return openRelay({ ...setup, fetch, userAgent: WEBHOOK_USER_AGENT, wall: () => Date.now() }, start);
+  };
+  const keeper = relayKeeper({ open, clock, log: (text) => out.log(text), warn: (text) => out.warn(text) });
+  keeper.start();
+  return {
+    ready: keeper.idle,
+    stop: async () => {
+      await keeper.stop();
+      await telemetry?.shutdown();
+    },
+  };
 }
 
 /**
@@ -136,9 +133,10 @@ function plannedStop(home: string): () => boolean {
 
 /**
  * This function makes the service of the supervisor for the folder of the private files. The service
- * starts the group, and its shutdown stops the group. The entry `main.ts` starts the service.
+ * starts the group, and its shutdown stops the group. The entry `main.ts` starts the service, and `start` starts the service
+ * of the webhook relay inside the same process.
  */
-export function supervisor(argument: string | undefined): ServiceBuilder {
+export function supervisor(argument: string | undefined, start: StartInside): ServiceBuilder {
   // A console argument can be `~/x` or `./x`. The runtime gets the resolved folder, thus its files are the files of the supervisor.
   const home = supervisorHome(argument, process.cwd());
   // The supervisor writes its log to its output. Each line starts with the time of the wall clock (AL-120).
@@ -218,15 +216,15 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
         locked: (work) => withDeployLock(join(host, DEPLOY_LOCK_FILE), ports, work),
       });
       await writeDiscovery(discovery, discoveryOf({}, ports), ports);
-      // The relay starts before the group, because its telemetry changes the environment for a short time.
-      relay = await relayOf(home, ports.clock, out);
+      // The start of the group does not wait for the listener of the relay.
+      relay = await relayOf(home, ports.clock, out, start);
       await hold.start();
     },
     stop: async () => {
       hold.end();
-      await group?.stop();
+      // The relay stops next to the group. Thus the two stops have the time of the longer one, and not the sum.
+      await Promise.all([group?.stop(), relay?.stop()]);
       notifier?.stop();
-      await relay?.stop();
       await removeDiscovery(discovery, ports);
     },
   }, consoleWatch);

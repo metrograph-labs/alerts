@@ -41,6 +41,7 @@ import {
   type SpendConfig,
   type TellConfig,
 } from "@mark1russell7/alerts";
+import { embeddedProcess } from "@mark1russell7/service";
 import { CALL_LAST_SENTENCE, type TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
 import { parseWebhookSecrets, WEBHOOK_CHANNEL, WEBHOOK_EVENT, type WebhookFetch } from "@mark1russell7/alerts-channel-webhook";
 import { EMAIL_CHANNEL, type EmailRaw, type EmailTransport, type SmtpConnection } from "@mark1russell7/alerts-channel-email";
@@ -110,7 +111,6 @@ import { partChanges } from "./slots.ts";
 import { KEPT_PAGES } from "./kept-reports.ts";
 import { startTelemetry } from "./telemetry.ts";
 import { openRelay } from "./webhook-relay-host.ts";
-import { relayedFetch } from "./webhook-relay.ts";
 
 // The Flood Warning was sent at 14:54 UTC on 2026-11-14, and it expires at 06:00 UTC on 2026-11-15.
 // The keepalive was sent at 22:44:55 UTC. Thus at T0 the warning is active, and the keepalive is recent.
@@ -1983,22 +1983,22 @@ describe("the webhook channel of the instance (AL-55)", () => {
     const LOCAL_URL = "http://127.0.0.1:4731/hooks/alerts";
     const local: AlertConfig = { ...hooked(), ...MACHINE, contacts: [...CONFIG.contacts, { person, channel: WEBHOOK_CHANNEL, address: { url: LOCAL_URL } }] };
     const relayed: CopySettings = { ...CLOUD, peers: [{ id: "home", url: "http://home.example:4751", relayUrl: "http://home.example:4753" }] };
-    const secret = store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET });
+    const token = "fake-copy-token-".padEnd(32, "0");
+    const secret = store({ ...SECRETS, [WEBHOOK_SECRET_KEY]: SECRET, [COPY_TOKEN_KEY]: token });
 
     it("sends the alert of the cloud copy through the relay when the home copy is down, after the wait of its rank", async () => {
       const hooks = receiver();
-      const token = "fake-copy-token-".padEnd(32, "0");
       const parsed = parseWebhookSecrets(SECRET);
       if (!parsed.ok) throw new Error(parsed.problem);
       let wall = T0;
       // The supervisor of the home copy serves the relay. The home copy has no runtime in this test.
-      const relay = await openRelay({ listen: { host: "127.0.0.1", port: 0 }, token, receiver: { url: LOCAL_URL, secrets: parsed.secrets }, fetch: hooks.fetch, userAgent: "supervisor (test)", wall: () => wall });
+      const relay = await openRelay({ listen: { host: "127.0.0.1", port: 0 }, token, receiver: { url: LOCAL_URL, secrets: parsed.secrets }, fetch: hooks.fetch, userAgent: "supervisor (test)", wall: () => wall }, (declared) => declared.run({ process: embeddedProcess(), telemetry: false }));
       try {
         const relayUrl = new URL(relay.address).origin;
         const direct: WebhookFetch = async () => {
           throw new Error("The request went direct.");
         };
-        const { instance, clock } = open(secret, local, undefined, undefined, { copy: { ...relayed, peers: [{ ...relayed.peers![0]!, relayUrl }] }, webhook: relayedFetch({ relayUrl, token, direct }) });
+        const { instance, clock } = open(secret, local, undefined, undefined, { copy: { ...relayed, peers: [{ ...relayed.peers![0]!, relayUrl }] }, webhook: direct, relay: fetch });
         await finish(clock, instance.runtime.pass());
         expect(hooks.calls).toEqual([]);
         for (let pass = 0; pass < 15 && hooks.calls.length === 0; pass += 1) {
@@ -2016,8 +2016,10 @@ describe("the webhook channel of the instance (AL-55)", () => {
     });
 
     it("does not start with a relay and the channel in leaveChannels, or with no reach machine of the channel", () => {
-      const start = (copy: CopySettings, config: AlertConfig): string => messageOf(() => open(secret, config, undefined, undefined, { webhook: receiver().fetch, copy }));
-      expect(() => open(secret, local, undefined, undefined, { webhook: receiver().fetch, copy: relayed })).not.toThrow();
+      const start = (copy: CopySettings, config: AlertConfig): string => messageOf(() => open(secret, config, undefined, undefined, { webhook: receiver().fetch, relay: fetch, copy }));
+      expect(() => open(secret, local, undefined, undefined, { webhook: receiver().fetch, relay: fetch, copy: relayed })).not.toThrow();
+      // An entry that gives no fetch of the relay does not start. Without this rule, the copy sends to its own loopback host.
+      expect(messageOf(() => open(secret, local, undefined, undefined, { webhook: receiver().fetch, copy: relayed }))).toContain("the instance has no fetch of the relay");
       expect(start({ ...relayed, leaveChannels: [WEBHOOK_CHANNEL] }, local)).toContain("A copy that leaves the channel sends nothing through the relay.");
       const { channelReach: _reach, ...unstated } = local;
       expect(start(relayed, unstated)).toContain("needs the value machine for the channel webhook in channelReach.");

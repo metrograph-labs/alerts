@@ -1206,8 +1206,8 @@ The procedure is `alerts.webhook.relay`, at the path `/relay` of the listener. I
 
 - The relay does not sign. The receiver does its own check, and it drops an id that it has already. Thus two copies give one notice.
 - The rank wait stays the same. A copy does not send a message that the joined ledger has already.
-- A relay that does not start does not stop the supervisor. The supervisor writes one warning, and it starts the relay again each 60 seconds.
-- The supervisor reads the fields and the keys at its start. A change takes effect at the next start of the supervisor.
+- A relay that does not start does not stop the supervisor. The supervisor writes a warning for each new cause. It reads the files and starts the relay again each 60 seconds.
+- After a start of the relay, a change of the fields or the keys takes effect at the next start of the supervisor.
 - Each call has a span, a log record and an entry of `rpc.server.call.duration`. The export uses `otel.env` of the near copy, with the service name `alerts-supervisor`.
 - When the near computer is off, the receiver and the relay are off too. Then the receiver gets nothing, and the first check of the other copy tells the failure.
 - An older runtime refuses the two fields. Add them only after each copy has the code that reads them.
@@ -2281,7 +2281,7 @@ The two slots keep each start on the code of one commit:
 The supervisor keeps the code of its own start:
 
 - The supervisor loads its own files only at its start. A swap and a restart of the runtime do not change them.
-- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts`, `host.ts`, `standby.ts` and `hold.ts`) and the version of `@mark1russell7/service`.
+- The parts of the supervisor are the files of `SUPERVISOR_FILES` (`supervise.ts`, `host.ts`, `standby.ts`, `hold.ts`, `webhook-relay-host.ts` and `webhook-relay.ts`) and the version of `@mark1russell7/service`.
 - `host.ts` gives the ready spec, and `@mark1russell7/service` measures the window. Thus a change of the ready window is a change of the supervisor.
 - The supervisor measures each start of the runtime from its spawn to the first pass of `/readiness`. The file `host/runtime.ready.json` keeps the last 20 times (AL-84).
 - The window is 120 s until 5 ready starts. Then it is the worst time plus the worst minus the best, from 35 s to 10 minutes.

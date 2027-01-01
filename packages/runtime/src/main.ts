@@ -57,7 +57,7 @@ import { newsModelAsk, newsModelRule } from "./news-ask.ts";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
 import { loadOtelEnv } from "@mark1russell7/otel-ts/node/env";
-import type { ServiceBuilder } from "@mark1russell7/service";
+import { embeddedProcess, type ServiceBuilder } from "@mark1russell7/service";
 import { nodeHostPorts } from "@mark1russell7/service/host";
 import { checkIntegrityInBackground, type CheckpointWorker, type FoldSnapshot } from "@mark1russell7/sqlite";
 import { countOf, errorMessage } from "@mark1russell7/text";
@@ -658,9 +658,6 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   };
   const newsRule = copy.news?.cap === undefined ? undefined : newsModelRule(secret);
   const modelRule = newsRule?.tag === "ok" ? newsRule.value : undefined;
-  // A receiver on the computer of another copy gets the webhook requests of this copy through the relay of that copy.
-  const relayUrl = peers.find((peer) => peer.relayUrl !== undefined)?.relayUrl;
-  const webhookFetch = relayUrl === undefined || token === undefined ? fetch : (await import("./webhook-relay.ts")).relayedFetch({ relayUrl, token, direct: fetch });
   const instance = openInstance({
     config,
     secret,
@@ -681,7 +678,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     pushoverReserveNotices,
     // The Twilio calls and the read of the balance. The cap of the spend counts in quotas.sqlite.
     twilio: fetch,
-    webhook: webhookFetch,
+    webhook: fetch,
+    relay: fetch,
     email: smtpTransport,
     // The stage of the slot writes the outage bundles to this file. A deploy reads it, thus it starts no esbuild (AL-112).
     outageBundles: fileBundleStore(OUTAGE_BUNDLE_FILE),
@@ -1013,14 +1011,16 @@ if (mode === "key") {
 const signal = signalWarning();
 if (signal !== null) out.warn(signal);
 
+// The webhook relay of a supervisor is a service inside this process. It adds no signal handler, and it does not end the process.
+const startInside = (declared: ServiceBuilder) => declared.run({ process: embeddedProcess(), telemetry: false });
 // The process exits after the shutdown of the service.
-const started = mode === "supervise" ? supervisor(process.argv[3]) : await runtime(mode === "fold", mode === "fold" ? foldPick(process.argv[3]) : undefined);
+const started = mode === "supervise" ? supervisor(process.argv[3], startInside) : await runtime(mode === "fold", mode === "fold" ? foldPick(process.argv[3]) : undefined);
 // The mode fold has no service. Its timers of the telemetry and of the watches end with the process.
 if (started === undefined) {
   await blockWatch?.stop();
   process.exit(0);
 }
 // The runtime starts its own context of the telemetry, thus `run()` starts no second one. The supervisor starts no context,
-// so that its memory on a small host stays the same.
+// so that its memory on a small host stays the same. Only a webhook relay starts one.
 await started.run(mode === "supervise" ? { telemetry: false } : undefined);
 await blockWatch?.stop();
