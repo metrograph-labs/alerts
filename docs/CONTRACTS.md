@@ -1393,6 +1393,24 @@ The repeated ends of one copy are one incident of its first check (`repeated-end
 - A cloud copy runs far from the places. Thus one storm or one power cut does not stop the two copies.
 - A change of the supervisor needs a restart of the unit. The section "The deploy of new code" tells the steps.
 
+## The mutation run
+
+The lane file `mutation.json` names the packages whose tests have a mutation score, and the lowest score of each one. The section "Mutation" of [`CI.md`](../CI.md) tells how the lane works.
+
+No workflow starts the lane yet, so CI does not hold these scores. The patch `notes/mutation-lane.patch` adds the workflow. To start the lane in CI, a maintainer does these steps:
+
+1. Start `git apply notes/mutation-lane.patch`.
+2. Delete the patch and this step list.
+3. Start one full run, and compare each score with its lowest score.
+
+To calculate the score of one package on a computer, for example `fetch`, use these commands:
+
+```sh
+pnpm exec rigor-mutation config fetch --out "$PWD/packages/fetch/reports/mutation/stryker.json"
+cd packages/fetch && pnpm exec stryker run reports/mutation/stryker.json
+cd ../.. && pnpm exec rigor-mutation scores fetch
+```
+
 ## The taxonomy
 
 `TAXONOMY` of the core holds each kind code, its plain name and a summary of one sentence. A code is dotted, for example `met.flood.flash`.
