@@ -35,7 +35,7 @@ function capKey(xml: string): { key: CorrelationKey | undefined; id: string } {
   const read = readCap(xml);
   if (!read.ok) throw new Error(`the IPAWS copy does not read: ${read.reason}`);
   const chosen = chooseInfo(read.alert.infos);
-  const vtec = (chosen?.info.parameters ?? []).filter((pair) => pair.valueName === "VTEC").map((pair) => pair.value);
+  const vtec = (chosen?.parameters ?? []).filter((pair) => pair.valueName === "VTEC").map((pair) => pair.value);
   return { key: keyOf(vtec, read.alert.sent), id: read.alert.identifier };
 }
 

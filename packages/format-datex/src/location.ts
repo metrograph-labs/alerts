@@ -6,8 +6,7 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
-import { ENTITY_ACTION, EntityDecoder } from "@nodable/entities";
-import { XMLParser } from "fast-xml-parser";
+import { xmlParser } from "@mark1russell7/alerts-news-reader/xml";
 
 /** A WGS 84 point of a location. */
 export interface DatexPoint {
@@ -31,17 +30,7 @@ export const MAX_LOCATION_POINTS = 256;
 /** The deepest level of elements that the reader examines in one location. */
 const MAX_DEPTH = 32;
 
-const parser = new XMLParser({
-  ignoreAttributes: true,
-  removeNSPrefix: true,
-  parseTagValue: false,
-  trimValues: true,
-  entityDecoder: new EntityDecoder({
-    numericAllowed: true,
-    onInputEntity: () => ENTITY_ACTION.BLOCK,
-    onExternalEntity: () => ENTITY_ACTION.BLOCK,
-  }),
-});
+const parse = xmlParser({ ignoreAttributes: true, removeNSPrefix: true, trimValues: true });
 
 /** This function gives the point of a latitude and a longitude, or `undefined` for a value out of its range. */
 function pointOf(latitude: number, longitude: number): DatexPoint | undefined {
@@ -108,12 +97,9 @@ function thin(points: readonly DatexPoint[]): readonly DatexPoint[] {
  */
 export function readLocation(text: string | undefined): RecordLocation | undefined {
   if (text === undefined || text.includes("<!DOCTYPE")) return undefined;
-  let document: unknown;
-  try {
-    document = parser.parse(`<location>${text}</location>`);
-  } catch {
-    return undefined;
-  }
+  const parsed = parse(`<location>${text}</location>`);
+  if (!parsed.ok) return undefined;
+  const { document } = parsed;
   const found: DatexPoint[] = [];
   const line = gather(isRecord(document) ? document["location"] : undefined, found, 0);
   const points = found.filter((point, index) => index === 0 || point.latitude !== found[index - 1]!.latitude || point.longitude !== found[index - 1]!.longitude);

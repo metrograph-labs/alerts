@@ -13,11 +13,11 @@ const infosOf = (xml: string): readonly CapInfo[] => {
 const INFOS = infosOf(readFileSync(new URL("../fixtures/pairs/kewx-ff-w-0108-new.ipaws.xml", import.meta.url), "utf8"));
 
 /** This function gives info blocks in the languages of the list, with the fields of the fixture. */
-const inLanguages = (...languages: string[]): CapInfo[] => languages.map((language) => ({ ...(INFOS[0] as CapInfo), language }));
+const inLanguages = (...languages: string[]): CapInfo[] => languages.map((language, index) => ({ ...(INFOS[0] as CapInfo), index, language }));
 
 describe("chooseInfo", () => {
   it("chooses en-US when the configuration gives no language", () => {
-    expect(chooseInfo(INFOS)).toMatchObject({ index: 0, sameLanguage: 1, info: { language: "en-US" } });
+    expect(chooseInfo(INFOS)).toMatchObject({ index: 0, language: "en-US" });
   });
 
   it("chooses the first language of the list that a block has", () => {
@@ -37,10 +37,6 @@ describe("chooseInfo", () => {
 
   it("chooses the first block when no language matches", () => {
     expect(chooseInfo(INFOS, ["de-DE"])?.index).toBe(0);
-  });
-
-  it("counts the blocks in the language of the chosen block", () => {
-    expect(chooseInfo(inLanguages("en-US", "es-US", "en-US"))?.sameLanguage).toBe(2);
   });
 
   it("gives no block for a message with no info block", () => {
