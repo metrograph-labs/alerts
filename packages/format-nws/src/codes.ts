@@ -8,7 +8,7 @@
  * starts with the postal code of its state. Thus a source finds the state of an area from its codes.
  */
 
-import { STATE_FIPS, STATE_POSTAL, type RegionCode } from "@mark1russell7/alerts";
+import { STATE_FIPS, STATE_POSTAL, stateOfCode, US_TERRITORIES, type RegionCode } from "@mark1russell7/alerts";
 
 const UGC = /^[A-Z]{2}[CZ]\d{3}$/;
 const SAME = /^\d{6}$/;
@@ -19,6 +19,8 @@ export const isUgcCode = (text: string): boolean => UGC.test(text);
 /** This function tells if a text has the form of a SAME code, for example `020001`. */
 export const isSameCode = (text: string): boolean => SAME.test(text);
 
+/** The SAME location code of the whole United States (47 CFR 11.31). */
+export const COUNTRY_SAME = "000000";
 
 /** The parts of one SAME location code. */
 export interface SameLocation {
@@ -41,11 +43,46 @@ export function parseSameLocation(code: string): SameLocation | undefined {
  * This function gives the postal code of the state of a UGC code, in capitals or not. A marine zone
  * (`GMZ`, `ANZ`) has no state, and a text that is not a UGC code gives `undefined`.
  */
-export function stateOfUgc(code: string): string | undefined {
+export const stateOfUgc = (code: string): string | undefined => stateOfCode({ system: "ugc", code });
+
+/**
+ * The marine areas of the SAME location codes (47 CFR 11.31). The key is the two digits at the place of the state. The value is the
+ * first two letters of the UGC code of a marine zone. The last three digits are the number of the zone, for example `077650` for `GMZ650`. A marine area has no state.
+ */
+export const MARINE_AREAS: Readonly<Record<string, string>> = {
+  "57": "PZ", // The Pacific, along the coast of the western states
+  "58": "PK", // The Pacific, along Alaska
+  "59": "PH", // The Pacific, with the waters of Hawaii
+  "61": "PS", // The Pacific, with the waters of American Samoa
+  "65": "PM", // The Pacific, with the waters of the Mariana Islands
+  "73": "AN", // The Atlantic, north of Currituck Beach Light
+  "75": "AM", // The Atlantic, south of Currituck Beach Light, with the Caribbean
+  "77": "GM", // The Gulf of Mexico
+  "91": "LS", // Lake Superior
+  "92": "LM", // Lake Michigan
+  "93": "LH", // Lake Huron
+  "94": "LC", // Lake St. Clair
+  "96": "LE", // Lake Erie
+  "97": "LO", // Lake Ontario
+  "98": "SL", // The St. Lawrence River
+};
+
+const MARINE_NUMBERS: ReadonlyMap<string, string> = new Map(Object.entries(MARINE_AREAS).map(([number, letters]) => [letters, number]));
+
+/** This function gives the UGC code of the marine zone of a SAME location code, for example `GMZ650` for `077650`. Each other code gives `undefined`. */
+export function marineZoneOfSame(code: string): string | undefined {
+  const location = parseSameLocation(code);
+  if (location === undefined || location.county === "000") return undefined;
+  const letters = Object.hasOwn(MARINE_AREAS, location.state) ? MARINE_AREAS[location.state] : undefined;
+  return letters === undefined ? undefined : `${letters}Z${location.county}`;
+}
+
+/** This function gives the SAME location code of a marine zone, for example `077650` for `GMZ650`. It is the reverse of `marineZoneOfSame`. */
+export function sameOfMarineZone(code: string): string | undefined {
   const text = code.trim().toUpperCase();
-  if (!isUgcCode(text)) return undefined;
-  const prefix = text.slice(0, 2);
-  return prefix in STATE_FIPS ? prefix : undefined;
+  if (!isUgcCode(text) || text[2] !== "Z") return undefined;
+  const number = MARINE_NUMBERS.get(text.slice(0, 2));
+  return number === undefined ? undefined : `0${number}${text.slice(3)}`;
 }
 
 /**
@@ -55,7 +92,7 @@ export function stateOfUgc(code: string): string | undefined {
 export function sameOfCountyUgc(code: string): string | undefined {
   const text = code.trim().toUpperCase();
   if (!isUgcCode(text) || text[2] !== "C") return undefined;
-  const state = STATE_FIPS[text.slice(0, 2)];
+  const state = STATE_FIPS[stateOfUgc(text) ?? ""];
   return state === undefined ? undefined : `0${state}${text.slice(3)}`;
 }
 
@@ -72,58 +109,46 @@ export function countyUgcOfSame(code: string): string | undefined {
 }
 
 /** This function gives the postal code of the state of a SAME location code, or `undefined`. */
-export function stateOfSame(code: string): string | undefined {
-  const location = parseSameLocation(code);
-  return location === undefined ? undefined : STATE_POSTAL[location.state];
-}
+export const stateOfSame = (code: string): string | undefined => stateOfCode({ system: "same", code });
 
 /** This function gives the postal code of a state in capital letters, or `undefined` for a text that is not a state. */
-export function stateCode(state: string): string | undefined {
-  const code = state.trim().toUpperCase();
-  return Object.hasOwn(STATE_FIPS, code) ? code : undefined;
-}
+export const stateCode = (state: string): string | undefined => stateOfCode({ system: "state", code: state });
 
-/**
- * This function gives the postal code of the state of a region code, or `undefined`. A `state` code gives
- * its state. A UGC code, a fire zone code and a SAME code give the state of their zone or county. A marine zone and a country
- * give `undefined`.
- */
-export function stateOfCode(code: RegionCode): string | undefined {
-  switch (code.system) {
-    case "state":
-      return stateCode(code.code);
-    case "ugc":
-    case "ugc-fire":
-      return stateOfUgc(code.code);
-    case "same":
-      return stateOfSame(code.code);
-    default:
-      return undefined;
-  }
-}
+/** The countries in free association with the US. They are not in ISO 3166-2:US, so they have no code of the form `US-PR`. */
+const ASSOCIATED_COUNTRIES: ReadonlySet<string> = new Set(["FM", "MH", "PW"]);
 
-/** The smallest FIPS code of a territory. The codes of the states and the District of Columbia are smaller. */
-const FIRST_TERRITORY_FIPS = 60;
+/** This function gives the codes of a county in the other systems. A `fips` code gives its two codes, and a code that is not a county gives none. */
+function countyCodes({ system, code }: RegionCode): RegionCode[] {
+  const same = system === "ugc" ? sameOfCountyUgc(code) : system === "fips" && code.trim().length === 5 ? `0${code.trim()}` : undefined;
+  const ugc = system === "same" ? countyUgcOfSame(code) : system === "fips" && same !== undefined ? countyUgcOfSame(same) : undefined;
+  if (system === "fips") return same === undefined || ugc === undefined ? [] : [{ system: "ugc", code: ugc }, { system: "same", code: same }];
+  return [...(same === undefined ? [] : [{ system: "same", code: same }]), ...(ugc === undefined ? [] : [{ system: "ugc", code: ugc }])];
+}
 
 /**
  * This function gives the codes of the regions that hold all of the region of a code. The code itself is not in the result.
  * The coverage of the sources adds them to the codes of a place. Thus a source of a country covers a place with only a zone code.
  *
- * - A UGC code, a fire zone code and a SAME code give the `state` code of their state.
+ * - A code of a region in a state gives the `state` code of its state (`stateOfCode`).
  * - A state or the District of Columbia gives the `iso3166` codes `US` and its subdivision, for example `US-KS`.
  * - A territory gives its own `iso3166` code (`PR`) and its subdivision (`US-PR`). The sources tell each territory apart from `US`.
- * - A county UGC code gives its SAME code. A SAME code of a county, or of a part of a county, gives its county UGC code.
+ * - A country in free association, for example Palau, gives only its own `iso3166` code.
+ * - A county UGC code gives its SAME code. A SAME code of a county, or of a part of a county, gives its county UGC code. A
+ *   `fips` code of a county gives the two codes.
+ * - A marine zone gives its SAME code, and the SAME code of a marine zone gives its UGC code. They give no state.
  * - A SAME code of a part of a county also gives the SAME code of the full county.
- * - A marine zone, a country and a code of a different system give no code.
+ * - A country and a code of a different system give no code.
  */
 export function containingCodes(code: RegionCode): RegionCode[] {
   const state = stateOfCode(code);
-  if (state === undefined) return [];
-  const territory = Number(STATE_FIPS[state]) >= FIRST_TERRITORY_FIPS;
+  if (state === undefined) {
+    const marine = code.system === "ugc" ? sameOfMarineZone(code.code) : code.system === "same" ? marineZoneOfSame(code.code) : undefined;
+    return marine === undefined ? [] : [{ system: code.system === "ugc" ? "same" : "ugc", code: marine }];
+  }
   const codes: RegionCode[] = code.system === "state" ? [] : [{ system: "state", code: state }];
-  codes.push({ system: "iso3166", code: territory ? state : "US" }, { system: "iso3166", code: `US-${state}` });
-  const county = code.system === "ugc" ? sameOfCountyUgc(code.code) : code.system === "same" ? countyUgcOfSame(code.code) : undefined;
-  if (county !== undefined) codes.push({ system: code.system === "ugc" ? "same" : "ugc", code: county });
+  codes.push({ system: "iso3166", code: US_TERRITORIES.has(state) ? state : "US" });
+  if (code.system !== "iso3166" && !ASSOCIATED_COUNTRIES.has(state)) codes.push({ system: "iso3166", code: `US-${state}` });
+  codes.push(...countyCodes(code));
   const location = code.system === "same" ? parseSameLocation(code.code) : undefined;
   if (location !== undefined && location.part !== "0" && location.county !== "000") codes.push({ system: "same", code: `0${location.state}${location.county}` });
   return codes;

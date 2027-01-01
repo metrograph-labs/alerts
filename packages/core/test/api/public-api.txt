@@ -1259,6 +1259,7 @@ spendConfigSchema: build/index.d.ts#spendConfigSchema
 staleMovingPlaces: build/index.d.ts#staleMovingPlaces
 staleTime: build/index.d.ts#staleTime
 startHealth: build/index.d.ts#startHealth
+stateOfCode: build/index.d.ts#stateOfCode
 statusConfigSchema: build/index.d.ts#statusConfigSchema
 statusLevelText: build/index.d.ts#statusLevelText
 statusName: build/index.d.ts#statusName
@@ -7648,6 +7649,9 @@ export declare function staleTime(latest: Reading, measure: MeasureDeclaration, 
 
 ### build/index.d.ts#startHealth
 export declare function startHealth(source: SourceId, at: Instant): HealthTrack;
+
+### build/index.d.ts#stateOfCode
+export declare function stateOfCode({ system, code }: RegionCode): string | undefined;
 
 ### build/index.d.ts#statusConfigSchema
 export declare const statusConfigSchema: z.ZodType<StatusConfig, StatusConfig>;

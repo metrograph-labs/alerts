@@ -7,10 +7,8 @@
  * the validity, the cause, the times of the record and its location. The function `readLocation` reads the location.
  */
 
-import { parseXml, xmlFault } from "@mark1russell7/alerts-news-reader/xml";
+import { xmlFault, xmlParser } from "@mark1russell7/alerts-news-reader/xml";
 import { isRecord } from "@mark1russell7/optional/read";
-import { ENTITY_ACTION, EntityDecoder } from "@nodable/entities";
-import { XMLParser } from "fast-xml-parser";
 
 import { readLocation, type RecordLocation } from "./location.ts";
 
@@ -81,23 +79,14 @@ export type SituationRead = { readonly ok: true; readonly publication: Situation
 /** The elements that can occur more than one time. Each of them is a list after the parse, also with one item. */
 const LISTS = new Set(["payload", "situation", "situationRecord"]);
 
-const parser = new XMLParser({
+const parse = xmlParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@",
   removeNSPrefix: true,
-  // Each value stays a text: an id such as 0012 is not a number.
-  parseTagValue: false,
-  parseAttributeValue: false,
   trimValues: true,
   isArray: (name) => LISTS.has(name),
   // The parser keeps each location, source and comment as one text. The function readLocation reads the text of a location.
   stopNodes: ["*.locationReference", "*.source", "*.generalPublicComment"],
-  // The decoder blocks each entity of a DOCTYPE: a second guard, after the refusal of a DOCTYPE.
-  entityDecoder: new EntityDecoder({
-    numericAllowed: true,
-    onInputEntity: () => ENTITY_ACTION.BLOCK,
-    onExternalEntity: () => ENTITY_ACTION.BLOCK,
-  }),
 });
 
 type XmlObject = { readonly [name: string]: unknown };
@@ -202,7 +191,7 @@ export function readSituationPublication(xml: string): SituationRead {
   if (xml.includes("<!DOCTYPE")) return { ok: false, reason: "the text has a DOCTYPE: a DATEX II publication has no DTD" };
   const fault = xmlFault(xml);
   if (fault !== undefined) return { ok: false, reason: fault };
-  const parsed = parseXml(parser, xml);
+  const parsed = parse(xml);
   if (!parsed.ok) return { ok: false, reason: parsed.fault };
   const payload = payloadOf(parsed.document);
   if (payload === undefined) return { ok: false, reason: "the text has no situation publication of DATEX II version 3" };

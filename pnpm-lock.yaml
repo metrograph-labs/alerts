@@ -715,14 +715,11 @@ importers:
         specifier: workspace:*
         version: link:../news-reader
       '@mark1russell7/optional':
-        specifier: ^1.5.0
+        specifier: ^1.12.0
         version: 1.12.0
-      '@nodable/entities':
-        specifier: ^3.1.0
-        version: 3.1.0
-      fast-xml-parser:
-        specifier: ^5.12.1
-        version: 5.12.1
+      '@mark1russell7/text':
+        specifier: ^0.0.28
+        version: 0.0.28
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^9.0.0
@@ -757,12 +754,6 @@ importers:
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.12.0
-      '@nodable/entities':
-        specifier: ^3.1.0
-        version: 3.1.0
-      fast-xml-parser:
-        specifier: ^5.12.1
-        version: 5.12.1
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^9.0.0
@@ -823,7 +814,7 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@mark1russell7/optional':
-        specifier: ^1.11.0
+        specifier: ^1.12.0
         version: 1.12.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
@@ -2846,6 +2837,9 @@ importers:
       '@mark1russell7/alerts-format-cap':
         specifier: workspace:*
         version: link:../format-cap
+      '@mark1russell7/alerts-format-nws':
+        specifier: workspace:*
+        version: link:../format-nws
       '@mark1russell7/alerts-runtime':
         specifier: workspace:*
         version: link:../runtime
