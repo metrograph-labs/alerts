@@ -16,7 +16,7 @@ const LAZY: Readonly<Record<string, string>> = {
 };
 
 // The modules of the runtime that load at the first call of a procedure. The first one brings the root entry of the collections.
-const FIRST_CALL = ["./gap-ledger.ts", "./drill-ledger.ts"];
+const FIRST_CALL = ["./gap-ledger.ts", "./drill-ledger.ts", "./news-week.ts"];
 
 // The root entry of the collections: about 190 KB of source text, which the start of the runtime does not need.
 const COLLECTIONS_ROOT = "/node_modules/@mark1russell7/collections/build/index.js";
@@ -61,7 +61,7 @@ describe("the modules that the start of a runtime loads", () => {
     const start = ["./index.ts", "./measured-start.ts"];
     const [before, after] = await Promise.all([loadedFiles(start), loadedFiles([...start, ...FIRST_CALL])]);
     // The read finds the files of this folder: the start loads the procedures of the ledgers.
-    expect(before).toEqual(expect.arrayContaining(["./gap-ledger-call.ts", "./drill-ledger-call.ts"].map((module) => new URL(module, import.meta.url).href)));
+    expect(before).toEqual(expect.arrayContaining(["./gap-ledger-call.ts", "./drill-ledger-call.ts", "./news-week-call.ts"].map((module) => new URL(module, import.meta.url).href)));
     expect(before.filter((url) => urls.includes(url))).toEqual([]);
     expect(after).toEqual(expect.arrayContaining(urls));
     // An older version of the collections can come with another package. Thus the check counts the files of the root entry.

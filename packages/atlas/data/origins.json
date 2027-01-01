@@ -3984,5 +3984,29 @@
     "name": "Deutsche Boerse, with Xetra and Eurex",
     "issues": null,
     "note": "The records of xetra-newsboard-rss and eurex-production-newsboard name this issuer."
+  },
+  {
+    "id": "nasa-m2m-swao",
+    "name": "The Moon to Mars Space Weather Analysis Office of NASA",
+    "issues": null,
+    "note": "The record of nasa-donki-notifications names this issuer."
+  },
+  {
+    "id": "celestrak",
+    "name": "CelesTrak",
+    "issues": null,
+    "note": "The record of celestrak-decaying names this issuer."
+  },
+  {
+    "id": "blockchair",
+    "name": "Blockchair",
+    "issues": null,
+    "note": "The record of blockchair-stats names this issuer."
+  },
+  {
+    "id": "mempool-space",
+    "name": "The Mempool Open Source Project",
+    "issues": null,
+    "note": "The record of mempool-space-blocks names this issuer."
   }
 ]

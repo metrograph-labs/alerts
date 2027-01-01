@@ -32,10 +32,5 @@ export function keepaliveSent(observation: Observation): number | undefined {
  * The function is pure.
  */
 export function checkCanary(observations: readonly Observation[]): CanaryResult {
-  let newest: { readonly sent: number; readonly fetched: number } | undefined;
-  for (const observation of observations) {
-    const sent = keepaliveSent(observation);
-    if (sent !== undefined && (newest === undefined || sent > newest.sent)) newest = { sent, fetched: observation.fetched };
-  }
-  return keepaliveCheck(newest);
+  return keepaliveCheck(observations, keepaliveSent);
 }

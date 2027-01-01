@@ -8,18 +8,33 @@
  *
  * The fixes stay on this copy. No log line, no problem text, no exchange page and no payload of a route holds a position.
  * The file `fixes.json` in the home keeps the last fix of each moving place over a restart.
+ *
+ * Each call has a span, a log record and an entry of the histogram of the calls. They hold the outcome of the call, and no
+ * position, no place and no device.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeFileAtomic } from "@procedures/fs/files";
 import { nextFix, placeOfDevice, staleMovingPlaces, type AlertConfig, type FixRefusal, type Instant, type PlaceId, type PositionFix, type ReadHealth } from "@mark1russell7/alerts";
 import * as z from "zod";
+import { procedureSignals, type CallResult, type CallSignals, type SignalSources } from "./procedure-signals.ts";
 
 /** The path of the procedure that takes a fix. */
 export const POSITION_PATH: readonly string[] = Object.freeze(["alerts", "position"]);
 
 /** The name of the procedure that takes a fix. */
 export const POSITION_KEY = "alerts.position";
+
+/**
+ * The attribute of the span, the log record and the histogram of a call with its outcome:
+ *
+ * - `kept`: the location is the new fix of its place.
+ * - `problems`, `accuracy` or `older`: the intake keeps the last good fix (`FixRefusal`).
+ * - `ignored`: the message is not a location.
+ * - `invalid`: the body is not a good message.
+ * - `unknown`: no moving place has the device.
+ */
+export const POSITION_OUTCOME_ATTRIBUTE = "alerts.position.outcome";
 
 /** The file of the last fix of each moving place, in the home of the runtime. */
 export const FIXES_FILE = "fixes.json";
@@ -60,7 +75,7 @@ const fixSchema = z.strictObject({
 const fileSchema = z.strictObject({ format: z.literal(FIXES_FORMAT), fixes: z.array(fixSchema) });
 
 /** The options of `createPositionIntake`. */
-export interface PositionIntakeOptions {
+export interface PositionIntakeOptions extends SignalSources {
   /** The configuration. Only its moving places take fixes. */
   readonly config: AlertConfig;
   /** The fixes of the file `fixes.json` at the start (`readFixes`). */
@@ -93,35 +108,45 @@ export function createPositionIntake(options: PositionIntakeOptions): PositionIn
   const fixes = new Map<PlaceId, PositionFix>(options.fixes ?? []);
   const refusals = new Map<PlaceId, FixRefusal>();
   let writing: Promise<void> = Promise.resolve();
+  const call = procedureSignals(POSITION_KEY, "A call with a message of a phone failed.", options);
+  const told = (severity: CallSignals["severity"], body: string, outcome: string): CallSignals => ({ severity, body, counted: { [POSITION_OUTCOME_ATTRIBUTE]: outcome } });
+  // A refusal is an answer of the work, thus its signals have its outcome. `take` then throws it.
+  const refuse = (message: string, outcome: string): CallResult<PositionRefusal> => [new PositionRefusal(message), told("WARN", `The intake refused a message of a phone. ${message}`, outcome)];
   return {
     take(body) {
-      const message = messageSchema.safeParse(body);
-      if (!message.success) throw new PositionRefusal("The body is not a message of OwnTracks.");
-      if (message.data._type !== "location") return [];
-      const location = locationSchema.safeParse(body);
-      if (!location.success) throw new PositionRefusal("The location has no valid lat, lon, acc, tst or tid.");
-      const place = placeOfDevice(places, location.data.tid);
-      if (place === undefined) throw new PositionRefusal("No moving place has this device.");
-      const fix: PositionFix = { place: place.id, at: [location.data.lon, location.data.lat], accuracyKm: location.data.acc / 1000, observedAt: location.data.tst * 1000 };
-      const step = nextFix(place, fixes.get(place.id), fix);
-      if (step.refused !== undefined) {
-        refusals.set(place.id, step.refused);
-        return [];
-      }
-      if (step.fix !== undefined) fixes.set(place.id, step.fix);
-      refusals.delete(place.id);
-      const write = options.write;
-      if (write !== undefined) {
-        // The writes go one after the other. Each one writes the fixes of its time.
-        const copy = new Map(fixes);
-        writing = writing.then(() => write(copy)).catch((error: unknown) => options.onFault?.(error));
-      }
-      return [];
+      const answer = call(() => read(body));
+      if (answer instanceof PositionRefusal) throw answer;
+      return answer;
     },
     fixes: () => fixes,
     refusals: () => refusals,
     flush: () => writing,
   };
+
+  function read(body: unknown): CallResult<[] | PositionRefusal> {
+    const message = messageSchema.safeParse(body);
+    if (!message.success) return refuse("The body is not a message of OwnTracks.", "invalid");
+    if (message.data._type !== "location") return [[], told("INFO", "The intake ignored a message of a phone that is not a location.", "ignored")];
+    const location = locationSchema.safeParse(body);
+    if (!location.success) return refuse("The location has no valid lat, lon, acc, tst or tid.", "invalid");
+    const place = placeOfDevice(places, location.data.tid);
+    if (place === undefined) return refuse("No moving place has this device.", "unknown");
+    const fix: PositionFix = { place: place.id, at: [location.data.lon, location.data.lat], accuracyKm: location.data.acc / 1000, observedAt: location.data.tst * 1000 };
+    const step = nextFix(place, fixes.get(place.id), fix);
+    if (step.refused !== undefined) {
+      refusals.set(place.id, step.refused);
+      return [[], told("WARN", "The intake kept the last fix of a moving place.", step.refused)];
+    }
+    if (step.fix !== undefined) fixes.set(place.id, step.fix);
+    refusals.delete(place.id);
+    const write = options.write;
+    if (write !== undefined) {
+      // The writes go one after the other. Each one writes the fixes of its time.
+      const copy = new Map(fixes);
+      writing = writing.then(() => write(copy)).catch((error: unknown) => options.onFault?.(error));
+    }
+    return [[], told("INFO", "The intake took a fix of a moving place.", "kept")];
+  }
 }
 
 /** This function gives the text of the file `fixes.json`. */

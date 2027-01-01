@@ -32,12 +32,12 @@ describe("keepaliveSent", () => {
 describe("checkCanary", () => {
   it("passes with the real keepalive at its receipt, and fails 15 minutes after its sent time", () => {
     const all = observations();
-    expect(checkCanary(all)).toMatchObject({ pass: true, reason: "the newest keepalive message of the NWS is 0.2 minutes old", limit: 15 * MINUTE });
+    expect(checkCanary(all)).toMatchObject({ pass: true, reason: `the newest keepalive message of the NWS is of ${new Date(SENT).toISOString()}, 0.2 minutes before the fetch`, limit: 15 * MINUTE });
     const keepalive = all[0]!;
     expect(checkCanary([{ ...keepalive, fetched: SENT + 15 * MINUTE }])?.pass).toBe(true);
     expect(checkCanary([{ ...keepalive, fetched: SENT + 15 * MINUTE + 1 }])).toEqual({
       pass: false,
-      reason: "the newest keepalive message of the NWS is 15.0 minutes old: the limit is 15 minutes",
+      reason: `the newest keepalive message of the NWS is of ${new Date(SENT).toISOString()}, 15.0 minutes before the fetch: the limit is 15 minutes`,
       late: true,
       age: 15 * MINUTE + 1,
       limit: 15 * MINUTE,
@@ -68,6 +68,6 @@ describe("checkCanary", () => {
     expect(checkCanary(all, { joined: SENT, now: SENT })).toMatchObject({ pass: true });
     // A keepalive after its fetch is a fault of the clock. A new session does not hide it.
     const ahead = { ...all[0]!, fetched: SENT - 30 * MINUTE };
-    expect(checkCanary([ahead], { joined: SENT - 30 * MINUTE, now: SENT - 30 * MINUTE })).toMatchObject({ pass: false, reason: expect.stringContaining("the clock of the host") });
+    expect(checkCanary([ahead], { joined: SENT - 30 * MINUTE, now: SENT - 30 * MINUTE })).toMatchObject({ pass: false, reason: expect.stringContaining("a clock is wrong") as unknown });
   });
 });

@@ -431,6 +431,8 @@ The default of `failAfter` is 2 fetches, the default of `staleAfter` is 3 interv
 
 An age check gives `age`, the age of the newest item, and `limit`, its hand limit (AL-207). The runtime keeps the last `CANARY_AGE_WINDOW` ages of each source. `liveCanaryLimit` gives the upper bound of the 0.99 quantile of the ages. The hand limit is its floor, and two times the hand limit is its ceiling. With fewer than 368 ages, the limit is the hand limit. The runtime judges each age check with this live limit before it writes the record.
 
+`ageCanary` of the core is the one age rule, and each source with an age check uses it. An item older than its limit fails with `late`. An item after the fetch passes only when the difference is at most `CANARY_CLOCK_SHARE` (a tenth) of the limit, and its age is 0. With a larger difference, a clock is wrong: the clock of the host or of the provider. Then the check fails with no `late`, no `age` and no `limit`, thus the source is `failing` and no live limit passes it. In a feed of many records, `newestAt` gives the newest record at or before the fetch, and `newestObserved` does the same for the observations of a fetch. Thus one record with a wrong date does not fail the source.
+
 A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds each time with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
 
 A gate holds the count of the canary failures of each source on recorded ages (`packages/runtime/src/canary-rate.test.ts`). It replays each record with the judge and the window of the runtime, and it fails when a source has more failures than the bound of its record. The script `packages/runtime/scripts/canary-rates.ts` prints the rate of each source from the file of the ages of a copy. With `--out`, it writes the records of the gate.
@@ -2010,6 +2012,13 @@ The field `news` of `copy.json` starts the news reader (AL-34). With the field `
 - One read of the ladder is one request at most. The ladder holds the worst cost of that request in `quotas.sqlite` before the request goes. Thus the port asks no second time after a failure.
 - Each call has a client span `chat <model>` and points of the histograms `gen_ai.client.operation.duration` and `gen_ai.client.token.usage`. A failed call also has `error.type`. The signals hold no text of the news.
 
+A script and a procedure make the records of a test of the news reader. No record holds the title or the address of an article:
+
+- `scripts/news-compare.ts` compares the ladder with one model at low effort on the labelled items, with the real models. It costs money, and `--cap` is the most that it costs. An item that a model did not read gives no verdict, and the record has the cause. With the settings of `otel.env`, the script exports its signals. The comparison has the span, the log record and the histogram of a call, with the outcome in `alerts.news.compare.outcome`.
+- The procedure `alerts.news.week` gives each report of the news source in the last days, with its kind, its place and its probability: `POST /tell/alerts.news/week`, on the listener of the intake of the operator. Only the token of `tell.token` gets it. The input is `{ days }`, from 1 to 31, and the default is 7.
+- The record of `alerts.news.week` counts the articles that the reader kept with no point, because they give no report. With a cap, it has the spend of the month. The field `read` is `false` for a window with no good fetch.
+- The span, the log record and the histogram of `alerts.news.week` have the outcome in `alerts.news.week.outcome`.
+
 The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks, and `request-times.json` holds the measured times of the requests. The file `kept-pages.json` names the status pages with no history that the runtime reads, for example `{"pages": ["hetzner"]}`. The file `kept-reports.json` holds their reports. After 30 days of reads, they give a measured input of the placement. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
 
 Each runtime takes the lock `home.lock` of the folder at its start, before it reads or writes a file of the folder (AL-58). The lock is the instance lock of `@mark1russell7/service/host`:
@@ -2934,7 +2943,8 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 - `loadStep` gives the load its empty home. `runStep` puts the variables of a step over the environment of the stage.
 - The stage and each of its programs run at the lowest priority of the processor.
 - On Linux, the install, the page, the bundles, the check and the load run in a scope of the user manager (`systemd-run --user --scope`).
-- The scope caps the memory of each step at a quarter of the memory of the host, and gives it the processor weight 10.
+- The scope gives each step the processor weight 10. Next to a live runtime, it caps the memory of the step at a quarter of the memory of the host.
+- When `deploy` stopped the runtime before the stage, the cap is the free memory less the reserve of the host. The cap is the quarter or more.
 - A nice value does not count against another `cgroup`. The scope is next to the runtime, thus its weight counts against the runtime.
 - A host with no scope runs the stage with only the low priority.
 - When each step passes, the stage writes its mark in `host/deploy.json`: the commit, the time and the checks.
@@ -3038,6 +3048,7 @@ The runtime:
 - The intake reads the JSON of OwnTracks, an open phone app: `_type` `location`, `lat`, `lon`, `acc` in meters and `tst` in seconds.
 - The intake ignores each other `_type`. It answers `[]`, the empty list of messages that OwnTracks reads.
 - The tracker id `tid` of OwnTracks is the `device` of the moving place. The intake refuses an unknown device with `BAD_REQUEST`.
+- Each call has a span, a log record and an entry of the histogram `rpc.server.call.duration`, with the outcome in `alerts.position.outcome`. They hold no position, no place and no device.
 - The text of a refusal holds no position.
 - `nextFix` decides if the intake keeps a fix. The intake records the cause of the last refused fix of each place.
 - The file `fixes.json` of the home keeps the last fix of each moving place. The runtime writes it atomically with the mode 0600.

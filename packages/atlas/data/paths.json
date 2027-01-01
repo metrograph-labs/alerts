@@ -4426,5 +4426,29 @@
     "name": "www.eurex.com",
     "kind": "host",
     "note": "The host of eurex-production-newsboard."
+  },
+  {
+    "id": "ccmc.gsfc.nasa.gov",
+    "name": "ccmc.gsfc.nasa.gov",
+    "kind": "host",
+    "note": "The host of the API of nasa-donki-notifications."
+  },
+  {
+    "id": "celestrak.org",
+    "name": "celestrak.org",
+    "kind": "host",
+    "note": "The host of the API of celestrak-decaying."
+  },
+  {
+    "id": "api.blockchair.com",
+    "name": "api.blockchair.com",
+    "kind": "host",
+    "note": "The host of the API of blockchair-stats."
+  },
+  {
+    "id": "mempool.space",
+    "name": "mempool.space",
+    "kind": "host",
+    "note": "The host of the API of mempool-space-blocks."
   }
 ]

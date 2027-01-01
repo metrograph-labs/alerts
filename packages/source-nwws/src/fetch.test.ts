@@ -77,6 +77,39 @@ describe("the fetch of the source", () => {
     expect(source.check?.({ observations: late.observations })).toMatchObject({ pass: false, late: true });
   });
 
+  it("keeps the last good keepalive when a keepalive with a wrong time comes", async () => {
+    const { clock, fake, source } = setup();
+    const first = ok(await source.fetch({ watch }));
+    fake.last().send(KEEPALIVE);
+    await clock.advance(5 * MINUTE);
+    const second = ok(await source.fetch({ watch, cursor: first.cursor }));
+    const wrong = { ...KEEPALIVE, attributes: { ...KEEPALIVE.attributes, id: "nwws_processor.3244" }, text: KEEPALIVE.text.replace(/<sent>[^<]*<\/sent>/, () => "<sent>2026-11-16T22:04:55-00:00</sent>") };
+    expect(wrong.text).not.toBe(KEEPALIVE.text);
+    fake.last().send(wrong);
+    const third = ok(await source.fetch({ watch, cursor: second.cursor }));
+    expect(events(third)).toEqual(["Test Message", "Test Message"]);
+    expect(source.check?.({ observations: third.observations })?.pass).toBe(true);
+    await clock.advance(MINUTE);
+    const fourth = ok(await source.fetch({ watch, cursor: third.cursor }));
+    expect(fourth.observations).toEqual([{ ...second.observations[0], fetched: START + 6 * MINUTE }]);
+    expect(source.check?.({ observations: fourth.observations })?.pass).toBe(true);
+  });
+
+  it("takes each good keepalive when the clock of the host is a little slow", async () => {
+    const { clock, fake, source } = setup();
+    let cursor = ok(await source.fetch({ watch })).cursor;
+    // Each keepalive has a sent time one minute after the time of the host.
+    for (let round = 0; round < 4; round += 1) {
+      const sent = new Date(START + round * 10 * MINUTE + MINUTE).toISOString().replace(".000Z", "-00:00").replace(/\.\d+Z$/, "-00:00");
+      fake.last().send({ ...KEEPALIVE, attributes: { ...KEEPALIVE.attributes, id: `nwws_processor.${String(3243 + round)}` }, text: KEEPALIVE.text.replace(/<sent>[^<]*<\/sent>/, () => `<sent>${sent}</sent>`) });
+      cursor = ok(await source.fetch({ watch, cursor })).cursor;
+      await clock.advance(9 * MINUTE);
+      const again = ok(await source.fetch({ watch, cursor }));
+      expect(source.check?.({ observations: again.observations }), String(round)).toMatchObject({ pass: true });
+      await clock.advance(MINUTE);
+    }
+  });
+
   it("gives no read of the canary in the first 15 minutes of each session with no keepalive, and fails after them", async () => {
     const { clock, fake, source } = setup();
     const first = ok(await source.fetch({ watch }));

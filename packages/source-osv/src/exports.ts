@@ -11,7 +11,7 @@
  *   change, and the next fetch reads that change again.
  */
 
-import type { Observation } from "@mark1russell7/alerts";
+import { newestAt, type Observation } from "@mark1russell7/alerts";
 import { createDocumentReader, createRequester, type DocumentAnswer, type DocumentReader, type Requester } from "@mark1russell7/alerts-fetch";
 
 import { fileBody, type HeadBody, type ListHead } from "./body.ts";
@@ -105,7 +105,7 @@ export function createExportsFetch(provider: OsvProvider, feed: ExportsFeed, opt
       const top = newestOf(list);
       starts.set(ecosystem, start);
       if (top !== undefined) newest.set(ecosystem, top);
-      lists.push({ ecosystem, newest: top === undefined ? null : top.time, lines: list.changes.length, gap });
+      lists.push({ ecosystem, newest: newestAt(list.changes, now(), (change) => Date.parse(change.time))?.time ?? null, lines: list.changes.length, gap });
       for (const change of selection.fresh) pending.push({ ecosystem, change });
     }
     pending.sort((a, b) => comparePositions(a.change, b.change) || (a.ecosystem < b.ecosystem ? -1 : a.ecosystem > b.ecosystem ? 1 : 0));

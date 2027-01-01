@@ -5,13 +5,17 @@
  * in its history.
  */
 
-import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { CANARY_CLOCK_SHARE, newestAt, observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { KEEPALIVE_MAX_AGE_MS } from "@mark1russell7/alerts-format-nws";
 import type { WallClock } from "@mark1russell7/algebra/clock";
 import { keepaliveSent } from "./check.ts";
 import type { BufferEntry, BufferPosition } from "./buffer.ts";
 import { SOURCE_ID } from "./map.ts";
 import { capXml } from "./product.ts";
 import type { StreamMark, Supervisor, SupervisorState } from "./supervisor.ts";
+
+/** The time that a good keepalive can be after its fetch: the clock error that `ageCanary` lets go. */
+const KEEPALIVE_CLOCK_MS = CANARY_CLOCK_SHARE * KEEPALIVE_MAX_AGE_MS;
 
 /** The content type of each observation: the XML of one CAP message. */
 export const CONTENT_TYPE = "application/xml";
@@ -103,8 +107,10 @@ export function createNwwsFetch(options: NwwsFetchOptions): (input: { readonly w
     const read = supervisor.buffer.read(positionOf(input.cursor, options.epoch));
     if (read.entries.length === 0 && state.status !== "joined") return { ok: false, failure: failureOf(state) };
     const observations = read.entries.flatMap((entry) => observationOf(entry, options.url) ?? []);
-    for (const observation of observations) if (keepaliveSent(observation) !== undefined) keepalive = observation;
     const fetched: Instant = options.clock.now();
+    // A keepalive with a wrong time after the fetch does not replace the kept one. The buffer gives each product one time,
+    // thus a good keepalive that is a little ahead of the clock of the host must replace it at once.
+    keepalive = newestAt(keepalive === undefined ? observations : [keepalive, ...observations], fetched + KEEPALIVE_CLOCK_MS, (observation) => keepaliveSent(observation) ?? Number.NaN);
     const again = keepalive !== undefined && !observations.some((observation) => observation.id === keepalive?.id) ? [{ ...keepalive, fetched }] : [];
     return { ok: true, observations: [...observations, ...again], cursor: cursorOf(options.epoch, read.position, state.mark), complete: !read.lost };
   };

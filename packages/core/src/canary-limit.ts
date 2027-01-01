@@ -92,6 +92,86 @@ export function liveCanaryLimit(ages: readonly Duration[], hand: Duration, optio
 }
 
 /**
+ * The share of its limit that a canary lets the time of an item be after the fetch. The time of an item comes from the
+ * clock of the provider. A clock error hides a silent source for its length. Thus the error that a check lets go adds a
+ * tenth of the limit to that time at most.
+ */
+export const CANARY_CLOCK_SHARE = 0.1;
+
+/**
+ * This function gives the newest record of a fetch for `ageCanary`: the last one at or before the fetch. Each record has
+ * the date of its author, and one wrong date is no fault of the source. Thus a record after the fetch counts only when no
+ * other record has a time. Then the function gives the first of them. A time that is not a finite number does not count.
+ */
+export function newestAt<T>(records: readonly T[], fetched: Instant, timeOf: (record: T) => Instant): T | undefined {
+  let before: { readonly record: T; readonly time: Instant } | undefined;
+  let after: { readonly record: T; readonly time: Instant } | undefined;
+  for (const record of records) {
+    const time = timeOf(record);
+    if (!Number.isFinite(time)) continue;
+    if (time > fetched) {
+      if (after === undefined || time < after.time) after = { record, time };
+    } else if (before === undefined || time > before.time) before = { record, time };
+  }
+  return (before ?? after)?.record;
+}
+
+/**
+ * This function gives the time of the newest item in the observations of a fetch, with the time of its fetch. The function
+ * `timeOf` gives the time of an observation, or `undefined` for an observation with no time. The choice is that of
+ * `newestAt`: an item after its own fetch counts only when no other item has a time.
+ */
+export function newestObserved<T extends { readonly fetched: Instant }>(observations: readonly T[], timeOf: (observation: T) => Instant | undefined): { readonly time: Instant; readonly fetched: Instant } | undefined {
+  const timed = observations.flatMap((observation) => {
+    const time = timeOf(observation);
+    return time === undefined ? [] : [{ time, fetched: observation.fetched }];
+  });
+  return newestAt(timed, 0, ({ time, fetched }) => time - fetched);
+}
+
+/** The newest item of a fetch, for `ageCanary`. */
+export interface CanaryAge {
+  /** The item and its time in words, as the start of the reason: "the newest file is of 2026-11-25T13:32:43.000Z". */
+  readonly item: string;
+  /** The time of the item. */
+  readonly newest: Instant;
+  /** The time of the fetch that gave the item. */
+  readonly fetched: Instant;
+  /** The largest age of the item that passes. */
+  readonly limit: Duration;
+}
+
+/** The units of the ages in a reason, the longest first. A limit above one unit has its texts in that unit. */
+const AGE_UNITS = [
+  { name: "days", length: 86_400_000 },
+  { name: "hours", length: 3_600_000 },
+] as const;
+const AGE_MINUTES = { name: "minutes", length: 60_000 } as const;
+
+/**
+ * This function is the age rule of each canary: a source with no new item for longer than its limit has a fault.
+ *
+ * - An age of at most the limit passes.
+ * - An older item fails, and the result has `late`. Thus the source is silent.
+ * - An item more than `CANARY_CLOCK_SHARE` of the limit after the fetch fails: a clock is wrong, and the age tells nothing.
+ * - A time that is not a finite number fails.
+ *
+ * The last two results have no age. Thus `judgeCanary` does not pass them, and they do not go into the measured ages. A
+ * time after the fetch in the share of the clock has the age 0.
+ */
+export function ageCanary({ item, newest, fetched, limit }: CanaryAge): CanaryResult {
+  const age = fetched - newest;
+  if (!Number.isFinite(age)) return { pass: false, reason: `${item}: its age is not a number` };
+  const unit = AGE_UNITS.find(({ length }) => limit > length) ?? AGE_MINUTES;
+  const length = `${(Math.abs(age) / unit.length).toFixed(1)} ${unit.name}`;
+  if (age < -CANARY_CLOCK_SHARE * limit) return { pass: false, reason: `${item}, ${length} after the fetch: a clock is wrong` };
+  if (age < 0) return { pass: true, reason: `${item}, ${length} after the fetch`, age: 0, limit };
+  const reason = `${item}, ${length} before the fetch`;
+  if (age <= limit) return { pass: true, reason, age, limit };
+  return { pass: false, reason: `${reason}: the limit is ${String(Number((limit / unit.length).toFixed(1)))} ${unit.name}`, late: true, age, limit };
+}
+
+/**
  * This function examines the result of an age check again against a live limit (AL-207). A result with no age, or with no
  * limit, or with the same limit, stays the same. Else the check passes when the age is not more than the live limit. The
  * reason keeps the text of the check and adds the live limit.

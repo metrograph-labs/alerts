@@ -143,6 +143,12 @@ describe("the fetch", () => {
     expect(entries.map((body) => body["key"])).toEqual([ITEMS[1]!.path]);
   });
 
+  it("does not take the wrong date of one entry as the newest time of the feed", async () => {
+    const { fetch } = fetchWith([xml(rss([{ title: "Wrong date", path: "/wrong", time: NOW + 30 * DAY_MS }, ...ITEMS]))]);
+    const [head] = bodiesOf(await fetch({ watch: WATCH }));
+    expect(head).toMatchObject({ newest: new Date(NOW - DAY_MS).toISOString(), entries: 5 });
+  });
+
   it("gives one observation id for two fetches of one entry", async () => {
     const { fetch } = fetchWith([xml(rss(ITEMS)), xml(rss(ITEMS))]);
     const first = observationsOf(await fetch({ watch: WATCH })).map((item) => item.id);

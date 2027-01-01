@@ -3,7 +3,7 @@
  * during it or soon after it. Thus a fetch with no recent interval tells of an old series.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, newestObserved, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
 import { intervalStartOf, intervalText, KP_INDEX, type GfzIndex } from "./map.ts";
@@ -31,16 +31,7 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
  * newest interval is at most `newestMaxAgeMs` of the index older than its fetch. The function is pure.
  */
 export function checkIndexCanary(index: GfzIndex, observations: readonly Observation[]): CanaryResult {
-  let newest: { readonly start: Instant; readonly fetched: Instant } | undefined;
-  for (const observation of observations) {
-    const start = startOf(index, observation);
-    if (start !== undefined && (newest === undefined || start > newest.start)) newest = { start, fetched: observation.fetched };
-  }
-  const limit = `${index.newestMaxAgeMs / 3_600_000} hours`;
-  if (newest === undefined) return { pass: false, reason: `the fetch has no interval of the index ${index.name} of the past ${limit}` };
-  const hours = ((newest.fetched - newest.start) / 3_600_000).toFixed(1);
-  if (newest.fetched - newest.start > index.newestMaxAgeMs) {
-    return { pass: false, reason: `the newest interval of the index ${index.name} starts at ${intervalText(newest.start)}, ${hours} hours before the fetch: the limit is ${limit}`, late: true, age: newest.fetched - newest.start, limit: index.newestMaxAgeMs };
-  }
-  return { pass: true, reason: `the newest interval of the index ${index.name} starts at ${intervalText(newest.start)}, ${hours} hours before the fetch`, age: newest.fetched - newest.start, limit: index.newestMaxAgeMs };
+  const newest = newestObserved(observations, (observation) => startOf(index, observation));
+  if (newest === undefined) return { pass: false, reason: `the fetch has no interval of the index ${index.name} of the past ${index.newestMaxAgeMs / 3_600_000} hours` };
+  return ageCanary({ item: `the newest interval of the index ${index.name} starts at ${intervalText(newest.time)}`, newest: newest.time, fetched: newest.fetched, limit: index.newestMaxAgeMs });
 }

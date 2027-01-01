@@ -45,6 +45,13 @@ describe("the fetch with a ladder", () => {
     expect(checkCanary(outcome.observations)).toMatchObject({ pass: true });
   });
 
+  it("does not take the wrong time of one article as the newest time", async () => {
+    const outcome = await fetchWith(() => json(ARTLIST.replace("20261202T114500Z", "20261225T000000Z")), fakeLadder(fakeAsk(ANSWERS))).fetch();
+    if (!outcome.ok) throw new Error(outcome.failure.message);
+    expect(bodies(outcome.observations).at(-1)).toMatchObject({ head: "gdelt-doc", newest: Date.UTC(2026, 11, 2, 11, 30, 0) });
+    expect(checkCanary(outcome.observations)).toMatchObject({ pass: true });
+  });
+
   it("makes no second model call for a seen article, and keeps the spend in the store, not in the cursor", async () => {
     const ask = fakeAsk(ANSWERS);
     const harness = fetchWith(() => json(ARTLIST), fakeLadder(ask));

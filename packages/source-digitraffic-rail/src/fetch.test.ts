@@ -58,7 +58,13 @@ describe("railQuery", () => {
 
 describe("readAnswer", () => {
   it("counts the running, late and cancelled trains of each passenger category of the real answer", () => {
-    expect(readAnswer(LIVE)).toEqual({ ok: true, counts: { newest: NEWEST, trains: 9, series: SERIES } });
+    expect(readAnswer(LIVE, NEWEST + 60_000)).toEqual({ ok: true, counts: { newest: NEWEST, trains: 9, series: SERIES } });
+  });
+
+  it("leaves out an actual time after the fetch when a second train has a time", () => {
+    const train = (actualTime: string) => ({ trainType: { trainCategory: { name: "Commuter" } }, timeTableRows: [{ differenceInMinutes: 0, actualTime }] });
+    const text = JSON.stringify({ data: { running: [train("2026-11-25T13:05:00.000Z"), train("2026-11-25T12:59:00.000Z")], cancelled: [] } });
+    expect(readAnswer(text, Date.parse("2026-11-25T13:00:00Z"))).toMatchObject({ counts: { newest: Date.parse("2026-11-25T12:59:00Z") } });
   });
 
   it("counts a train with no actual time at its stop, or with no stop, as a running train with no known delay", () => {
@@ -71,7 +77,7 @@ describe("readAnswer", () => {
         cancelled: [],
       },
     };
-    expect(readAnswer(JSON.stringify(answer))).toEqual({ ok: true, counts: { newest: undefined, trains: 2, series: { commuter: { running: 2, late: 0, cancelled: 0 }, "long-distance": { running: 0, late: 0, cancelled: 0 } } } });
+    expect(readAnswer(JSON.stringify(answer), NEWEST)).toEqual({ ok: true, counts: { newest: undefined, trains: 2, series: { commuter: { running: 2, late: 0, cancelled: 0 }, "long-distance": { running: 0, late: 0, cancelled: 0 } } } });
   });
 
   it("gives a reason for a text that is not JSON, a GraphQL error, no lists, a train with no category and a bad stop", () => {
@@ -88,7 +94,7 @@ describe("readAnswer", () => {
       "or no delay": train({ actualTime: "2026-11-25T13:00:00.000Z" }),
     };
     for (const [reason, text] of Object.entries(answers)) {
-      const read = readAnswer(text);
+      const read = readAnswer(text, NEWEST);
       expect(read.ok, reason).toBe(false);
       expect(read.ok ? "" : read.reason, reason).toContain(reason);
     }
@@ -122,9 +128,15 @@ describe("createRailFetch", () => {
     expect(checkCanary([observation]).pass).toBe(true);
   });
 
-  it("gives the time of the fetch as the time of the data when the actual time is after the fetch", async () => {
+  it("gives the newest actual time at or before the fetch as the time of the data", async () => {
+    // Two trains of the answer have an actual time after this fetch.
     const { fetch } = fetchWith([json(LIVE)], Date.parse("2026-11-25T13:31:19Z"));
-    expect(await fetch({ watch: WATCH })).toMatchObject({ ok: true, asOf: Date.parse("2026-11-25T13:31:19Z") });
+    expect(await fetch({ watch: WATCH })).toMatchObject({ ok: true, asOf: Date.parse("2026-11-25T13:30:48Z") });
+  });
+
+  it("gives the time of the fetch as the time of the data when each actual time is after the fetch", async () => {
+    const { fetch } = fetchWith([json(LIVE)], Date.parse("2026-11-24T17:00:00Z"));
+    expect(await fetch({ watch: WATCH })).toMatchObject({ ok: true, asOf: Date.parse("2026-11-24T17:00:00Z") });
   });
 
   it("gives a failure for an error status, a GraphQL error and an answer that is not JSON", async () => {
