@@ -168,6 +168,15 @@ describe("the map of broken alerts", () => {
     expect(problems).toContainEqual({ path, message, fatal: false, lossy: true });
   });
 
+  it("asks for no VTEC of a Law Enforcement Warning, which has the NWS code of the Lake Effect Snow Warning", () => {
+    const asked = (event: string): { kind: string | undefined; vtec: boolean } => {
+      const { report, problems } = mapOne(withProperties({ event, parameters: {}, eventCode: { NationalWeatherService: ["LEW"], SAME: ["LEW"] } }));
+      return { kind: report?.kind.code, vtec: problems.some((problem) => problem.path === "properties.parameters.VTEC") };
+    };
+    expect(asked("Law Enforcement Warning")).toEqual({ kind: "security.law-enforcement", vtec: false });
+    expect(asked("Lake Effect Snow Warning")).toEqual({ kind: "met.winter.lake-effect-snow", vtec: true });
+  });
+
   it("gives a lossy problem for an expired reference that is not sender, identifier and sent", () => {
     const parameters = { ...base.properties.parameters, expiredReferences: ["w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1,2026-11-14T10:00:00-06:00 broken"] };
     const { report, problems } = mapOne(withProperties({ parameters }));
@@ -217,7 +226,7 @@ describe("the region codes of an alert", () => {
   const withGeocode = (geocode: unknown): unknown => ({ ...base, properties: { ...base.properties, geocode } });
   const NO_AREA = { path: "properties.geocode", message: "the area has no readable form: the alert goes to each place in the region of its source", fatal: false, lossy: true };
   const NO_CODE = { path: "properties.geocode", message: "the alert has no valid region code", fatal: false, lossy: true };
-  const REGION = ["US", "PR", "GU", "AS", "VI", "MP"].map((code) => ({ type: "code", system: "source-region", code }));
+  const REGION = ["US", "PR", "GU", "AS", "VI", "MP", "FM", "MH", "PW"].map((code) => ({ type: "code", system: "source-region", code }));
   const codesOf = (report: Report | undefined): unknown[] => (report?.areas ?? []).filter((area) => area.type === "code");
 
   it("gives the region of the source to an alert with no geocode and no shape, and its shape to an alert with a shape", () => {

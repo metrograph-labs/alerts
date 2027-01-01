@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { capMessageKey, capSenderMark, carriages, incidents, normalize, reportId, unknownKinds, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
-import { EVENT_CODES, NAME_ALIASES, NWS_API_SOURCE, parseVtec, PHENOMENA, vtecKey } from "@mark1russell7/alerts-format-nws";
+import { NAME_ALIASES, NWS_API_SOURCE, parseVtec, PHENOMENA, SAME_CODES, vtecKey } from "@mark1russell7/alerts-format-nws";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { IPAWS_DESCRIPTOR } from "./descriptor.ts";
@@ -197,7 +197,7 @@ describe("the map of other messages", () => {
   it("gives the region of the source and a lossy problem for an area with only an unknown geocode", () => {
     const { report, problems } = mapOne(authority("<geocode><valueName>FIPS6</valueName><value>020173</value></geocode>"));
     // The code stays with the name of its value, so a place with that code also gets the alert.
-    expect(codesOf(report)).toEqual(["fips6:020173", ...["AS", "GU", "MP", "PR", "US", "VI"].map((code) => `source-region:${code}`)]);
+    expect(codesOf(report)).toEqual(["fips6:020173", ...["AS", "FM", "GU", "MH", "MP", "PR", "PW", "US", "VI"].map((code) => `source-region:${code}`)]);
     expect(problems).toEqual([
       NO_EXPIRES,
       { path: "info[0].area[0].geocode", message: 'the map function does not know the geocode "FIPS6"', fatal: false, lossy: true },
@@ -238,8 +238,9 @@ describe("the map of other messages", () => {
     expect(blocksOf(other.report)).toEqual(["none polygon", "none code"]);
   });
 
-  it("gives no report and no problem for an acknowledgment", () => {
-    expect(mapObservation(observe(authority("").replace("<msgType>Alert</msgType>", "<msgType>Ack</msgType>")))).toEqual({ reports: [], problems: [] });
+  it("gives no report for an acknowledgment, and says that it skips the message", () => {
+    const result = mapObservation(observe(authority("").replace("<msgType>Alert</msgType>", "<msgType>Ack</msgType>")));
+    expect(result).toEqual({ reports: [], problems: [expect.objectContaining({ path: "msgType", fatal: false, skipped: true })] });
   });
 
   it("gives a fatal problem for a body that is not a CAP message, and does not throw", () => {
@@ -271,14 +272,14 @@ describe("the gate of the taxonomy", () => {
 
   it("gives only codes of the taxonomy for the real messages and for each SAME event code", () => {
     const real = [NEW_IPAWS, EXT_IPAWS].map(kindOf);
-    const same = Object.keys(EVENT_CODES).map((code) => kindOf(withEvent(code, "Test Message")));
+    const same = Object.keys(SAME_CODES).map((code) => kindOf(withEvent(code, "Test Message")));
     expect(real).toEqual([PHENOMENA["FF"]?.code, PHENOMENA["FF"]?.code]);
-    expect(same).toHaveLength(Object.keys(EVENT_CODES).length);
+    expect(same).toHaveLength(Object.keys(SAME_CODES).length);
     expect(unknownKinds([...real, ...same])).toEqual([]);
   });
 
   it("gives a code of the taxonomy for each SAME code and event name, also for an input that no table knows", () => {
-    const code = fc.oneof(fc.constantFrom(...Object.keys(EVENT_CODES)), fc.stringMatching(/^[A-Z]{3}$/));
+    const code = fc.oneof(fc.constantFrom(...Object.keys(SAME_CODES)), fc.stringMatching(/^[A-Z]{3}$/));
     const name = fc.oneof(fc.constantFrom(...Object.keys(NAME_ALIASES)), fc.stringMatching(/^[A-Za-z][A-Za-z ]{0,30}$/));
     fc.assert(fc.property(code, name, (c, n) => unknownKinds([kindOf(withEvent(c, n))]).length === 0));
     // No table knows the event, so the report has the kind of its CAP category, Safety.

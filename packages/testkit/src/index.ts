@@ -205,7 +205,6 @@ export {
   runCopyLate,
   TELL_WITHIN,
   vtecOf,
-  vtecTime,
   WINDOW,
   ZONE_PATH,
   type CopyArm,

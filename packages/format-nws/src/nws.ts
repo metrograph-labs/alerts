@@ -13,16 +13,17 @@ import { sameEventCode } from "./kinds.ts";
 export const NWS_ORIGIN = "nws";
 
 /**
- * The id of the NWS API source. A source package does not import another source package. Thus the sources that carry
- * copies of the NWS API messages take the id from here. The NWS API source also takes its own id from here.
+ * The id of the NWS API source. A source package does not import another source package. Thus each source that carries
+ * copies of the NWS API messages takes the id from here.
  */
 export const NWS_API_SOURCE = "nws-api" as SourceId;
 
 /**
- * The countries and territories of the US warning system, as ISO 3166 codes. The NWS and IPAWS send alerts for each of
- * them. An alert of the NWS API, IPAWS or NWWS-OI with an area that has no readable form goes to each of them.
+ * The countries and territories of the US warning system, as ISO 3166 codes. The office of Guam sends the alerts of
+ * Micronesia (`FM`), the Marshall Islands (`MH`) and Palau (`PW`). An alert of the national feeds with an area that has no readable
+ * form goes to each of these regions.
  */
-export const US_REGIONS: readonly string[] = ["US", "PR", "GU", "AS", "VI", "MP"];
+export const US_REGIONS: readonly string[] = ["US", "PR", "GU", "AS", "VI", "MP", "FM", "MH", "PW"];
 
 /** The regions of `US_REGIONS` as areas. The descriptors of the sources use them. */
 export const US_COVERAGE: readonly Area[] = US_REGIONS.map((code) => ({ type: "code", system: "iso3166", code }));
@@ -73,7 +74,7 @@ export function vtecOffice(id: string): string | undefined {
 
 /**
  * This function gives the event code of a message of the NWS. The code is the first SAME code, or else the NWS code, or else
- * the code of the kind. The SAME value `NWS` is not a code. The measures of the copies count their checks by this code.
+ * the code of the kind. The SAME value `NWS` is not a code.
  */
 export function nwsEvent(report: Report): string {
   const same = report.parameters["eventCode.SAME"]?.map(sameEventCode).find((code) => code !== undefined);

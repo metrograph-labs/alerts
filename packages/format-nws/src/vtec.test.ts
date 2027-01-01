@@ -9,9 +9,10 @@ import {
   mainVtec,
   NO_TIME,
   parseVtec,
+  parseVtecTime,
   vtecEventKey,
   vtecKey,
-  vtecTime,
+  vtecKeys,
   vtecYear,
   type Vtec,
   type VtecClass,
@@ -97,15 +98,15 @@ describe("parseVtec", () => {
   });
 });
 
-describe("vtecTime", () => {
+describe("parseVtecTime", () => {
   it("gives undefined for the zero time, a bad form and a date that does not exist", () => {
-    expect(vtecTime(NO_TIME)).toBeUndefined();
-    expect(vtecTime("26111T0300Z")).toBeUndefined();
-    expect(vtecTime("261315T0300Z")).toBeUndefined();
-    expect(vtecTime("261131T0300Z")).toBeUndefined();
-    expect(vtecTime("261115T2400Z")).toBeUndefined();
-    expect(vtecTime("261115T0360Z")).toBeUndefined();
-    expect(vtecTime("280229T0000Z")).toBe(Date.UTC(2028, 1, 29));
+    expect(parseVtecTime(NO_TIME)).toBeUndefined();
+    expect(parseVtecTime("26111T0300Z")).toBeUndefined();
+    expect(parseVtecTime("261315T0300Z")).toBeUndefined();
+    expect(parseVtecTime("261131T0300Z")).toBeUndefined();
+    expect(parseVtecTime("261115T2400Z")).toBeUndefined();
+    expect(parseVtecTime("261115T0360Z")).toBeUndefined();
+    expect(parseVtecTime("280229T0000Z")).toBe(Date.UTC(2028, 1, 29));
   });
 
   it("is the inverse of formatVtecTime", () => {
@@ -293,6 +294,36 @@ describe("vtecKey", () => {
   });
 });
 
+describe("vtecKeys", () => {
+  const sent = Date.UTC(2026, 10, 15);
+  const parse = (...texts: string[]): Vtec[] => texts.map((text) => parseVtec(text) as Vtec);
+  const warning = "/O.NEW.KTOP.WS.W.0004.261115T0000Z-261115T1200Z/";
+
+  it("gives the key of each operational event one time, in the order of the strings", () => {
+    const upgrade = "/O.UPG.KTOP.WS.A.0002.261115T0000Z-261115T1200Z/";
+    expect(vtecKeys(parse(upgrade, warning, warning), sent).map((key) => key.id)).toEqual(["KTOP.WS.A.0002.2026", "KTOP.WS.W.0004.2026"]);
+  });
+
+  it.each([
+    ["a test", "/T.NEW.KTOP.TO.W.0009.261115T0000Z-261115T0100Z/"],
+    ["an experiment", "/E.NEW.KTOP.TO.W.0009.261115T0000Z-261115T0100Z/"],
+    ["an experiment in an operational message", "/X.NEW.KTOP.TO.W.0009.261115T0000Z-261115T0100Z/"],
+    ["a routine statement of a river", "/O.ROU.KTOP.FL.S.0000.000000T0000Z-000000T0000Z/"],
+    ["the event number 0", "/O.NEW.KTOP.FL.W.0000.261115T0000Z-261115T0100Z/"],
+  ])("gives no key for %s", (_what, text) => {
+    expect(parse(text)).toEqual([expect.objectContaining({ office: "KTOP" })]);
+    expect(vtecKeys(parse(text, warning), sent).map((key) => key.id)).toEqual(["KTOP.WS.W.0004.2026"]);
+  });
+
+  it("gives no key for a sent time that is no time, and passes the named messages on", () => {
+    expect(vtecKeys(parse(warning), Number.NaN)).toEqual([]);
+    const later = parse("/O.CON.KTOP.WS.W.0003.000000T0000Z-260102T0000Z/");
+    const newYear = Date.UTC(2026, 0, 1, 2);
+    expect(vtecKeys(later, newYear)).toEqual([]);
+    expect(vtecKeys(later, newYear, { named: [Date.UTC(2025, 11, 31, 22)] }).map((key) => key.id)).toEqual(["KTOP.WS.W.0003.2025"]);
+  });
+});
+
 describe("vtecEventKey", () => {
   it("gives the key of vtecKey from the parts of the event", () => {
     const vtec = parseVtec("/O.NEW.KEWX.FF.W.0108.261108T1923Z-261108T2315Z/") as Vtec;
@@ -316,6 +347,12 @@ describe("mainVtec", () => {
 
   it("gives the first operational VTEC when each one closes its event", () => {
     expect(mainVtec([cancel, upgrade])).toBe(cancel);
+  });
+
+  it("does not choose a routine statement, which names no event", () => {
+    const routine = parse("/O.ROU.KTOP.FL.S.0000.000000T0000Z-000000T0000Z/");
+    expect(mainVtec([routine, warning])).toBe(warning);
+    expect(mainVtec([routine])).toBeUndefined();
   });
 
   it("gives undefined with no operational VTEC", () => {
