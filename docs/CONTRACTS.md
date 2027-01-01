@@ -480,7 +480,7 @@ The coverage has these parts:
 
 Each report has an observation: the canonical JSON of its facts. The log keeps it, as it keeps the observations of the sources.
 
-A health report has no area. Its subject is `{ system: "alerts.source", id: <source id> }`. So it goes only to a person who watches that subject in `PersonWatch.subjects`. Its kind is `system.health.<state>`, and it gets `notice` at most. The health of a source whose kinds are all kinds of context has the severity `minor` and the urgency `future`. So it gets `digest` at most.
+A health report has no area. Its subject is `{ system: "alerts.source", id: <source id> }`. So it goes only to a person who watches that subject in `PersonWatch.subjects`. Its kind is `system.health.<state>`, and it gets `notice` at most. The health of a source whose kinds are all kinds of context has the severity `minor` and the urgency `future`. So it gets `digest` at most. Each other health report also gets `digest` in its hold time. See "The hold times of the notices of the system".
 
 The health line of a source that comes back stays open for its clear time. Thus a source that flaps gives one incident, not one incident for each flap.
 
@@ -511,6 +511,8 @@ The snapshot option `coverageGroups` puts the gaps of one place in groups, and t
 A gap with no threat has a hold time, because a short loss of the line of a host fails two reads and then ends. On 2026-12-30, three such losses ended after approximately one minute each.
 
 - The hold time is the field `coverageHold` of the configuration, in milliseconds. The default is 5 minutes (`DEFAULT_COVERAGE_HOLD`), five times the length of these losses. At 0, a gap has no hold time.
+- This time is for a gap with no source that is up. While one source is up, the system can still warn. Then the runtime uses the hold time of the rules of the system: 1 hour.
+- When the last source of such a gap stops, the hold time of 5 minutes starts at that stop. The facts of the line have it in the field `stopped`.
 - In the hold time, the line is in the log, and it sends no push. After the hold time, an `update` makes the line `severe`. The runtime wakes at that time (`coverageHoldAt`), also when no fetch is due.
 - The hold time starts at the first failed read (`downSince`), not at the read that makes the source `failing`. With more sources than the policy needs, it starts at the fault that made the count too small (`coverageLosses`).
 - A gap with no known start is a gap of the configuration. Its hold time starts at its first snapshot.
@@ -862,6 +864,32 @@ A down-channel report has no area. Its subjects are the channel (`alerts.channel
 The assessment policy holds five system classes, and each class admits only the status `system`. The class `system-drill` holds the drill runs, and it reaches `life-safety`. The class `system-escalation` holds the exhausted escalations, and it also reaches `life-safety`. The class `system-tell` holds the messages of the operator (`system.tell.<class>`, AL-92). It reaches `urgent` at most. A class can name its statuses. Else the statuses of the policy apply. The NWS kinds `system.test` and `system.admin` are not in these classes, so the policy statuses apply to them.
 
 The policy also holds the class `context`. Its kinds are `CONTEXT_KINDS`: the service alerts of public transit, `transport.transit`. Each lookup of its table gives `none`. So no person gets these reports, and the map and the log keep them. A feed of one large network has many alerts each day. The count of its alerts is a reading of an indicator. A policy of the configuration can give the kinds a level.
+
+#### The hold times of the notices of the system
+
+In the first night with phone messages, 2027-01-01, three messages went to the phone. Two told of a fault of one feed that ended after some minutes. One told that the program was blocked for 1.0 second. No message told of a danger. Messages with no use teach a person to ignore the phone.
+
+Thus a notice of the system goes to the daily digest first. It goes to the phone when its fault holds for the time of its rule, or when a warning cannot go out. The rules are data (`DEFAULT_SYSTEM_HOLDS`), and the first rule with a prefix of the kind applies:
+
+| Kinds | Hold time | Reason |
+| --- | --- | --- |
+| `system.channel`, `system.quota.reserve`, `system.quota.spent`, `system.balance.empty`, `system.limit`, `system.escalation` | 0 | A warning cannot go out, or it did not reach its person. |
+| `system.drill`, `system.status`, `system.place`, `system.health.observe-life-safety` | 0 | A person asked for these messages, or they tell of a real warning. |
+| `system.redundancy.stopped` | 5 minutes | A function of the alert chain has no path. |
+| `system.loop` | 30 seconds of blocks in 1 hour | The supervisor can stop a runtime that is blocked for that time. |
+| `system.clock`, `system.log.recovered`, `system.copy.oom` | `digest` | The event is over, thus it never goes to the phone. |
+| `system` | 1 hour | Each other fault, for example one feed that is down. |
+
+- The field `systemHolds` of the configuration puts its own rules before these rules. A rule is `{ "kinds": ["system.health"], "hold": 1800000 }`. The value `digest` keeps the notices of the rule away from the phone.
+- In the hold time, a report is `minor` and `future`, thus it gets `digest`. Its parameter `hold` (`HOLD_PARAMETER`) has the start of the fault.
+- At the end of the hold time, an `update` gives the real severity. The runtime wakes at that time (`holdAt` of the step), also when no fetch is due.
+- The facts of the line have the start in the field `hold`. Thus a restart does not start the hold time again.
+- The hold time of a source that is down starts at its first failed read. A source that is up again in its clear time stays in the digest, and its next fault gets a new hold time.
+- A line that told its real severity before gets no second message.
+- A source gets no message of its own while an urgent line of the coverage tells of the loss of its kinds.
+- A fault that ends in its hold time is in the next digest, with the words "It ended.".
+- The snapshot of `systemReports` takes the rules in the optional field `holds`. Without it, each report has its real severity at once, and only a loss of the coverage has a hold time.
+- The counter `alerts.system.reports` counts the reports by their state (`held`, `told` or `ended`) and the class of their kind. It names no source and no place.
 
 ### Lateness across sources
 
@@ -1759,11 +1787,12 @@ The core function `planDigests` gives the digests at a time (AL-64). A digest is
 - Each step of the policy sends one message on its channel. The field `at` of the step adds a wait after the digest time.
 - In a gap of the local time, the digest time is the end of the gap. When the local time goes back, the digest time is the first such instant.
 
-The digest time of a pass is the last digest time at or before the time of the pass. A digest tells two kinds of incidents:
+The digest time of a pass is the last digest time at or before the time of the pass. A digest tells these incidents:
 
 - Each live incident at the level `digest` for the person. The system got it at or before the digest time. A later incident waits for the next digest.
 - Each incident that a quiet push of `notice` or `urgent` told in the quiet window, after the digest time before. Thus the morning digest tells again what came in the night.
 - Each incident that the send limit held or the throttle stopped after the digest time before, when the person has no message of the incident (AL-72).
+- Each fault of the system that ended in its hold time and that no digest told. It started after the second digest time before.
 
 The rules of the entries:
 
@@ -1773,7 +1802,7 @@ The rules of the entries:
 - Thus the next digest tells the new state of an updated line, for example a cut line with a new held incident.
 - A digest of the same digest time that told an incident of the night keeps it out.
 - A held incident has the highest level of its holds. A digest of the same digest time that told it keeps it out.
-- The entries go from the highest level to the lowest, then from the earliest receipt.
+- The entries go from the highest level to the lowest, then from the earliest receipt. The faults of the system that ended come last in their level.
 - A digest with no entry sends nothing.
 - A runtime that was down at the digest time sends the digest when it comes back, until the next digest time.
 

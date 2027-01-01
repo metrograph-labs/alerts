@@ -830,7 +830,8 @@ describe("openInstance", () => {
     const gate = quotaGate(PUSHOVER_QUOTA, { key: "pushover:app", now: () => T0 });
     gate.note({ remaining: 1_000 });
     const notices = quotaGate(PUSHOVER_RESERVE_NOTICES, { key: "pushover:reserve-notices", now: () => T0 });
-    const watching: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, watch: { ...entry.watch, subjects: [{ system: "alerts.channel" }] } })) };
+    // With no hold time for a quota line, the low quota is a message too. By the default rule, it waits in the digest.
+    const watching: AlertConfig = { ...CONFIG, systemHolds: [{ kinds: ["system.quota"], hold: 0 }], people: CONFIG.people.map((entry) => ({ ...entry, watch: { ...entry.watch, subjects: [{ system: "alerts.channel" }] } })) };
     const { clock, instance, server } = await open(undefined, watching, undefined, undefined, { pushoverQuota: gate, pushoverReserveNotices: notices });
     // The two quota lines have one level and one time, thus the throttle keeps the one with the smaller id. An id is a hash
     // that holds the time of the line. This start time gives the line of the reserve the smaller id.

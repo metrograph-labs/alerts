@@ -136,9 +136,10 @@ async function replay(until: number, downFrom: number, alsoFrom = Infinity) {
 
 describe("the messages of a source that goes down", () => {
   it("gives one urgent message for the standing gaps, and one for the loss of all the kinds of a source", async () => {
-    const { reports, urgent } = await replay(60, 20);
-    // The gaps of the configuration are one message after the hold time. The loss of the NWS API is one message of its own.
-    expect(urgent.map((message) => message.minute < 20)).toEqual([true, false]);
+    const { reports, urgent } = await replay(100, 20);
+    // The gaps of the configuration are one message after the hold time. The loss of the NWS API is one message of its own, one
+    // hour after its first failed read, because IPAWS is up (`DEFAULT_SYSTEM_HOLDS`).
+    expect(urgent.map((message) => (message.minute < 20 ? "standing" : message.minute))).toEqual(["standing", 80]);
     const loss = reports.findLast((report) => report.severity === "severe" && report.parameters["kinds"]?.includes(TORNADO) === true)!;
     expect(loss.kind.code).toBe("system.coverage.life-safety");
     expect(loss.headline).toMatch(/^Coverage of \d+ kinds of danger to life: fewer independent sources/);
@@ -147,9 +148,9 @@ describe("the messages of a source that goes down", () => {
   });
 
   it("gives one more urgent message when the last source goes down later", async () => {
-    const { urgent, reports } = await replay(90, 20, 50);
+    const { urgent, reports } = await replay(130, 20, 90);
     // The gaps of the configuration, the loss of the first source, and the loss of the last source after its hold time.
-    expect(urgent.map((message) => (message.minute < 20 ? "standing" : message.minute < 50 ? "first" : "last"))).toEqual(["standing", "first", "last"]);
+    expect(urgent.map((message) => (message.minute < 20 ? "standing" : message.minute < 90 ? "first" : "last"))).toEqual(["standing", "first", "last"]);
     const last = reports.filter((report) => report.parameters["kinds"]?.includes(TORNADO) === true).at(-1)!;
     // The line of the loss tells that no source is up.
     expect(last.description).toMatch(new RegExp(`No source that is up covers [^.]*(\\.[a-z-]+)*[^A-Z]*${TORNADO.replace(".", "\\.")}`));
