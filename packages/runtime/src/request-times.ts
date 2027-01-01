@@ -137,6 +137,8 @@ export function requestSignals(sources: RequestSignalSources = {}): RequestObser
         severityText: "WARN",
         body: `The function ${at} of the requests of ${source} threw, and the requests go on without it: ${errorMessage(error)}`,
         attributes: { [REQUEST_SOURCE_ATTRIBUTE]: source, "code.function.name": at },
+        // The SDK writes the type, the message and the stack of the error as the attributes `exception.*`.
+        exception: error,
       });
     },
   };

@@ -138,13 +138,13 @@ describe("requestSignals", () => {
   it("gives one log record for a fault in a function of the requests", () => {
     const records = new InMemoryLogRecordExporter();
     const logger = new LoggerProvider({ processors: [new SimpleLogRecordProcessor({ exporter: records })] }).getLogger("test");
-    requestSignals({ logger }).onFault?.({ source: SOURCE, at: "note", error: new Error("the disk is full") });
+    requestSignals({ logger }).onFault?.({ source: SOURCE, at: "note", error: new TypeError("the disk is full") });
     expect(records.getFinishedLogRecords().map(({ eventName, severityText, body, attributes }) => ({ eventName, severityText, body, attributes }))).toEqual([
       {
         eventName: REQUEST_FAULT_EVENT,
         severityText: "WARN",
         body: `The function note of the requests of ${SOURCE} threw, and the requests go on without it: the disk is full`,
-        attributes: { [REQUEST_SOURCE_ATTRIBUTE]: SOURCE, "code.function.name": "note" },
+        attributes: { [REQUEST_SOURCE_ATTRIBUTE]: SOURCE, "code.function.name": "note", "exception.type": "TypeError", "exception.message": "the disk is full", "exception.stacktrace": expect.stringContaining("request-times.test.ts") },
       },
     ]);
   });
