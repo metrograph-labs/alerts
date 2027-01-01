@@ -928,7 +928,7 @@
     "references": [
       "UNDRR-ISC HIPs 2025: ET0206 Space Debris, ET0204 Space Hazard / Accident"
     ],
-    "gap": "Round 1 found 1 adopted or planned source with no risk: space-track-api. esa-reentry-predictions is later: see the reason of each. Round 42: the ESA host gave no answer, and its predictions need an account. The reentry list of the Aerospace Corporation gave 403. EU SST serves only registered bodies.",
+    "gap": "Round 1 found 1 adopted or planned source with no risk: space-track-api. esa-reentry-predictions is later: see the reason of each. Round 42: the ESA host gave no answer, and its predictions need an account. The reentry list of the Aerospace Corporation gave 403. EU SST serves only registered bodies. Round 95: celestrak-decaying lists the objects that come down soon, with no account, but its robots.txt forbids the query path.",
     "round": 1
   },
   {
@@ -976,7 +976,7 @@
       "EM-DAT: Space weather > Radio disturbance",
       "UNDRR-ISC HIPs 2025: ET0103 Solar Flare, ET0102 Ionospheric Disturbance"
     ],
-    "gap": "Round 6 adopts swpc-products-json, the only source with no risk. Its only origin is the NWS. swpc-email and sidc-product-archive are later: see the reason of each. Round 32: the NICT site permits private use only. Round 40: the API of BoM gives only magnetic and aurora products, and no radio product. Round 57: the ICAO advisories of ACFJ are on a BoM page whose terms forbid robots. The PECASUS site has no feed.",
+    "gap": null,
     "round": 1
   },
   {
@@ -991,7 +991,7 @@
       "EM-DAT: Space weather > Energetic particles",
       "UNDRR-ISC HIPs 2025: ET0104 Solar Energetic Particles"
     ],
-    "gap": "Round 6 adopts swpc-products-json, the only source with no risk. Its only origin is the NWS. swpc-email is later: see its reason. Round 32: the NICT site shows the proton flux of GOES, and it permits private use only. Round 38: the site of the Korean Space Weather Center failed its TLS check, and the round did not go around the error. Round 57: nmdb-realtime is a plan for the strongest events, with non-commercial terms. The ICAO advisories have no usable feed.",
+    "gap": null,
     "round": 1
   },
   {
@@ -1767,7 +1767,7 @@
     "references": [
       "https://status.solana.com/api/v2/status.json"
     ],
-    "gap": "The status pages of Solana, Avalanche, Polygon, Base and Sui are one source with one origin kind, the self-report of each chain. Round 43: the public RPC of Solana gives the tip of the chain, a second origin, but it is not for production.",
+    "gap": "The status pages of Solana, Avalanche, Polygon, Base and Sui are one source with one origin kind, the self-report of each chain. Round 43: the public RPC of Solana gives the tip of the chain, a second origin, but it is not for production. Round 95: mempool-space-blocks gives the newest block of Bitcoin. It is later, because the round did not read its terms. The robots.txt of Blockchair forbids each path.",
     "round": 1
   },
   {
@@ -2061,7 +2061,7 @@
     "references": [
       "https://www.theblock.co/post/374199/officials-probe-polymarket-over-suspicious-trades-predicting-nobel-peace-prize-winner-reports"
     ],
-    "gap": "Volume comes from the same venue APIs (Polymarket Gamma); only one adopt or candidate source lists it.",
+    "gap": null,
     "round": 1
   },
   {
