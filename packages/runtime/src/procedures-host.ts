@@ -18,6 +18,7 @@
  * - The token of the check-in links (AL-273) gets only the procedure `alerts.checkin`.
  * - With acknowledgment links, the listener also takes the procedure `alerts.ack`. The token of these links gets only that procedure.
  * - With drills, the listener also takes the procedure `alerts.drill.start`. Only the token of the operator gets it.
+ * - With an interest graph, the listener also takes the procedure `alerts.interest.answer`. Only the token of the operator gets it.
  * - The face of the intake permits the phone origin of the links in its browser checks. A proxy takes that origin to the listener.
  */
 import { timingSafeEqual } from "node:crypto";
@@ -40,6 +41,7 @@ import { CHECK_IN_PAGE_FACE, checkInPageFace } from "./checkin-page.ts";
 import { basicPrincipal, POSITION_KEY, type PositionIntake } from "./position-intake.ts";
 import { REPORT_KEY, reportProcedures, type ReportIntake } from "./report-intake.ts";
 import { TELL_BASE_PATH, TELL_CALL_LIMIT, TELL_KEY, TELL_TOKEN_LENGTH, tellProcedures, type TellIntake } from "./tell-intake.ts";
+import { INTEREST_ANSWER_KEY, touchProcedures, type TouchIntake } from "./touch-intake.ts";
 
 /** The name of the host. Its listeners are the parts `procedures.listen.exchange`, `procedures.listen.tell` and `procedures.listen.api` of the service. */
 export const PROCEDURES_HOST = "procedures";
@@ -91,6 +93,8 @@ export interface TellPart {
   readonly drill?: DrillIntake;
   /** The reader of the ledger of the drills. With it, the face of the intake also takes the procedure `alerts.drill.runs`. Only `token` gets it. */
   readonly drillRuns?: DrillLedgerReader;
+  /** The intake of the answers on incidents. With it, the face of the intake also takes the procedure `alerts.interest.answer`. Only `token` gets it. */
+  readonly touch?: TouchIntake;
   /** The reader of the ledger of the gaps. With it, the face of the intake also takes the procedure `alerts.uptime.gaps`. Only `token` gets it. */
   readonly gaps?: GapLedgerReader;
   /** The reader of the record of the news reader. With it, the face of the intake also takes the procedure `alerts.news.week`. Only `token` gets it. */
@@ -162,7 +166,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
   if (ackToken !== undefined && (ackToken === tell?.token || ackToken === report?.token || ackToken === linkToken)) throw new Error("The token of the acknowledgment links is the token of another part. Each one needs its own token file.");
   // The pages of the links come first on their listener. Each one takes only its own path, and the face of the intake gets each other request.
   const linkPages = [...(tell?.checkIn === undefined ? [] : [CHECK_IN_PAGE_FACE]), ...(tell?.ack === undefined ? [] : [ACK_PAGE_FACE])];
-  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY]), ...(tell?.ack === undefined ? [] : [ACK_KEY]), ...(tell?.drill === undefined ? [] : [DRILL_START_KEY]), ...(tell?.drillRuns === undefined ? [] : [DRILL_RUNS_KEY]), ...(tell?.gaps === undefined ? [] : [UPTIME_GAPS_KEY]), ...(tell?.newsWeek === undefined ? [] : [NEWS_WEEK_KEY])];
+  const tellKeys = [TELL_KEY, ...(tell?.position === undefined ? [] : [POSITION_KEY]), ...(tell?.checkIn === undefined ? [] : [CHECK_IN_KEY]), ...(tell?.ack === undefined ? [] : [ACK_KEY]), ...(tell?.drill === undefined ? [] : [DRILL_START_KEY]), ...(tell?.drillRuns === undefined ? [] : [DRILL_RUNS_KEY]), ...(tell?.touch === undefined ? [] : [INTEREST_ANSWER_KEY]), ...(tell?.gaps === undefined ? [] : [UPTIME_GAPS_KEY]), ...(tell?.newsWeek === undefined ? [] : [NEWS_WEEK_KEY])];
   const exchangeKeys = exchange?.configFiles === undefined ? [ENTRIES_KEY] : [ENTRIES_KEY, CONFIG_FILES_KEY];
   const faces: Face[] = [
     ...(exchange === undefined
@@ -218,6 +222,7 @@ export function runtimeHost(options: RuntimeHostOptions): ProcedureHost {
     ...(tell?.ack === undefined ? [] : ackProcedures(tell.ack)),
     ...(tell?.drill === undefined ? [] : drillProcedures(tell.drill)),
     ...(tell?.drillRuns === undefined ? [] : drillLedgerProcedures(tell.drillRuns)),
+    ...(tell?.touch === undefined ? [] : touchProcedures(tell.touch)),
     ...(tell?.gaps === undefined ? [] : gapLedgerProcedures(tell.gaps)),
     ...(tell?.newsWeek === undefined ? [] : newsWeekProcedures(tell.newsWeek)),
     ...(report === undefined ? [] : reportProcedures(report.intake)),

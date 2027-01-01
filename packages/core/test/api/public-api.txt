@@ -9,6 +9,9 @@
 ACK_PRESS_SYSTEM: build/index.d.ts#ACK_PRESS_SYSTEM
 ACK_PRESS_TEXT: build/index.d.ts#ACK_PRESS_TEXT
 AGE_LINE_AFTER: build/index.d.ts#AGE_LINE_AFTER
+ANSWERED_ORIGINS: build/index.d.ts#ANSWERED_ORIGINS
+ANSWERS_LEVEL: build/index.d.ts#ANSWERS_LEVEL
+ANSWERS_SOURCE: build/index.d.ts#ANSWERS_SOURCE
 ASSESSED_LEVELS: build/index.d.ts#ASSESSED_LEVELS
 Acknowledgment: build/index.d.ts#Acknowledgment
 Address: build/index.d.ts#Address
@@ -17,6 +20,8 @@ type AddressValue: build/index.d.ts#AddressValue
 AlertArea: build/index.d.ts#AlertArea
 AlertConfig: build/index.d.ts#AlertConfig
 AllRetirements: build/index.d.ts#AllRetirements
+AnswerNode: build/index.d.ts#AnswerNode
+AnswerRefusal: build/index.d.ts#AnswerRefusal
 Area: build/index.d.ts#Area
 AreaBlock: build/index.d.ts#AreaBlock
 AreaElement: build/index.d.ts#AreaElement
@@ -691,6 +696,7 @@ ThrottleStreams: build/index.d.ts#ThrottleStreams
 TimeSpan: build/index.d.ts#TimeSpan
 TimedEnd: build/index.d.ts#TimedEnd
 Tombstone: build/index.d.ts#Tombstone
+TouchAnswer: build/index.d.ts#TouchAnswer
 Transport: build/index.d.ts#Transport
 TryChain: build/index.d.ts#TryChain
 TryEnd: build/index.d.ts#TryEnd
@@ -742,6 +748,10 @@ agreedAt: build/index.d.ts#agreedAt
 alertAreaSchema: build/index.d.ts#alertAreaSchema
 alertConfigSchema: build/index.d.ts#alertConfigSchema
 allRetirements: build/index.d.ts#allRetirements
+answerNode: build/index.d.ts#answerNode
+answeredInterests: build/index.d.ts#answeredInterests
+answeredWatch: build/index.d.ts#answeredWatch
+answeredWeight: build/index.d.ts#answeredWeight
 areaMeetsPlace: build/index.d.ts#areaMeetsPlace
 areaSchema: build/index.d.ts#areaSchema
 areasWithoutBlocks: build/index.d.ts#areasWithoutBlocks
@@ -1057,6 +1067,7 @@ matchPlaces: build/index.d.ts#matchPlaces
 matchSubjects: build/index.d.ts#matchSubjects
 measureDeclarationSchema: build/index.d.ts#measureDeclarationSchema
 measureOf: build/index.d.ts#measureOf
+measuredEdges: build/index.d.ts#measuredEdges
 memoryConfigSchema: build/index.d.ts#memoryConfigSchema
 memoryLowAt: build/index.d.ts#memoryLowAt
 mergeParts: build/index.d.ts#mergeParts
@@ -1325,6 +1336,15 @@ export declare const ACK_PRESS_TEXT = "To acknowledge the alert and stop the cal
 ### build/index.d.ts#AGE_LINE_AFTER
 export declare const AGE_LINE_AFTER = 36e5;
 
+### build/index.d.ts#ANSWERED_ORIGINS
+export declare const ANSWERED_ORIGINS: readonly EdgeOrigin[];
+
+### build/index.d.ts#ANSWERS_LEVEL
+export declare const ANSWERS_LEVEL = .95;
+
+### build/index.d.ts#ANSWERS_SOURCE
+export declare const ANSWERS_SOURCE = "answers:";
+
 ### build/index.d.ts#ASSESSED_LEVELS
 export declare const ASSESSED_LEVELS: readonly AssessedLevel[];
 
@@ -1392,6 +1412,16 @@ export interface AllRetirements {
   readonly whole: ReportId[];
   readonly late: ReportId[];
 }
+
+### build/index.d.ts#AnswerNode
+export type AnswerNode = {
+  readonly node: NodeKey;
+} | {
+  readonly refusal: AnswerRefusal;
+};
+
+### build/index.d.ts#AnswerRefusal
+export type AnswerRefusal = "unreached" | "shared" | "set";
 
 ### build/index.d.ts#Area
 export type Area = ({
@@ -5869,6 +5899,15 @@ export interface Tombstone {
   readonly until: Instant;
 }
 
+### build/index.d.ts#TouchAnswer
+export interface TouchAnswer {
+  readonly person: PersonId;
+  readonly incident: ReportId;
+  readonly node: NodeKey;
+  readonly touched: boolean;
+  readonly at: Instant;
+}
+
 ### build/index.d.ts#Transport
 export type Transport = "poll" | "stream" | "push" | "radio";
 
@@ -6071,6 +6110,18 @@ export declare const alertConfigSchema: z.ZodType<AlertConfig, AlertConfig>;
 
 ### build/index.d.ts#allRetirements
 export declare function allRetirements(state: MergeState, found: readonly Incident[], at: Instant, horizon?: Duration, quiet?: QuietRule, options?: LateOptions): AllRetirements;
+
+### build/index.d.ts#answerNode
+export declare function answerNode(incident: Incident, person: PersonWatch, places: readonly WatchedPlace[], policy?: AssessPolicy, at?: Instant): AnswerNode;
+
+### build/index.d.ts#answeredInterests
+export declare function answeredInterests(joined: PersonInterests, answers: readonly TouchAnswer[]): PersonInterests;
+
+### build/index.d.ts#answeredWatch
+export declare function answeredWatch(watch: PersonWatch, answers: readonly TouchAnswer[]): PersonWatch;
+
+### build/index.d.ts#answeredWeight
+export declare function answeredWeight(touched: number, answers: number): Estimate;
 
 ### build/index.d.ts#areaMeetsPlace
 export declare function areaMeetsPlace(area: IndicatorArea, place: WatchedPlace, zones?: readonly ZoneRegions[]): boolean | undefined;
@@ -6818,7 +6869,7 @@ export declare const interestGraphSchema: z.ZodType<InterestGraph, InterestGraph
 export declare const interestRowSchema: z.ZodType<InterestRow, InterestRow>;
 
 ### build/index.d.ts#interestsPayload
-export declare function interestsPayload(config: AlertConfig, channels?: readonly ChannelDescriptor[], lookup?: ContactLookup, recipients?: readonly Recipient[]): InterestsPayload;
+export declare function interestsPayload(config: AlertConfig, channels?: readonly ChannelDescriptor[], lookup?: ContactLookup, recipients?: readonly Recipient[], answers?: readonly TouchAnswer[]): InterestsPayload;
 
 ### build/index.d.ts#interestsPayloadSchema
 export declare const interestsPayloadSchema: z.ZodType<InterestsPayload, InterestsPayload>;
@@ -7034,6 +7085,9 @@ export declare const measureDeclarationSchema: z.ZodType<MeasureDeclaration, Mea
 
 ### build/index.d.ts#measureOf
 export declare function measureOf(reading: Reading, source: SourceDescriptor): MeasureDeclaration | undefined;
+
+### build/index.d.ts#measuredEdges
+export declare function measuredEdges(graph: InterestGraph, answers: readonly TouchAnswer[]): ReadonlyMap<string, InterestEdge>;
 
 ### build/index.d.ts#memoryConfigSchema
 export declare const memoryConfigSchema: z.ZodType<MemoryConfig, MemoryConfig>;

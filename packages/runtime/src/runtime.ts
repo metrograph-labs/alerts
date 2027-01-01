@@ -15,6 +15,7 @@ import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
 import { JOINT_CHECK, uptimeEvents, type CopyCheck, type JointWatch } from "./joint.ts";
 import { countCoverage, countStatus, emitUptime } from "./telemetry.ts";
+import { touchAnswerOf, type TouchInput, type TouchOutcome } from "./touch-answer.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
@@ -407,6 +408,11 @@ export interface Runtime {
    * report of the run and sends it, as for a run of the schedule. For a refusal, the function writes nothing.
    */
   startDrill(id: string): DrillDemand;
+  /**
+   * This function writes the answer of a person on an incident (`touchAnswerOf`). The answer changes no weight of this process. A
+   * runtime with no delivery has no person, thus it knows no answer. For a refusal, the function writes nothing.
+   */
+  answerTouch(input: TouchInput): TouchOutcome;
   /**
    * This function gives the times of entry of the parts of the state on this copy (AL-18). An import gets the time of the
    * read that brought it, not the time of the other copy. The history route reads them.
@@ -1039,6 +1045,12 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       append([demand.event]);
       options.wake?.();
       return demand;
+    },
+    answerTouch: (input) => {
+      const { recipients = [], assess } = options.delivery ?? {};
+      const decision = touchAnswerOf(state, input, { watches: recipients.map(({ watch }) => watch), places, ...(assess === undefined ? {} : { assess }), ...(config.link === undefined ? {} : { link: config.link }) }, clock.now());
+      if (decision.outcome === "counted") append([decision.event]);
+      return decision.outcome;
     },
     take: (page) => within("exchange: take of a page", () => {
       const logged = state.exchanges[page.copy];

@@ -589,7 +589,7 @@ importers:
         specifier: ^0.2.4
         version: 0.2.10
       '@mark1russell7/rigor-statistics':
-        specifier: ^0.2.21
+        specifier: ^0.2.30
         version: 0.2.45
       '@mark1russell7/text':
         specifier: ^0.0.18

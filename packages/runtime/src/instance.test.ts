@@ -23,6 +23,7 @@ import {
   ONLY_COPY,
   parseConfig,
   STORE_FILL_WINDOW,
+  WORK_DEFAULTS,
   type AlertConfig,
   type Watch,
   type ChannelId,
@@ -1011,6 +1012,35 @@ describe("openInstance", () => {
     expect(flaws.map((incident) => [incident.areas, incident.about.map((subject) => subject.system)])).toEqual([[[], ["cve"]]]);
     expect(flaws[0]?.expires).toBe(Date.parse(new Date(T0 + 15 * 86_400_000).toISOString().slice(0, 10)));
     expect(server.calls.map((call) => call.fields["title"])).toEqual([expect.stringContaining("Flood Warning")]);
+  });
+
+  it("has a source for each topic of the work software", () => {
+    const pages = STATUS_PAGES.map(statusPageDescriptor);
+    const sources = [...INSTANCE_SOURCES, ...pages, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR];
+    const under = (kind: string, topic: string) => kind === topic || kind.startsWith(`${topic}.`);
+    const found = WORK_DEFAULTS["software"]!.topics.map((topic) => [topic, sources.filter(({ kinds }) => kinds.some((kind) => under(kind, topic) || under(topic, kind))).length] as const);
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.filter(([, count]) => count === 0)).toEqual([]);
+  });
+
+  it("measures the weight of a topic of the work from the answers of the log at the next start, and sends the same alerts", async () => {
+    const software: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, defaults: { works: ["software"] } })) };
+    const log = openRuntimeLog(":memory:");
+    const first = open(store(SECRETS), software, 0, TEST_FETCH_LIMIT, { log });
+    const pass = await finish(first.clock, first.instance.runtime.pass());
+    const person = CONFIG.people[0]!.watch.person;
+    const outage = pass.view.incidents.find(({ kind, areas }) => kind.code === "infra.saas.outage" && areas.length === 0)!;
+    expect(first.instance.runtime.answerTouch({ person, incident: outage.anchor, touched: true })).toBe("counted");
+    const row = (instance: Instance) => instance.interests().people[0]!.rows.filter(({ edge }) => edge.from === "topic:infra.saas").map(({ edge, replacedBy }) => [edge.origin, edge.source, replacedBy !== undefined]);
+    expect(row(first.instance)).toEqual([["work", "work:software", false]]);
+
+    const second = open(store(SECRETS), software, 0, TEST_FETCH_LIMIT, { log, run: "run-2" }, first.clock.now() + 1000);
+    expect(row(second.instance)).toEqual([["measured", "answers:1/1", false], ["work", "work:software", true]]);
+    const levels = (instance: Instance) => instance.runtime.state().merge.deliveries.map(({ incident, level, person: to }) => [incident, level, to]);
+    const before = levels(first.instance);
+    await finish(second.clock, second.instance.runtime.pass());
+    expect(levels(second.instance)).toEqual(before);
+    log.close();
   });
 
   it("reads the status pages and the feeds of Google Cloud, Firebase, AWS and Azure that a person with the work software can get, with the services, the endpoints and the regions as subjects", async () => {

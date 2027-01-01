@@ -5,6 +5,7 @@
  */
 import { delay, frameClock, wallClock, type Clock, type WallClock } from "@mark1russell7/algebra/clock";
 import {
+  answeredWatch,
   balanceFloors,
   channelDownPolicy,
   CLOCK_STEP_ABOVE,
@@ -198,6 +199,7 @@ import { entryPlaces, keepTransitPlaces, PLACES_START_DELAY, placesKey, type Pla
 import { fixReads, type PositionIntake } from "./position-intake.ts";
 import { reportSource, type ReportIntake } from "./report-intake.ts";
 import { tellSource, type TellIntake } from "./tell-intake.ts";
+import { touchAnswers } from "./touch-answer.ts";
 import { DELAY_LIMITS, nextFetch } from "./view.ts";
 import { weatherRadioProblems, weatherRadioSource } from "./weather-radio.ts";
 
@@ -1658,7 +1660,9 @@ export function openInstance(options: InstanceOptions): Instance {
   const { transitCopy, chosen, placeEntries, placesKey: placesKeyOf, pace, agent, copy, sources, descriptors, strayLeaves } = instanceSources(options, clock, wall, () => runtime.state().merge.reports);
   const kinds = coverageKinds(descriptors);
 
-  const { recipients } = options.config;
+  // The answers of the log measure the default weights of each person. They change only the weight, thus each alert stays.
+  const answers = touchAnswers(options.log);
+  const recipients = answers.length === 0 ? options.config.recipients : options.config.recipients.map((recipient) => ({ ...recipient, watch: answeredWatch(recipient.watch, answers) }));
   // Each place gets the GeoNames codes of its regions (AL-66). Thus a report of a region by its GeoNames id reaches it.
   const config = withRegionAliases(options.config.config);
   const problems = instanceProblems(options.config, options.secret, descriptors, wall.now(), copy, options.newsAsk !== undefined);
@@ -1667,7 +1671,7 @@ export function openInstance(options: InstanceOptions): Instance {
   // The configuration does not change in a process. Thus the rows of the interests are the same at each read. The first read
   // makes them: they hold the rows and the plan of each person, and a copy that no page reads keeps no memory for them.
   let interestsRead: InterestsPayload | undefined;
-  const interests = (): InterestsPayload => (interestsRead ??= interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) }, recipients));
+  const interests = (): InterestsPayload => (interestsRead ??= interestsPayload(config, INSTANCE_CHANNELS, { secret: options.secret, services: shownServices(options.secret) }, recipients, answers));
 
   // Each step of synchronous work outside a pass has a name too (AL-222). With no scope, the step runs with no name.
   const within: PhaseScope = options.phase ?? ((_, work) => work());

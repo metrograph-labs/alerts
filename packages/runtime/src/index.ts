@@ -54,6 +54,8 @@ export * from "./snapshot-measure.ts";
 export * from "./state.ts";
 export * from "./tell-intake.ts";
 export * from "./tell-message.ts";
+export * from "./touch-answer.ts";
+export * from "./touch-intake.ts";
 export * from "./view.ts";
 
 const s = (value: number) => ({ value, unit: "s" });
