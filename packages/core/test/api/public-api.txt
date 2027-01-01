@@ -9,6 +9,9 @@
 ACK_PRESS_SYSTEM: .#ACK_PRESS_SYSTEM
 ACK_PRESS_TEXT: .#ACK_PRESS_TEXT
 AGE_LINE_AFTER: .#AGE_LINE_AFTER
+ANSWERED_ORIGINS: .#ANSWERED_ORIGINS
+ANSWERS_LEVEL: .#ANSWERS_LEVEL
+ANSWERS_SOURCE: .#ANSWERS_SOURCE
 ASSESSED_LEVELS: .#ASSESSED_LEVELS
 Acknowledgment: .#Acknowledgment
 Address: .#Address
@@ -17,6 +20,8 @@ type AddressValue: .#AddressValue
 AlertArea: .#AlertArea
 AlertConfig: .#AlertConfig
 AllRetirements: .#AllRetirements
+AnswerNode: .#AnswerNode
+AnswerRefusal: .#AnswerRefusal
 Area: .#Area
 AreaBlock: .#AreaBlock
 AreaElement: .#AreaElement
@@ -697,6 +702,7 @@ ThrottleStreams: .#ThrottleStreams
 TimeSpan: .#TimeSpan
 TimedEnd: .#TimedEnd
 Tombstone: .#Tombstone
+TouchAnswer: .#TouchAnswer
 Transport: .#Transport
 TryChain: .#TryChain
 TryEnd: .#TryEnd
@@ -748,6 +754,10 @@ agreedAt: .#agreedAt
 alertAreaSchema: .#alertAreaSchema
 alertConfigSchema: .#alertConfigSchema
 allRetirements: .#allRetirements
+answerNode: .#answerNode
+answeredInterests: .#answeredInterests
+answeredWatch: .#answeredWatch
+answeredWeight: .#answeredWeight
 areaMeetsPlace: .#areaMeetsPlace
 areaSchema: .#areaSchema
 areasWithoutBlocks: .#areasWithoutBlocks
@@ -1063,6 +1073,7 @@ matchPlaces: .#matchPlaces
 matchSubjects: .#matchSubjects
 measureDeclarationSchema: .#measureDeclarationSchema
 measureOf: .#measureOf
+measuredEdges: .#measuredEdges
 memoryConfigSchema: .#memoryConfigSchema
 memoryLowAt: .#memoryLowAt
 mergeParts: .#mergeParts
@@ -1370,6 +1381,15 @@ export declare const ACK_PRESS_TEXT = "To acknowledge the alert and stop the cal
 ### .#AGE_LINE_AFTER
 export declare const AGE_LINE_AFTER = 36e5;
 
+### .#ANSWERED_ORIGINS
+export declare const ANSWERED_ORIGINS: readonly EdgeOrigin[];
+
+### .#ANSWERS_LEVEL
+export declare const ANSWERS_LEVEL = .95;
+
+### .#ANSWERS_SOURCE
+export declare const ANSWERS_SOURCE = "answers:";
+
 ### .#ASSESSED_LEVELS
 export declare const ASSESSED_LEVELS: readonly AssessedLevel[];
 
@@ -1438,6 +1458,16 @@ export interface AllRetirements {
   readonly whole: ReportId[];
   readonly late: ReportId[];
 }
+
+### .#AnswerNode
+export type AnswerNode = {
+  readonly node: NodeKey;
+} | {
+  readonly refusal: AnswerRefusal;
+};
+
+### .#AnswerRefusal
+export type AnswerRefusal = "unreached" | "shared" | "set";
 
 ### .#Area
 export type Area = ({
@@ -5942,6 +5972,15 @@ export interface Tombstone {
   readonly until: Instant;
 }
 
+### .#TouchAnswer
+export interface TouchAnswer {
+  readonly person: PersonId;
+  readonly reports: readonly ReportId[];
+  readonly node: NodeKey;
+  readonly touched: boolean;
+  readonly at: Instant;
+}
+
 ### .#Transport
 export type Transport = "poll" | "stream" | "push" | "radio";
 
@@ -6144,6 +6183,18 @@ export declare const alertConfigSchema: z.ZodType<AlertConfig, AlertConfig>;
 
 ### .#allRetirements
 export declare function allRetirements(state: MergeState, found: readonly Incident[], at: Instant, horizon?: Duration, quiet?: QuietRule, options?: LateOptions): AllRetirements;
+
+### .#answerNode
+export declare function answerNode(incident: Incident, person: PersonWatch, places: readonly WatchedPlace[], policy?: AssessPolicy, at?: Instant): AnswerNode;
+
+### .#answeredInterests
+export declare function answeredInterests(joined: PersonInterests, answers: readonly TouchAnswer[]): PersonInterests;
+
+### .#answeredWatch
+export declare function answeredWatch(watch: PersonWatch, answers: readonly TouchAnswer[]): PersonWatch;
+
+### .#answeredWeight
+export declare function answeredWeight(touched: number, answers: number): Estimate;
 
 ### .#areaMeetsPlace
 export declare function areaMeetsPlace(area: IndicatorArea, place: WatchedPlace, zones?: readonly ZoneRegions[]): boolean | undefined;
@@ -6891,7 +6942,7 @@ export declare const interestGraphSchema: z.ZodType<InterestGraph, InterestGraph
 export declare const interestRowSchema: z.ZodType<InterestRow, InterestRow>;
 
 ### .#interestsPayload
-export declare function interestsPayload(config: AlertConfig, channels?: readonly ChannelDescriptor[], lookup?: ContactLookup, recipients?: readonly Recipient[]): InterestsPayload;
+export declare function interestsPayload(config: AlertConfig, channels?: readonly ChannelDescriptor[], lookup?: ContactLookup, recipients?: readonly Recipient[], answers?: readonly TouchAnswer[]): InterestsPayload;
 
 ### .#interestsPayloadSchema
 export declare const interestsPayloadSchema: z.ZodType<InterestsPayload, InterestsPayload>;
@@ -7107,6 +7158,9 @@ export declare const measureDeclarationSchema: z.ZodType<MeasureDeclaration, Mea
 
 ### .#measureOf
 export declare function measureOf(reading: Reading, source: SourceDescriptor): MeasureDeclaration | undefined;
+
+### .#measuredEdges
+export declare function measuredEdges(graph: InterestGraph, answers: readonly TouchAnswer[]): ReadonlyMap<string, InterestEdge>;
 
 ### .#memoryConfigSchema
 export declare const memoryConfigSchema: z.ZodType<MemoryConfig, MemoryConfig>;

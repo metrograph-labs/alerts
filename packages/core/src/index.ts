@@ -59,6 +59,7 @@ export * from "./map-wire.ts";
 export * from "./problems.ts";
 export * from "./source.ts";
 export * from "./holdings.ts";
+export * from "./interest-answers.ts";
 export * from "./interest-defaults.ts";
 export * from "./interests-payload.ts";
 export * from "./person-plan.ts";

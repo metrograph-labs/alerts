@@ -23,6 +23,7 @@ import {
   ONLY_COPY,
   parseConfig,
   STORE_FILL_WINDOW,
+  WORK_DEFAULTS,
   type AlertConfig,
   type Watch,
   type ChannelId,
@@ -1015,6 +1016,46 @@ describe("openInstance", () => {
     expect(flaws.map((incident) => [incident.areas, incident.about.map((subject) => subject.system)])).toEqual([[[], ["cve"]]]);
     expect(flaws[0]?.expires).toBe(Date.parse(new Date(T0 + 15 * 86_400_000).toISOString().slice(0, 10)));
     expect(server.calls.map((call) => call.fields["title"])).toEqual([expect.stringContaining("Flood Warning")]);
+  });
+
+  it("reads a source for each topic of the work software, and the routing topic needs the token of Cloudflare Radar", async () => {
+    const software: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, defaults: { works: ["software"] } })) };
+    const known = [...INSTANCE_SOURCES, ...STATUS_PAGES.map(statusPageDescriptor), HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, DNS_DESCRIPTOR];
+    const under = (kind: string, topic: string) => kind === topic || kind.startsWith(`${topic}.`);
+    const missing = async (secrets: Parameters<typeof store>[0]) => {
+      const { instance, clock } = open(store(secrets), software);
+      const read = new Set((await finish(clock, instance.runtime.pass())).fetched);
+      const kinds = known.filter(({ id }) => read.has(id)).flatMap((descriptor) => descriptor.kinds);
+      return WORK_DEFAULTS["software"]!.topics.filter((topic) => !kinds.some((kind) => under(kind, topic)));
+    };
+    expect(await missing({ ...SECRETS, [CLOUDFLARE_RADAR_KEY]: "fake-radar-token" })).toEqual([]);
+    expect(await missing(SECRETS)).toEqual(["infra.internet.bgp"]);
+  });
+
+  it("measures the weight of a topic of the work from the answers of the log at the next start, and sends the same alerts", async () => {
+    const software: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, defaults: { works: ["software"] } })) };
+    const log = openRuntimeLog(":memory:");
+    const first = open(store(SECRETS), software, 0, TEST_FETCH_LIMIT, { log });
+    const pass = await finish(first.clock, first.instance.runtime.pass());
+    const person = CONFIG.people[0]!.watch.person;
+    // The exploited flaw has no area. It reaches the phone of the person only through the topic of the work.
+    const flaw = pass.view.incidents.find(({ kind }) => KEV_KINDS.includes(kind.code))!;
+    // The id of a report of the catalog has the time of its fetch. Thus the two copies compare by the kind of each alert.
+    const routes = (view: typeof pass.view, instance: Instance) => instance.runtime.state().merge.deliveries.map(({ incident, level, person: to, channel }) => [view.incidents.find(({ reports }) => reports.includes(incident))?.kind.code, level, to, channel].join(" ")).sort();
+    expect(routes(pass.view, first.instance)).toContain(`${flaw.kind.code} notice ${person} pushover`);
+    expect(first.instance.runtime.answerTouch({ person, incident: flaw.anchor, touched: false })).toBe("counted");
+    const row = (instance: Instance) => instance.interests().people[0]!.rows.filter(({ edge }) => edge.from === "topic:cyber.vulnerability.exploited").map(({ edge, replacedBy }) => [edge.origin, edge.source, replacedBy !== undefined]);
+    expect(row(first.instance)).toEqual([["work", "work:software", false]]);
+
+    // The log of the second copy holds only the answer. Thus each route of its pass comes from the measured weight.
+    const fresh = openRuntimeLog(":memory:");
+    fresh.appendAll([...log.read(["touched"])].map((event) => ({ ...event, time: T0 - 1000 })), () => {});
+    const second = open(store(SECRETS), software, 0, TEST_FETCH_LIMIT, { log: fresh });
+    expect(row(second.instance)).toEqual([["measured", "answers:0/1", false], ["work", "work:software", true]]);
+    const again = await finish(second.clock, second.instance.runtime.pass());
+    expect(routes(again.view, second.instance)).toEqual(routes(pass.view, first.instance));
+    log.close();
+    fresh.close();
   });
 
   it("reads the status pages and the feeds of Google Cloud, Firebase, AWS and Azure that a person with the work software can get, with the services, the endpoints and the regions as subjects", async () => {

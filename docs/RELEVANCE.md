@@ -112,7 +112,7 @@ Each edge has an `origin`. Each origin except `person` is one layer of the defau
 | `delivery` | The path of the alerts. | The services of the channels where the person has a contact. |
 | `work` | The work of the person. | The tools and the services of a kind of work. |
 | `data` | Public data. | For example the service areas of the power utilities. |
-| `measured` | Measures. | For example the DNS providers of a domain. |
+| `measured` | Measures. | The answers of the person on the past incidents, and for example the DNS providers of a domain. |
 | `person` | The choice of the person. | No default replaces it. |
 
 - Each default shows as a row that the person can see and change. The row shows its origin, its source, its date and its doubt.
@@ -149,7 +149,26 @@ A default edge has the id `<origin>/<from>><to>`, so it has the same id at each 
 - An edge with `atLeast` counts only for an incident of that severity or a higher one. The severity `unknown` does not pass the test.
 - An edge that does not pass its test is not in the graph of that incident (`graphForSize`). Thus it hides no wider topic of the person.
 - The table of the base names no weather. The places of the person cover the near weather.
-- The layers `data` and `measured` come from adapters, for example the service areas of the power utilities.
+- The layer `data` comes from adapters, for example the service areas of the power utilities.
+- The layer `measured` comes from the answers of the person (the section "The measured weights"). Adapters can add more measures.
+
+### The measured weights
+
+A default edge of `work`, `services` or `base` starts with an unknown weight. The answers of the person measure it. An answer tells if one incident touched the person.
+
+- An acknowledgment is not an answer. A person also acknowledges an alert that did not touch them.
+- The weight of an edge is the chance that an incident at its start node touches the person. Each answer is one draw of that chance.
+- An answer counts only when the incident reaches the person on one path of one edge (`answerNode`). On two paths, it does not tell which edge touched the person.
+- `answeredWeight(touched, answers)` gives the weight. The interval is the exact 95% interval of Clopper and Pearson. The value is the posterior mean from a uniform prior.
+- With no answer, the weight is `UNKNOWN_WEIGHT`. Three touched incidents of 10 answers give 0.33, with an interval from 0.07 to 0.65.
+- The last answer of a person on an incident counts.
+- The measured edge has the origin `measured` and the source `answers:<touched>/<answers>`. It keeps the size test of its default. The row of the default stays as replaced.
+- An edge of the person or of the data keeps its weight.
+- The high end of the interval is more than 0 for each count. Thus no count of answers stops an alert or changes its level. The answers change the reach, the order of the daily status and the next question.
+
+The procedure `alerts.interest.answer` of the runtime takes the answers. The log of the copy keeps each one as the event `touched`. The start of the instance reads them, thus an answer counts from the next start.
+
+### The fields of the configuration
 
 The field `defaults` of a person in the private configuration gives the inputs of the layers: `works` (keys of `WORK_DEFAULTS`) and `services` (node keys of entities). The switch `delivery: false` turns the layer `delivery` off. The switch `base: true` turns the layer `base` on. It is off by default, because it adds alerts from each place on the Earth.
 
@@ -215,6 +234,7 @@ No text holds an address, a point or a region code.
 The file `relevance.ts` of the core holds the calculation. `relevance-gates.test.ts` holds the gates.
 
 - The file `interest-defaults.ts` holds the layers and their join. `interest-defaults.test.ts` holds their gates.
+- The file `interest-answers.ts` holds the measured weights. `interest-answers.test.ts` holds their gates.
 - `relevance(input, graph, policy)` gives the `Relevance` of one incident. The input holds the kind, the entries, the time and the mandatory class.
 - `canReach(input, graph, policy)` tells if the reach at the high ends is more than 0. The routing uses it for each entry.
 - `DEFAULT_RELEVANCE_POLICY` gives the hop cap 4, the top 3 paths, the mandatory class `silent` and the level `urgent` for the other entries.
@@ -318,4 +338,5 @@ These tests come with the routing:
 - A fast path: when the two bounds give the same level, the exact sum is not necessary.
 - The size of a real graph, and the budget of steps that it needs. A check of the configuration can give a problem before a sum ends with `bound`.
 - Weights from travel time, for a place that the person visits.
-- The calibration of the default weights from the event log.
+- The answers of one copy count only in that copy. The exchange does not share them.
+- A button for the answer on the local page. At this time, only a call of the procedure gives an answer.

@@ -81,14 +81,19 @@ export function sizeText(atLeast: Severity | undefined): string {
   return atLeast === "extreme" ? ", only an extreme event" : `, only a ${atLeast} event or a larger one`;
 }
 
+// The source of an edge that the answers of the person measure: the touched incidents and the count of the answers.
+const ANSWERS = /^answers:(\d+)\/(\d+)$/;
+
 // The prefix of the source of each origin whose words name the items of the source.
 const SOURCE_PREFIX: Partial<Readonly<Record<EdgeOrigin, string>>> = { work: "work:", delivery: "channel:" };
 
 /**
  * This function gives the words of the origin of an edge. An edge of a kind of work also names each work, and an edge
- * of the path of the alerts names each channel.
+ * of the path of the alerts names each channel. An edge from the answers of the person tells their count.
  */
 export function originText(origin: EdgeOrigin, source: string | undefined): string {
+  const answers = origin === "measured" ? ANSWERS.exec(source ?? "") : null;
+  if (answers !== null) return `${ORIGIN_WORDS.measured}: ${answers[1]!} of ${countOf(Number(answers[2]), "answer")} with an effect`;
   const prefix = SOURCE_PREFIX[origin];
   const items = prefix !== undefined && source?.startsWith(prefix) === true ? source.slice(prefix.length).split(",").join(", ") : "";
   return items === "" ? ORIGIN_WORDS[origin] : `${ORIGIN_WORDS[origin]}: ${items}`;

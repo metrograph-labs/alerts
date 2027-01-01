@@ -76,6 +76,7 @@ import { drillRunOf } from "./drills.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
+import { createTouchIntake } from "./touch-intake.ts";
 import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } from "./report-intake.ts";
 import { ACK_TOKEN_FILE, createAckIntake } from "./ack-intake.ts";
 import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
@@ -806,6 +807,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           ...(ackToken === undefined ? {} : { ackToken }),
           // Only the token of the operator starts a run of a drill. The line of the log holds no drill and no person.
           ...(drillConfigs.length === 0 ? {} : { drill: createDrillIntake({ start: (drill) => instance.runtime.startDrill(drill), onOutcome: (outcome) => out.log(`The intake of the drills took a call: ${outcome}.`) }) }),
+          // An answer measures only a weight of an interest graph. The line of the log holds no person and no incident.
+          ...(config.recipients.some(({ watch }) => watch.interests !== undefined) ? { touch: createTouchIntake({ answer: (input) => instance.runtime.answerTouch(input), onOutcome: (outcome) => out.log(`The intake of the answers took a call: ${outcome}.`) }) } : {}),
           // The ledger reads the log file on a connection of its own, only at a call of the operator. The first call loads its module.
           ...(ownDrills.length === 0
             ? {}

@@ -2614,6 +2614,23 @@ Each call has a span and a log record with the name `alerts.drill.start`. The hi
 - The span and the log record have the id of the drill in `alerts.drill.id`, only for a drill that this copy starts.
 - The log of the program gets one line with the outcome. No signal holds a token or a person.
 
+The operator can also tell if an incident touched a person. The procedure `alerts.interest.answer` takes `{ person, incident, touched }`. The incident is the id of one of its reports:
+
+- It is on the same listener, and only the token of `tell.token` gets it: `POST /tell/alerts.interest/answer`. The function `interestAnswerCall` calls it.
+- The copy has the procedure only when a person of its configuration has an interest graph.
+- The call writes the event `touched`. The event changes nothing in the state, and the exchange does not share it.
+- The next start of the copy measures the default weights of the person from the answers (`docs/RELEVANCE.md`, the section "The measured weights").
+
+A success gives `{ ok: true }`. A refusal writes nothing, and it gives a reason:
+
+- `invalid`: the input is not one answer of one person on one incident.
+- `unknown`: this copy has no such person or no such incident. The state drops an incident some time after its end.
+- `unreached`: the incident does not reach the person through an interest.
+- `shared`: the incident reaches the person in more than one way.
+- `set`: the person or data gave the weight of the interest.
+
+Each call has a span and a log record with the name `alerts.interest.answer`. The histogram `rpc.server.call.duration` counts it, with the result in `alerts.interest.outcome`. No signal holds a token, a person, an incident or the answer.
+
 The procedure `alerts.drill.runs` gives the ledger of the drills: each run of the last days, not only the last run. The module `drill-ledger.ts` of the runtime makes it from the event log:
 
 - It is on the same listener, and only the token of `tell.token` gets it: `POST /tell/alerts.drill/runs`. The function `drillRunsCall` calls it.

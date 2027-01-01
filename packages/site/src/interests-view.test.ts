@@ -76,6 +76,9 @@ describe("the panel of the interests", () => {
     expect(originText("delivery", "channel:pushover,twilio-call")).toBe("Path of the alerts: pushover, twilio-call");
     expect(originText("delivery", undefined)).toBe("Path of the alerts");
     expect(originText("services", "channel:pushover")).toBe("Named service");
+    expect(originText("measured", "answers:3/10")).toBe("Measured: 3 of 10 answers with an effect");
+    expect(originText("measured", "answers:1/1")).toBe("Measured: 1 of 1 answer with an effect");
+    expect(originText("measured", "a provider study")).toBe("Measured");
   });
 
   it("gives the rows in use first, then the rows that are off, then the replaced rows, with the labels", () => {
