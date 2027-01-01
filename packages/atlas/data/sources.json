@@ -36869,7 +36869,6 @@
     "id": "nasa-donki-notifications",
     "name": "NASA DONKI: the notices of space weather events",
     "classes": [
-      "geo.space-weather.radio-blackout",
       "geo.space-weather.solar-radiation-storm"
     ],
     "url": "https://ccmc.gsfc.nasa.gov/DONKI-API/get/notifications?type=all",
@@ -36897,7 +36896,7 @@
     "risks": [],
     "decision": "plan",
     "adapter": null,
-    "reason": "A second publisher of the two classes, with its own host and no key. The SWPC stays the official source, and this source is the second opinion. A failure of the GOES X-ray sensor stops the flares of both. For the particles it has other spacecraft.",
+    "reason": "A second publisher of the particle storms, with its own host and no key. The SWPC stays the official source, and this source is the second opinion. Its particles come also from spacecraft apart from GOES. It gives the flares too, but from the X-ray sensor of GOES, as the SWPC does. Thus it is no second source of the radio blackouts.",
     "evidence": [
       "https://ccmc.gsfc.nasa.gov/tools/DONKI/",
       "https://ccmc.gsfc.nasa.gov/robots.txt",

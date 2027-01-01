@@ -49,6 +49,23 @@ describe("the comparison", () => {
     expect(byLadder!.cost).toBeCloseTo(single!.cost / 2);
   });
 
+  it("counts each item that a model did not read, with its cause, because its kind is no judgment", async () => {
+    const broken = fakeAsk(() => {
+      throw new Error("no answer");
+    });
+    const bad = fakeAsk(() => ({ kind: 1 }));
+    const reader = (ask: typeof broken, cap: number) => singleModelReader({ ...options(), ask, rung: RUNG, kinds: KINDS, keepAt: 0.5, cap, prices: PRICES });
+    const ladder = createLadder({ rules: DEFAULT_RULES, rungs: [{ ...RUNG, enter: {} }], kinds: KINDS, keepAt: 0.5, cap: 10, prices: PRICES }, broken);
+    const scores = await compareReaders(LABELLED, { ladder: ladderReader(ladder, options()), failed: reader(broken, 10), bad: reader(bad, 10), capped: reader(bad, 1e-9), read: reader(fakeAsk(byTitle), 10) });
+    expect(scores.map(({ name, unread, causes }) => [name, unread, causes])).toEqual([
+      ["ladder", 2, { failed: 2 }],
+      ["failed", 4, { failed: 4 }],
+      ["bad", 4, { "bad-answer": 4 }],
+      ["capped", 4, { capped: 4 }],
+      ["read", 0, {}],
+    ]);
+  });
+
   it("gives a rate of 0 and the full interval for no items", async () => {
     const [score] = await compareReaders([], { none: async () => ({ kind: null, cost: 0 }) });
     expect(score).toMatchObject({ n: 0, hits: 0, rate: 0, low: 0, high: 1, cost: 0 });

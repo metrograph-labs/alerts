@@ -34,7 +34,7 @@ function host(broken: (model: string) => boolean = () => false) {
   return { fetch, models };
 }
 
-const score = (more: Partial<ReaderScore>): ReaderScore => ({ name: "one", n: 40, hits: 36, rate: 0.9, low: 0.77, high: 0.96, cost: 1, unread: 0, ...more });
+const score = (more: Partial<ReaderScore>): ReaderScore => ({ name: "one", n: 40, hits: 36, rate: 0.9, low: 0.77, high: 0.96, cost: 1, unread: 0, causes: {}, ...more });
 
 describe("the paid comparison of the news reader", () => {
   it("asks the real port for each reader and gives a record with the verdict", async () => {
@@ -54,15 +54,31 @@ describe("the paid comparison of the news reader", () => {
     expect(compared.value.verdict).toBe("unread");
     expect(compared.value.base.hits).toBeGreaterThan(0);
     expect(compared.value.base.unread).toBe(LABELLED_ITEMS.length);
+    // The record names the cause also with no export of the signals.
+    expect(compared.value.failures).toEqual({ API_ERROR: compared.value.base.unread + compared.value.ladder.unread });
+    expect(newsComparisonLines(compared.value).join(" ")).toContain("Failed calls, API_ERROR");
   });
 
   it("stops at the cap, and a stop gives no verdict", async () => {
     const { fetch, models } = host();
-    const compared = await compareNewsModels({ secret, fetch, now, cap: 0.05 });
+    const compared = await compareNewsModels({ secret, fetch, now, cap: 0.2 });
     if (compared.tag === "err") throw new Error(compared.error);
     expect(compared.value.verdict).toBe("unread");
-    expect(compared.value.ladder.cost + compared.value.base.cost).toBeLessThanOrEqual(0.05);
-    expect(models.filter((model) => model === BASE_LINE_RUNG.model).length).toBeLessThan(LABELLED_ITEMS.length);
+    expect(compared.value.ladder.cost + compared.value.base.cost).toBeLessThanOrEqual(0.2);
+    const asked = models.filter((model) => model === BASE_LINE_RUNG.model).length;
+    expect(asked).toBeGreaterThan(0);
+    expect(asked).toBeLessThan(LABELLED_ITEMS.length);
+  });
+
+  it("has one cap when the month ends in the run", async () => {
+    let time = Date.UTC(2026, 11, 31, 23, 59);
+    // Each look at the clock is one month later. A count for each month then starts again at each read.
+    const later = (): number => (time += 31 * 86_400_000);
+    const compared = await compareNewsModels({ secret, fetch: host().fetch, now: later, cap: 0.2 });
+    if (compared.tag === "err") throw new Error(compared.error);
+    expect(compared.value.ladder.cost + compared.value.base.cost).toBeLessThanOrEqual(0.2);
+    expect(compared.value.base.causes.capped).toBeGreaterThan(0);
+    expect(compared.value.base.cost).toBeGreaterThan(0);
   });
 
   it.each([

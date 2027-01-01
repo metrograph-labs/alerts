@@ -7,7 +7,7 @@ import type { Instant } from "@mark1russell7/alerts";
 import { wilson } from "@mark1russell7/rigor-statistics";
 
 import type { NewsItem } from "./item.ts";
-import { createLadder, readWithModel, type Ladder, type ModelRung } from "./ladder.ts";
+import { createLadder, readWithModel, type Ladder, type ModelRung, type RungStep } from "./ladder.ts";
 import type { Ask } from "./port.ts";
 import { DEFAULT_KEEP_AT, DEFAULT_PRICES, DEFAULT_RUNGS } from "./rungs.ts";
 import { memorySpendStore, type Prices, type SpendStore } from "./spend.ts";
@@ -19,12 +19,15 @@ export interface LabelledItem {
   readonly kind: string | null;
 }
 
+/** The cause of an item with no reading of a model. A call failed, its answer was bad, or the cap stopped it. */
+export type UnreadCause = Exclude<RungStep["status"], "read">;
+
 /** The verdict of a reader for one item: the kind it keeps, or `null` for a drop, and the cost of the read. */
 export interface ReaderVerdict {
   readonly kind: string | null;
   readonly cost: number;
-  /** The value `true` tells that a model gave no reading: a failed call, a bad answer or a stop of the cap. The kind is then no judgment of the reader. */
-  readonly unread?: boolean;
+  /** The cause, when a model gave no reading. The kind is then no judgment of the reader. */
+  readonly unread?: UnreadCause;
 }
 
 /** A reader in a comparison. */
@@ -46,6 +49,8 @@ export interface ReaderScore {
   readonly cost: number;
   /** The count of items with no reading of a model (`ReaderVerdict.unread`). Above 0, the hit rate does not measure the reader. */
   readonly unread: number;
+  /** The count of these items for each cause. */
+  readonly causes: Readonly<Partial<Record<UnreadCause, number>>>;
 }
 
 /**
@@ -58,14 +63,18 @@ export async function compareReaders(items: readonly LabelledItem[], readers: Re
     let hits = 0;
     let cost = 0;
     let unread = 0;
+    const causes: Partial<Record<UnreadCause, number>> = {};
     for (const labelled of items) {
       const verdict = await read(labelled.item);
       if (verdict.kind === labelled.kind) hits += 1;
       cost += verdict.cost;
-      if (verdict.unread === true) unread += 1;
+      if (verdict.unread !== undefined) {
+        unread += 1;
+        causes[verdict.unread] = (causes[verdict.unread] ?? 0) + 1;
+      }
     }
     const interval = wilson(hits, items.length);
-    scores.push({ name, n: items.length, hits, rate: items.length === 0 ? 0 : hits / items.length, low: interval.low, high: interval.high, cost, unread });
+    scores.push({ name, n: items.length, hits, rate: items.length === 0 ? 0 : hits / items.length, low: interval.low, high: interval.high, cost, unread, causes });
   }
   return scores;
 }
@@ -76,12 +85,18 @@ export interface AdapterOptions {
   readonly now: () => Instant;
 }
 
+// The ladder stops at the first step with no reading, thus there is one cause at most.
+function unreadOf(steps: readonly RungStep[]): Pick<ReaderVerdict, "unread"> {
+  for (const { status } of steps) if (status !== "read") return { unread: status };
+  return {};
+}
+
 /** This function makes a compared reader from a ladder. The reader charges its spend store. */
 export function ladderReader(ladder: Ladder, options: AdapterOptions): ComparedReader {
   return async (item) => {
     const result = await ladder.read(item, { now: options.now(), spend: options.spend });
     const kind = result.outcome === "keep" && result.reading !== undefined ? result.reading.kind : null;
-    return { kind, cost: result.cost, unread: result.steps.some((step) => step.status !== "read") };
+    return { kind, cost: result.cost, ...unreadOf(result.steps) };
   };
 }
 
@@ -113,7 +128,7 @@ export function singleModelReader(options: SingleModelOptions): ComparedReader {
       state: { now: options.now(), spend: options.spend },
     });
     const kind = step.status === "read" && step.reading.probability >= options.keepAt ? step.reading.kind : null;
-    return { kind, cost: step.cost, unread: step.status !== "read" };
+    return { kind, cost: step.cost, ...unreadOf([step]) };
   };
 }
 

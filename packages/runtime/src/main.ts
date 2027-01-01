@@ -81,6 +81,7 @@ import { ACK_TOKEN_FILE, createAckIntake } from "./ack-intake.ts";
 import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
 import type { ExchangePart, TellPart } from "./procedures-host.ts";
 import { createGapLedger } from "./gap-ledger-call.ts";
+import { createNewsWeek } from "./news-week-call.ts";
 import { heartbeat, HEARTBEAT_EVERY, heldOf } from "./heartbeat.ts";
 import type { Pass } from "./runtime.ts";
 import { COVERAGE_FILE, coverageFile } from "./coverage-file.ts";
@@ -828,6 +829,18 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
                   },
                 }),
               }),
+          ...(copy.news === undefined
+            ? {}
+            : {
+                newsWeek: createNewsWeek({
+                  now: () => wall.now(),
+                  read: async (from, to) => {
+                    const { newsMonthSpend, readNewsWeek } = await import("./news-week.ts");
+                    const cap = copy.news?.cap;
+                    return within("intake: record of the news reader", () => readNewsWeek(logPath, { from, to }, cap === undefined ? undefined : newsMonthSpend(quotas, cap, to)));
+                  },
+                }),
+              }),
           ...(copy.phoneIntake === undefined ? {} : { phoneOrigin: copy.phoneIntake }),
           ...(reportIntake === undefined ? {} : { report: { intake: reportIntake, token: await tokenFile(home, REPORT_TOKEN_FILE) } }),
         };
@@ -983,7 +996,7 @@ if (mode !== undefined && !MODES.includes(mode)) throw new Error(`The first argu
 // The static imports above loaded each module of the start. The ledgers load at the first call of the operator, thus `load`
 // loads them here. Then it stops, before a service starts.
 if (mode === "load") {
-  await Promise.all([import("./drill-ledger.ts"), import("./gap-ledger.ts")]);
+  await Promise.all([import("./drill-ledger.ts"), import("./gap-ledger.ts"), import("./news-week.ts")]);
   out.log("Each module of the runtime loads.");
   process.exit(0);
 }
