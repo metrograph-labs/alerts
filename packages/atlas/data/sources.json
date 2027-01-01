@@ -7745,7 +7745,9 @@
       "api.energy-charts.info"
     ],
     "subjectIds": null,
-    "risks": [],
+    "risks": [
+      "The API has outages of days. The record of energy-charts-frequency gives the dates and the answers."
+    ],
     "decision": "later",
     "adapter": null,
     "reason": "Generation, load, flows and prices for about 38 countries under CC BY 4.0, with no key. The ranking names only the frequency source of this API.",
