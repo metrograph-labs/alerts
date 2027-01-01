@@ -59,7 +59,7 @@ interface Item {
 
 /** This function gives the time of an item: its `pubDate`, else the time in its `guid`. */
 function timeOf(entry: FeedEntry, seconds: number): Instant {
-  return readHttpTime(entry.updated) ?? seconds * 1000;
+  return entry.time ?? seconds * 1000;
 }
 
 /** This function gives the body of one event: the newest update in full, and the time and the title of each earlier update. */

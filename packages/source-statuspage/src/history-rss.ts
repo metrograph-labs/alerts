@@ -115,8 +115,7 @@ export function readHistoryFeed(body: string): FeedHistory | undefined {
   const incidents: FeedIncident[] = [];
   for (const entry of feed.entries) {
     const id = entry.id ?? entry.link;
-    const known = entry.updated === undefined ? Number.NaN : Date.parse(entry.updated);
-    const span = Number.isFinite(known) ? feedSpanOf(entry.summary ?? "", known) : undefined;
+    const span = entry.time === undefined ? undefined : feedSpanOf(entry.summary ?? "", entry.time);
     if (id === undefined || entry.title === undefined || span === undefined) continue;
     incidents.push({ id, title: entry.title, ...span });
   }

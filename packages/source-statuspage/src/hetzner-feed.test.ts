@@ -40,6 +40,7 @@ describe("the status feed of Hetzner", () => {
 
   it("counts an entry with no id of a report", () => {
     expect(readHetznerFeed(feed("<entry><id>x</id><title>No id</title></entry>"))).toEqual({ reports: [], skipped: 1 });
+    expect(readHetznerFeed(feed("<entry/>", "<entry><id>x</id><title>No id</title><title>Two</title></entry>"))).toEqual({ reports: [], skipped: 2 });
   });
 
   it.each([

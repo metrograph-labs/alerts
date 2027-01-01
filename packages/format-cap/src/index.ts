@@ -11,12 +11,13 @@
  * `chooseInfo` chooses one info block. `capPolygon` and `capCircle` give the areas in the order of the
  * core. The package also has the readers of the CAP values. The check of XML signatures comes later.
  *
- * `capReports` maps one message to one report for each info block in the chosen language. `codedKind` reads the kind of
+ * `mapCap` maps an observation with one message, and `capReports` maps one message: one report for each info block in the
+ * chosen language. A `CapProfile` gives the names of the codes and the parameters of one authority. `codedKind` reads the kind of
  * a block from the event codes of the OASIS list and the awareness types of MeteoAlarm.
  */
 
 export { capCircle, capPolygon, capPosition } from "./geometry.ts";
-export { ATOM_NAMESPACE, listOf, openFeed, readFeed, textOf, type FeedEntry, type FeedRead, type OpenFeed, type XmlObject } from "./feed.ts";
+export { ATOM_NAMESPACE, listOf, openFeed, readFeed, textOf, type FeedEntry, type FeedOptions, type FeedRead, type FeedTextType, type OpenFeed, type XmlObject } from "./feed.ts";
 export { parseXml, xmlFault, type XmlParse } from "./well-formed.ts";
 export { CAP_MEDIA_TYPE, readCapIndex, type CapIndexEntry, type CapIndexRead } from "./feed-index.ts";
 export { chooseInfo, DEFAULT_LANGUAGES, type ChosenInfo } from "./info.ts";
@@ -33,7 +34,8 @@ export {
   type CapResource,
   type CapVersion,
 } from "./read.ts";
-export { capReports, type CapReportOptions } from "./report.ts";
+export { NWS_PROFILE, type CapEventFacts, type CapGeocode, type CapProfile } from "./profile.ts";
+export { capReports, mapCap, type CapMapOptions, type CapReportOptions } from "./report.ts";
 export { splitAlerts, splitFeed, type CapFeed } from "./split.ts";
 export {
   CAP_CATEGORIES,

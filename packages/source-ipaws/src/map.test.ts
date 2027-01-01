@@ -196,7 +196,8 @@ describe("the map of other messages", () => {
 
   it("gives the region of the source and a lossy problem for an area with only an unknown geocode", () => {
     const { report, problems } = mapOne(authority("<geocode><valueName>FIPS6</valueName><value>020173</value></geocode>"));
-    expect(codesOf(report)).toEqual(["AS", "GU", "MP", "PR", "US", "VI"].map((code) => `source-region:${code}`));
+    // The code stays with the name of its value, so a place with that code also gets the alert.
+    expect(codesOf(report)).toEqual(["fips6:020173", ...["AS", "GU", "MP", "PR", "US", "VI"].map((code) => `source-region:${code}`)]);
     expect(problems).toEqual([
       NO_EXPIRES,
       { path: "info[0].area[0].geocode", message: 'the map function does not know the geocode "FIPS6"', fatal: false, lossy: true },

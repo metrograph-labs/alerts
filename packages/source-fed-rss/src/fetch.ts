@@ -48,8 +48,8 @@ export function feedPath(feed: FeedName): string {
 export function releaseBody(feed: FeedName, entry: FeedEntry): ReleaseBody | undefined {
   const key = entry.link ?? entry.id;
   const title = plainText(entry.title);
-  const time = entry.updated === undefined ? Number.NaN : Date.parse(entry.updated);
-  if (key === undefined || title === undefined || !Number.isFinite(time)) return undefined;
+  const { time } = entry;
+  if (key === undefined || title === undefined || time === undefined) return undefined;
   const summary = plainText(entry.summary);
   return { feed, key, title, time: new Date(time).toISOString(), ...(summary === undefined ? {} : { summary }) };
 }

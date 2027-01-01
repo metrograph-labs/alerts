@@ -1,0 +1,247 @@
+{
+  "reports": [
+    {
+      "id": "b3c34540605697f05d8134cbf1d389a2a525e4c274f91bcbeee24b3af8d22dcd",
+      "source": "test-us",
+      "origin": "nws",
+      "key": "urn:oid:2.49.0.1.840.0.01008b96dac39f7a04ddcc53eb85874a9b3b68cb.001.1.IPAWS",
+      "references": [],
+      "correlation": [
+        {
+          "system": "vtec",
+          "id": "KEWX.FF.W.0108.2026"
+        },
+        {
+          "system": "cap",
+          "id": "2714ee712b11ebdb0e94d2be95745b7ee0d3e0941ba89db723ef974a7d15823d"
+        }
+      ],
+      "status": "actual",
+      "op": "alert",
+      "kind": {
+        "code": "met.flood.flash",
+        "significance": "warning",
+        "label": "Flash Flood Warning"
+      },
+      "categories": [
+        "met"
+      ],
+      "severity": "severe",
+      "urgency": "immediate",
+      "certainty": "likely",
+      "response": [
+        "avoid"
+      ],
+      "sent": 1794165780000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "polygon",
+          "rings": [
+            [
+              [
+                -100.79,
+                30.29
+              ],
+              [
+                -99.55,
+                30.29
+              ],
+              [
+                -99.54,
+                30.28
+              ],
+              [
+                -99.18,
+                29.84
+              ],
+              [
+                -99.36,
+                29.63
+              ],
+              [
+                -99.41,
+                29.63
+              ],
+              [
+                -99.41,
+                29.56
+              ],
+              [
+                -99.47,
+                29.49
+              ],
+              [
+                -100.84,
+                29.47
+              ],
+              [
+                -101.15,
+                29.72
+              ],
+              [
+                -100.79,
+                30.29
+              ]
+            ]
+          ],
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "048019",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "048137",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "048265",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "048271",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "048385",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "048463",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "048465",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXC019",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXC137",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXC265",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXC271",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXC385",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXC463",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXC465",
+          "block": "info[0].area[0]"
+        }
+      ],
+      "about": [],
+      "sender": "NWS Austin/San Antonio TX",
+      "headline": "Flash Flood Warning issued November 8 at 1:23PM CST until November 8 at 8:00PM CST by NWS Austin/San Antonio TX",
+      "observation": "test-observation",
+      "parameters": {
+        "AWIPSidentifier": [
+          "FFWEWX"
+        ],
+        "WMOidentifier": [
+          "WGUS54 KEWX 081923"
+        ],
+        "flashFloodDetection": [
+          "RADAR INDICATED"
+        ],
+        "flashFloodDamageThreat": [
+          "CONSIDERABLE"
+        ],
+        "BLOCKCHANNEL": [
+          "EAS",
+          "NWEM"
+        ],
+        "EAS-ORG": [
+          "WXR"
+        ],
+        "VTEC": [
+          "/O.NEW.KEWX.FF.W.0108.261108T1923Z-261109T0200Z/"
+        ],
+        "eventEndingTime": [
+          "2026-11-08T20:00:00-06:00"
+        ],
+        "WEAHandling": [
+          "Imminent Threat"
+        ],
+        "CMAMtext": [
+          "NWS: FLASH FLOOD WARNING this area til 8:00 PM CST. Avoid flooded areas."
+        ],
+        "CMAMlongtext": [
+          "National Weather Service: A FLASH FLOOD WARNING is in effect for this area until 8:00 PM CST. This is a dangerous and life-threatening situation. Do not attempt to travel unless you are fleeing an area subject to flooding or under an evacuation order."
+        ],
+        "eventCode.SAME": [
+          "FFW"
+        ],
+        "eventCode.NationalWeatherService": [
+          "FFW"
+        ],
+        "scope": [
+          "Public"
+        ],
+        "source": [
+          "211803 v2.3.0"
+        ],
+        "language": [
+          "en-US"
+        ],
+        "code": [
+          "IPAWSv1.0"
+        ],
+        "cap.sender": [
+          "532b2206bd67ee6a573033171d16005ab17e7037ba15ed9724a94f8a3217edf9"
+        ]
+      },
+      "effective": 1794165780000,
+      "onset": 1794165780000,
+      "expires": 1794189600000,
+      "ends": 1794189600000,
+      "areaText": "Bandera, TX; Edwards, TX; Kerr, TX; Kinney, TX; Real, TX; Uvalde, TX; Val Verde, TX",
+      "description": "FFWEWX\n\nThe National Weather Service in Austin/San Antonio has issued a\n\n* Flash Flood Warning for...\nWestern Bandera County in south central Texas...\nEdwards County in south central Texas...\nNorthwestern Kerr County in south central Texas...\nNorthern Kinney County in south central Texas...\nReal County in south central Texas...\nNorthern Uvalde County in south central Texas...\nNortheastern Val Verde County in south central Texas...\n\n* Until 800 PM CST Sunday.\n\n* At 123 PM CST, Doppler radar indicated thunderstorms producing\nheavy rain across the warned area. Between 3 and 5 inches of rain\nhave fallen. Additional rainfall amounts up to 2 inches are\npossible in the warned area. Flash flooding is ongoing or expected\nto begin shortly.\n\nHAZARD...Life threatening flash flooding. Thunderstorms producing\nflash flooding.\n\nSOURCE...Radar indicated.\n\nIMPACT...Life threatening flash flooding of creeks and streams,\nalong highways where low water crossings exist.\n\n* Some locations that will experience flash flooding include...\nMedina, Rocksprings, Leakey, Loma Alta, Vanderpool, Camp Wood,\nVance, Barksdale, Montell, Tuff, Reagan Wells, Rio Frio, Garner\nState Park, Carta Valley, Lost Maples State Natural Area, Concan,\nKerr Wildlife Management Area, Utopia, Devil's Sinkhole State\nNatural Area and Kickapoo Cavern State Park.\n\nAt 1:21 PM, Edwards County Emergency Management reported several low\nwater crossings near Barksdale were flooded, some of which were\nimpassable.",
+      "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nIn hilly terrain there are hundreds of low water crossings which are\npotentially dangerous in heavy rain. Do not attempt to cross flooded\nroads. Find an alternate route.\n\nFlooding is occurring or is imminent. It is important to know where\nyou are relative to streams, rivers, or creeks which can become\nkillers in heavy rains. Campers and hikers should avoid streams or\ncreeks.",
+      "web": "http://www.weather.gov"
+    }
+  ],
+  "problems": []
+}

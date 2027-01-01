@@ -7,7 +7,7 @@ import { Problems, type MapProblem } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 import { ENTITY_ACTION, EntityDecoder } from "@nodable/entities";
 import { XMLParser } from "fast-xml-parser";
-import { declaredNamespace, localName, nextTag, prefixOf } from "./scan.ts";
+import { declaredNamespace, hasDoctype, localName, nextTag, prefixOf } from "./scan.ts";
 import { capList } from "./values.ts";
 import { parseXml, xmlFault } from "./well-formed.ts";
 
@@ -337,7 +337,7 @@ function infoOf(node: XmlObject, path: string, problems: Problems): CapInfo {
  * element with no declaration of its namespace is a problem, and the reader takes CAP 1.2.
  */
 export function readCap(xml: string): CapRead {
-  if (xml.includes("<!DOCTYPE")) return { ok: false, reason: "the text has a DOCTYPE: a CAP message has no DTD" };
+  if (hasDoctype(xml)) return { ok: false, reason: "the text has a DOCTYPE: a CAP message has no DTD" };
   const fault = xmlFault(xml);
   if (fault !== undefined) return { ok: false, reason: fault };
   const root = nextTag(xml, 0);

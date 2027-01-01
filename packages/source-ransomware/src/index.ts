@@ -22,7 +22,7 @@ export type { RansomFetchOptions } from "./fetch.ts";
 export { createRansomMap, DOMAIN_SYSTEM, headlineOf, subjectsOf } from "./map.ts";
 export { CLAIM_KIND, CLAIM_ORIGIN, RANSOM_PROVIDERS, RANSOMFEED, RANSOMLOOK } from "./providers.ts";
 export type { RansomProvider } from "./providers.ts";
-export { claimOfItem, NO_COUNTRY, NO_WEBSITE, readPubDate, readRansomfeed, ZONE_OFFSETS } from "./ransomfeed.ts";
+export { claimOfItem, NO_COUNTRY, NO_WEBSITE, readRansomfeed } from "./ransomfeed.ts";
 export { readDiscovered, readRansomLook } from "./ransomlook.ts";
 
 /**

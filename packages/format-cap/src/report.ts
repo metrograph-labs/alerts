@@ -1,7 +1,7 @@
 /**
  * The map of one CAP message to reports in the one format of the system. This module is the one home of the map.
- * FEMA IPAWS and the tsunami warning centers of the NWS send CAP messages with VTEC, UGC and SAME codes. The other
- * alerting authorities send event codes of the OASIS list or the awareness types of MeteoAlarm.
+ * The alerting authorities send event codes of the OASIS list or the awareness types of MeteoAlarm. The names that only one
+ * authority uses, for example its region codes, come from its profile (`CapProfile`).
  *
  * The map gives one report for each info block in the chosen language. A tsunami center puts a warning, an advisory
  * and a watch in three blocks of one message, each with its own areas. The reports of one message have the key of
@@ -22,13 +22,17 @@ import {
   capSenderMark,
   categoryOf,
   elementAreas,
+  guardMap,
+  Problems,
   reportId,
+  SOURCE_REGION_SYSTEM,
   sourceRegion,
   type Area,
   type Category,
   type CorrelationKey,
   type Instant,
   type Kind,
+  type MapResult,
   type MapShape,
   type Observation,
   type Operation,
@@ -41,19 +45,14 @@ import {
   type Status,
   type Urgency,
 } from "@mark1russell7/alerts";
-import { DEFAULT_END_PARAMETER, defaultEnd, isSameCode, isUgcCode, parseVtec, resolveKind, ugcRegionCodes, vtecKey, type ResolvedKind, type Vtec } from "@mark1russell7/alerts-format-nws";
+import { DEFAULT_END_PARAMETER, defaultEnd, resolveKind, vtecKey, type ResolvedKind } from "@mark1russell7/alerts-format-nws";
 
 import { capCircle, capPolygon } from "./geometry.ts";
-import { chooseInfo } from "./info.ts";
+import { chooseInfo, DEFAULT_LANGUAGES } from "./info.ts";
 import { codedKind, type CodedKind } from "./kinds.ts";
-import type { CapAlert, CapInfo, CapPair } from "./read.ts";
+import type { CapEventFacts, CapProfile } from "./profile.ts";
+import { readCap, type CapAlert, type CapInfo, type CapPair } from "./read.ts";
 import { CAP_CATEGORIES, CAP_NOT_ALERTS, CAP_OPERATIONS, CAP_RESPONSES, CAP_SEVERITY, CAP_STATUS, CAP_URGENCY, capCertainty, capTime, capValue } from "./values.ts";
-
-/** The names of the event codes of the NWS. IPAWS gives `NationalWeatherService`, and the NWS API also gives `NWS`. */
-const NWS_CODE_NAMES: readonly string[] = ["NationalWeatherService", "NWS"];
-
-/** The names of the geocodes that the map knows, and the system of the region code of each. */
-const GEOCODES: Readonly<Record<string, string>> = { UGC: "ugc", SAME: "same" };
 
 /** The options of the map of one CAP message. */
 export interface CapReportOptions {
@@ -66,8 +65,16 @@ export interface CapReportOptions {
    * its element as its key. With `false`, the area of an element is the union of its parts, as CAP tells.
    */
   readonly keyed: boolean;
-  /** The languages in the order of choice. The reports have the info blocks of the first language that the message has. */
-  readonly languages: readonly string[];
+  /**
+   * The languages in the order of choice. The reports have the info blocks of the first language that the message has. The
+   * default is `DEFAULT_LANGUAGES`.
+   */
+  readonly languages?: readonly string[];
+  /**
+   * The names of the codes and the parameters of the authority, for example `NWS_PROFILE`. With no profile, the map reads
+   * only the facts of CAP, and each region code keeps the name of its value as its system.
+   */
+  readonly profile?: CapProfile;
   /**
    * The region of the source as ISO 3166 codes, for example its coverage. An alert with an area that has no readable form
    * goes to each place of this region.
@@ -128,9 +135,6 @@ interface Block {
   readonly index: number;
 }
 
-/** This function gives the values of each pair with the name, in order. The case of the name is significant. */
-const valuesOf = (pairs: readonly CapPair[], name: string): string[] => pairs.filter((pair) => pair.valueName === name).map((pair) => pair.value);
-
 /** This function gives the name and value pairs as lists of values by name, in the order of the message. */
 function grouped(pairs: readonly CapPair[], prefix = ""): Record<string, string[]> {
   const result: Record<string, string[]> = {};
@@ -145,13 +149,14 @@ function grouped(pairs: readonly CapPair[], prefix = ""): Record<string, string[
  * Then the shapes of an element decide for it. The NWS writes the warned area as the polygon, and the codes name each
  * region that the polygon touches. Another sender can mean the union of the parts, so its areas get no key.
  *
- * A UGC zone code of an alert with the VTEC phenomenon `FW` is a fire zone (`ugc-fire`, AL-33). `ugcRegionCodes` decides
- * from the phenomena. A UGC value of an unknown form stays a `ugc` code, as before.
+ * The profile of the authority reads each code. A value can have two or more codes with blanks between them. A code of a system
+ * that the profile does not know stays in the report. Its system is the name of its value in small letters. A place with
+ * that code gets the alert, and a lossy problem tells of the name.
  *
  * With an element that has no readable form (`elementAreas`), or with no element at all, the report also has the region. The
  * readable areas stay. A cancel does not get the region, because it warns nobody.
  */
-function areasOf({ info, index }: Block, { keyed, region }: CapReportOptions, op: Operation, phenomena: readonly string[], problems: ProblemSink): Area[] {
+function areasOf({ info, index }: Block, { keyed, region, profile }: CapReportOptions, op: Operation, phenomena: readonly string[], problems: ProblemSink): Area[] {
   const areas: Area[] = [];
   const once = new Set<string>();
   const lost: string[] = info.areas.length === 0 ? [`info[${String(index)}].area`] : [];
@@ -162,22 +167,26 @@ function areasOf({ info, index }: Block, { keyed, region }: CapReportOptions, op
       ...area.circles.map((text, one) => capCircle(text, `${path}.circle[${String(one)}]`, problems)),
     ];
     const codes: ReadCode[] = [];
+    const others: Area[] = [];
     for (const geocode of area.geocodes) {
-      const system = GEOCODES[geocode.valueName];
+      const name = geocode.valueName.trim().toLowerCase();
+      const system = profile?.geocodes.find((one) => one.name.toLowerCase() === name);
       if (system === undefined) {
         problems.add(`${path}.geocode`, `the map function does not know the geocode ${JSON.stringify(geocode.valueName)}`);
+        const code = geocode.value.trim();
+        // A message does not write the region of its source: that system is a mark of the map.
+        if (name !== "" && name !== SOURCE_REGION_SYSTEM && code !== "") others.push({ type: "code", system: name, code, ...(keyed ? { block: path } : {}) });
         continue;
       }
-      const code = system === "ugc" ? geocode.value.trim().toUpperCase() : geocode.value.trim();
-      if (code === "") continue;
-      const readable = system === "ugc" ? isUgcCode(code) : isSameCode(code);
-      if (!readable) problems.add(`${path}.geocode`, `the value ${JSON.stringify(geocode.value)} is not a ${geocode.valueName} code`);
-      const systems = system === "ugc" ? ugcSystems(code, phenomena) : [system];
-      codes.push({ codes: systems.map((one) => ({ system: one, code })), readable });
+      for (const code of geocode.value.split(/\s+/).filter((one) => one !== "")) {
+        const read = system.read(code, phenomena);
+        if (!read.readable) problems.add(`${path}.geocode`, `the value ${JSON.stringify(code)} is not a ${system.name} code`);
+        codes.push(read);
+      }
     }
     const element = elementAreas({ shapes, codes, block: keyed ? path : undefined });
     if (!element.readable) lost.push(path);
-    for (const one of element.areas) {
+    for (const one of [...element.areas, ...others]) {
       // Two area elements can name one region. The report has it one time in each element, or one time with no key.
       if (one.type === "code") {
         const id = JSON.stringify([one.block ?? null, one.system, one.code]);
@@ -190,12 +199,6 @@ function areasOf({ info, index }: Block, { keyed, region }: CapReportOptions, op
   if (op === "cancel" || lost.length === 0) return areas;
   for (const path of lost) problems.add(path, "the area has no readable form: the alert goes to each place in the region of its source");
   return [...areas, ...sourceRegion(region)];
-}
-
-// The region systems of a UGC value: `ugc`, `ugc-fire` or the two. A value of an unknown form stays `ugc`.
-function ugcSystems(code: string, phenomena: readonly string[]): string[] {
-  const codes = ugcRegionCodes(code, phenomena);
-  return codes.length === 0 ? ["ugc"] : codes.map((one) => one.system);
 }
 
 /**
@@ -253,17 +256,8 @@ function kindOf(coded: CodedKind | undefined, resolved: ResolvedKind, categories
 function blockReport(alert: CapAlert, message: Message, block: Block | undefined, part: string | undefined, observation: Observation, options: CapReportOptions, problems: ProblemSink): Report {
   const info = block?.info;
   const at = block === undefined ? "info" : `info[${String(block.index)}]`;
-  const parameters = info?.parameters ?? [];
-
-  const vtec: Vtec[] = [];
-  for (const text of valuesOf(parameters, "VTEC")) {
-    const parsed = parseVtec(text);
-    if (parsed === undefined) problems.add(`${at}.parameter.VTEC`, `the text ${JSON.stringify(text)} is not a P-VTEC string`);
-    else vtec.push(parsed);
-  }
-  const eventCodes = info?.eventCodes ?? [];
-  const nwsCode = NWS_CODE_NAMES.map((name) => valuesOf(eventCodes, name)[0]).find((value) => value !== undefined);
-  const sameCode = valuesOf(eventCodes, "SAME")[0];
+  const facts: CapEventFacts = info === undefined ? {} : (options.profile?.event?.(info, at, problems) ?? {});
+  const { vtec = [], nwsCode, sameCode, ends } = facts;
   const name = info?.event.trim() === "" ? undefined : info?.event.trim();
   const coded = info === undefined ? undefined : codedKind(info);
   for (const code of coded?.unknown ?? []) problems.add(`${at}.eventCode`, `the kind tables do not know the event code ${JSON.stringify(code)}`);
@@ -303,7 +297,6 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
 
   // A field with no value is absent from the report, so two copies of one report are equal
   const onset = capTime(info?.onset, `${at}.onset`, problems);
-  const ends = capTime(valuesOf(parameters, "eventEndingTime")[0], `${at}.parameter.eventEndingTime`, problems);
   // CAP 1.2 permits an alert with no expiry time. Such an alert gets an end, and the note does not change the health of the source.
   const end = expires !== undefined || info === undefined || message.op === "cancel" ? undefined : defaultEnd({ kind: kind.code, sent: message.sent, onset, ends, vtec });
   if (end !== undefined) {
@@ -341,7 +334,7 @@ function blockReport(alert: CapAlert, message: Message, block: Block | undefined
     areas: block === undefined ? [] : areasOf(block, options, message.op, vtec.map((one) => one.phenomenon), problems),
     about: [],
     sender: info?.senderName?.trim() || alert.sender,
-    headline: info?.headline?.trim() || valuesOf(parameters, "NWSheadline")[0] || name || message.key,
+    headline: info?.headline?.trim() || facts.headline || name || message.key,
     observation: observation.id,
     parameters: { ...parametersOf(alert, info, message), ...(end === undefined ? {} : { [DEFAULT_END_PARAMETER]: [end.basis] }) },
     ...optional,
@@ -420,9 +413,29 @@ export function capReports(alert: CapAlert, observation: Observation, options: C
     sender,
     ...(references.every((reference) => reference.sender === (sender ?? "")) ? {} : { referenceSenders: references.map((reference) => reference.sender) }),
   };
-  const chosen = chooseInfo(alert.infos, options.languages);
+  const chosen = chooseInfo(alert.infos, options.languages ?? DEFAULT_LANGUAGES);
   if (chosen === undefined) return noInfoReports(alert, message, observation, options, problems);
   const language = chosen.info.language.toLowerCase();
   const blocks = alert.infos.flatMap((info, index): Block[] => (info.language.toLowerCase() === language ? [{ info, index }] : []));
   return blocks.map((block) => blockReport(alert, message, block, blocks.length > 1 ? `info[${String(block.index)}]` : undefined, observation, options, problems));
 }
+
+/** The options of the map of one observation, or the function that gives them from the message, for example from its sender. */
+export type CapMapOptions = CapReportOptions | ((alert: CapAlert) => CapReportOptions);
+
+/** This function maps one observation, and can throw. `mapCap` catches each error. */
+function mapOrThrow(observation: Observation, options: CapMapOptions): MapResult {
+  const read = readCap(observation.body);
+  if (!read.ok) return { reports: [], problems: [{ path: "", message: `the body is not a CAP message: ${read.reason}`, fatal: true }] };
+  const problems = new Problems();
+  const reports = capReports(read.alert, observation, typeof options === "function" ? options(read.alert) : options, problems);
+  return { reports, problems: [...read.problems, ...problems.list] };
+}
+
+/**
+ * This function maps one observation whose body is one CAP message. It gives the reports of `capReports`, with each problem of
+ * the reader and of the map. It is the map function of each CAP source.
+ *
+ * The function is pure and total. A body that is not a CAP message and an error each give a fatal problem.
+ */
+export const mapCap: (observation: Observation, options: CapMapOptions) => MapResult = guardMap(mapOrThrow);

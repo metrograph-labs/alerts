@@ -26,7 +26,7 @@ describe("readFeed", () => {
       title: "The feed",
       problems: [],
       entries: [
-        { id: "https://example.org/#ec2-eu-west-1_1789468030", title: "Service disruption: Errors", link: "https://example.org/", updated: "Tue, 15 Sep 2026 03:27:10 PDT", summary: "We are <b>working</b> on it.\n\nNext line." },
+        { id: "https://example.org/#ec2-eu-west-1_1789468030", title: "Service disruption: Errors", link: "https://example.org/", updated: "Tue, 15 Sep 2026 03:27:10 PDT", time: Date.UTC(2026, 8, 15, 10, 27, 10), summary: "We are <b>working</b> on it.\n\nNext line." },
         { title: "Only a title" },
       ],
     });
@@ -38,8 +38,8 @@ describe("readFeed", () => {
         <entry><id>urn:b</id><published>2026-11-16T19:03:00Z</published><content>C</content></entry>`),
     );
     expect(entriesOf(read)).toEqual([
-      { id: "urn:a", title: "A", link: "https://example.org/a", updated: "2026-11-16T19:02:00Z", summary: "S" },
-      { id: "urn:b", updated: "2026-11-16T19:03:00Z", summary: "C" },
+      { id: "urn:a", title: "A", titleType: "text", link: "https://example.org/a", updated: "2026-11-16T19:02:00Z", time: Date.UTC(2026, 10, 16, 19, 2), summary: "S", summaryType: "text" },
+      { id: "urn:b", updated: "2026-11-16T19:03:00Z", time: Date.UTC(2026, 10, 16, 19, 3), summary: "C", summaryType: "text" },
     ]);
   });
 
@@ -64,7 +64,7 @@ describe("readFeed", () => {
       title: "Alerts",
       problems: [{ path: "rdf:RDF", message: "the feed is RSS 1.0", fatal: false }],
       entries: [
-        { id: "https://example.org/a.html", title: "Security Alert: A", link: "https://example.org/a.html", updated: "2026-11-11T11:21+09:00" },
+        { id: "https://example.org/a.html", title: "Security Alert: A", link: "https://example.org/a.html", updated: "2026-11-11T11:21+09:00", time: Date.UTC(2026, 10, 11, 2, 21) },
         { id: "https://example.org/b.html", title: "B", summary: "Text" },
       ],
     });
@@ -100,6 +100,66 @@ describe("readFeed", () => {
   it("marks a text on which the XML parser throws as malformed", () => {
     // The validator of fast-xml-parser accepts this text, and its parser throws on it. A property test found it.
     expect(readFeed("<:/")).toMatchObject({ ok: false, reason: expect.stringContaining("not well formed"), malformed: true });
+  });
+
+  it("reads an item whose text has the page of an HTML document in a CDATA section, a comment or an attribute", () => {
+    const page = "<!DOCTYPE html><p>Text</p>";
+    expect(readFeed(rss(`<!-- ${page} --><item><title>A</title><description><![CDATA[${page}]]></description></item><item><title>B</title></item>`))).toMatchObject({
+      ok: true,
+      entries: [{ title: "A", summary: page }, { title: "B" }],
+    });
+  });
+
+  it("gives all the text of an element with markup, in the order of the document", () => {
+    const read = readFeed(
+      rss(`<item><title>Storm <b>warning</b> for <i>all</i></title><description>Line one<br/>line two<p>Part &amp; <em>end</em></p>.</description></item><item><title>x<sup>2</sup></title></item>`),
+    );
+    expect(entriesOf(read)).toEqual([{ title: "Storm warning for all", summary: "Line one line two Part & end ." }, { title: "x2" }]);
+    expect(read.ok ? read.problems : undefined).toEqual([]);
+    const old = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><channel><title>T</title></channel><item><title>a</title></item><item><title>a <b>b</b> c</title></item></rdf:RDF>`;
+    expect(entriesOf(readFeed(old)).map((entry) => entry.title)).toEqual(["a", "a b c"]);
+  });
+
+  it("gives the text and the type of each text of an Atom entry", () => {
+    const read = readFeed(
+      atom(
+        `<entry><title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">A <b>bold</b> c</div></title><content type="xhtml"><div><p>One</p><p>Two</p></div></content></entry>` +
+          `<entry><title type="text">a &lt;b&gt; c</title><summary type="html">a &lt;b&gt;bold&lt;/b&gt; c</summary></entry><entry><title>plain</title><content type="text/html">&lt;p&gt;</content></entry>`,
+      ),
+    );
+    expect(entriesOf(read)).toEqual([
+      { title: "A bold c", titleType: "text", summary: "One Two", summaryType: "text" },
+      { title: "a <b> c", titleType: "text", summary: "a <b>bold</b> c", summaryType: "html" },
+      { title: "plain", titleType: "text", summary: "<p>", summaryType: "html" },
+    ]);
+  });
+
+  it("keeps the first text of an element that occurs two times, with a lossy problem", () => {
+    const read = readFeed(rss(`<item><title>First</title><title>Second</title><description/><description>Text</description></item>`));
+    expect(entriesOf(read)).toEqual([{ title: "First", summary: "Text" }]);
+    expect(read.ok ? read.problems : []).toEqual(["title", "description"].map((name) => ({ path: `item[0].${name}`, message: "the element occurs 2 times: the reader keeps its first text", fatal: false, lossy: true })));
+  });
+
+  it("gives the instant of each time with a zone, and a lossy problem for a different text", () => {
+    const item = (time: string): string => `<item><title>T</title><pubDate>${time}</pubDate></item>`;
+    const read = readFeed(rss(["Wed, 30 Dec 2026 10:00:00 +0100", "2026-12-30T10:00:00Z", "Wed, 30 Dec 2026 10:00:00", "31 Feb 2026 10:00:00 GMT", "Flight 370", "Wed, 30 Dec 2026 10:00:00 CET"].map(item).join("")));
+    expect(entriesOf(read).map((entry) => entry.time)).toEqual([Date.UTC(2026, 11, 30, 9), Date.UTC(2026, 11, 30, 10), undefined, undefined, undefined, undefined]);
+    expect(read.ok ? read.problems.map((problem) => [problem.path, problem.lossy]) : []).toEqual([2, 3, 4, 5].map((index) => [`item[${String(index)}].pubDate`, true]));
+    expect(read.ok ? read.problems[2]?.message : "").toBe('the text "Flight 370" is not a time with a zone');
+  });
+
+  it("reads a zone that the caller names, in capital or small letters", () => {
+    const at = (time: string, zones?: Readonly<Record<string, number>>) => entriesOf(readFeed(rss(`<item><pubDate>${time}</pubDate></item>`), zones === undefined ? undefined : { zones }))[0]?.time;
+    expect(at("Wed, 30 Dec 2026 10:00:00 CET", { CET: 60 })).toBe(Date.UTC(2026, 11, 30, 9));
+    expect(at("Wed, 30 Dec 2026 10:00:00 cet", { CET: 60 })).toBe(Date.UTC(2026, 11, 30, 9));
+    expect(at("Wed, 30 Dec 2026 10:00:00 NPT", { NPT: 345 })).toBe(Date.UTC(2026, 11, 30, 4, 15));
+    expect(at("Wed, 30 Dec 2026 10:00:00 XYZ", { CET: 60 })).toBeUndefined();
+    expect(at("soon", { SOON: 60 })).toBeUndefined();
+    expect(at("Wed, 30 Dec 2026 10:00:00 constructor", { CET: 60 })).toBeUndefined();
+  });
+
+  it("reads the numeric references of a text", () => {
+    expect(entriesOf(readFeed(rss("<item><title>It&#8217;s &#x26; done</title></item>")))[0]?.title).toBe("It’s & done");
   });
 
   it("does not throw for any text", () => {

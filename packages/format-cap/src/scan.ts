@@ -61,6 +61,32 @@ export function nextTag(xml: string, from: number): Tag | undefined {
   return undefined;
 }
 
+/** The sections of an XML text whose content is not markup: a comment, a CDATA section and a processing instruction. */
+const SECTIONS: readonly (readonly [begin: string, end: string])[] = SKIPS.filter(([begin]) => begin !== "<!");
+
+/**
+ * This function tells if an XML text has a document type declaration. The same characters can be only a text, for example in the
+ * HTML page of an item of a feed. Such a text is in a comment, a CDATA section, a processing instruction or an attribute.
+ */
+export function hasDoctype(xml: string): boolean {
+  if (!xml.includes("<!DOCTYPE")) return false;
+  let at = xml.indexOf("<");
+  while (at >= 0) {
+    if (xml.startsWith("<!DOCTYPE", at)) return true;
+    const section = SECTIONS.find(([begin]) => xml.startsWith(begin, at));
+    let end: number;
+    if (section !== undefined) {
+      const close = xml.indexOf(section[1], at + section[0].length);
+      // The rest of the text is in the section. The check of the form of the XML refuses such a text.
+      if (close < 0) return false;
+      end = close + section[1].length;
+    } else if (xml.startsWith("<!", at)) end = at + 2;
+    else end = nextTag(xml, at)?.end ?? xml.length;
+    at = xml.indexOf("<", end);
+  }
+  return false;
+}
+
 /** This function gives the name of an element without its prefix: `cap:alert` gives `alert`. */
 export function localName(name: string): string {
   return name.slice(name.indexOf(":") + 1);

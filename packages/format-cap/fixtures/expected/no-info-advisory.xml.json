@@ -1,0 +1,59 @@
+{
+  "reports": [
+    {
+      "id": "6de318b859970ab319e0cd24c196dca48ccc9f42049da4a96249f80a5bffe5e3",
+      "source": "test-us",
+      "origin": "nws",
+      "key": "TEST-TSU-1-0001",
+      "references": [],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "3b07d78653a75afaa3a7bdbbd5548dc4b9db3315bc304f61c3d2182f9be4727e"
+        }
+      ],
+      "status": "actual",
+      "op": "alert",
+      "kind": {
+        "code": "geo.tsunami",
+        "significance": "advisory",
+        "label": "Tsunami Advisory"
+      },
+      "categories": [
+        "geo"
+      ],
+      "severity": "moderate",
+      "urgency": "expected",
+      "certainty": "likely",
+      "response": [],
+      "sent": 1796032800000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "TXZ251",
+          "block": "info[0].area[0]"
+        }
+      ],
+      "about": [],
+      "sender": "tsunami@example.test",
+      "headline": "A made-up tsunami advisory for a test",
+      "observation": "test-observation",
+      "parameters": {
+        "scope": [
+          "Public"
+        ],
+        "language": [
+          "en-US"
+        ],
+        "cap.sender": [
+          "f9ad10263851113c2f9a1fdc036c4edf931ee79adee1a54f439a681703f3b24f"
+        ]
+      },
+      "expires": 1796054400000,
+      "areaText": "Zone A"
+    }
+  ],
+  "problems": []
+}

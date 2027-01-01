@@ -1,0 +1,11 @@
+{
+  "reports": [],
+  "problems": [
+    {
+      "path": "info",
+      "message": "the message of the type \"Alert\" has no info block, and it updates or cancels no earlier message, so the map gives no report",
+      "fatal": false,
+      "skipped": true
+    }
+  ]
+}

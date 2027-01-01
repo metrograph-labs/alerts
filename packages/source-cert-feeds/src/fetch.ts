@@ -126,9 +126,9 @@ export function datedEntries(entries: readonly FeedEntry[]): DatedEntries {
   const dated: DatedEntry[] = [];
   let invalid = 0;
   for (const entry of entries) {
-    const time = entry.updated === undefined ? Number.NaN : Date.parse(entry.updated);
+    const { time } = entry;
     const key = entry.id ?? entry.link;
-    if (key === undefined || !Number.isFinite(time)) invalid += 1;
+    if (key === undefined || time === undefined) invalid += 1;
     else dated.push({ entry, key, time });
   }
   dated.sort((a, b) => b.time - a.time || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));

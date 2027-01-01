@@ -37,7 +37,7 @@ const bench = (replies: readonly (Reply | Error)[], secrets: readonly string[] =
 };
 
 /** A parser of a JSON number. A text that is not JSON is cut, and a different value is a fault of the server. */
-const numberOf = (reply: Reply): ParsedDocument<number> => {
+const parseNumber = (reply: Reply): ParsedDocument<number> => {
   let value: unknown;
   try {
     value = JSON.parse(reply.body);
@@ -46,7 +46,7 @@ const numberOf = (reply: Reply): ParsedDocument<number> => {
   }
   return typeof value === "number" ? { ok: true, value } : { ok: false, kind: "server", message: "the answer is not a number" };
 };
-const ask = (path = "/a", parse: DocumentRequest<number>["parse"] = numberOf) => ({ path, what: "the number", parse });
+const ask = (path = "/a", parse: DocumentRequest<number>["parse"] = parseNumber) => ({ path, what: "the number", parse });
 const KEEPS: readonly DocumentReaderOptions["keep"][] = ["value", "reply"];
 
 describe("a reader of documents", () => {
@@ -108,7 +108,7 @@ describe("a reader of documents", () => {
   });
 
   it("parses a kept reply again with the facts of its answer, and a kept value only one time", async () => {
-    const parse = vi.fn<DocumentRequest<number>["parse"]>((reply) => numberOf(reply));
+    const parse = vi.fn<DocumentRequest<number>["parse"]>((reply) => parseNumber(reply));
     const facts = (): unknown[] => parse.mock.calls.map(([reply, { url, status, latency, fetched }]) => [reply.body, url, status, latency, fetched]);
     const first = ["7", URL_A, 200, 10, START + 10];
     const again = createDocumentReader<number>(bench([full("7", "a"), answer(304)]).requester, { keep: "reply" });

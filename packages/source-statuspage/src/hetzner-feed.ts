@@ -11,8 +11,7 @@
  * This module only reads the body. It sends no request and keeps no state.
  */
 
-import { listOf, openFeed, textOf } from "@mark1russell7/alerts-format-cap";
-import { isRecord } from "@mark1russell7/optional/read";
+import { readFeed } from "@mark1russell7/alerts-format-cap";
 
 /** The host of the status page of Hetzner. */
 export const HETZNER_STATUS_HOST = "status.hetzner.com";
@@ -47,17 +46,6 @@ const TIME = String.raw`(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|
 const START = new RegExp(`Start: ?${TIME}`, "u");
 const END = new RegExp(`Ends on: ?${TIME}`, "u");
 
-/** This function gives all the text below an element, with one space between two parts. It leaves out the attributes. */
-function textBelow(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) return value.map(textBelow).join(" ");
-  if (!isRecord(value)) return "";
-  return Object.entries(value)
-    .filter(([name]) => !name.startsWith("@_"))
-    .map(([, child]) => textBelow(child))
-    .join(" ");
-}
-
 function timeOf(text: string, pattern: RegExp): number | undefined {
   const time = Date.parse(pattern.exec(text)?.[1] ?? "");
   return Number.isFinite(time) ? time : undefined;
@@ -68,24 +56,22 @@ function timeOf(text: string, pattern: RegExp): number | undefined {
  * page of a fault. A feed with no entry is a good read with no open report.
  */
 export function readHetznerFeed(body: string): OpenReports | undefined {
-  const feed = openFeed(body);
+  const feed = readFeed(body);
   if (!feed.ok || feed.format !== "atom") return undefined;
   const newest = new Map<string, { readonly update: number; readonly report: OpenReport }>();
-  let skipped = 0;
-  for (const node of feed.nodes) {
-    const match = isRecord(node) ? ENTRY_ID.exec(textOf(node["id"]) ?? "") : null;
-    const title = isRecord(node) ? textOf(node["title"]) : undefined;
-    if (!isRecord(node) || match === null || title === undefined) {
+  // The reader gives no entry for an empty element. It gives a problem with the path of the element, for example `entry[3]`.
+  let skipped = feed.problems.filter(({ path }) => /^entry\[\d+\]$/u.test(path)).length;
+  for (const { id: address = "", title, summary: text = "", categories: systems = [] } of feed.entries) {
+    const match = ENTRY_ID.exec(address);
+    if (match === null || title === undefined) {
       skipped += 1;
       continue;
     }
     const id = match[1]!.toLowerCase();
     const update = Number(match[2] ?? 0);
     if ((newest.get(id)?.update ?? -1) >= update) continue;
-    const text = textBelow(node["content"]);
     const start = timeOf(text, START);
     const end = timeOf(text, END);
-    const systems = listOf(node["category"]).flatMap((category) => (isRecord(category) && typeof category["@_term"] === "string" ? [category["@_term"].trim()] : []));
     newest.set(id, { update, report: { id, title, systems, ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { end }) } });
   }
   return { reports: [...newest.values()].map((each) => each.report), skipped };
