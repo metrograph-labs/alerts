@@ -2915,7 +2915,8 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 - `loadStep` gives the load its empty home. `runStep` puts the variables of a step over the environment of the stage.
 - The stage and each of its programs run at the lowest priority of the processor.
 - On Linux, the install, the page, the bundles, the check and the load run in a scope of the user manager (`systemd-run --user --scope`).
-- The scope caps the memory of each step at a quarter of the memory of the host, and gives it the processor weight 10.
+- The scope gives each step the processor weight 10. Next to a live runtime, it caps the memory of the step at a quarter of the memory of the host.
+- When `deploy` stopped the runtime before the stage, the cap is the free memory less the reserve of the host. The cap is never below the quarter.
 - A nice value does not count against another `cgroup`. The scope is next to the runtime, thus its weight counts against the runtime.
 - A host with no scope runs the stage with only the low priority.
 - When each step passes, the stage writes its mark in `host/deploy.json`: the commit, the time and the checks.

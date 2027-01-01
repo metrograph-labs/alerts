@@ -412,7 +412,7 @@ export function pnpmCall(env: Readonly<Record<string, string | undefined>>, node
   return { program: "pnpm", prefix: [] };
 }
 
-/** The part of the memory of the host that the programs of a stage can use before the kernel takes their pages back. */
+/** The part of the memory of the host for the programs of a stage next to a live runtime. Above it, the kernel takes their pages back. */
 export const STAGE_MEMORY_SHARE = 0.25;
 
 /** The weight of a stage for the processor, against the weight 100 of the runtime in the same slice. */
@@ -420,12 +420,19 @@ export const STAGE_CPU_WEIGHT = 10;
 
 /**
  * This function gives the arguments of `systemd-run` that start a program of a stage in a scope of the user manager.
- * The scope caps the memory of the program at a share of the memory of the host.
  * It also gives the program a low weight for the processor.
- * Thus a stage on a small host pays for its own memory with its own pages, and the live runtime keeps its pages.
+ *
+ * - Next to a live runtime (no `free`), the scope caps the memory of the program at a share of the memory of the host.
+ *   Thus a stage on a small host pays for its own memory with its own pages, and the live runtime keeps its pages.
+ * - With the runtime down, `free` is the free memory of the host, and the cap is that memory less the reserve of the host.
+ *   The cap is never below the share. On 2026-12-30 an install on a host of 768 MB stood at the cap of 192 MB for 6
+ *   minutes, with most of the memory free. With a cap of 460 MB, a full install was approximately 1 minute.
+ *
+ * `totalMemory` is in bytes. `free` and `reserve` are in MiB, and the default reserve is `FOLD_HEAP_RESERVE`.
  */
-export function stageScope(totalMemory: number): readonly string[] {
-  const high = Math.max(64 * 2 ** 20, Math.floor(totalMemory * STAGE_MEMORY_SHARE));
+export function stageScope(totalMemory: number, free?: FoldMemory, reserve: number = FOLD_HEAP_RESERVE): readonly string[] {
+  const share = Math.floor(totalMemory * STAGE_MEMORY_SHARE);
+  const high = Math.max(64 * 2 ** 20, share, free === undefined ? 0 : (free.available - reserve) * 2 ** 20);
   return ["--user", "--scope", "--quiet", "-p", `MemoryHigh=${high}`, "-p", `CPUWeight=${STAGE_CPU_WEIGHT}`];
 }
 
@@ -520,7 +527,7 @@ export function foldStep(runtime: string, home: string, node: string, set: "file
   return { program: node, args: [...heapFlags(heap), join(runtime, "src", "main.ts"), "fold", set], env: { ALERTS_HOME: home, SERVICE_PROFILE: "daemon" } };
 }
 
-/** The memory in MiB that the fold leaves to the host (AL-175). */
+/** The memory in MiB that the fold leaves to the host (AL-175), and a stage with the runtime down. */
 export const FOLD_HEAP_RESERVE = 128;
 
 /** The free memory of a host in MiB, for the heap limit of the fold (AL-175). */
