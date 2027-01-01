@@ -588,6 +588,23 @@ describe("the small faults of the map", () => {
     expect(notesOf(problems)).toEqual(['info[1].language: no block in "en-US" has the event of this block in "en", so it gives a report too']);
   });
 
+  it("gives no second report for a block of a different region or script, because it can be a translation", () => {
+    const block = (language: string, event: string): string => `<language>${language}</language><event>${event}</event>`;
+    for (const [one, other] of [["zh-CN", "zh-TW"], ["sr-Latn", "sr-Cyrl"]] as const) {
+      const { reports, problems } = mapText(text("", block(one, "A"), block(other, "B"), block(other, "a")));
+      expect(reports.map((report) => report.kind.label)).toEqual(["A"]);
+      expect(notesOf(problems)).toEqual([`info[1].language: the block in "${other}" can be a translation of a block in "${one}", so it gives no report`]);
+    }
+  });
+
+  it("keeps the skip of a message with no scope next to the problem of the reader", () => {
+    for (const scope of ["", "<scope> </scope>"]) {
+      const { reports, problems } = mapCap(observe(text("", "").replace("<scope>Public</scope>", scope)), OPTIONS);
+      expect(reports).toEqual([]);
+      expect(problems.filter((problem) => problem.path === "scope").map((problem) => problem.skipped === true)).toEqual([false, true]);
+    }
+  });
+
   it("gives a note for each element that has no place in a report", () => {
     const body = text("<addresses>one two</addresses>", "<resource><resourceDesc>map</resourceDesc><mimeType>image/png</mimeType></resource><area><areaDesc>A</areaDesc><circle>10,20 5</circle><altitude>100</altitude><ceiling>200</ceiling></area>");
     const { reports, problems } = mapText(body);

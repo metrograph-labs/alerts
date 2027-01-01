@@ -81,6 +81,7 @@ describe("termKind", () => {
   it("finds the kind of the name of each OASIS term that names a hazard", () => {
     for (const { name, kind } of Object.values(OET_TERMS)) if (kind !== null) expect(knownKind(termKind(name)!), name).toBe(true);
     expect([termKind("Landslide"), termKind("  LANDSLIDES "), termKind("School-Closing")]).toEqual(["geo.landslide", "geo.landslide", "civic.school-closure"]);
+    for (const name of ["Missing Person", "Missing Persons", "missing person(s)"]) expect(termKind(name), name).toBe("security.missing-person");
     expect([termKind("Erdrutsch"), termKind(""), termKind("other event"), termKind(undefined)]).toEqual([undefined, undefined, undefined, undefined]);
   });
 });

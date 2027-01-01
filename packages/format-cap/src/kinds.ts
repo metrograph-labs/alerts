@@ -299,10 +299,11 @@ export function meteoalarmTypeName(value: string): string {
   return (at < 0 ? value : value.slice(at + 1)).trim().toLowerCase();
 }
 
-/** This function gives the form of a name that the map compares. The form has lower case, one space between two words, and no `s` of a plural. */
+/** This function gives the form of a name that the map compares. The form has lower case, one space between two words, and no `s` of a plural. An optional plural, `person(s)`, is a plural. */
 const comparedName = (name: string): string =>
   name
     .toLowerCase()
+    .replaceAll("(s)", "s")
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word !== "")
     .join(" ")

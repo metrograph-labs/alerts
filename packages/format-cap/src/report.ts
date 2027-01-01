@@ -374,18 +374,26 @@ function noInfoReports(alert: CapAlert, message: Message, observation: Observati
 /**
  * This function gives the info blocks of the reports: each block in the chosen language.
  *
- * Two tags can name one language, for example `en-US` and `en`. Such a block can have an event that no chosen block has. The reader
- * of the chosen language reads that block too, so it also gives a report, with a note. A block of a different language stays out. It can be the translation of a chosen block, and its event then has a different name.
+ * Two tags can name one language, for example `en-US` and `en`: one tag starts with the other. Such a block can have an event that no
+ * chosen block has. The reader of the chosen language reads that block too, so it also gives a report, with a note.
+ *
+ * A block of a different language stays out, because it can be the translation of a chosen block. Two regions or two scripts can also be
+ * translations, for example `zh-CN` and `zh-TW`. Such a block with a new event name stays out with a note.
  */
 function blocksOf(infos: readonly CapInfo[], chosen: CapInfo, problems: ProblemSink): CapInfo[] {
   const languageOf = ({ language }: CapInfo): string => language.toLowerCase();
   const eventOf = ({ event }: CapInfo): string => event.trim().toLowerCase();
+  const isOneLanguage = (one: string, other: string): boolean => `${one}-`.startsWith(`${other}-`) || `${other}-`.startsWith(`${one}-`);
   const own = new Map<string, string>();
   for (const info of infos) if (languageOf(info) === languageOf(chosen)) own.set(eventOf(info), languageOf(info));
   return infos.filter((info) => {
     if (languageOf(info) === languageOf(chosen)) return true;
     if (primaryOf(info.language) !== primaryOf(chosen.language)) return false;
     const event = eventOf(info);
+    if (!isOneLanguage(languageOf(info), languageOf(chosen))) {
+      if (!own.has(event)) problems.add(`${pathOfInfo(info)}.language`, `the block in ${quoted(info.language)} can be a translation of a block in ${quoted(chosen.language)}, so it gives no report`, "note");
+      return false;
+    }
     if (!own.has(event)) own.set(event, languageOf(info));
     if (own.get(event) !== languageOf(info)) return false;
     problems.add(`${pathOfInfo(info)}.language`, `no block in ${quoted(chosen.language)} has the event of this block in ${quoted(info.language)}, so it gives a report too`, "note");
@@ -461,9 +469,9 @@ function mapOrThrow(observation: Observation, options: CapMapOptions): MapResult
   if (!read.ok) return { reports: [], problems: [{ path: "", message: `the body is not a CAP message: ${read.reason}`, fatal: true }] };
   const problems = new Problems();
   const reports = capReports(read.alert, observation, typeof options === "function" ? options(read.alert) : options, problems);
-  // The reader already told of an element with no value. A fatal problem stays, because it tells that the message gives no report.
+  // The reader already told of an element with no value. A fatal problem and a skip stay, because they tell that the message gives no report.
   const absent = new Set(read.problems.filter(isAbsence).map((problem) => problem.path));
-  return { reports, problems: [...read.problems, ...problems.list.filter((problem) => problem.fatal || !absent.has(problem.path))] };
+  return { reports, problems: [...read.problems, ...problems.list.filter((problem) => problem.fatal || problem.skipped === true || !absent.has(problem.path))] };
 }
 
 /**
