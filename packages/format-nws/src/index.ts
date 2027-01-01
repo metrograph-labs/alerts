@@ -21,6 +21,7 @@ export {
   PHENOMENA,
   resolveKind,
   SAME_KINDS,
+  sameEventCode,
   SIGNIFICANCE,
   STAGE_WORDS,
   type EventCode,
@@ -45,8 +46,8 @@ export {
   ugcRegionCodes,
 } from "./codes.ts";
 export { DEFAULT_END_PARAMETER, defaultEnd, kindSpan, type DefaultEnd, type EndFacts } from "./end.ts";
-export { isKeepalive, KEEPALIVE_AWIPS_ID, KEEPALIVE_MAX_AGE_MS, keepaliveCheck } from "./keepalive.ts";
-export { NWS_API_SOURCE, NWS_ORIGIN, nwsEvent, US_COVERAGE, US_REGIONS, vtecOffice } from "./nws.ts";
+export { isKeepalive, KEEPALIVE_AWIPS_ID, KEEPALIVE_CLOCK_MARGIN_MS, KEEPALIVE_MAX_AGE_MS, keepaliveCheck } from "./keepalive.ts";
+export { NWS_API_SOURCE, NWS_ORIGIN, nwsEvent, US_COVERAGE, US_REGIONS, VTEC_OFFICES, vtecOffice } from "./nws.ts";
 export {
   parseSameHeader,
   SAME_END,

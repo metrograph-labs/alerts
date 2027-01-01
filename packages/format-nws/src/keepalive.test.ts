@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isKeepalive, KEEPALIVE_AWIPS_ID, KEEPALIVE_MAX_AGE_MS, keepaliveCheck } from "./keepalive.ts";
+import { isKeepalive, KEEPALIVE_AWIPS_ID, KEEPALIVE_CLOCK_MARGIN_MS, KEEPALIVE_MAX_AGE_MS, keepaliveCheck } from "./keepalive.ts";
 
 describe("isKeepalive", () => {
   it("finds the keepalive from its identifier or from its AWIPS id", () => {
@@ -25,5 +25,22 @@ describe("keepaliveCheck", () => {
       limit: KEEPALIVE_MAX_AGE_MS,
     });
     expect(keepaliveCheck(undefined)).toEqual({ pass: false, reason: "the fetch has no keepalive message of the NWS" });
+  });
+
+  it("fails for a keepalive after its fetch, with the clock in the reason and with no age", () => {
+    expect(keepaliveCheck({ sent: 360 * 60_000, fetched: 0 })).toEqual({
+      pass: false,
+      reason: "the newest keepalive message of the NWS is 360.0 minutes after its fetch: the clock of the host is slow, or the sent time is wrong",
+    });
+    expect(KEEPALIVE_CLOCK_MARGIN_MS).toBe(60_000);
+    expect(keepaliveCheck({ sent: KEEPALIVE_CLOCK_MARGIN_MS, fetched: 0 }).pass).toBe(true);
+    expect(keepaliveCheck({ sent: KEEPALIVE_CLOCK_MARGIN_MS + 1, fetched: 0 }).pass).toBe(false);
+  });
+
+  it.each([NaN, Infinity, -Infinity])("fails for the sent time %s", (sent) => {
+    expect(keepaliveCheck({ sent, fetched: 0 })).toEqual({
+      pass: false,
+      reason: "the newest keepalive message of the NWS has no readable age: the sent time or the clock of the host is not a number",
+    });
   });
 });

@@ -14,6 +14,7 @@ import {
   PHENOMENA,
   resolveKind,
   SAME_KINDS,
+  sameEventCode,
   SIGNIFICANCE,
   VTEC_KINDS,
 } from "./kinds.ts";
@@ -59,6 +60,24 @@ describe("the kind tables", () => {
     expect(fromEventCode("ffa")?.significance).toBe("watch");
     expect(fromEventCode("GLW")).toEqual({ code: "met.marine.gale", label: "Gale Warning", significance: "warning" });
     expect(fromEventCode("ZZZ")).toBeUndefined();
+  });
+
+  it.each(["SRF", "CWF", "WCN", "FWF", "TOQ", "TO", "TORN", "constructor", "__proto__", ""])("give no kind for %j, which is no event code", (text) => {
+    expect(fromEventCode(text)).toBeUndefined();
+    expect(hasVtec(text)).toBe(false);
+    expect(resolveKind({ nwsCode: text, sameCode: text })).toEqual({ kind: { code: UNKNOWN_KIND, label: "Unknown event" }, known: false });
+  });
+
+  it("give no kind for the name of a member of each object", () => {
+    for (const name of ["constructor", "toString", "__proto__"]) {
+      expect(fromPhenomenon(name, "W")).toBeUndefined();
+      expect(fromPhenomenon("TO", name)).toBeUndefined();
+    }
+  });
+
+  it("read the SAME value NWS and an empty text as no code", () => {
+    expect(["NWS", " nws", "", "  "].map(sameEventCode)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(sameEventCode(" tor ")).toBe("TOR");
   });
 
   it("find each calculated event name: the same code, or a broader one for a shared name", () => {
@@ -125,7 +144,7 @@ describe("hasVtec", () => {
       for (const significance of Object.keys(SIGNIFICANCE)) {
         const code = `${phenomenon}${significance}`;
         if (["HWO", "FRW", "LEW"].includes(code)) continue;
-        expect(hasVtec(code)).toBe(code.length === 3);
+        expect(hasVtec(code)).toBe(!["F", "N"].includes(significance));
       }
     }
   });

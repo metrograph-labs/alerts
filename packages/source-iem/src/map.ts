@@ -56,15 +56,16 @@ function mapRow(row: Row, observation: Observation, problems: Problems): Report 
   if (issue === undefined) problems.add("utc_issue", "the row has no start: the map cannot find the year of the event", "fatal");
   if (sent === undefined) problems.add("utc_product_issue", "the row has no time of its product: the map makes no report", "fatal");
   const expires = capTime(row["utc_expire"], "utc_expire", problems);
-  const office = wfo === undefined ? undefined : vtecOffice(wfo);
-  if (office === undefined || phenomenon === undefined || significance === undefined || ugc === undefined || !numbered || issue === undefined || sent === undefined) {
+  if (wfo === undefined || phenomenon === undefined || significance === undefined || ugc === undefined || !numbered || issue === undefined || sent === undefined) {
     return undefined;
   }
 
   // The start of a row can be after the first issuance of the event. Thus the year comes from the earlier time.
-  // With no known year, the report has no VTEC key and no page, so it does not join the event of a different year.
+  // With no known year or no known office, the report has no VTEC key and no page, so it does not join the event of a different year.
   const year = row[YEAR_FIELD] === null ? undefined : vtecYear({ sent, start: issue });
-  const correlation = year === undefined ? undefined : vtecEventKey({ office, phenomenon, significance, eventNumber, year });
+  const office = vtecOffice(wfo);
+  if (office === undefined) problems.add("wfo", `the office table does not know the office ${wfo}: the report has no VTEC key`);
+  const correlation = year === undefined || office === undefined ? undefined : vtecEventKey({ office, phenomenon, significance, eventNumber, year });
   const found = fromPhenomenon(phenomenon, significance);
   if (found === undefined) problems.add("phenomena", `the kind tables do not know the event ${phenomenon}.${significance}`);
   const kind: Kind =
@@ -77,8 +78,9 @@ function mapRow(row: Row, observation: Observation, problems: Problems): Report 
   // A zone of a fire weather event (the phenomenon FW) is a fire zone (AL-33).
   const zones = ugcRegionCodes(ugc, [phenomenon]).map((code): Area => ({ type: "code", ...code }));
   const areas: Area[] = [...zones, ...(same === undefined ? [] : [{ type: "code" as const, system: "same", code: same }])];
+  const sender = office ?? wfo;
   const number = String(eventNumber).padStart(4, "0");
-  const event = correlation?.id ?? `${office}.${phenomenon}.${significance}.${number}`;
+  const event = correlation?.id ?? `${sender}.${phenomenon}.${significance}.${number}`;
   const key = `${event}.${ugc}@${observation.id}`;
   return {
     id: reportId({ source: SOURCE_ID, key, sent }),
@@ -102,9 +104,9 @@ function mapRow(row: Row, observation: Observation, problems: Problems): Report 
     ...(expires === undefined ? {} : { expires, ends: expires }),
     areas,
     about: [],
-    sender: office,
-    headline: `${kind.label} by ${office}`,
-    ...(year === undefined ? {} : { web: `${EVENT_PAGE}${String(year)}-O-NEW-${office}-${phenomenon}-${significance}-${number}` }),
+    sender,
+    headline: `${kind.label} by ${sender}`,
+    ...(year === undefined || office === undefined ? {} : { web: `${EVENT_PAGE}${String(year)}-O-NEW-${office}-${phenomenon}-${significance}-${number}` }),
     observation: observation.id,
     parameters: {},
   };

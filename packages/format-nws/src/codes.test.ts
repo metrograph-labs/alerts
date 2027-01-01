@@ -145,6 +145,13 @@ describe("containingCodes", () => {
     ]);
   });
 
+  it.each(["AS", "GU", "MP", "PR", "VI"])("gives the territory %s its own country code", (state) => {
+    expect(containingCodes({ system: "state", code: state })).toEqual([
+      { system: "iso3166", code: state },
+      { system: "iso3166", code: `US-${state}` },
+    ]);
+  });
+
   it("gives no code for a marine zone, a country, a bad code or a different system", () => {
     for (const code of [
       { system: "ugc", code: "GMZ550" },

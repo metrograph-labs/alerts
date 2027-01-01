@@ -66,5 +66,8 @@ describe("checkCanary", () => {
     expect(checkCanary([stale], { joined: SENT + 25 * MINUTE, now: SENT + 30 * MINUTE })).toBeUndefined();
     expect(checkCanary([stale], { joined: SENT, now: SENT + 30 * MINUTE })).toMatchObject({ pass: false, late: true });
     expect(checkCanary(all, { joined: SENT, now: SENT })).toMatchObject({ pass: true });
+    // A keepalive after its fetch is a fault of the clock. A new session does not hide it.
+    const ahead = { ...all[0]!, fetched: SENT - 30 * MINUTE };
+    expect(checkCanary([ahead], { joined: SENT - 30 * MINUTE, now: SENT - 30 * MINUTE })).toMatchObject({ pass: false, reason: expect.stringContaining("the clock of the host") });
   });
 });

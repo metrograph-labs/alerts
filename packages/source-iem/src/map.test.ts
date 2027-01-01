@@ -94,6 +94,20 @@ describe("mapObservation", () => {
     expect(report.correlation).toEqual([{ system: "vtec", id: "PAFC.WS.A.0007.2026" }]);
   });
 
+  it("gives an event of San Juan the key that the NWS API has", () => {
+    const report = mapOne(observationOfRow({ ...ROW, wfo: "JSJ", phenomena: "SU", significance: "Y", eventid: 13, ugc: "PRZ001" }));
+    expect(report).toMatchObject({ sender: "TJSJ", headline: "High Surf Advisory by TJSJ", web: `${EVENT_PAGE}2026-O-NEW-TJSJ-SU-Y-0013` });
+    expect(report.correlation).toEqual([{ system: "vtec", id: "TJSJ.SU.Y.0013.2026" }]);
+  });
+
+  it("keeps the report of an unknown office, with no VTEC key and no page, and tells of the office", () => {
+    const observation = observationOfRow({ ...ROW, wfo: "ZZZ" });
+    const { reports, problems } = mapObservation(observation);
+    expect(problems).toEqual([{ path: "wfo", message: "the office table does not know the office ZZZ: the report has no VTEC key", fatal: false, lossy: true }]);
+    expect(reports[0]).toMatchObject({ key: `ZZZ.FF.W.0108.TXC019@${observation.id}`, sender: "ZZZ", headline: "Flash Flood Warning by ZZZ", correlation: [] });
+    expect(reports[0]).not.toHaveProperty("web");
+  });
+
   it("gives a zone of a fire weather event a fire zone code, and a county of that event its county code (AL-33)", () => {
     const fire = { ...ROW, wfo: "ICT", phenomena: "FW", significance: "W", eventid: 4, ph_sig: "FW.W", event_label: "Red Flag Warning" };
     expect(mapOne(observationOfRow({ ...fire, ugc: "KSZ083" })).areas).toEqual([{ type: "code", system: "ugc-fire", code: "KSZ083" }]);
