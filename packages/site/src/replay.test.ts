@@ -3,7 +3,7 @@ import { gapGrade, health, HEALTH_MACHINE, type PlaceId } from "@mark1russell7/a
 import { mapObservation } from "@mark1russell7/alerts-source-nws-api";
 import { describe, expect, it } from "vitest";
 import { COVERAGE_KINDS, FETCHES, FIRST_FETCH, OUTAGE, PEOPLE, PLACES, SOURCES, STEPS, ZONES } from "./demo.ts";
-import { incidentLabel, joinFacts, reasonText, stepLabel } from "./explain.ts";
+import { incidentLabel, joinFacts, reasonText, stepLabel, stepName } from "./explain.ts";
 import { observe, replay, type Frame } from "./replay.ts";
 import { zonesOf } from "./demo-map.ts";
 
@@ -332,6 +332,15 @@ describe("the words of the page", () => {
     expect(stepLabel(0, frames.length)).toBe(`Step 1 of ${String(frames.length)}`);
     expect(stepLabel(4, frames.length)).toBe("Step 5 of 10");
     expect(stepLabel(frames.length - 1, frames.length)).toBe("Step 10 of 10");
+  });
+
+  it("starts the name of each step button with the number and the title that the button shows", () => {
+    for (const [at, frame] of frames.entries()) {
+      const name = stepName(at, frames.length, frame.step);
+      expect(name.startsWith(`${String(at + 1)} ${frame.step.title}, `), name).toBe(true);
+      expect(name).toContain(stepLabel(at, frames.length));
+    }
+    expect(stepName(0, frames.length, frames[0]!.step)).toBe("1 Before the storm, Step 1 of 10, 11:55 UTC");
   });
 
   it("draws the zones of the code areas: a zone, a county or a SAME code", () => {

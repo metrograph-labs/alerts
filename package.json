@@ -20,7 +20,8 @@
     "check:conventions": "conventions check"
   },
   "sitePages": {
-    "bareErrors": "fail"
+    "bareErrors": "fail",
+    "labels": "fail"
   },
   "conventions": {
     "rules": {
