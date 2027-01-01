@@ -7,7 +7,7 @@
  * and thus one observation id, so the runtime keeps one copy.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { newestAt, observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
 import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
 import { plainText } from "@mark1russell7/text/plain-text";
@@ -192,7 +192,7 @@ export function createCertFetch(provider: CertProvider, options: CertFetchOption
     }
     const fetched = now();
     const status = answer.reply?.status ?? 304;
-    const newest = read.dated[0];
+    const newest = newestAt(read.dated, fetched, (dated) => dated.time);
     const head: HeadBody = { feed: provider.feed, newest: newest === undefined ? null : new Date(newest.time).toISOString(), entries: read.dated.length + read.invalid, invalid: read.invalid };
     const observations: Observation[] = [observation(url, JSON.stringify(head), status, latency, fetched)];
     for (const dated of read.dated.slice(0, ENTRIES_PER_FETCH)) {

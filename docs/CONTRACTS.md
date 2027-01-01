@@ -412,6 +412,8 @@ The default of `failAfter` is 2 fetches, the default of `staleAfter` is 3 interv
 
 An age check gives `age`, the age of the newest item, and `limit`, its hand limit (AL-207). The runtime keeps the last `CANARY_AGE_WINDOW` ages of each source. `liveCanaryLimit` gives the upper bound of the 0.99 quantile of the ages. The hand limit is its floor, and two times the hand limit is its ceiling. With fewer than 368 ages, the limit is the hand limit. The runtime judges each age check with this live limit before it writes the record.
 
+`ageCanary` of the core is the one age rule, and each source with an age check uses it. An item older than its limit fails with `late`. An item after the fetch passes only when the difference is at most `CANARY_CLOCK_SHARE` (a tenth) of the limit, and its age is 0. With a larger difference, a clock is wrong: the clock of the host or of the provider. Then the check fails with no `late`, no `age` and no `limit`, thus the source is `failing` and no live limit passes it. In a feed of many records, `newestAt` gives the newest record at or before the fetch, and `newestObserved` does the same for the observations of a fetch. Thus one record with a wrong date does not fail the source.
+
 A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds each time with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
 
 A gate holds the count of the canary failures of each source on recorded ages (`packages/runtime/src/canary-rate.test.ts`). It replays each record with the judge and the window of the runtime, and it fails when a source has more failures than the bound of its record. The script `packages/runtime/scripts/canary-rates.ts` prints the rate of each source from the file of the ages of a copy. With `--out`, it writes the records of the gate.
@@ -2922,7 +2924,8 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 - `loadStep` gives the load its empty home. `runStep` puts the variables of a step over the environment of the stage.
 - The stage and each of its programs run at the lowest priority of the processor.
 - On Linux, the install, the page, the bundles, the check and the load run in a scope of the user manager (`systemd-run --user --scope`).
-- The scope caps the memory of each step at a quarter of the memory of the host, and gives it the processor weight 10.
+- The scope gives each step the processor weight 10. Next to a live runtime, it caps the memory of the step at a quarter of the memory of the host.
+- When `deploy` stopped the runtime before the stage, the cap is the free memory less the reserve of the host. The cap is the quarter or more.
 - A nice value does not count against another `cgroup`. The scope is next to the runtime, thus its weight counts against the runtime.
 - A host with no scope runs the stage with only the low priority.
 - When each step passes, the stage writes its mark in `host/deploy.json`: the commit, the time and the checks.

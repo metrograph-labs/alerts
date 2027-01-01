@@ -13,7 +13,7 @@
  * - A file that the raw host does not find (a 404 or a 410) is passed. Each other failure ends the fetch at that file.
  */
 
-import type { Cursor, FetchFailure, Observation } from "@mark1russell7/alerts";
+import { newestAt, type Cursor, type FetchFailure, type Observation } from "@mark1russell7/alerts";
 import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
 import { arrayOf, isRecord, recordOf, textOf } from "@mark1russell7/optional/read";
 import { keptReplies, type Condition, type KeptReplies } from "polite-crawler/api";
@@ -42,6 +42,8 @@ export interface GithubPosition {
   readonly head?: string;
   /** The count of the files of `head` that the fetch read. */
   readonly offset: number;
+  /** The newest time of a commit at the last fetch. It stays when the next compare has only a commit with a wrong time. */
+  readonly newest?: string;
 }
 
 /** One commit of an answer of the API: its id and its time. */
@@ -68,13 +70,16 @@ export function readGithubCursor(cursor: Cursor | undefined): GithubPosition | u
   if (base === undefined || !SHA_PATTERN.test(base)) return undefined;
   const head = cursor?.["head"];
   const offset = Number(cursor?.["offset"] ?? "0");
-  if (head === undefined || !SHA_PATTERN.test(head) || !Number.isSafeInteger(offset) || offset < 0) return { base, offset: 0 };
-  return { base, head, offset };
+  const time = cursor?.["newest"];
+  const newest = time === undefined || Number.isNaN(Date.parse(time)) ? {} : { newest: time };
+  if (head === undefined || !SHA_PATTERN.test(head) || !Number.isSafeInteger(offset) || offset < 0) return { base, offset: 0, ...newest };
+  return { base, head, offset, ...newest };
 }
 
 /** This function gives the text of a position in a cursor. */
 export function githubCursor(position: GithubPosition): Cursor {
-  return position.head === undefined ? { base: position.base } : { base: position.base, head: position.head, offset: String(position.offset) };
+  const newest = position.newest === undefined ? {} : { newest: position.newest };
+  return position.head === undefined ? { base: position.base, ...newest } : { base: position.base, head: position.head, offset: String(position.offset), ...newest };
 }
 
 /** This function reads one commit of an answer of the API, or `undefined`. */
@@ -189,7 +194,7 @@ export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, optio
       const newest = readCommits(branch.body)?.[0];
       if (newest === undefined) return malformed(branch.url);
       const head: HeadBody = { feed: provider.id, newest: newest.time, pending: 0, read: 0, gap: false, commit: newest.sha };
-      return { ok: true, observations: [observation(branch.url, head, branch.status, branch.latency, now())], cursor: githubCursor({ base: newest.sha, offset: 0 }), complete: true };
+      return { ok: true, observations: [observation(branch.url, head, branch.status, branch.latency, now())], cursor: githubCursor({ base: newest.sha, offset: 0, newest: newest.time }), complete: true };
     }
 
     const target = position.head ?? feed.branch;
@@ -199,7 +204,10 @@ export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, optio
     if (comparison === undefined) return malformed(compared.url);
     const top = comparison.commits.at(-1);
     const headSha = top?.sha ?? position.base;
-    const newest = top?.time ?? comparison.baseTime ?? null;
+    // The time of a commit is from the clock of its author. Thus one commit with a wrong time is not the newest one.
+    // The next compare has that commit only as its base. Thus the cursor keeps the newest time.
+    const times = [...comparison.commits.map((commit) => commit.time), comparison.baseTime, position.newest].filter((time) => time !== undefined);
+    const newest = newestAt(times, now(), (time) => Date.parse(time)) ?? null;
     // A history that no longer holds the base (a force push) gives no record: the fetch starts again at the new head.
     const moved = comparison.status === "behind" || comparison.status === "diverged";
     const files = moved ? [] : recordFiles(comparison, feed, provider.prefixes);
@@ -220,7 +228,8 @@ export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, optio
       done += 1;
     }
     const reached = offset + done;
-    const next: GithubPosition = reached >= files.length ? { base: headSha, offset: 0 } : { base: position.base, head: headSha, offset: reached };
+    const place: GithubPosition = reached >= files.length ? { base: headSha, offset: 0 } : { base: position.base, head: headSha, offset: reached };
+    const next: GithubPosition = newest === null ? place : { ...place, newest };
     const gap = moved || comparison.files.length >= MAX_COMPARE_FILES || comparison.totalCommits > comparison.commits.length;
     const head: HeadBody = { feed: provider.id, newest, pending: files.length - reached, read: done, gap, commit: headSha };
     return { ok: true, observations: [observation(compared.url, head, compared.status, compared.latency, now()), ...observations], cursor: githubCursor(next), complete: !stopped };

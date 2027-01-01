@@ -33,12 +33,7 @@ export interface CanarySession {
  * or with no session, it fails. The function is pure.
  */
 export function checkCanary(observations: readonly Observation[], session?: CanarySession): CanaryResult | undefined {
-  let newest: { readonly sent: Instant; readonly fetched: Instant } | undefined;
-  for (const observation of observations) {
-    const sent = keepaliveSent(observation);
-    if (sent !== undefined && (newest === undefined || sent > newest.sent)) newest = { sent, fetched: observation.fetched };
-  }
-  const result = keepaliveCheck(newest);
+  const result = keepaliveCheck(observations, keepaliveSent);
   if (result.pass || session === undefined || session.now - session.joined >= KEEPALIVE_MAX_AGE_MS) return result;
   return undefined;
 }

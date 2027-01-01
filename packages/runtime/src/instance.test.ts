@@ -658,15 +658,15 @@ afterEach(() => {
 const CONTACT = "mailto:operator@example.org";
 
 /** This function opens an instance. The limit `"interval"` keeps the default limit of each fetch: the interval of the source. */
-function open(secret: SecretLookup = store(SECRETS), config: AlertConfig = CONFIG, delay = 0, fetchLimit: number | "interval" = TEST_FETCH_LIMIT, more: Partial<InstanceOptions> = {}) {
+function open(secret: SecretLookup = store(SECRETS), config: AlertConfig = CONFIG, delay = 0, fetchLimit: number | "interval" = TEST_FETCH_LIMIT, more: Partial<InstanceOptions> = {}, start = T0) {
   // The entry reads the configuration so: a refused parse stops the start before the instance.
   const parsed = parseConfig(JSON.stringify(config), INSTANCE_CHANNELS, secret);
   if (parsed.tag === "err") throw new Error(parsed.error.join("\n"));
   const folder = mkdtempSync(join(tmpdir(), "alerts-instance-"));
   const log = openRuntimeLog(join(folder, "runtime.sqlite"));
   opened.push({ log, folder });
-  const clock = fakeClock(T0);
-  // The fake clock starts at T0. Thus its time is also the instant of the test.
+  const clock = fakeClock(start);
+  // The fake clock starts at `start`. Thus its time is also the instant of the test.
   const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
   const net = network(delay);
   const server = pushoverServer();
@@ -1693,7 +1693,8 @@ describe("the GDELT source of the instance (AL-19)", () => {
 
   it("reads the newest file of GDELT, gives no report far from the places, and no request holds a position", async () => {
     const net = network();
-    const { instance, clock } = open(store(SECRETS), sharing, 0, TEST_FETCH_LIMIT, { transport: withGdelt(net) });
+    // The clock starts 5 minutes after the time of the recorded file. A file from after the fetch fails the canary.
+    const { instance, clock } = open(store(SECRETS), sharing, 0, TEST_FETCH_LIMIT, { transport: withGdelt(net) }, Date.UTC(2026, 10, 23, 20, 5));
     expect(instance.runtime.config.sources.map((source) => source.id)).toContain(GDELT_DESCRIPTOR.id);
     const pass = await finish(clock, instance.runtime.pass());
     expect(pass.fetched).toContain(GDELT_DESCRIPTOR.id);

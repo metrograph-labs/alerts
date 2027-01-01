@@ -7,7 +7,7 @@
  * the advisories of the last `BACKFILL_MS`, not the whole feed. Each fetch reads at most `ADVISORIES_PER_FETCH` documents.
  */
 
-import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
+import { newestAt, observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
 import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
@@ -74,8 +74,8 @@ export function readCursor(cursor: Cursor | undefined): FeedEntry | undefined {
 }
 
 /** This function gives the head of a feed. */
-export function headOf(provider: CsafProvider, feed: Feed): HeadBody {
-  const newest = feed.entries.at(-1);
+export function headOf(provider: CsafProvider, feed: Feed, fetched: Instant): HeadBody {
+  const newest = newestAt(feed.entries, fetched, (entry) => entry.updated);
   return { feed: provider.feed, newest: newest === undefined ? null : new Date(newest.updated).toISOString(), entries: feed.entries.length, invalid: feed.invalid };
 }
 
@@ -139,7 +139,7 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
       last = { url, feed };
     }
     const fetched = now();
-    const observations: Observation[] = [observation(url, JSON.stringify(headOf(provider, feed)), answer.reply?.status ?? 304, latency, fetched)];
+    const observations: Observation[] = [observation(url, JSON.stringify(headOf(provider, feed, fetched)), answer.reply?.status ?? 304, latency, fetched)];
     const after = readCursor(input.cursor);
     const selection = selectEntries(feed.entries, after, fetched - BACKFILL_MS, ADVISORIES_PER_FETCH);
     let reached = after;
