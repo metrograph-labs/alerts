@@ -197,7 +197,8 @@ describe("createEia930Fetch", () => {
     // The real body of the answer to a bad key on 2026-11-18.
     const invalid = `{"error":{"code":"API_KEY_INVALID","message":"An invalid api_key was supplied. Get one at https://api.eia.gov:443"}}`;
     expect(await fetchWith([json(invalid, 403)], LIVE_AT).fetch({ watch: WATCH })).toMatchObject({ ok: false, failure: { kind: "auth" } });
-    for (const code of ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED"]) {
+    // The five codes of the manual of api.data.gov for a key that it does not accept, as literals, so that the test sees a missing one.
+    for (const code of ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED", "API_KEY_UNVERIFIED"]) {
       const outcome = await fetchWith([json(JSON.stringify({ error: { code, message: "no" } }), 403)], LIVE_AT).fetch({ watch: WATCH });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: "auth" } });
     }

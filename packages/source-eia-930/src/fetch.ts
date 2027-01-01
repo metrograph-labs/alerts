@@ -182,7 +182,7 @@ type WindowRead = { readonly ok: true; readonly observations: readonly Observati
  * The error codes of the API of EIA for a key that it does not accept. The gateway of the API, `api.data.gov`, gives each code with
  * the status 403.
  */
-export const EIA_KEY_ERRORS: readonly string[] = ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED"];
+export const EIA_KEY_ERRORS: readonly string[] = ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED", "API_KEY_UNVERIFIED"];
 
 /** The error codes of the API of EIA as failures: the key is bad, and a new try does not help. Each source of the API uses them. */
 export const EIA_FAILURES: FailureCodes = { codesOf: errorCode, rules: [{ status: 403, codes: EIA_KEY_ERRORS, kind: "auth" }] };
