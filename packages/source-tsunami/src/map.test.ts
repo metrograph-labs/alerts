@@ -54,8 +54,8 @@ describe("mapObservation", () => {
       expect(result.reports[0]?.areas.map((area) => area.type)).toEqual(["circle"]);
     }
     // The statement of NTWC expires before its sent time. The map keeps the value, with a note.
-    expect(ntwc.problems).toEqual([{ path: "info[0].expires", message: "the expires time is before the sent time, so the report is not live", fatal: false }]);
-    expect(ptwc.problems).toEqual([]);
+    expect(ntwc.problems).toEqual([{ path: "info[0].resource", message: "the report does not hold the resources of the block: 1", fatal: false }, { path: "info[0].expires", message: "the expires time is before the sent time, so the report is not live", fatal: false }]);
+    expect(ptwc.problems).toEqual([{ path: "info[0].resource", message: "the report does not hold the resources of the block: 2", fatal: false }]);
   });
 
   it("maps bulletin 2 to a warning, an advisory and a watch, each with its own zones and VTEC", () => {

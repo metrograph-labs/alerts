@@ -17,6 +17,7 @@
     "@mark1russell7/alerts-channel-pushover": "workspace:*",
     "@mark1russell7/alerts-channel-twilio": "workspace:*",
     "@mark1russell7/alerts-format-cap": "workspace:*",
+    "@mark1russell7/alerts-format-nws": "workspace:*",
     "@mark1russell7/alerts-runtime": "workspace:*",
     "@mark1russell7/alerts-shapes-nws": "workspace:*",
     "@mark1russell7/alerts-source-gdelt": "workspace:*",

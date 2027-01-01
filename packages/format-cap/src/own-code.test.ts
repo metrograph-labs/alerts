@@ -7,6 +7,6 @@ import * as own from "./index.ts";
 
 it("exports no name of the general feed reader or of the XML helpers", () => {
   const general = new Set([...Object.keys(feed), ...Object.keys(xml)]);
-  expect(general.has("readFeed") && general.has("parseXml")).toBe(true);
+  expect(general.has("readFeed") && general.has("xmlParser")).toBe(true);
   expect(Object.keys(own).filter((name) => general.has(name))).toEqual([]);
 });
