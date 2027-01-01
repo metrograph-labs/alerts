@@ -49,12 +49,6 @@ export const DEFAULT_TERMS: readonly PriceTerm["kind"][] = ["on-demand"];
 /** The most choices that get a grid of each choice. A larger space gets the genetic search of `stack-placement`. */
 export const GRID_LIMIT = 50_000;
 
-/** The name of the format of the private front file. */
-export const FRONT_FORMAT = "placement-front/1";
-
-/** The name of the private front file in the private folder. */
-export const FRONT_FILE = "placement-front.json";
-
 /** The kinds of a chance input: a value from a measured period, or an assumed input parameter. */
 export const CHANCE_KINDS: readonly ["measured", "assumed"] = ["measured", "assumed"];
 

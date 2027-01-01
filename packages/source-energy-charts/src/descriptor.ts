@@ -45,8 +45,9 @@ export const ENERGY_CHARTS_MEASURES: readonly MeasureDeclaration[] = [
 
 /**
  * The descriptor of the Energy-Charts source. The source gives indicator readings and no event, so it has no kind and
- * no coverage of events. The API answers from one server of Fraunhofer ISE, with no CDN. A fetch with no recent minute
- * tells of an old series.
+ * no coverage of events. The API answers from one server of Fraunhofer ISE, with no CDN. The web server of
+ * the same publisher covers its outages (`file.ts`), and its minutes are in the same delay. A fetch with
+ * no recent minute tells of an old series.
  */
 export const ENERGY_CHARTS_DESCRIPTOR: SourceDescriptor = {
   id: SOURCE_ID,

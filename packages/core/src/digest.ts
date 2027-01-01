@@ -9,6 +9,7 @@
  *   Thus the morning digest tells again what came in the night.
  * - Each incident that the send limit held or the throttle stopped since the digest time before, with no message to the person (AL-72).
  * - Each system line of the level `digest` with a report after its last digest, for example a new held alert of the observe mode (AL-275).
+ * - Each short fault of the system that ended in its hold time (`HOLD_PARAMETER`) and that no digest told, after the other incidents.
  *
  * The record of a digest is one delivery for each incident in it (`digestDeliveries`). The merge state keeps each delivery, thus
  * a restart and each other copy of the system know which incidents a digest told. A send that failed makes no record, thus
@@ -37,6 +38,7 @@ import {
 import { incidentTitle, personsOfHold, policyFor, type EscalationHold, type Recipient } from "./delivery.ts";
 import { dailyInstant, digestTimeOf, inQuietWindow, rankDelayOf, rankFloors, type RankDelays } from "./escalation.ts";
 import { digestEntryKey, digestKey } from "./ids.ts";
+import { HOLD_PARAMETER } from "./system-holds.ts";
 
 /** The input of `planDigests`. */
 export interface DigestInput {
@@ -116,6 +118,8 @@ export interface DigestPlan {
  * - An incident of the status `system` with a report after its last digest entry goes in again (AL-275). A system line gives
  *   a report only when a fact changes. Thus the digest tells each new fact of a line, for example each alert that the observe
  *   mode held.
+ * - A fault of the system that ended in its hold time is in one digest, after the other incidents of its level. It can start up
+ *   to two digest times before, because a fault that only this copy knows waits while another copy sends the digest.
  * - A digest with no incident sends nothing.
  * - Each step of a person sends one digest for each digest time, across the copies. A digest delivery of the step at or
  *   after the digest time keeps the step quiet. Thus the entries that only this copy knows wait for the next digest.
@@ -137,6 +141,9 @@ export function planDigests(input: DigestInput): DigestPlan {
   const receiptOf = (incident: Incident): Instant => Math.min(...[incident.anchor, ...incident.reports].map((id) => received.get(id) ?? Number.POSITIVE_INFINITY));
   // The latest receipt of a report of the incident, for the updates of a system line.
   const latestOf = (incident: Incident): Instant => Math.max(...[incident.anchor, ...incident.reports].map((id) => received.get(id) ?? Number.NEGATIVE_INFINITY));
+  // The reports of the system in their hold time. A fault that ended before the digest time is then still in the digest.
+  const heldReports = new Set<string>(state.reports.flatMap((report) => (report.status === "system" && report.parameters[HOLD_PARAMETER] !== undefined ? [report.id] : [])));
+  const endedFault = (incident: Incident): boolean => !incident.live && incident.status === "system" && heldReports.size > 0 && [incident.anchor, ...incident.reports].some((id) => heldReports.has(id));
   // The holds of each person, read one time for all the persons. A scan for each person costs persons × holds.
   let holdsBy: Map<PersonId, EscalationHold[]> | undefined;
   const holdsFor = (person: PersonId): readonly EscalationHold[] => {
@@ -197,6 +204,7 @@ export function planDigests(input: DigestInput): DigestPlan {
     const at = dailyInstant(daily, now);
     if (at === undefined) continue;
     const before = dailyInstant(daily, at - 1);
+    const oldest = before === undefined ? undefined : dailyInstant(daily, before - 1);
     const mine = deliveriesBy.get(person) ?? [];
     const holds = holdsFor(person).filter((hold) => hold.at <= at && (before === undefined || hold.at > before));
     // The deliveries and the holds of the person for each report id (AL-222). Thus each incident reads only its own
@@ -207,6 +215,7 @@ export function planDigests(input: DigestInput): DigestPlan {
       // Another copy, or this copy before a restart, sent the digest of this time and step. Its record is in the shared ledger.
       if (mine.some((delivery) => delivery.level === "digest" && delivery.step === index && delivery.at >= at)) return;
       const entries: DigestEntry[] = [];
+      const faults = new Set<Incident>();
       for (const incident of incidentsFor(person)) {
         const reports = new Set<string>([incident.anchor, ...incident.reports]);
         const own = mineOf(reports);
@@ -227,8 +236,12 @@ export function planDigests(input: DigestInput): DigestPlan {
         // A system line with a report after its last digest entry, at or before the digest time, goes in again (AL-275).
         const latest = told.length > 0 && incident.status === "system" ? latestOf(incident) : Number.NEGATIVE_INFINITY;
         const updated = latest <= at && latest > Math.max(...told.map((delivery) => delivery.at));
-        if (louder.length > 0 || (told.length > 0 && !updated) || !incident.live || !(receiptOf(incident) <= at)) continue;
-        if (reachedAssessment(assess(incident, watch, input.places, policy, now, isForeign(incident))).level === "digest") entries.push({ incident, level: "digest" });
+        if (louder.length > 0 || (told.length > 0 && !updated) || !(receiptOf(incident) <= at)) continue;
+        // A short fault of the system that ended goes in the next digest one time. The assessment reads it as a live incident.
+        const ended = told.length === 0 && receiptOf(incident) > (oldest ?? Number.NEGATIVE_INFINITY) && endedFault(incident);
+        if (!incident.live && !ended) continue;
+        if (ended) faults.add(incident);
+        if (reachedAssessment(assess(ended ? { ...incident, live: true } : incident, watch, input.places, policy, now, isForeign(incident))).level === "digest") entries.push({ incident, level: "digest" });
       }
       if (entries.length === 0) return;
       const due = at + nonNegative(step.at) + waitOf(step.channel);
@@ -237,7 +250,7 @@ export function planDigests(input: DigestInput): DigestPlan {
         return;
       }
       entries.sort(
-        (a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level) || receiptOf(a.incident) - receiptOf(b.incident) || compareCodeUnits(a.incident.anchor, b.incident.anchor),
+        (a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level) || Number(faults.has(a.incident)) - Number(faults.has(b.incident)) || receiptOf(a.incident) - receiptOf(b.incident) || compareCodeUnits(a.incident.anchor, b.incident.anchor),
       );
       sends.push({ person, channel: step.channel, step: index, at, due, key: digestKey({ person, at, step: index }), quiet: inQuietWindow(watch.quiet, now), entries });
     });
@@ -253,7 +266,7 @@ export function planDigests(input: DigestInput): DigestPlan {
  */
 export function digestMessageOf(send: DigestSend, reports: readonly Report[]): Message {
   const count = send.entries.length;
-  const lines = send.entries.map((entry) => `- ${entry.level === "digest" ? "" : `${entry.level}: `}${incidentTitle(entry.incident, reports)}`);
+  const lines = send.entries.map((entry) => `- ${entry.level === "digest" ? "" : `${entry.level}: `}${entryTitle(entry.incident, reports)}`);
   return {
     key: send.key,
     person: send.person,
@@ -264,6 +277,15 @@ export function digestMessageOf(send: DigestSend, reports: readonly Report[]): M
     incident: send.entries[0]!.incident.anchor,
     quiet: send.quiet,
   };
+}
+
+// The title of an incident in a digest. The cancel of a system line does not name the fault. Thus an ended fault keeps the title
+// of its last report before the cancel.
+function entryTitle(incident: Incident, reports: readonly Report[]): string {
+  if (incident.live || incident.status !== "system") return incidentTitle(incident, reports);
+  const members = new Set<string>(incident.reports);
+  const before = reports.filter((report) => members.has(report.id) && report.op !== "cancel").map((report) => report.id);
+  return `${incidentTitle({ ...incident, reports: before }, reports)} It ended.`;
 }
 
 /**

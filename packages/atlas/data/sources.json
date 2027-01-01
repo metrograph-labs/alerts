@@ -7660,7 +7660,8 @@
     "subjectIds": [],
     "risks": [
       "The API has outages of days. From 2026-10-04 to 2026-10-05, and again from 2026-12-24, readers on other networks got 503. Fraunhofer ISE confirmed the October outage as a fault of its servers.",
-      "On 2027-01-01 the front server of the API answered 504 after 30 seconds: the server behind it did not respond. At the same time and from the same network, www.energy-charts.info answered in less than 1 second."
+      "On 2027-01-01 the front server of the API answered 504 after 30 seconds: the server behind it did not respond. At the same time and from the same network, www.energy-charts.info answered in less than 1 second.",
+      "The older path /frequency has the same fault. On 2027-01-01 it answered 200 at 12:38 UTC, and 504 at 12:42 UTC. The adapter reads the hourly files of the frequency chart while the API does not answer."
     ],
     "decision": "adopt",
     "adapter": "@mark1russell7/alerts-source-energy-charts",
@@ -7675,7 +7676,7 @@
   },
   {
     "id": "energy-charts-frequency-file",
-    "name": "Energy-Charts (Fraunhofer ISE), the daily files of the frequency chart",
+    "name": "Energy-Charts (Fraunhofer ISE), the hourly files of the frequency chart",
     "classes": [],
     "dimensions": [
       "grid-frequency"
@@ -7690,9 +7691,9 @@
       "note": "The files are free for non-commercial and journalistic use, with attribution to Energy-Charts / Fraunhofer ISE. The robots.txt allows the path."
     },
     "cost": "free",
-    "delay": "unknown. At 07:17 UTC on 2027-01-01, the file of the day had a change of 07:17 UTC.",
-    "history": "yes (one file for each UTC day)",
-    "rateLimit": "unknown",
+    "delay": "The server writes the file of the current hour each minute. At three writes on 2027-01-01, the newest second was 5 seconds old.",
+    "history": "yes (one file for each UTC hour and one for each UTC day, from 2022)",
+    "rateLimit": "unknown. The adapter asks at most once each 2 minutes, only while the API does not answer, and with the validators of the last file.",
     "calibration": null,
     "coverage": "Continental Europe",
     "origins": [
@@ -7701,13 +7702,13 @@
     "path": [
       "www.energy-charts.info"
     ],
-    "subjectIds": null,
+    "subjectIds": [],
     "risks": [
       "The terms permit no commercial use."
     ],
-    "decision": "plan",
-    "adapter": null,
-    "reason": "The same meter as the API, from a different server. It answered while the API did not, so it can cover an outage of the API. A full day is a file of 2 MB, and a read of it each 2 minutes is too much. An adapter needs a slower cadence or a read of a part of the file.",
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-energy-charts",
+    "reason": "The same meter as the API, from a different server. It answered while the API did not, so it covers an outage of the API. An hourly file has 110 KB and holds the past 15 to 75 minutes. The adapter of the API reads it only when the API does not answer.",
     "evidence": [
       "https://www.energy-charts.info/llms.txt",
       "https://www.energy-charts.info/robots.txt",

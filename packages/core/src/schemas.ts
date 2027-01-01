@@ -189,6 +189,7 @@ import {
 import type { TryChain } from "./chain.ts";
 import type { ChannelDownConfig, ChannelRun } from "./channel-down.ts";
 import { CHANNEL_REACHES, type ChannelReachConfig } from "./channel-reach.ts";
+import type { SystemHold } from "./system-holds.ts";
 import type { SourceClearConfig } from "./system-reports.ts";
 import type { SendLimitConfig } from "./send-limit.ts";
 import type { StatusConfig } from "./status.ts";
@@ -1988,6 +1989,16 @@ export const sourceClearConfigSchema: z.ZodType<SourceClearConfig, SourceClearCo
   z.strictObject({ floor: durationSchema.exactOptional(), fetches: z.number().int().min(0).exactOptional() }).readonly(),
 );
 
+/** This schema checks one rule of the hold times of the notices of the system. Each kind is `system` or starts with `system.`. */
+export const systemHoldSchema: z.ZodType<SystemHold, SystemHold> = schemaOf<SystemHold>()(
+  z
+    .strictObject({
+      kinds: z.array(z.string().regex(/^system(?:\.[a-z0-9-]+)*$/u, "The kind is not a kind of the system.")).min(1, "A rule has 1 kind or more.").readonly(),
+      hold: z.union([durationSchema, z.literal("digest")]),
+    })
+    .readonly(),
+);
+
 /**
  * This schema checks the JSON of the private configuration at the load. It checks the form of each
  * value. Then `loadConfig` checks the references: the ids, the places of each person, the contacts,
@@ -2021,6 +2032,7 @@ export const alertConfigSchema: z.ZodType<AlertConfig, AlertConfig> = schemaOf<A
       channelReach: channelReachConfigSchema.exactOptional(),
       sourceClear: sourceClearConfigSchema.exactOptional(),
       coverageHold: durationSchema.exactOptional(),
+      systemHolds: z.array(systemHoldSchema).readonly().exactOptional(),
       sendLimit: sendLimitConfigSchema.exactOptional(),
       throttle: throttleConfigSchema.exactOptional(),
       tell: tellConfigSchema.exactOptional(),
