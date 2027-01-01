@@ -1,6 +1,7 @@
 {
   "sources": {
-    "offices": "The list of the weather forecast offices of the NWS: 122 offices. The national centers come from their own VTEC strings.",
+    "offices": "The list of the weather forecast offices of the NWS: 122 offices. The national centers come from their own VTEC strings. Pago Pago is a service office with two ids.",
+    "publishedOffices": "The schema NWSForecastOfficeId in the OpenAPI document of api.weather.gov, version 3.12.2, from a public copy of it, read on 2027-01-01. The ids of noVtecOffice are in that list, and this repository has no source for a VTEC office of them.",
     "phenomena": "NWS Directive 10-1703, appendix A: the P-VTEC phenomena, the significance letters and the actions.",
     "sameCodes": "47 CFR 11.31 (e), and the codes SQW and TST that the NWS sends in the same field.",
     "nwsCodes": "The event codes of the NWS that are not in 47 CFR 11.31 and that have no VTEC form.",
@@ -22,7 +23,19 @@
     "GGW": "KGGW", "HNX": "KHNX", "LKN": "KLKN", "LOX": "KLOX", "MFR": "KMFR", "MSO": "KMSO", "MTR": "KMTR", "OTX": "KOTX",
     "PDT": "KPDT", "PIH": "KPIH", "PQR": "KPQR", "PSR": "KPSR", "REV": "KREV", "SEW": "KSEW", "SGX": "KSGX", "SLC": "KSLC",
     "STO": "KSTO", "TFX": "KTFX", "TWC": "KTWC", "VEF": "KVEF", "AFC": "PAFC", "AFG": "PAFG", "AJK": "PAJK", "HFO": "PHFO",
-    "GUM": "PGUM", "JSJ": "TJSJ", "SJU": "TJSJ", "NHC": "KNHC", "WNS": "KWNS", "AAQ": "PAAQ", "HEB": "PHEB"
+    "GUM": "PGUM", "JSJ": "TJSJ", "SJU": "TJSJ", "NHC": "KNHC", "WNS": "KWNS", "AAQ": "PAAQ", "HEB": "PHEB",
+    "PPG": "NSTU", "STU": "NSTU"
+  },
+  "publishedOffices": {
+    "ids": [
+      "AKQ ALY BGM BOX BTV BUF CAE CAR CHS CLE CTP GSP GYX ILM ILN LWX MHX OKX PBZ PHI RAH RLX RNK ABQ",
+      "AMA BMX BRO CRP EPZ EWX FFC FWD HGX HUN JAN JAX KEY LCH LIX LUB LZK MAF MEG MFL MLB MOB MRX OHX",
+      "OUN SHV SJT SJU TAE TBW TSA ABR APX ARX BIS BOU CYS DDC DLH DMX DTX DVN EAX FGF FSD GID GJT GLD",
+      "GRB GRR ICT ILX IND IWX JKL LBF LMK LOT LSX MKX MPX MQT OAX PAH PUB RIW SGF TOP UNR BOI BYZ EKA",
+      "FGZ GGW HNX LKN LOX MFR MSO MTR OTX PDT PIH PQR PSR REV SEW SGX SLC STO TFX TWC VEF AER AFC AFG",
+      "AJK ALU GUM HPA HFO PPG PQE PQW STU NH1 NH2 ONA ONP"
+    ],
+    "noVtecOffice": ["AER", "ALU", "HPA", "NH1", "NH2", "ONA", "ONP", "PQE", "PQW"]
   },
   "phenomena": {
     "AF": ["geo.volcano.ashfall", "Ashfall"],
