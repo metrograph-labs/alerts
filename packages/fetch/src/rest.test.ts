@@ -205,6 +205,16 @@ describe("hostRests", () => {
     expect(Number.isFinite(all[1]?.until)).toBe(true);
   });
 
+  it("gives the later end of the rest of a requester and a stop that a direct request made", async () => {
+    const { state, scheduler, requester } = bench([reply(503, { "retry-after": "1800" })]);
+    await requester().send(ask);
+    const own = { host: "api.test", until: START + 1_800_000, failure: { kind: "server", message: "503", retryAfter: 1_800_000 } };
+    scheduler.stop("api.test", "blocked", START + 1000);
+    expect(hostRests(scheduler, state.time)).toEqual([own]);
+    scheduler.stop("api.test", "blocked", START + HOUR);
+    expect(hostRests(scheduler, state.time)).toEqual([{ host: "api.test", until: START + HOUR, failure: { kind: "refused", message: "stopped: blocked" } }]);
+  });
+
   it("has no secret of a requester", async () => {
     const { state, scheduler, requester } = bench([reply(403, {}, '{"detail":"the key s3cret is bad"}')]);
     await requester({ secrets: ["s3cret"], detail: problemDetail }).send(ask);

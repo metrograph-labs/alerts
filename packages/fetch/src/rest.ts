@@ -61,9 +61,12 @@ export function hostRests(scheduler: StopReader, now: number, others: Iterable<s
   return [...new Set([...(lines?.keys() ?? []), ...others])]
     .flatMap((host): HostRest[] => {
       const rest = lines?.get(host)?.rest;
-      if (rest?.cause !== undefined && rest.until > now) return [{ host, until: rest.until, failure: rest.cause }];
       const stop = scheduler.stopOf(host);
-      return stop === undefined || stop.until <= now ? [] : [{ host, until: Math.min(stop.until, now + MAX_STOP_MS), failure: causeOfStop(stop.reason) }];
+      const own = rest?.cause === undefined ? undefined : { host, until: rest.until, failure: rest.cause };
+      const other = stop === undefined ? undefined : { host, until: Math.min(stop.until, now + MAX_STOP_MS), failure: causeOfStop(stop.reason) };
+      // The failure of the requester has more facts. Thus the stop is the answer only when it ends later.
+      const last = own === undefined || (other !== undefined && other.until > own.until) ? other : own;
+      return last === undefined || last.until <= now ? [] : [last];
     })
     .sort((a, b) => (a.host < b.host ? -1 : 1));
 }
