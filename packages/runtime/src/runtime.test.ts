@@ -566,10 +566,10 @@ describe("the bound of the reports (AL-145)", () => {
       const runtime = openRuntime({ ...options, reportLimit: 2 });
       const first = await runtime.pass();
       expect(sourceKeys(runtime.state()).sort()).toEqual(["far-1", "far-2"]);
-      // The state is at its bound, thus the line opens. A change of the counts alone gives no update of the line.
+      // The state is at its bound, thus the line opens in its hold time. A change of the counts alone gives no update of the line.
       const full = first.view.step.reports.filter((entry) => entry.kind.code === "system.store.full");
-      expect(full.map((entry) => entry.parameters)).toEqual([{ entries: ["2"], limit: ["2"], waiting: ["0"] }]);
-      expect(fullLines(runtime.state()).map((line) => JSON.parse(line.facts) as unknown)).toEqual([{ store: "state", family: "reports" }]);
+      expect(full.map((entry) => entry.parameters)).toEqual([{ entries: ["2"], limit: ["2"], waiting: ["0"], hold: [String(T0)] }]);
+      expect(fullLines(runtime.state()).map((line) => JSON.parse(line.facts) as unknown)).toEqual([{ store: "state", family: "reports", hold: T0 }]);
 
       bodies = [...bodies, bodyOf("far-3", "KSZ003"), bodyOf("near-1", "KSZ083"), bodyOf("update-1", "KSZ001", "far-1")];
       await clock.advance(MINUTE);

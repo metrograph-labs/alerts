@@ -7,6 +7,7 @@
 import {
   DEFAULT_COVERAGE_POLICY,
   DEFAULT_LINK_POLICY,
+  DEFAULT_SYSTEM_HOLDS,
   advanceHealth,
   balanceUnreadAt,
   carriages,
@@ -89,6 +90,7 @@ import {
   type StatusWatch,
   type StoreBound,
   type StoreFill,
+  type SystemHold,
   type SystemStep,
   type WatchedPlace,
 } from "@mark1russell7/alerts";
@@ -124,6 +126,8 @@ export interface ViewConfig extends FoldContext {
   readonly sourceClear?: SourceClearConfig;
   /** The hold time of a loss of the coverage with no active threat. The default is `DEFAULT_COVERAGE_HOLD` of the core. */
   readonly coverageHold?: Duration;
+  /** The rules of the hold times of the notices of the system. They come before the default rules of the core (`DEFAULT_SYSTEM_HOLDS`). */
+  readonly systemHolds?: readonly SystemHold[];
   /** The stack of the alert chain (AL-90). With it, each view gives the state of each function of the chain to the system reports. */
   readonly chain?: Chain;
   /** The persons with status messages. Without them, the copy makes no status, and each open line of a status stays open. */
@@ -276,10 +280,11 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const down = downTimes(config, steps, late);
   const losses = coverageLosses({ sources: config.sources, coverage: covered, candidates, down }, config.coverage);
   const stops = coverageStops({ coverage: covered, candidates, down });
-  const hold = config.coverageHold === undefined ? {} : { coverageHold: config.coverageHold };
+  const holds = config.systemHolds === undefined ? DEFAULT_SYSTEM_HOLDS : [...config.systemHolds, ...DEFAULT_SYSTEM_HOLDS];
+  const hold = { holds, stops, ...(config.coverageHold === undefined ? {} : { coverageHold: config.coverageHold }) };
   const status = config.statuses === undefined ? undefined : statusStep({ watches: config.statuses, incidents: found, reports: state.merge.reports, places: config.places, assess: config.assess, sources: config.sources, health, lines: state.lines, copy, copies, tracks: statusTracks }, at);
   // The gaps of a place that are not life-safety and have one grade are one line (AL-241). Thus a new source adds no line for each person.
-  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, losses, stops, ...hold, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), drillsTold: drillMissesTold(state.merge.reports), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(status === undefined ? {} : { statuses: status.notices }), ...(integrity === undefined ? {} : { integrity }), ...(memory === undefined ? {} : { memory }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
+  const step = systemReports(state.lines, { sources: config.sources, health, coverage: covered, coverageGroups: true, losses, down, candidates, ...hold, threats: threats(found, config.places), lateness: late, ...(quotas === undefined ? {} : { quotas }), ...(balances === undefined ? {} : { balances }), ...(uses === undefined ? {} : { uses }), ...(joint === undefined ? {} : { joint }), ...(drift === undefined ? {} : { drift }), ...(copies === undefined ? {} : { copies }), ...(copy === undefined ? {} : { copy }), ...(drills === undefined ? {} : { drills }), ...(drillWatches === undefined ? {} : { drillWatches }), drillsTold: drillMissesTold(state.merge.reports), ...(exhausted === undefined ? {} : { exhausted }), ...(held === undefined ? {} : { held }), ...(channels === undefined ? {} : { channels }), ...(observing === undefined ? {} : { observing }), ...(stores === undefined ? {} : { stores }), ...(bounds === undefined ? {} : { bounds }), ...(routes === undefined ? {} : { routes }), ...(stale === undefined ? {} : { stale }), ...(status === undefined ? {} : { statuses: status.notices }), ...(integrity === undefined ? {} : { integrity }), ...(memory === undefined ? {} : { memory }), ...(config.chain === undefined ? {} : { redundancy: chainStates(config.chain, found) }), ...(config.channelDown === undefined ? {} : { channelDown: config.channelDown }), ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }), steps: state.steps, recoveries: state.recoveries, blocks: state.blocks, gaps: state.gaps ?? [], ...periodPart(config.sources) }, at);
   // An incident that expires changes the threats, thus its end is a timer too.
   const ends = found.flatMap((incident) => (incident.live && incident.expires !== undefined && incident.expires > at ? [incident.expires] : []));
   // The handover of the facts of a shared account is a timer too, because this copy then reports a low balance.
@@ -293,9 +298,9 @@ export function systemView(state: RuntimeState, config: ViewConfig, at: Instant,
   const darkEnd = darkEndAt(darkSpans({ gaps: state.gaps ?? [], steps: state.steps, blocks: state.blocks, period: pollPeriod(config.sources) }, at));
   // The end of the clear time of each source that is up with an open line is a timer too (AL-75).
   const cleared = sourceClearAt(step.lines, { sources: config.sources, health, ...(config.sourceClear === undefined ? {} : { sourceClear: config.sourceClear }) }, at);
-  // The end of the hold time of each loss of the coverage is a timer too.
-  const holds = coverageHoldAt(step.lines, hold, at);
-  const wakeAt = earliest([status?.wakeAt, ...steps.map((entry) => entry.wakeAt), ...late.map((entry) => entry.wakeAt), ...ends, ...unread, ...cleared, ...holds, ...blocked, stepped === undefined ? undefined : stepped.at + CLOCK_STEP_WINDOW, darkEnd, recovered === undefined ? undefined : recovered.at + LOG_RECOVERY_WINDOW]);
+  // The end of the hold time of each loss of the coverage and of each other notice of the system is a timer too.
+  const lossEnds = coverageHoldAt(step.lines, hold, at);
+  const wakeAt = earliest([status?.wakeAt, ...steps.map((entry) => entry.wakeAt), ...late.map((entry) => entry.wakeAt), ...ends, ...unread, ...cleared, ...lossEnds, step.holdAt, ...blocked, stepped === undefined ? undefined : stepped.at + CLOCK_STEP_WINDOW, darkEnd, recovered === undefined ? undefined : recovered.at + LOG_RECOVERY_WINDOW]);
   return { at, health, incidents: found, lateness: late, coverage: covered, candidates, step, ...(status === undefined ? {} : { statusTracks: status.tracks }), ...(wakeAt === undefined ? {} : { wakeAt }), folds: next };
 }
 

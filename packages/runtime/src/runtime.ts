@@ -14,7 +14,7 @@ import type { BalanceWatch } from "./balance.ts";
 import { phasedSteps, type PhaseScope } from "./block-watch.ts";
 import type { CanaryAges } from "./canary-ages.ts";
 import { JOINT_CHECK, uptimeEvents, type CopyCheck, type JointWatch } from "./joint.ts";
-import { countCoverage, countStatus, emitUptime } from "./telemetry.ts";
+import { countCoverage, countStatus, countSystem, emitUptime } from "./telemetry.ts";
 import type { DriftWatch } from "./drift.ts";
 import type { LimitWatch } from "./use.ts";
 import { channelWatch, lastFetchSuccess } from "./channel-watch.ts";
@@ -944,6 +944,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         conflicts.push(...append([event]));
         countStatus(event.reports);
         countCoverage(event.reports);
+        countSystem(event.reports);
       }
       // The verdict of each source that observes. A source that passes goes live before the delivery step.
       await nextTurn();
