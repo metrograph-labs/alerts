@@ -25,6 +25,14 @@ export function stepLabel(index: number, count: number): string {
   return `Step ${String(index + 1)} of ${String(count)}`;
 }
 
+/**
+ * This function writes the accessible name of the button of a step. The name starts with the text that the button shows:
+ * the number of the step and its title. Thus a person who uses voice control can say the text on the screen (WCAG 2.5.3).
+ */
+export function stepName(index: number, count: number, step: { readonly title: string; readonly at: number }): string {
+  return `${String(index + 1)} ${step.title}, ${stepLabel(index, count)}, ${clock(step.at)}`;
+}
+
 /** The words of the kinds that the coverage examines. */
 export const KIND_WORDS: Readonly<Record<string, string>> = {
   "met.flood.flash": "Flash flood",

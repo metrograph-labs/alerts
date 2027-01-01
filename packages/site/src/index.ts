@@ -1,7 +1,7 @@
 import { byId, copyText, h, setupTheme } from "@mark1russell7/site-pages/chrome";
 import { COVERAGE_KINDS, FETCHES, FIRST_FETCH, PEOPLE, PLACES, SOURCES, STEPS } from "./demo.ts";
 import { frameMap } from "./demo-map.ts";
-import { clock, stepLabel } from "./explain.ts";
+import { clock, stepLabel, stepName } from "./explain.ts";
 import { loadGlobe } from "./globe-load.ts";
 import { drawMapView, drawStatusLegend } from "./map-view.ts";
 import { replay } from "./replay.ts";
@@ -48,8 +48,10 @@ const globe = loadGlobe(
 frames.forEach((frame, at) => {
   const button = h(
     "button",
-    { type: "button", class: "step", "data-step": at, "aria-label": `${stepLabel(at, frames.length)}: ${frame.step.title}, ${clock(frame.step.at)}` },
+    { type: "button", class: "step", "data-step": at, "aria-label": stepName(at, frames.length, frame.step) },
     h("span", { class: "number" }, String(at + 1)),
+    // The space keeps the number and the title two words in the text of the button.
+    " ",
     h("span", { class: "label" }, frame.step.title),
   );
   button.addEventListener("click", () => {
