@@ -1,0 +1,11 @@
+{
+  "packages": {
+    "fetch": {
+      "dir": "packages/fetch",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
+      "vitestConfig": "vitest.config.ts",
+      "gate": 80,
+      "stryker": { "vitest": { "configFile": "vitest.config.ts", "related": false } }
+    }
+  }
+}

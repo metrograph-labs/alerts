@@ -218,6 +218,17 @@ describe("the source of Wikimedia", () => {
     expect(cursorOf(outcome)).toBeUndefined();
   });
 
+  it("tells the error of an event that is too large, and does not resume before it", async () => {
+    const { fetch, state } = sourceWith();
+    const large = change(NOW - MINUTE, "enwiki", "Other", "c", { comment: "x".repeat(1_100_000) });
+    state.changes = [...fiveMinutes(NOW, editsOf(EVENT, NOW - 2 * MINUTE)).slice(0, -1), large];
+    const outcome = await fetch();
+    expect(bodyOf(outcome)).toMatchObject({ edits: 7, events: 7, end: "too-large", cause: expect.stringContaining("more than 1000000 bytes") });
+    expect(cursorOf(outcome)).toBeUndefined();
+    state.changes = [large];
+    expect(await fetch()).toMatchObject({ ok: false, failure: { kind: "server", message: expect.stringMatching(/ended with "too-large": .*more than 1000000 bytes/) } });
+  });
+
   it("keeps the read when a lookup fails, and tries again", async () => {
     let broken = true;
     const { fetch, state } = sourceWith({ items: () => (broken ? { status: 200, body: "<html>" } : { status: 200, body: JSON.stringify({ entities: { Q1: entity(EVENT) } }) }) });

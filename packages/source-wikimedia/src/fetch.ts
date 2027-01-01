@@ -198,14 +198,14 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
     // A resumed read starts at the last event of the read before, so the two times join.
     if (resume !== undefined) first = Math.min(first, Number(cursor?.["at"]));
     if (last <= first) {
-      const failure: FetchFailure = { kind: "server", message: `the stream gave no change with a time, and the read ended with "${read.end}"` };
+      const failure: FetchFailure = { kind: "server", message: `the stream gave no change with a time, and the read ended with "${read.end}"${read.cause === undefined ? "" : `: ${read.cause}`}` };
       return { ok: false, failure };
     }
     window.cover(first, last);
     window.prune(last);
     const found = await findItems(last, signal);
     const { bursts, whole } = await findBursts(last, signal);
-    const body: ReadBody = { at: last, minutes: rounded((last - first) / 60_000), edits, events: read.events, bytes: read.bytes, end: read.end, bursts };
+    const body: ReadBody = { at: last, minutes: rounded((last - first) / 60_000), edits, events: read.events, bytes: read.bytes, end: read.end, ...(read.cause === undefined ? {} : { cause: read.cause }), bursts };
     const text = JSON.stringify(body);
     return {
       ok: true,
@@ -220,8 +220,9 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
         },
       ],
       complete: found && whole,
-      // A read that reached the limit of the volume does not resume: the next read is a new sample.
-      ...(read.lastId === undefined || read.end === "bytes" ? {} : { cursor: { id: read.lastId, at: String(last) } }),
+      // A read that reached the limit of the volume does not resume: the next read is a new sample. A read that met an event over the
+      // limit does not resume either, because the next read meets the same event first.
+      ...(read.lastId === undefined || read.end === "bytes" || read.end === "too-large" ? {} : { cursor: { id: read.lastId, at: String(last) } }),
     };
   };
 }

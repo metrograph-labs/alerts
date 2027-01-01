@@ -9,6 +9,10 @@ function refused(status: number, body: string): Extract<Requested, { ok: false }
 }
 
 describe("the failure of the gateway api.data.gov", () => {
+  it("knows the four codes of a bad key", () => {
+    expect(DATA_GOV_KEY_ERRORS).toEqual(["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED"]);
+  });
+
   it.each(DATA_GOV_KEY_ERRORS)("is `auth` for the code %s", (code) => {
     expect(dataGovFailure(refused(403, JSON.stringify({ error: { code } })))).toEqual({ kind: "auth", message: "refused" });
   });
