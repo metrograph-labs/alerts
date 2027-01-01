@@ -5903,7 +5903,7 @@ export interface Tombstone {
 ### build/index.d.ts#TouchAnswer
 export interface TouchAnswer {
   readonly person: PersonId;
-  readonly incident: ReportId;
+  readonly reports: readonly ReportId[];
   readonly node: NodeKey;
   readonly touched: boolean;
   readonly at: Instant;

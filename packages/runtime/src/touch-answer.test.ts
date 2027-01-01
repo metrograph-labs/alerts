@@ -1,5 +1,5 @@
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
-import { answeredWatch, EMPTY_STATE, interestGraphSchema, personInterests, reportId, type NodeKey, type Observation, type ObservationId, type PersonId, type PersonWatch, type PlaceId, type Recipient, type Report, type SourceId, type SourceProcedures, type WatchedPlace } from "@mark1russell7/alerts";
+import { answeredWatch, incidents, interestGraphSchema, normalize, personInterests, reportId, type NodeKey, type Observation, type ObservationId, type PersonId, type PersonWatch, type PlaceId, type Recipient, type Report, type SourceId, type SourceProcedures, type TouchAnswer, type WatchedPlace } from "@mark1russell7/alerts";
 import { embeddedProcess, service } from "@mark1russell7/service";
 import { ms, seconds } from "@procedures/client";
 import { describe, expect, it } from "vitest";
@@ -51,17 +51,27 @@ const OUTAGE: Report = {
   parameters: {},
 };
 const YES: TouchInput = { person: PERSON, incident: OUTAGE.id, touched: true };
-const merged = (reports: readonly Report[]) => ({ merge: { ...EMPTY_STATE, reports }, steps: [] });
+const merged = (reports: readonly Report[]) => ({ merge: normalize({ reports }), steps: [] });
 
 describe("touchAnswerOf", () => {
   it("gives the event of an answer on an incident that reaches the person through one topic, also after its end", () => {
     for (const at of [T0, T0 + 2 * HOUR]) {
-      const answer = { person: PERSON, incident: OUTAGE.id, node: SAAS, touched: true, at };
+      const answer = { person: PERSON, reports: [OUTAGE.id], node: SAAS, touched: true, at };
       expect(touchAnswerOf(merged([OUTAGE]), YES, CONTEXT, at)).toEqual({ outcome: "counted", event: { id: `touched:${PERSON}:${OUTAGE.id}:yes:${String(at)}`, at: new Date(at).toISOString(), type: "touched", time: at, answer } });
     }
     // After a step of the wall clock, the id has the frame tag. Thus a time that comes again gives a new id.
     const stepped = touchAnswerOf({ ...merged([OUTAGE]), steps: [{ at: T0, size: -1000 }] }, { ...YES, touched: false }, CONTEXT, T0);
     expect(stepped.outcome === "counted" && stepped.event.id).toBe(`touched:${PERSON}:${OUTAGE.id}:no:${String(T0)}~1`);
+  });
+
+  it("counts a corrected answer one time after an update changes the anchor of the incident", () => {
+    // The update has a smaller id than the outage. Thus it is the new anchor.
+    const update = Array.from({ length: 64 }, (_, n) => ({ ...OUTAGE, op: "update" as const, id: reportId({ source: SOURCE, key: OUTAGE.key, sent: T0 + n + 1 }), sent: T0 + n + 1 })).find(({ id }) => id < OUTAGE.id)!;
+    const later = merged([OUTAGE, update]);
+    expect(incidents(later.merge, T0 + 2000).map(({ anchor }) => anchor)).toEqual([update.id]);
+    const answers = [touchAnswerOf(merged([OUTAGE]), YES, CONTEXT, T0), touchAnswerOf(later, { ...YES, incident: update.id, touched: false }, CONTEXT, T0 + 2000)].map((decision) => (decision as { event: { answer: TouchAnswer } }).event.answer);
+    expect(answers.map(({ reports }) => reports.length)).toEqual([1, 2]);
+    expect(answeredWatch(WATCH, answers).interests!.edges.find(({ from }) => from === SAAS)?.source).toBe("answers:0/1");
   });
 
   it("refuses an unknown person, an unknown incident and an answer that measures no default weight", () => {

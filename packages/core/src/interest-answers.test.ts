@@ -21,7 +21,7 @@ const reportId = (index: number): ReportId => index.toString(16).padStart(64, "0
 const entry = (defaults: PersonConfig["defaults"], watch: Partial<PersonWatch> = {}): PersonConfig => ({ watch: { person: PERSON, places: [HOME], rules: [], ...watch }, ...(defaults === undefined ? {} : { defaults }) });
 const watchOf = (defaults: PersonConfig["defaults"], watch: Partial<PersonWatch> = {}): PersonWatch => personInterests(entry(defaults, watch)).watch;
 const software = watchOf({ works: ["software"] });
-const answer = (index: number, touched: boolean, node: NodeKey = SAAS, person: PersonId = PERSON): TouchAnswer => ({ person, incident: reportId(index), node, touched, at: AT + index });
+const answer = (index: number, touched: boolean, node: NodeKey = SAAS, person: PersonId = PERSON): TouchAnswer => ({ person, reports: [reportId(index)], node, touched, at: AT + index });
 const answersOf = (touched: number, answers: number, node: NodeKey = SAAS): TouchAnswer[] => Array.from({ length: answers }, (_, index) => answer(index, index < touched, node));
 
 function outage(fields: Partial<Incident> = {}, kind = "infra.saas.outage"): Incident {
@@ -114,6 +114,9 @@ describe("the measured weights", () => {
   it("counts the last answer on an incident, and gives one result for each order of the incidents", () => {
     const edges = (answers: readonly TouchAnswer[]) => [...measuredEdges(software.interests!, answers).values()];
     expect(edges([answer(1, true), answer(1, false), answer(2, false)]).map(({ source }) => source)).toEqual(["answers:0/2"]);
+    // A new report with a smaller id changes the anchor. The common reports still tell that the answers are on one incident.
+    const grown = (reports: readonly number[], touched: boolean): TouchAnswer => ({ ...answer(0, touched), reports: reports.map(reportId) });
+    expect(edges([grown([5], true), grown([3, 5], true), grown([3], false)]).map(({ source }) => source)).toEqual(["answers:0/1"]);
     for (const seed of SEEDS) {
       const r = random(`interest-answers:${String(seed)}`);
       const answers = Array.from({ length: 30 }, (_, index) => answer(index, r.chance(0.4), r.chance(0.5) ? SAAS : CLOUD));

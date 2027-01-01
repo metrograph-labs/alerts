@@ -44,9 +44,8 @@ export function touchAnswerOf(state: Pick<RuntimeState, "merge" | "steps">, inpu
   if (watch === undefined || incident === undefined) return { outcome: "unknown" };
   const measured = answerNode(incident, watch, context.places, context.assess, at);
   if ("refusal" in measured) return { outcome: measured.refusal };
-  // The anchor is the same for each report of the incident. Thus a second answer on an other report replaces the first one.
-  const answer: TouchAnswer = { person: input.person as PersonId, incident: incident.anchor, node: measured.node, touched: input.touched, at };
-  const id = `touched:${answer.person}:${answer.incident}:${answer.touched ? "yes" : "no"}:${String(at)}${frameTag(state.steps.length)}`;
+  const answer: TouchAnswer = { person: input.person as PersonId, reports: incident.reports, node: measured.node, touched: input.touched, at };
+  const id = `touched:${answer.person}:${incident.anchor}:${answer.touched ? "yes" : "no"}:${String(at)}${frameTag(state.steps.length)}`;
   return { outcome: "counted", event: { ...envelope("touched", id, at), answer } };
 }
 

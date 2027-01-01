@@ -15,8 +15,11 @@ import { kindOfNode } from "./why.ts";
 /** One answer of a person: this incident touched the person, or it did not. */
 export interface TouchAnswer {
   readonly person: PersonId;
-  /** A report of the incident. Of two answers of one person on one incident, the later answer in the list counts. */
-  readonly incident: ReportId;
+  /**
+   * The reports of the incident at the time of the answer. Two answers with a common report are answers on one incident. The
+   * anchor of an incident can change with a new report, thus the anchor alone does not find the earlier answer.
+   */
+  readonly reports: readonly ReportId[];
   /** The node at the start of the interest edge that the answer measures, from `answerNode`. */
   readonly node: NodeKey;
   readonly touched: boolean;
@@ -90,15 +93,26 @@ export function answeredWeight(touched: number, answers: number): Estimate {
   return { value: proportionMean(touched, answers, "laplace"), low, high };
 }
 
+// The last answer of the person on each incident. An earlier answer with a report of a later answer is on the same incident.
+function lastAnswers(person: PersonId, answers: readonly TouchAnswer[]): readonly TouchAnswer[] {
+  const seen = new Set<ReportId>();
+  return answers
+    .filter((answer) => answer.person === person)
+    .reverse()
+    .filter(({ reports }) => {
+      const first = !reports.some((report) => seen.has(report));
+      for (const report of reports) seen.add(report);
+      return first;
+    });
+}
+
 /**
  * This function gives the measured edges, by the id of their default edge. A default edge with an unknown weight and an answer
  * has one. A measured edge keeps the pair, the kind and the size test of the default. Its source is the count of the
  * answers, and its date is the day of the last one. The order of two answers on different incidents has no effect.
  */
 export function measuredEdges(graph: InterestGraph, answers: readonly TouchAnswer[]): ReadonlyMap<string, InterestEdge> {
-  const last = new Map<ReportId, TouchAnswer>();
-  for (const answer of answers) if (answer.person === graph.person) last.set(answer.incident, answer);
-  const byNode = Map.groupBy(last.values(), ({ node }) => node);
+  const byNode = Map.groupBy(lastAnswers(graph.person, answers), ({ node }) => node);
   const ids = new Set(graph.edges.map(({ id }) => id));
   const found = new Map<string, InterestEdge>();
   for (const edge of graph.edges) {
