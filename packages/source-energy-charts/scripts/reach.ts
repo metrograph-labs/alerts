@@ -18,8 +18,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { ENERGY_CHARTS_BASE_URL, MIN_INTERVAL_MS, queryPath } from "../src/fetch.ts";
 
-/** The longest time of one request, in milliseconds: the default limit of the source. */
-const TIMEOUT_MS = 15_000;
+/**
+ * The longest time of one request, in milliseconds. The front server of the API waits 30 s for the server behind it, and then
+ * answers `504`. A shorter limit gives a time-out with no cause, thus this limit is longer than the limit of the source.
+ */
+const TIMEOUT_MS = 45_000;
 /** The time for the connection to one address in the request `patient`, in milliseconds. */
 const PATIENT_MS = 5_000;
 const USER_AGENT = "alerts-reach/0 (one measure of the reach of the API)";
