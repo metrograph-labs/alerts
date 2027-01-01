@@ -125,6 +125,20 @@ describe("the ask for the next copy", () => {
     for (const part of ["The provider-b", "b2 (FR)", "7.30 USD a month", "1. Open the account.", "2. Set 15 USD.", "The limit is 15 USD a month.", "hosts:read_write", "No account and no cost exists before the answer"]) expect(text).toContain(part);
   });
 
+  it.each([
+    ["b1", "FR", "NL"],
+    ["b2", "NL", "FR"],
+  ])("takes the region %s, the one in a country of no live copy, from two equal regions", (region, first, second) => {
+    const countries = { ...GOOD.countries, "provider-b/b1": first, "provider-b/b2": second };
+    expect(placementAsk({ ...GOOD, countries }, NOW, FACTS)).toMatchObject({ ok: true, provider: "provider-b", region });
+  });
+
+  it("passes over a cheaper copy that adds nothing to the chance", () => {
+    const levels = GOOD.measured!.levels;
+    const idle = { cost: 0.01, chance: levels[0]!.chance, choices: [{ choice: { "copy-1": "provider-c/c1" }, sources: { "copy-1": "provider-c:p1/c1" }, assumedInputs: [] }] };
+    expect(placementAsk({ ...GOOD, measured: { levels: [...levels, idle] } }, NOW, FACTS)).toMatchObject({ ok: true, provider: "provider-b" });
+  });
+
   it("tells an assumed chance of the new host in the ask", () => {
     const ask = placementAsk(front({ ...CHANCES, host: assumed(0.99) }), NOW, FACTS);
     expect(ask).toMatchObject({ ok: true, assumed: ["the chance of the new host"] });
