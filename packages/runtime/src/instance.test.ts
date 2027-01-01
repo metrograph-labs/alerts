@@ -8,6 +8,7 @@ import { fakeClock, type Clock, type FakeClock, type WallClock } from "@mark1rus
 import {
   categoryOf,
   CONFIG_FORMAT,
+  DANGER_TO_LIFE_CODES,
   COPY_FORMAT,
   escalate,
   reportId,
@@ -15,8 +16,10 @@ import {
   failureMessage,
   HEALTH_FORMAT,
   healthPayloadSchema,
+  holdingWatches,
   MAP_FORMAT,
   matchPlaces,
+  matchSubjects,
   ONLY_COPY,
   parseConfig,
   STORE_FILL_WINDOW,
@@ -26,6 +29,7 @@ import {
   type DrillConfig,
   type Delivery,
   type EscalationPolicy,
+  type HoldingsConfig,
   type PersonId,
   type PlaceId,
   type ReportId,
@@ -73,7 +77,12 @@ import { CERT_PROVIDERS } from "@mark1russell7/alerts-source-cert-feeds";
 import { CSAF_PROVIDERS } from "@mark1russell7/alerts-source-csaf";
 import { DATE_FORMAT as EIA_DATE_FORMAT, EIA_930_DESCRIPTOR, HOUR_MS, periodEnd, periodText } from "@mark1russell7/alerts-source-eia-930";
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { metrics } from "@opentelemetry/api";
+import { logs } from "@opentelemetry/api-logs";
+import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from "@opentelemetry/sdk-logs";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
+import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -89,7 +98,8 @@ import { CLOCK_SKEW_LIMIT, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from
 import { NEWS_MODEL_KEYS } from "./news-ask.ts";
 import { overdueLimit } from "./delivery.ts";
 import type { ShapeKeeper, ShapeOutcome } from "./shapes.ts";
-import { CATALOG_REFRESH, type TransitCache, type TransitOutcome } from "./transit.ts";
+import { FETCHES_AT_ONCE } from "./runtime.ts";
+import { CATALOG_REFRESH, MAX_TRANSIT_FEEDS, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { nextFetch } from "./view.ts";
 import { createTellIntake, TELL_DESCRIPTOR } from "./tell-intake.ts";
 import { createReportIntake, readReportFile, REPORT_DESCRIPTOR, REPORT_FILE, REPORT_SOURCE, type ReportInput } from "./report-intake.ts";
@@ -99,6 +109,7 @@ import { modeEvents } from "./observe.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { partChanges } from "./slots.ts";
 import { KEPT_PAGES } from "./kept-reports.ts";
+import { startTelemetry } from "./telemetry.ts";
 
 // The Flood Warning was sent at 14:54 UTC on 2026-11-14, and it expires at 06:00 UTC on 2026-11-15.
 // The keepalive was sent at 22:44:55 UTC. Thus at T0 the warning is active, and the keepalive is recent.
@@ -657,15 +668,15 @@ afterEach(() => {
 const CONTACT = "mailto:operator@example.org";
 
 /** This function opens an instance. The limit `"interval"` keeps the default limit of each fetch: the interval of the source. */
-function open(secret: SecretLookup = store(SECRETS), config: AlertConfig = CONFIG, delay = 0, fetchLimit: number | "interval" = TEST_FETCH_LIMIT, more: Partial<InstanceOptions> = {}) {
+function open(secret: SecretLookup = store(SECRETS), config: AlertConfig = CONFIG, delay = 0, fetchLimit: number | "interval" = TEST_FETCH_LIMIT, more: Partial<InstanceOptions> = {}, start = T0) {
   // The entry reads the configuration so: a refused parse stops the start before the instance.
   const parsed = parseConfig(JSON.stringify(config), INSTANCE_CHANNELS, secret);
   if (parsed.tag === "err") throw new Error(parsed.error.join("\n"));
   const folder = mkdtempSync(join(tmpdir(), "alerts-instance-"));
   const log = openRuntimeLog(join(folder, "runtime.sqlite"));
   opened.push({ log, folder });
-  const clock = fakeClock(T0);
-  // The fake clock starts at T0. Thus its time is also the instant of the test.
+  const clock = fakeClock(start);
+  // The fake clock starts at `start`. Thus its time is also the instant of the test.
   const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
   const net = network(delay);
   const server = pushoverServer();
@@ -793,6 +804,8 @@ describe("openInstance", () => {
     expect(after.sources.map((entry) => [entry.source, entry.state])).toEqual(pass.view.health.map((entry) => [entry.source, entry.state]));
     expect(after.lateness).toEqual(pass.view.lateness);
     expect(after.coverage).toEqual(pass.view.coverage);
+    // Each danger to life has a row at the place, also a danger that no source of the instance claims.
+    expect(DANGER_TO_LIFE_CODES.filter((kind) => !after.coverage.some((entry) => entry.kind === kind))).toEqual([]);
     expect(after.quotas.map((entry) => entry.quota)).toEqual(instance.quotas());
     // An instance with no other copy has no watch of a copy.
     expect(after.copies).toEqual([]);
@@ -827,10 +840,15 @@ describe("openInstance", () => {
     const gate = quotaGate(PUSHOVER_QUOTA, { key: "pushover:app", now: () => T0 });
     gate.note({ remaining: 1_000 });
     const notices = quotaGate(PUSHOVER_RESERVE_NOTICES, { key: "pushover:reserve-notices", now: () => T0 });
-    const watching: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, watch: { ...entry.watch, subjects: [{ system: "alerts.channel" }] } })) };
+    // With no hold time for a quota line, the low quota is a message too. By the default rule, it waits in the digest.
+    const watching: AlertConfig = { ...CONFIG, systemHolds: [{ kinds: ["system.quota"], hold: 0 }], people: CONFIG.people.map((entry) => ({ ...entry, watch: { ...entry.watch, subjects: [{ system: "alerts.channel" }] } })) };
     const { clock, instance, server } = await open(undefined, watching, undefined, undefined, { pushoverQuota: gate, pushoverReserveNotices: notices });
+    // The two quota lines have one level and one time, thus the throttle keeps the one with the smaller id. An id is a hash
+    // that holds the time of the line. This start time gives the line of the reserve the smaller id.
+    await clock.advance(1000);
     const pass = await finish(clock, instance.runtime.pass());
-    expect(pass.view.step.reports.map((report) => report.kind.code)).toEqual(["system.quota.low", "system.quota.reserve"]);
+    // The gaps of the kinds of danger to life that no source claims are one line in its hold time, and it sends no message.
+    expect(pass.view.step.reports.map((report) => report.kind.code).filter((code) => !code.startsWith("system.coverage"))).toEqual(["system.quota.low", "system.quota.reserve"]);
     expect(server.calls.map((call) => call.fields["title"])).toEqual([expect.stringContaining("sends only life-safety messages")]);
     // Pushover takes 2 calls at a time, thus the third message waits for the next pass. The reserve holds it there.
     expect(pass.delivery?.failures.map((failure) => failure.kind)).toEqual(["reserved"]);
@@ -1333,6 +1351,9 @@ describe("openInstance", () => {
     const alerts = net.exchanges.map((exchange) => new URL(exchange.url)).filter((url) => url.pathname === "/alerts/active");
     expect(alerts.map((url) => url.search)).toContain("?area=TX");
     expect(alerts.filter((url) => url.searchParams.has("zone"))).toEqual([]);
+    // A place with only a position gets its state from the outlines. Its regions follow, for an alert with an area that has no readable form.
+    const bare = open(store(SECRETS), { ...CONFIG, places: [{ ...CONFIG.places[0]!, codes: [] }] }, 0, TEST_FETCH_LIMIT, { transport: withZones(network()), shapes: cache });
+    expect(bare.instance.runtime.config.places[0]?.codes).toEqual(expect.arrayContaining([{ system: "ugc", code: "TXZ230" }, { system: "source-region", code: "US" }]));
   });
 
   it("starts no refresh of the shapes before a pass after the good start (AL-75)", async () => {
@@ -1466,6 +1487,15 @@ describe("openInstance", () => {
       const cache: TransitCache = { read: () => written.at(-1) ?? copy, write: (next) => void written.push(next) };
       return { cache, written };
     };
+
+    it("starts each fetch of a live copy at once: a copy with the most transit feeds has far fewer sources than FETCHES_AT_ONCE (AL-136)", () => {
+      const near = Array.from({ length: MAX_TRANSIT_FEEDS + 1 }, (_, index) => row(`mdb-${String(9100 + index)}`, `https://transit.example.test/${String(index)}.pb`, [-99, 28, -98, 29]));
+      const { cache } = cacheOf({ text: [HEADER, ...near, ""].join("\n"), fetched: T0 });
+      const { instance } = open(store({ ...SECRETS, [BOM_SWS_KEY]: "bom", [EIA_KEY]: "eia", [CLOUDFLARE_RADAR_KEY]: "radar" }), CONFIG, 0, TEST_FETCH_LIMIT, { transit: cache });
+      expect(instance.transit?.chosen.feeds).toHaveLength(MAX_TRANSIT_FEEDS);
+      // The persons choose the status pages. Thus the largest copy reads each page too. The factor covers the sources of the settings of a copy.
+      expect(4 * (instance.runtime.config.sources.length + STATUS_PAGES.length)).toBeLessThan(FETCHES_AT_ONCE);
+    });
 
     it("reads each transit feed of the copy whose box meets a place, and no request holds a position", async () => {
       const net = network();
@@ -1683,7 +1713,8 @@ describe("the GDELT source of the instance (AL-19)", () => {
 
   it("reads the newest file of GDELT, gives no report far from the places, and no request holds a position", async () => {
     const net = network();
-    const { instance, clock } = open(store(SECRETS), sharing, 0, TEST_FETCH_LIMIT, { transport: withGdelt(net) });
+    // The clock starts 5 minutes after the time of the recorded file. A file from after the fetch fails the canary.
+    const { instance, clock } = open(store(SECRETS), sharing, 0, TEST_FETCH_LIMIT, { transport: withGdelt(net) }, Date.UTC(2026, 10, 23, 20, 5));
     expect(instance.runtime.config.sources.map((source) => source.id)).toContain(GDELT_DESCRIPTOR.id);
     const pass = await finish(clock, instance.runtime.pass());
     expect(pass.fetched).toContain(GDELT_DESCRIPTOR.id);
@@ -3003,6 +3034,8 @@ describe("sourcePace", () => {
     // Each fetch asks for the alerts of the state and for the canary. Each answer of HTTP 500 is one failure.
     for (let fetch = 0; fetch < SOURCE_POLICY.maxFailures && pace.scheduler.stopOf(HOST) === undefined; fetch++) {
       await finish(clock, source.fetch({ watch }));
+      // A host that rests gets no request. The next fetch is after the longest backoff.
+      if (pace.scheduler.stopOf(HOST) === undefined) await clock.advance(SOURCE_POLICY.backoffCapMs);
     }
     const stop = pace.scheduler.stopOf(HOST);
     expect(stop).toBeDefined();
@@ -3298,5 +3331,127 @@ describe("the context key of an instance (AL-169)", () => {
     // One key of EIA opens two sources: the electric demand and the fuel prices.
     expect(changes).toHaveLength(2);
     for (const change of changes) expect(change).toMatch(/^the new source /u);
+  });
+});
+
+describe("the markets on the signal stream", () => {
+  const other = "person-2" as PersonId;
+  const otherKey = "v".repeat(30);
+  const secrets = store({ ...SECRETS, PUSHOVER_OTHER_KEY: otherKey });
+  // These names are in the answers of the markets below, and in no other answer of the fake network.
+  const holdings = { securities: ["ZZHELD"], banks: ["7654321"], currencies: ["JPY"], prices: ["vix"] } satisfies HoldingsConfig;
+  const halt =
+    "<item><title>ZZHELD</title><pubDate>Fri, 13 Nov 2026 05:00:00 GMT</pubDate><ndaq:HaltDate>11/13/2026</ndaq:HaltDate><ndaq:HaltTime>16:50:00.000</ndaq:HaltTime>" +
+    "<ndaq:IssueSymbol>ZZHELD</ndaq:IssueSymbol><ndaq:IssueName>Sample Corp</ndaq:IssueName><ndaq:Market>NASDAQ</ndaq:Market><ndaq:ReasonCode>T1</ndaq:ReasonCode></item>";
+  const bank = { NAME: "Sample Bank", CERT: 7654321, CITY: "SAMPLE", PSTALP: "TX", FAILDATE: "11/13/2026", RESTYPE: "FAILURE" };
+  const [lastDay = ""] = PRICE_DAYS.slice(-1);
+
+  /** This function opens an instance of two persons. Only the first person has holdings. Each market has one event of a holding. */
+  function openMarkets(failure: () => Readonly<Record<string, string | number>>) {
+    const net = network();
+    const transport: Transport = async (exchange, signal) => {
+      const url = new URL(exchange.url);
+      const answer = await net.transport(exchange, signal);
+      switch (url.hostname) {
+        case "api.fdic.gov":
+          return { ...answer, body: JSON.stringify({ data: [{ data: failure(), score: 0 }] }) };
+        case "www.nasdaqtrader.com":
+          return { ...answer, body: haltsAnswer().replace("</channel>", `${halt}</channel>`) };
+        case "api.frankfurter.dev":
+          // The yen moves from 1.5 to 1.6 on the last day: more than 3%.
+          return { ...answer, body: JSON.stringify((JSON.parse(answer.body) as { date: string; quote: string }[]).map((row) => (row.date === lastDay && row.quote === "JPY" ? { ...row, rate: 1.6 } : row))) };
+        case "cdn-api.cboe.com":
+          // The last close is above the level of a sharp value: 30.
+          return { ...answer, body: answer.body.replace(/16\.0\n$/, "35.0\n") };
+        default:
+          return answer;
+      }
+    };
+    const config: AlertConfig = {
+      ...CONFIG,
+      people: [{ watch: { person, places: [], rules: [] }, holdings }, { watch: { person: other, places: [place], rules: [] } }],
+      contacts: [...CONFIG.contacts, { person: other, channel: pushover, address: { user: { secret: "PUSHOVER_OTHER_KEY" } } }],
+    };
+    return { ...open(secrets, config, 0, TEST_FETCH_LIMIT, { transport }), requests: net.exchanges };
+  }
+
+  it("puts the event of each market in the merge of the weather, and sends the failure only to the person who holds the bank", async () => {
+    let failure: Readonly<Record<string, string | number>> = bank;
+    const { instance, clock, server } = openMarkets(() => failure);
+    const seen = async () => (await finish(clock, instance.runtime.pass())).view?.incidents ?? [];
+    const of = (incidents: Awaited<ReturnType<typeof seen>>, code: string) => incidents.filter((incident) => incident.kind.code === code);
+
+    const first = await seen();
+    // The flood warning of the weather is in the same view. Each market event matches one holding, in the order of the types.
+    expect(of(first, "met.flood.river")).toHaveLength(1);
+    const watches = holdingWatches(holdings);
+    const matched = ["market.halt.security", "market.bank.failure", "market.price.fx", "market.price.volatility"].map((code) => of(first, code).map((incident) => matchSubjects(incident, watches)));
+    expect(matched).toEqual(watches.map((watch) => [[watch]]));
+    const [failed] = of(first, "market.bank.failure");
+    expect(failed?.severity).toBe("severe");
+
+    const titles = (key: string) => server.calls.filter((call) => call.fields["user"] === key).map((call) => call.fields["title"]);
+    expect(titles(SECRETS.PUSHOVER_USER_KEY)).toContain("Sample Bank (SAMPLE, TX) failed, and the FDIC names no acquiring bank");
+
+    // The FDIC names the bank that takes the deposits later. The merge joins the two versions of the failure in one incident.
+    // Two complete lists with no old version end that version. Thus the incident takes the level of the new version.
+    failure = { ...bank, BIDNAME: "EXAMPLE NATIONAL BANK" };
+    await clock.advance(20 * MINUTE);
+    await seen();
+    await clock.advance(20 * MINUTE);
+    const later = of(await seen(), "market.bank.failure");
+    expect(later.map((incident) => [incident.reports.includes(failed!.anchor), incident.reports.length, incident.severity])).toEqual([[true, 2, "moderate"]]);
+    // Pushover takes two sends at a time, so the third message of the first pass goes at a later step. In all the passes, the
+    // person with no holdings gets the flood warning and no market event.
+    expect(titles(otherKey)).toContainEqual(expect.stringContaining("Flood Warning"));
+    for (const title of titles(otherKey)) expect(title).not.toMatch(/Sample|yen|volatility/iu);
+  });
+
+  it("names the field of a bad holding in the problem of the configuration, and not the holding", () => {
+    for (const [field, bad] of [["securities", "zzheld"], ["banks", "zzheld"], ["currencies", "zzheld"], ["prices", "ZZHELD"]] as const) {
+      const config = { ...CONFIG, people: [{ ...CONFIG.people[0], holdings: { [field]: [bad] } }] };
+      const parsed = parseConfig(JSON.stringify(config), INSTANCE_CHANNELS, store(SECRETS));
+      const problems = parsed.tag === "err" ? parsed.error.join("\n") : "";
+      expect(problems).toContain(field);
+      expect(problems.toLowerCase()).not.toContain("zzheld");
+    }
+  });
+
+  it("names no holding in a request of a source, in a span, in a metric, in a log record or in the health, also when it sends one", async () => {
+    const capture = captureTelemetry({ sdk: "external" });
+    const records = new InMemoryLogRecordExporter();
+    const context = startTelemetry({
+      version: "0.0.0-test",
+      copy: "copy-a",
+      spanProcessors: [new SimpleSpanProcessor({ exporter: capture.spanExporter })],
+      loggerProvider: (resource) => new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter: records })] }),
+      env: {},
+    });
+    const reader = new PullMetricReader();
+    metrics.disable();
+    metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
+    try {
+      // This record shows that the capture of the log records works. The pass can write no record.
+      logs.getLogger("test").emit({ body: "the capture of the log records works" });
+      const { instance, clock, server, requests } = openMarkets(() => bank);
+      const pass = await finish(clock, instance.runtime.pass());
+      // The pass sent the failure of the held bank. Thus the match, the route and the send ran under the capture.
+      expect(server.calls.map((call) => call.fields["title"])).toContain("Sample Bank (SAMPLE, TX) failed, and the FDIC names no acquiring bank");
+      const spans = (await capture.spans()).map((span) => [span.name, span.attributes, span.events, span.status]);
+      const { readings } = await collectReadings(reader, clock.now());
+      const logged = records.getFinishedLogRecords().map((record) => [record.body, record.attributes]);
+      const places = { requests, spans, readings, logged, health: pass.view?.health };
+      for (const [name, value] of Object.entries(places)) {
+        const text = JSON.stringify(value);
+        // An empty list proves nothing. Thus each place must hold something.
+        expect(text.length, name).toBeGreaterThan(20);
+        // Each request of the exchange rates asks for the same ten currencies, and the series of the prices are the same for each
+        // person. Thus only the security and the bank can tell of a person.
+        for (const held of ["ZZHELD", "7654321", "Sample Bank", "Sample Corp"]) expect(text, name).not.toContain(held);
+      }
+    } finally {
+      metrics.disable();
+      await context.shutdown();
+    }
   });
 });

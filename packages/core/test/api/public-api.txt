@@ -19,6 +19,7 @@ AlertConfig: .#AlertConfig
 AllRetirements: .#AllRetirements
 Area: .#Area
 AreaBlock: .#AreaBlock
+AreaElement: .#AreaElement
 AssessPolicy: .#AssessPolicy
 AssessReason: .#AssessReason
 AssessedLevel: .#AssessedLevel
@@ -30,6 +31,7 @@ BASE_DEFAULTS: .#BASE_DEFAULTS
 BASE_DEFAULTS_DATE: .#BASE_DEFAULTS_DATE
 BASE_SOURCE: .#BASE_SOURCE
 BILLING_FIELD: .#BILLING_FIELD
+BLOCKED_HOLD: .#BLOCKED_HOLD
 BalanceHealth: .#BalanceHealth
 BalanceRead: .#BalanceRead
 BalanceStage: .#BalanceStage
@@ -37,9 +39,12 @@ BaselinePolicy: .#BaselinePolicy
 Breadth: .#Breadth
 BucketReads: .#BucketReads
 CANARY_AGE_WINDOW: .#CANARY_AGE_WINDOW
+CANARY_CLOCK_SHARE: .#CANARY_CLOCK_SHARE
 CANARY_LIMITS: .#CANARY_LIMITS
 CANARY_LIMIT_CEILING: .#CANARY_LIMIT_CEILING
 CAP_MESSAGE_SYSTEM: .#CAP_MESSAGE_SYSTEM
+CAP_REFERENCE_SENDERS_PARAMETER: .#CAP_REFERENCE_SENDERS_PARAMETER
+CAP_SENDER_PARAMETER: .#CAP_SENDER_PARAMETER
 CATEGORIES: .#CATEGORIES
 CATEGORY_LABELS: .#CATEGORY_LABELS
 CELL_RESOURCES: .#CELL_RESOURCES
@@ -79,6 +84,7 @@ COUNTED_CALLS: .#COUNTED_CALLS
 COUNTED_FAILURES: .#COUNTED_FAILURES
 COVERAGE_KIND: .#COVERAGE_KIND
 CPE_SYSTEM: .#CPE_SYSTEM
+CanaryAge: .#CanaryAge
 CanaryLimitOptions: .#CanaryLimitOptions
 CanaryResult: .#CanaryResult
 CancelTarget: .#CancelTarget
@@ -156,9 +162,12 @@ CorrelationKey: .#CorrelationKey
 Coverage: .#Coverage
 CoverageCandidates: .#CoverageCandidates
 CoverageInput: .#CoverageInput
+CoverageLoss: .#CoverageLoss
+CoverageLossInput: .#CoverageLossInput
 CoverageNeed: .#CoverageNeed
 CoveragePolicy: .#CoveragePolicy
 Cursor: .#Cursor
+DANGER_TO_LIFE_CODES: .#DANGER_TO_LIFE_CODES
 DARK_CAUSES: .#DARK_CAUSES
 DARK_ROUNDS: .#DARK_ROUNDS
 DARK_WINDOW: .#DARK_WINDOW
@@ -167,6 +176,7 @@ DEFAULT_BASELINE: .#DEFAULT_BASELINE
 DEFAULT_CHANNEL_DOWN: .#DEFAULT_CHANNEL_DOWN
 DEFAULT_CHECK_IN_LADDER: .#DEFAULT_CHECK_IN_LADDER
 DEFAULT_CHECK_IN_SCHEDULE: .#DEFAULT_CHECK_IN_SCHEDULE
+DEFAULT_COVERAGE_HOLD: .#DEFAULT_COVERAGE_HOLD
 DEFAULT_COVERAGE_POLICY: .#DEFAULT_COVERAGE_POLICY
 DEFAULT_ENTRY_MAX: .#DEFAULT_ENTRY_MAX
 DEFAULT_FAIL_AFTER: .#DEFAULT_FAIL_AFTER
@@ -179,6 +189,7 @@ DEFAULT_SEND_LIMITS: .#DEFAULT_SEND_LIMITS
 DEFAULT_SOURCE_CLEAR: .#DEFAULT_SOURCE_CLEAR
 DEFAULT_STALE_INTERVALS: .#DEFAULT_STALE_INTERVALS
 DEFAULT_STATUS_CALM: .#DEFAULT_STATUS_CALM
+DEFAULT_SYSTEM_HOLDS: .#DEFAULT_SYSTEM_HOLDS
 DEFAULT_TELL_DAILY_CAP: .#DEFAULT_TELL_DAILY_CAP
 DEFAULT_THROTTLE: .#DEFAULT_THROTTLE
 DIMENSIONS: .#DIMENSIONS
@@ -260,6 +271,7 @@ FEED_LAG_WINDOW: .#FEED_LAG_WINDOW
 FIX_FUTURE_LIMIT_MS: .#FIX_FUTURE_LIMIT_MS
 FLOAT_REACH: .#FLOAT_REACH
 FOREIGN_TABLE: .#FOREIGN_TABLE
+FUNCTION_HOLD: .#FUNCTION_HOLD
 FUNCTION_SUBJECT: .#FUNCTION_SUBJECT
 FeedChange: .#FeedChange
 FeedIncident: .#FeedIncident
@@ -286,6 +298,7 @@ HISTORY_BUCKET: .#HISTORY_BUCKET
 HISTORY_FORMAT: .#HISTORY_FORMAT
 HISTORY_STEP_ITEMS: .#HISTORY_STEP_ITEMS
 HOLDING_SYSTEMS: .#HOLDING_SYSTEMS
+HOLD_PARAMETER: .#HOLD_PARAMETER
 HOLD_PERSONS: .#HOLD_PERSONS
 HOLD_TOKEN_LIMIT: .#HOLD_TOKEN_LIMIT
 HealthOptions: .#HealthOptions
@@ -342,6 +355,7 @@ LIFELINES: .#LIFELINES
 LIFELINES_SOURCE: .#LIFELINES_SOURCE
 LIFELINES_TOOLKIT: .#LIFELINES_TOOLKIT
 LIFELINE_LABELS: .#LIFELINE_LABELS
+LIFE_COVERAGE_KIND: .#LIFE_COVERAGE_KIND
 LIFE_SAFETY_KINDS: .#LIFE_SAFETY_KINDS
 LIMITED_LEVELS: .#LIMITED_LEVELS
 LIMIT_ACCOUNT_KINDS: .#LIMIT_ACCOUNT_KINDS
@@ -442,6 +456,7 @@ NEEDS: .#NEEDS
 NEED_ALERT_LEVELS: .#NEED_ALERT_LEVELS
 NEED_LEVELS: .#NEED_LEVELS
 NOT_A_MAP: .#NOT_A_MAP
+NO_AREA_LINE: .#NO_AREA_LINE
 NO_FEEDS: .#NO_FEEDS
 NO_HISTORIES: .#NO_HISTORIES
 NO_HOLDS: .#NO_HOLDS
@@ -469,6 +484,7 @@ OWN_ENTRY_TIMES: .#OWN_ENTRY_TIMES
 Observation: .#Observation
 ObservationId: .#ObservationId
 ObservationIdInput: .#ObservationIdInput
+ObservationMap: .#ObservationMap
 ObserveBound: .#ObserveBound
 type ObserveCondition: .#ObserveCondition
 ObserveCut: .#ObserveCut
@@ -541,6 +557,7 @@ RankDelays: .#RankDelays
 RateRead: .#RateRead
 ReachArithmetic: .#ReachArithmetic
 ReachEnd: .#ReachEnd
+ReadCode: .#ReadCode
 ReadHealth: .#ReadHealth
 Reading: .#Reading
 Receipt: .#Receipt
@@ -571,6 +588,7 @@ SERIES_VERSION: .#SERIES_VERSION
 SEVERITY_ORDER: .#SEVERITY_ORDER
 SHARED_HANDOVER: .#SHARED_HANDOVER
 SOFTWARE_PART_SYSTEM: .#SOFTWARE_PART_SYSTEM
+SOURCE_REGION_SYSTEM: .#SOURCE_REGION_SYSTEM
 SOURCE_SUBJECT: .#SOURCE_SUBJECT
 STATE_FIPS: .#STATE_FIPS
 STATE_POSTAL: .#STATE_POSTAL
@@ -582,6 +600,7 @@ STORE_FILL_WINDOW: .#STORE_FILL_WINDOW
 STORE_KIND: .#STORE_KIND
 STORE_SUBJECT: .#STORE_SUBJECT
 SUBJECT_SYSTEMS: .#SUBJECT_SYSTEMS
+SYSTEM_HOLD: .#SYSTEM_HOLD
 SYSTEM_SOURCE: .#SYSTEM_SOURCE
 SchemaDrift: .#SchemaDrift
 ScoreFactor: .#ScoreFactor
@@ -625,6 +644,7 @@ SourceDescriptor: .#SourceDescriptor
 SourceHealth: .#SourceHealth
 SourceHealthView: .#SourceHealthView
 SourceId: .#SourceId
+SourceParts: .#SourceParts
 SourceProcedures: .#SourceProcedures
 SpendConfig: .#SpendConfig
 StalePlace: .#StalePlace
@@ -647,6 +667,7 @@ SubjectWatch: .#SubjectWatch
 type Suppression: .#Suppression
 type SuppressionReason: .#SuppressionReason
 Surprise: .#Surprise
+SystemHold: .#SystemHold
 SystemLine: .#SystemLine
 SystemLines: .#SystemLines
 SystemSnapshot: .#SystemSnapshot
@@ -722,6 +743,7 @@ addressSchema: .#addressSchema
 addressValueSchema: .#addressValueSchema
 admits: .#admits
 advanceHealth: .#advanceHealth
+ageCanary: .#ageCanary
 agreedAt: .#agreedAt
 alertAreaSchema: .#alertAreaSchema
 alertConfigSchema: .#alertConfigSchema
@@ -761,6 +783,7 @@ canaryLimit: .#canaryLimit
 canaryResultSchema: .#canaryResultSchema
 canonicalKind: .#canonicalKind
 capMessageKey: .#capMessageKey
+capSenderMark: .#capSenderMark
 carriages: .#carriages
 categoryOf: .#categoryOf
 categorySchema: .#categorySchema
@@ -838,8 +861,13 @@ copyWeatherRadioSchema: .#copyWeatherRadioSchema
 correlationKeySchema: .#correlationKeySchema
 coverage: .#coverage
 coverageCandidates: .#coverageCandidates
+coverageHoldAt: .#coverageHoldAt
+coverageKinds: .#coverageKinds
+coverageLosses: .#coverageLosses
 coverageSchema: .#coverageSchema
 coverageShort: .#coverageShort
+coverageStops: .#coverageStops
+createSource: .#createSource
 cursorSchema: .#cursorSchema
 dailyInstant: .#dailyInstant
 dailyTimeProblems: .#dailyTimeProblems
@@ -861,6 +889,7 @@ digestTimeOf: .#digestTimeOf
 dimensionIdSchema: .#dimensionIdSchema
 distinctShapes: .#distinctShapes
 downChannels: .#downChannels
+downSince: .#downSince
 driftCommandConfigSchema: .#driftCommandConfigSchema
 driftConfigSchema: .#driftConfigSchema
 driftStages: .#driftStages
@@ -881,6 +910,7 @@ durationSchema: .#durationSchema
 durationText: .#durationText
 edgeKindSchema: .#edgeKindSchema
 edgeOriginSchema: .#edgeOriginSchema
+elementAreas: .#elementAreas
 endMarkSchema: .#endMarkSchema
 endedReports: .#endedReports
 escalate: .#escalate
@@ -917,6 +947,7 @@ graphForSize: .#graphForSize
 graphLabels: .#graphLabels
 groupHolds: .#groupHolds
 groupStarts: .#groupStarts
+guardMap: .#guardMap
 hasKind: .#hasKind
 health: .#health
 healthPayload: .#healthPayload
@@ -972,6 +1003,7 @@ isNeedCode: .#isNeedCode
 isPrivate: .#isPrivate
 isShape: .#isShape
 isSignal: .#isSignal
+isSourceRegion: .#isSourceRegion
 join: .#join
 joinRuns: .#joinRuns
 jointStages: .#jointStages
@@ -1021,6 +1053,7 @@ longDownSchema: .#longDownSchema
 longestPrefixOf: .#longestPrefixOf
 lowerLevel: .#lowerLevel
 machineChannels: .#machineChannels
+mapOfProvider: .#mapOfProvider
 mapPayload: .#mapPayload
 mapProblemSchema: .#mapProblemSchema
 mapResultSchema: .#mapResultSchema
@@ -1048,6 +1081,8 @@ movingProblems: .#movingProblems
 muteEffectSchema: .#muteEffectSchema
 muteOf: .#muteOf
 muteSchema: .#muteSchema
+newestAt: .#newestAt
+newestObserved: .#newestObserved
 nextDrillAt: .#nextDrillAt
 nextFix: .#nextFix
 nodeCovers: .#nodeCovers
@@ -1225,10 +1260,12 @@ sourceHealthViewSchema: .#sourceHealthViewSchema
 sourceIdSchema: .#sourceIdSchema
 sourceNear: .#sourceNear
 sourcePlaces: .#sourcePlaces
+sourceRegion: .#sourceRegion
 spendConfigSchema: .#spendConfigSchema
 staleMovingPlaces: .#staleMovingPlaces
 staleTime: .#staleTime
 startHealth: .#startHealth
+stateOfCode: .#stateOfCode
 statusConfigSchema: .#statusConfigSchema
 statusLevelText: .#statusLevelText
 statusName: .#statusName
@@ -1244,6 +1281,8 @@ subjectNode: .#subjectNode
 subjectSchema: .#subjectSchema
 subjectWatchSchema: .#subjectWatchSchema
 surpriseOf: .#surpriseOf
+systemHoldOf: .#systemHoldOf
+systemHoldSchema: .#systemHoldSchema
 systemReports: .#systemReports
 tableLevel: .#tableLevel
 takesAckPress: .#takesAckPress
@@ -1277,11 +1316,48 @@ watchedStates: .#watchedStates
 whyLimitSchema: .#whyLimitSchema
 whyLine: .#whyLine
 whyRecordSchema: .#whyRecordSchema
+withValues: .#withValues
 workLayer: .#workLayer
 
 ## ./priors (build/priors.d.ts): names
 
 committedPriors: ./priors#committedPriors
+
+## Names: form 2
+
+Machine: @mark1russell7/algebra#Machine
+OrderedRing: @mark1russell7/collections/graph#OrderedRing
+Result: @mark1russell7/optional#Result
+ScorePriors in ./priors#committedPriors: @mark1russell7/alerts#ScorePriors
+Secret: @mark1russell7/text/redact#Secret
+SecretShape: @mark1russell7/text/redact#SecretShape
+SimplifySteps: @mark1russell7/geo#SimplifySteps
+TimeWindow: @mark1russell7/algebra/clock#TimeWindow
+Transition: @mark1russell7/algebra#Transition
+TwoTerminalReliability: @mark1russell7/collections/graph#TwoTerminalReliability
+z: zod#z
+
+## Private declarations
+
+### ~#Exact
+type Exact<S extends z.ZodType, T> = Same<z.output<S>, T> extends true ? (Same<z.input<S>, T> extends true ? unknown : SchemaDrift<T>) : SchemaDrift<T>;
+
+### ~#Plain
+type Plain<T> = T extends string | number | boolean | null | undefined ? T : { [K in keyof T]: Plain<T[K]>; };
+
+### ~#ReportIdFields
+interface ReportIdFields {
+  readonly source: SourceId;
+  readonly key: string;
+  readonly part?: string | undefined;
+  readonly sender?: string | undefined;
+}
+
+### ~#Same
+type Same<A, B> = (<G>() => G extends Plain<A> ? 1 : 2) extends (<G>() => G extends Plain<B> ? 1 : 2) ? true : false;
+
+### ~#brand
+declare const brand: unique symbol;
 
 ## Declarations
 
@@ -1350,6 +1426,8 @@ export interface AlertConfig {
   readonly channelDown?: ChannelDownConfig;
   readonly channelReach?: ChannelReachConfig;
   readonly sourceClear?: SourceClearConfig;
+  readonly coverageHold?: Duration;
+  readonly systemHolds?: readonly SystemHold[];
   readonly sendLimit?: SendLimitConfig;
   readonly throttle?: ThrottleConfig;
   readonly tell?: TellConfig;
@@ -1379,6 +1457,13 @@ export type Area = ({
 ### .#AreaBlock
 export interface AreaBlock {
   readonly block?: string;
+}
+
+### .#AreaElement
+export interface AreaElement {
+  readonly shapes: readonly (MapShape | undefined)[];
+  readonly codes: readonly ReadCode[];
+  readonly block?: string | undefined;
 }
 
 ### .#AssessPolicy
@@ -1501,6 +1586,9 @@ export declare const BASE_SOURCE = "base:each-person";
 ### .#BILLING_FIELD
 export declare const BILLING_FIELD: RegExp;
 
+### .#BLOCKED_HOLD
+export declare const BLOCKED_HOLD: Duration;
+
 ### .#BalanceHealth
 export interface BalanceHealth {
   readonly balance: ProviderBalance;
@@ -1544,6 +1632,9 @@ export interface BucketReads {
 ### .#CANARY_AGE_WINDOW
 export declare const CANARY_AGE_WINDOW: number;
 
+### .#CANARY_CLOCK_SHARE
+export declare const CANARY_CLOCK_SHARE = .1;
+
 ### .#CANARY_LIMITS
 export declare const CANARY_LIMITS: DelayLimitOptions;
 
@@ -1552,6 +1643,12 @@ export declare const CANARY_LIMIT_CEILING = 2;
 
 ### .#CAP_MESSAGE_SYSTEM
 export declare const CAP_MESSAGE_SYSTEM = "cap";
+
+### .#CAP_REFERENCE_SENDERS_PARAMETER
+export declare const CAP_REFERENCE_SENDERS_PARAMETER = "cap.referenceSenders";
+
+### .#CAP_SENDER_PARAMETER
+export declare const CAP_SENDER_PARAMETER = "cap.sender";
 
 ### .#CATEGORIES
 export declare const CATEGORIES: readonly Category[];
@@ -1677,6 +1774,14 @@ export declare const COVERAGE_KIND = "system.coverage";
 
 ### .#CPE_SYSTEM
 export declare const CPE_SYSTEM = "cpe";
+
+### .#CanaryAge
+export interface CanaryAge {
+  readonly item: string;
+  readonly newest: Instant;
+  readonly fetched: Instant;
+  readonly limit: Duration;
+}
 
 ### .#CanaryLimitOptions
 export interface CanaryLimitOptions {
@@ -2282,6 +2387,21 @@ export interface CoverageInput {
   readonly containing?: (code: RegionCode) => readonly RegionCode[];
 }
 
+### .#CoverageLoss
+export interface CoverageLoss {
+  readonly place: PlaceId;
+  readonly kind: string;
+  readonly since: Instant;
+}
+
+### .#CoverageLossInput
+export interface CoverageLossInput {
+  readonly sources: readonly SourceDescriptor[];
+  readonly coverage: readonly Coverage[];
+  readonly candidates: readonly CoverageCandidates[];
+  readonly down: ReadonlyMap<SourceId, Instant>;
+}
+
 ### .#CoverageNeed
 export interface CoverageNeed {
   readonly kinds: readonly string[];
@@ -2298,6 +2418,9 @@ export interface CoveragePolicy {
 
 ### .#Cursor
 export type Cursor = Readonly<Record<string, string>>;
+
+### .#DANGER_TO_LIFE_CODES
+export declare const DANGER_TO_LIFE_CODES: readonly string[];
 
 ### .#DARK_CAUSES
 export declare const DARK_CAUSES: readonly DarkCause[];
@@ -2322,6 +2445,9 @@ export declare const DEFAULT_CHECK_IN_LADDER: CheckInLadder;
 
 ### .#DEFAULT_CHECK_IN_SCHEDULE
 export declare const DEFAULT_CHECK_IN_SCHEDULE: CheckInSchedule;
+
+### .#DEFAULT_COVERAGE_HOLD
+export declare const DEFAULT_COVERAGE_HOLD: Duration;
 
 ### .#DEFAULT_COVERAGE_POLICY
 export declare const DEFAULT_COVERAGE_POLICY: CoveragePolicy;
@@ -2358,6 +2484,9 @@ export declare const DEFAULT_STALE_INTERVALS = 3;
 
 ### .#DEFAULT_STATUS_CALM
 export declare const DEFAULT_STATUS_CALM: Duration;
+
+### .#DEFAULT_SYSTEM_HOLDS
+export declare const DEFAULT_SYSTEM_HOLDS: readonly SystemHold[];
 
 ### .#DEFAULT_TELL_DAILY_CAP
 export declare const DEFAULT_TELL_DAILY_CAP = 20;
@@ -2980,6 +3109,9 @@ export declare const FLOAT_REACH: ReachArithmetic<number>;
 ### .#FOREIGN_TABLE
 export declare const FOREIGN_TABLE: LevelTable;
 
+### .#FUNCTION_HOLD
+export declare const FUNCTION_HOLD: Duration;
+
 ### .#FUNCTION_SUBJECT
 export declare const FUNCTION_SUBJECT = "alerts.function";
 
@@ -3184,6 +3316,9 @@ export declare const HISTORY_STEP_ITEMS = 2048;
 
 ### .#HOLDING_SYSTEMS
 export declare const HOLDING_SYSTEMS: Readonly<Record<keyof HoldingsConfig, string>>;
+
+### .#HOLD_PARAMETER
+export declare const HOLD_PARAMETER = "hold";
 
 ### .#HOLD_PERSONS
 export declare const HOLD_PERSONS: typeof RECORD_PERSONS;
@@ -3606,6 +3741,9 @@ export declare const LIFELINES_TOOLKIT = "https://www.fema.gov/sites/default/fil
 
 ### .#LIFELINE_LABELS
 export declare const LIFELINE_LABELS: Readonly<Record<Lifeline, string>>;
+
+### .#LIFE_COVERAGE_KIND
+export declare const LIFE_COVERAGE_KIND = "system.coverage.life-safety";
 
 ### .#LIFE_SAFETY_KINDS
 export declare const LIFE_SAFETY_KINDS: readonly string[];
@@ -4233,6 +4371,9 @@ export declare const NEED_LEVELS: readonly ["life", "health", "comfort"];
 ### .#NOT_A_MAP
 export declare const NOT_A_MAP = "The answer of the runtime is not a map.";
 
+### .#NO_AREA_LINE
+export declare const NO_AREA_LINE = "The system cannot read the area of this alert. The alert goes to each place in the region of its source.";
+
 ### .#NO_FEEDS
 export declare const NO_FEEDS: Feeds;
 
@@ -4347,6 +4488,9 @@ export interface ObservationIdInput {
   readonly body: string;
   readonly url?: string;
 }
+
+### .#ObservationMap
+export type ObservationMap = (observation: Observation) => MapResult;
 
 ### .#ObserveBound
 export interface ObserveBound {
@@ -4790,6 +4934,12 @@ export interface ReachArithmetic<N> {
 ### .#ReachEnd
 export type ReachEnd = "low" | "value" | "high";
 
+### .#ReadCode
+export interface ReadCode {
+  readonly codes: readonly RegionCode[];
+  readonly readable: boolean;
+}
+
 ### .#ReadHealth
 export interface ReadHealth {
   readonly what: string;
@@ -5047,6 +5197,9 @@ export declare const SHARED_HANDOVER: Duration;
 ### .#SOFTWARE_PART_SYSTEM
 export declare const SOFTWARE_PART_SYSTEM = "software.part";
 
+### .#SOURCE_REGION_SYSTEM
+export declare const SOURCE_REGION_SYSTEM = "source-region";
+
 ### .#SOURCE_SUBJECT
 export declare const SOURCE_SUBJECT = "alerts.source";
 
@@ -5079,6 +5232,9 @@ export declare const STORE_SUBJECT = "alerts.store";
 
 ### .#SUBJECT_SYSTEMS
 export declare const SUBJECT_SYSTEMS: Readonly<Record<SubjectSystem, SubjectKind>>;
+
+### .#SYSTEM_HOLD
+export declare const SYSTEM_HOLD: Duration;
 
 ### .#SYSTEM_SOURCE
 export declare const SYSTEM_SOURCE: SourceId;
@@ -5357,6 +5513,7 @@ export interface SourceDescriptor {
   readonly dependsOn: readonly string[];
   readonly uses: readonly CellResource[];
   readonly kinds: readonly string[];
+  readonly exact?: true;
   readonly coverage: readonly Area[] | "global";
   readonly transport: Transport;
   readonly interval: Duration;
@@ -5394,6 +5551,16 @@ export interface SourceHealthView extends Omit<SourceHealth, "lastFailure"> {
 
 ### .#SourceId
 export type SourceId = Id<"SourceId">;
+
+### .#SourceParts
+export interface SourceParts {
+  readonly descriptor: SourceDescriptor;
+  readonly fetch: SourceProcedures["fetch"];
+  readonly map: ObservationMap;
+  readonly check?: (observations: readonly Observation[]) => CanaryResult | undefined;
+  readonly locate?: NonNullable<SourceProcedures["locate"]>;
+  readonly close?: NonNullable<SourceProcedures["close"]>;
+}
 
 ### .#SourceProcedures
 export interface SourceProcedures {
@@ -5579,6 +5746,12 @@ export interface Surprise {
   readonly pairs?: readonly PairSurprise[];
 }
 
+### .#SystemHold
+export interface SystemHold {
+  readonly kinds: readonly string[];
+  readonly hold: Duration | "digest";
+}
+
 ### .#SystemLine
 export interface SystemLine {
   readonly key: string;
@@ -5602,6 +5775,12 @@ export interface SystemSnapshot {
   readonly coverage: readonly Coverage[];
   readonly coverageGroups?: boolean;
   readonly threats: readonly Threat[];
+  readonly losses?: readonly CoverageLoss[];
+  readonly stops?: readonly CoverageLoss[];
+  readonly coverageHold?: Duration;
+  readonly holds?: readonly SystemHold[];
+  readonly down?: ReadonlyMap<SourceId, Instant>;
+  readonly candidates?: readonly CoverageCandidates[];
   readonly lateness?: readonly Lateness[];
   readonly quotas?: readonly ChannelQuota[];
   readonly balances?: readonly ProviderBalance[];
@@ -5639,6 +5818,7 @@ export interface SystemStep {
   readonly lines: SystemLines;
   readonly reports: readonly Report[];
   readonly observations: readonly Observation[];
+  readonly holdAt?: Instant;
 }
 
 ### .#TAXONOMY
@@ -5948,6 +6128,9 @@ export declare function admits(policy: AssessPolicy, incident: Pick<Incident, "s
 ### .#advanceHealth
 export declare function advanceHealth(track: HealthTrack, now: Instant, descriptor: HealthSource, options?: HealthOptions): HealthStep;
 
+### .#ageCanary
+export declare function ageCanary({ item, newest, fetched, limit }: CanaryAge): CanaryResult;
+
 ### .#agreedAt
 export declare function agreedAt(contact: Pick<CheckInContactConfig, "agreed">, at: Instant): boolean;
 
@@ -6064,6 +6247,9 @@ export declare function canonicalKind(code: string, aliases?: Readonly<Record<st
 
 ### .#capMessageKey
 export declare function capMessageKey(input: CapMessageKeyInput): CorrelationKey | undefined;
+
+### .#capSenderMark
+export declare function capSenderMark(sender: string): string | undefined;
 
 ### .#carriages
 export declare function carriages(state: MergeState, found: readonly Incident[], expectations: readonly Expectation[]): Carriage[];
@@ -6298,11 +6484,26 @@ export declare function coverage(input: CoverageInput, policy?: CoveragePolicy):
 ### .#coverageCandidates
 export declare function coverageCandidates(input: Pick<CoverageInput, "sources" | "places" | "kinds" | "containing">): CoverageCandidates[];
 
+### .#coverageHoldAt
+export declare function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold" | "holds" | "stops">, at: Instant): Instant[];
+
+### .#coverageKinds
+export declare function coverageKinds(sources: readonly Pick<SourceDescriptor, "kinds" | "exact">[]): string[];
+
+### .#coverageLosses
+export declare function coverageLosses(input: CoverageLossInput, policy?: CoveragePolicy): CoverageLoss[];
+
 ### .#coverageSchema
 export declare const coverageSchema: z.ZodType<Coverage, Coverage>;
 
 ### .#coverageShort
 export declare function coverageShort(entry: Coverage): boolean;
+
+### .#coverageStops
+export declare function coverageStops(input: Omit<CoverageLossInput, "sources">): CoverageLoss[];
+
+### .#createSource
+export declare function createSource(parts: SourceParts): SourceProcedures;
 
 ### .#cursorSchema
 export declare const cursorSchema: z.ZodType<Cursor, Cursor>;
@@ -6367,6 +6568,9 @@ export declare function distinctShapes(shapes: readonly MapShape[]): MapShape[];
 ### .#downChannels
 export declare function downChannels(lines: SystemLines, copy: string): ChannelId[];
 
+### .#downSince
+export declare function downSince(track: HealthTrack, descriptor: Pick<HealthSource, "interval">): Instant;
+
 ### .#driftCommandConfigSchema
 export declare const driftCommandConfigSchema: z.ZodType<DriftCommandConfig, DriftCommandConfig>;
 
@@ -6426,6 +6630,12 @@ export declare const edgeKindSchema: z.ZodType<EdgeKind, EdgeKind>;
 
 ### .#edgeOriginSchema
 export declare const edgeOriginSchema: z.ZodType<EdgeOrigin, EdgeOrigin>;
+
+### .#elementAreas
+export declare function elementAreas({ shapes, codes, block }: AreaElement): {
+  readonly areas: Area[];
+  readonly readable: boolean;
+};
 
 ### .#endMarkSchema
 export declare const endMarkSchema: z.ZodType<EndMark, EndMark>;
@@ -6526,7 +6736,7 @@ export declare function foreignIncidents(reports: readonly {
 } | undefined), sources: ReadonlySet<string> | undefined): (incident: Pick<Incident, "anchor" | "reports">) => boolean;
 
 ### .#gapGrade
-export declare function gapGrade(entry: Coverage, threatened: boolean): {
+export declare function gapGrade(entry: Coverage, threatened: boolean, held?: boolean): {
   readonly severity: Severity;
   readonly urgency: Urgency;
 };
@@ -6542,6 +6752,9 @@ export declare function groupHolds(holds: readonly EscalationHold[]): readonly E
 
 ### .#groupStarts
 export declare function groupStarts(starts: readonly EscalationStart[]): readonly EscalationStart[];
+
+### .#guardMap
+export declare function guardMap<Args extends readonly unknown[]>(map: (...args: Args) => MapResult): (...args: Args) => MapResult;
 
 ### .#hasKind
 export declare function hasKind(prefixes: readonly string[], kind: string): boolean;
@@ -6708,6 +6921,9 @@ export declare function isShape(area: Area): area is MapShape;
 ### .#isSignal
 export declare function isSignal(score: number, moves: Move, cut: number): boolean;
 
+### .#isSourceRegion
+export declare function isSourceRegion(area: Area): boolean;
+
 ### .#join
 export declare function join(a: MergeState, b: MergeState): MergeState;
 
@@ -6860,6 +7076,9 @@ export declare function lowerLevel(a: AssessedLevel, b: AssessedLevel): Assessed
 ### .#machineChannels
 export declare function machineChannels(config: ChannelReachConfig | undefined): readonly ChannelId[];
 
+### .#mapOfProvider
+export declare function mapOfProvider<Provider>(map: (provider: Provider, observation: Observation) => MapResult): (provider: Provider) => ObservationMap;
+
 ### .#mapPayload
 export declare function mapPayload(input: MapPayloadInput): MapPayload;
 
@@ -6943,6 +7162,17 @@ export declare function muteOf(input: RelevanceInput, graph: InterestGraph, poli
 
 ### .#muteSchema
 export declare const muteSchema: z.ZodType<Mute, Mute>;
+
+### .#newestAt
+export declare function newestAt<T>(records: readonly T[], fetched: Instant, timeOf: (record: T) => Instant): T | undefined;
+
+### .#newestObserved
+export declare function newestObserved<T extends {
+  readonly fetched: Instant;
+}>(observations: readonly T[], timeOf: (observation: T) => Instant | undefined): {
+  readonly time: Instant;
+  readonly fetched: Instant;
+} | undefined;
 
 ### .#nextDrillAt
 export declare function nextDrillAt(drill: DrillConfig, runs: readonly DrillRun[], at: Instant, quiet?: QuietWindow): Instant | undefined;
@@ -7475,6 +7705,9 @@ export declare function sourceNear(config: AlertConfig, source: Pick<SourceDescr
 ### .#sourcePlaces
 export declare function sourcePlaces(config: AlertConfig, source: SourceId): WatchedPlace[];
 
+### .#sourceRegion
+export declare function sourceRegion(codes: readonly string[]): Area[];
+
 ### .#spendConfigSchema
 export declare const spendConfigSchema: z.ZodType<SpendConfig, SpendConfig>;
 
@@ -7486,6 +7719,9 @@ export declare function staleTime(latest: Reading, measure: MeasureDeclaration, 
 
 ### .#startHealth
 export declare function startHealth(source: SourceId, at: Instant): HealthTrack;
+
+### .#stateOfCode
+export declare function stateOfCode({ system, code }: RegionCode): string | undefined;
 
 ### .#statusConfigSchema
 export declare const statusConfigSchema: z.ZodType<StatusConfig, StatusConfig>;
@@ -7531,6 +7767,12 @@ export declare const subjectWatchSchema: z.ZodType<SubjectWatch, SubjectWatch>;
 
 ### .#surpriseOf
 export declare function surpriseOf(units: readonly SignalUnit[], histories: readonly SignalHistory[], minReads?: number): Surprise;
+
+### .#systemHoldOf
+export declare function systemHoldOf(holds: readonly SystemHold[], ...kinds: readonly string[]): Duration | "digest";
+
+### .#systemHoldSchema
+export declare const systemHoldSchema: z.ZodType<SystemHold, SystemHold>;
 
 ### .#systemReports
 export declare function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: Instant): SystemStep;
@@ -7630,6 +7872,9 @@ export declare function whyLine(record: WhyRecord, labels: WhyLabels, limit: Why
 
 ### .#whyRecordSchema
 export declare const whyRecordSchema: z.ZodType<WhyRecord, WhyRecord>;
+
+### .#withValues
+export declare function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>>;
 
 ### .#workLayer
 export declare function workLayer(works: readonly string[], table?: Readonly<Record<string, WorkDefaults>>, date?: string): readonly InterestEdge[];

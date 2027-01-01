@@ -35,6 +35,14 @@ describe("mapObservation", () => {
     expect(reports[0]?.areas.length).toBeGreaterThan(0);
   });
 
+  it("reads the region codes with the profile of the feed", () => {
+    const body = fixture("hub/oet-wind.xml").replace(/<cap:area>[^]*<\/cap:area>/, "<cap:area><cap:areaDesc>Cantal</cap:areaDesc><cap:geocode><cap:valueName>NUTS3</cap:valueName><cap:value>FRK21</cap:value></cap:geocode></cap:area>");
+    const observation = observationOf(body, "https://cap-sources.s3.amazonaws.com/nu-gov-en/2026-10-23-00-31-33.xml");
+    const profile: CapFeed["profile"] = { geocodes: [{ name: "NUTS3", read: (code) => ({ codes: [{ system: "nuts3", code }], readable: true }) }] };
+    expect(mapObservation(observation, { ...FEED, profile }).reports[0]?.areas).toEqual([{ type: "code", system: "nuts3", code: "FRK21" }]);
+    expect(mapObservation(observation, FEED).reports[0]?.areas).toContainEqual({ type: "code", system: "source-region", code: "NU" });
+  });
+
   it("maps a real drought update with its reference, and the kind of its OASIS event code", () => {
     const observation = observationOf(fixture("hub/nu-gov-en/2026-10-16-01-37-10.xml"), "https://cap-sources.s3.amazonaws.com/nu-gov-en/2026-10-16-01-37-10.xml");
     const { reports, problems } = mapObservation(observation, FEED);

@@ -12,7 +12,7 @@
  * This module only reads the bodies. It sends no request and holds no statistics.
  */
 
-import { readFeed } from "@mark1russell7/alerts-format-cap";
+import { readFeed } from "@mark1russell7/alerts-news-reader/feed";
 
 import { ENDED_STATUSES } from "./fetch.ts";
 import { MONTHS, yearNear, ZONE_OFFSETS } from "./history.ts";
@@ -115,8 +115,7 @@ export function readHistoryFeed(body: string): FeedHistory | undefined {
   const incidents: FeedIncident[] = [];
   for (const entry of feed.entries) {
     const id = entry.id ?? entry.link;
-    const known = entry.updated === undefined ? Number.NaN : Date.parse(entry.updated);
-    const span = Number.isFinite(known) ? feedSpanOf(entry.summary ?? "", known) : undefined;
+    const span = entry.time === undefined ? undefined : feedSpanOf(entry.summary ?? "", entry.time);
     if (id === undefined || entry.title === undefined || span === undefined) continue;
     incidents.push({ id, title: entry.title, ...span });
   }

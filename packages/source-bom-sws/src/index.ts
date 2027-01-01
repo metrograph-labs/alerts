@@ -4,7 +4,7 @@
  * gives a report for each day of a storm in its forecast. Each report has the polar caps of its level of the NOAA scale G.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { BOM_SWS_DESCRIPTOR } from "./descriptor.ts";
@@ -13,8 +13,8 @@ import { mapObservation } from "./map.ts";
 
 export { checkCanary, NEWEST_MAX_AGE_MS } from "./check.ts";
 export { BOM_SWS_DESCRIPTOR } from "./descriptor.ts";
-export { ACCEPT, BOM_SWS_BASE_URL, createBomSwsFetch, errorsDetail, errorsOf, failureOfRequest, FETCH_METHODS, KEY_ERROR_CODES, readAnswer, requestBody } from "./fetch.ts";
-export type { ApiErrorItem, BomSwsFetchInput, BomSwsFetchOptions, Read } from "./fetch.ts";
+export { ACCEPT, BOM_SWS_FAILURES, BOM_SWS_BASE_URL, createBomSwsFetch, FETCH_METHODS, KEY_ERROR_CODES, readAnswer, requestBody } from "./fetch.ts";
+export type { BomSwsFetchInput, BomSwsFetchOptions, Read } from "./fetch.ts";
 export {
   ALERT_SYSTEM,
   alertLevel,
@@ -45,12 +45,5 @@ export type { ForecastLevel, ItemBody, Method } from "./map.ts";
  * It has no `locate`: the source asks for no point.
  */
 export function createBomSwsSource(options: BomSwsFetchOptions): SourceProcedures {
-  const fetch = createBomSwsFetch(options);
-  return {
-    describe: () => BOM_SWS_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: BOM_SWS_DESCRIPTOR, fetch: createBomSwsFetch(options), map: mapObservation, check: checkCanary });
 }

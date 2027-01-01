@@ -4,7 +4,7 @@
  */
 
 import type { Area, RegionCode, SourceDescriptor } from "@mark1russell7/alerts";
-import { KIND_PREFIXES } from "@mark1russell7/alerts-format-nws";
+import { SAME_KINDS } from "@mark1russell7/alerts-format-nws";
 import { ORIGIN_OF, SOURCE_ID } from "./map.ts";
 
 /**
@@ -22,7 +22,8 @@ export function nwrDescriptor(coverage: readonly RegionCode[]): SourceDescriptor
     origins: [...new Set(Object.values(ORIGIN_OF))],
     dependsOn: ["rf:nwr"],
     uses: ["receiver", "power"],
-    kinds: KIND_PREFIXES,
+    kinds: SAME_KINDS,
+    exact: true,
     coverage: coverage.map((code): Area => ({ type: "code", ...code })),
     transport: "radio",
     // A fetch reads the feed of the decoder, so a short interval costs no request.

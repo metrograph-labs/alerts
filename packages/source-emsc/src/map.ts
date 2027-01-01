@@ -12,10 +12,9 @@
  * the versions in one incident. No key joins the reports of EMSC and the USGS: the link rule of the merge (rule 3) joins them.
  */
 
-import { categoryOf, MAGNITUDE_PARAMETER, Problems, reportId, type Area, type Certainty, type Instant, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, MAGNITUDE_PARAMETER, Problems, reportId, type Area, type Certainty, type Instant, type MapResult, type Observation, type ObservationMap, type Report, type SourceId } from "@mark1russell7/alerts";
 import { bandDiscs, FELT_INTENSITY, intensityAt, lawAt, type BandDisc } from "@mark1russell7/alerts-quake";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 /** The id of this source. */
 export const SOURCE_ID = "emsc" as SourceId;
@@ -238,10 +237,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the EMSC source to one report for each band of the shaking. The body is one
  * event of the answer. The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

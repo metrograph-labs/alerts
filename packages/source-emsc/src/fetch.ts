@@ -7,9 +7,9 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
-import { keptReplies, type Condition, type Conditions, type Pace, type Reply, type Transport } from "polite-crawler/api";
+import { type Pace, type Reply, type Transport } from "polite-crawler/api";
 
 import { EVENT_FIELDS, eventTime, REPORT_LIFE_MS, SOURCE_ID } from "./map.ts";
 
@@ -182,16 +182,6 @@ export function pastDay(listed: readonly Listed[], now: Instant): Observation[] 
   return listed.filter(({ time }) => time === undefined || time > now - REPORT_LIFE_MS).map(({ observation }) => observation);
 }
 
-/** A store of the condition of one URL. The path of the query changes each hour, so the store keeps only the last URL. */
-function lastUrlStore(): Conditions & { clear(): void } {
-  let held: { readonly url: string; readonly condition: Condition } | undefined;
-  return {
-    get: (url) => (held?.url === url ? held.condition : undefined),
-    set: (url, condition) => void (held = { url, condition }),
-    clear: () => void (held = undefined),
-  };
-}
-
 /**
  * This function makes the fetch function of the EMSC source. The fetch does not throw for a failure of the source:
  * it gives `{ ok: false }`. It throws only when the signal of the caller aborts.
@@ -214,43 +204,14 @@ export function createEmscFetch(options: EmscFetchOptions): (input: EmscFetchInp
     limits: options.limits,
   });
   const now = options.pace.now;
-  const conditions = lastUrlStore();
-  // The last full answer, with its time of fetch and its latency. A 304 answer gives its read again. The path of the
-  // query changes each hour, so the store keeps only the answer of the last URL.
-  const lastAnswer = keptReplies<{ readonly fetched: Instant; readonly latency: number }>();
-  let keptUrl: string | undefined;
-  const forget = (): void => {
-    if (keptUrl !== undefined) lastAnswer.delete(keptUrl);
-    keptUrl = undefined;
-  };
+  // The path of the query changes each hour. With one name, the reader keeps only the answer of the last path.
+  const reader = createDocumentReader<Read>(requester, { keep: "reply" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: queryPath(now()), what: "the earthquakes of the past day", conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    let read: Read | undefined;
-    if (answer.classified.outcome === "not-modified") {
-      const previous = keptUrl === url ? await lastAnswer.get(url).catch(() => undefined) : undefined;
-      read = previous === undefined ? undefined : readAnswer(previous.reply, url, previous.extra.fetched, previous.extra.latency);
-      if (read === undefined) {
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.clear();
-        forget();
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-    } else {
-      const fetched = now();
-      read = readAnswer(answer.reply, url, fetched, latency);
-      if (read === undefined) {
-        // poll keeps the condition of each 2xx answer. A body that does not parse must not be the base of a later 304.
-        conditions.clear();
-        forget();
-        return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-      }
-      forget();
-      lastAnswer.keep(url, answer.reply, { fetched, latency });
-      keptUrl = url;
-    }
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts): ParsedDocument<Read> => parsedOr(readAnswer(reply, url, fetched, latency));
+    const document = await reader.get({ name: "the past day", path: queryPath(now()), what: "the earthquakes of the past day", parse }, signal);
+    if (!document.ok) return document;
+    const read = document.value;
     return { ok: true, observations: pastDay(read.listed, now()), complete: read.complete };
   };
 }

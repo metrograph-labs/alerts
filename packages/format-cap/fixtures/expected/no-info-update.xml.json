@@ -1,0 +1,11 @@
+{
+  "reports": [],
+  "problems": [
+    {
+      "path": "info",
+      "message": "the update has no info block, so the map gives no report and the referenced reports stay as they are",
+      "fatal": false,
+      "skipped": true
+    }
+  ]
+}

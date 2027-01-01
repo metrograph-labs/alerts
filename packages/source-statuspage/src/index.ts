@@ -11,7 +11,7 @@
  * The register of this package names well-known pages. The terms of each page are the terms of its owner.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { descriptorOf } from "./descriptor.ts";
 import { createStatusPageFetch, type StatusPageFetchOptions } from "./fetch.ts";
@@ -106,12 +106,5 @@ export function createStatusPageSource(options: StatusPageFetchOptions): SourceP
   const { page } = options;
   const problems = pageProblems(page);
   if (problems.length > 0) throw new Error(`the config of the status page ${page.id} has problems: ${problems.join("; ")}`);
-  const fetch = createStatusPageFetch(options);
-  const descriptor = descriptorOf(page);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation, page),
-  };
+  return createSource({ descriptor: descriptorOf(page), fetch: createStatusPageFetch(options), map: (observation) => mapObservation(observation, page) });
 }

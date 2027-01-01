@@ -1,13 +1,33 @@
 /**
- * This package holds the fetch parts that the sources of the alert system share. Each source asks
- * its servers through polite-crawler. The first part is the requester: one GET or one POST at the
- * pace of the host, with a time limit. The limit can come from the measured times of the source. The second part is the map from an answer to a failure of a fetch. The store of
- * the last full answer of each URL, for the replay of a 304 answer, is `keptReplies` of `polite-crawler/api`.
+ * This package holds the fetch parts that the sources of the alert system share. Each source asks its servers through polite-crawler.
+ *
+ * - The requester sends one GET or one POST at the pace of the host, with a time limit.
+ * - The reader of a document adds the 304 rule, the bad-body rule and the observation to a GET.
+ * - The map of failures gives the failure of an answer that is not a success.
  */
 
 export { acceptAny, admits, ANY_TYPE, takesAnyType } from "./accept.ts";
-export { DATA_GOV_KEY_ERRORS, dataGovFailure } from "./data-gov.ts";
-export { failureOf, MAX_DETAIL, problemDetail, type Detail } from "./failure.ts";
+export { type CodeRule, errorCode, errorCodes, type ErrorCode, type ErrorItem, errorItems, errorItemsDetail, type FailureCodes, failureByCode, textsIn } from "./codes.ts";
+export {
+  type BadDocument,
+  createChangeReader,
+  createDocumentReader,
+  type DocumentAnswer,
+  type DocumentCopy,
+  type DocumentFacts,
+  type DocumentReader,
+  type DocumentReaderOptions,
+  type DocumentRequest,
+  type KeptDocumentRequest,
+  MALFORMED_BODY,
+  type NoDocument,
+  type ObservationPart,
+  type ParsedDocument,
+  parsedOr,
+  type ReadDocument,
+  readDocument,
+} from "./document.ts";
+export { failureOf, MAX_DETAIL, passesWithTime, problemDetail, type Detail } from "./failure.ts";
 export {
   liveRequestLimit,
   type MeasuredTime,
@@ -24,6 +44,7 @@ export {
   type ConditionalGet,
   DEFAULT_MIN_INTERVAL_MS,
   DEFAULT_TIMEOUT_MS,
+  type Failed,
   type Post,
   type Request,
   type RequestPath,
@@ -31,3 +52,4 @@ export {
   type Requester,
   type RequesterOptions,
 } from "./request.ts";
+export { secretsOfUrl } from "./url-secrets.ts";

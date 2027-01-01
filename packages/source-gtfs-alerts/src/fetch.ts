@@ -8,9 +8,9 @@
  * its list is not complete.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import { type FetchOutcome, type FetchSignal, type Instant, type Watch } from "@mark1russell7/alerts";
+import { acceptAny, createDocumentReader, createRequester, parsedOr, type RequestLimits, secretsOfUrl } from "@mark1russell7/alerts-fetch";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { sourceIdOf, type FeedPlaces, type GtfsFeed } from "./feed.ts";
 import { alertText, censusText, ended, inEffect, NO_SERVICE, stableAlert } from "./map.ts";
@@ -108,7 +108,7 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
   const source = sourceIdOf(feed);
   const target = new URL(feed.url);
   const path = `${target.pathname}${target.search}`;
-  // A failure text names the feed with no query: a query can hold a key.
+  // A failure text names the feed with no query: a parameter whose name the requester does not know can hold a key.
   const shown = `${target.origin}${target.pathname}`;
   const requester = createRequester({
     source,
@@ -119,48 +119,25 @@ export function createGtfsFetch(options: GtfsFetchOptions): (input: GtfsFetchInp
     headers: { accept: acceptAny("application/x-protobuf, application/octet-stream;q=0.9"), "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? FEED_TIMEOUT_MS,
     limits: options.limits,
+    secrets: secretsOfUrl(target),
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly message: FeedMessage } | undefined;
-
-  const outcomeOf = (url: string, status: number, message: FeedMessage, latency: number): FetchOutcome => {
-    const fetched = now();
-    const transport = { url, status, latency };
-    const { bodies, complete, asOf } = feedBodies(feed, message, fetched);
-    const observations: Observation[] = bodies.map((body) => ({
-      id: observationId({ source, contentType: BODY_TYPE, url: `${requester.baseUrl}${path}`, body }),
-      source,
-      fetched,
-      contentType: BODY_TYPE,
-      body,
-      transport,
-    }));
-    return { ok: true, observations, complete, ...(asOf === undefined ? {} : { asOf }) };
-  };
+  const reader = createDocumentReader<FeedMessage>(requester, { keep: "value" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path, what: "the service alerts of the transit feed", conditions, read: "bytes" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${shown}` } };
-      }
-      return outcomeOf(url, 304, last.message, latency);
-    }
-    const bytes = answer.reply.bytes;
-    const message = bytes === undefined ? undefined : decodeOrUndefined(bytes);
-    if (message === undefined) {
-      // poll keeps the condition of each 2xx answer. Bytes that do not decode must not be the base of a later 304.
-      conditions.delete(url);
-      last = undefined;
-      return { ok: false, failure: { kind: "network", message: `the answer is not a GTFS Realtime feed: ${shown}` } };
-    }
-    last = { url, message };
-    return outcomeOf(url, answer.reply.status, message, latency);
+    const document = await reader.get(
+      {
+        path,
+        what: "the service alerts of the transit feed",
+        read: "bytes",
+        shown,
+        parse: ({ bytes }) => parsedOr(bytes && decodeOrUndefined(bytes), { ok: false, kind: "network", message: "the answer is not a GTFS Realtime feed" }),
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { bodies, complete, asOf } = feedBodies(feed, document.value, document.fetched);
+    const observations = bodies.map((body) => document.observation({ contentType: BODY_TYPE, body, idUrl: `${requester.baseUrl}${path}` }));
+    return { ok: true, observations, complete, ...(asOf === undefined ? {} : { asOf }) };
   };
 }

@@ -97,3 +97,18 @@ describe("the bands of the CAP certainty values", () => {
     expect([observed.low, observed.high]).toEqual([1, 1]);
   });
 });
+
+describe("the small rules of the values", () => {
+  it("refuses a date that does not exist, and reads 24:00:00 as the first instant of the next day", () => {
+    const problems = new Problems();
+    for (const text of ["2026-02-30T00:00:00Z", "2026-02-29T24:00:00Z", "2026-11-08T24:00:01Z", "2026-11-08T24:30:00Z"]) expect(capTime(text, "t", problems), text).toBeUndefined();
+    expect(problems.lossy).toBe(4);
+    for (const text of ["2026-12-31T24:00:00-05:00", "2026-12-31T24:00-05:00", "2026-12-31T24:00:00.000-05:00"]) expect(capTime(text, "t", problems), text).toBe(Date.parse("2027-01-01T05:00:00Z"));
+    expect(problems.list).toHaveLength(4);
+  });
+
+  it("does not compile a fallback that is not in the set of values", () => {
+    // @ts-expect-error The set has severities, and the fallback is a status.
+    expect(capValue("severe", CAP_SEVERITY, "actual", "severity", new Problems())).toBe("severe");
+  });
+});

@@ -3,7 +3,7 @@
  * their RSS feeds. Each provider of `CERT_PROVIDERS` is one source. Each recent entry of its feed gives a report.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { certDescriptor } from "./descriptor.ts";
@@ -24,14 +24,5 @@ export type { CertProvider, KindRule } from "./providers.ts";
  * of the feed. It has no `locate`: the source asks for no point.
  */
 export function createCertSource(provider: CertProvider, options: CertFetchOptions): SourceProcedures {
-  const fetch = createCertFetch(provider, options);
-  const map = createCertMap(provider);
-  const descriptor = certDescriptor(provider);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => map(observation),
-    check: ({ observations }) => checkCanary(provider, observations),
-  };
+  return createSource({ descriptor: certDescriptor(provider), fetch: createCertFetch(provider, options), map: createCertMap(provider), check: (observations) => checkCanary(provider, observations) });
 }

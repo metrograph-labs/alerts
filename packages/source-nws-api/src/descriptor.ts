@@ -4,7 +4,7 @@
  */
 
 import type { SourceDescriptor } from "@mark1russell7/alerts";
-import { KIND_PREFIXES, NWS_ORIGIN, US_COVERAGE } from "@mark1russell7/alerts-format-nws";
+import { NWS_ALERT_KINDS, NWS_ORIGIN, US_COVERAGE } from "@mark1russell7/alerts-format-nws";
 import { NWS_PROVIDER } from "./fetch.ts";
 import { SOURCE_ID } from "./map.ts";
 
@@ -16,7 +16,8 @@ export const NWS_DESCRIPTOR: SourceDescriptor = {
   // The NWS API answers through the Akamai network (api.weather.gov is a name of edgekey.net)
   dependsOn: [NWS_PROVIDER, "cdn:akamai"],
   uses: ["internet", "dns", "power"],
-  kinds: KIND_PREFIXES,
+  kinds: NWS_ALERT_KINDS,
+  exact: true,
   coverage: US_COVERAGE,
   transport: "poll",
   interval: 60_000,

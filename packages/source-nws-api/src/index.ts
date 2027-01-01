@@ -3,7 +3,7 @@
  * (api.weather.gov). It gives the procedures of the source contract of `@mark1russell7/alerts`.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { checkCanary } from "./check.ts";
 import { NWS_DESCRIPTOR } from "./descriptor.ts";
 import { createNwsFetch, type NwsFetchOptions } from "./fetch.ts";
@@ -20,11 +20,5 @@ export { KNOWN_FIELDS, mapObservation, SOURCE_ID } from "./map.ts";
  * The source has no `locate`: the instance does not send the positions of its places to the NWS.
  */
 export function createNwsSource(options: NwsFetchOptions): SourceProcedures {
-  const fetch = createNwsFetch(options);
-  return {
-    describe: () => NWS_DESCRIPTOR,
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => checkCanary(observations),
-  };
+  return createSource({ descriptor: NWS_DESCRIPTOR, fetch: createNwsFetch(options), map: mapObservation, check: checkCanary });
 }

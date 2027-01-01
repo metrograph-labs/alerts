@@ -13,9 +13,8 @@
  * states gives one incident.
  */
 
-import { categoryOf, kindLabel, reportId, type MapResult, type Observation, type Report } from "@mark1russell7/alerts";
+import { categoryOf, kindLabel, mapOfProvider, reportId, type MapResult, type Observation, type ObservationMap, type Report } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { isNoticeBody, NOTICE_LIFE_MS, noticeCorrelation, type NoticeBody } from "./notice.ts";
 import { NOTICE_KIND, type NoticeProvider } from "./providers.ts";
@@ -32,15 +31,7 @@ export function headlineOf(provider: Pick<NoticeProvider, "state">, notice: Noti
 }
 
 /** This function makes the map function of one source. The function does not throw. */
-export function createNoticeMap(provider: NoticeProvider): (observation: Observation) => MapResult {
-  return (observation) => {
-    try {
-      return mapOrThrow(provider, observation);
-    } catch (error) {
-      return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-    }
-  };
-}
+export const createNoticeMap: (provider: NoticeProvider) => ObservationMap = mapOfProvider(mapOrThrow);
 
 /** This function maps one observation, and can throw. The map function catches each error. */
 function mapOrThrow(provider: NoticeProvider, observation: Observation): MapResult {

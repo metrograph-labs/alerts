@@ -1,16 +1,18 @@
 /**
  * The request of a source: one GET or one POST to the API of the source through polite-crawler.
- * The request keeps the pace of its host and has a time limit. The result is an answer, or a failure of the fetch. Only
- * the abort of the caller throws.
+ * The request keeps the pace of its host and has a time limit. It does not wait for a host that rests longer than that limit.
+ * The result is an answer, or a failure of the fetch. Only the abort of the caller throws.
  */
 
-import type { FetchFailure, FetchSignal, SourceId } from "@mark1russell7/alerts";
+import type { FetchFailure, FetchSignal, Instant, SourceId } from "@mark1russell7/alerts";
 import { errorMessage } from "@mark1russell7/text";
 import { redactSecrets } from "@mark1russell7/text/redact";
-import { ApiError, poll, send, type Answer, type Conditions, type Pace, type Send, type Transport } from "polite-crawler/api";
+import { ApiError, poll, send, type Answer, type Conditions, type Pace, type Reply, type Send, type Transport } from "polite-crawler/api";
 
 import { failureOf, type Detail } from "./failure.ts";
 import type { RequestLimits } from "./limits.ts";
+import { turnOf } from "./rest.ts";
+import { withJsonForms } from "./url-secrets.ts";
 
 /** The time limit of one request when the source gives none, in milliseconds. */
 export const DEFAULT_TIMEOUT_MS = 15_000;
@@ -42,8 +44,13 @@ export interface RequesterOptions {
   /** The reader of the problem text of an answer that is not a success. The default reads no text. */
   readonly detail?: Detail;
   /**
-   * The secrets of the requests, for example an API key in the body of each POST. The requester removes each of them
-   * from each message of a failure. The default is no secret.
+   * The map from a failure to the failure of the source. A server can tell more than its status, for example a bad key in
+   * a 403. The requester keeps the result as the cause of the rest of the host. The default keeps the failure.
+   */
+  readonly refine?: (requested: Failed) => FetchFailure;
+  /**
+   * The secrets of the requests, for example an API key in the path, in the query or in the body of a POST. The requester
+   * removes each of them from each result and from the trace. The source does not mask by hand. The default is no secret.
    */
   readonly secrets?: readonly string[];
 }
@@ -89,17 +96,34 @@ export interface Post {
   readonly conditions?: undefined;
 }
 
+/** A request with no success. */
+export interface Failed {
+  readonly ok: false;
+  /** The URL of the request, with no secret of the requester. The validators of `conditions` have this URL as their key. */
+  readonly url: string;
+  readonly failure: FetchFailure;
+  /** The answer, when the server answered. A source can read its error codes. */
+  readonly answer?: Answer;
+  /**
+   * This field is present when the requester did not send the request, because the host rests. The failure then has the cause
+   * of the rest, so it tells nothing about this request. `nextTry` is the end of the rest, when the requester knows it.
+   */
+  readonly notSent?: { readonly nextTry?: number };
+}
+
 /**
- * The result of one request. The latency is the time of the transport only, not the wait of the scheduler. A failure
- * has the answer when the server answered, so a source can read its error codes. The body of that answer can hold a
- * secret: the source does not put it in a message.
+ * The result of one request. The latency is the time of the transport only, not the wait of the scheduler. The URL, the
+ * status text, the headers and the text body have no secret of the requester. The requester does not mask `bytes`: a source
+ * that reads bytes does not put them in a message.
  */
-export type Requested =
-  | { readonly ok: true; readonly url: string; readonly answer: Answer; readonly latency: number }
-  | { readonly ok: false; readonly url: string; readonly failure: FetchFailure; readonly answer?: Answer };
+export type Requested = { readonly ok: true; readonly url: string; readonly answer: Answer; readonly latency: number } | Failed;
 
 /** The requests of one source, on one base URL. */
 export interface Requester {
+  /** The source of the requests. */
+  readonly source: SourceId;
+  /** The clock of the pace. */
+  readonly now: () => Instant;
   /** The base URL, with no slash at its end. */
   readonly baseUrl: string;
   /** The host of the base URL. The scheduler of polite-crawler keeps one pace for each host. */
@@ -138,12 +162,17 @@ function withoutEndSlashes(url: string): string {
  * - An exchange with no answer gives the failure `network`, with the error of polite-crawler.
  * - An answer that is not a success gives the failure of `failureOf`.
  * - The abort of the signal of the caller throws its reason. It is not a failure of the source.
+ * - A host that rests longer than the time limit gives the failure at once, and the requester sends nothing. The failure has
+ *   the kind of the answer that started the rest, and its message has the time of the next try. The pace between two requests
+ *   is no such rest: the request waits for it.
  *
  * With `options.limits`, the measured limit replaces the hand limit. A success and the end of the time limit give a
  * measured time. An abort of the caller, a fault of the network and an error answer give none. They do not
  * tell the time of a good answer.
  *
- * The message of each failure has no secret of `options.secrets`: `redactSecrets` of `@mark1russell7/text` removes them.
+ * No result has a secret of `options.secrets`, and the span of the request has none. `redactSecrets` of
+ * `@mark1russell7/text` removes them from the URL and from the reply before a different part reads or cuts these texts. Only the
+ * transport gets the URL with its secrets.
  */
 export function createRequester(options: RequesterOptions): Requester {
   const baseUrl = withoutEndSlashes(options.baseUrl);
@@ -151,18 +180,25 @@ export function createRequester(options: RequesterOptions): Requester {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const minIntervalMs = options.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
   const { pace, transport, source, headers, detail } = options;
-  const secrets = options.secrets ?? [];
+  const secrets = withJsonForms(options.secrets ?? []);
   const now = pace.now;
-  const failed = (url: string, failure: FetchFailure, answer?: Answer): Requested => ({
-    ok: false,
-    url,
-    failure: secrets.length === 0 ? failure : { ...failure, message: redactSecrets(failure.message, secrets) },
-    ...(answer === undefined ? {} : { answer }),
-  });
+  const mask = (text: string): string => (secrets.length === 0 ? text : redactSecrets(text, secrets));
+  const masked = (failure: FetchFailure): FetchFailure => (secrets.length === 0 ? failure : { ...failure, message: mask(failure.message) });
+  const maskedReply = (reply: Reply): Reply => {
+    if (secrets.length === 0) return reply;
+    const replyHeaders = Object.fromEntries(Object.entries(reply.headers).map(([name, value]) => [name, mask(value)]));
+    return { ...reply, statusText: mask(reply.statusText), headers: replyHeaders, body: mask(reply.body) };
+  };
+  const failed = (url: string, failure: FetchFailure, answer?: Answer): Failed => {
+    const result: Failed = { ok: false, url, failure: masked(failure), ...(answer === undefined ? {} : { answer }) };
+    return options.refine === undefined ? result : { ...result, failure: masked(options.refine(result)) };
+  };
 
   async function get({ path, what, body, conditions, read, optional }: Request, signal?: FetchSignal): Promise<Requested> {
     const stop = abortSignalOf(signal);
-    const url = `${baseUrl}${path}`;
+    const address = `${baseUrl}${path}`;
+    // The crawler writes the URL of its exchange to the trace, so it gets the masked URL. Only the transport gets the address.
+    const url = mask(address);
     const limits = optional === true ? undefined : options.limits;
     const limit = limits?.limit(source, timeoutMs) ?? timeoutMs;
     let timedOut = false;
@@ -173,32 +209,50 @@ export function createRequester(options: RequesterOptions): Requester {
       own.addEventListener("abort", () => (timedOut = true), { once: true });
       const started = now();
       try {
-        return await transport(exchange, outer === undefined ? own : AbortSignal.any([outer, own]));
+        return maskedReply(await transport({ ...exchange, url: address }, outer === undefined ? own : AbortSignal.any([outer, own])));
       } finally {
         latency = now() - started;
       }
     };
     const exchange = { method: body === undefined ? "GET" : "POST", url, headers, body: body ?? null, ...(read === undefined ? {} : { read }) };
     const input: Send = { source, host, minIntervalMs, what, exchange, ...(secrets.length === 0 ? {} : { secrets, redact: redactSecrets }) };
-    let answer: Answer;
+    const turn = turnOf(pace, host, { minIntervalMs, maxWaitMs: Math.max(limit, minIntervalMs) });
+    const rested = (result: Failed): Failed => {
+      turn.settle(result.failure);
+      return result;
+    };
     try {
-      answer = conditions === undefined ? await send(pace, timed, input, stop) : await poll(pace, timed, conditions, input, stop);
-    } catch (error) {
-      if (signal?.aborted === true) throw error;
-      if (timedOut) {
-        limits?.note(source, { ms: limit, answered: false });
-        return failed(url, { kind: "timeout", message: `no answer in ${String(limit)} ms: ${url}` });
+      let answer: Answer;
+      try {
+        answer = conditions === undefined ? await send(turn.pace, timed, input, stop) : await poll(turn.pace, timed, conditions, input, stop);
+      } catch (error) {
+        if (signal?.aborted === true) {
+          turn.settle();
+          throw error;
+        }
+        const notSent = turn.notSent();
+        if (notSent !== undefined) {
+          const { failure, nextTry } = notSent;
+          return { ok: false, url, failure: masked(failure), notSent: nextTry === undefined ? {} : { nextTry } };
+        }
+        if (timedOut) {
+          limits?.note(source, { ms: limit, answered: false });
+          return rested(failed(url, { kind: "timeout", message: `no answer in ${String(limit)} ms: ${url}` }));
+        }
+        const message = error instanceof ApiError ? error.message : errorMessage(error);
+        return rested(failed(url, { kind: "network", message }));
       }
-      const message = error instanceof ApiError ? error.message : errorMessage(error);
-      return failed(url, { kind: "network", message });
+      const { outcome } = answer.classified;
+      if (outcome === "ok" || (outcome === "not-modified" && conditions !== undefined)) {
+        limits?.note(source, { ms: latency, answered: true });
+        turn.settle();
+        return { ok: true, url, answer, latency };
+      }
+      return rested(failed(url, failureOf(answer, detail, mask), answer));
+    } finally {
+      turn.end();
     }
-    const { outcome } = answer.classified;
-    if (outcome === "ok" || (outcome === "not-modified" && conditions !== undefined)) {
-      limits?.note(source, { ms: latency, answered: true });
-      return { ok: true, url, answer, latency };
-    }
-    return failed(url, failureOf(answer, detail), answer);
   }
 
-  return { baseUrl, host, timeoutMs, get };
+  return { source, now, baseUrl, host, timeoutMs, get };
 }

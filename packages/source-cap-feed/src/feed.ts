@@ -4,6 +4,7 @@
  */
 
 import type { Duration, SourceId } from "@mark1russell7/alerts";
+import type { CapProfile } from "@mark1russell7/alerts-format-cap";
 
 /** The config of one CAP feed. */
 export interface CapFeed {
@@ -25,6 +26,8 @@ export interface CapFeed {
   readonly languages?: readonly string[];
   /** True: the shapes of an area element decide for it, with the path of the element as its key. The default is false. */
   readonly keyed?: boolean;
+  /** The names of the region codes and the parameters of the authority. The default is `NWS_PROFILE` of format-cap. */
+  readonly profile?: CapProfile;
   /** `snapshot`: the index lists only the messages in effect. Absent: a stream. A message stays until its cancel or its end. */
   readonly listing?: "snapshot";
   /** The time between two fetches. The default is `DEFAULT_INTERVAL`. */

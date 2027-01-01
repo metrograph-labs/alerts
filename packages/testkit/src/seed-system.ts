@@ -9,7 +9,7 @@
  * Each fetch out of an outage fails at the chance `failure` too. The time from the end of an outage to the start of the
  * next outage is uniform from 0 to two times the mean time. The gaps of the reads have the same form.
  */
-import type { CopyWatch, Duration, FetchFailure, Instant, LatenessFolds, SourceDescriptor, SourceId, WatchedPlace } from "@mark1russell7/alerts";
+import { coverageKinds, type CopyWatch, type Duration, type FetchFailure, type Instant, type LatenessFolds, type SourceDescriptor, type SourceId, type WatchedPlace } from "@mark1russell7/alerts";
 import { CLOCK_SKEW_LIMIT, COPY_MAX_AGE, DELAY_LIMITS, earliest, systemEvent, systemView, type RuntimeState, type SystemEvent, type ViewConfig } from "@mark1russell7/alerts-runtime";
 import type { Random } from "@mark1russell7/rigor-generators";
 
@@ -122,7 +122,7 @@ export function seedSystem(mix: SystemMix, r: Random, context: SeedSystemContext
   const gaps = spansOf(r.fork("gaps"), mix.gaps, mix.gap, context.start);
   const down = new Set(r.sample(context.sources.map((source) => source.id), Math.min(mix.down, context.sources.length)));
   const failures = r.fork("failures");
-  const kinds = [...new Set(context.sources.flatMap((source) => source.kinds))].sort();
+  const kinds = coverageKinds(context.sources).sort();
   const failed = new Set<SourceId>();
   let since = context.start;
   let folds: LatenessFolds | undefined;

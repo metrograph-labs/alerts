@@ -50,6 +50,22 @@ describe("the observations of one answer", () => {
   });
 });
 
+describe("the completeness of one answer", () => {
+  const completeOf = (body: string) => {
+    const outcome = readAnswer(reply(body), URL_TEXT, NOW, 1);
+    return outcome.ok && outcome.complete;
+  };
+
+  it("is given only when the map can read each recent record, so a change of the format ends no failure", () => {
+    expect(completeOf(BODY)).toBe(true);
+    for (const [from, to] of [["12/18/2026", "2026-12-18"], ['"SAMPLE RIVER BANK"', "null"], ["90001", "null"]] as const) {
+      const changed = BODY.replace(from, to);
+      expect(changed).not.toBe(BODY);
+      expect(completeOf(changed), to).toBe(false);
+    }
+  });
+});
+
 describe("the map of a failure", () => {
   const reports = observationsOf(BODY).flatMap((observation) => mapObservation(observation).reports);
 
@@ -100,7 +116,7 @@ describe("the source", () => {
     expect(outcome).toMatchObject({ ok: true, complete: true });
     expect(urls).toEqual([`https://api.fdic.gov${FAILURES_PATH}`]);
     expect(source.describe()).toBe(FDIC_DESCRIPTOR);
-    expect(FDIC_DESCRIPTOR).toMatchObject({ kinds: ["market.bank.failure"], auth: "none" });
+    expect(FDIC_DESCRIPTOR).toMatchObject({ kinds: ["market.bank.failure"], auth: "none", listing: "snapshot" });
   });
 
   it("gives a failure for a server error, a cut answer and an answer with no list", async () => {

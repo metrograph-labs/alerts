@@ -205,7 +205,6 @@ export {
   runCopyLate,
   TELL_WITHIN,
   vtecOf,
-  vtecTime,
   WINDOW,
   ZONE_PATH,
   type CopyArm,
@@ -468,3 +467,4 @@ export {
   type SeedHomeOptions,
   type SeedRecord,
 } from "./seed-home.ts";
+export { brokenSourceLaws, SOURCE_LAWS, type BrokenSourceLaw, type SourceLaw } from "./source-laws.ts";

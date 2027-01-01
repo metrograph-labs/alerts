@@ -11,13 +11,15 @@
  * - `JJJHHMM` is the time of the issue in UTC: the day of the year, the hour and the minute.
  * - `LLLLLLLL` is the station that sent the message, for example `KEAX/NWS`.
  *
- * The text `NNNN` is the end of a message. Each header comes three times, so a receiver takes the
- * text that two of the three copies agree on (`voteSameHeader`).
+ * The text `NNNN` is the end of a message. Each header comes three times. `voteSameHeader` votes on each character of the
+ * three copies, so the result can be a text that no one copy has. 47 CFR 11.33 asks more of an EAS decoder: two of the three
+ * headers must be equal. A reader of this vote thus examines the result with `parseSameHeader`.
  */
 
-import { isSameCode } from "./codes.ts";
-
-/** The originators of a SAME header, with their names in 47 CFR 11.31. */
+/**
+ * The originators of a SAME header (47 CFR 11.31). Each text is an explanation for a person. It is not always the name of the
+ * rule: the rule names `EAS` the `EAS Participant`.
+ */
 export const SAME_ORIGINATORS: Readonly<Record<string, string>> = {
   EAS: "Broadcast station or cable system",
   CIV: "Civil authorities",
@@ -31,7 +33,7 @@ export const SAME_START = "ZCZC";
 /** The text of the end of a SAME message. */
 export const SAME_END = "NNNN";
 
-/** The largest number of location codes in one SAME header. */
+/** The largest number of location codes in one SAME header. The pattern `HEADER` has the same limit. */
 export const SAME_MAX_LOCATIONS = 31;
 
 /** The parts of one SAME header. */
@@ -54,7 +56,7 @@ export interface SameHeader {
   readonly sender: string;
 }
 
-const HEADER = /^ZCZC-([A-Z]{3})-([A-Z0-9]{3})-((?:\d{6}-){1,31})?(\d{6})\+(\d{2})(\d{2})-(\d{3})(\d{2})(\d{2})-([^-]{8})-$/;
+const HEADER = /^ZCZC-([A-Z]{3})-([A-Z0-9]{3})-((?:\d{6}-){0,30})(\d{6})\+(\d{2})(\d{2})-(\d{3})(\d{2})(\d{2})-([^-]{8})-$/;
 
 /**
  * This function reads the text of one SAME header. It removes the spaces at the ends. A text with a different form
@@ -64,9 +66,8 @@ export function parseSameHeader(text: string): SameHeader | undefined {
   const match = HEADER.exec(text.trim());
   if (match === null) return undefined;
   const [, originator = "", event = "", more = "", last = "", validHours = "", validMinutes = "", day = "", hour = "", minute = "", sender = ""] = match;
-  if (!(originator in SAME_ORIGINATORS)) return undefined;
+  if (!Object.hasOwn(SAME_ORIGINATORS, originator)) return undefined;
   const locations = [...more.split("-").filter((code) => code !== ""), last];
-  if (locations.length > SAME_MAX_LOCATIONS || !locations.every(isSameCode)) return undefined;
   const numbers = { validHours: Number(validHours), validMinutes: Number(validMinutes), day: Number(day), hour: Number(hour), minute: Number(minute) };
   if (numbers.validMinutes > 59 || numbers.day < 1 || numbers.day > 366 || numbers.hour > 23 || numbers.minute > 59) return undefined;
   return {
@@ -81,16 +82,21 @@ export function parseSameHeader(text: string): SameHeader | undefined {
   };
 }
 
+/** The clock of a sender is possibly ahead of the clock of the receiver. An issue is at most this time after `now`. */
+const CLOCK_SPAN = 86_400_000;
+
 /**
  * This function gives the time of the issue of a header, in milliseconds since 1970. A header has no year. Thus the
- * function takes the year that puts the issue nearest to `now`. A day 366 in a year with 365 days gives `undefined`.
+ * function takes the last year that puts the issue before `now`, or at most one day after it. An old header stays old.
+ * The nearest year is wrong for a header of more than six months: its issue is then in the future, and its alert is
+ * live again. A day 366 in a year with 365 days gives `undefined`.
  */
 export function sameIssuedAt(header: Pick<SameHeader, "day" | "hour" | "minute">, now: number): number | undefined {
   const year = new Date(now).getUTCFullYear();
   const times = [year - 1, year, year + 1]
     .filter((each) => header.day <= (isLeapYear(each) ? 366 : 365))
     .map((each) => Date.UTC(each, 0, header.day, header.hour, header.minute));
-  return times.reduce<number | undefined>((best, time) => (best === undefined || Math.abs(time - now) < Math.abs(best - now) ? time : best), undefined);
+  return times.filter((time) => time <= now + CLOCK_SPAN).at(-1);
 }
 
 const isLeapYear = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;

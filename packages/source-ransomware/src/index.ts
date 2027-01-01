@@ -7,7 +7,7 @@
  * source. It does not keep the text, the magnet link or the screenshot of a post: such a text can hold personal data.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { ransomDescriptor } from "./descriptor.ts";
 import { createRansomFetch, type RansomFetchOptions } from "./fetch.ts";
@@ -22,7 +22,7 @@ export type { RansomFetchOptions } from "./fetch.ts";
 export { createRansomMap, DOMAIN_SYSTEM, headlineOf, subjectsOf } from "./map.ts";
 export { CLAIM_KIND, CLAIM_ORIGIN, RANSOM_PROVIDERS, RANSOMFEED, RANSOMLOOK } from "./providers.ts";
 export type { RansomProvider } from "./providers.ts";
-export { claimOfItem, NO_COUNTRY, NO_WEBSITE, readPubDate, readRansomfeed, ZONE_OFFSETS } from "./ransomfeed.ts";
+export { claimOfItem, NO_COUNTRY, NO_WEBSITE, readRansomfeed } from "./ransomfeed.ts";
 export { readDiscovered, readRansomLook } from "./ransomlook.ts";
 
 /**
@@ -32,12 +32,5 @@ export { readDiscovered, readRansomLook } from "./ransomlook.ts";
  */
 export function createRansomSource(provider: RansomProvider, options: RansomFetchOptions): SourceProcedures {
   const fetch = createRansomFetch(provider, options);
-  const map = createRansomMap(provider);
-  const descriptor = ransomDescriptor(provider);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (_input, signal) => fetch(signal),
-    map: ({ observation }) => map(observation),
-  };
+  return createSource({ descriptor: ransomDescriptor(provider), fetch: (_input, signal) => fetch(signal), map: createRansomMap(provider) });
 }

@@ -5,8 +5,8 @@
  * A move needs an earlier probability. The cursor holds it, so a new start of the program does not lose it.
  */
 
-import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Observation } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type Cursor, type FetchOutcome, type FetchSignal, type Observation } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, type DocumentAnswer, MALFORMED_BODY, type ReadDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { SOURCE_ID, type SignalBody } from "./map.ts";
@@ -42,8 +42,12 @@ export interface ManifoldFetchOptions {
   readonly limits?: RequestLimits;
 }
 
-/** The read of one list of markets. */
-type ListRead = { readonly ok: true; readonly url: string; readonly status: number; readonly latency: number; readonly markets: readonly Market[]; readonly whole: boolean } | { readonly ok: false; readonly failure: FetchFailure };
+/** One list of markets. */
+interface MarketList {
+  readonly markets: readonly Market[];
+  /** True: each row of the list is a market. */
+  readonly whole: boolean;
+}
 
 /** This function gives the signals of the open markets and the results that do not need the cursor. */
 export function signalsOf(markets: readonly Market[], now: number): SignalBody[] {
@@ -74,44 +78,43 @@ export function createManifoldFetch(options: ManifoldFetchOptions): (cursor?: Cu
     limits: options.limits,
   });
 
-  async function readList(path: string, what: string, signal: FetchSignal | undefined): Promise<ListRead> {
-    const requested = await requester.get({ path, what }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    let rows: unknown;
-    try {
-      rows = JSON.parse(answer.reply.body);
-    } catch {
-      return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    }
-    const markets = Array.isArray(rows) ? rows.flatMap((row) => readMarket(row) ?? []) : [];
-    if (!Array.isArray(rows) || markets.length === 0) return { ok: false, failure: { kind: "server", message: `the answer is not a list of markets, so the format changed: ${url}` } };
-    return { ok: true, url, status: answer.reply.status, latency, markets, whole: markets.length === rows.length };
-  }
+  const reader = createDocumentReader<MarketList>(requester, { keep: "nothing" });
+  const readList = (path: string, what: string, signal: FetchSignal | undefined): Promise<DocumentAnswer<MarketList>> =>
+    reader.get(
+      {
+        path,
+        what,
+        parse: ({ body }) => {
+          let rows: unknown;
+          try {
+            rows = JSON.parse(body);
+          } catch {
+            return MALFORMED_BODY;
+          }
+          const markets = Array.isArray(rows) ? rows.flatMap((row) => readMarket(row) ?? []) : [];
+          if (!Array.isArray(rows) || markets.length === 0) return { ok: false, kind: "server", message: "the answer is not a list of markets, so the format changed" };
+          return { ok: true, value: { markets, whole: markets.length === rows.length } };
+        },
+      },
+      signal,
+    );
 
   return async (cursor, signal) => {
     const open = await readList(OPEN_PATH, "the open markets", signal);
     const resolved = await readList(RESOLVED_PATH, "the newest results", signal);
     if (!open.ok && !resolved.ok) return { ok: false, failure: open.failure };
     const fetched = options.pace.now();
-    const observe = (read: Extract<ListRead, { ok: true }>, body: string): Observation => ({
-      id: observationId({ source: SOURCE_ID, contentType: SIGNAL_CONTENT_TYPE, url: read.url, body }),
-      source: SOURCE_ID,
-      fetched,
-      contentType: SIGNAL_CONTENT_TYPE,
-      body,
-      transport: { url: read.url, status: read.status, latency: read.latency },
-    });
-    const observations = [open, resolved].flatMap((read) => (read.ok ? signalsOf(read.markets, fetched).map((body) => observe(read, JSON.stringify(body))) : []));
+    const observe = (read: ReadDocument<MarketList>, body: SignalBody): Observation => read.observation({ contentType: SIGNAL_CONTENT_TYPE, body: JSON.stringify(body) });
+    const observations = [open, resolved].flatMap((read) => (read.ok ? signalsOf(read.value.markets, fetched).map((body) => observe(read, body)) : []));
     let next = cursor;
     if (open.ok) {
-      const compared = compareAll(cursor, open.markets, fetched);
+      const compared = compareAll(cursor, open.value.markets, fetched);
       next = compared.cursor;
       for (const { market, move } of compared.moves) {
         const body: SignalBody = { signal: "move", id: market.id, question: market.question, url: market.url, at: fetched, probability: market.probability, from: move.from.probability, since: move.from.at };
-        observations.push(observe(open, JSON.stringify(body)));
+        observations.push(observe(open, body));
       }
     }
-    return { ok: true, observations, complete: open.ok && open.whole && resolved.ok && resolved.whole, ...(next === undefined ? {} : { cursor: next }) };
+    return { ok: true, observations, complete: open.ok && open.value.whole && resolved.ok && resolved.value.whole, ...(next === undefined ? {} : { cursor: next }) };
   };
 }

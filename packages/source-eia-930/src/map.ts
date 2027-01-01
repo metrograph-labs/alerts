@@ -11,8 +11,7 @@
  * tells of a stress of the grid, for example a heat wave.
  */
 
-import { Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type Reading, type SourceId } from "@mark1russell7/alerts";
-import { errorMessage } from "@mark1russell7/text";
+import { guardMap, Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type ObservationMap, type Reading, type SourceId } from "@mark1russell7/alerts";
 import { z } from "zod";
 
 /** The id of this source. */
@@ -112,13 +111,7 @@ export function isPlaceholder(demand: number, forecast: number | null): boolean 
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {

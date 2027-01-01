@@ -4,12 +4,12 @@
  * alerting authorities. The package gives the procedures of the source contract of `@mark1russell7/alerts`.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { IPAWS_DESCRIPTOR } from "./descriptor.ts";
 import { createIpawsFetch, type IpawsFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
 
-export { IPAWS_DESCRIPTOR } from "./descriptor.ts";
+export { IPAWS_CARRIES, IPAWS_DESCRIPTOR } from "./descriptor.ts";
 export { WEA_EXPECTATION } from "./expectation.ts";
 export {
   createIpawsFetch,
@@ -41,11 +41,6 @@ export interface IpawsSourceOptions extends IpawsFetchOptions {
  * has no `check`, because the feed has no canary. It has no `locate`: the feed has no lookup.
  */
 export function createIpawsSource(options: IpawsSourceOptions): SourceProcedures {
-  const fetch = createIpawsFetch(options);
   const languages = options.languages;
-  return {
-    describe: () => IPAWS_DESCRIPTOR,
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation, languages),
-  };
+  return createSource({ descriptor: IPAWS_DESCRIPTOR, fetch: createIpawsFetch(options), map: (observation) => mapObservation(observation, languages) });
 }

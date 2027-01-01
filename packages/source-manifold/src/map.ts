@@ -3,9 +3,8 @@
  * so a price tells what its traders think, and it does not tell a fact. The certainty of a move is thus `possible`.
  */
 
-import { categoryOf, kindLabel, reportId, type Certainty, type Instant, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, reportId, type Certainty, type Instant, type Observation, type ObservationMap, type Report, type SourceId } from "@mark1russell7/alerts";
 import { numberOf, textOf } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { HOUR_MS, NEW_MS, RESOLUTION_MS } from "./market.ts";
 
@@ -29,15 +28,11 @@ export type SignalBody = { readonly id: string; readonly question: string; reado
 );
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    const signal = readSignal(JSON.parse(observation.body));
-    if (signal === undefined) return { reports: [], problems: [{ path: "", message: "the observation is not one signal of a market: the format changed", fatal: true }] };
-    return { reports: [reportOf(observation, signal)], problems: [] };
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap((observation) => {
+  const signal = readSignal(JSON.parse(observation.body));
+  if (signal === undefined) return { reports: [], problems: [{ path: "", message: "the observation is not one signal of a market: the format changed", fatal: true }] };
+  return { reports: [reportOf(observation, signal)], problems: [] };
+});
 
 /** This function reads the body of one observation. */
 export function readSignal(body: unknown): SignalBody | undefined {

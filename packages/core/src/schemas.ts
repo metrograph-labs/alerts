@@ -189,6 +189,7 @@ import {
 import type { TryChain } from "./chain.ts";
 import type { ChannelDownConfig, ChannelRun } from "./channel-down.ts";
 import { CHANNEL_REACHES, type ChannelReachConfig } from "./channel-reach.ts";
+import type { SystemHold } from "./system-holds.ts";
 import type { SourceClearConfig } from "./system-reports.ts";
 import type { SendLimitConfig } from "./send-limit.ts";
 import type { StatusConfig } from "./status.ts";
@@ -503,7 +504,8 @@ export const reportSchema: z.ZodType<Report, Report> = schemaOf<Report>()(
       parameters: z.record(z.string(), z.array(z.string()).readonly()).readonly(),
     })
     // A report with no area, no subject and no address has no place: a cancel, or a space weather event of the whole
-    // Earth. It reaches no person by a place. The map gives a fatal problem when it cannot read an area (AL-157).
+    // Earth. It reaches no person by a place. When a map cannot read an area, it gives a fatal problem (AL-157) or the
+    // region of its source (`sourceRegion`).
     .readonly(),
 );
 
@@ -627,6 +629,7 @@ export const sourceDescriptorSchema: z.ZodType<SourceDescriptor, SourceDescripto
       dependsOn: outsideDomains,
       uses: cellUses,
       kinds: z.array(kindCodeSchema).readonly(),
+      exact: z.literal(true).exactOptional(),
       coverage: z.union([z.array(areaSchema).readonly(), z.literal("global")]),
       transport: transportSchema,
       interval: durationSchema,
@@ -1986,6 +1989,16 @@ export const sourceClearConfigSchema: z.ZodType<SourceClearConfig, SourceClearCo
   z.strictObject({ floor: durationSchema.exactOptional(), fetches: z.number().int().min(0).exactOptional() }).readonly(),
 );
 
+/** This schema checks one rule of the hold times of the notices of the system. Each kind is `system` or starts with `system.`. */
+export const systemHoldSchema: z.ZodType<SystemHold, SystemHold> = schemaOf<SystemHold>()(
+  z
+    .strictObject({
+      kinds: z.array(z.string().regex(/^system(?:\.[a-z0-9-]+)*$/u, "The kind is not a kind of the system.")).min(1, "A rule has 1 kind or more.").readonly(),
+      hold: z.union([durationSchema, z.literal("digest")]),
+    })
+    .readonly(),
+);
+
 /**
  * This schema checks the JSON of the private configuration at the load. It checks the form of each
  * value. Then `loadConfig` checks the references: the ids, the places of each person, the contacts,
@@ -2018,6 +2031,8 @@ export const alertConfigSchema: z.ZodType<AlertConfig, AlertConfig> = schemaOf<A
       channelDown: channelDownConfigSchema.exactOptional(),
       channelReach: channelReachConfigSchema.exactOptional(),
       sourceClear: sourceClearConfigSchema.exactOptional(),
+      coverageHold: durationSchema.exactOptional(),
+      systemHolds: z.array(systemHoldSchema).readonly().exactOptional(),
       sendLimit: sendLimitConfigSchema.exactOptional(),
       throttle: throttleConfigSchema.exactOptional(),
       tell: tellConfigSchema.exactOptional(),

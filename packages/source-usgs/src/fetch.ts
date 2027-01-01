@@ -10,10 +10,10 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
 import { FELT_INTENSITY } from "@mark1russell7/alerts-quake";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
-import { keptReplies, type Condition, type Pace, type Reply, type Transport } from "polite-crawler/api";
+import { type Pace, type Reply, type Transport } from "polite-crawler/api";
 
 import { EVENT_FIELDS, NUCLEAR_TYPE, SOURCE_ID } from "./map.ts";
 import { intensityGridOf, shakeContours, shakeProductOf, type ShakeContours, type ShakeProduct } from "./shakemap.ts";
@@ -158,8 +158,11 @@ interface KeptShake {
   readonly retryAt?: Instant;
 }
 
-/** The result of one read of the ShakeMap of an event. A failure keeps the earlier contours. */
-type ShakeRead = { readonly ok: false } | { readonly ok: true; readonly contours?: ShakeContours };
+/**
+ * The result of one read of the ShakeMap of an event. A failure keeps the earlier contours. With `notSent`, the host rests
+ * and the requester did not send the request, so the read tells nothing about the event.
+ */
+type ShakeRead = { readonly ok: false; readonly notSent?: boolean } | { readonly ok: true; readonly contours?: ShakeContours };
 
 /** The store of the ShakeMap contours of the events of the feed. */
 interface ShakeStore {
@@ -181,7 +184,8 @@ function parsed(text: string): unknown {
 /**
  * This function makes the store of the ShakeMap contours. The store reads the detail of an event when the event
  * changed, and the grid only when the version of the product changed. It keeps only the events of the last feed.
- * After a failure, it keeps the earlier contours and reads again after `SHAKEMAP_RETRY_MS`.
+ * After a failure, it keeps the earlier contours and reads again after `SHAKEMAP_RETRY_MS`. When the host rests, the
+ * store stops its reads and sets no event aside: the next fetch asks again.
  */
 function createShakeStore(requester: Requester, now: () => Instant): ShakeStore {
   const kept = new Map<string, KeptShake>();
@@ -190,7 +194,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
     const url = new URL(product.gridUrl);
     if (url.host !== requester.host) return { ok: true };
     const grid = await requester.get({ path: `${url.pathname}${url.search}`, what: "the grid of the shaking of an earthquake", optional: true }, signal);
-    if (!grid.ok) return { ok: false };
+    if (!grid.ok) return { ok: false, notSent: grid.notSent !== undefined };
     const body = parsed(grid.answer.reply.body);
     if (body === undefined) return { ok: false };
     const values = intensityGridOf(body);
@@ -204,7 +208,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
   };
   const read = async (id: string, earlier: ShakeContours | undefined, signal?: FetchSignal): Promise<ShakeRead> => {
     const detail = await requester.get({ path: detailPath(id), what: "the detail of an earthquake", optional: true }, signal);
-    if (!detail.ok) return { ok: false };
+    if (!detail.ok) return { ok: false, notSent: detail.notSent !== undefined };
     const body = parsed(detail.answer.reply.body);
     if (body === undefined) return { ok: false };
     const product = shakeProductOf(body);
@@ -224,6 +228,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
         if (reads >= SHAKEMAP_READS) break;
         reads += 1;
         const result = await read(event.id, earlier?.contours, signal);
+        if (!result.ok && result.notSent === true) break;
         const contours = result.ok ? result.contours : earlier?.contours;
         const updated = result.ok ? event.updated : earlier?.updated;
         kept.set(event.id, {
@@ -318,38 +323,17 @@ export function createUsgsFetch(options: UsgsFetchOptions): (input: UsgsFetchInp
     limits: options.limits,
   });
   const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  // The last full answer, with its time of fetch and its latency. A 304 answer gives its read again.
-  const lastAnswer = keptReplies<{ readonly fetched: Instant; readonly latency: number }>();
+  const reader = createDocumentReader<Read>(requester, { keep: "reply" });
   const shakes = createShakeStore(requester, now);
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: FEED_PATH, what: "the earthquakes of the past day", conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    let read: Read | undefined;
-    if (answer.classified.outcome === "not-modified") {
-      const previous = await lastAnswer.get(url).catch(() => undefined);
-      if (previous !== undefined) await shakes.refresh(shakeEvents(previous.reply.body), signal);
-      read = previous === undefined ? undefined : readAnswer(previous.reply, url, previous.extra.fetched, previous.extra.latency, shakes.contoursOf);
-      if (read === undefined) {
-        lastAnswer.delete(url);
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-    } else {
-      const fetched = now();
-      await shakes.refresh(shakeEvents(answer.reply.body), signal);
-      read = readAnswer(answer.reply, url, fetched, latency, shakes.contoursOf);
-      if (read === undefined) {
-        // poll keeps the condition of each 2xx answer. A body that does not parse must not be the base of a later 304.
-        conditions.delete(url);
-        lastAnswer.delete(url);
-        return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-      }
-      lastAnswer.keep(url, answer.reply, { fetched, latency });
-    }
+    const parse = async (reply: Reply, { url, fetched, latency }: DocumentFacts): Promise<ParsedDocument<Read>> => {
+      await shakes.refresh(shakeEvents(reply.body), signal);
+      return parsedOr(readAnswer(reply, url, fetched, latency, shakes.contoursOf));
+    };
+    const document = await reader.get({ path: FEED_PATH, what: "the earthquakes of the past day", parse }, signal);
+    if (!document.ok) return document;
+    const read = document.value;
     return { ok: true, observations: read.observations, complete: read.complete, ...(read.asOf === undefined ? {} : { asOf: read.asOf }) };
   };
 }

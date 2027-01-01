@@ -21,7 +21,7 @@
 import { readFile } from "node:fs/promises";
 import { startNodeContext, type NodeContext, type NodeContextOptions } from "@mark1russell7/otel-ts/node/context";
 import { withRuntimeMetrics, type StoppableTelemetry } from "@mark1russell7/otel-ts/node/env";
-import { STATUS_KIND, type Instant, type Report } from "@mark1russell7/alerts";
+import { COVERAGE_KIND, HOLD_PARAMETER, STATUS_KIND, type Instant, type Report } from "@mark1russell7/alerts";
 import { logs, metrics, SeverityNumber, type Logger, type LogRecord, type Meter } from "@opentelemetry/api";
 import type { FlipEvent, UptimeEvent } from "./events.ts";
 
@@ -216,6 +216,42 @@ export function countStatus(reports: readonly Report[], meter: Meter = metrics.g
   for (const report of started) {
     const [level] = report.parameters["level"] ?? [];
     messages.add(1, { "alerts.status.type": report.kind.code.slice(STATUS_KIND.length + 1), ...(level === undefined ? {} : { "alerts.level": level }) });
+  }
+}
+
+/** The name of the counter of the reports of the coverage. */
+export const COVERAGE_REPORTS_METRIC = "alerts.coverage.reports";
+
+/**
+ * This function counts the reports of the coverage of a pass. One loss can give more than one report. The attribute
+ * `alerts.coverage.state` is `held` for a loss in its hold time and `severe` for a loss after it or during a threat. It is
+ * `unproven` for a count with no proof, and `ended` for the end of a line. No attribute names a kind or a place.
+ */
+export function countCoverage(reports: readonly Report[], meter: Meter = metrics.getMeter(SERVICE_NAME)): void {
+  const own = reports.filter((report) => report.kind.code === COVERAGE_KIND || report.kind.code.startsWith(`${COVERAGE_KIND}.`));
+  if (own.length === 0) return;
+  const counter = meter.createCounter(COVERAGE_REPORTS_METRIC, { unit: "{report}", description: "The reports of the coverage, by the state of their line." });
+  for (const report of own) {
+    const state = report.op === "cancel" ? "ended" : report.severity === "minor" ? "held" : report.severity === "moderate" ? "unproven" : "severe";
+    counter.add(1, { "alerts.coverage.state": state });
+  }
+}
+
+/** The name of the counter of the reports of the system itself. */
+export const SYSTEM_REPORTS_METRIC = "alerts.system.reports";
+
+/**
+ * This function counts the reports of the system of a pass. The attribute `alerts.system.state` is `held` for a fault in its hold
+ * time, which goes to the digest only. It is `digest` for a notice that is always minor, `ended` for the end of a line, and `told`
+ * for each other notice. Thus only `told` counts the notices that can go to the phone. The attribute `alerts.system.class` is the class of the kind, for example `health`. No attribute names a source, a person or a place.
+ */
+export function countSystem(reports: readonly Report[], meter: Meter = metrics.getMeter(SERVICE_NAME)): void {
+  const own = reports.filter((report) => report.kind.code.startsWith("system."));
+  if (own.length === 0) return;
+  const counter = meter.createCounter(SYSTEM_REPORTS_METRIC, { unit: "{report}", description: "The reports of the system itself, by the state of their hold time." });
+  for (const report of own) {
+    const state = report.op === "cancel" ? "ended" : report.parameters[HOLD_PARAMETER] !== undefined ? "held" : report.severity === "minor" ? "digest" : "told";
+    counter.add(1, { "alerts.system.state": state, "alerts.system.class": report.kind.code.split(".")[1] ?? "" });
   }
 }
 

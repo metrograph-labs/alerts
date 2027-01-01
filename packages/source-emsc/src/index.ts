@@ -6,7 +6,7 @@
  * The data of EMSC is under the license CC BY 4.0. Each report has the credit `EMSC_CREDIT` in its parameters.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { EMSC_DESCRIPTOR } from "./descriptor.ts";
 import { createEmscFetch, type EmscFetchOptions } from "./fetch.ts";
 import { mapObservation } from "./map.ts";
@@ -36,11 +36,5 @@ export {
  * because the service has no canary. It has no `locate`: the source asks for no point.
  */
 export function createEmscSource(options: EmscFetchOptions): SourceProcedures {
-  const fetch = createEmscFetch(options);
-  return {
-    describe: () => EMSC_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapObservation(observation),
-  };
+  return createSource({ descriptor: EMSC_DESCRIPTOR, fetch: createEmscFetch(options), map: mapObservation });
 }

@@ -39,6 +39,8 @@
  * `ORDER_KNOWN_FAULTS` has the gates that fail because of a known fault of the core. The verdict expects them to fail.
  */
 import {
+  coverage,
+  coverageShort,
   type EscalationPolicy,
   type FetchOutcome,
   type Incident,
@@ -48,12 +50,15 @@ import {
   type PlaceId,
   type Recipient,
   type ReportId,
+  type SourceDescriptor,
   type SourceProcedures,
   threats,
   type Watch,
+  type WatchedPlace,
   personsOfStart,
 } from "@mark1russell7/alerts";
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
+import { formatVtecTime } from "@mark1russell7/alerts-format-nws";
 import { DELAY_LIMITS, openRuntime, openRuntimeLog, type RuntimeLog, type RuntimeOptions, sourcePace } from "@mark1russell7/alerts-runtime";
 import { COPY_SUFFIX, createIpawsSource, IPAWS_DESCRIPTOR } from "@mark1russell7/alerts-source-ipaws";
 import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
@@ -77,7 +82,6 @@ import {
   type RouteCounts,
   swap,
   swapParameter,
-  vtecTime,
 } from "./copy-late.ts";
 import { PUSHOVER, testKey } from "./delivery-fixture.ts";
 import { caseBodies } from "./nws.ts";
@@ -132,9 +136,22 @@ export const PLACE_COUNTIES: Readonly<Record<CopyPlace, { readonly ugc: string; 
 };
 
 const WATCH: Watch = { places: COPY_PLACES };
+/**
+ * This function gives each kind that the sources cover at each place with the count of sources that the coverage policy needs.
+ * A kind of danger to life needs two sources, so a kind that only one source claims is not in the list. Thus the watch has no
+ * gap when each source is up, and the person gets no message about a gap. The gate `system` permits no such message.
+ */
+export function kindsWithNoGap(sources: readonly SourceDescriptor[], places: readonly WatchedPlace[]): string[] {
+  const kinds = [...new Set(sources.flatMap((source) => source.kinds))];
+  const health = sources.map((source) => ({ source: source.id, state: "healthy" as const, since: 0, reason: "" }));
+  const gaps = new Set(coverage({ sources, health, places, kinds }).filter(coverageShort).map((entry) => entry.kind));
+  return kinds.filter((kind) => !gaps.has(kind));
+}
+
+/** The view of the case. The function `coverageKinds` also gives the gaps of the two sources, so the view does not use it. */
 const VIEW: RuntimeOptions["view"] = {
   places: COPY_PLACES,
-  kinds: [...new Set([...NWS_DESCRIPTOR.kinds, ...IPAWS_DESCRIPTOR.kinds])],
+  kinds: kindsWithNoGap([NWS_DESCRIPTOR, IPAWS_DESCRIPTOR], COPY_PLACES),
   expectations: [],
   delay: DELAY_LIMITS,
 };
@@ -286,8 +303,8 @@ const DROPPED_FIELDS: ReadonlySet<string> = new Set(["replacedBy", "replacedAt"]
 
 /** This function gives the VTEC string of a message of a line. Only a NEW message has the start of the event. */
 export function lineVtecOf(report: Pick<LineReport, "message" | "sentAt" | "endAt">): string {
-  const begin = report.message.action === "NEW" ? vtecTime(report.sentAt) : "000000T0000Z";
-  return `/O.${report.message.action}.KEWX.FF.W.${ETN}.${begin}-${vtecTime(report.endAt)}/`;
+  const begin = report.message.action === "NEW" ? formatVtecTime(report.sentAt) : formatVtecTime(undefined);
+  return `/O.${report.message.action}.KEWX.FF.W.${ETN}.${begin}-${formatVtecTime(report.endAt)}/`;
 }
 
 const headlineOf = (report: LineReport): string => `Flash Flood Warning ${report.message.name} of the fault case by NWS Austin/San Antonio TX`;

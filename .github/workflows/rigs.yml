@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   rigs:
-    uses: mark1russell7/template/.github/workflows/reusable-rigs.yml@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+    uses: mark1russell7/template/.github/workflows/reusable-rigs.yml@c39190558568e998a39f3c38c80bad4f1e1cf086 # main
     permissions:
       contents: read
       pull-requests: read

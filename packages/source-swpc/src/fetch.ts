@@ -8,9 +8,9 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createChangeReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
-import type { Condition, Pace, Reply, Transport } from "polite-crawler/api";
+import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { ENTRY_FIELDS, entryTime, SOURCE_ID } from "./map.ts";
 
@@ -121,28 +121,12 @@ export function createSwpcFetch(options: SwpcFetchOptions): (input: SwpcFetchInp
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let answered = false;
+  const reader = createChangeReader<Read>(requester);
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: ALERTS_PATH, what: "the space weather messages of the past 30 days", conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (answered) return { ok: true, observations: [], complete: true };
-      // A 304 with no earlier full answer: the next request sends no condition
-      conditions.delete(url);
-      return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-    }
-    const read = readAnswer(answer.reply, url, now(), latency);
-    if (read === undefined) {
-      // poll keeps the condition of each 2xx answer. A body that does not parse must not be the base of a later 304.
-      conditions.delete(url);
-      answered = false;
-      return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    }
-    answered = true;
-    return { ok: true, observations: read.observations, complete: read.complete };
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts): ParsedDocument<Read> => parsedOr(readAnswer(reply, url, fetched, latency));
+    const document = await reader.get({ path: ALERTS_PATH, what: "the space weather messages of the past 30 days", parse }, signal);
+    if (!document.ok) return document;
+    return { ok: true, observations: document.value?.observations ?? [], complete: document.value?.complete ?? true };
   };
 }

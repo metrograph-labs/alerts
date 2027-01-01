@@ -7658,14 +7658,63 @@
       "api.energy-charts.info"
     ],
     "subjectIds": [],
-    "risks": [],
+    "risks": [
+      "The API has outages of days. From 2026-10-04 to 2026-10-05, and again from 2026-12-24, readers on other networks got 503. Fraunhofer ISE confirmed the October outage as a fault of its servers.",
+      "On 2027-01-01 the front server of the API answered 504 after 30 seconds: the server behind it did not respond. At the same time and from the same network, www.energy-charts.info answered in less than 1 second.",
+      "The older path /frequency has the same fault. On 2027-01-01 it answered 200 at 12:38 UTC, and 504 at 12:42 UTC. The adapter reads the hourly files of the frequency chart while the API does not answer."
+    ],
     "decision": "adopt",
     "adapter": "@mark1russell7/alerts-source-energy-charts",
     "reason": "Grid frequency of Continental Europe under CC BY 4.0, with no key. The adapter reads one meter each 2 minutes. Each minute gives two readings: its lowest and its highest value. A large drop shows the loss of a big generator.",
     "evidence": [
-      "https://api.energy-charts.info/llms.txt"
+      "https://api.energy-charts.info/llms.txt",
+      "https://github.com/evcc-io/evcc/issues/34437",
+      "https://github.com/mampfes/ha_epex_spot/issues/325",
+      "https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3"
     ],
     "round": 13
+  },
+  {
+    "id": "energy-charts-frequency-file",
+    "name": "Energy-Charts (Fraunhofer ISE), the hourly files of the frequency chart",
+    "classes": [],
+    "dimensions": [
+      "grid-frequency"
+    ],
+    "url": "https://www.energy-charts.info/charts/frequency/manifest.json",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.energy-charts.info/llms.txt",
+      "automated": "allowed",
+      "redistribution": "limited",
+      "note": "The files are free for non-commercial and journalistic use, with attribution to Energy-Charts / Fraunhofer ISE. The robots.txt allows the path."
+    },
+    "cost": "free",
+    "delay": "The server writes the file of the current hour each minute. At three writes on 2027-01-01, the newest second was 5 seconds old.",
+    "history": "yes (one file for each UTC hour and one for each UTC day, from 2022)",
+    "rateLimit": "unknown. The adapter asks at most once each 2 minutes, only while the API does not answer, and with the validators of the last file.",
+    "calibration": null,
+    "coverage": "Continental Europe",
+    "origins": [
+      "fraunhofer-ise"
+    ],
+    "path": [
+      "www.energy-charts.info"
+    ],
+    "subjectIds": [],
+    "risks": [
+      "The terms permit no commercial use."
+    ],
+    "decision": "adopt",
+    "adapter": "@mark1russell7/alerts-source-energy-charts",
+    "reason": "The same meter as the API, from a different server. It answered while the API did not, so it covers an outage of the API. An hourly file has 110 KB and holds the past 15 to 75 minutes. The adapter of the API reads it only when the API does not answer.",
+    "evidence": [
+      "https://www.energy-charts.info/llms.txt",
+      "https://www.energy-charts.info/robots.txt",
+      "https://github.com/szokesandor1986/GridFlow-Analytics-v3/pull/57"
+    ],
+    "round": 95
   },
   {
     "id": "energy-charts-power",
@@ -7697,7 +7746,9 @@
       "api.energy-charts.info"
     ],
     "subjectIds": null,
-    "risks": [],
+    "risks": [
+      "The API has outages of days. The record of energy-charts-frequency gives the dates and the answers."
+    ],
     "decision": "later",
     "adapter": null,
     "reason": "Generation, load, flows and prices for about 38 countries under CC BY 4.0, with no key. The ranking names only the frequency source of this API.",
@@ -10074,7 +10125,8 @@
       "market.prediction.move",
       "market.prediction.threshold",
       "market.prediction.new",
-      "market.prediction.resolution"
+      "market.prediction.resolution",
+      "market.prediction.volume"
     ],
     "url": "https://developer.gemini.com/prediction-markets/market-data",
     "access": "api",
@@ -10090,7 +10142,7 @@
     "history": "Candles at /v2/klines; websocket wss://ws.gemini.com has bookTicker, depth and trade channels.",
     "rateLimit": "unknown (no values on the opened pages)",
     "calibration": "none found",
-    "coverage": "GET https://api.gemini.com/v1/prediction-markets/events?status=active returned 916 active events on 2026-11-15: Crypto 102, Politics 21, Commodities 18, Economics 11, Tech 3, Culture 3, plus Sports. The Weather category query returned an error.",
+    "coverage": "GET https://api.gemini.com/v1/prediction-markets/events?status=active returned 916 active events on 2026-11-15: Crypto 102, Politics 21, Commodities 18, Economics 11, Tech 3, Culture 3, plus Sports. The Weather category query returned an error. Round 95: each event gives its total volume in US dollars. The live answer also has the volume of the last 24 hours, and the documentation does not name that field.",
     "origins": [
       "gemini"
     ],
@@ -10105,7 +10157,8 @@
     "evidence": [
       "https://developer.gemini.com/prediction-markets/market-data",
       "https://gemini.com/legal/market-data-agreement",
-      "https://api.gemini.com/v1/prediction-markets/events?status=active"
+      "https://api.gemini.com/v1/prediction-markets/events?status=active",
+      "https://developer.gemini.com/rest-api/prediction-markets/events/list-events.md"
     ],
     "round": 1
   },
@@ -12086,6 +12139,7 @@
       "safety.local-emergency",
       "safety.national-emergency",
       "security.missing-person",
+      "met.winter",
       "fire.wildfire"
     ],
     "url": "https://www.fema.gov/emergency-managers/practitioners/integrated-public-alert-warning-system/technology-developers/all-hazards-information-feed",
@@ -36861,5 +36915,159 @@
       "https://earthquake.usgs.gov/fdsnws/event/1/"
     ],
     "round": 94
+  },
+  {
+    "id": "nasa-donki-notifications",
+    "name": "NASA DONKI: the notices of space weather events",
+    "classes": [
+      "geo.space-weather.solar-radiation-storm"
+    ],
+    "url": "https://ccmc.gsfc.nasa.gov/DONKI-API/get/notifications?type=all",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://ccmc.gsfc.nasa.gov/tools/DONKI/",
+      "automated": "allowed",
+      "redistribution": "unclear",
+      "note": "The page tells that the API gives \"open, programmatic access for users and developers\". It also tells that the data has prototyping quality and a research context. Each notice names the SWPC of the NOAA as the official source. The robots.txt permits the path of the API."
+    },
+    "cost": "free",
+    "delay": "The round compared the first notice of each event from 2026-05-11 to 2027-01-01. Each of the 15 flares of M5 or more had a notice, from 5 minutes before its peak to 3 minutes after it. The 14 rows of particle events with a notice had a median of 9 minutes after the event and a maximum of 201 minutes.",
+    "history": "The API takes a start date and an end date. One query has a range of 60 days at most.",
+    "rateLimit": "The round found no published limit.",
+    "calibration": null,
+    "coverage": "Solar flares and solar energetic particles, as automatic notices and notices of a forecaster. The flares come from the X-ray sensor of the GOES satellites, which the SWPC reads also. The particles come also from SOHO, STEREO A and the ACE models, apart from GOES.",
+    "origins": [
+      "nasa-m2m-swao"
+    ],
+    "path": [
+      "ccmc.gsfc.nasa.gov"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "A second publisher of the particle storms, with its own host and no key. The SWPC stays the official source, and this source is the second opinion. Its particles come also from spacecraft apart from GOES. It gives the flares too, but from the X-ray sensor of GOES, as the SWPC does. Thus it is no second source of the radio blackouts.",
+    "evidence": [
+      "https://ccmc.gsfc.nasa.gov/tools/DONKI/",
+      "https://ccmc.gsfc.nasa.gov/robots.txt",
+      "https://ccmc.gsfc.nasa.gov/DONKI-API/get/FLR?startDate=2026-12-25&endDate=2027-01-01",
+      "https://ccmc.gsfc.nasa.gov/DONKI-API/get/notifications?startDate=2026-12-28&endDate=2027-01-01&type=all"
+    ],
+    "round": 95
+  },
+  {
+    "id": "celestrak-decaying",
+    "name": "CelesTrak: the objects with a possible decay (GP query)",
+    "classes": [
+      "geo.space-debris.reentry"
+    ],
+    "url": "https://celestrak.org/NORAD/elements/gp.php?SPECIAL=DECAYING&FORMAT=json",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://celestrak.org/usage-policy.php",
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt forbids /NORAD/elements/gp*.php for each agent. The usage policy asks for one download of each update, and the data changes every two hours."
+    },
+    "cost": "free",
+    "delay": "The data changes every two hours.",
+    "history": "The round did not look for a history.",
+    "rateLimit": "One download of each update.",
+    "calibration": null,
+    "coverage": "The orbits of the objects that come down soon, worldwide. The answer gives no place and no time of the reentry.",
+    "origins": [
+      "celestrak"
+    ],
+    "path": [
+      "celestrak.org"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The robots.txt forbids the path of the query.",
+    "evidence": [
+      "https://celestrak.org/robots.txt",
+      "https://celestrak.org/usage-policy.php"
+    ],
+    "round": 95
+  },
+  {
+    "id": "blockchair-stats",
+    "name": "Blockchair: the newest block of many chains",
+    "classes": [
+      "market.crypto.chain-halt"
+    ],
+    "url": "https://api.blockchair.com/stats",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://api.blockchair.com/robots.txt",
+      "automated": "forbidden",
+      "redistribution": "unclear",
+      "note": "The robots.txt forbids each path for each agent. The round did not read the API or its terms."
+    },
+    "cost": "free",
+    "delay": "Not read.",
+    "history": "Not read.",
+    "rateLimit": "Not read.",
+    "calibration": null,
+    "coverage": "The round did not read the API. The search results tell of 17 main chains.",
+    "origins": [
+      "blockchair"
+    ],
+    "path": [
+      "api.blockchair.com"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "reject",
+    "adapter": null,
+    "reason": "The robots.txt forbids each path.",
+    "evidence": [
+      "https://api.blockchair.com/robots.txt"
+    ],
+    "round": 95
+  },
+  {
+    "id": "mempool-space-blocks",
+    "name": "mempool.space: the newest blocks of Bitcoin",
+    "classes": [
+      "market.crypto.chain-halt"
+    ],
+    "url": "https://mempool.space/api/v1/blocks",
+    "access": "api",
+    "auth": "none",
+    "terms": {
+      "url": "https://mempool.space/terms-of-service",
+      "automated": "unclear",
+      "redistribution": "unclear",
+      "note": "The page of the terms is a JavaScript application, and the read gave no text. The host has no robots.txt: its path gives the page of the application."
+    },
+    "cost": "free",
+    "delay": "The newest block of the read of 2027-01-01 was 12 minutes old.",
+    "history": "Each block of the chain by its height.",
+    "rateLimit": "The API gives HTTP 429 above a limit, and it does not publish the limit.",
+    "calibration": null,
+    "coverage": "The Bitcoin chain only. The answer has the newest 15 blocks with the height and the time of each.",
+    "origins": [
+      "mempool-space"
+    ],
+    "path": [
+      "mempool.space"
+    ],
+    "subjectIds": null,
+    "risks": [],
+    "decision": "later",
+    "adapter": null,
+    "reason": "The chain itself shows a halt, with no report of a person. The decision is later, because the round did not read the terms and the limit is not public.",
+    "evidence": [
+      "https://mempool.space/api/v1/blocks",
+      "https://mempool.space/api/blocks/tip/height",
+      "https://mempool.space/terms-of-service"
+    ],
+    "round": 95
   }
 ]

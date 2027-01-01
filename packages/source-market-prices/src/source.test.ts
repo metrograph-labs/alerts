@@ -73,7 +73,12 @@ describe("the exchange rates", () => {
       expires: Date.parse("2026-12-26T00:00:00Z"),
     });
     expect(euro?.readings?.at(-1)).toMatchObject({ measure: "exchange-rate", series: "fx-eur", at: Date.parse("2026-12-21T00:00:00Z"), value: 0.865, area: { type: "world" } });
-    expect(source.check?.({ observations: observations(outcome) })).toEqual({ pass: true, reason: "the oldest of the newest prices is 1 days old" });
+    const DAY = 86_400_000;
+    const age = NOW - Date.parse("2026-12-21T00:00:00Z");
+    const all = observations(outcome);
+    expect(source.check?.({ observations: all })).toMatchObject({ pass: true, reason: `the oldest of the newest prices is of 2026-12-21, ${(age / DAY).toFixed(1)} days before the fetch`, age });
+    // One series with an old price fails the check, also when the other series are new.
+    expect(source.check?.({ observations: [{ ...all[0]!, fetched: NOW + 30 * DAY }, ...all.slice(1)] })).toMatchObject({ pass: false, late: true, age: age + 30 * DAY });
   });
 
   it("keep the key of the event when a new day comes, with a new version", async () => {

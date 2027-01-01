@@ -1,6 +1,8 @@
 /** The three providers of prices: their requests, their readers, their series and their descriptors. */
 
 import type { Instant, MeasureDeclaration, SourceDescriptor, SourceId } from "@mark1russell7/alerts";
+import type { FailureCodes } from "@mark1russell7/alerts-fetch";
+import { EIA_FAILURES } from "@mark1russell7/alerts-source-eia-930";
 
 import { readEia, readRates, readVix, type AnswerRead } from "./parse.ts";
 import { CRUDE_SERIES, DAY_MS, FX_SERIES, RETAIL_SERIES, VIX_SERIES, type PriceSeries } from "./series.ts";
@@ -31,6 +33,8 @@ export interface PriceProvider {
   readonly sender: string;
   readonly read: (body: string) => AnswerRead;
   readonly requests: (now: Instant) => readonly PriceRequest[];
+  /** The error codes of the API, for a provider with a key. */
+  readonly failures?: FailureCodes;
   /** The longest normal age of the newest point, in milliseconds. The check of the source uses it. */
   readonly maxAge: number;
 }
@@ -130,6 +134,7 @@ export const FUEL_PROVIDER: PriceProvider = {
   page: "https://www.eia.gov/petroleum/gasdiesel/",
   sender: "U.S. Energy Information Administration",
   read: readEia,
+  failures: EIA_FAILURES,
   requests: () => [
     eiaRequest("gnd", "weekly", 30, "the retail prices of fuel", RETAIL_SERIES),
     eiaRequest("spt", "daily", 60, "the spot prices of crude oil", CRUDE_SERIES),

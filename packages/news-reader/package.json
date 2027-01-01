@@ -3,9 +3,15 @@
   "name": "@mark1russell7/alerts-news-reader",
   "version": "0.1.0",
   "private": true,
-  "description": "The news reader of the alert system: free rules read each news item first, then a ladder of language models reads the hard cases, under a monthly spending cap.",
+  "description": "The news reader of the alert system: free rules read each news item first, then a ladder of language models reads the hard cases, under a monthly spending cap. The entry /feed reads the RSS and Atom feeds of each source.",
   "type": "module",
   "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./feed": "./src/feed.ts",
+    "./xml": "./src/xml.ts",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -13,12 +19,16 @@
   },
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
-    "@mark1russell7/optional": "^1.5.0",
+    "@mark1russell7/optional": "^1.12.0",
     "@mark1russell7/rigor-statistics": "^0.2.30",
-    "@mark1russell7/text": "^0.0.28"
+    "@mark1russell7/text": "^0.0.28",
+    "@nodable/entities": "^3.1.0",
+    "fast-xml-parser": "^5.12.1"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^8.0.0",
+    "@mark1russell7/cue": "^9.0.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
     "fast-check": "^4.10.2",

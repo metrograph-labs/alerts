@@ -1,10 +1,10 @@
 import { HostScheduler } from "polite-crawler/politeness";
 import type { FetchLike } from "polite-crawler/api";
 import type { SourceId } from "@mark1russell7/alerts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { createEventStream, type EventStreamOptions } from "./events.ts";
-import { createRequester } from "./index.ts";
+import { createEventStream, MAX_REFUSAL_BYTES, StreamTakeError, type EventStreamOptions } from "./events.ts";
+import { createRequester, problemDetail } from "./index.ts";
 
 const event = (id: number, data = `{"n":${String(id)}}`): string => `event: message\nid: ${String(id)}\ndata: ${data}\n\n`;
 const TEXT = [1, 2, 3, 4].map((id) => event(id, `é ${String(id)}`)).join("");
@@ -48,10 +48,13 @@ async function readOf(body: ReadableStream<Uint8Array> | string, options: Partia
     baseUrl: "https://stream.example.org",
     headers: { "last-event-id": "0" },
     minIntervalMs: 0,
+    detail: problemDetail,
   });
   const requested = await requester.get({ path: "/changes", what: "the changes" }, signal);
   return { requested, taken, requests, read: stream.read() };
 }
+
+const bytesOf = (...texts: string[]): Uint8Array[] => texts.map((text) => new TextEncoder().encode(text));
 
 describe("createEventStream", () => {
   it("gives each event for each size of the chunks, also when a chunk cuts a character", async () => {
@@ -90,6 +93,7 @@ describe("createEventStream", () => {
     expect(cut.requested.ok).toBe(true);
     const empty = await readOf(streamOf([], "break").stream);
     expect(empty.requested).toMatchObject({ ok: false, failure: { kind: "network" } });
+    expect(empty.read).toEqual({ end: "cut", events: 0, bytes: 0, cause: "the connection broke" });
   });
 
   it("gives the failure of an answer that is not a stream", async () => {
@@ -106,5 +110,145 @@ describe("createEventStream", () => {
     const read = readOf(stream, { take: () => (own.abort(new Error("the program stops")), true) }, {}, own.signal);
     await expect(read).rejects.toThrow("the program stops");
     expect(seen.cancelled).toBe(1);
+  });
+
+  it("gives the end and the cause of a read that the caller stops", async () => {
+    for (const first of [[], [new TextEncoder().encode(event(1))]]) {
+      const own = new AbortController();
+      const stream = createEventStream({
+        open: async () => new Response(streamOf(first, "wait").stream, { headers: { "content-type": "text/event-stream" } }),
+        take: () => true,
+        maxBytes: 1_000_000,
+        maxMs: 5000,
+      });
+      setTimeout(() => own.abort(new Error("the program stops")), 20);
+      await expect(stream.transport({ method: "GET", url: "https://stream.example.org/changes", headers: {}, body: null }, own.signal)).rejects.toThrow("the program stops");
+      expect(stream.read()).toMatchObject({ end: "cut", events: first.length, cause: "the program stops" });
+    }
+  });
+
+  it("gives an error of the user to the user, and keeps the position at the event before it", async () => {
+    const broken = new TypeError("the user has a fault");
+    const scheduler = new HostScheduler({ now: () => 0, sleep: async () => {} }, 1);
+    for (const at of [1, 3]) {
+      const { stream: body, seen } = streamOf(split(10), "wait");
+      let count = 0;
+      const stream = createEventStream({
+        open: async () => new Response(body, { headers: { "content-type": "text/event-stream" } }),
+        take: () => {
+          count += 1;
+          if (count === at) throw broken;
+          return true;
+        },
+        maxBytes: 1_000_000,
+        maxMs: 5000,
+      });
+      const requester = createRequester({ source: "sample" as SourceId, pace: { scheduler, now: () => 0 }, transport: stream.transport, baseUrl: "https://stream.example.org", headers: {}, minIntervalMs: 0 });
+      // The server has no fault, so the request is a success and the host does not rest.
+      expect(await requester.get({ path: "/changes", what: "the changes" })).toMatchObject({ ok: true });
+      let error: unknown;
+      try {
+        stream.read();
+      } catch (thrown) {
+        error = thrown;
+      }
+      expect(error).toBeInstanceOf(StreamTakeError);
+      const { cause, message, read } = error as StreamTakeError;
+      expect(cause).toBe(broken);
+      expect(message).toBe(`the function that takes the events threw at event ${String(at)}: the user has a fault`);
+      expect(read).toEqual(at === 1 ? { events: 0, bytes: expect.any(Number) } : { events: 2, bytes: expect.any(Number), lastId: "2" });
+      expect(count).toBe(at);
+      expect(seen.cancelled).toBe(1);
+    }
+  });
+
+  it("gives an event that is too large its own end, also as the first event", async () => {
+    const large = event(2, "x".repeat(200));
+    const second = await readOf(streamOf(bytesOf(event(1), large, event(3)), "end").stream, { maxEventBytes: 100 });
+    expect(second.read).toMatchObject({ end: "too-large", events: 1, lastId: "1", cause: expect.stringContaining("more than 100 bytes") });
+    const first = await readOf(streamOf(bytesOf(large, event(3)), "end").stream, { maxEventBytes: 100 });
+    expect(first.requested.ok).toBe(true);
+    expect(first.read).toMatchObject({ end: "too-large", events: 0, cause: expect.stringContaining("more than 100 bytes") });
+    expect(first.read).not.toHaveProperty("lastId");
+  });
+
+  it("gives the error of a cut, and no cause for an end with no error", async () => {
+    const cut = await readOf(streamOf(bytesOf(event(7)), "break").stream);
+    expect(cut.read).toEqual({ end: "cut", events: 1, bytes: event(7).length, lastId: "7", cause: "the connection broke" });
+    const closed = await readOf(streamOf(bytesOf(event(7)), "end").stream);
+    expect(closed.read).not.toHaveProperty("cause");
+  });
+
+  it("keeps the start of the text of a refusal, and closes the rest of it", async () => {
+    const detail = "the stream rests until noon";
+    const small = await readOf(JSON.stringify({ detail }), {}, { status: 503 });
+    expect(small.requested).toMatchObject({ ok: false, failure: { kind: "server", message: expect.stringContaining(detail) } });
+    let sent = 0;
+    const seen = { cancelled: 0 };
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1;
+        if (sent > 200) controller.error(new Error("the reader has no limit"));
+        else controller.enqueue(new Uint8Array(10_000).fill(0x61));
+      },
+      cancel: () => void (seen.cancelled += 1),
+    });
+    const { requested } = await readOf(endless, {}, { status: 503 });
+    const answer = requested.ok ? undefined : requested.answer;
+    expect(answer?.reply.status).toBe(503);
+    expect(answer?.reply.body).toBe("a".repeat(MAX_REFUSAL_BYTES));
+    expect(sent).toBeLessThan(12);
+    expect(seen.cancelled).toBe(1);
+  });
+
+  it("keeps the status of a refusal whose text breaks, waits or is not a stream", async () => {
+    const broken = await readOf(streamOf(bytesOf("busy"), "break").stream, {}, { status: 503 });
+    expect(broken.requested).toMatchObject({ ok: false, failure: { kind: "server" }, answer: { reply: { status: 503, body: "busy" } } });
+    const letter = new TextEncoder().encode("é");
+    const split = await readOf(streamOf([letter.subarray(0, 1), letter.subarray(1)], "end").stream, {}, { status: 503 });
+    expect(split.requested).toMatchObject({ ok: false, answer: { reply: { body: "é" } } });
+    const waits = streamOf(bytesOf("busy"), "wait");
+    const late = await readOf(waits.stream, { maxMs: 30 }, { status: 503 });
+    expect(late.requested).toMatchObject({ ok: false, failure: { kind: "server" }, answer: { reply: { body: "busy" } } });
+    expect(waits.seen.cancelled).toBe(1);
+    const plain = { status: 503, statusText: "", headers: new Headers(), text: async () => "b".repeat(MAX_REFUSAL_BYTES + 5) };
+    const text = await readOf("", { open: async () => plain });
+    expect(text.requested).toMatchObject({ ok: false, answer: { reply: { body: "b".repeat(MAX_REFUSAL_BYTES) } } });
+  });
+
+  it("throws at the abort of the caller during the text of a refusal", async () => {
+    const own = new AbortController();
+    const { stream } = streamOf(bytesOf("busy"), "wait");
+    const read = readOf(stream, {}, { status: 503 }, own.signal);
+    setTimeout(() => own.abort(new Error("the program stops")), 20);
+    await expect(read).rejects.toThrow("the program stops");
+  });
+
+  it("closes the body of an answer with a different type, and refuses an answer with no body", async () => {
+    const { stream, seen } = streamOf(bytesOf("<html>"), "wait");
+    const page = await readOf(stream, {}, { headers: { "content-type": "text/html" } });
+    expect(page.requested).toMatchObject({ ok: false, failure: { message: expect.stringContaining("not a stream of events") } });
+    expect(seen.cancelled).toBe(1);
+    const none = { status: 200, statusText: "", headers: new Headers({ "content-type": "text/event-stream" }), text: async () => "" };
+    const empty = await readOf("", { open: async () => none });
+    expect(empty.requested).toMatchObject({ ok: false, failure: { message: expect.stringContaining("not a stream of events") } });
+  });
+
+  it("does not follow a redirect, and leaves no listener on the signal", async () => {
+    const own = new AbortController();
+    const [added, removed] = [vi.spyOn(own.signal, "addEventListener"), vi.spyOn(own.signal, "removeEventListener")];
+    const inits: Parameters<FetchLike>[1][] = [];
+    for (const status of [200, 503]) {
+      const stream = createEventStream({
+        open: async (_url, init) => (inits.push(init), new Response(TEXT, { status, headers: { "content-type": "text/event-stream" } })),
+        take: () => true,
+        maxBytes: 1_000_000,
+        maxMs: 5000,
+      });
+      await stream.transport({ method: "GET", url: "https://stream.example.org/changes", headers: {}, body: null }, own.signal);
+    }
+    expect(inits.map(({ redirect, method, signal }) => [redirect, method, signal])).toEqual([["manual", "GET", own.signal], ["manual", "GET", own.signal]]);
+    expect(added).toHaveBeenCalledTimes(2);
+    expect(removed.mock.calls.map(([type, listener]) => [type, listener])).toEqual(added.mock.calls.map(([type, listener]) => [type, listener]));
   });
 });

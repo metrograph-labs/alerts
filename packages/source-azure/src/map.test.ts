@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { readFeed } from "@mark1russell7/alerts-format-cap";
+import { readFeed } from "@mark1russell7/alerts-news-reader/feed";
 import type { Observation, ObservationId, SourceId } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { incidentBodies } from "./fetch.ts";

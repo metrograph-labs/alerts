@@ -7,10 +7,13 @@
  * does not match each report of its country. `withRegionAliases` adds only the GeoNames codes of the regions of
  * each place. Thus a report of a region by its GeoNames id reaches the places of that region.
  *
+ * An alert with an area that has no readable form has the region of its source, in a system of its own (`sourceRegion`).
+ * `withRegionAliases` also gives each place its codes of that system. Thus such an alert reaches each place of the region.
+ *
  * @packageDocumentation
  */
 
-import { placeCodesWithContaining, type RegionCode } from "@mark1russell7/alerts";
+import { placeCodesWithContaining, SOURCE_REGION_SYSTEM, type RegionCode } from "@mark1russell7/alerts";
 import { containingCodes } from "@mark1russell7/alerts-format-nws";
 import { geonamesOfRegion } from "@mark1russell7/alerts-source-cloudflare-radar";
 
@@ -31,10 +34,30 @@ export function regionAliases(codes: readonly RegionCode[]): RegionCode[] {
   return placeCodesWithContaining(codes, placeContaining).filter((code) => code.system === ALIAS_SYSTEM && !held.has(code.code));
 }
 
-/** This function gives the configuration with the GeoNames codes of `regionAliases` added to the codes of each place. */
+/**
+ * This function gives the codes of a place in the system of the regions of the sources (`SOURCE_REGION_SYSTEM`).
+ * They are the ISO 3166 codes of the place and of the regions that contain it. A code of a part of a country, for example `CA-ON`, also gives the
+ * country. It gives no code that the place already has.
+ */
+export function sourceRegions(codes: readonly RegionCode[]): RegionCode[] {
+  const held = new Set(codes.filter((code) => code.system === SOURCE_REGION_SYSTEM).map((code) => code.code));
+  const regions = placeCodesWithContaining(codes, placeContaining).flatMap((code) => (code.system === "iso3166" ? [code.code, code.code.split("-")[0]!] : []));
+  return [...new Set(regions)].filter((code) => !held.has(code)).map((code) => ({ system: SOURCE_REGION_SYSTEM, code }));
+}
+
+/** This function gives the codes of a moving place at a fix with the regions of that fix. It drops the regions of an earlier position. */
+export function withSourceRegions(codes: readonly RegionCode[]): RegionCode[] {
+  const own = codes.filter((code) => code.system !== SOURCE_REGION_SYSTEM);
+  return [...own, ...sourceRegions(own)];
+}
+
+/**
+ * This function gives the configuration with the GeoNames codes of `regionAliases` and the codes of `sourceRegions` added to
+ * the codes of each place.
+ */
 export function withRegionAliases<C extends { readonly places: readonly { readonly codes: readonly RegionCode[] }[] }>(config: C): C {
   const places = config.places.map((place) => {
-    const aliases = regionAliases(place.codes);
+    const aliases = [...regionAliases(place.codes), ...sourceRegions(place.codes)];
     return aliases.length === 0 ? place : { ...place, codes: [...place.codes, ...aliases] };
   });
   return { ...config, places };

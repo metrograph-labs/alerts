@@ -56,9 +56,22 @@ The groups of reports are a function of the merge state alone, with no clock. Tw
 
 The key of a CAP message (`capMessageKey`) is a hash of its sender, its identifier and its sent time. Thus two sources that carry one message give one key, also with no VTEC. The hash keeps the sender out of the key, because a sender can be the address of a person.
 
+The identifier of a CAP message is unique only for its sender. So rule 1 reads the sender too:
+
+- A report of a CAP message has the mark of its sender in the parameter `cap.sender`. The mark (`capSenderMark`) is a hash.
+- A reference can name a different sender. Then the parameter `cap.referenceSenders` has one mark for each item of `references`, in their order.
+- A cancel or an update of one sender does not end an alert of a second sender with the same identifier.
+- A report with no mark comes from a copy with older code, or from a source with one sender. It joins each report of its key, as before the marks.
+- Copies with old and new code can store one message two times with two ids. The key of the message joins the two reports, and the person gets one alert.
+
 The links are transitive: when A links to B and B links to C, the three reports are in one incident. A link rule gives the blocks of a report, for example its family of kind and its day. The merge tests only two reports that share a block. So the cost grows with the size of the blocks, not with the square of the count of reports.
 
 ### The link rule (rule 3)
+
+The key of an NWS VTEC event has a year, because each office starts its event numbers again on 1 January. The function `vtecYear` gives the year of the first message of the event. A message that does not tell this year gets no VTEC key:
+
+- A wrong year joins a new warning to an old incident. An acknowledged incident gives no new notice, so the person does not get the new warning.
+- A missing key splits one event into two incidents at worst, and the person gets a second notice.
 
 Two sources can report one real event with different ids. Then no reference and no correlation key joins their reports, and the person gets two alerts for one event. The link rule joins them.
 
@@ -173,6 +186,40 @@ Each source package registers three or more procedures under `alerts.source.<id>
 | `check` | none | Optional. It examines a fetch against the canary of the source. |
 | `locate` | reads `network` | Optional. It gives the region codes of a position (`ugc`, `same`) for a source with a lookup, for example the `/points` query of the NWS API. It is idempotent. |
 
+The core makes these procedures (`createSource` in `source.ts`). A source package gives its parts, and it does not write the procedures itself:
+
+- The parts are the descriptor, the fetch, the map function of one observation, and the optional `check`, `locate` and `close`.
+- `createSource` puts `guardMap` around the map function. An error of the map function gives no report and one fatal problem.
+- `guardMap` guards a map function that a package exports. `mapOfProvider` gives the guarded map function of each provider of a package.
+- `mapCap` of `format-cap` is the map function of each source of CAP messages. The source gives its options only.
+- `readFeed` of the entry `/feed` of `news-reader` reads each RSS and Atom feed. Its entry `/xml` has the helpers for an XML text. `format-cap` has only the index of a CAP feed.
+- A `CapProfile` of `format-cap` names the region codes and the parameters of one authority. `NWS_PROFILE` is the profile of the US warning system. A new authority gets its own profile, with no change of the map.
+- `withValues` removes each parameter of a report that has no value.
+- The test `source-copies.test.ts` of the testkit fails when a source package defines one of these functions again. Its message has the file, the line and the function of the core.
+
+A fetch reads each document with the reader of `@mark1russell7/alerts-fetch`. A source gives the path and the parser of the body. The reader has four steps:
+
+- The conditional request. The reader keeps the validators of an answer only together with its parsed body.
+- The 304 rule. A 304 gives the kept document again. A 304 with no kept document is a failure of the kind `network`.
+- The bad-body rule. A body that does not parse is a failure, and its validators go.
+- The observation. Its id, its time and its URL come from the request, and the URL has no secret.
+
+Use these functions:
+
+- `createDocumentReader` keeps the documents of a source in memory.
+- `createChangeReader` keeps only the validators, for a source that gives each document one time.
+- `readDocument` reads one document with a copy from a store of the caller.
+- `failureByCode` gives the kind of a failure from the error codes of a service. The codes are data in the source package.
+
+The test `document-copies.test.ts` of the testkit fails when a package has one of these steps again.
+
+The runtime calls each fetch in the span `alerts.source.fetch` (`source-span.ts`). The client spans of the requests are its children:
+
+- The attribute `alerts.source` has the id of the source. The attribute `alerts.source.fetch.outcome` is `read`, `stopped` or the kind of the failure.
+- A fetch that passed has the count of its observations in `alerts.source.fetch.observations`. A failed fetch has `error.type` and the status error.
+- The histogram `alerts.source.fetch.duration` has the time of each fetch, with the source and the outcome. The time includes the waits of the pace.
+- The signals hold no message of a failure, because a message can quote a value.
+
 The rules of each adapter:
 
 1. **An empty answer is not a failure.** `{ ok: true, observations: [], complete: true }` means "no alert". A failure is `{ ok: false }`. The health uses the difference.
@@ -183,12 +230,25 @@ The rules of each adapter:
 
    Fatal and lossy problems move the health to `changed`. Notes do not. So a renamed value that the map replaces with a fallback shows in the health.
    When the map cannot read an area or a subject that a watch can match, it gives a fatal problem. A place with no position matches only by codes, so an area needs a region code or a place.
+   An alert of a public authority is the exception, because a lost warning is the larger error. The maps of CAP and of the NWS API keep an alert with an area that they cannot read:
+   - The report gets one `code` area of the system `source-region` for each country or subdivision of the source. The problem is lossy.
+   - Such an area covers each place in that region, also a place with a position. `isSourceRegion` tells such an area.
+   - The message starts with a line that tells of the unread area (`NO_AREA_LINE`).
+   - The areas that the map can read stay in the report. A cancel gets no region, because it reaches no person by a place.
+   - A place with no known country does not match such an area.
+   - A second source can carry the same message with an area that its map reads. Then the incident does not have the region.
+   - Without such a copy, the region stays until a cancel or an update of its source ends the report, or until the report expires.
    A report with no area, no subject and no address has no place, for example a cancel with no info block or a space weather event of the whole Earth. The schema accepts it, and it reaches no person by a place (AL-157).
    The fetch step checks each report of the map with `reportSchema`. A report that fails it is a lossy problem, and the log does not get it. Thus the log keeps only reports that the other copies accept.
 3. **The descriptor tells the truth about dependencies.** `origins` names the authorities whose messages the source carries. `dependsOn` names the failure domains outside the cell: providers, CDNs, carriers, transmitters. Each id starts with its kind, for example `cdn:akamai`. `uses` names the resources of the cell: `internet`, `dns`, `power`, `receiver`. The coverage uses both.
+   `kinds` tells the truth about the codes. A source whose tables give each of its codes sets `exact: true`, and `kinds` then lists each code. A group in `kinds` hides a code that no table gives. The sources of the NWS formats take the list from the rows of their tables (`NWS_ALERT_KINDS`, `SAME_KINDS` and `VTEC_KINDS`). A test compares the claims and the tables in the two directions. It fails for a claim with no row and for a row with no claim. A code that a source does not send is in a list with its reason.
+   An alert ends. A message with no expiry time gets a default end from its map (`defaultEnd` of the NWS formats):
+   - The end is the end of its event, when the message gives it.
+   - Without that end, it is the longest time of its kind (`eventSpan`) after the later of its sent time and its onset.
+   - The parameter `cap.defaultExpires` tells the basis: `event` or `kind`. A problem of the map tells of it too.
 4. **The ids are hashes of content.** The core gives the id functions in `ids.ts`. An adapter does not make its own ids.
    - `observationId`: the SHA-256 of the source id, the content type, the request URL and the body. The fetch time is not part of it, so a poll with no change gives the same id. The URL is the part that the `map` function reads. A URL with the time of the poll gives the URL with no time, and a test holds that `map` does not read the time.
-   - `reportId`: the SHA-256 of the source id, the source key and the sent time. A message with two or more reports adds the part of each report, for example the info block `info[1]` of a CAP message.
+   - `reportId`: the SHA-256 of the source id, the source key and the sent time. A message with two or more reports adds the part of each report, for example the info block `info[1]` of a CAP message. A CAP message also adds the mark of its sender, so two senders with one identifier give two ids.
    - `messageKey`: the SHA-256 of the incident report, the level, the person and the step. An episode after the first one is also in it.
    - The hash input is a JSON array that starts with the scheme `alerts-id/1` and the kind of id. Each copy of the system gives the same id.
 5. **The fixtures are real and contain no personal data.** Each adapter keeps recorded answers of its source in `fixtures/`, with the expected reports. The places of the tests are public places, not the places of a real person.
@@ -204,7 +264,7 @@ The rules of each adapter:
    - A list with no `asOf` counts as current.
 8. **The kinds are codes of the taxonomy.** Each kind that `map` gives is a code of `TAXONOMY`. A kind that the tables do not know is `other.unknown`, with a problem. A gate test of the adapter holds this rule with `unknownKinds`.
 
-The testkit gives one conformance suite, and each adapter passes it. The suite examines the laws of `map` on the fixtures and on mutated fixtures. It examines the outcomes of `fetch` behind a fault proxy: cut, delay, reset, 429, 500 and a changed body. It also examines the descriptor.
+The testkit gives one conformance suite. Its laws of a source (`brokenSourceLaws`) examine `describe`, `map` and `check` on real bodies, on cut bodies and on garbage. The laws run on `createSource` with a map function that throws any value, and on the sources of the testkit. The suite examines the outcomes of `fetch` behind a fault proxy: cut, delay, reset, 429, 500 and a changed body.
 
 ## The indicator contract
 
@@ -371,6 +431,8 @@ The default of `failAfter` is 2 fetches, the default of `staleAfter` is 3 interv
 
 An age check gives `age`, the age of the newest item, and `limit`, its hand limit (AL-207). The runtime keeps the last `CANARY_AGE_WINDOW` ages of each source. `liveCanaryLimit` gives the upper bound of the 0.99 quantile of the ages. The hand limit is its floor, and two times the hand limit is its ceiling. With fewer than 368 ages, the limit is the hand limit. The runtime judges each age check with this live limit before it writes the record.
 
+`ageCanary` of the core is the one age rule, and each source with an age check uses it. An item older than its limit fails with `late`. An item after the fetch passes only when the difference is at most `CANARY_CLOCK_SHARE` (a tenth) of the limit, and its age is 0. With a larger difference, a clock is wrong: the clock of the host or of the provider. Then the check fails with no `late`, no `age` and no `limit`, thus the source is `failing` and no live limit passes it. In a feed of many records, `newestAt` gives the newest record at or before the fetch, and `newestObserved` does the same for the observations of a fetch. Thus one record with a wrong date does not fail the source.
+
 A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds each time with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
 
 A gate holds the count of the canary failures of each source on recorded ages (`packages/runtime/src/canary-rate.test.ts`). It replays each record with the judge and the window of the runtime, and it fails when a source has more failures than the bound of its record. The script `packages/runtime/scripts/canary-rates.ts` prints the rate of each source from the file of the ages of a copy. With `--out`, it writes the records of the gate.
@@ -390,15 +452,18 @@ The cell is the copy of the system on one machine. Its internet link, its DNS re
 
 - A source counts when its health is in `policy.up`. The first policy counts `healthy` and `slow`. A source with no health is `unknown`.
 - A source covers a kind when one of its prefixes has the kind. A source of a part of the kind does not count.
+- A source with `exact: true` covers only the codes of its list. It does not cover a code below them.
+- The runtime examines the kinds of `coverageKinds`: each code that a source of the configuration claims, and each code of `DANGER_TO_LIFE_CODES`. The second list has each code at or below a kind of `LIFE_SAFETY_KINDS`. Thus a kind of danger to life that no source claims is a gap, and the health shows it.
+- A source with no exact list can claim a prefix, for example `met`. With codes below it in the list, the prefix has a row only at a place that such a source covers. At each other place, the codes show the gaps.
 - A source covers a place when its coverage is `global`, or when a code of its coverage holds a code of the place (`regionContains`).
-- With `containing`, the coverage adds the codes of the regions that hold each code of the place, and then their codes. The runtime gives `containingCodes` of the NWS format. A zone, a fire zone or a county gets its state (`state`) and its country (`iso3166`), and a county gets the code of the other system. A territory gets its own country code, not `US`. A marine zone gets no code. Thus a place with only a zone code has no false gap.
+- With `containing`, the coverage adds the codes of the regions that hold each code of the place, and then their codes. The runtime gives `containingCodes` of the NWS format. A zone, a fire zone or a county gets its state (`state`) and its country (`iso3166`), and a county gets the code of the other system. A territory gets its own country code, not `US`. A marine zone gets only its code of the other system: `GMZ650` and `077650` are one zone. It gets no state and no country. Thus a place with only a zone code has no false gap.
 - A SAME code of a part of a county does not hold the full county. This rule errs on the safe side for the coverage: a source of a part does not hide a gap.
 - A shape of the coverage covers a place when the shape contains the position of the place. The buffer does not count, as for the codes.
 - A shape covers no place with no position. A shape that `@mark1russell7/geo` refuses covers no place, so the coverage shows a gap.
 
 The coverage has these parts:
 
-- `independent`: the smallest count of outside failure domains whose faults stop each source of the kind that is up. At 2 or more, no single outside fault stops the coverage. The policy asks for 2 or more for each life-safety kind, none for a kind of context, and 1 for each other kind. A smaller count is a system report: `urgent` for a life-safety kind, and `life-safety` at zero during a watch or a warning at the place.
+- `independent`: the smallest count of outside failure domains whose faults stop each source of the kind that is up. At 2 or more, no single outside fault stops the coverage. The policy asks for 2 or more for each life-safety kind, none for a kind of context, and 1 for each other kind. A smaller count is a system report: `urgent` for a life-safety kind after its hold time, and `life-safety` at zero during a watch or a warning at the place.
 - `faults`: the domains of that smallest set. The report names them. A source with no domain in `dependsOn` gets its own domain `source:<id>`.
 - `proven`: the search of the smallest set ended. The count is a minimum hitting set, and `minimumHittingSet` of `@mark1russell7/collections/graph` calculates it exactly. When the search passes its budget, `proven` is false, and `coverageShort` gives true. A count that the search did not prove is not a pass.
 - `commonResources`: the cell resources that each of these sources uses. One fault of one of them stops all of these sources in this cell. The radio input and a second cell remove these common faults. The blindness formula of the design study uses them as the shared fault `c`.
@@ -415,7 +480,7 @@ The coverage has these parts:
 
 Each report has an observation: the canonical JSON of its facts. The log keeps it, as it keeps the observations of the sources.
 
-A health report has no area. Its subject is `{ system: "alerts.source", id: <source id> }`. So it goes only to a person who watches that subject in `PersonWatch.subjects`. Its kind is `system.health.<state>`, and it gets `notice` at most. The health of a source whose kinds are all kinds of context has the severity `minor` and the urgency `future`. So it gets `digest` at most.
+A health report has no area. Its subject is `{ system: "alerts.source", id: <source id> }`. So it goes only to a person who watches that subject in `PersonWatch.subjects`. Its kind is `system.health.<state>`, and it gets `notice` at most. The health of a source whose kinds are all kinds of context has the severity `minor` and the urgency `future`. So it gets `digest` at most. Each other health report also gets `digest` in its hold time. See "The hold times of the notices of the system".
 
 The health line of a source that comes back stays open for its clear time. Thus a source that flaps gives one incident, not one incident for each flap.
 
@@ -430,8 +495,32 @@ A coverage report has the area of the watched place, `{ type: "place", place }`.
 | Gap | Severity, urgency | Life-safety kind | Other kind |
 | --- | --- | --- | --- |
 | No independent source during a watch or a warning of the kind at the place | `extreme`, `immediate` | `life-safety` | `notice` |
-| Fewer independent sources than the policy needs | `severe`, `expected` | `urgent` | `notice` |
+| Fewer independent sources than the policy needs, during a threat of the kind or after the hold time | `severe`, `expected` | `urgent` | `notice` |
+| The same gap in its hold time, with no threat of the kind | `minor`, `future` | `digest` | `digest` |
 | A count that the search did not prove | `moderate`, `expected` | `notice` | `notice` |
+
+The snapshot option `coverageGroups` puts the gaps of one place in groups, and the runtime uses it. One fault of the network then gives a small number of messages, not one message for each kind.
+
+- The gaps of danger to life of one grade are one line with the kind `system.coverage.life-safety` (`LIFE_COVERAGE_KIND`). Its text names each kind and the faults that stop its sources. It has the level of the gap of one such kind.
+- A gap that is `extreme` keeps its own line. Thus the loss of all the sources during a threat is always one message of its own.
+- A gap with no known start is in a line of its own group. Such a gap comes from the configuration, not from a fault.
+- A kind stays in its open line while its grade stays the same.
+- The loss of the last source of a kind of danger to life is the exception (`coverageStops`). After the hold time, such a kind goes to a new line with a new message. Thus a person who acknowledged a smaller gap hears that no source is up.
+- A rule or a mute for `system.coverage.<kind>` matches only a line of that one kind. To match also a line of more kinds, name `system.coverage.life-safety` or `system.coverage`.
+
+A gap with no threat has a hold time, because a short loss of the line of a host fails two reads and then ends. On 2026-12-30, three such losses ended after approximately one minute each.
+
+- The hold time is the field `coverageHold` of the configuration, in milliseconds. The default is 5 minutes (`DEFAULT_COVERAGE_HOLD`), five times the length of these losses. At 0, a gap has no hold time.
+- This time is for a gap with no source that is up. While one source is up, the system can still warn. Then the runtime uses the hold time of the rules of the system: 1 hour.
+- When the last source of such a gap stops, the hold time of 5 minutes starts at that stop. The facts of the line have it in the field `stopped`.
+- In the hold time, the line is in the log, and it sends no push. After the hold time, an `update` makes the line `severe`. The runtime wakes at that time (`coverageHoldAt`), also when no fetch is due.
+- The hold time starts at the first failed read (`downSince`), not at the read that makes the source `failing`. With more sources than the policy needs, it starts at the fault that made the count too small (`coverageLosses`).
+- A gap with no known start is a gap of the configuration. Its hold time starts at its first snapshot.
+- The facts of the line have the start in the field `since`. Thus a restart does not start the hold time again.
+- A threat of the kind at the place ends the hold time at once. A line that told of its gap gets no new hold time.
+- A source that comes back ends the gap. Its next gap gets a new hold time.
+- A source with an interval of the hold time or more is `failing` only after the hold time. Then its two failed reads are that far apart, and its gap is `severe` at once.
+- The counter `alerts.coverage.reports` counts the coverage reports by their state: `held`, `severe`, `unproven` or `ended`. One gap can give more than one report. The counter names no kind and no place.
 
 A quota report has no area. Its subject is `{ system: "alerts.channel", id: <channel id> }`. Its kind is `system.quota.<stage>`, and it gets `notice` at most. `quotaStages` gives the stages that a quota reached, and each stage is one line:
 
@@ -775,6 +864,34 @@ A down-channel report has no area. Its subjects are the channel (`alerts.channel
 The assessment policy holds five system classes, and each class admits only the status `system`. The class `system-drill` holds the drill runs, and it reaches `life-safety`. The class `system-escalation` holds the exhausted escalations, and it also reaches `life-safety`. The class `system-tell` holds the messages of the operator (`system.tell.<class>`, AL-92). It reaches `urgent` at most. A class can name its statuses. Else the statuses of the policy apply. The NWS kinds `system.test` and `system.admin` are not in these classes, so the policy statuses apply to them.
 
 The policy also holds the class `context`. Its kinds are `CONTEXT_KINDS`: the service alerts of public transit, `transport.transit`. Each lookup of its table gives `none`. So no person gets these reports, and the map and the log keep them. A feed of one large network has many alerts each day. The count of its alerts is a reading of an indicator. A policy of the configuration can give the kinds a level.
+
+#### The hold times of the notices of the system
+
+In the first night with phone messages, 2027-01-01, three messages went to the phone. Two told of a fault of one feed that ended after some minutes. One told that the program was blocked for 1.0 second. No message told of a danger. Messages with no use teach a person to ignore the phone.
+
+Thus a notice of the system goes to the daily digest first. It goes to the phone when its fault holds for the time of its rule, or when a warning cannot go out. The rules are data (`DEFAULT_SYSTEM_HOLDS`), and the first rule with a prefix of the kind applies:
+
+| Kinds | Hold time | Reason |
+| --- | --- | --- |
+| `system.channel`, `system.quota.reserve`, `system.quota.spent`, `system.balance.empty`, `system.limit`, `system.escalation` | 0 | A warning cannot go out, or it did not reach its person. |
+| `system.drill`, `system.status`, `system.place`, `system.health.observe-life-safety` | 0 | A person asked for these messages, or they tell of a real warning. |
+| `system.redundancy.stopped` | 5 minutes | A function of the alert chain has no path. |
+| `system.loop` | 30 seconds of blocks in 1 hour | The supervisor can stop a runtime that is blocked for that time. |
+| `system.clock`, `system.log.recovered`, `system.copy.oom` | `digest` | The event is over, thus it never goes to the phone. |
+| `system` | 1 hour | Each other fault, for example one feed that is down. |
+
+- The field `systemHolds` of the configuration puts its own rules before these rules. A rule is `{ "kinds": ["system.health"], "hold": 1800000 }`. The value `digest` keeps the notices of the rule away from the phone.
+- In the hold time, a report is `minor` and `future`, thus it gets `digest`. Its parameter `hold` (`HOLD_PARAMETER`) has the start of the fault.
+- At the end of the hold time, an `update` gives the real severity. The runtime wakes at that time (`holdAt` of the step), also when no fetch is due.
+- The facts of the line have the start in the field `hold`. Thus a restart does not start the hold time again.
+- The hold time of a source that is down starts at its first failed read. A source that is up again in its clear time stays in the digest, and its next fault gets a new hold time.
+- A line that told its real severity before gets no second message.
+- A source gets no message of its own while a line of the coverage tells of a loss that the source is a part of. A gap of the configuration or a loss of other sources hides no source.
+- Two losses of one start are one fault. When one of them has no source up, the two losses go to the phone in one message after 5 minutes.
+- A rule for `system.coverage.life-safety` applies to each kind of danger to life.
+- A fault that ends in its hold time is in the next digest, with the words "It ended.".
+- The snapshot of `systemReports` takes the rules in the optional field `holds`. Without it, each report has its real severity at once, and only a loss of the coverage has a hold time.
+- The counter `alerts.system.reports` counts the reports by their state and the class of their kind. The state is `held`, `told`, `digest` (a notice that is always minor) or `ended`. The counter names no source and no place.
 
 ### Lateness across sources
 
@@ -1306,6 +1423,24 @@ The repeated ends of one copy are one incident of its first check (`repeated-end
 - A cloud copy runs far from the places. Thus one storm or one power cut does not stop the two copies.
 - A change of the supervisor needs a restart of the unit. The section "The deploy of new code" tells the steps.
 
+## The mutation run
+
+The lane file `mutation.json` names the packages whose tests have a mutation score, and the lowest score of each one. The section "Mutation" of [`CI.md`](../CI.md) tells how the lane works.
+
+No workflow starts the lane yet, so CI does not hold these scores. The patch `notes/mutation-lane.patch` adds the workflow. To start the lane in CI, a maintainer does these steps:
+
+1. Start `git apply notes/mutation-lane.patch`.
+2. Delete the patch and this step list.
+3. Start one full run, and compare each score with its lowest score.
+
+To calculate the score of one package on a computer, for example `fetch`, use these commands:
+
+```sh
+pnpm exec rigor-mutation config fetch --out "$PWD/packages/fetch/reports/mutation/stryker.json"
+cd packages/fetch && pnpm exec stryker run reports/mutation/stryker.json
+cd ../.. && pnpm exec rigor-mutation scores fetch
+```
+
 ## The taxonomy
 
 `TAXONOMY` of the core holds each kind code, its plain name and a summary of one sentence. A code is dotted, for example `met.flood.flash`.
@@ -1654,11 +1789,12 @@ The core function `planDigests` gives the digests at a time (AL-64). A digest is
 - Each step of the policy sends one message on its channel. The field `at` of the step adds a wait after the digest time.
 - In a gap of the local time, the digest time is the end of the gap. When the local time goes back, the digest time is the first such instant.
 
-The digest time of a pass is the last digest time at or before the time of the pass. A digest tells two kinds of incidents:
+The digest time of a pass is the last digest time at or before the time of the pass. A digest tells these incidents:
 
 - Each live incident at the level `digest` for the person. The system got it at or before the digest time. A later incident waits for the next digest.
 - Each incident that a quiet push of `notice` or `urgent` told in the quiet window, after the digest time before. Thus the morning digest tells again what came in the night.
 - Each incident that the send limit held or the throttle stopped after the digest time before, when the person has no message of the incident (AL-72).
+- Each fault of the system that ended in its hold time and that no digest told. It started after the second digest time before.
 
 The rules of the entries:
 
@@ -1668,7 +1804,7 @@ The rules of the entries:
 - Thus the next digest tells the new state of an updated line, for example a cut line with a new held incident.
 - A digest of the same digest time that told an incident of the night keeps it out.
 - A held incident has the highest level of its holds. A digest of the same digest time that told it keeps it out.
-- The entries go from the highest level to the lowest, then from the earliest receipt.
+- The entries go from the highest level to the lowest, then from the earliest receipt. The faults of the system that ended come last in their level.
 - A digest with no entry sends nothing.
 - A runtime that was down at the digest time sends the digest when it comes back, until the next digest time.
 
@@ -1866,6 +2002,7 @@ The loop of the runtime is the worker `passes`:
 - The worker does one pass at a time. After a pass, it sleeps until the wake time of the pass, or until `wake()`.
 - The function `loopTimes` gives the times of the loop from the limits of the runtime. No time of the loop is set by hand.
 - The bound of a pass is the longest fetch limit, plus two calls of the delivery. A failed pass waits its retry, and the wait doubles up to the shortest interval of a source.
+- A pass has at most `FETCHES_AT_ONCE` (1,000) fetches in flight. A live copy has far fewer sources, so each due fetch starts at once. Only a start of the capacity lab reaches this number.
 - The loop reads two clocks. The monotonic clock of the lifecycle gives its waits and its bounds. The wall clock gives the instants of the runtime.
 - A test gives `fakeClock` and `fakeWallClock` of `@mark1russell7/algebra/clock`.
 
@@ -1924,6 +2061,23 @@ The field `news` of `copy.json` starts the news reader (AL-34). With the field `
 - A cap with no rule id stops the start. A rule id with no organization also stops the start of a copy with a cap.
 - One read of the ladder is one request at most. The ladder holds the worst cost of that request in `quotas.sqlite` before the request goes. Thus the port asks no second time after a failure.
 - Each call has a client span `chat <model>` and points of the histograms `gen_ai.client.operation.duration` and `gen_ai.client.token.usage`. A failed call also has `error.type`. The signals hold no text of the news.
+
+A script and a procedure make the records of a test of the news reader. No record holds the title or the address of an article:
+
+- `scripts/news-compare.ts` compares the ladder with one model at low effort on the labelled items, with the real models. It costs money, and `--cap` is the most that it costs. An item that a model did not read gives no verdict, and the record has the cause. With the settings of `otel.env`, the script exports its signals. The comparison has the span, the log record and the histogram of a call, with the outcome in `alerts.news.compare.outcome`.
+- The procedure `alerts.news.week` gives each report of the news source in the last days, with its kind, its place and its probability: `POST /tell/alerts.news/week`, on the listener of the intake of the operator. Only the token of `tell.token` gets it. The input is `{ days }`, from 1 to 31, and the default is 7.
+- The record of `alerts.news.week` counts the articles that the reader kept with no point, because they give no report. With a cap, it has the spend of the month. The field `read` is `false` for a window with no good fetch.
+- The span, the log record and the histogram of `alerts.news.week` have the outcome in `alerts.news.week.outcome`.
+
+A procedure gives the ask to the owner for the next copy, from the front file of `placement-plan.ts` in the private folder:
+
+- The procedure `alerts.placement.ask` reads `placement-front.json`: `POST /tell/alerts.placement/ask`, on the listener of the intake of the operator. Only the token of `tell.token` gets it. It has no input.
+- An ask has the provider, the region, the cost, the steps, the limit of cost of a month and the rights of the key. Its provider has no live copy.
+- The answer has `ok: false` and a list `holds` when the front does not carry an ask. An assumed shared need, no joint measure, no limit of cost, a failed price read and a front older than 7 days each hold it.
+- The list `open` of an ask names what it does not settle. Examples are a limit that the provider does not hold, and a provider with no measured chance.
+- The option `--cost-limit` of `placement-plan.ts` gives the limit of cost. A spend entry of a channel provider holds the ask.
+- The procedure opens no account and calls no provider. No account and no cost exists before the answer of the owner.
+- The signals have the outcome in `alerts.placement.ask.outcome`: `ready` or `held`. The span and the log record have the codes of the causes in `alerts.placement.ask.holds`. No signal names a provider.
 
 The environment gives `PORT` (8080), `PROBE_PORT` (9090) and `SERVICE_PROFILE` (`local`, `daemon` or `pod`). The folder `ALERTS_HOME` (`.alerts` in the home folder) holds the private files: `config.json`, `secrets.env`, the log `runtime.sqlite` and the outlines of the zones `shapes.sqlite`. It also holds the counts of the quotas, `quotas.sqlite`, the use reads of the caps, `use.json`, and the copy of the transit catalog, `transit-catalog.json`. The file `canary-ages.json` holds the measured ages of the canary checks, and `request-times.json` holds the measured times of the requests. The file `kept-pages.json` names the status pages with no history that the runtime reads, for example `{"pages": ["hetzner"]}`. The file `kept-reports.json` holds their reports. After 30 days of reads, they give a measured input of the placement. No repository holds them. A problem of `secrets.env` names its line and its key, and no value. The output of a failed pass shows no value of `secrets.env`.
 
@@ -2849,7 +3003,8 @@ A deploy of new code does not change the live checkout (AL-89). The live path of
 - `loadStep` gives the load its empty home. `runStep` puts the variables of a step over the environment of the stage.
 - The stage and each of its programs run at the lowest priority of the processor.
 - On Linux, the install, the page, the bundles, the check and the load run in a scope of the user manager (`systemd-run --user --scope`).
-- The scope caps the memory of each step at a quarter of the memory of the host, and gives it the processor weight 10.
+- The scope gives each step the processor weight 10. Next to a live runtime, it caps the memory of the step at a quarter of the memory of the host.
+- When `deploy` stopped the runtime before the stage, the cap is the free memory less the reserve of the host. The cap is the quarter or more.
 - A nice value does not count against another `cgroup`. The scope is next to the runtime, thus its weight counts against the runtime.
 - A host with no scope runs the stage with only the low priority.
 - When each step passes, the stage writes its mark in `host/deploy.json`: the commit, the time and the checks.
@@ -2953,6 +3108,7 @@ The runtime:
 - The intake reads the JSON of OwnTracks, an open phone app: `_type` `location`, `lat`, `lon`, `acc` in meters and `tst` in seconds.
 - The intake ignores each other `_type`. It answers `[]`, the empty list of messages that OwnTracks reads.
 - The tracker id `tid` of OwnTracks is the `device` of the moving place. The intake refuses an unknown device with `BAD_REQUEST`.
+- Each call has a span, a log record and an entry of the histogram `rpc.server.call.duration`, with the outcome in `alerts.position.outcome`. They hold no position, no place and no device.
 - The text of a refusal holds no position.
 - `nextFix` decides if the intake keeps a fix. The intake records the cause of the last refused fix of each place.
 - The file `fixes.json` of the home keeps the last fix of each moving place. The runtime writes it atomically with the mode 0600.

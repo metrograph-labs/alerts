@@ -4,9 +4,8 @@
  * of a VTEC event. Thus the key of a report is the text of its header.
  */
 
-import { categoryOf, Problems, reportId, UNKNOWN_KIND, type Area, type Kind, type MapResult, type Observation, type Report, type SourceId, type Status } from "@mark1russell7/alerts";
-import { countyUgcOfSame, fromEventCode, NWS_ORIGIN, parseSameHeader, parseSameLocation, sameIssuedAt, stateOfSame, type SameHeader } from "@mark1russell7/alerts-format-nws";
-import { errorMessage } from "@mark1russell7/text";
+import { categoryOf, guardMap, Problems, reportId, type ObservationMap, UNKNOWN_KIND, type Area, type Kind, type MapResult, type Observation, type Report, type SourceId, type Status } from "@mark1russell7/alerts";
+import { COUNTRY_SAME, countyUgcOfSame, fromSameCode, isTestEvent, kindOfEvent, marineZoneOfSame, NWS_ORIGIN, parseSameHeader, parseSameLocation, sameIssuedAt, stateOfSame, type SameHeader } from "@mark1russell7/alerts-format-nws";
 
 /** The id of this source. */
 export const SOURCE_ID = "nwr" as SourceId;
@@ -22,19 +21,16 @@ export const ORIGIN_OF: Readonly<Record<string, string>> = {
   PEP: "same-pep",
 };
 
-/** The event codes of the tests. A demo (`DMO`) is an exercise. */
-const TESTS = new Set(["RWT", "RMT", "NPT"]);
-
-/** This function gives the status of a report of an event code. */
+/** This function gives the status of a report of an event code. A demo (`DMO`) is an exercise, and each other test code is a test. */
 export function statusOf(event: string): Status {
   if (event === "DMO") return "exercise";
-  return TESTS.has(event) ? "test" : "actual";
+  return isTestEvent(event) ? "test" : "actual";
 }
 
 /**
  * This function gives the areas of the location codes of a header. A county also gives its county UGC code, and a
- * part of a county also gives its full county. A full state gives its state code. The code `000000` is the whole
- * United States.
+ * part of a county also gives its full county. A full state gives its state code. A marine zone also gives its UGC code. The code
+ * `000000` is the whole United States.
  */
 export function areasOf(locations: readonly string[]): Area[] {
   const areas: Area[] = [];
@@ -45,7 +41,7 @@ export function areasOf(locations: readonly string[]): Area[] {
     areas.push({ type: "code", system, code });
   };
   for (const code of locations) {
-    if (code === "000000") {
+    if (code === COUNTRY_SAME) {
       add("iso3166", "US");
       continue;
     }
@@ -59,7 +55,7 @@ export function areasOf(locations: readonly string[]): Area[] {
     }
     // A place has the codes of full counties. Thus a part of a county also gives its full county, as a wider area.
     if (location.part !== "0") add("same", `0${location.state}${location.county}`);
-    const ugc = countyUgcOfSame(code);
+    const ugc = countyUgcOfSame(code) ?? marineZoneOfSame(code);
     if (ugc !== undefined) add("ugc", ugc);
   }
   return areas;
@@ -67,12 +63,12 @@ export function areasOf(locations: readonly string[]): Area[] {
 
 /** This function gives the kind of an event code. An unknown code is a lossy problem, and its kind is the unknown kind. */
 function kindOf(header: SameHeader, problems: Problems): Kind {
-  const found = fromEventCode(header.event);
+  const found = fromSameCode(header.event);
   if (found === undefined) {
     problems.add("event", `the kind tables do not know the event code ${header.event}`);
     return { code: UNKNOWN_KIND, label: header.event };
   }
-  return found.significance === undefined ? { code: found.code, label: found.label } : { code: found.code, significance: found.significance, label: found.label };
+  return kindOfEvent(found);
 }
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
@@ -120,10 +116,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the weather radio source to a report. The body is the text of one header. The
  * function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

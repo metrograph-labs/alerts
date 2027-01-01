@@ -1,0 +1,72 @@
+{
+  "reports": [
+    {
+      "id": "3d06f9fb2bf6e95195969efb2ade0d045f848e441b10959132af976ad99d4d5c",
+      "source": "test-nu",
+      "origin": "nu-met",
+      "key": "urn:oid:2.49.0.1.570.0.2026.10.16.1.37.10",
+      "references": [
+        "urn:oid:2.49.0.1.570.0.2026.10.16.1.33.25"
+      ],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "56aa55106910d05686d66e520d6b0e0ccc7e166e2fac73e29dbf5af063e09272"
+        }
+      ],
+      "status": "actual",
+      "op": "update",
+      "kind": {
+        "code": "met.drought",
+        "label": "drought"
+      },
+      "categories": [
+        "met"
+      ],
+      "severity": "severe",
+      "urgency": "immediate",
+      "certainty": "observed",
+      "response": [
+        "monitor"
+      ],
+      "sent": 1792114630000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "circle",
+          "center": [
+            -169.8619,
+            -19.0487
+          ],
+          "radiusKm": 14
+        }
+      ],
+      "about": [],
+      "sender": "Niue Meteorological Service",
+      "headline": "Drought: YELLOW ALERT REMAINS IN FORCE FOR NIUE",
+      "observation": "test-observation",
+      "parameters": {
+        "eventCode.OET:v1.2": [
+          "OET-063"
+        ],
+        "scope": [
+          "Public"
+        ],
+        "language": [
+          "en"
+        ],
+        "contact": [
+          "Niue Meteorological Service"
+        ],
+        "cap.sender": [
+          "8f64475090b4d25a938f6e5a8af94ef2c11fe4ac5c53f579680c604fc99ae93a"
+        ]
+      },
+      "expires": 1793322000000,
+      "areaText": "Niue Island",
+      "description": "Dry and windy conditions continue across Niue. Below-normal rainfall is forecast for the next three months, while strong winds may further increase the risk of bushfires.",
+      "instruction": "Use water wisely and avoid unnecessary water use. Avoid activities that could start a fire and follow the Yellow Alert and fire ban advice issued by NDMO."
+    }
+  ],
+  "problems": []
+}

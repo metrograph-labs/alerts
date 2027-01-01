@@ -6,10 +6,9 @@
  * takes its key only in the query. Thus the fetch removes the key from each URL and each message that it gives.
  */
 
-import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Observation } from "@mark1russell7/alerts";
-import { createRequester, dataGovFailure, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { redactSecrets } from "@mark1russell7/text/redact";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import { type FetchFailure, type FetchOutcome, type FetchSignal, type Observation } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, failureByCode, MALFORMED_BODY, type DocumentAnswer, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import type { PriceProvider, PriceRequest } from "./provider.ts";
 import type { Point } from "./rule.ts";
@@ -47,8 +46,12 @@ export interface PriceFetchOptions {
   readonly limits?: RequestLimits;
 }
 
-/** The read of one request: one body for each series, or the failure. */
-type RequestRead = { readonly ok: true; readonly bodies: readonly string[]; readonly whole: boolean; readonly url: string; readonly status: number; readonly latency: number } | { readonly ok: false; readonly failure: FetchFailure };
+/** The value of one answer: one body for each series with a point. */
+interface PriceBodies {
+  readonly bodies: readonly string[];
+  /** True: each series of the request has a point, and each point is valid. */
+  readonly whole: boolean;
+}
 
 /**
  * This function makes the fetch function of a provider. The fetch does not throw for a failure of the source: it gives `{ ok: false }`. It
@@ -57,7 +60,6 @@ type RequestRead = { readonly ok: true; readonly bodies: readonly string[]; read
  */
 export function createPriceFetch(provider: PriceProvider, options: PriceFetchOptions): (signal?: FetchSignal) => Promise<FetchOutcome> {
   const { id } = provider.descriptor;
-  const secrets = options.apiKey === undefined ? [] : [options.apiKey];
   const key = options.apiKey === undefined ? "" : `&api_key=${encodeURIComponent(options.apiKey)}`;
   const requester = createRequester({
     source: id,
@@ -68,37 +70,32 @@ export function createPriceFetch(provider: PriceProvider, options: PriceFetchOpt
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
-    secrets,
+    secrets: options.apiKey === undefined ? [] : [options.apiKey],
+    ...(provider.failures === undefined ? {} : { refine: failureByCode(provider.failures) }),
   });
-  const conditions = new Map<string, Condition>();
-  const kept = new Map<string, { readonly bodies: readonly string[]; readonly whole: boolean }>();
+  // The path of a request changes from day to day, so the reader keeps one answer for each stable path.
+  const reader = createDocumentReader<PriceBodies>(requester, { keep: "value" });
 
-  async function readOne(request: PriceRequest, signal: FetchSignal | undefined): Promise<RequestRead> {
-    const requested = await requester.get({ path: `${request.path}${key}`, what: request.what, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
-    const { answer, latency } = requested;
-    const url = redactSecrets(requested.url, secrets);
-    const fail = (kind: "network" | "server", message: string): RequestRead => {
-      // A body that is not the series must not be the base of a later 304.
-      conditions.delete(requested.url);
-      return { ok: false, failure: { kind, message: `${message}: ${url}` } };
-    };
-    if (answer.classified.outcome === "not-modified") {
-      const last = kept.get(request.stable);
-      return last === undefined ? fail("network", "a 304 answer with no earlier full answer") : { ok: true, url, status: 304, latency, ...last };
-    }
-    const read = provider.read(answer.reply.body);
-    if (read === "cut") return fail("network", "truncated or malformed body");
-    if (read === "other") return fail("server", "the answer is not a list of prices, so the format changed");
-    const bodies = request.series.flatMap(({ id: series, code }) => {
-      const points = read.points.get(code);
-      return points === undefined ? [] : [JSON.stringify({ series, points } satisfies SeriesBody)];
-    });
-    if (bodies.length === 0) return fail("server", "the answer has no price of the series");
-    const result = { bodies, whole: read.invalid === 0 && bodies.length === request.series.length };
-    kept.set(request.stable, result);
-    return { ok: true, url, status: answer.reply.status, latency, ...result };
-  }
+  const readOne = (request: PriceRequest, signal: FetchSignal | undefined): Promise<DocumentAnswer<PriceBodies>> =>
+    reader.get(
+      {
+        name: request.stable,
+        path: `${request.path}${key}`,
+        what: request.what,
+        parse: ({ body }) => {
+          const read = provider.read(body);
+          if (read === "cut") return MALFORMED_BODY;
+          if (read === "other") return { ok: false, kind: "server", message: "the answer is not a list of prices, so the format changed" };
+          const bodies = request.series.flatMap(({ id: series, code }) => {
+            const points = read.points.get(code);
+            return points === undefined ? [] : [JSON.stringify({ series, points } satisfies SeriesBody)];
+          });
+          if (bodies.length === 0) return { ok: false, kind: "server", message: "the answer has no price of the series" };
+          return { ok: true, value: { bodies, whole: read.invalid === 0 && bodies.length === request.series.length } };
+        },
+      },
+      signal,
+    );
 
   return async (signal) => {
     const observations: Observation[] = [];
@@ -112,12 +109,9 @@ export function createPriceFetch(provider: PriceProvider, options: PriceFetchOpt
         continue;
       }
       answered += 1;
-      whole &&= read.whole;
-      const fetched = options.pace.now();
-      for (const body of read.bodies) {
-        const observed = observationId({ source: id, contentType: PRICE_CONTENT_TYPE, url: `${requester.baseUrl}${request.stable}`, body });
-        observations.push({ id: observed, source: id, fetched, contentType: PRICE_CONTENT_TYPE, body, transport: { url: read.url, status: read.status, latency: read.latency } });
-      }
+      whole &&= read.value.whole;
+      const idUrl = `${requester.baseUrl}${request.stable}`;
+      observations.push(...read.value.bodies.map((body) => read.observation({ contentType: PRICE_CONTENT_TYPE, body, idUrl })));
     }
     if (failure !== undefined && answered === 0) return { ok: false, failure };
     return { ok: true, observations, complete: failure === undefined && whole };

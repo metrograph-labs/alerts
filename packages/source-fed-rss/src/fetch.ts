@@ -6,11 +6,11 @@
  * the other feed: the outcome is then not complete. The fetch fails when no feed answers.
  */
 
-import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Observation } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { type FetchFailure, type FetchOutcome, type FetchSignal, type Observation } from "@mark1russell7/alerts";
+import { acceptAny, createDocumentReader, createRequester, type DocumentAnswer, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import { plainText } from "@mark1russell7/text/plain-text";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { RELEASE_LIFE_MS, SOURCE_ID, type ReleaseBody } from "./map.ts";
 import { FEEDS, type FeedName } from "./release.ts";
@@ -48,14 +48,18 @@ export function feedPath(feed: FeedName): string {
 export function releaseBody(feed: FeedName, entry: FeedEntry): ReleaseBody | undefined {
   const key = entry.link ?? entry.id;
   const title = plainText(entry.title);
-  const time = entry.updated === undefined ? Number.NaN : Date.parse(entry.updated);
-  if (key === undefined || title === undefined || !Number.isFinite(time)) return undefined;
+  const { time } = entry;
+  if (key === undefined || title === undefined || time === undefined) return undefined;
   const summary = plainText(entry.summary);
   return { feed, key, title, time: new Date(time).toISOString(), ...(summary === undefined ? {} : { summary }) };
 }
 
-/** The read of one feed: its releases, or the failure. */
-type FeedRead = { readonly ok: true; readonly url: string; readonly status: number; readonly latency: number; readonly releases: readonly ReleaseBody[]; readonly whole: boolean } | { readonly ok: false; readonly failure: FetchFailure };
+/** The releases of one feed. */
+interface FeedReleases {
+  readonly releases: readonly ReleaseBody[];
+  /** True: each entry of the feed is a release. */
+  readonly whole: boolean;
+}
 
 /**
  * This function makes the fetch function. The fetch does not throw for a failure of the source: it gives `{ ok: false }`. It throws only
@@ -72,31 +76,23 @@ export function createFedFetch(options: FedFetchOptions): (signal?: FetchSignal)
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
   });
-  const conditions = new Map<string, Condition>();
-  const kept = new Map<FeedName, { readonly releases: readonly ReleaseBody[]; readonly whole: boolean }>();
+  const reader = createDocumentReader<FeedReleases>(requester, { keep: "value" });
 
-  async function readOne(feed: FeedName, signal: FetchSignal | undefined): Promise<FeedRead> {
-    const requested = await requester.get({ path: feedPath(feed), what: `the feed ${feed}`, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      const last = kept.get(feed);
-      if (last !== undefined) return { ok: true, url, status: 304, latency, ...last };
-      conditions.delete(url);
-      return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-    }
-    const read = readFeed(answer.reply.body);
-    if (!read.ok || read.entries.length === 0) {
-      // A body that is not the feed must not be the base of a later 304.
-      conditions.delete(url);
-      const failure: FetchFailure = !read.ok && read.malformed ? { kind: "network", message: `truncated or malformed feed: ${url}` } : { kind: "server", message: `the answer is not a feed with releases: ${url}` };
-      return { ok: false, failure };
-    }
-    const releases = read.entries.flatMap((entry) => releaseBody(feed, entry) ?? []);
-    const whole = releases.length === read.entries.length;
-    kept.set(feed, { releases, whole });
-    return { ok: true, url, status: answer.reply.status, latency, releases, whole };
-  }
+  const readOne = (feed: FeedName, signal: FetchSignal | undefined): Promise<DocumentAnswer<FeedReleases>> =>
+    reader.get(
+      {
+        path: feedPath(feed),
+        what: `the feed ${feed}`,
+        parse: ({ body }) => {
+          const read = readFeed(body);
+          if (!read.ok && read.malformed) return MALFORMED_BODY;
+          if (!read.ok || read.entries.length === 0) return { ok: false, kind: "server", message: "the answer is not a feed with releases" };
+          const releases = read.entries.flatMap((entry) => releaseBody(feed, entry) ?? []);
+          return { ok: true, value: { releases, whole: releases.length === read.entries.length } };
+        },
+      },
+      signal,
+    );
 
   return async (signal) => {
     const observations: Observation[] = [];
@@ -110,14 +106,9 @@ export function createFedFetch(options: FedFetchOptions): (signal?: FetchSignal)
         continue;
       }
       answered += 1;
-      whole &&= read.whole;
-      const fetched = options.pace.now();
-      for (const release of read.releases) {
-        if (fetched - Date.parse(release.time) >= RELEASE_LIFE_MS) continue;
-        const body = JSON.stringify(release);
-        const id = observationId({ source: SOURCE_ID, contentType: RELEASE_CONTENT_TYPE, url: read.url, body });
-        observations.push({ id, source: SOURCE_ID, fetched, contentType: RELEASE_CONTENT_TYPE, body, transport: { url: read.url, status: read.status, latency: read.latency } });
-      }
+      whole &&= read.value.whole;
+      const live = read.value.releases.filter((release) => read.fetched - Date.parse(release.time) < RELEASE_LIFE_MS);
+      observations.push(...live.map((release) => read.observation({ contentType: RELEASE_CONTENT_TYPE, body: JSON.stringify(release) })));
     }
     if (failure !== undefined && answered === 0) return { ok: false, failure };
     return { ok: true, observations, complete: failure === undefined && whole };

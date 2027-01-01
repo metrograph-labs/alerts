@@ -16,10 +16,13 @@ const LAZY: Readonly<Record<string, string>> = {
 };
 
 // The modules of the runtime that load at the first call of a procedure. The first one brings the root entry of the collections.
-const FIRST_CALL = ["./gap-ledger.ts", "./drill-ledger.ts"];
+const FIRST_CALL = ["./gap-ledger.ts", "./drill-ledger.ts", "./news-week.ts", "./placement-ask.ts"];
 
 // The root entry of the collections: about 190 KB of source text, which the start of the runtime does not need.
 const COLLECTIONS_ROOT = "/node_modules/@mark1russell7/collections/build/index.js";
+
+// The version of the statistics in the URL of one of its files, from the name of its folder in the store of pnpm.
+const STATISTICS = /\/@mark1russell7\+rigor-statistics@([\d.]+)[^/]*\//u;
 
 /** This function gives the URLs of the files that a fresh Node process loads for the modules of this folder, in the order of the load. */
 async function loadedFiles(modules: readonly string[], use = ""): Promise<readonly string[]> {
@@ -56,12 +59,19 @@ describe("the modules that the start of a runtime loads", () => {
     expect(Object.keys(LAZY).filter((name) => names.has(name))).toEqual([]);
   });
 
+  it("loads one version of the statistics", { timeout: 60_000 }, async () => {
+    // The core and the collections use this package. With two versions in the lockfile, each start holds the code of the two.
+    const versions = new Set((await loadedFiles(["./index.ts", "./measured-start.ts"])).flatMap((url) => STATISTICS.exec(url)?.[1] ?? []));
+    // An old version of the collections brings the line 0.1. It comes with another package, as the check of the root entry tells.
+    expect([...versions].filter((version) => !version.startsWith("0.1."))).toHaveLength(1);
+  });
+
   it("loads the calculation of the ledgers at the first call, not at the start", { timeout: 60_000 }, async () => {
     const urls = FIRST_CALL.map((module) => new URL(module, import.meta.url).href);
     const start = ["./index.ts", "./measured-start.ts"];
     const [before, after] = await Promise.all([loadedFiles(start), loadedFiles([...start, ...FIRST_CALL])]);
     // The read finds the files of this folder: the start loads the procedures of the ledgers.
-    expect(before).toEqual(expect.arrayContaining(["./gap-ledger-call.ts", "./drill-ledger-call.ts"].map((module) => new URL(module, import.meta.url).href)));
+    expect(before).toEqual(expect.arrayContaining(["./gap-ledger-call.ts", "./drill-ledger-call.ts", "./news-week-call.ts", "./placement-ask-call.ts"].map((module) => new URL(module, import.meta.url).href)));
     expect(before.filter((url) => urls.includes(url))).toEqual([]);
     expect(after).toEqual(expect.arrayContaining(urls));
     // An older version of the collections can come with another package. Thus the check counts the files of the root entry.

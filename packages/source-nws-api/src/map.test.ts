@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { capMessageKey, type MapProblem, type Observation, type ObservationId, type Report } from "@mark1russell7/alerts";
+import { capMessageKey, incidents, normalize, type CorrelationKey, type MapProblem, type Observation, type ObservationId, type Report } from "@mark1russell7/alerts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { NWS_DESCRIPTOR } from "./descriptor.ts";
 import { mapObservation, SOURCE_ID } from "./map.ts";
-import { isSameCode, isUgcCode, mainVtec, NWS_ORIGIN, parseVtec, PHENOMENA, vtecKey, type Vtec } from "@mark1russell7/alerts-format-nws";
+import { DEFAULT_END_PARAMETER, eventSpan, isSameCode, isUgcCode, mainVtec, NWS_ORIGIN, parseVtec, PHENOMENA, vtecKey, type Vtec } from "@mark1russell7/alerts-format-nws";
 import { CAP_CATEGORIES, CAP_CERTAINTY, CAP_CERTAINTY_ALIASES, CAP_NOT_ALERTS, CAP_OPERATIONS, CAP_RESPONSES, CAP_SEVERITY, CAP_STATUS, CAP_URGENCY } from "@mark1russell7/alerts-format-cap";
 
 const FIXTURES = new URL("../fixtures/", import.meta.url);
@@ -168,6 +168,15 @@ describe("the map of broken alerts", () => {
     expect(problems).toContainEqual({ path, message, fatal: false, lossy: true });
   });
 
+  it("asks for no VTEC of a Law Enforcement Warning, which has the NWS code of the Lake Effect Snow Warning", () => {
+    const asked = (event: string): { kind: string | undefined; vtec: boolean } => {
+      const { report, problems } = mapOne(withProperties({ event, parameters: {}, eventCode: { NationalWeatherService: ["LEW"], SAME: ["LEW"] } }));
+      return { kind: report?.kind.code, vtec: problems.some((problem) => problem.path === "properties.parameters.VTEC") };
+    };
+    expect(asked("Law Enforcement Warning")).toEqual({ kind: "security.law-enforcement", vtec: false });
+    expect(asked("Lake Effect Snow Warning")).toEqual({ kind: "met.winter.lake-effect-snow", vtec: true });
+  });
+
   it("gives a lossy problem for an expired reference that is not sender, identifier and sent", () => {
     const parameters = { ...base.properties.parameters, expiredReferences: ["w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1,2026-11-14T10:00:00-06:00 broken"] };
     const { report, problems } = mapOne(withProperties({ parameters }));
@@ -212,19 +221,23 @@ describe("the map of broken alerts", () => {
 });
 
 describe("the region codes of an alert", () => {
-  // Each NWS alert has UGC and SAME codes. Until the home of geography matches shapes, only a code
-  // area matches a watch. Thus an alert with no valid code reaches nobody.
+  // Each NWS alert has UGC and SAME codes. An alert with no readable area goes to each place of the US.
   const base = feature("nws-flw.json");
   const withGeocode = (geocode: unknown): unknown => ({ ...base, properties: { ...base.properties, geocode } });
-  const NO_CODE = { path: "properties.geocode", message: "the alert has no valid region code: no watch can match it", fatal: true };
+  const NO_AREA = { path: "properties.geocode", message: "the area has no readable form: the alert goes to each place in the region of its source", fatal: false, lossy: true };
+  const NO_CODE = { path: "properties.geocode", message: "the alert has no valid region code", fatal: false, lossy: true };
+  const REGION = ["US", "PR", "GU", "AS", "VI", "MP", "FM", "MH", "PW"].map((code) => ({ type: "code", system: "source-region", code }));
   const codesOf = (report: Report | undefined): unknown[] => (report?.areas ?? []).filter((area) => area.type === "code");
 
-  it("gives a fatal problem, and no report, for an alert with no geocode", () => {
+  it("gives the region of the source to an alert with no geocode and no shape, and its shape to an alert with a shape", () => {
     const { geocode: _geocode, ...properties } = base.properties;
-    expect(mapOne({ ...base, properties })).toEqual({
-      report: undefined,
-      problems: [{ path: "properties.geocode", message: "the alert has no geocode", fatal: false, lossy: true }, NO_CODE],
-    });
+    const lost = { path: "properties.geocode", message: "the alert has no geocode", fatal: false, lossy: true };
+    const wide = mapOne({ ...base, geometry: null, properties });
+    expect(wide.report?.areas).toEqual(REGION);
+    expect(wide.problems).toEqual([lost, NO_AREA]);
+    const shaped = mapOne({ ...base, properties });
+    expect(shaped.report?.areas.map((area) => area.type)).toEqual(["polygon"]);
+    expect(shaped.problems).toEqual([lost, NO_CODE]);
   });
 
   it.each([
@@ -233,11 +246,20 @@ describe("the region codes of an alert", () => {
     ["a geocode that is not an object", 5, ["properties.geocode"]],
     ["codes of an unknown form", { UGC: ["TX-Z-123"], SAME: ["48019"] }, ["properties.geocode.UGC[0]", "properties.geocode.SAME[0]"]],
     ["empty lists", { UGC: [], SAME: [] }, []],
-  ])("gives a fatal problem, and no report, for %s", (_name, geocode, paths) => {
-    const { report, problems } = mapOne(withGeocode(geocode));
-    expect(report).toBeUndefined();
-    expect(problems.filter((problem) => !problem.fatal).map((problem) => problem.path)).toEqual(paths);
-    expect(problems.filter((problem) => problem.fatal)).toEqual([NO_CODE]);
+  ])("gives the region of the source and a lossy problem for %s and no shape", (_name, geocode, paths) => {
+    const { report, problems } = mapOne({ ...(withGeocode(geocode) as object), geometry: null });
+    expect(report?.areas).toEqual(REGION);
+    expect(problems.map((problem) => problem.path)).toEqual([...paths, NO_AREA.path]);
+    expect(problems.at(-1)).toEqual(NO_AREA);
+    expect(problems.some((problem) => problem.fatal)).toBe(false);
+  });
+
+  it("gives the region for a shape that the map cannot read and one bad code, and no region to a cancel", () => {
+    const bad = { ...(withGeocode({ UGC: ["TXZ123", "TX-Z-124"], SAME: ["048019"] }) as Record<string, any>), geometry: { type: "Polygon", coordinates: [] } };
+    expect(mapOne(bad).report?.areas.slice(-REGION.length)).toEqual(REGION);
+    const properties = (bad as Record<string, any>)["properties"];
+    const cancel = mapOne({ ...bad, properties: { ...properties, messageType: "Cancel", geocode: {} } }).report;
+    expect([cancel?.op, cancel?.areas]).toEqual(["cancel", []]);
   });
 
   it("keeps the valid codes of a report, and gives a problem for each code of an unknown form", () => {
@@ -252,9 +274,9 @@ describe("the region codes of an alert", () => {
     ]);
   });
 
-  it("gives a report with a valid region code, or a fatal problem, when one field of a recorded alert changes", () => {
+  it("gives a report with a readable area or the region of the source, or a fatal problem, when one field of a recorded alert changes", () => {
     const valid = (area: Report["areas"][number]): boolean =>
-      area.type !== "code" || (area.system === "ugc" || area.system === "ugc-fire" ? isUgcCode(area.code) : area.system === "same" && isSameCode(area.code));
+      area.type !== "code" || (area.system === "ugc" || area.system === "ugc-fire" ? isUgcCode(area.code) : area.system === "source-region" || (area.system === "same" && isSameCode(area.code)));
     const change = fc.constantFrom(...NAMES).chain((name) =>
       fc.tuple(
         fc.constant(name),
@@ -273,12 +295,25 @@ describe("the region codes of an alert", () => {
             : { ...source.properties, geocode: { ...source.properties.geocode, [inner]: value } };
         const result = mapObservation(observe(JSON.stringify({ ...source, properties })));
         const [report] = result.reports;
-        if (report !== undefined) return report.areas.some((area) => area.type === "code") && report.areas.every(valid);
+        if (report !== undefined) return (report.op === "cancel" || report.areas.length > 0) && report.expires !== undefined && report.areas.every(valid);
         // An acknowledgment or an error message of CAP is not an alert, and gives no report and no problem.
         const notAlert = outer === "messageType" && typeof value === "string" && ["ack", "error"].includes(value.trim().toLowerCase());
         return notAlert || result.problems.some((problem) => problem.fatal);
       }),
     );
+  });
+});
+
+describe("an alert with no expiry time", () => {
+  const base = feature("nws-flw.json");
+  const without = (fields: Record<string, unknown>): Report | undefined => mapOne({ ...base, properties: { ...base.properties, expires: undefined, ...fields } }).report;
+
+  it("ends at the end of its event, or after the longest time of its kind", () => {
+    const ends = "2027-01-02T00:00:00-06:00";
+    const known = without({ ends });
+    expect([known?.expires, known?.parameters[DEFAULT_END_PARAMETER]]).toEqual([Date.parse(ends), ["event"]]);
+    const open = without({ ends: null, onset: null, parameters: {} });
+    expect([open?.expires, open?.parameters[DEFAULT_END_PARAMETER]]).toEqual([Date.parse(base.properties.sent) + eventSpan("FL"), ["kind"]]);
   });
 });
 
@@ -421,25 +456,61 @@ describe("the map function", () => {
 });
 
 describe("the VTEC key at the new year", () => {
-  // Two messages of one event, made from a recorded alert. The first message starts the event on
-  // 31 December. The second one continues it on 1 January, with the start 000000T0000Z.
-  const base = feature("nws-bzw.json");
-  const message = (id: string, sent: string, messageType: string, vtec: string, references: unknown[]): unknown => ({
+  // Messages made from a recorded alert, with the VTEC, the times and the references of the test.
+  const base = feature("nws-faw.json");
+  const message = (id: string, sent: string, messageType: string, vtec: string, earlier: readonly any[], ugc?: string): any => ({
     ...base,
-    properties: { ...base.properties, id, sent, messageType, references, parameters: { ...base.properties.parameters, VTEC: [vtec] } },
+    properties: {
+      ...base.properties,
+      id,
+      sent,
+      messageType,
+      references: earlier.map(({ properties }) => ({ "@id": "x", identifier: properties.id, sender: "w-nws.webmaster@noaa.gov", sent: properties.sent })),
+      parameters: { ...base.properties.parameters, VTEC: [vtec] },
+      ...(ugc === undefined ? {} : { geocode: { UGC: [ugc] } }),
+    },
   });
-  const first = message("urn:oid:test.year.1", "2026-12-31T20:00:00+00:00", "Alert", "/O.NEW.PAFG.BZ.W.0099.261231T2100Z-270101T1600Z/", []);
-  const second = message("urn:oid:test.year.2", "2027-01-01T03:00:00+00:00", "Update", "/O.CON.PAFG.BZ.W.0099.000000T0000Z-270101T1600Z/", [
-    { "@id": "x", identifier: "urn:oid:test.year.1", sender: "w-nws.webmaster@noaa.gov", sent: "2026-12-31T20:00:00+00:00" },
-  ]);
+  const vtecOf = (body: unknown): readonly CorrelationKey[] => (mapOne(body).report?.correlation ?? []).filter((key) => key.system === "vtec");
 
-  it("gives two keys, and the CAP reference still links the two reports", () => {
-    const one = (mapOne(first)).report;
-    const two = (mapOne(second)).report;
-    const vtecOf = (report: Report | undefined) => report?.correlation.filter((key) => key.system === "vtec");
-    expect(vtecOf(one)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
-    expect(vtecOf(two)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2027" }]);
-    expect(two?.references).toContain(one?.key);
+  it("gives one key to the messages of one event before and after the new year", () => {
+    const first = message("urn:oid:test.year.1", "2026-12-31T20:00:00+00:00", "Alert", "/O.NEW.PAFG.BZ.W.0099.261231T2100Z-270101T1600Z/", []);
+    const second = message("urn:oid:test.year.2", "2027-01-01T03:00:00+00:00", "Update", "/O.CON.PAFG.BZ.W.0099.000000T0000Z-270101T1600Z/", [first]);
+    expect(vtecOf(first)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
+    expect(vtecOf(second)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
+    expect(mapOne(second).report?.references).toContain("urn:oid:test.year.1");
+  });
+
+  it("reads the old year from the expired references", () => {
+    const first = message("urn:oid:test.year.1", "2026-12-31T20:00:00+00:00", "Alert", "/O.NEW.PAFG.BZ.W.0099.261231T2100Z-270101T1600Z/", []);
+    const second = message("urn:oid:test.year.2", "2027-01-01T03:00:00+00:00", "Update", "/O.CON.PAFG.BZ.W.0099.000000T0000Z-270101T1600Z/", []);
+    second.properties.parameters.expiredReferences = [`w-nws.webmaster@noaa.gov,urn:oid:test.year.1,${first.properties.sent as string}`];
+    expect(vtecOf(second)).toEqual([{ system: "vtec", id: "PAFG.BZ.W.0099.2026" }]);
+  });
+
+  it("gives no key to a message of the first days of a year that tells nothing about the first message", () => {
+    const added = message("urn:oid:test.year.3", "2027-01-05T03:00:00+00:00", "Alert", "/O.EXA.KMLB.FL.W.0003.270105T0300Z-270110T1600Z/", []);
+    expect(vtecOf(added)).toEqual([]);
+    expect(mapOne(added).problems).toEqual([]);
+  });
+
+  // The real flood warnings of the San Francisco Bay Area at the new year of 2023. Warning 4 of 2022 was for Alameda
+  // County. It was in effect when warning 4 of 2023 started for San Mateo County and Santa Clara County.
+  const alameda = [
+    message("urn:oid:mtr.2022.1", "2022-12-31T17:00:00+00:00", "Alert", "/O.NEW.KMTR.FA.W.0004.221231T1700Z-221231T2200Z/", [], "CAC001"),
+  ];
+  alameda.push(message("urn:oid:mtr.2022.2", "2022-12-31T21:49:00+00:00", "Update", "/O.EXT.KMTR.FA.W.0004.000000T0000Z-230101T0000Z/", alameda.slice(), "CAC001"));
+  alameda.push(message("urn:oid:mtr.2022.3", "2022-12-31T23:50:00+00:00", "Update", "/O.EXT.KMTR.FA.W.0004.000000T0000Z-230101T0200Z/", alameda.slice(), "CAC001"));
+  alameda.push(message("urn:oid:mtr.2022.4", "2023-01-01T01:46:00+00:00", "Update", "/O.EXT.KMTR.FA.W.0004.000000T0000Z-230101T0400Z/", alameda.slice(), "CAC001"));
+  const sanMateo = message("urn:oid:mtr.2023.1", "2023-01-01T02:40:00+00:00", "Alert", "/O.NEW.KMTR.FA.W.0004.230101T0240Z-230101T0545Z/", [], "CAC081");
+
+  it("keeps a new warning apart from the old warning with the same number", () => {
+    const reports = [...alameda, sanMateo].map((body) => mapOne(body).report).filter((report) => report !== undefined);
+    expect(reports).toHaveLength(5);
+    const now = Date.parse("2023-01-01T02:45:00Z");
+    const apart = incidents(normalize({ reports }), now);
+    expect(apart.map((incident) => incident.reports.length).sort()).toEqual([1, 4]);
+    // The last message of the old warning is alone after a restart with an empty store.
+    expect(incidents(normalize({ reports: reports.slice(3) }), now)).toHaveLength(2);
   });
 });
 

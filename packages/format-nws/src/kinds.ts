@@ -1,10 +1,11 @@
 /**
  * The kinds of the NWS messages in the taxonomy of the alert system.
  *
- * A kind is a calculation from three tables. The VTEC phenomenon gives the hazard, and the VTEC
- * significance gives the stage. The SAME event codes (47 CFR 11.31) and the NWS codes with no VTEC
- * form have a table of their own. The NWS API, FEMA IPAWS and the NOAA Weather Radio give these
- * codes, so the tables serve each of them.
+ * A kind is a calculation from tables. The VTEC phenomenon gives the hazard, and the VTEC significance gives the stage.
+ *
+ * There are two systems of event codes with three letters, and they do not agree. In the SAME codes (47 CFR 11.31), `LEW` is the Law
+ * Enforcement Warning. In the codes of the NWS, `LEW` is the Lake Effect Snow Warning (`LE.W`). Thus each system has its own table
+ * and its own function: `fromSameCode` and `fromNwsCode`.
  *
  * This package is the home of the tables. Each source of NWS or SAME messages imports them from here.
  */
@@ -24,7 +25,11 @@ export interface EventCode extends Hazard {
   readonly significance?: Significance;
 }
 
-/** The VTEC phenomena (NWS Directive 10-1703), as hazards of the taxonomy. */
+/**
+ * The VTEC phenomena, as hazards of the taxonomy. The base is the list of NWS Directive 10-1703. The NWS added some phenomena later,
+ * and the list of an older edition does not have them. The rows `BH`, `CW`, `DU`, `EC`, `RP`, `SQ` and `XH` are in the archive of
+ * the real alerts at the Iowa Environmental Mesonet (`packages/rates/data/rates.json`).
+ */
 export const PHENOMENA: Readonly<Record<string, Hazard>> = {
   AF: { code: "geo.volcano.ashfall", label: "Ashfall" },
   AS: { code: "env.air-stagnation", label: "Air Stagnation" },
@@ -89,6 +94,9 @@ export const PHENOMENA: Readonly<Record<string, Hazard>> = {
   ZY: { code: "met.marine.freezing-spray", label: "Freezing Spray" },
 };
 
+/** The phenomena of the marine products. Their alerts name marine zones. The phenomenon `MH` is the ashfall on the water. */
+export const MARINE_PHENOMENA = ["BW", "GL", "HF", "LO", "MA", "MF", "MH", "MS", "RB", "SC", "SE", "SI", "SR", "SW", "UP", "ZY"] as const;
+
 /** The VTEC significance letters, as stages. */
 export const SIGNIFICANCE: Readonly<Record<string, Significance>> = {
   W: "warning",
@@ -114,46 +122,59 @@ const code = (hazard: string, label: string, significance?: Significance): Event
   significance === undefined ? { code: hazard, label } : { code: hazard, label, significance };
 
 /**
- * The SAME event codes (47 CFR 11.31) and the NWS event codes that have no VTEC form. A code of the
- * form phenomenon and significance (`GLW`) needs no row: `resolveKind` calculates it.
+ * The names of the events that do not follow the pattern of hazard and stage. The NWS gives the areal floods and the river floods
+ * one name, and the warning of the fire weather is the Red Flag Warning.
  */
-export const EVENT_CODES: Readonly<Record<string, EventCode>> = {
-  // Weather, with a SAME code that is not the phenomenon and the significance
-  TOR: code("met.tornado", "Tornado Warning", "warning"),
-  TOA: code("met.tornado", "Tornado Watch", "watch"),
-  SVR: code("met.thunderstorm.severe", "Severe Thunderstorm Warning", "warning"),
-  SVA: code("met.thunderstorm.severe", "Severe Thunderstorm Watch", "watch"),
+const EXACT_NAMES: Readonly<Record<string, string>> = {
+  "FA.W": "Flood Warning",
+  "FA.A": "Flood Watch",
+  "FA.Y": "Flood Advisory",
+  "FW.W": "Red Flag Warning",
+  "RB.Y": "Small Craft Advisory for Rough Bar",
+  "SI.Y": "Small Craft Advisory for Winds",
+  "SW.Y": "Small Craft Advisory for Hazardous Seas",
+};
+
+/** This function calculates the event code of a phenomenon and a significance, for example `TO` and `W`. The label is the name that the NWS uses. */
+export function fromPhenomenon(phenomenon: string, significance: string): EventCode | undefined {
+  const hazard = Object.hasOwn(PHENOMENA, phenomenon) ? PHENOMENA[phenomenon] : undefined;
+  const stage = Object.hasOwn(SIGNIFICANCE, significance) ? SIGNIFICANCE[significance] : undefined;
+  if (hazard === undefined || stage === undefined) return undefined;
+  return { code: hazard.code, label: EXACT_NAMES[`${phenomenon}.${significance}`] ?? `${hazard.label} ${STAGE_WORDS[stage]}`, significance: stage };
+}
+
+/** The SAME event codes that are one phenomenon and one significance of the VTEC. The table of the phenomena gives their rows. */
+const SAME_PHENOMENA: Readonly<Record<string, string>> = {
+  TOR: "TO.W", TOA: "TO.A", SVR: "SV.W", SVA: "SV.A", FFW: "FF.W", FFS: "FF.S",
+  HWW: "HW.W", HWA: "HW.A", EWW: "EW.W", HUW: "HU.W", HUA: "HU.A", TRW: "TR.W", TRA: "TR.A", SSW: "SS.W", SSA: "SS.A",
+  TSW: "TS.W", TSA: "TS.A", WSW: "WS.W", WSA: "WS.A", BZW: "BZ.W", SQW: "SQ.W", CFW: "CF.W", CFA: "CF.A", DSW: "DS.W", SMW: "MA.W",
+};
+
+/** This function gives the rows of `SAME_PHENOMENA`. A name with no phenomenon is a fault of the table, so the function throws. */
+const phenomenonRows = (): [string, EventCode][] =>
+  Object.entries(SAME_PHENOMENA).map(([same, pair]) => {
+    const [phenomenon = "", significance = ""] = pair.split(".");
+    const event = fromPhenomenon(phenomenon, significance);
+    if (event === undefined) throw new Error(`the phenomenon ${pair} of ${same} is not in the table`);
+    return [same, event];
+  });
+
+/**
+ * The SAME event codes (47 CFR 11.31), and the codes `SQW` and `TST` that the NWS sends in the same field.
+ *
+ * The flood codes give the broad kind `met.flood`, because one SAME code stands for more than one VTEC event. The NWS sends `FFA` also with a
+ * Flood Watch (`FA.A`), and `FLW` with an areal flood and with a river flood.
+ */
+export const SAME_CODES: Readonly<Record<string, EventCode>> = {
+  ...Object.fromEntries(phenomenonRows()),
+  // Weather, with a code that has no phenomenon or more than one
   SVS: code("met.severe-weather", "Severe Weather Statement", "statement"),
-  FFW: code("met.flood.flash", "Flash Flood Warning", "warning"),
   FFA: code("met.flood", "Flash Flood Watch", "watch"),
-  FFS: code("met.flood.flash", "Flash Flood Statement", "statement"),
   FLW: code("met.flood", "Flood Warning", "warning"),
   FLA: code("met.flood", "Flood Watch", "watch"),
   FLS: code("met.flood", "Flood Statement", "statement"),
-  HWW: code("met.wind.high", "High Wind Warning", "warning"),
-  HWA: code("met.wind.high", "High Wind Watch", "watch"),
-  EWW: code("met.wind.extreme", "Extreme Wind Warning", "warning"),
-  HUW: code("met.tropical.hurricane", "Hurricane Warning", "warning"),
-  HUA: code("met.tropical.hurricane", "Hurricane Watch", "watch"),
   HLS: code("met.tropical", "Hurricane Local Statement", "statement"),
-  TRW: code("met.tropical.storm", "Tropical Storm Warning", "warning"),
-  TRA: code("met.tropical.storm", "Tropical Storm Watch", "watch"),
-  SSW: code("met.surge", "Storm Surge Warning", "warning"),
-  SSA: code("met.surge", "Storm Surge Watch", "watch"),
-  TSW: code("geo.tsunami", "Tsunami Warning", "warning"),
-  TSA: code("geo.tsunami", "Tsunami Watch", "watch"),
-  WSW: code("met.winter.storm", "Winter Storm Warning", "warning"),
-  WSA: code("met.winter.storm", "Winter Storm Watch", "watch"),
-  BZW: code("met.winter.blizzard", "Blizzard Warning", "warning"),
-  SQW: code("met.winter.snow-squall", "Snow Squall Warning", "warning"),
-  CFW: code("met.flood.coastal", "Coastal Flood Warning", "warning"),
-  CFA: code("met.flood.coastal", "Coastal Flood Watch", "watch"),
-  DSW: code("met.dust-storm", "Dust Storm Warning", "warning"),
-  SMW: code("met.marine.special", "Special Marine Warning", "warning"),
   SPS: code("met.special", "Special Weather Statement", "statement"),
-  MWS: code("met.marine.special", "Marine Weather Statement", "statement"),
-  HWO: code("met.outlook", "Hazardous Weather Outlook", "outlook"),
-  AQA: code("env.air-quality", "Air Quality Alert", "advisory"),
   // Geophysical
   AVW: code("geo.avalanche", "Avalanche Warning", "warning"),
   AVA: code("geo.avalanche", "Avalanche Watch", "watch"),
@@ -188,46 +209,89 @@ export const EVENT_CODES: Readonly<Record<string, EventCode>> = {
 };
 
 /**
- * The first parts of the taxonomy codes in the kind tables: the kinds that a source of NWS or SAME
- * messages covers. A descriptor gives them as its `kinds`.
+ * The NWS codes with a row of their own: the statements and the outlook with no P-VTEC string. They are not a phenomenon and a
+ * significance, and they are not SAME codes.
  */
-export const KIND_PREFIXES: readonly string[] = [
-  ...new Set([...Object.values(PHENOMENA), ...Object.values(EVENT_CODES)].map((hazard) => hazard.code.split(".", 1)[0] ?? "other")),
-].sort();
+export const NWS_CODES: Readonly<Record<string, EventCode>> = {
+  AQA: code("env.air-quality", "Air Quality Alert", "advisory"),
+  HWO: code("met.outlook", "Hazardous Weather Outlook", "outlook"),
+  MWS: code("met.marine.special", "Marine Weather Statement", "statement"),
+};
 
 /**
- * The first parts of the taxonomy codes of the VTEC phenomena only: the kinds that a source of VTEC
- * events covers. A SAME code with no VTEC phenomenon, for example a civil emergency, is not in this list.
+ * The NWS codes that split into a phenomenon and a significance, but that are not such an event. `FRW` is the Fire Warning, and the NWS
+ * sends no warning of frost. `SMW` is the Special Marine Warning, and the NWS sends no warning of dense smoke. `SVS` is the
+ * statement of a warning of any storm.
  */
-export const VTEC_KIND_PREFIXES: readonly string[] = [...new Set(Object.values(PHENOMENA).map((hazard) => hazard.code.split(".", 1)[0] ?? "other"))].sort();
+const NOT_SPLIT: ReadonlySet<string> = new Set(["FRW", "SMW", "SVS"]);
 
-/** This function calculates the event code of a phenomenon and a significance, for example `TO` and `W`. */
-export function fromPhenomenon(phenomenon: string, significance: string): EventCode | undefined {
-  const hazard = PHENOMENA[phenomenon];
-  const stage = SIGNIFICANCE[significance];
-  if (hazard === undefined || stage === undefined) return undefined;
-  return { code: hazard.code, label: `${hazard.label} ${STAGE_WORDS[stage]}`, significance: stage };
+/**
+ * The significance letters that a three-letter event code can end with. The letters `F` (a forecast) and `N` (a synopsis) occur
+ * only in a VTEC string. The names of some products end with them, for example `CWF` (the Coastal Waters Forecast). They are no event codes.
+ */
+const CODE_LETTERS: ReadonlySet<string> = new Set(["W", "A", "Y", "S", "O"]);
+
+/** This function reads a three-letter code in capitals as a phenomenon and a significance, for example `GLW`. */
+const splitCode = (upper: string): EventCode | undefined =>
+  upper.length === 3 && CODE_LETTERS.has(upper.slice(2)) ? fromPhenomenon(upper.slice(0, 2), upper.slice(2)) : undefined;
+
+/** The NWS codes with two meanings: an event of the VTEC, and the civil message that has the same letters in the SAME codes. */
+const TWO_MEANINGS: ReadonlySet<string> = new Set(["LEW"]);
+
+/** This function gives the civil message of an NWS code with two meanings, when the event name is the name of that message. */
+function civilMessage(upper: string, name: string | undefined): EventCode | undefined {
+  if (name === undefined || !TWO_MEANINGS.has(upper)) return undefined;
+  const civil = SAME_CODES[upper];
+  return civil !== undefined && nameKey(name) === nameKey(civil.label) ? civil : undefined;
 }
-
-/**
- * These three-letter codes split into a phenomenon and a significance, but their events have no P-VTEC
- * string. They are the outlook `HWO`, and the civil messages `FRW` and `LEW`.
- */
-const NO_VTEC: ReadonlySet<string> = new Set(["HWO", "FRW", "LEW"]);
 
 /**
  * This function tells if the alerts of an NWS event code carry a P-VTEC string. The NWS API gives a
- * VTEC event the code of its phenomenon and its significance, for example `BZW` for `BZ.W`.
+ * VTEC event the code of its phenomenon and its significance, for example `BZW` for `BZ.W`. The event name decides for a code with
+ * two meanings: a Law Enforcement Warning (`LEW`) has no P-VTEC string.
  */
-export function hasVtec(nwsCode: string): boolean {
+export function hasVtec(nwsCode: string, name?: string): boolean {
   const upper = nwsCode.trim().toUpperCase();
-  return upper.length === 3 && !NO_VTEC.has(upper) && fromPhenomenon(upper.slice(0, 2), upper.slice(2)) !== undefined;
+  if (upper === "FRW" || Object.hasOwn(NWS_CODES, upper) || civilMessage(upper, name) !== undefined) return false;
+  return splitCode(upper) !== undefined;
 }
 
-/** This function gives the event code of a three-letter code: a row of the table, or a phenomenon and a significance. */
-export function fromEventCode(value: string): EventCode | undefined {
+/**
+ * This function gives the event of a SAME event code. It reads only the table of the SAME codes. Thus `BHW` is not a beach hazard: the
+ * letters of a SAME code are not a phenomenon and a significance.
+ */
+export function fromSameCode(value: string): EventCode | undefined {
   const upper = value.trim().toUpperCase();
-  return EVENT_CODES[upper] ?? (upper.length === 3 ? fromPhenomenon(upper.slice(0, 2), upper.slice(2)) : undefined);
+  return Object.hasOwn(SAME_CODES, upper) ? SAME_CODES[upper] : undefined;
+}
+
+/**
+ * This function gives the event of an NWS event code. The order is: a row of the NWS, the phenomenon and the significance, a SAME code. The NWS
+ * uses the letters of the SAME codes for its civil messages. `name` is the event name of the message. It decides for a code with two
+ * meanings: `LEW` is the Lake Effect Snow Warning, or the Law Enforcement Warning when the message has that name.
+ */
+export function fromNwsCode(value: string, name?: string): EventCode | undefined {
+  const upper = value.trim().toUpperCase();
+  const own = Object.hasOwn(NWS_CODES, upper) ? NWS_CODES[upper] : civilMessage(upper, name);
+  return own ?? (NOT_SPLIT.has(upper) ? undefined : splitCode(upper)) ?? fromSameCode(upper);
+}
+
+/** The kind of each test code of the tables. */
+const TEST_KIND = "system.test";
+
+/** This function tells if a SAME or NWS event code is a test of a system, for example `RWT`. A demo (`DMO`) is a test too. */
+export const isTestEvent = (value: string): boolean => fromSameCode(value)?.code === TEST_KIND;
+
+/** This function gives the kind of an event, with its label. An event with no stage gives a kind with no significance. */
+export const kindOfEvent = ({ code: kind, significance, label }: EventCode): Kind => (significance === undefined ? { code: kind, label } : { code: kind, significance, label });
+
+/**
+ * This function gives a SAME value as an event code in capitals. The NWS writes the value `NWS` when a message has no SAME code.
+ * That value and an empty text are no code, and they give `undefined`.
+ */
+export function sameEventCode(value: string): string | undefined {
+  const upper = value.trim().toUpperCase();
+  return upper === "" || upper === "NWS" ? undefined : upper;
 }
 
 /**
@@ -240,37 +304,70 @@ export const NAME_ALIASES: Readonly<Record<string, EventCode>> = {
   "flood watch": code("met.flood", "Flood Watch", "watch"),
   "flood advisory": code("met.flood", "Flood Advisory", "advisory"),
   "flood statement": code("met.flood", "Flood Statement", "statement"),
-  "red flag warning": code("fire.weather", "Red Flag Warning", "warning"),
   "tsunami information": code("geo.tsunami", "Tsunami Information", "statement"),
-  "small craft advisory for hazardous seas": code("met.marine.small-craft.seas", "Small Craft Advisory for Hazardous Seas", "advisory"),
-  "small craft advisory for rough bar": code("met.marine.small-craft.rough-bar", "Small Craft Advisory for Rough Bar", "advisory"),
-  "small craft advisory for winds": code("met.marine.small-craft.wind", "Small Craft Advisory for Winds", "advisory"),
 };
 
+/** This function gives the codes of some rows, sorted and each one time. */
+const codesOf = (rows: readonly Hazard[]): readonly string[] => [...new Set(rows.map((row) => row.code))].sort();
+
 /**
- * The index of the event names, in lower case. A name of a phenomenon and a stage comes first, then a
- * name of the table of event codes, then an alias. The first row of a name wins, but an alias replaces it.
+ * The taxonomy codes of the VTEC phenomena: the kinds of a source of VTEC events. A SAME code with no VTEC phenomenon, for
+ * example a civil emergency, is not in this list.
+ */
+export const VTEC_KINDS: readonly string[] = codesOf(Object.values(PHENOMENA));
+
+/** The taxonomy codes of the SAME event codes (47 CFR 11.31): the kinds of a source that gives only a SAME code. */
+export const SAME_KINDS: readonly string[] = codesOf(Object.values(SAME_CODES));
+
+/**
+ * The taxonomy codes of each row of the tables: the phenomena, the event codes and the names. This list has each code that a
+ * source of this package can give. It has no code that no row gives. Thus a gap of a kind with no row stays visible.
+ */
+export const NWS_KINDS: readonly string[] = codesOf([...Object.values(PHENOMENA), ...Object.values(SAME_CODES), ...Object.values(NWS_CODES), ...Object.values(NAME_ALIASES)]);
+
+/**
+ * The codes of the tables that the CAP messages of the NWS do not have, each with its reason. A source of these messages does
+ * not claim them. A claim of a kind that a source does not send hides a gap of the coverage.
+ */
+export const NWS_NOT_SENT: Readonly<Record<string, string>> = {
+  "geo.debris-flow": "The list of the event types of the NWS API has no debris flow.",
+  "safety.national-emergency": "The list of the event types of the NWS API has no Emergency Action Notification. This message comes from FEMA.",
+  "security.missing-person": "The list of the event types of the NWS API has no message for a missing and endangered person.",
+};
+
+/** The taxonomy codes that the CAP messages of the NWS can have: the kinds of the NWS API and of the NOAA Weather Wire Service. */
+export const NWS_ALERT_KINDS: readonly string[] = NWS_KINDS.filter((kind) => !Object.hasOwn(NWS_NOT_SENT, kind));
+
+/** This function gives an event name in the form of the index: lower case, and one space between the words. */
+const nameKey = (name: string): string => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * The index of the event names, in lower case. The order is: the names of the phenomena, the names of the tables of event
+ * codes, the aliases. A phenomenon has its exact name and its name by the pattern, for example `Areal Flood Warning`. The first row of
+ * a name wins, but an alias replaces it.
  */
 const NAMES: ReadonlyMap<string, EventCode> = (() => {
   const index = new Map<string, EventCode>();
   const add = (event: EventCode): void => {
-    const name = event.label.toLowerCase();
+    const name = nameKey(event.label);
     if (!index.has(name)) index.set(name, event);
   };
-  for (const phenomenon of Object.keys(PHENOMENA)) {
-    for (const letter of ["W", "A", "Y", "S", "O"]) {
+  for (const [phenomenon, hazard] of Object.entries(PHENOMENA)) {
+    for (const letter of CODE_LETTERS) {
       const event = fromPhenomenon(phenomenon, letter);
-      if (event !== undefined) add(event);
+      if (event?.significance === undefined) continue;
+      add(event);
+      add({ ...event, label: `${hazard.label} ${STAGE_WORDS[event.significance]}` });
     }
   }
-  for (const event of Object.values(EVENT_CODES)) add(event);
+  for (const event of [...Object.values(SAME_CODES), ...Object.values(NWS_CODES)]) add(event);
   for (const [name, event] of Object.entries(NAME_ALIASES)) index.set(name, event);
   return index;
 })();
 
 /** This function gives the event code of an event name, for example `Tornado Warning`. */
 export function fromEventName(name: string): EventCode | undefined {
-  return NAMES.get(name.trim().replace(/\s+/g, " ").toLowerCase());
+  return NAMES.get(nameKey(name));
 }
 
 /** The facts of a message that give its kind. */
@@ -297,14 +394,13 @@ export interface ResolvedKind {
  */
 export function resolveKind(facts: KindFacts): ResolvedKind {
   const vtec = mainVtec(facts.vtec ?? []);
+  const sameCode = facts.sameCode === undefined ? undefined : sameEventCode(facts.sameCode);
   const found =
     (vtec === undefined ? undefined : fromPhenomenon(vtec.phenomenon, vtec.significance)) ??
-    (facts.nwsCode === undefined ? undefined : fromEventCode(facts.nwsCode)) ??
-    (facts.sameCode === undefined || facts.sameCode.toUpperCase() === "NWS" ? undefined : fromEventCode(facts.sameCode)) ??
+    (facts.nwsCode === undefined ? undefined : fromNwsCode(facts.nwsCode, facts.name)) ??
+    (sameCode === undefined ? undefined : fromSameCode(sameCode)) ??
     (facts.name === undefined ? undefined : fromEventName(facts.name));
   const label = facts.name !== undefined && facts.name.trim() !== "" ? facts.name.trim() : (found?.label ?? "Unknown event");
   if (found === undefined) return { kind: { code: UNKNOWN_KIND, label }, known: false };
-  const kind: Kind =
-    found.significance === undefined ? { code: found.code, label } : { code: found.code, significance: found.significance, label };
-  return { kind, known: true };
+  return { kind: kindOfEvent({ ...found, label }), known: true };
 }

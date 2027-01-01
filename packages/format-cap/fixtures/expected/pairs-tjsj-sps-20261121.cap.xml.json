@@ -1,0 +1,661 @@
+{
+  "reports": [
+    {
+      "id": "2417f7b44f4673fe6a1b29d7e403833c6dfe3717147d40eb0e65ad4dab39e4e3",
+      "source": "test-us",
+      "origin": "nws",
+      "key": "urn:oid:2.49.0.1.840.0.e43285af164cd983ac352e119846897e8461deca.001.1",
+      "references": [],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "eb79bd3c70e55187d32af8b4d117da1a9bcddf76142794d774e5a7a144fd15c1"
+        }
+      ],
+      "status": "actual",
+      "op": "alert",
+      "kind": {
+        "code": "met.special",
+        "significance": "statement",
+        "label": "Special Weather Statement"
+      },
+      "categories": [
+        "met"
+      ],
+      "severity": "moderate",
+      "urgency": "expected",
+      "certainty": "observed",
+      "response": [
+        "execute"
+      ],
+      "sent": 1795273860000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072021",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072031",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072033",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072061",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072127",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072135",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072137",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072139",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072029",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072037",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072053",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072069",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072087",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072089",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072103",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072119",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072015",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072057",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072095",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072109",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072123",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072151",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072007",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072025",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072035",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072041",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072045",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072063",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072077",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072085",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072129",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072013",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072017",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072051",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072054",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072091",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072143",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072145",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072009",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072019",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072039",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072043",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072047",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072073",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072101",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072105",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072107",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072149",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072059",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072075",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072111",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072113",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072133",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072153",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072005",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072027",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072065",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072071",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072115",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072001",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072081",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072083",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072093",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072121",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072131",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072141",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072003",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072011",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072067",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072097",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072099",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072117",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072125",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072023",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072055",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072079",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072049",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "072147",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "078020",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "078030",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "same",
+          "code": "078010",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ001",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ002",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ003",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ004",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ005",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ006",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ007",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ008",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ009",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ010",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ011",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ012",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "PRZ013",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "VIZ001",
+          "block": "info[0].area[0]"
+        },
+        {
+          "type": "code",
+          "system": "ugc",
+          "code": "VIZ002",
+          "block": "info[0].area[0]"
+        }
+      ],
+      "about": [],
+      "sender": "NWS San Juan PR",
+      "headline": "Special Weather Statement issued November 21 at 11:11AM AST by NWS San Juan PR",
+      "observation": "test-observation",
+      "parameters": {
+        "AWIPSidentifier": [
+          "SPSSJU"
+        ],
+        "WMOidentifier": [
+          "WWCA82 TJSJ 211511"
+        ],
+        "BLOCKCHANNEL": [
+          "EAS",
+          "NWEM",
+          "CMAS"
+        ],
+        "EAS-ORG": [
+          "WXR"
+        ],
+        "eventCode.SAME": [
+          "SPS"
+        ],
+        "eventCode.NationalWeatherService": [
+          "SPS"
+        ],
+        "scope": [
+          "Public"
+        ],
+        "source": [
+          "211803 v2.3.0"
+        ],
+        "language": [
+          "en-US"
+        ],
+        "code": [
+          "IPAWSv1.0"
+        ],
+        "cap.sender": [
+          "532b2206bd67ee6a573033171d16005ab17e7037ba15ed9724a94f8a3217edf9"
+        ]
+      },
+      "effective": 1795273860000,
+      "onset": 1795273860000,
+      "expires": 1795284000000,
+      "areaText": "San Juan and Vicinity; Northeast; Southeast; Eastern Interior; North Central; Central Interior; Ponce and Vicinity; Northwest; Western Interior; Mayaguez and Vicinity; Southwest; Culebra; Vieques; St.Thomas...St. John.. and Adjacent Islands; St Croix",
+      "description": "According to the Pacific Tsunami Warning Center an earthquake\noccurred about 65 miles northwest of Isla de Isla Mona at 1100 AM\nAST.\n\nBased on location and magnitude the earthquake was not sufficient\nto generate a tsunami damaging to Puerto Rico and the US Virgin\nIslands. Some of these areas may experience non-damaging sea\nlevel changes.",
+      "web": "http://www.weather.gov"
+    }
+  ],
+  "problems": []
+}

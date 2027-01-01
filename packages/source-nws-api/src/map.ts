@@ -6,12 +6,14 @@
 import type {
   Area,
   Category,
-  CorrelationKey,
+  Instant,
   MapProblem,
   MapResult,
+  MapShape,
   Observation,
   Operation,
   Position,
+  ReadCode,
   RegionCode,
   Report,
   ResponseType,
@@ -20,9 +22,8 @@ import type {
   Status,
   Urgency,
 } from "@mark1russell7/alerts";
-import { capMessageKey, categoryOf, Problems, reportId } from "@mark1russell7/alerts";
+import { CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER, capMessageKey, categoryOf, elementAreas, guardMap, Problems, reportId, sourceRegion, type ObservationMap } from "@mark1russell7/alerts";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import {
   CAP_CATEGORIES,
@@ -35,8 +36,9 @@ import {
   capCertainty,
   capTime,
   capValue,
+  isCapValue,
 } from "@mark1russell7/alerts-format-cap";
-import { hasVtec, isSameCode, isUgcCode, NWS_API_SOURCE, NWS_ORIGIN, parseVtec, resolveKind, ugcRegionCodes, vtecKey, type Vtec } from "@mark1russell7/alerts-format-nws";
+import { DEFAULT_END_PARAMETER, defaultEnd, hasVtec, isSameCode, isUgcCode, NWS_API_SOURCE, NWS_ORIGIN, parseVtec, resolveKind, ugcRegionCodes, US_REGIONS, vtecKeys, type Vtec } from "@mark1russell7/alerts-format-nws";
 
 /** The id of this source. */
 export const SOURCE_ID: SourceId = NWS_API_SOURCE;
@@ -157,35 +159,37 @@ const BLOCK = "feature";
 /**
  * This function reads the areas of an alert: its geometry and its region codes. A code of an unknown form
  * is a problem, and the function drops it, because it matches no watch. The alert is one area block with
- * the key `feature`: the geometry is the warned area, and the codes name the regions that it touches.
+ * the key `feature`: the geometry is the warned area, and the codes name the regions that it touches. The
+ * result also tells if the alert has a readable area (`elementAreas`).
  *
  * A UGC zone code is a forecast zone (`ugc`) or a fire zone (`ugc-fire`). The list `affectedZones` names the kind of each
  * zone, for example `/zones/fire/TXZ205`, and decides first. For a code that the list does not name, the VTEC phenomena
  * decide (`ugcRegionCodes`, AL-33).
  */
-function areasOf(feature: Fields, properties: Fields, phenomena: readonly string[], problems: Problems): Area[] {
-  const areas: Area[] = [];
+function areasOf(feature: Fields, properties: Fields, phenomena: readonly string[], problems: Problems): ReturnType<typeof elementAreas> {
+  const shapes: (MapShape | undefined)[] = [];
+  const codes: ReadCode[] = [];
   const geometry = feature["geometry"];
   if (isRecord(geometry)) {
     const type = geometry["type"];
     if (type === "Polygon") {
-      const polygon = polygonOf(geometry["coordinates"], "geometry.coordinates", problems);
-      if (polygon !== undefined) areas.push({ ...polygon, block: BLOCK });
+      shapes.push(polygonOf(geometry["coordinates"], "geometry.coordinates", problems));
     } else if (type === "MultiPolygon" && Array.isArray(geometry["coordinates"])) {
       geometry["coordinates"].forEach((rings, index) => {
-        const polygon = polygonOf(rings, `geometry.coordinates[${index}]`, problems);
-        if (polygon !== undefined) areas.push({ ...polygon, block: BLOCK });
+        shapes.push(polygonOf(rings, `geometry.coordinates[${index}]`, problems));
       });
     } else {
       problems.add("geometry.type", `the geometry ${JSON.stringify(type)} is not a Polygon or a MultiPolygon`);
+      shapes.push(undefined);
     }
   } else if (geometry !== null && geometry !== undefined) {
     problems.add("geometry", "the geometry is not an object");
+    shapes.push(undefined);
   }
   const geocode = properties["geocode"];
   if (!isRecord(geocode)) {
     problems.add("properties.geocode", geocode === undefined ? "the alert has no geocode" : "the geocode is not an object");
-    return areas;
+    return elementAreas({ shapes, codes, block: BLOCK });
   }
   for (const field of Object.keys(geocode)) {
     if (!(field in REGION_CODES)) problems.add(`properties.geocode.${field}`, "the map function does not know this field", "note");
@@ -200,11 +204,12 @@ function areasOf(feature: Fields, properties: Fields, phenomena: readonly string
     }
     items.forEach((item, index) => {
       const code = typeof item === "string" ? normal(item) : undefined;
-      if (code === undefined || !valid(code)) problems.add(`properties.geocode.${field}[${index}]`, `the value ${JSON.stringify(item)} is not a ${field} code`);
-      else for (const one of system === "ugc" ? ugcCodesOf(code, kinds, phenomena) : [{ system, code }]) areas.push({ type: "code", ...one, block: BLOCK });
+      const readable = code !== undefined && valid(code);
+      if (!readable) problems.add(`properties.geocode.${field}[${index}]`, `the value ${JSON.stringify(item)} is not a ${field} code`);
+      codes.push({ codes: !readable ? [] : system === "ugc" ? ugcCodesOf(code, kinds, phenomena) : [{ system, code }], readable });
     });
   }
-  return areas;
+  return elementAreas({ shapes, codes, block: BLOCK });
 }
 
 // The URL of a zone in `affectedZones`: `https://api.weather.gov/zones/<kind>/<code>`.
@@ -245,17 +250,31 @@ const REGION_CODES: Readonly<Record<string, { system: string; normal: (text: str
 };
 
 /**
- * This function reads the CAP references: the current list and the expired list of the NWS. A reference
- * with no identifier is a lossy problem, because the core cannot link the report to it.
+ * The parameters that do not enter a report from the message. The map reads `expiredReferences` as references. The other
+ * names are marks of the maps of the system.
  */
-function referencesOf(properties: Fields, key: string, parameters: Fields | undefined, problems: Problems): string[] {
-  const keys = new Set<string>();
+const OWN_PARAMETERS: ReadonlySet<string> = new Set(["expiredReferences", CAP_SENDER_PARAMETER, CAP_REFERENCE_SENDERS_PARAMETER, DEFAULT_END_PARAMETER]);
+
+/** The messages that a message references. */
+interface References {
+  /** The identifier of each message, one time. */
+  readonly keys: readonly string[];
+  /** The sent times of the messages. They tell the year of a VTEC event near a new year. */
+  readonly named: readonly Instant[];
+}
+
+/**
+ * This function reads the CAP references: the current list and the expired list of the NWS. A reference
+ * with no identifier is a lossy problem, because the core cannot link the report to it. A bad time is a lossy problem.
+ */
+function referencesOf(properties: Fields, key: string, parameters: Fields | undefined, problems: Problems): References {
+  const found = new Map<string, Instant | undefined>();
   const references = properties["references"];
   if (Array.isArray(references)) {
     references.forEach((reference, index) => {
       const identifier = isRecord(reference) ? textOf(reference["identifier"]) : undefined;
       if (identifier === undefined) problems.add(`properties.references[${index}]`, "the reference has no identifier");
-      else keys.add(identifier);
+      else found.set(identifier, capTime(isRecord(reference) ? reference["sent"] : undefined, `properties.references[${index}].sent`, problems));
     });
   } else if (references !== undefined && references !== null) {
     problems.add("properties.references", `the value is ${typeOf(references)}, not a list`);
@@ -264,13 +283,13 @@ function referencesOf(properties: Fields, key: string, parameters: Fields | unde
   for (const text of textsAt(parameters?.["expiredReferences"], "properties.parameters.expiredReferences", problems)) {
     for (const reference of text.trim().split(/\s+/)) {
       if (reference === "") continue;
-      const identifier = reference.split(",")[1];
-      if (identifier !== undefined && identifier !== "") keys.add(identifier);
+      const [, identifier, sent] = reference.split(",");
+      if (identifier !== undefined && identifier !== "") found.set(identifier, capTime(sent, "properties.parameters.expiredReferences", problems));
       else problems.add("properties.parameters.expiredReferences", `the reference ${JSON.stringify(reference)} is not "sender,identifier,sent"`);
     }
   }
-  keys.delete(key);
-  return [...keys];
+  found.delete(key);
+  return { keys: [...found.keys()], named: [...found.values()].filter((time) => time !== undefined) };
 }
 
 /**
@@ -283,7 +302,7 @@ function referencesOf(properties: Fields, key: string, parameters: Fields | unde
 function parametersOf(properties: Fields, parameters: Fields | undefined, eventCode: Fields | undefined, problems: Problems): Record<string, string[]> {
   const result: Record<string, string[]> = {};
   for (const [name, value] of Object.entries(parameters ?? {})) {
-    if (name === "expiredReferences") continue;
+    if (OWN_PARAMETERS.has(name)) continue;
     result[name] = Array.isArray(value) ? value.map((item) => (typeof item === "string" ? item : JSON.stringify(item))) : [typeof value === "string" ? value : JSON.stringify(value)];
   }
   for (const [name, value] of Object.entries(eventCode ?? {})) result[`eventCode.${name}`] = textsAt(value, `properties.eventCode.${name}`, problems);
@@ -343,11 +362,11 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
   }
   const nwsCode = textsOf(eventCode?.["NationalWeatherService"])[0];
   const sameCode = textsOf(eventCode?.["SAME"])[0];
+  const name = textAt(properties["event"], "properties.event", problems);
   // An NWS alert of a VTEC event carries its P-VTEC string. With no string, the core cannot follow the event.
-  if (vtecTexts.length === 0 && nwsCode !== undefined && hasVtec(nwsCode)) {
+  if (vtecTexts.length === 0 && nwsCode !== undefined && hasVtec(nwsCode, name)) {
     problems.add("properties.parameters.VTEC", `the alert has no P-VTEC string, and the event ${JSON.stringify(nwsCode)} has one`);
   }
-  const name = textAt(properties["event"], "properties.event", problems);
   // CAP requires the event name. With no name, the label of the report is the label of the kind
   if (name === undefined && (typeof properties["event"] === "string" || properties["event"] === undefined || properties["event"] === null)) {
     problems.add("properties.event", "the alert has no event name");
@@ -363,7 +382,7 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
   const categories = textsAt(properties["category"], "properties.category", problems)
     .map((category) => category.trim().toLowerCase())
     .filter((category) => {
-      if (CAP_CATEGORIES.has(category)) return true;
+      if (isCapValue(CAP_CATEGORIES, category)) return true;
       problems.add("properties.category", `the category ${JSON.stringify(category)} is not a CAP category`);
       return false;
     }) as Category[];
@@ -376,53 +395,55 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
   const response = textsAt(properties["response"], "properties.response", problems)
     .map((value) => value.trim().toLowerCase())
     .filter((value) => {
-      if (CAP_RESPONSES.has(value)) return true;
+      if (isCapValue(CAP_RESPONSES, value)) return true;
       problems.add("properties.response", `the response ${JSON.stringify(value)} is not a CAP response`);
       return false;
     }) as ResponseType[];
 
-  const correlation = new Map<string, CorrelationKey>();
-  for (const one of vtec) {
-    if (one.productClass !== "O") continue;
-    const correlationKey = vtecKey(one, sent);
-    correlation.set(correlationKey.id, correlationKey);
-  }
+  const references = referencesOf(properties, key, parameters, problems);
+  const correlation = vtecKeys(vtec, sent, { named: references.named, namesEach: true });
 
   // A field with no value is absent from the report, so two copies of one report are equal
+  const op = capValue<Operation>(properties["messageType"], CAP_OPERATIONS, "alert", "properties.messageType", problems);
+  const onset = capTime(properties["onset"], "properties.onset", problems);
+  const expires = capTime(properties["expires"], "properties.expires", problems);
+  const ends = capTime(properties["ends"], "properties.ends", problems);
+  // With no expiry time, the alert ends at the end of its event or after the longest time of its kind. A cancel is not live.
+  const end = expires !== undefined || op === "cancel" ? undefined : defaultEnd({ kind: resolved.kind.code, sent, onset, ends, vtec });
   const optional = withoutAbsent({
     effective: capTime(properties["effective"], "properties.effective", problems),
-    onset: capTime(properties["onset"], "properties.onset", problems),
-    expires: capTime(properties["expires"], "properties.expires", problems),
-    ends: capTime(properties["ends"], "properties.ends", problems),
+    onset,
+    expires: expires ?? end?.expires,
+    ends,
     areaText: textAt(properties["areaDesc"], "properties.areaDesc", problems),
     description: textAt(properties["description"], "properties.description", problems),
     instruction: textAt(properties["instruction"], "properties.instruction", problems),
     web: textAt(properties["web"], "properties.web", problems),
   });
-  // The NWS gives an expiry time for each alert. With no expiry time, the incident does not end at a time.
+  // The NWS gives an expiry time for each alert, so an alert with no expiry time is a lossy problem.
   if (properties["expires"] === undefined || properties["expires"] === null) problems.add("properties.expires", "the alert has no expiry time");
-  // Each NWS alert has region codes. Only a code matches a watch until the core can match shapes, so an
-  // alert with no valid code reaches nobody. A changed format gives this case, and health must show it.
-  const areas = areasOf(feature, properties, vtec.map((one) => one.phenomenon), problems);
-  if (!areas.some((area) => area.type === "code")) {
-    problems.add("properties.geocode", "the alert has no valid region code: no watch can match it", "fatal");
-    return undefined;
-  }
+  // Each NWS alert has region codes. A changed format can give an alert with no valid code, and health must show it. When
+  // the shape is also not readable, the alert goes to each place of the US. A cancel warns nobody, so it gets no region.
+  const element = areasOf(feature, properties, vtec.map((one) => one.phenomenon), problems);
+  const wide = !element.readable && op !== "cancel";
+  if (wide) problems.add("properties.geocode", "the area has no readable form: the alert goes to each place in the region of its source");
+  else if (!element.areas.some((area) => area.type === "code")) problems.add("properties.geocode", "the alert has no valid region code");
+  const areas = wide ? [...element.areas, ...sourceRegion(US_REGIONS)] : element.areas;
   const senderName = textAt(properties["senderName"], "properties.senderName", problems);
   const sender = textAt(properties["sender"], "properties.sender", problems);
   // The key of the CAP message joins the copy of NWWS-OI or of another CAP source, also with no VTEC (AL-8).
   const messageKey = sender === undefined ? undefined : capMessageKey({ sender, identifier: key, sent });
-  if (messageKey !== undefined) correlation.set(messageKey.id, messageKey);
+  if (messageKey !== undefined) correlation.push(messageKey);
   const headline = textAt(properties["headline"], "properties.headline", problems);
   const report: Report = {
     id: reportId({ source: SOURCE_ID, key, sent }),
     source: SOURCE_ID,
     origin: NWS_ORIGIN,
     key,
-    references: referencesOf(properties, key, parameters, problems),
-    correlation: [...correlation.values()],
+    references: references.keys,
+    correlation,
     status: capValue<Status>(properties["status"], CAP_STATUS, "actual", "properties.status", problems),
-    op: capValue<Operation>(properties["messageType"], CAP_OPERATIONS, "alert", "properties.messageType", problems),
+    op,
     kind: resolved.kind,
     categories,
     severity: capValue<Severity>(properties["severity"], CAP_SEVERITY, "unknown", "properties.severity", problems),
@@ -437,7 +458,7 @@ function mapFeature(feature: unknown, observation: Observation, problems: Proble
     // The parameters keep the NWS headline as a text, so the headline loses no value when it uses it
     headline: headline ?? textsOf(parameters?.["NWSheadline"])[0] ?? name ?? key,
     observation: observation.id,
-    parameters: parametersOf(properties, parameters, eventCode, problems),
+    parameters: { ...parametersOf(properties, parameters, eventCode, problems), ...(end === undefined ? {} : { [DEFAULT_END_PARAMETER]: [end.basis] }) },
     ...optional,
   };
   return report;
@@ -469,10 +490,4 @@ function mapOrThrow(observation: Observation): MapResult {
  * This function maps one observation of the NWS API to reports. The body is one alert (a GeoJSON
  * feature) or a list of alerts (a feature collection). The function does not throw: an error is a fatal problem.
  */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);

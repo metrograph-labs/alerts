@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { createAwsFetch, eventBodies } from "./fetch.ts";
@@ -66,10 +66,14 @@ describe("eventBodies", () => {
     expect(body.latest.time).toBe(new Date(1_800_000_000_000).toISOString());
   });
 
-  it("reads a pubDate as an RFC 822 time only, so an ISO 8601 pubDate gives the time of the guid", () => {
-    const timeOf = (updated: string): string => (JSON.parse(eventBodies([{ id: "https://status.aws.amazon.com/#ec2-eu-west-1_1800000000", title: "Service impact: X", updated }]).bodies[0]!) as { latest: { time: string } }).latest.time;
+  it("takes the time of an item from its pubDate, before the time of its guid", () => {
+    const timeOf = (updated: string): string => {
+      const read = readFeed(`<rss version="2.0"><channel><item><title>Service impact: X</title><guid>https://status.aws.amazon.com/#ec2-eu-west-1_1800000000</guid><pubDate>${updated}</pubDate></item></channel></rss>`);
+      return (JSON.parse(eventBodies(read.ok ? read.entries : []).bodies[0]!) as { latest: { time: string } }).latest.time;
+    };
     expect(timeOf("Wed, 18 Nov 2026 02:30:00 PST")).toBe("2026-11-18T10:30:00.000Z");
-    expect(timeOf("2026-11-18T10:30:00Z")).toBe(new Date(1_800_000_000_000).toISOString());
+    expect(timeOf("2026-11-18T10:30:00Z")).toBe("2026-11-18T10:30:00.000Z");
+    expect(timeOf("Wed, 18 Nov 2026 02:30:00")).toBe(new Date(1_800_000_000_000).toISOString());
   });
 });
 

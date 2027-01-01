@@ -3,7 +3,7 @@
  * `OSV_PROVIDERS` is one source. Each new or changed record of its feed gives a report.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { osvDescriptor } from "./descriptor.ts";
@@ -37,14 +37,5 @@ export type { ExportsFeed, GithubFeed, OsvProvider } from "./providers.ts";
  * of the feed. It has no `locate`: the source asks for no point.
  */
 export function createOsvSource(provider: OsvProvider, options: OsvFetchOptions): SourceProcedures {
-  const fetch = createOsvFetch(provider, options);
-  const map = createOsvMap(provider);
-  const descriptor = osvDescriptor(provider);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => map(observation),
-    check: ({ observations }) => checkCanary(provider, observations),
-  };
+  return createSource({ descriptor: osvDescriptor(provider), fetch: createOsvFetch(provider, options), map: createOsvMap(provider), check: (observations) => checkCanary(provider, observations) });
 }

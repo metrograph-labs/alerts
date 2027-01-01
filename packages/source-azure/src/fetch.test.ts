@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
+import { readFeed, type FeedEntry } from "@mark1russell7/alerts-news-reader/feed";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { createAzureFetch, incidentBodies } from "./fetch.ts";

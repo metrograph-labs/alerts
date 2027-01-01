@@ -16,14 +16,13 @@
     "@mark1russell7/alerts-fetch": "workspace:*",
     "@mark1russell7/alerts-format-cap": "workspace:*",
     "@mark1russell7/alerts-format-nws": "workspace:*",
-    "@mark1russell7/text": "^0.0.18",
     "polite-crawler": "^0.8.1"
   },
   "devDependencies": {
     "@mark1russell7/algebra": "^0.9.9",
     "@mark1russell7/alerts-runtime": "workspace:*",
     "@mark1russell7/alerts-source-nws-api": "workspace:*",
-    "@mark1russell7/cue": "^8.0.0",
+    "@mark1russell7/cue": "^9.0.0",
     "@mark1russell7/rigor-statistics": "^0.2.1",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",

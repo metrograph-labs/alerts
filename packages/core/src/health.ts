@@ -251,6 +251,23 @@ export function observeFetch(track: HealthTrack, record: FetchRecord, descriptor
   return stepOf(next, descriptor, options, transitions);
 }
 
+/**
+ * This function gives the start of the down time of a source that is not up.
+ *
+ * - After one or more failed reads in a row, it is the start of the first of them. The runtime reads a source one interval
+ *   after its last read. Thus the start is the last failed read less one interval for each failed read before it. It is
+ *   not before the last passed read.
+ * - With no failed read, it is the time of the last change of state.
+ * - A source that is down for another reason, for example `silent` or a failed canary check, keeps the earlier of the two times.
+ *
+ * The time comes from the fields of the track. Thus the track needs no new field, and a restart gives the same time.
+ */
+export function downSince(track: HealthTrack, descriptor: Pick<HealthSource, "interval">): Instant {
+  if (track.failures === 0 || track.lastFailure === undefined) return track.since;
+  const first = Math.max(track.staleFrom, track.lastFailure.at - (track.failures - 1) * descriptor.interval);
+  return track.state === "failing" && track.canary?.pass !== false ? first : Math.min(track.since, first);
+}
+
 /** This function moves the health to a time. The timers that end by that time fire. */
 export function advanceHealth(track: HealthTrack, now: Instant, descriptor: HealthSource, options: HealthOptions = {}): HealthStep {
   const transitions: Transition[] = [];

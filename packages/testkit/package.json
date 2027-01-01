@@ -17,6 +17,7 @@
     "@mark1russell7/alerts-channel-pushover": "workspace:*",
     "@mark1russell7/alerts-channel-twilio": "workspace:*",
     "@mark1russell7/alerts-format-cap": "workspace:*",
+    "@mark1russell7/alerts-format-nws": "workspace:*",
     "@mark1russell7/alerts-runtime": "workspace:*",
     "@mark1russell7/alerts-shapes-nws": "workspace:*",
     "@mark1russell7/alerts-source-gdelt": "workspace:*",
@@ -26,7 +27,7 @@
     "@mark1russell7/alerts-source-nws-api": "workspace:*",
     "@mark1russell7/alerts-source-nwws": "workspace:*",
     "@mark1russell7/algebra": "^0.9.9",
-    "@mark1russell7/files": "^0.0.15",
+    "@mark1russell7/files": "^0.2.0",
     "@mark1russell7/lag": "^0.5.4",
     "@mark1russell7/optional": "^1.5.0",
     "@mark1russell7/otel-ts": "^0.16.9",
@@ -46,13 +47,14 @@
   },
   "devDependencies": {
     "@mark1russell7/boundaries": "^0.4.0",
-    "@mark1russell7/cue": "^8.0.0",
+    "@mark1russell7/cue": "^9.0.0",
     "@mark1russell7/rigor-bench": "^0.3.2",
     "@mark1russell7/rigor-statistics": "^0.2.30",
     "@swc/core": "^1.15.0",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
     "dependency-cruiser": "^18.7.0",
+    "fast-check": "^4.10.2",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   }

@@ -5,7 +5,7 @@
  * the Mobility Database gives the config of each open feed.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { checkCanary } from "./check.ts";
 import { gtfsDescriptor } from "./descriptor.ts";
@@ -53,16 +53,13 @@ export type { Alert, EntitySelector, FeedEntity, FeedMessage, TimeRange, Transla
  * `locate`: the source asks for no point.
  */
 export function createGtfsSource(options: GtfsFetchOptions): SourceProcedures {
-  const fetch = createGtfsFetch(options);
-  const descriptor = gtfsDescriptor(options.feed);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => {
+  return createSource({
+    descriptor: gtfsDescriptor(options.feed),
+    fetch: createGtfsFetch(options),
+    map: (observation) => {
       const places = options.places?.();
       return mapObservation(places === undefined ? options.feed : { ...options.feed, places }, observation);
     },
-    check: ({ observations }) => checkCanary(observations),
-  };
+    check: checkCanary,
+  });
 }

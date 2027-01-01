@@ -7,7 +7,7 @@ import { observationId, type FetchOutcome, type FetchSignal, type Instant, type 
 import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
-import { closedDay, dayStart, FAILURE_FIELDS, FAILURE_TYPE, readFailureList, type FailureRecord } from "./failure.ts";
+import { closedDay, dayStart, FAILURE_FIELDS, FAILURE_TYPE, readFailure, readFailureList, type FailureRecord } from "./failure.ts";
 import { FAILURE_LIFE_MS, SOURCE_ID } from "./map.ts";
 
 /** The base URL of BankFind. */
@@ -50,17 +50,19 @@ export function isRecent(record: FailureRecord, now: Instant): boolean {
   return day === undefined || now - dayStart(day) < FAILURE_LIFE_MS;
 }
 
-/** This function gives the outcome of one answer. */
+/**
+ * This function gives the outcome of one answer. A recent record that the map cannot read makes the answer not complete. Thus a change
+ * of the format does not end the report of a failure that is in effect.
+ */
 export function readAnswer(reply: Reply, url: string, fetched: Instant, latency: number): FetchOutcome {
   const list = readFailureList(reply.body);
   if (!list.ok) return { ok: false, failure: { kind: list.malformed ? "network" : "server", message: `${list.reason}: ${url}` } };
-  const observations = list.records
-    .filter((record) => isRecent(record, fetched))
-    .map((record): Observation => {
-      const body = JSON.stringify(record);
-      return { id: observationId({ source: SOURCE_ID, contentType: FAILURE_CONTENT_TYPE, url, body }), source: SOURCE_ID, fetched, contentType: FAILURE_CONTENT_TYPE, body, transport: { url, status: reply.status, latency } };
-    });
-  return { ok: true, observations, complete: true };
+  const recent = list.records.filter((record) => isRecent(record, fetched));
+  const observations = recent.map((record): Observation => {
+    const body = JSON.stringify(record);
+    return { id: observationId({ source: SOURCE_ID, contentType: FAILURE_CONTENT_TYPE, url, body }), source: SOURCE_ID, fetched, contentType: FAILURE_CONTENT_TYPE, body, transport: { url, status: reply.status, latency } };
+  });
+  return { ok: true, observations, complete: recent.every((record) => !("bad" in readFailure(record))) };
 }
 
 /**

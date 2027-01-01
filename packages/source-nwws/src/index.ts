@@ -8,7 +8,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 import { wallClock, type WallClock } from "@mark1russell7/algebra/clock";
 import type { Backoff } from "@mark1russell7/service/backoff";
 import { checkCanary } from "./check.ts";
@@ -106,15 +106,14 @@ export function createNwwsSource(options: NwwsSourceOptions): NwwsSource {
     keep: isCapProduct,
   });
   const fetch = createNwwsFetch({ supervisor, epoch: options.epoch ?? randomBytes(8).toString("hex"), clock, url: `xmpp:${room}`, joinWait: 20_000 });
-  return {
-    describe: () => NWWS_DESCRIPTOR,
+  const source = createSource({
+    descriptor: NWWS_DESCRIPTOR,
     fetch,
-    map: ({ observation }) => mapObservation(observation),
-    check: ({ observations }) => {
+    map: mapObservation,
+    check: (observations) => {
       const state = supervisor.state();
       return checkCanary(observations, state.joined === undefined ? undefined : { joined: state.joined, now: clock.now() });
     },
-    state: () => supervisor.state(),
-    close: () => supervisor.close(),
-  };
+  });
+  return { ...source, state: () => supervisor.state(), close: () => supervisor.close() };
 }

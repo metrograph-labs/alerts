@@ -5,7 +5,7 @@
  * the view of the map. It holds the checks of the indicator readings and the read of each indicator series.
  *
  * It holds the taxonomy of the kinds, and the lifelines and the needs of a person. The map functions put
- * their problems in its collector.
+ * their problems in its collector. `createSource` makes the procedures of a source from its parts.
  * `docs/CONTRACTS.md` explains them.
  */
 export * from "./contracts.ts";
@@ -57,6 +57,7 @@ export * from "./history-reader.ts";
 export * from "./map.ts";
 export * from "./map-wire.ts";
 export * from "./problems.ts";
+export * from "./source.ts";
 export * from "./holdings.ts";
 export * from "./interest-defaults.ts";
 export * from "./interests-payload.ts";
@@ -65,6 +66,7 @@ export * from "./relevance.ts";
 export * from "./software.ts";
 export * from "./schemas.ts";
 export * from "./shapes.ts";
+export * from "./system-holds.ts";
 export * from "./system-reports.ts";
 export * from "./taxonomy.ts";
 export * from "./lifelines.ts";

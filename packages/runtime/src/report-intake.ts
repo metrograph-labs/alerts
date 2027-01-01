@@ -19,6 +19,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { Client, createProcedure, HttpTransport, pathToMethod, type AnyProcedure } from "@procedures/client";
 import {
   checkWith,
+  createSource,
   observationId,
   reportId,
   reportSchema,
@@ -403,14 +404,14 @@ function bodyObservation(body: string, at: Instant): Observation {
 
 /** This function gives the source `report` of an intake. A fetch gives the observations of the buffer. The map needs no state. */
 export function reportSource(intake: ReportIntake, now: () => Instant): SourceProcedures {
-  return {
-    describe: () => REPORT_DESCRIPTOR,
+  return createSource({
+    descriptor: REPORT_DESCRIPTOR,
     fetch: async () => {
       const at = now();
       return { ok: true, observations: intake.drain().map((observation) => ({ ...observation, fetched: at })), complete: true };
     },
-    map: ({ observation }) => mapReport(observation),
-  };
+    map: mapReport,
+  });
 }
 
 /** This function gives the report of an observation of the source `report`. A report that the schema of the core refuses gives a fatal problem. */

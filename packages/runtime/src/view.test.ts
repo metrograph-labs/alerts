@@ -1,10 +1,10 @@
-import { DEFAULT_STATUS_CALM, SHARED_HANDOVER, type ChannelId, type CopyWatch, type Expectation, type LimitUse, type PersonId, type PlaceId, type ProviderBalance, type SourceId, type StatusWatch } from "@mark1russell7/alerts";
+import { advanceHealth, DEFAULT_COVERAGE_POLICY, DEFAULT_STATUS_CALM, observeFetch, SHARED_HANDOVER, startHealth, type ChannelId, type CopyWatch, type Expectation, type Lateness, type LimitUse, type PersonId, type PlaceId, type ProviderBalance, type SourceDescriptor, type SourceId, type StatusWatch } from "@mark1russell7/alerts";
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { describe, expect, it } from "vitest";
 import { EMPTY_RUNTIME, fold } from "./state.ts";
 import { countStatus, STATUS_MESSAGES_METRIC } from "./telemetry.ts";
-import { DELAY_LIMITS, systemEvent, systemView, type ViewConfig } from "./view.ts";
+import { DELAY_LIMITS, downTimes, systemEvent, systemView, type ViewConfig } from "./view.ts";
 
 const EXPECT: Expectation = { id: "api-to-wea", from: "api" as SourceId, to: "wea" as SourceId, when: { statuses: ["actual"] } };
 const CONFIG: ViewConfig = { sources: [], places: [], kinds: [], expectations: [EXPECT], delay: DELAY_LIMITS };
@@ -91,5 +91,27 @@ describe("the status messages of a person", () => {
     countStatus(view.step.reports.map((report) => ({ ...report, op: "cancel" as const })), meter);
     const readings = (await collectReadings(reader, DUE)).readings;
     expect(readings.map((reading) => [reading.series, reading.value])).toEqual([[`${STATUS_MESSAGES_METRIC}{alerts.status.type="daily"}`, 1]]);
+  });
+});
+
+describe("the down times of the sources for the coverage", () => {
+  const MINUTE = 60_000;
+  const source = (id: string): SourceDescriptor => ({ id: id as SourceId, title: id, origins: ["nws"], dependsOn: [`provider:${id}`], uses: ["internet"], kinds: ["met"], coverage: "global", transport: "poll", interval: MINUTE, slowAfter: 10_000, auth: "none" });
+  const failure = { kind: "network", message: "The line is down." } as const;
+  // Each source has one read in each minute. The first failed read is at the minute `failsAt`.
+  const step = (descriptor: SourceDescriptor, failsAt = Infinity) => {
+    let track = startHealth(descriptor.id, 0);
+    for (let minute = 0; minute < 10; minute += 1) track = observeFetch(track, { source: descriptor.id, at: minute * MINUTE, took: 0, fresh: 1, fatal: 0, ...(minute < failsAt ? {} : { failure }) }, descriptor).track;
+    return advanceHealth(track, 9 * MINUTE, descriptor);
+  };
+  const late = (to: string, since: number | undefined, state: Lateness["state"] = "late"): Lateness => ({ expectation: `x-${to}-${since}`, from: "a" as SourceId, to: to as SourceId, state, checks: 1, delays: 1, missed: [], ...(since === undefined ? {} : { since }) }) as Lateness;
+
+  it("takes the first failed read of a source that is down, and the first start of the lateness of a source that is late", () => {
+    const sources = ["up", "down", "late", "both", "unknown", "early"].map(source);
+    const steps = sources.map((entry) => step(entry, entry.id === "down" || entry.id === "both" ? 7 : Infinity));
+    const lateness = [late("late", 5 * MINUTE), late("late", 3 * MINUTE), late("both", 2 * MINUTE), late("unknown", undefined), late("early", MINUTE, "met")];
+    expect([...downTimes({ sources }, steps, lateness)]).toEqual([["down", 7 * MINUTE], ["late", 3 * MINUTE], ["both", 2 * MINUTE]]);
+    // The policy of the coverage tells the states in which a source counts.
+    expect([...downTimes({ sources: [sources[0]!], coverage: { ...DEFAULT_COVERAGE_POLICY, up: [] } }, [steps[0]!], [])]).toEqual([["up", 0]]);
   });
 });

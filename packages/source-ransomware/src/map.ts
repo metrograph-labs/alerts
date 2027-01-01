@@ -11,9 +11,8 @@
  * core has no system for the names of organizations.
  */
 
-import { categoryOf, kindLabel, reportId, type MapResult, type Observation, type Report, type Subject, type SubjectSystem } from "@mark1russell7/alerts";
+import { categoryOf, kindLabel, mapOfProvider, reportId, type MapResult, type Observation, type ObservationMap, type Report, type Subject, type SubjectSystem } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { CLAIM_LIFE_MS, claimCorrelation, domainOf, isClaimBody, type ClaimBody } from "./claim.ts";
 import { CLAIM_KIND, CLAIM_ORIGIN, type RansomProvider } from "./providers.ts";
@@ -34,15 +33,7 @@ export function subjectsOf(claim: ClaimBody): readonly Subject[] {
 }
 
 /** This function makes the map function of one source. The function does not throw. */
-export function createRansomMap(provider: RansomProvider): (observation: Observation) => MapResult {
-  return (observation) => {
-    try {
-      return mapOrThrow(provider, observation);
-    } catch (error) {
-      return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-    }
-  };
-}
+export const createRansomMap: (provider: RansomProvider) => ObservationMap = mapOfProvider(mapOrThrow);
 
 /** This function maps one observation, and can throw. The map function catches each error. */
 function mapOrThrow(provider: RansomProvider, observation: Observation): MapResult {

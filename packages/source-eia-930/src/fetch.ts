@@ -13,8 +13,7 @@
  */
 
 import { DEFAULT_BASELINE, observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, dataGovFailure, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import { redactSecrets } from "@mark1russell7/text/redact";
+import { createDocumentReader, createRequester, errorCode, type FailureCodes, failureByCode, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Transport } from "polite-crawler/api";
 import { z } from "zod";
 
@@ -180,6 +179,15 @@ export function hoursOf(rows: readonly unknown[]): Hours {
 type WindowRead = { readonly ok: true; readonly observations: readonly Observation[]; readonly complete: boolean } | { readonly ok: false; readonly failure: FetchFailure };
 
 /**
+ * The error codes of the API of EIA for a key that it does not accept. The gateway of the API, `api.data.gov`, gives each code with
+ * the status 403.
+ */
+export const EIA_KEY_ERRORS: readonly string[] = ["API_KEY_MISSING", "API_KEY_INVALID", "API_KEY_DISABLED", "API_KEY_UNAUTHORIZED"];
+
+/** The error codes of the API of EIA as failures: the key is bad, and a new try does not help. Each source of the API uses them. */
+export const EIA_FAILURES: FailureCodes = { codesOf: errorCode, rules: [{ status: 403, codes: EIA_KEY_ERRORS, kind: "auth" }] };
+
+/**
  * This function makes the fetch function of the EIA-930 source. The fetch does not throw for a failure of the source: it
  * gives `{ ok: false }`. It throws only when the signal of the caller aborts.
  *
@@ -191,7 +199,6 @@ type WindowRead = { readonly ok: true; readonly observations: readonly Observati
  * - A cut answer does not parse, so it fails the fetch.
  */
 export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930FetchInput, signal?: FetchSignal) => Promise<FetchOutcome> {
-  const secrets = [options.apiKey];
   const requester = createRequester({
     source: SOURCE_ID,
     pace: options.pace,
@@ -201,8 +208,10 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS,
     limits: options.limits,
-    secrets,
+    secrets: [options.apiKey],
+    refine: failureByCode(EIA_FAILURES),
   });
+  const reader = createDocumentReader<Page>(requester, { keep: "nothing" });
   const now = options.pace.now;
   const key = `&api_key=${encodeURIComponent(options.apiKey)}`;
   const series = `${requester.baseUrl}${DATA_PATH}?frequency=hourly&facets[type][]=D&facets[type][]=DF`;
@@ -216,15 +225,14 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
     let total = 0;
     let other: string | undefined;
     for (let pages = 0; pages < MAX_PAGES; pages += 1) {
-      const requested = await requester.get({ path: `${queryPath(from, to, rows.length)}${key}`, what: `${what} (${span(from, to)})`, optional }, signal);
-      if (!requested.ok) return { ok: false, failure: dataGovFailure(requested) };
-      const url = redactSecrets(requested.url, secrets);
-      first ??= { url, status: requested.answer.reply.status };
-      latency += requested.latency;
-      const page = readPage(requested.answer.reply.body);
-      if (page === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
+      const request = { path: `${queryPath(from, to, rows.length)}${key}`, what: `${what} (${span(from, to)})`, optional };
+      const read = await reader.get({ ...request, parse: ({ body }) => parsedOr(readPage(body)) }, signal);
+      if (!read.ok) return read;
+      const { url, status, value: page } = read;
+      first ??= { url, status };
+      latency += read.latency;
       if (page.kind === "other") {
-        other = requested.answer.reply.body;
+        other = read.reply?.body;
         break;
       }
       rows.push(...page.rows);
@@ -242,7 +250,7 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
       transport,
     });
     // An answer that is not the series gives one observation of its body. Then the map tells of the change.
-    if (other !== undefined) return { ok: true, observations: [observation(redactSecrets(other, secrets))], complete: false };
+    if (other !== undefined) return { ok: true, observations: [observation(other)], complete: false };
     const hours = hoursOf(rows);
     const observations = [...hours.bodies, ...hours.invalid].map((body) => observation(body));
     return { ok: true, observations, complete: hours.invalid.length === 0 && rows.length >= total };

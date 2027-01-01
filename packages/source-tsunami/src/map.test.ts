@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { incidents, knownKind, linesAt, matchPlaces, normalize, observationId, reportId, type Observation, type PlaceId, type Report, type WatchedPlace } from "@mark1russell7/alerts";
+import { capSenderMark, incidents, knownKind, linesAt, matchPlaces, normalize, observationId, reportId, type Observation, type PlaceId, type Report, type WatchedPlace } from "@mark1russell7/alerts";
 import { describe, expect, it } from "vitest";
 import { TSUNAMI_CENTERS, type TsunamiCenter } from "./centers.ts";
-import { mapObservation, TSUNAMI_KIND } from "./map.ts";
+import { mapObservation, TSUNAMI_KIND, TSUNAMI_SENDER } from "./map.ts";
 
 const NTWC = TSUNAMI_CENTERS.ntwc;
 const PTWC = TSUNAMI_CENTERS.ptwc;
@@ -54,14 +54,14 @@ describe("mapObservation", () => {
       expect(result.reports[0]?.areas.map((area) => area.type)).toEqual(["circle"]);
     }
     // The statement of NTWC expires before its sent time. The map keeps the value, with a note.
-    expect(ntwc.problems).toEqual([{ path: "info[0].expires", message: "the expires time is before the sent time, so the report is not live", fatal: false }]);
-    expect(ptwc.problems).toEqual([]);
+    expect(ntwc.problems).toEqual([{ path: "info[0].resource", message: "the report does not hold the resources of the block: 1", fatal: false }, { path: "info[0].expires", message: "the expires time is before the sent time, so the report is not live", fatal: false }]);
+    expect(ptwc.problems).toEqual([{ path: "info[0].resource", message: "the report does not hold the resources of the block: 2", fatal: false }]);
   });
 
   it("maps bulletin 2 to a warning, an advisory and a watch, each with its own zones and VTEC", () => {
     const reports = reportsOf("t06p1k-2.xml");
     const sent = Date.parse("2025-07-30T00:19:26Z");
-    expect(reports.map((report) => report.id)).toEqual([0, 1, 2].map((index) => reportId({ source: NTWC.id, key: "PAAQ-2-t06p1k", sent, part: `info[${String(index)}]` })));
+    expect(reports.map((report) => report.id)).toEqual([0, 1, 2].map((index) => reportId({ source: NTWC.id, key: "PAAQ-2-t06p1k", sent, sender: capSenderMark(TSUNAMI_SENDER), part: `info[${String(index)}]` })));
     expect(reports.map((report) => report.kind.significance)).toEqual(["warning", "advisory", "watch"]);
     expect(reports.map((report) => report.severity)).toEqual(["extreme", "moderate", "moderate"]);
     expect(reports.map((report) => report.correlation.filter((key) => key.system === "vtec").map((key) => key.id))).toEqual([["PAAQ.TS.W.0016.2025"], ["PAAQ.TS.Y.0016.2025"], ["PAAQ.TS.A.0016.2025"]]);

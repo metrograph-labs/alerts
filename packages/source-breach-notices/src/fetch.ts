@@ -6,9 +6,9 @@
  * report has ended. Two fetches of one notice give one body, and thus one observation id, so the runtime keeps one copy.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import { type FetchOutcome, type FetchSignal, type Instant } from "@mark1russell7/alerts";
+import { acceptAny, createDocumentReader, createRequester, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { DAY_MS, NOTICE_LIFE_MS, type NoticeBody } from "./notice.ts";
 import type { NoticeProvider } from "./providers.ts";
@@ -92,44 +92,25 @@ export function createNoticeFetch(provider: NoticeProvider, options: NoticeFetch
     timeoutMs: options.timeoutMs ?? LIST_TIMEOUT_MS,
     limits: options.limits,
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly notices: readonly NoticeBody[] } | undefined;
+  const reader = createDocumentReader<readonly NoticeBody[]>(requester, { keep: "value" });
 
   return async (signal) => {
-    const requested = await requester.get({ path: `${listUrl.pathname}${listUrl.search}`, what: `the notices of the ${provider.short}`, conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    let notices: readonly NoticeBody[];
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      notices = last.notices;
-    } else {
-      const read = provider.read(answer.reply.body);
-      if (!read.ok) {
-        // A body that does not parse must not be the base of a later 304.
-        conditions.delete(url);
-        last = undefined;
-        return { ok: false, failure: read.malformed ? { kind: "network", message: `truncated or malformed answer: ${url}` } : { kind: "server", message: `the answer is not a list of notices (${read.reason}): ${url}` } };
-      }
-      // An answer whose rows all fail the reader tells of a change of the format, not of a quiet day.
-      if (read.notices.length === 0 && read.invalid > 0) {
-        conditions.delete(url);
-        last = undefined;
-        return { ok: false, failure: { kind: "server", message: `no row of the answer is a valid notice (${String(read.invalid)} rows): ${url}` } };
-      }
-      notices = read.notices;
-      last = { url, notices };
-    }
-    const fetched = now();
-    const status = answer.reply?.status ?? 304;
-    const observations = recentNotices(notices, fetched).notices.map((notice): Observation => {
-      const body = JSON.stringify(notice);
-      return { id: observationId({ source, contentType: NOTICE_CONTENT_TYPE, url, body }), source, fetched, contentType: NOTICE_CONTENT_TYPE, body, transport: { url, status, latency } };
-    });
-    return { ok: true, observations, complete: true };
+    const document = await reader.get(
+      {
+        path: `${listUrl.pathname}${listUrl.search}`,
+        what: `the notices of the ${provider.short}`,
+        parse: ({ body }) => {
+          const read = provider.read(body);
+          if (!read.ok) return read.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: `the answer is not a list of notices (${read.reason})` };
+          // An answer whose rows all fail the reader tells of a change of the format, not of a quiet day.
+          if (read.notices.length === 0 && read.invalid > 0) return { ok: false, kind: "server", message: `no row of the answer is a valid notice (${String(read.invalid)} rows)` };
+          return { ok: true, value: read.notices };
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { notices } = recentNotices(document.value, document.fetched);
+    return { ok: true, observations: notices.map((notice) => document.observation({ contentType: NOTICE_CONTENT_TYPE, body: JSON.stringify(notice) })), complete: true };
   };
 }

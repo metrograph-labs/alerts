@@ -1,6 +1,6 @@
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
-import { assess, PERSON_SUBJECT } from "./assess.ts";
+import { assess, LIFE_COVERAGE_KIND, PERSON_SUBJECT } from "./assess.ts";
 import { CONFIG_FORMAT } from "./config.ts";
 import { messageOf, route } from "./delivery.ts";
 import type { ChannelId, ChannelQuota, CopyRead, CopyWatch, Coverage, DriftCheck, HealthState, Incident, JointDown, Observation, PersonId, PersonWatch, PlaceId, LimitUse, ProviderBalance, RedundancyState, Report, ReportId, SourceDescriptor, SourceHealth, SourceId, WatchedPlace } from "./contracts.ts";
@@ -21,6 +21,7 @@ import {
   blockSizeText,
   CHANNEL_SUBJECT,
   contextSource,
+  DEFAULT_COVERAGE_HOLD,
   DEFAULT_SOURCE_CLEAR,
   CLOCK_STEP_WINDOW,
   CLOCK_SUBJECT,
@@ -39,6 +40,7 @@ import {
   driftStages,
   driftUnreadAt,
   FUNCTION_SUBJECT,
+  coverageHoldAt,
   gapGrade,
   jointStages,
   jointUnreadAt,
@@ -397,6 +399,104 @@ describe("the coverage reports", () => {
   });
 });
 
+describe("the hold time of a loss of the coverage", () => {
+  const MINUTE = 60_000;
+  const FLOOD = "hydro.flood";
+  const HOLD = DEFAULT_COVERAGE_HOLD;
+  const lost = (since: number, fields: Partial<SystemSnapshot> = {}) => snapshot({ coverage: [gap({ independent: 1, faults: ["provider:api"] })], losses: [{ place: KANSAS.id, kind: TORNADO, since }], ...fields });
+  const grades = (step: { readonly reports: readonly Report[] }) => step.reports.map((report) => [report.op, report.severity, report.urgency]);
+
+  it("gives a line with no push before the hold time, and one urgent update after it", () => {
+    expect(HOLD).toBe(5 * MINUTE);
+    const start = systemReports(NO_SYSTEM_LINES, lost(MINUTE), 2 * MINUTE);
+    expect(grades(start)).toEqual([["alert", "minor", "future"]]);
+    expect(levels(start.reports, NEIGHBOR)).toEqual(["digest"]);
+    expect(start.reports[0]).toMatchObject({ description: expect.stringContaining("The loss started at 1970-01-01T00:01:00.000Z."), parameters: { since: ["60000"] } });
+    expect(coverageHoldAt(start.lines, {}, 2 * MINUTE)).toEqual([MINUTE + HOLD]);
+    // The start of the loss counts, not the time of the first line.
+    const before = systemReports(start.lines, lost(MINUTE), MINUTE + HOLD - 1);
+    expect(before.reports).toEqual([]);
+    const after = systemReports(before.lines, lost(MINUTE), MINUTE + HOLD);
+    expect(grades(after)).toEqual([["update", "severe", "expected"]]);
+    expect(after.reports[0]!.references).toEqual([start.reports[0]!.key]);
+    expect(levels([...start.reports, ...after.reports], NEIGHBOR)).toEqual(["urgent"]);
+    expect(coverageHoldAt(after.lines, {}, MINUTE + HOLD)).toEqual([]);
+    expect(systemReports(after.lines, lost(MINUTE), 60 * MINUTE).reports).toEqual([]);
+    // A loss that ends in its hold time never was urgent.
+    const end = systemReports(before.lines, snapshot({ coverage: [gap({ independent: 2 })], losses: [] }), 3 * MINUTE);
+    expect(end.reports).toMatchObject([{ op: "cancel" }]);
+    expect(end.lines.open).toEqual({});
+  });
+
+  it("has no hold time during a threat, and a threat ends a hold time at once", () => {
+    const threat = [{ place: KANSAS.id, kind: "met.tornado.warning" }];
+    expect(grades(systemReports(NO_SYSTEM_LINES, lost(MINUTE, { threats: threat }), MINUTE))).toEqual([["alert", "severe", "expected"]]);
+    expect(grades(systemReports(NO_SYSTEM_LINES, lost(MINUTE, { threats: threat, coverage: [gap()] }), MINUTE))).toEqual([["alert", "extreme", "immediate"]]);
+    const held = systemReports(NO_SYSTEM_LINES, lost(MINUTE), MINUTE);
+    const told = systemReports(held.lines, lost(MINUTE, { threats: threat }), 2 * MINUTE);
+    expect(grades(told)).toEqual([["update", "severe", "expected"]]);
+    // The end of the threat gives no new hold time to a loss that the persons know.
+    expect(systemReports(told.lines, lost(MINUTE), 3 * MINUTE).reports).toEqual([]);
+    // A threat of another place or of another kind does not change the hold time.
+    const others = [{ place: TEXAS.id, kind: TORNADO }, { place: KANSAS.id, kind: FLOOD }];
+    expect(systemReports(held.lines, lost(MINUTE, { threats: others }), 2 * MINUTE).reports).toEqual([]);
+  });
+
+  it("keeps the first start in the line when the snapshot gives a later one or none, also after a rebuild from the log", () => {
+    const start = systemReports(NO_SYSTEM_LINES, lost(MINUTE), 2 * MINUTE);
+    const rebuilt = addSystemReports(NO_SYSTEM_LINES, start.reports, start.observations);
+    expect(rebuilt).toEqual(start.lines);
+    expect(systemReports(rebuilt, lost(4 * MINUTE), 5 * MINUTE).reports).toEqual([]);
+    expect(grades(systemReports(rebuilt, lost(4 * MINUTE), MINUTE + HOLD))).toEqual([["update", "severe", "expected"]]);
+    // A gap of the configuration has no entry in the list. Its hold time starts at its first snapshot.
+    const unknown = systemReports(NO_SYSTEM_LINES, lost(0, { losses: [] }), 10 * MINUTE);
+    expect(grades(unknown)).toEqual([["alert", "minor", "future"]]);
+    const again = addSystemReports(NO_SYSTEM_LINES, unknown.reports, unknown.observations);
+    expect(systemReports(again, lost(0, { losses: [] }), 10 * MINUTE + HOLD - 1).reports).toEqual([]);
+    expect(grades(systemReports(again, lost(0, { losses: [] }), 10 * MINUTE + HOLD))).toEqual([["update", "severe", "expected"]]);
+  });
+
+  it("gives no report for an open line from before the hold time", () => {
+    const { losses: _, ...old } = lost(MINUTE);
+    const before = systemReports(NO_SYSTEM_LINES, old, 2 * MINUTE);
+    expect(grades(before)).toEqual([["alert", "severe", "expected"]]);
+    expect(systemReports(before.lines, lost(2 * MINUTE), 2 * MINUTE).reports).toEqual([]);
+  });
+
+  it("takes the hold time from the configuration, and 0 gives no hold time", () => {
+    expect(grades(systemReports(NO_SYSTEM_LINES, lost(MINUTE, { coverageHold: 0 }), MINUTE))).toEqual([["alert", "severe", "expected"]]);
+    const long = systemReports(NO_SYSTEM_LINES, lost(MINUTE, { coverageHold: 20 * MINUTE }), 20 * MINUTE);
+    expect(grades(long)).toEqual([["alert", "minor", "future"]]);
+    expect(coverageHoldAt(long.lines, { coverageHold: 20 * MINUTE }, 20 * MINUTE)).toEqual([21 * MINUTE]);
+    const config = { format: CONFIG_FORMAT, places: [], people: [], contacts: [], policies: [] };
+    expect(alertConfigSchema.safeParse({ ...config, coverageHold: 0 }).success).toBe(true);
+    expect(alertConfigSchema.safeParse({ ...config, coverageHold: -1 }).success).toBe(false);
+  });
+
+  it("grades only a loss: a count with no proof has no hold time", () => {
+    const unproven = snapshot({ coverage: [gap({ independent: 2, proven: false })], losses: [] });
+    expect(grades(systemReports(NO_SYSTEM_LINES, unproven, MINUTE))).toEqual([["alert", "moderate", "expected"]]);
+    expect(gapGrade(gap(), false, true)).toEqual({ severity: "minor", urgency: "future" });
+    expect(gapGrade(gap(), true, true)).toEqual({ severity: "extreme", urgency: "immediate" });
+    expect(gapGrade(gap({ independent: 1 }), true, true)).toEqual({ severity: "severe", urgency: "expected" });
+  });
+
+  it("keeps the start of each kind in a group, and each kind leaves the hold time alone", () => {
+    const kinds = ["geo.quake", "hydro.rain"].map((kind) => gap({ kind, required: 1 }));
+    const [quake, rain] = kinds.map((entry) => entry.kind) as [string, string];
+    const both = snapshot({ coverage: kinds, coverageGroups: true, losses: [{ place: KANSAS.id, kind: quake, since: MINUTE }, { place: KANSAS.id, kind: rain, since: 3 * MINUTE }] });
+    const start = systemReports(NO_SYSTEM_LINES, both, 3 * MINUTE);
+    expect(Object.keys(start.lines.open)).toEqual(["coverage/place%3Aa/grade:minor"]);
+    expect(start.reports[0]!.parameters["since"]).toEqual([String(MINUTE)]);
+    expect(coverageHoldAt(start.lines, {}, 3 * MINUTE)).toEqual([MINUTE + HOLD, 3 * MINUTE + HOLD]);
+    const first = systemReports(start.lines, both, MINUTE + HOLD);
+    expect(Object.keys(first.lines.open)).toEqual(["coverage/place%3Aa/grade:minor", "coverage/place%3Aa/grade:severe"]);
+    const second = systemReports(first.lines, both, 3 * MINUTE + HOLD);
+    expect(Object.keys(second.lines.open)).toEqual(["coverage/place%3Aa/grade:severe"]);
+    expect(systemReports(second.lines, both, 60 * MINUTE).reports).toEqual([]);
+  });
+});
+
 describe("the groups of the coverage gaps (AL-241)", () => {
   // Kinds that are not life-safety, as the kinds of a new source: each one has no source that is up.
   const KINDS = ["cyber.advisory", "market.halt.security", "met.winter", "met.wind"];
@@ -444,6 +544,118 @@ describe("the groups of the coverage gaps (AL-241)", () => {
     expect(back.reports.map((report) => report.op).sort()).toEqual(["alert", "alert", "alert", "update"]);
     expect(live([...grouped.reports, ...back.reports], 250)).toHaveLength(KINDS.length + 1);
     expect(addSystemReports(grouped.lines, back.reports, back.observations)).toEqual(back.lines);
+  });
+});
+
+describe("the groups of the gaps of danger to life", () => {
+  const LIFE = [TORNADO, "met.flood.flash", "met.surge"];
+  const PLACE = `coverage/${encodeURIComponent(KANSAS.id)}`;
+  const HOLD_END = 100 + DEFAULT_COVERAGE_HOLD;
+  const short = (kinds: readonly string[], fields: Partial<Coverage> = {}): Coverage[] => kinds.map((kind) => gap({ kind, independent: 1, sources: ["b" as SourceId], faults: ["provider:b"], ...fields }));
+  const lost = (kinds: readonly string[], since: number) => kinds.map((kind) => ({ place: KANSAS.id, kind, since }));
+  const step = (lines: SystemLines, coverage: readonly Coverage[], losses: ReturnType<typeof lost>, at: number, threatList: SystemSnapshot["threats"] = []) =>
+    systemReports(lines, snapshot({ coverage: [...coverage], coverageGroups: true, losses, threats: threatList }), at);
+
+  it("gives one line for all the kinds that one source lost, and the line reaches the level of one such kind", () => {
+    const held = step(NO_SYSTEM_LINES, short(LIFE), lost(LIFE, 100), 100);
+    expect(Object.keys(held.lines.open)).toEqual([`${PLACE}/life:minor:100`]);
+    const told = step(held.lines, short(LIFE), lost(LIFE, 100), HOLD_END);
+    // The end of the hold time is an update of the same line, with the higher grade.
+    expect(told.reports.map((report) => [report.op, report.kind.code])).toEqual([["update", LIFE_COVERAGE_KIND]]);
+    expect(told.reports[0]!.headline).toBe("Coverage of 3 kinds of danger to life: fewer independent sources than the policy needs.");
+    expect(told.reports[0]!.description).toContain(`A fault of provider:b stops each source that covers ${[...LIFE].sort().join(", ")} at this place.`);
+    expect(levels(told.reports, NEIGHBOR)).toEqual(["urgent"]);
+    expect(addSystemReports(held.lines, told.reports, told.observations)).toEqual(told.lines);
+  });
+
+  it("gives a new line for a loss while the line of the standing gaps is open", () => {
+    const standing = step(NO_SYSTEM_LINES, short(["cbrne.explosion", "geo.debris-flow"]), [], 100);
+    const quiet = step(standing.lines, short(["cbrne.explosion", "geo.debris-flow"]), [], HOLD_END);
+    expect(Object.keys(quiet.lines.open)).toEqual([`${PLACE}/life:severe:standing`]);
+    const both = [...short(["cbrne.explosion", "geo.debris-flow"]), ...short(LIFE)];
+    const loss = step(quiet.lines, both, lost(LIFE, HOLD_END), 2 * HOLD_END);
+    expect(loss.reports.map((report) => report.op)).toEqual(["alert"]);
+    expect(Object.keys(loss.lines.open)).toEqual([`${PLACE}/life:severe:${HOLD_END}`, `${PLACE}/life:severe:standing`]);
+  });
+
+  it("gives no new report when the start of a loss moves, and a new line for a loss of other kinds", () => {
+    const first = step(NO_SYSTEM_LINES, short(LIFE), lost(LIFE, 100), HOLD_END);
+    expect(step(first.lines, short(LIFE), lost(LIFE, 350), 2 * HOLD_END).reports).toEqual([]);
+    const more = step(first.lines, short([...LIFE, "safety.evacuation"]), [...lost(LIFE, 350), ...lost(["safety.evacuation"], HOLD_END)], 3 * HOLD_END);
+    expect(more.reports.map((report) => [report.op, report.kind.code])).toEqual([["alert", "system.coverage.safety.evacuation"]]);
+  });
+
+  describe("the loss of the last source of a kind", () => {
+    const none = (kinds: readonly string[]) => short(kinds, { independent: 0, sources: [], faults: [] });
+    const pass = (lines: SystemLines, coverage: readonly Coverage[], at: number, stops: ReturnType<typeof lost> = [], losses: ReturnType<typeof lost> = []) =>
+      systemReports(lines, snapshot({ coverage: [...coverage], coverageGroups: true, losses, stops, threats: [] }), at);
+    const DOWN = 3 * HOLD_END;
+    const DUE = DOWN + DEFAULT_COVERAGE_HOLD;
+    // One kind has one source of the two that the policy needs. The person can know its line of the standing gaps.
+    const known = () => {
+      const lines = pass(pass(NO_SYSTEM_LINES, short(["met.surge", "geo.debris-flow"]), 100).lines, short(["met.surge", "geo.debris-flow"]), HOLD_END).lines;
+      expect(Object.keys(lines.open)).toEqual([`${PLACE}/life:severe:standing`]);
+      return lines;
+    };
+    const after = [...none(["met.surge"]), ...short(["geo.debris-flow"])];
+
+    it("is a new alert after the hold time, while the line of the standing gaps is open", () => {
+      const wait = pass(known(), after, DOWN, lost(["met.surge"], DOWN));
+      expect(wait.reports.map((report) => report.op)).toEqual(["update"]);
+      expect(coverageHoldAt(wait.lines, {}, DOWN)).toEqual([DUE]);
+      expect(pass(wait.lines, after, DUE - 1, lost(["met.surge"], DOWN)).reports).toEqual([]);
+      const told = pass(wait.lines, after, DUE, lost(["met.surge"], DOWN));
+      const alert = told.reports.find((report) => report.op === "alert")!;
+      expect(alert).toMatchObject({ kind: { code: "system.coverage.met.surge" }, severity: "severe" });
+      expect(levels([alert], NEIGHBOR)).toEqual(["urgent"]);
+      expect(Object.keys(told.lines.open)).toEqual([`${PLACE}/life:severe:${DOWN}`, `${PLACE}/life:severe:standing`]);
+      expect(addSystemReports(wait.lines, told.reports, told.observations)).toEqual(told.lines);
+      expect(pass(told.lines, after, DUE + 1, lost(["met.surge"], DOWN + 1)).reports).toEqual([]);
+    });
+
+    it("is a new alert and not an update, when each kind of the known line loses its last source", () => {
+      const wait = pass(known(), none(["met.surge", "geo.debris-flow"]), DOWN, lost(["met.surge", "geo.debris-flow"], DOWN));
+      const told = pass(wait.lines, none(["met.surge", "geo.debris-flow"]), DUE, lost(["met.surge", "geo.debris-flow"], DOWN));
+      expect(told.reports.map((report) => report.op).sort()).toEqual(["alert", "cancel"]);
+    });
+
+    it("is in one line with the other kinds that the same source lost", () => {
+      const all = [...after, ...short([TORNADO])];
+      const wait = pass(known(), all, DOWN, lost(["met.surge"], DOWN), lost([TORNADO], DOWN));
+      const told = pass(wait.lines, all, DUE, lost(["met.surge"], DOWN), lost([TORNADO], DOWN));
+      expect(Object.keys(told.lines.open)).toEqual([`${PLACE}/life:severe:${DOWN}`, `${PLACE}/life:severe:standing`]);
+      expect(told.reports.find((report) => report.kind.code === LIFE_COVERAGE_KIND && report.parameters["kinds"]?.includes(TORNADO))?.parameters["kinds"]).toEqual(["met.surge", TORNADO].sort());
+    });
+
+    it("gives no alert for a short stop, and an alert for each later stop that lasts", () => {
+      const wait = pass(known(), after, DOWN, lost(["met.surge"], DOWN));
+      const back = pass(wait.lines, short(["met.surge", "geo.debris-flow"]), DUE - 1);
+      expect(back.reports.map((report) => report.op)).toEqual(["update"]);
+      let { lines } = back;
+      for (const from of [10 * DOWN, 20 * DOWN]) {
+        const down = lost(["met.surge"], from);
+        const stop = pass(pass(lines, after, from, down).lines, after, from + DEFAULT_COVERAGE_HOLD, down);
+        expect(stop.reports.map((report) => report.op).filter((op) => op === "alert")).toEqual(["alert"]);
+        const up = pass(stop.lines, short(["met.surge", "geo.debris-flow"]), from + 2 * DEFAULT_COVERAGE_HOLD);
+        expect(up.reports.filter((report) => report.op === "alert")).toEqual([]);
+        lines = up.lines;
+      }
+    });
+  });
+
+  it("gives a line of its own to a kind with no source during a threat", () => {
+    const first = step(NO_SYSTEM_LINES, short(LIFE, { independent: 0, sources: [], faults: [] }), lost(LIFE, 100), HOLD_END);
+    const threat = step(first.lines, short(LIFE, { independent: 0, sources: [], faults: [] }), lost(LIFE, 100), 2 * HOLD_END, [{ place: KANSAS.id, kind: TORNADO }]);
+    expect(Object.keys(threat.lines.open)).toEqual([`${PLACE}/life:severe:100`, `${PLACE}/${TORNADO}`]);
+    expect(threat.reports.find((report) => report.kind.code === `system.coverage.${TORNADO}`)).toMatchObject({ op: "alert", severity: "extreme" });
+  });
+
+  it("continues the lines of an older version of the log with no new alert", () => {
+    const before = systemReports(NO_SYSTEM_LINES, snapshot({ coverage: short(LIFE) }), 100);
+    expect(Object.keys(before.lines.open)).toHaveLength(3);
+    const after = step(before.lines, short(LIFE), lost(LIFE, 100), 200);
+    expect(after.reports.map((report) => report.op).sort()).toEqual(["cancel", "cancel", "update"]);
+    expect(addSystemReports(before.lines, after.reports, after.observations)).toEqual(after.lines);
   });
 });
 

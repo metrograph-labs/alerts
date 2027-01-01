@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { capMessageKey, carriages, incidents, normalize, reportId, unknownKinds, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
-import { EVENT_CODES, NAME_ALIASES, NWS_API_SOURCE, parseVtec, PHENOMENA, vtecKey } from "@mark1russell7/alerts-format-nws";
+import { capMessageKey, capSenderMark, carriages, incidents, normalize, reportId, unknownKinds, type Observation, type ObservationId, type Report, type SourceId } from "@mark1russell7/alerts";
+import { NAME_ALIASES, NWS_API_SOURCE, parseVtec, PHENOMENA, SAME_CODES, vtecKey } from "@mark1russell7/alerts-format-nws";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { IPAWS_DESCRIPTOR } from "./descriptor.ts";
@@ -41,7 +41,9 @@ const codesOf = (report: Report): string[] => report.areas.flatMap((area) => (ar
 const apiKeyOf = (copy: { properties: Record<string, any> }): string => {
   const vtec = parseVtec(copy.properties["parameters"]["VTEC"][0] as string);
   if (vtec === undefined) throw new Error("the fixture has no VTEC");
-  return vtecKey(vtec, Date.parse(copy.properties["sent"] as string)).id;
+  const key = vtecKey(vtec, Date.parse(copy.properties["sent"] as string));
+  if (key === undefined) throw new Error("the fixture has no known year");
+  return key.id;
 };
 
 describe("the map of the IPAWS copies of the KEWX flash flood warning", () => {
@@ -49,7 +51,7 @@ describe("the map of the IPAWS copies of the KEWX flash flood warning", () => {
     const { report, problems } = mapOne(NEW_IPAWS);
     expect(problems).toEqual([]);
     expect(report).toMatchObject({
-      id: reportId({ source: SOURCE_ID, key: `${NEW_API.properties["id"] as string}.IPAWS`, sent: Date.parse("2026-11-08T13:23:00-06:00") }),
+      id: reportId({ source: SOURCE_ID, key: `${NEW_API.properties["id"] as string}.IPAWS`, sent: Date.parse("2026-11-08T13:23:00-06:00"), sender: capSenderMark(NWS_SENDER) }),
       source: SOURCE_ID,
       origin: ORIGINS.nws,
       key: `${NEW_API.properties["id"] as string}.IPAWS`,
@@ -136,7 +138,7 @@ describe("the expectation of the WEA copies, in the core", () => {
       id: reportId({ source: NWS_API_SOURCE, key: copy.properties["id"] as string, sent }),
       source: NWS_API_SOURCE,
       key: copy.properties["id"] as string,
-      correlation: [vtecKey(vtec, sent)],
+      correlation: [vtecKey(vtec, sent)!],
       sent,
       received,
       parameters: { WEAHandling: copy.properties["parameters"]["WEAHandling"] as string[] },
@@ -166,6 +168,9 @@ describe("the expectation of the WEA copies, in the core", () => {
 const authority = (geocodes: string, extra = ""): string =>
   `<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><identifier>TEST-1</identifier><sender>alerts@example.org</sender><sent>2026-11-15T00:00:00-00:00</sent><status>Test</status><msgType>Alert</msgType><scope>Public</scope>${extra}<info><category>Safety</category><event>Test Message</event><urgency>Unknown</urgency><severity>Unknown</severity><certainty>Unknown</certainty><area><areaDesc>A test area</areaDesc>${geocodes}</area></info></alert>`;
 
+// The message of `authority` has no expiry time. CAP 1.2 permits it, so the map gives a note only.
+const NO_EXPIRES = { path: "info[0].expires", message: "the alert has no expiry time: the map uses the longest time of its kind", fatal: false };
+
 describe("the map of other messages", () => {
   it("gives the authority origin to a message of a different sender", () => {
     const { report } = mapOne(authority("<geocode><valueName>SAME</valueName><value>020173</value></geocode>"));
@@ -180,7 +185,7 @@ describe("the map of other messages", () => {
   it("reads the deprecated certainty Very Likely of CAP 1.0 as likely, with no problem", () => {
     const { report, problems } = mapOne(authority("<geocode><valueName>SAME</valueName><value>020173</value></geocode>").replace("<certainty>Unknown</certainty>", "<certainty>Very Likely</certainty>"));
     expect(report.certainty).toBe("likely");
-    expect(problems).toEqual([]);
+    expect(problems).toEqual([NO_EXPIRES]);
   });
 
   it("knows the NWS by its sender, with no change of case", () => {
@@ -189,10 +194,15 @@ describe("the map of other messages", () => {
     expect(originOf("nws@example.org")).toBe("ipaws-authority");
   });
 
-  it("gives a lossy problem for an unknown geocode, and does not make an area of it", () => {
+  it("gives the region of the source and a lossy problem for an area with only an unknown geocode", () => {
     const { report, problems } = mapOne(authority("<geocode><valueName>FIPS6</valueName><value>020173</value></geocode>"));
-    expect(codesOf(report)).toEqual([]);
-    expect(problems).toEqual([{ path: "info[0].area[0].geocode", message: 'the map function does not know the geocode "FIPS6"', fatal: false, lossy: true }]);
+    // The code stays with the name of its value, so a place with that code also gets the alert.
+    expect(codesOf(report)).toEqual(["fips6:020173", ...["AS", "FM", "GU", "MH", "MP", "PR", "PW", "US", "VI"].map((code) => `source-region:${code}`)]);
+    expect(problems).toEqual([
+      NO_EXPIRES,
+      { path: "info[0].area[0].geocode", message: 'the map function does not know the geocode "FIPS6"', fatal: false, lossy: true },
+      { path: "info[0].area[0]", message: "the area has no readable form: the alert goes to each place in the region of its source", fatal: false, lossy: true },
+    ]);
   });
 
   it("gives one report for each block of the chosen language, with the key of the message and its own areas", () => {
@@ -202,15 +212,16 @@ describe("the map of other messages", () => {
       "</info><info><category>Safety</category><event>Test Message</event><urgency>Unknown</urgency><severity>Unknown</severity><certainty>Unknown</certainty><area><areaDesc>A second area</areaDesc><geocode><valueName>SAME</valueName><value>020173</value></geocode></area></info></alert>",
     );
     const result = mapObservation(observe(two));
-    expect(result.problems).toEqual([]);
+    expect(result.problems.filter((problem) => problem.fatal || problem.lossy === true)).toEqual([]);
     expect(result.reports.map(codesOf)).toEqual([["same:048019"], ["same:020173"]]);
     expect(result.reports.map((report) => report.areaText)).toEqual(["A test area", "A second area"]);
     // Each report has the key of the message, so a later reference to the message ends each of them.
     expect(new Set(result.reports.map((report) => report.key))).toEqual(new Set(["TEST-1"]));
     const sent = Date.parse("2026-11-15T00:00:00Z");
-    expect(result.reports.map((report) => report.id)).toEqual([0, 1].map((index) => reportId({ source: SOURCE_ID, key: "TEST-1", sent, part: `info[${String(index)}]` })));
+    const sender = capSenderMark("alerts@example.org");
+    expect(result.reports.map((report) => report.id)).toEqual([0, 1].map((index) => reportId({ source: SOURCE_ID, key: "TEST-1", sent, sender, part: `info[${String(index)}]` })));
     // A message of one block keeps the id of a report with no part.
-    expect(mapOne(one).report.id).toBe(reportId({ source: SOURCE_ID, key: "TEST-1", sent }));
+    expect(mapOne(one).report.id).toBe(reportId({ source: SOURCE_ID, key: "TEST-1", sent, sender }));
   });
 
   it("gives each area of an NWS message the key of its CAP area element, and no key for another sender", () => {
@@ -223,12 +234,13 @@ describe("the map of other messages", () => {
     expect(blocksOf(nws.report)).toEqual(["info[0].area[0] polygon", "info[0].area[0] code", "info[0].area[1] code"]);
     // Another sender can mean the union of the parts of an element, as CAP tells. Its areas keep the union rule.
     const other = mapOne(body);
-    expect(other.problems).toEqual([]);
+    expect(other.problems).toEqual([NO_EXPIRES]);
     expect(blocksOf(other.report)).toEqual(["none polygon", "none code"]);
   });
 
-  it("gives no report and no problem for an acknowledgment", () => {
-    expect(mapObservation(observe(authority("").replace("<msgType>Alert</msgType>", "<msgType>Ack</msgType>")))).toEqual({ reports: [], problems: [] });
+  it("gives no report for an acknowledgment, and says that it skips the message", () => {
+    const result = mapObservation(observe(authority("").replace("<msgType>Alert</msgType>", "<msgType>Ack</msgType>")));
+    expect(result).toEqual({ reports: [], problems: [expect.objectContaining({ path: "msgType", fatal: false, skipped: true })] });
   });
 
   it("gives a fatal problem for a body that is not a CAP message, and does not throw", () => {
@@ -260,14 +272,14 @@ describe("the gate of the taxonomy", () => {
 
   it("gives only codes of the taxonomy for the real messages and for each SAME event code", () => {
     const real = [NEW_IPAWS, EXT_IPAWS].map(kindOf);
-    const same = Object.keys(EVENT_CODES).map((code) => kindOf(withEvent(code, "Test Message")));
+    const same = Object.keys(SAME_CODES).map((code) => kindOf(withEvent(code, "Test Message")));
     expect(real).toEqual([PHENOMENA["FF"]?.code, PHENOMENA["FF"]?.code]);
-    expect(same).toHaveLength(Object.keys(EVENT_CODES).length);
+    expect(same).toHaveLength(Object.keys(SAME_CODES).length);
     expect(unknownKinds([...real, ...same])).toEqual([]);
   });
 
   it("gives a code of the taxonomy for each SAME code and event name, also for an input that no table knows", () => {
-    const code = fc.oneof(fc.constantFrom(...Object.keys(EVENT_CODES)), fc.stringMatching(/^[A-Z]{3}$/));
+    const code = fc.oneof(fc.constantFrom(...Object.keys(SAME_CODES)), fc.stringMatching(/^[A-Z]{3}$/));
     const name = fc.oneof(fc.constantFrom(...Object.keys(NAME_ALIASES)), fc.stringMatching(/^[A-Za-z][A-Za-z ]{0,30}$/));
     fc.assert(fc.property(code, name, (c, n) => unknownKinds([kindOf(withEvent(c, n))]).length === 0));
     // No table knows the event, so the report has the kind of its CAP category, Safety.

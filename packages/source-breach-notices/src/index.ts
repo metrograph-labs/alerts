@@ -7,7 +7,7 @@
  * residents, the cause and the industry.
  */
 
-import type { SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { noticeDescriptor } from "./descriptor.ts";
 import { createNoticeFetch, type NoticeFetchOptions } from "./fetch.ts";
@@ -32,12 +32,5 @@ export { readCount, readSocrataDate, readWashington } from "./washington.ts";
  */
 export function createNoticeSource(provider: NoticeProvider, options: NoticeFetchOptions): SourceProcedures {
   const fetch = createNoticeFetch(provider, options);
-  const map = createNoticeMap(provider);
-  const descriptor = noticeDescriptor(provider);
-  return {
-    describe: () => descriptor,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (_input, signal) => fetch(signal),
-    map: ({ observation }) => map(observation),
-  };
+  return createSource({ descriptor: noticeDescriptor(provider), fetch: (_input, signal) => fetch(signal), map: createNoticeMap(provider) });
 }

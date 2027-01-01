@@ -11,9 +11,8 @@
  *   change, and the next fetch reads that change again.
  */
 
-import type { FetchFailure, Observation } from "@mark1russell7/alerts";
-import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
-import { keptReplies, type Condition, type KeptReplies } from "polite-crawler/api";
+import { newestAt, type Observation } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, type DocumentAnswer, type DocumentReader, type Requester } from "@mark1russell7/alerts-fetch";
 
 import { fileBody, type HeadBody, type ListHead } from "./body.ts";
 import { comparePositions, orderOfInstant, positionText, readChanges, readPosition, selectChanges, type Change, type ChangeList, type Position } from "./changes.ts";
@@ -26,18 +25,11 @@ export const LIST_BYTES = 65_536;
 /** The size of the larger part of a change list, in bytes. It holds the changes of some weeks. */
 export const LARGE_LIST_BYTES = 1_048_576;
 
-/**
- * One reader of the change lists. It holds a requester with one `Range` header and its conditions. It also keeps the last
- * full answer of each URL as compressed bytes (`keptReplies`), for the replay of a 304 answer.
- */
-interface ListReader {
-  readonly requester: Requester;
-  readonly conditions: Map<string, Condition>;
-  readonly last: KeptReplies<{ readonly cut: boolean }>;
+/** The text of a change list. The value `cut` tells that the text is only the first part of the list. */
+interface ListText {
+  readonly text: string;
+  readonly cut: boolean;
 }
-
-/** The read text of a change list. */
-type ListRead = { readonly ok: true; readonly url: string; readonly text: string; readonly cut: boolean; readonly status: number; readonly latency: number } | { readonly ok: false; readonly failure: FetchFailure };
 
 /**
  * This function tells if a `Content-Range` header names a part that ends before the end of the file. A header that is
@@ -70,28 +62,21 @@ export function createExportsFetch(provider: OsvProvider, feed: ExportsFeed, opt
       limits: options.limits,
       ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     });
-  const readers: readonly ListReader[] = [LIST_BYTES, LARGE_LIST_BYTES].map((bytes) => ({ requester: make(bytes), conditions: new Map(), last: keptReplies<{ readonly cut: boolean }>() }));
+  // One reader for each size, because each size has its own `Range` header. Each keeps its answers as compressed bytes.
+  const readers = [LIST_BYTES, LARGE_LIST_BYTES].map((bytes) => createDocumentReader<ListText>(make(bytes), { keep: "reply" }));
   const files = make();
   const observation = observer(provider.id);
   const now = options.pace.now;
 
-  const readList = async (reader: ListReader, ecosystem: string, signal: Parameters<OsvFetch>[1]): Promise<ListRead> => {
-    const requested = await reader.requester.get({ path: `/${encodeURIComponent(ecosystem)}/modified_id.csv`, what: `the change list of ${ecosystem}`, conditions: reader.conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      const last = await reader.last.get(url).catch(() => undefined);
-      if (last === undefined) {
-        // A 304 with no earlier full answer: the next request sends no condition.
-        reader.conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      return { ok: true, url, text: last.reply.body, cut: last.extra.cut, status: 304, latency };
-    }
-    const cut = answer.reply.status === 206 && isCutRange(answer.reply.headers["content-range"]);
-    reader.last.keep(url, answer.reply, { cut });
-    return { ok: true, url, text: answer.reply.body, cut, status: answer.reply.status, latency };
-  };
+  const readList = (reader: DocumentReader<ListText>, ecosystem: string, signal: Parameters<OsvFetch>[1]): Promise<DocumentAnswer<ListText>> =>
+    reader.get(
+      {
+        path: `/${encodeURIComponent(ecosystem)}/modified_id.csv`,
+        what: `the change list of ${ecosystem}`,
+        parse: ({ status, headers, body }) => ({ ok: true, value: { text: body, cut: status === 206 && isCutRange(headers["content-range"]) } }),
+      },
+      signal,
+    );
 
   return async (input, signal) => {
     const backfill: Position = { order: orderOfInstant(now() - BACKFILL_MS), id: "" };
@@ -103,14 +88,14 @@ export function createExportsFetch(provider: OsvProvider, feed: ExportsFeed, opt
     for (const ecosystem of feed.ecosystems) {
       const known = readPosition(input.cursor?.[ecosystem]);
       const start = known ?? backfill;
-      let read: ListRead | undefined;
+      let read: DocumentAnswer<ListText> | undefined;
       let list: ChangeList | undefined;
       let selection: ReturnType<typeof selectChanges> | undefined;
       for (const reader of readers) {
         read = await readList(reader, ecosystem, signal);
-        if (!read.ok) return { ok: false, failure: read.failure };
-        list = readChanges(read.text, read.cut);
-        selection = selectChanges(list, start, provider.prefixes, read.cut);
+        if (!read.ok) return read;
+        list = readChanges(read.value.text, read.value.cut);
+        selection = selectChanges(list, start, provider.prefixes, read.value.cut);
         if (selection.reached) break;
       }
       if (read === undefined || !read.ok || list === undefined || selection === undefined) continue;
@@ -120,7 +105,7 @@ export function createExportsFetch(provider: OsvProvider, feed: ExportsFeed, opt
       const top = newestOf(list);
       starts.set(ecosystem, start);
       if (top !== undefined) newest.set(ecosystem, top);
-      lists.push({ ecosystem, newest: top === undefined ? null : top.time, lines: list.changes.length, gap });
+      lists.push({ ecosystem, newest: newestAt(list.changes, now(), (change) => Date.parse(change.time))?.time ?? null, lines: list.changes.length, gap });
       for (const change of selection.fresh) pending.push({ ecosystem, change });
     }
     pending.sort((a, b) => comparePositions(a.change, b.change) || (a.ecosystem < b.ecosystem ? -1 : a.ecosystem > b.ecosystem ? 1 : 0));

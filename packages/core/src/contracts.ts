@@ -110,7 +110,8 @@ export type Position = readonly [lon: number, lat: number];
  * The code of a region in one system of codes: `state`, `same`, `ugc`, `fips`, `iso3166` and others. The
  * system `ugc` holds the NWS forecast zones and counties (`KSZ083`, `KSC173`). The system `ugc-fire` holds the NWS fire
  * weather zones (`KSZ083` too). A fire zone and a forecast zone can have one code and different outlines. The system `same`
- * holds the SAME county codes (`020173`).
+ * holds the SAME county codes (`020173`). The system `source-region` holds the region of the source of an alert with an area
+ * that has no readable form (`SOURCE_REGION_SYSTEM`).
  */
 export interface RegionCode {
   readonly system: string;
@@ -439,6 +440,11 @@ export interface SourceDescriptor {
   readonly uses: readonly CellResource[];
   /** The prefixes of the taxonomy codes that the source covers, for example `met` and `geo.earthquake`. */
   readonly kinds: readonly string[];
+  /**
+   * True: each entry of `kinds` is one code, and not a prefix. Then the source does not cover a code below an entry. A source
+   * whose tables give each of its codes uses it. Thus a code that no table gives shows as a gap of the coverage.
+   */
+  readonly exact?: true;
   /** The areas that the source covers, or `global`. */
   readonly coverage: readonly Area[] | "global";
   readonly transport: Transport;

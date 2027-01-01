@@ -4,7 +4,7 @@
  */
 
 import type { FetchFailure, FetchSignal, Instant, SourceId } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, readDocument } from "@mark1russell7/alerts-fetch";
 import type { Condition, Pace, Transport } from "polite-crawler/api";
 
 import { CATALOG_URL, catalogFeeds } from "./catalog.ts";
@@ -71,24 +71,24 @@ export function createCatalogFetch(options: CatalogFetchOptions): CatalogFetch {
     headers: { accept: "text/csv, text/plain;q=0.9", "user-agent": options.userAgent },
     timeoutMs: options.timeoutMs ?? CATALOG_TIMEOUT_MS,
   });
-  const url = `${requester.baseUrl}${path}`;
-  const now = options.pace.now;
 
   return async (last, signal) => {
     // Each fetch starts from the validators of the copy, not of an earlier fetch. Thus a copy from the file works as a copy in memory.
-    const conditions = new Map<string, Condition>();
-    if (last?.condition !== undefined) conditions.set(url, last.condition);
-    const requested = await requester.get({ path, what: "the feed catalog of the Mobility Database", conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { answer } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined) return { ok: false, failure: { kind: "server", message: `a 304 answer with no earlier copy: ${url}` } };
-      return { ok: true, copy: { ...last, fetched: now() }, changed: false };
-    }
-    const text = answer.reply.body;
-    const [problem] = catalogFeeds(text).problems;
-    if (problem !== undefined) return { ok: false, failure: { kind: "server", message: `the answer is not the catalog (${problem}): ${url}` } };
-    const condition = conditions.get(url);
-    return { ok: true, copy: { text, fetched: now(), ...(condition === undefined ? {} : { condition }) }, changed: text !== last?.text };
+    const document = await readDocument<string>(
+      requester,
+      {
+        path,
+        what: "the feed catalog of the Mobility Database",
+        parse: ({ body }) => {
+          const [problem] = catalogFeeds(body).problems;
+          return problem === undefined ? { ok: true, value: body } : { ok: false, kind: "server", message: `the answer is not the catalog (${problem})` };
+        },
+      },
+      { condition: last?.condition, document: () => last && { value: last.text } },
+      signal,
+    );
+    if (!document.ok) return { ok: false, failure: document.failure };
+    const { value: text, fetched, condition } = document;
+    return { ok: true, copy: { text, fetched, ...(condition === undefined ? {} : { condition }) }, changed: text !== last?.text };
   };
 }

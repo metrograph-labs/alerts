@@ -9,7 +9,7 @@
  * The data of Cloudflare Radar is under the license CC BY-NC 4.0. Each report has the credit `RADAR_CREDIT` in its parameters.
  */
 
-import type { MapResult, Observation, SourceDescriptor, SourceProcedures } from "@mark1russell7/alerts";
+import { createSource, type MapResult, type Observation, type SourceDescriptor, type SourceProcedures } from "@mark1russell7/alerts";
 
 import { mapHijack, mapLeak } from "./bgp.ts";
 import { ANOMALIES_DESCRIPTOR, ATTACKS_L3_DESCRIPTOR, ATTACKS_L7_DESCRIPTOR, DNS_DESCRIPTOR, HIJACKS_DESCRIPTOR, LEAKS_DESCRIPTOR, OUTAGES_DESCRIPTOR } from "./descriptor.ts";
@@ -68,7 +68,7 @@ export {
   SHUTDOWN_KIND,
 } from "./feed.ts";
 export type { CloudProvider, OriginRegion } from "./feed.ts";
-export { AUTH_ERROR_CODES, createRadarFetch, errorsDetail, failureOfRequest, isLive, RADAR_EVENT_LISTS, RADAR_LISTS, RADAR_SERIES_LISTS, RADAR_TIMEOUT_MS, readRecords, RECORD_CONTENT_TYPE } from "./fetch.ts";
+export { AUTH_ERROR_CODES, createRadarFetch, isLive, RADAR_EVENT_LISTS, RADAR_FAILURES, RADAR_LISTS, RADAR_SERIES_LISTS, RADAR_TIMEOUT_MS, readRecords, RECORD_CONTENT_TYPE } from "./fetch.ts";
 export type { RadarEventFacts, RadarEventList, RadarFetchInput, RadarFetchOptions, RadarList, RadarListFacts, RadarSeriesFacts, RadarSeriesList, Records } from "./fetch.ts";
 export { geonamesOfRegion } from "./regions.ts";
 export { CAUSE_WORDS, CERTAINTY_OF_STATUS, HEADLINE_NAMES, mapAnomaly, mapOutage, RADAR_CREDIT, RADAR_SENDER, SCOPE_WORDS, SEVERITY_OF_ANOMALY, SEVERITY_OF_SCOPE } from "./map.ts";
@@ -78,32 +78,19 @@ export type RadarSourceOptions = Omit<RadarFetchOptions, "list">;
 
 /** This function makes the procedures of the outages. The source has no canary and no `locate`: it asks for no point. */
 export function createRadarOutagesSource(options: RadarSourceOptions): SourceProcedures {
-  const fetch = createRadarFetch({ ...options, list: "outages" });
-  return {
-    describe: () => OUTAGES_DESCRIPTOR,
-    // The signal of the caller stops the fetch at its limit, also in the wait of the pace.
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapOutage(observation),
-  };
+  return createSource({ descriptor: OUTAGES_DESCRIPTOR, fetch: createRadarFetch({ ...options, list: "outages" }), map: mapOutage });
 }
 
 /** This function makes the procedures of the traffic anomalies. The source has no canary and no `locate`. */
 export function createRadarAnomaliesSource(options: RadarSourceOptions): SourceProcedures {
-  const fetch = createRadarFetch({ ...options, list: "anomalies" });
-  return {
-    describe: () => ANOMALIES_DESCRIPTOR,
-    fetch: (input, signal) => fetch(input, signal),
-    map: ({ observation }) => mapAnomaly(observation),
-  };
+  return createSource({ descriptor: ANOMALIES_DESCRIPTOR, fetch: createRadarFetch({ ...options, list: "anomalies" }), map: mapAnomaly });
 }
 
 /** This function makes the procedures of one more list from its descriptor and its map function. */
 const sourceOf =
   (list: RadarList, descriptor: SourceDescriptor, map: (observation: Observation) => MapResult) =>
-  (options: RadarSourceOptions): SourceProcedures => {
-    const fetch = createRadarFetch({ ...options, list });
-    return { describe: () => descriptor, fetch: (input, signal) => fetch(input, signal), map: ({ observation }) => map(observation) };
-  };
+  (options: RadarSourceOptions): SourceProcedures =>
+    createSource({ descriptor, fetch: createRadarFetch({ ...options, list }), map });
 
 /** This function makes the procedures of the route hijacks. */
 export const createRadarHijacksSource: (options: RadarSourceOptions) => SourceProcedures = sourceOf("hijacks", HIJACKS_DESCRIPTOR, mapHijack);

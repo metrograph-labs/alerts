@@ -175,11 +175,12 @@ const step = runStep;
 
 /**
  * This function gives the arguments of `systemd-run` for the heavy steps of a stage, or undefined when no scope of the user
- * manager can start. On a host with no scope, the stage runs only at the lowest priority of the processor.
+ * manager can start. On a host with no scope, the stage runs only at the lowest priority of the processor. With the runtime
+ * down, the limit of the scope comes from the free memory of the host.
  */
-async function scopeOf(): Promise<readonly string[] | undefined> {
+async function scopeOf(down: boolean): Promise<readonly string[] | undefined> {
   if (process.platform !== "linux") return undefined;
-  const scope = stageScope(totalmem());
+  const scope = stageScope(totalmem(), down ? await hostMemory() : undefined, hostReserveOf(process.env[HOST_RESERVE_VARIABLE]));
   const probe = await runCommand("systemd-run", { args: [...scope, "true"], timeout: 60_000 });
   return probe.success ? scope : undefined;
 }
@@ -460,7 +461,8 @@ async function deploy(args: DeployArgs): Promise<void> {
       const after = await hostMemory();
       if (stopBeforeStage(after)) throw new Error(`The host has ${String(after.available)} MiB of free memory after the stop. The stage needs ${String(STAGE_MEMORY_FLOOR)} MiB.`);
     }
-    const staged = await stage(args.commit, args.page);
+    // Only the stop of this deploy lifts the limit. A runtime that refuses the connection can be in its start, and then it needs its memory.
+    const staged = await stage(args.commit, args.page, stopped);
     sha = staged.sha;
     const steps = stepsAfterStage(running, staged.fold);
     print.line(`The next steps of the deploy: ${steps.join(", ")}.`);
@@ -718,12 +720,13 @@ interface Staged {
   readonly fold: boolean;
 }
 
-async function stage(commit: string, page: boolean): Promise<Staged> {
+/** This function stages a commit in the other slot. `down` tells that the deploy stopped the runtime, thus the stage can use the free memory of the host. */
+async function stage(commit: string, page: boolean, down: boolean): Promise<Staged> {
   const live = await liveSlot();
   // The stage and each program that it starts run at the lowest priority of the processor.
   setPriority(constants.priority.PRIORITY_LOW);
   // A nice value does not count against another cgroup. A scope next to the runtime caps the memory and the weight of each heavy step.
-  const scope = await scopeOf();
+  const scope = await scopeOf(down);
   const heavy = (name: string, program: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string>> = {}): Promise<CommandResult> =>
     scope === undefined ? step(name, program, args, cwd, env) : step(name, "systemd-run", [...scope, program, ...args], cwd, env);
   print.line(scope === undefined ? "The stage runs with no scope: only its priority is low." : `The heavy steps run in a scope: ${scope.slice(4).join(" ")}.`);
@@ -846,7 +849,7 @@ try {
   else if (command === "adopt" && rest.length === 0) await locked(adopt);
   else if (command === "stage" && rest.length >= 1 && rest.length <= 2 && (rest[1] === undefined || rest[1] === "--page") && rest[0] !== "--page") {
     await locked(async () => {
-      await stage(rest[0] ?? "", rest[1] === "--page");
+      await stage(rest[0] ?? "", rest[1] === "--page", false);
     });
   } else if (target !== undefined) await locked(() => swap(target));
   else if (command === "relink" && rest.length <= 1 && (rest[0] === undefined || rest[0] === "a" || rest[0] === "b")) {

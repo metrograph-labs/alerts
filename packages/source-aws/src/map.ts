@@ -7,9 +7,8 @@
  * with its status, for example `Service disruption: Increased Error Rates`.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type MapResult, type Observation, type Report, type Severity, type Subject, type Urgency } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, withValues, type MapResult, type Observation, type ObservationMap, type Report, type Severity, type Subject, type Urgency } from "@mark1russell7/alerts";
 import { isRecord, textOf, timeOf, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { AWS_BASE, AWS_DOMAIN, AWS_KIND, AWS_ORIGIN, AWS_SOURCE, DOMAIN_SYSTEM, REGION_SYSTEM, regionId, serviceOf } from "./feed.ts";
 
@@ -43,13 +42,7 @@ export function statusOf(title: string | undefined): string | undefined {
 }
 
 /** This function maps one observation of the feed. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {
@@ -129,9 +122,4 @@ function reportOf(observation: Observation, event: Fields, latest: Fields, updat
       updates: [String(updates.length)],
     }),
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }

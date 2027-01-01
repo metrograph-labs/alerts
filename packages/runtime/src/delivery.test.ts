@@ -37,7 +37,10 @@ import {
   type WatchedPlace,
 } from "@mark1russell7/alerts";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { describe, expect, it } from "vitest";
+import { setImmediate as nextTurn } from "node:timers/promises";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vitest";
 import { createDispatcher, type DeliveryOptions } from "./delivery.ts";
 import { envelope, type RuntimeEvent } from "./events.ts";
 import { heartbeat, heldOf, holdStep } from "./heartbeat.ts";
@@ -45,6 +48,19 @@ import { pingHold } from "./instance.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { openRuntime, type RuntimeOptions } from "./runtime.ts";
 import { EMPTY_RUNTIME, rebuild, REFUSAL_LIMIT, refusalStreak, refusalWait } from "./state.ts";
+
+// Each call of `routesInParts` goes to the real function. A test can put a function in front of a call and after it.
+const routesWatch = vi.hoisted((): { before?: () => Promise<void>; after?: (routes: object) => void } => ({}));
+vi.mock("./route-parts.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./route-parts.ts")>();
+  const routesInParts: typeof original.routesInParts = async (input) => {
+    await routesWatch.before?.();
+    const routes = await original.routesInParts(input);
+    routesWatch.after?.(routes);
+    return routes;
+  };
+  return { ...original, routesInParts };
+});
 
 const T0 = Date.UTC(2026, 3, 1, 18, 0, 0);
 const SECOND = 1000;
@@ -1634,6 +1650,10 @@ describe("the down channels in the passes of the runtime (AL-65)", () => {
     ]);
 
     up = true;
+    // The end of the hold time of the coverage loss is a timer before the next probe. Its pass does no probe.
+    expect(pass.wakeAt).toBe(T0 + 5 * MINUTE);
+    await clock.advance(pass.wakeAt! - clock.now());
+    pass = await runtime.pass();
     await clock.advance(pass.wakeAt! - clock.now());
     const ended = await runtime.pass();
     expect(probes.at(-1)).toBe(T0 + 8 * MINUTE);
@@ -1859,6 +1879,30 @@ describe("the send limit in the passes of the runtime (AL-72)", () => {
     expect(parts.steps[0]!.routes.length).toBeLessThanOrEqual(2 * 10);
     // One start and one hold of the state for each incident, also over the parts.
     expect(parts.state.starts.filter((start) => (start.others ?? []).length === 9)).toHaveLength(BURST);
+  });
+
+  it("lets the first routes of a step go before it makes its last routes, thus the heap holds them one time (AL-155)", async () => {
+    setFlagsFromString("--expose-gc");
+    const collect = runInNewContext("gc") as () => void;
+    const made: WeakRef<object>[] = [];
+    const alive: number[] = [];
+    routesWatch.before = async () => {
+      // A weak reference holds its object to the end of its turn. Thus the collection comes in a new turn.
+      await nextTurn();
+      collect();
+      alive.push(made.filter((routes) => routes.deref() !== undefined).length);
+    };
+    routesWatch.after = (routes) => void made.push(new WeakRef(routes));
+    const { log, runtime } = openBurst({}, { sendLimits: LIMITS, throttle: DEFAULT_THROTTLE });
+    try {
+      await runtime.pass();
+    } finally {
+      delete routesWatch.before;
+      delete routesWatch.after;
+      log.close();
+    }
+    // The pass makes the routes before its sends and again after them.
+    expect(alive).toEqual([0, 0]);
   });
 
   it("does work in line with the count of persons in the pass that gives one private notice to each person", async () => {

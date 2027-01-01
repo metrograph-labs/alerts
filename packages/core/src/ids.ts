@@ -37,6 +37,11 @@ interface ReportIdFields {
    * with no part keeps the id of a report of one part.
    */
   readonly part?: string | undefined;
+  /**
+   * The mark of the sender (`capSenderMark`), for a source with messages of more than one sender. A key names one message
+   * of its sender only. Thus two senders with one key and one sent time get two ids. With no mark, the id is as before.
+   */
+  readonly sender?: string | undefined;
 }
 
 /**
@@ -76,8 +81,28 @@ export function observationId(input: ObservationIdInput): ObservationId {
  * and a sent time do not give the same id.
  */
 export function reportId(input: ReportIdInput): ReportId {
-  const fields = ["report", input.source, input.key, input.version ?? input.sent];
+  const key = input.sender === undefined ? input.key : [input.sender, input.key];
+  const fields = ["report", input.source, key, input.version ?? input.sent];
   return digest(input.part === undefined ? fields : [...fields, input.part]) as ReportId;
+}
+
+/** The name of the parameter of a report with the mark of its sender (`capSenderMark`). */
+export const CAP_SENDER_PARAMETER = "cap.sender";
+
+/**
+ * The name of the parameter of a report with the marks of the senders of its references. It has one mark for each item of
+ * `references`, in their order. It is absent when each reference has the sender of the message.
+ */
+export const CAP_REFERENCE_SENDERS_PARAMETER = "cap.referenceSenders";
+
+/**
+ * This function gives the mark of the sender of a CAP message, or `undefined` for an empty sender. The identifier of a
+ * message is unique only for its sender (CAP 1.2, section 3.2.1). Thus the merge compares the mark and the key. The mark
+ * is a hash, because the sender of a local authority can be the address of a person. The case of the sender does not count.
+ */
+export function capSenderMark(sender: string): string | undefined {
+  const text = sender.trim().toLowerCase();
+  return text === "" ? undefined : digest(["cap-sender", text]);
 }
 
 /** The system of the correlation key of one CAP message (`capMessageKey`). */
@@ -155,7 +180,7 @@ export function messageKey(input: MessageKeyInput): string {
 
 // The form "json" writes NaN and an infinite number as null, and escapes a lone surrogate. So the
 // id functions do not throw, and `map` stays total.
-function digest(fields: readonly (string | number | null)[]): string {
+function digest(fields: readonly (string | number | null | readonly string[])[]): string {
   return canonicalHash([ID_SCHEME, ...fields], { form: "json" });
 }
 

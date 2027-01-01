@@ -5,7 +5,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { bodiesOf } from "./bodies.ts";
@@ -86,14 +86,12 @@ export function createHaltsFetch(options: HaltsFetchOptions): (signal?: FetchSig
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
   });
-  const now = options.pace.now;
+  const reader = createDocumentReader<NonNullable<ReturnType<typeof readAnswer>>>(requester, { keep: "nothing" });
 
   return async (signal) => {
-    const requested = await requester.get({ path: HALTS_PATH, what: "the trade halts" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const read = readAnswer(answer.reply, url, now(), latency);
-    if (read === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    return { ok: true, observations: read.observations, complete: read.complete };
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts) => parsedOr(readAnswer(reply, url, fetched, latency));
+    const document = await reader.get({ path: HALTS_PATH, what: "the trade halts", parse }, signal);
+    if (!document.ok) return document;
+    return { ok: true, observations: document.value.observations, complete: document.value.complete };
   };
 }

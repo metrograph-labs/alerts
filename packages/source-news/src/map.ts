@@ -12,11 +12,10 @@
  * warning, the merge keeps the higher urgency of the warning.
  */
 
-import { categoryOf, hasKind, kindLabel, knownKind, reportId, type Area, type Certainty, type MapProblem, type MapResult, type Observation, type Position, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, hasKind, kindLabel, knownKind, reportId, type Area, type Certainty, type MapProblem, type MapResult, type Observation, type ObservationMap, type Position, type Report, type SourceId } from "@mark1russell7/alerts";
 import { DEFAULT_TERMS } from "@mark1russell7/alerts-news-reader";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { decodeArray, decodeFields, decodeNumber, decodeOptional, decodeText, isRecord, pathText, type Decoded } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 
 /** The id of this source. */
@@ -99,13 +98,7 @@ function readBody(text: string): Result<Body | "head", MapProblem> {
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {

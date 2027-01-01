@@ -71,7 +71,7 @@ describe("liveRequestLimit", () => {
 describe("a source with a long tail of answer times", () => {
   /**
    * This function gives one true answer time of each quarter of an hour. The times have a log-normal law with the median
-   * 15.8 s and the share 0.26 above 30 s. These are the measured values of a slow day of EIA-930 (2026-12-01).
+   * 15.8 s and the share 0.26 above 30 s. These are the measured values of a slow day of one API (2026-12-01).
    */
   function trueTimes(count: number): number[] {
     // The golden ratio gives an even spread of the probabilities in a mixed order, with no random source.

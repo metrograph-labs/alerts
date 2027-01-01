@@ -8,9 +8,8 @@
  * or a split.
  */
 
-import { Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type Reading, type SourceId } from "@mark1russell7/alerts";
+import { guardMap, Problems, type IndicatorArea, type Instant, type MapResult, type Observation, type ObservationMap, type Reading, type SourceId } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 /** The id of this source. */
 export const SOURCE_ID = "energy-charts" as SourceId;
@@ -20,6 +19,15 @@ export const ENERGY_CHARTS_ORIGIN = "fraunhofer-ise";
 
 /** The license of the frequency, as the field `license` of each answer gives it. */
 export const ENERGY_CHARTS_LICENSE = "CC BY 4.0 (creativecommons.org/licenses/by/4.0), attribution: energy-charts.info";
+
+/**
+ * The terms of the files of the web server, as its `llms.txt` gives them. They are not the license of the API, so a minute
+ * from a file holds this text.
+ */
+export const ENERGY_CHARTS_FILE_LICENSE = "free for non-commercial and journalistic use, attribution: Energy-Charts / Fraunhofer ISE";
+
+/** The licenses of a minute: the license of the API, and the terms of the files. */
+const LICENSES: readonly unknown[] = [ENERGY_CHARTS_LICENSE, ENERGY_CHARTS_FILE_LICENSE];
 
 /** The credit that the license asks for. */
 export const ENERGY_CHARTS_CREDIT = "energy-charts.info";
@@ -72,20 +80,14 @@ export function minuteStart(value: unknown): Instant | undefined {
   return Number.isFinite(time) && minuteText(time) === value ? time : undefined;
 }
 
-/** This function gives the body of one minute: the JSON text of the fields of `MINUTE_FIELDS`, in that order. */
-export function minuteBody(minute: Instant, values: readonly (number | null)[]): string {
-  const body: MinuteBody = { minute: minuteText(minute), region: FREQUENCY_REGION, unit: FREQUENCY_UNIT, license: ENERGY_CHARTS_LICENSE, frequency: values };
+/** This function gives the body of one minute: the JSON text of the fields of `MINUTE_FIELDS`, in that order. The default license is the license of the API. */
+export function minuteBody(minute: Instant, values: readonly (number | null)[], license: string = ENERGY_CHARTS_LICENSE): string {
+  const body: MinuteBody = { minute: minuteText(minute), region: FREQUENCY_REGION, unit: FREQUENCY_UNIT, license, frequency: values };
   return JSON.stringify(body);
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    return mapOrThrow(observation);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: ObservationMap = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation): MapResult {
@@ -105,7 +107,7 @@ function mapOrThrow(observation: Observation): MapResult {
   const region = fields["region"];
   if (typeof region !== "string" || region === "") problems.add("region", "the region is not a text: the map gives no reading", "fatal");
   if (fields["unit"] !== FREQUENCY_UNIT) problems.add("unit", `the unit ${JSON.stringify(fields["unit"])} is not ${FREQUENCY_UNIT}: the map gives no reading`, "fatal");
-  if (fields["license"] !== ENERGY_CHARTS_LICENSE) problems.add("license", "the license is not the license of the series: the map gives no reading", "fatal");
+  if (!LICENSES.includes(fields["license"])) problems.add("license", "the license is not the license of the series: the map gives no reading", "fatal");
   const frequency = fields["frequency"] as readonly unknown[];
   if (frequency.length !== SECONDS) problems.add("frequency", `the minute has ${String(frequency.length)} values, not ${String(SECONDS)}: the map gives no reading`, "fatal");
   if (problems.fatal > 0 || at === undefined || typeof region !== "string") return { reports: [], problems: problems.list };

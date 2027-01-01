@@ -16,6 +16,7 @@ _db/
 !/README.md
 !/RELEASING.md
 !/CI.md
+!/NOTICE.md
 
 # Local ste-lint dictionaries. The ASD-STE100 dictionary is copyrighted: do not commit it.
 .ste/
@@ -107,3 +108,7 @@ temp/
 *.tmp
 *.bak
 *.orig
+
+# The mutation lane (mutation.json): the copies of Stryker and the reports of each package
+.stryker-tmp/
+**/reports/mutation/

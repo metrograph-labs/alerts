@@ -3,7 +3,7 @@
   "name": "@mark1russell7/alerts-format-cap",
   "version": "0.1.0",
   "private": true,
-  "description": "The reader of CAP 1.2 messages (OASIS) for the alert system: the fields, the areas and the choice of a language. It also reads RSS and Atom feeds.",
+  "description": "The reader of CAP 1.2 messages (OASIS) for the alert system: the fields, the areas and the choice of a language.",
   "type": "module",
   "main": "./src/index.ts",
   "scripts": {
@@ -14,12 +14,14 @@
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
     "@mark1russell7/alerts-format-nws": "workspace:*",
-    "@mark1russell7/optional": "^1.5.0",
-    "@nodable/entities": "^3.1.0",
-    "fast-xml-parser": "^5.12.1"
+    "@mark1russell7/alerts-news-reader": "workspace:*",
+    "@mark1russell7/optional": "^1.12.0",
+    "@mark1russell7/text": "^0.0.28"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^8.0.0",
+    "@mark1russell7/cue": "^9.0.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
     "fast-check": "^4.10.2",

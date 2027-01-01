@@ -174,6 +174,11 @@ check("the first view is the step at index 4", current() === "4", current());
 check("the label of the first view is Step 5 of 10", title().startsWith("Step 5 of 10: "), title());
 check("the total of the label is the count of the rail buttons", title().startsWith(`Step 5 of ${String(steps)}: `), [title(), steps]);
 check(
+  "the name of each rail button starts with the text that it shows",
+  $$(".rail .step").every((one) => (one.textContent ?? "").trim() !== "" && (one.getAttribute("aria-label") ?? "").startsWith((one.textContent ?? "").trim())),
+  $$(".rail .step").map((one) => one.getAttribute("aria-label")),
+);
+check(
   "the rail buttons show the numbers 1 to N",
   $$(".rail .step .number").map((one) => one.textContent).join(" ") === Array.from({ length: steps }, (_, at) => String(at + 1)).join(" "),
 );

@@ -24,7 +24,7 @@
  * - `noFalseBack`: no `back` event names a report whose row is not in the true list.
  * - `settles`: after the last fetch, the reports that ended are the reports of the rows that are not in the true list.
  */
-import type { FetchOutcome, Observation, PlaceId, ReportId, SourceProcedures, Watch } from "@mark1russell7/alerts";
+import { coverageKinds, type FetchOutcome, type Observation, type PlaceId, type ReportId, type SourceProcedures, type Watch } from "@mark1russell7/alerts";
 import { openRuntime, openRuntimeLog, SNAPSHOT_MISSES, sourcePace, type RuntimeEvent, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { createIemSource, IEM_DESCRIPTOR, LIST_PATH, SOURCE_ID } from "@mark1russell7/alerts-source-iem";
 import { type Fault, faultPlanOf } from "@mark1russell7/rigor-chaos";
@@ -145,7 +145,7 @@ const PLACES = [
   { id: "ks" as PlaceId, codes: [{ system: "state", code: "KS" }], bufferKm: 0 },
 ] as const;
 const IEM_WATCH: Watch = { places: PLACES };
-const VIEW: RuntimeOptions["view"] = { places: PLACES, kinds: IEM_DESCRIPTOR.kinds, expectations: [], delay: { quantile: 0.9, level: 0.9 } };
+const VIEW: RuntimeOptions["view"] = { places: PLACES, kinds: coverageKinds([IEM_DESCRIPTOR]), expectations: [], delay: { quantile: 0.9, level: 0.9 } };
 
 /** The requests of an arm on each route. */
 export interface StaleRoutes {

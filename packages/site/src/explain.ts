@@ -3,7 +3,7 @@
  * the reports of an incident. These functions only write text. The core makes each decision.
  */
 
-import { placeOfNode, softwareMatchText, type AssessedLevel, type AssessReason, type HealthStep, type Incident, type Report } from "@mark1russell7/alerts";
+import { placeOfNode, softwareMatchText, SOURCE_REGION_SYSTEM, type AssessedLevel, type AssessReason, type HealthStep, type Incident, type Report } from "@mark1russell7/alerts";
 import { NAMES, SHORT_NAMES } from "./demo.ts";
 import { estimateText, scoreRuleText, shadowText } from "./score-view.ts";
 
@@ -23,6 +23,14 @@ export function shortName(id: string): string {
  */
 export function stepLabel(index: number, count: number): string {
   return `Step ${String(index + 1)} of ${String(count)}`;
+}
+
+/**
+ * This function writes the accessible name of the button of a step. The name starts with the text that the button shows:
+ * the number of the step and its title. Thus a person who uses voice control can say the text on the screen (WCAG 2.5.3).
+ */
+export function stepName(index: number, count: number, step: { readonly title: string; readonly at: number }): string {
+  return `${String(index + 1)} ${step.title}, ${stepLabel(index, count)}, ${clock(step.at)}`;
 }
 
 /** The words of the kinds that the coverage examines. */
@@ -91,8 +99,13 @@ export function reasonText(reason: AssessReason, incident: Pick<Incident, "sever
           : reason.distanceKm === 0
             ? `A shape of the incident contains ${nameOf(reason.place)}.`
             : `A shape of the incident is ${kilometers(reason.distanceKm)} from ${nameOf(reason.place)}, in the buffer of the place.`;
+      // An area with no readable form gives the region of the source. Thus the alert goes to each place of that region.
+      const codesOfArea = reason.codes.filter((code) => code.system !== SOURCE_REGION_SYSTEM);
+      if (codesOfArea.length < reason.codes.length && codesOfArea.length === 0) {
+        return `The system cannot read the area of the alert, so the alert goes to each place in the region of its source: ${reason.codes.map((code) => code.code).join(", ")}.${shape === undefined ? "" : ` ${shape}`}`;
+      }
       if (reason.codes.length > 0) {
-        const codes = `The incident covers ${nameOf(reason.place)}: ${reason.codes.map((code) => code.code).join(", ")}.`;
+        const codes = `The incident covers ${nameOf(reason.place)}: ${codesOfArea.map((code) => code.code).join(", ")}.`;
         // The codes of a block decide when geo refuses each shape of that block. The match is then on the safe side.
         const refused = reason.shapeRefused === true ? " The shape of an area of the incident is not valid, so its region codes decided." : "";
         // A fire zone code decides through the forecast zone with the same code when the place has no fire zone (AL-33).

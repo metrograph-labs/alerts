@@ -95,6 +95,12 @@ const descriptorsOf = (source: (typeof adopted)[number]): readonly SourceDescrip
   return own.length > 0 ? own : all.filter((descriptor) => descriptor.origins.some((origin) => originsOf(source).includes(origin)));
 };
 
+/**
+ * The classes that a message carries under the code of another danger. The examples of these two classes in the atlas are a
+ * fire warning for an urban fire and a flash flood emergency for a dam failure. The code of the message does not name the class.
+ */
+const CARRIED_AS: Readonly<Record<string, string>> = { "fire.structure": "fire.wildfire", "infra.dam.failure": "met.flood.flash" };
+
 describe("the paths of the atlas and the descriptors of the adapters", () => {
   it("has the descriptors of each adopted adapter", () => {
     // Two sources can share one adapter, for example the two dashboards of Google.
@@ -106,7 +112,9 @@ describe("the paths of the atlas and the descriptors of the adapters", () => {
     const missing = adopted.flatMap((source) => {
       const kinds = descriptorsOf(source).flatMap((descriptor) => descriptor.kinds);
       return source.classes
-        .filter((name) => !hasKind(kinds, name))
+        // A class can be wider than a code of the taxonomy that the adapter gives, for example met.winter and met.winter.storm.
+        .filter((name) => !hasKind(kinds, name) && !kinds.some((kind) => hasKind([name], kind)))
+        .filter((name) => !(name in CARRIED_AS && hasKind(kinds, CARRIED_AS[name]!)))
         .map((name) => `no descriptor of ${source.adapter ?? "(none)"} gives the class ${name} of ${source.id}`);
     });
     expect(missing).toEqual([]);
@@ -117,7 +125,8 @@ describe("the paths of the atlas and the descriptors of the adapters", () => {
     const missing = adopted.flatMap((source) =>
       descriptorsOf(source).flatMap((descriptor) =>
         descriptor.kinds
-          .filter((kind) => !source.classes.some((name) => hasKind([kind], name) || hasKind([name], kind)))
+          // An administrative message is not a danger, so the atlas has no class for it.
+          .filter((kind) => kind !== "system.admin" && !source.classes.some((name) => hasKind([kind], name) || hasKind([name], kind)))
           .map((kind) => `the classes of ${source.id} lack the kind ${kind} of ${descriptor.id}`),
       ),
     );

@@ -12,10 +12,9 @@
  * the map compares only the values of one answer.
  */
 
-import { Problems, type Duration, type Instant, type MapResult, type Observation, type Severity, type SourceId } from "@mark1russell7/alerts";
+import { guardMap, Problems, type Duration, type Instant, type MapResult, type Observation, type ObservationMap, type Severity, type SourceId } from "@mark1russell7/alerts";
 import { isRecord, timeOf, type Fields } from "@mark1russell7/optional/read";
 import { median } from "@mark1russell7/rigor-statistics";
-import { errorMessage } from "@mark1russell7/text";
 
 import { ATTACKS_L3_SOURCE, ATTACKS_L7_SOURCE, ATTACKS_PAGE, DDOS_KIND, DNS_KIND, DNS_PAGE, DNS_SOURCE } from "./feed.ts";
 import { reportOf } from "./map.ts";
@@ -149,15 +148,9 @@ function hoursOf(body: Fields, end: Instant, problems: Problems): readonly HourV
 const round = (value: number): string => String(Math.round(value * 100) / 100);
 
 /** This function makes the map function of a series. The map function does not throw. */
-export function mapSeries(list: keyof typeof BURST_RULES): (observation: Observation) => MapResult {
+export function mapSeries(list: keyof typeof BURST_RULES): ObservationMap {
   const rule = BURST_RULES[list];
-  return (observation) => {
-    try {
-      return seriesResult(observation, list, rule);
-    } catch (error) {
-      return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-    }
-  };
+  return guardMap((observation) => seriesResult(observation, list, rule));
 }
 
 /** This function gives the report of the burst of one series, or no report. */

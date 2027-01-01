@@ -3,9 +3,8 @@
  * of the two feeds, and each release of a known type gives one report. The key of the report is the link of the release.
  */
 
-import { categoryOf, kindLabel, reportId, type MapResult, type Observation, type Report, type SourceId } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, reportId, type Observation, type ObservationMap, type Report, type SourceId } from "@mark1russell7/alerts";
 import { isRecord, textOf, timeOf } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { FEEDS, kindOfRelease, releaseType, type FeedName, type ReleaseType } from "./release.ts";
 
@@ -30,21 +29,17 @@ export interface ReleaseBody {
 }
 
 /** This function maps one observation. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation): MapResult {
-  try {
-    const body: unknown = JSON.parse(observation.body);
-    const feed = isRecord(body) ? FEEDS.find((name) => name === body["feed"]) : undefined;
-    const [key, title, sent, summary] = [textOf(body, "key"), textOf(body, "title"), timeOf(body, "time"), textOf(body, "summary")];
-    if (feed === undefined || key === undefined || title === undefined || sent === undefined) {
-      return { reports: [], problems: [{ path: "", message: "the observation is not one release of the Federal Reserve Board: the format changed", fatal: true }] };
-    }
-    const type = releaseType(feed, title);
-    if (type === undefined) return { reports: [], problems: [{ path: "title", message: "the release is not of the FOMC, so it gives no report", fatal: false, skipped: true }] };
-    return { reports: [reportOf(observation, type, { key, title, sent, summary })], problems: [] };
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
+export const mapObservation: ObservationMap = guardMap((observation) => {
+  const body: unknown = JSON.parse(observation.body);
+  const feed = isRecord(body) ? FEEDS.find((name) => name === body["feed"]) : undefined;
+  const [key, title, sent, summary] = [textOf(body, "key"), textOf(body, "title"), timeOf(body, "time"), textOf(body, "summary")];
+  if (feed === undefined || key === undefined || title === undefined || sent === undefined) {
+    return { reports: [], problems: [{ path: "", message: "the observation is not one release of the Federal Reserve Board: the format changed", fatal: true }] };
   }
-}
+  const type = releaseType(feed, title);
+  if (type === undefined) return { reports: [], problems: [{ path: "title", message: "the release is not of the FOMC, so it gives no report", fatal: false, skipped: true }] };
+  return { reports: [reportOf(observation, type, { key, title, sent, summary })], problems: [] };
+});
 
 /** The facts of one release. */
 interface Release {

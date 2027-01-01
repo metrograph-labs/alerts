@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { STATE_FIPS, STATE_POSTAL } from "@mark1russell7/alerts";
-import { containingCodes, countyUgcOfSame, FIRE_ZONE_PHENOMENA, isSameCode, isUgcCode, parseSameLocation, sameOfCountyUgc, stateCode, stateOfCode, stateOfSame, stateOfUgc, ugcRegionCodes } from "./codes.ts";
+import { STATE_FIPS, STATE_POSTAL, stateOfCode } from "@mark1russell7/alerts";
+import { containingCodes, countyUgcOfSame, FIRE_ZONE_PHENOMENA, isSameCode, isUgcCode, MARINE_AREAS, marineZoneOfSame, parseSameLocation, sameOfCountyUgc, sameOfMarineZone, stateCode, stateOfSame, stateOfUgc, ugcRegionCodes } from "./codes.ts";
 
 describe("isUgcCode", () => {
   it.each(["KSZ001", "TXC123", "GMZ250", "PKZ414"])("accepts %s", (code) => {
@@ -41,8 +41,8 @@ describe("the state codes", () => {
     for (const [postal, fips] of Object.entries(STATE_FIPS)) expect(STATE_POSTAL[fips]).toBe(postal);
   });
 
-  it("have the 50 states, the District of Columbia and 6 territories", () => {
-    expect(Object.keys(STATE_FIPS)).toHaveLength(57);
+  it("have the 50 states, the District of Columbia, 6 territories and the 3 countries of the free association", () => {
+    expect(Object.keys(STATE_FIPS)).toHaveLength(60);
     expect(STATE_FIPS["TX"]).toBe("48");
     expect(STATE_FIPS["KS"]).toBe("20");
   });
@@ -95,21 +95,36 @@ describe("sameOfCountyUgc", () => {
   });
 });
 
-describe("stateCode and stateOfCode", () => {
+describe("stateCode", () => {
   it("gives the postal code of a state", () => {
     expect(stateCode(" ks ")).toBe("KS");
     expect(stateCode("XX")).toBeUndefined();
     expect(stateCode("toString")).toBeUndefined();
   });
+});
 
-  it("gives the state of a region code at each level, and none for a marine zone or a country", () => {
-    expect(stateOfCode({ system: "state", code: "ks" })).toBe("KS");
-    expect(stateOfCode({ system: "ugc", code: "KSZ083" })).toBe("KS");
-    expect(stateOfCode({ system: "ugc-fire", code: "TXZ205" })).toBe("TX");
-    expect(stateOfCode({ system: "same", code: "048029" })).toBe("TX");
-    expect(stateOfCode({ system: "ugc", code: "GMZ250" })).toBeUndefined();
-    expect(stateOfCode({ system: "iso3166", code: "US" })).toBeUndefined();
-    expect(stateOfCode({ system: "state", code: "XX" })).toBeUndefined();
+describe("the marine zones", () => {
+  it("give the SAME code of a UGC code and the reverse", () => {
+    expect(marineZoneOfSame("077650")).toBe("GMZ650");
+    expect(sameOfMarineZone(" gmz650 ")).toBe("077650");
+    expect(marineZoneOfSame("073335")).toBe("ANZ335");
+  });
+
+  it("are the reverse of each other for each area, and no area is a state", () => {
+    expect(new Set(Object.values(MARINE_AREAS)).size).toBe(Object.keys(MARINE_AREAS).length);
+    for (const [number, letters] of Object.entries(MARINE_AREAS)) {
+      expect(marineZoneOfSame(`0${number}123`)).toBe(`${letters}Z123`);
+      expect(sameOfMarineZone(`${letters}Z123`)).toBe(`0${number}123`);
+      expect([stateOfSame(`0${number}123`), countyUgcOfSame(`0${number}123`), stateCode(letters)]).toEqual([undefined, undefined, undefined]);
+    }
+  });
+
+  it.each(["020173", "077000", "000000", "7765", ""])("give no zone for %j", (code) => {
+    expect(marineZoneOfSame(code)).toBeUndefined();
+  });
+
+  it.each(["KSZ083", "GMC650", "GMZ65", ""])("give no SAME code for %j", (code) => {
+    expect(sameOfMarineZone(code)).toBeUndefined();
   });
 });
 
@@ -145,10 +160,34 @@ describe("containingCodes", () => {
     ]);
   });
 
-  it("gives no code for a marine zone, a country, a bad code or a different system", () => {
+  it.each(["AS", "GU", "MP", "PR", "VI"])("gives the territory %s its own country code", (state) => {
+    expect(containingCodes({ system: "state", code: state })).toEqual([
+      { system: "iso3166", code: state },
+      { system: "iso3166", code: `US-${state}` },
+    ]);
+  });
+
+  it("gives a marine zone its code of the other system, and no state and no country", () => {
+    expect(containingCodes({ system: "ugc", code: "GMZ550" })).toEqual([{ system: "same", code: "077550" }]);
+    expect(containingCodes({ system: "same", code: "077550" })).toEqual([{ system: "ugc", code: "GMZ550" }]);
+  });
+
+  it.each(["FM", "MH", "PW"])("gives %s its own country code only: ISO 3166-2 has no part of the United States for it", (state) => {
+    expect(containingCodes({ system: "state", code: state })).toEqual([{ system: "iso3166", code: state }]);
+  });
+
+  it("gives only codes of the same state for each county of each state", () => {
+    for (const [state, fips] of Object.entries(STATE_FIPS)) {
+      for (const code of [{ system: "ugc", code: `${state}C001` }, { system: "same", code: `0${fips}001` }, { system: "same", code: `3${fips}001` }]) {
+        const found = containingCodes(code);
+        expect(found[0], code.code).toEqual({ system: "state", code: state });
+        for (const one of found) if (one.code !== "US") expect(stateOfCode(one), `${code.code} gives ${one.code}`).toBe(one.system === "iso3166" && one.code.length === 2 ? undefined : state);
+      }
+    }
+  });
+
+  it("gives no code for a country, a bad code or a different system", () => {
     for (const code of [
-      { system: "ugc", code: "GMZ550" },
-      { system: "ugc", code: "ANZ335" },
       { system: "iso3166", code: "US" },
       { system: "state", code: "XX" },
       { system: "same", code: "999001" },

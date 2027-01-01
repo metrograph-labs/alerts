@@ -4,7 +4,7 @@
  * that the transmitter, the receiver and the decoder work.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, newestObserved, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 import { parseSameHeader, sameIssuedAt } from "@mark1russell7/alerts-format-nws";
 
 /** The event codes of the tests of the transmitter. */
@@ -37,15 +37,9 @@ export interface CanaryDecoder {
  * first 8 days of the decoder. After them, or with no decoder, it fails. The function is pure.
  */
 export function checkCanary(observations: readonly Observation[], decoder?: CanaryDecoder): CanaryResult | undefined {
-  let newest: { readonly issued: Instant; readonly fetched: Instant } | undefined;
-  for (const observation of observations) {
-    const issued = testIssuedAt(observation);
-    if (issued !== undefined && (newest === undefined || issued > newest.issued)) newest = { issued, fetched: observation.fetched };
-  }
+  const newest = newestObserved(observations, testIssuedAt);
   if (newest !== undefined) {
-    const age = newest.fetched - newest.issued;
-    const hours = (age / 3_600_000).toFixed(1);
-    return age <= TEST_MAX_AGE_MS ? { pass: true, reason: `The newest weekly test is ${hours} hours old.`, age: age, limit: TEST_MAX_AGE_MS } : { pass: false, reason: `The newest weekly test is ${hours} hours old. The limit is 8 days.`, late: true, age: age, limit: TEST_MAX_AGE_MS };
+    return ageCanary({ item: `the newest weekly test is of ${new Date(newest.time).toISOString()}`, newest: newest.time, fetched: newest.fetched, limit: TEST_MAX_AGE_MS });
   }
   if (decoder !== undefined && decoder.now - decoder.started < TEST_MAX_AGE_MS) return undefined;
   return { pass: false, reason: "The receiver heard no weekly test in 8 days." };

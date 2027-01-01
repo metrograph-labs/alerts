@@ -4,7 +4,7 @@
  * the runtime does each call of a channel.
  */
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import { assess, COVERAGE_KIND, DEFAULT_ASSESS_POLICY, foreignIncidents, hasKind, LIFE_SAFETY_KINDS, matchSubjects, PERSON_SUBJECT, QUOTA_KIND, reachedAssessment } from "./assess.ts";
+import { assess, COVERAGE_KIND, DEFAULT_ASSESS_POLICY, foreignIncidents, hasKind, isSourceRegion, LIFE_COVERAGE_KIND, LIFE_SAFETY_KINDS, matchSubjects, PERSON_SUBJECT, QUOTA_KIND, reachedAssessment } from "./assess.ts";
 import { isPrivate } from "./audience.ts";
 import {
   ASSESSED_LEVELS,
@@ -591,7 +591,7 @@ export function exhaustions(routes: readonly Route[], channels: readonly Channel
 }
 
 /** The codes that can reach `life-safety`: the life-safety kinds, and the coverage of each of them. */
-const LIFE_SAFETY_CODES: readonly string[] = [...LIFE_SAFETY_KINDS, ...LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`)];
+const LIFE_SAFETY_CODES: readonly string[] = [...LIFE_SAFETY_KINDS, LIFE_COVERAGE_KIND, ...LIFE_SAFETY_KINDS.map((kind) => `${COVERAGE_KIND}.${kind}`)];
 
 /** This function tells if two prefixes of the taxonomy share a kind: one of them has the other. */
 const overlap = (a: string, b: string): boolean => hasKind([a], b) || hasKind([b], a);
@@ -708,6 +708,9 @@ export function recipientProblems(recipient: Recipient, channels: readonly Chann
  * An event of the urgency `past` that started more than `AGE_LINE_AFTER` before the send gives the first line of the body
  * (AL-14): "This event started 3 hours before this alert." Thus a person knows that the alert is late.
  *
+ * An incident with an area that has no readable form (`sourceRegion`) gives the line `NO_AREA_LINE` at the top of the body. Thus
+ * a person far from the event knows why the message came.
+ *
  * Each match of the advisory to a part of the software (`Route.software`, AL-197) gives one line at the top of the body.
  * The line names the part, the package, the installed version and the fixed version. A last line gives the severity.
  */
@@ -716,7 +719,8 @@ export function messageOf(incident: Incident, reports: readonly Report[], send: 
   const title = titleOf(incident, report);
   const matches = software.length === 0 ? [] : [[...software.map(softwareMatchText), `The severity of the advisory is ${incident.severity}.`].join("\n")];
   const age = ageLine(incident, send.due);
-  const body = [...age, ...matches, report?.instruction, report?.areaText, report?.description].flatMap((part) => (part === undefined || part.trim() === "" ? [] : [part.trim()])).join("\n\n");
+  const area = incident.areas.some(isSourceRegion) ? [NO_AREA_LINE] : [];
+  const body = [...area, ...age, ...matches, report?.instruction, report?.areaText, report?.description].flatMap((part) => (part === undefined || part.trim() === "" ? [] : [part.trim()])).join("\n\n");
   return {
     key: messageKey(send),
     person: send.person,
@@ -731,6 +735,9 @@ export function messageOf(incident: Incident, reports: readonly Report[], send: 
     ...(why === undefined || why === "" ? {} : { why }),
   };
 }
+
+/** The line of a message for an incident with an area that has no readable form (`sourceRegion`). */
+export const NO_AREA_LINE = "The system cannot read the area of this alert. The alert goes to each place in the region of its source.";
 
 /** The age of an event of the urgency `past` after which its message tells the age: one hour (AL-14). */
 export const AGE_LINE_AFTER = 3_600_000;

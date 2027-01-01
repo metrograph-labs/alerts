@@ -3,7 +3,7 @@
  */
 
 import type { SourceDescriptor } from "@mark1russell7/alerts";
-import { KIND_PREFIXES, NWS_ORIGIN, US_COVERAGE } from "@mark1russell7/alerts-format-nws";
+import { NWS_ALERT_KINDS, NWS_ORIGIN, US_COVERAGE } from "@mark1russell7/alerts-format-nws";
 import { SOURCE_ID } from "./map.ts";
 
 /**
@@ -16,7 +16,8 @@ export const NWWS_DESCRIPTOR: SourceDescriptor = {
   origins: [NWS_ORIGIN],
   dependsOn: ["provider:nwws-oi"],
   uses: ["internet", "dns", "power"],
-  kinds: KIND_PREFIXES,
+  kinds: NWS_ALERT_KINDS,
+  exact: true,
   coverage: US_COVERAGE,
   transport: "stream",
   // A fetch reads the buffer of the stream, so a short interval costs no request.

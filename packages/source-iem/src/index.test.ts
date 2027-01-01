@@ -1,7 +1,7 @@
-import { NWS_ORIGIN, VTEC_KIND_PREFIXES } from "@mark1russell7/alerts-format-nws";
+import { NWS_ORIGIN, VTEC_KINDS } from "@mark1russell7/alerts-format-nws";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
-import { createIemSource, IEM_BASE_URL, IEM_DESCRIPTOR, SOURCE_ID } from "./index.ts";
+import { createIemSource, IEM_BASE_URL, IEM_DESCRIPTOR, IEM_NOT_SENT, SOURCE_ID } from "./index.ts";
 
 const clock = { now: () => 0, sleep: async () => {} };
 
@@ -29,7 +29,9 @@ describe("createIemSource", () => {
       uses: ["internet", "dns", "power"],
       listing: "snapshot",
     });
-    expect(IEM_DESCRIPTOR.kinds).toEqual(VTEC_KIND_PREFIXES);
+    expect(IEM_DESCRIPTOR.exact).toBe(true);
+    expect([...IEM_DESCRIPTOR.kinds, ...Object.keys(IEM_NOT_SENT)].sort()).toEqual(VTEC_KINDS);
+    expect(IEM_DESCRIPTOR.kinds.filter((kind) => kind in IEM_NOT_SENT)).toEqual([]);
     expect(IEM_DESCRIPTOR.maxQuiet).toBeUndefined();
     expect(IEM_DESCRIPTOR.canary).toBeUndefined();
   });

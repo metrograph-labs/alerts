@@ -1,0 +1,72 @@
+{
+  "reports": [
+    {
+      "id": "58b181968c14d47f6bc2377cd852b1927225ca4aa74d73474ce15a897dccb8c2",
+      "source": "test-nu",
+      "origin": "nu-met",
+      "key": "urn:oid:2.49.0.1.570.0.2026.10.23.0.31.33",
+      "references": [
+        "urn:oid:2.49.0.1.570.0.2026.10.23.0.29.5"
+      ],
+      "correlation": [
+        {
+          "system": "cap",
+          "id": "fb5024d7ea5a835e5b648df2e14cc6dade06a243454562f3bbdd1cde6f87d41a"
+        }
+      ],
+      "status": "actual",
+      "op": "update",
+      "kind": {
+        "code": "met.wind",
+        "label": "Strong Winds"
+      },
+      "categories": [
+        "met"
+      ],
+      "severity": "moderate",
+      "urgency": "immediate",
+      "certainty": "observed",
+      "response": [
+        "monitor"
+      ],
+      "sent": 1792715493000,
+      "received": 0,
+      "areas": [
+        {
+          "type": "circle",
+          "center": [
+            -169.8619,
+            -19.0487
+          ],
+          "radiusKm": 14
+        }
+      ],
+      "about": [],
+      "sender": "Niue Meteorological Service",
+      "headline": "STRONG WIND WARNING FOR NIUE LAND AREAS AND COASTAL WATERS",
+      "observation": "test-observation",
+      "parameters": {
+        "eventCode.OET:v1.2": [
+          "OET-218"
+        ],
+        "scope": [
+          "Public"
+        ],
+        "language": [
+          "en"
+        ],
+        "contact": [
+          "Niue Meteorological Service"
+        ],
+        "cap.sender": [
+          "8f64475090b4d25a938f6e5a8af94ef2c11fe4ac5c53f579680c604fc99ae93a"
+        ]
+      },
+      "expires": 1793142000000,
+      "areaText": "Niue Island",
+      "description": "Strong winds are expected across Niue and surrounding coastal waters. Strong gusts may damage loose objects, tree branches and weak structures. Rough and hazardous sea conditions are also expected.",
+      "instruction": "Secure loose outdoor objects and take care when outdoors or driving. Avoid exposed coastal areas. Mariners and small craft operators should exercise caution and avoid unnecessary travel at sea. Continue to monitor official weather updates."
+    }
+  ],
+  "problems": []
+}

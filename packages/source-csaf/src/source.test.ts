@@ -8,7 +8,7 @@ import { checkCanary, newestOf } from "./check.ts";
 import { csafDescriptor } from "./descriptor.ts";
 import { productNames, readAdvisory, type AdvisoryBody, type RefusedBody } from "./document.ts";
 import { readFeed, selectEntries } from "./feed.ts";
-import { ADVISORIES_PER_FETCH, BACKFILL_MS, createCsafFetch, cursorOf, readCursor } from "./fetch.ts";
+import { ADVISORIES_PER_FETCH, BACKFILL_MS, createCsafFetch, cursorOf, headOf, readCursor } from "./fetch.ts";
 import { createCsafSource } from "./index.ts";
 import { ADVISORY_LIFE_MS, createCsafMap, severityOfScore } from "./map.ts";
 import { CSAF_PROVIDERS, DAY_MS, ICS_ADVISORY_KIND, type CsafProvider } from "./providers.ts";
@@ -357,6 +357,11 @@ describe("the map", () => {
 });
 
 describe("the canary", () => {
+  it("does not take the wrong date of one advisory as the newest time of the feed", () => {
+    const entries = [{ url: "a", updated: NOW - DAY_MS }, { url: "b", updated: NOW + 30 * DAY_MS }];
+    expect(headOf(PROVIDER, { entries, invalid: 0 }, NOW).newest).toBe(iso(NOW - DAY_MS));
+  });
+
   const head = (newest: number | null): Observation => observation({ feed: PROVIDER.feed, newest: newest === null ? null : iso(newest), entries: 1, invalid: 0 });
 
   it("passes when the newest advisory is in the limit of the provider", () => {

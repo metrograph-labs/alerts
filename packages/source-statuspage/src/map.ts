@@ -9,9 +9,8 @@
  * person who names the service gets the report. Each key of a component of the incident adds the domain of its endpoint.
  */
 
-import { categoryOf, kindLabel, Problems, reportId, type Instant, type MapResult, type Observation, type Report, type Severity, type Urgency } from "@mark1russell7/alerts";
+import { categoryOf, guardMap, kindLabel, Problems, reportId, withValues, type Instant, type MapResult, type Observation, type Report, type Severity, type Urgency } from "@mark1russell7/alerts";
 import { isRecord, textOf, timeOf, type Fields } from "@mark1russell7/optional/read";
-import { errorMessage } from "@mark1russell7/text";
 
 import { subjectsOf, type ComponentKey, type StatusPage } from "./page.ts";
 import { mapComponent } from "./statusiq.ts";
@@ -81,13 +80,7 @@ export function keysOf(incident: Fields, page: Pick<StatusPage, "components">): 
 }
 
 /** This function maps one observation of a page. It does not throw. A body that it does not understand gives a fatal problem. */
-export function mapObservation(observation: Observation, page: StatusPage): MapResult {
-  try {
-    return mapOrThrow(observation, page);
-  } catch (error) {
-    return { reports: [], problems: [{ path: "", message: `the map function failed: ${errorMessage(error)}`, fatal: true }] };
-  }
-}
+export const mapObservation: (observation: Observation, page: StatusPage) => MapResult = guardMap(mapOrThrow);
 
 /** This function maps one observation, and can throw. `mapObservation` catches each error. */
 function mapOrThrow(observation: Observation, page: StatusPage): MapResult {
@@ -167,9 +160,4 @@ function reportOf(observation: Observation, page: StatusPage, incident: Fields, 
       page: [page.base],
     }),
   };
-}
-
-/** This function removes each parameter with no value. */
-function withValues(parameters: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, readonly string[]>> {
-  return Object.fromEntries(Object.entries(parameters).filter(([, values]) => values.length > 0));
 }

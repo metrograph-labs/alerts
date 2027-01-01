@@ -28,6 +28,8 @@ import type {
   Urgency,
 } from "./contracts.ts";
 import { LEVELS } from "./contracts.ts";
+import { isSourceRegion } from "./assess.ts";
+import { CAP_MESSAGE_SYSTEM, CAP_REFERENCE_SENDERS_PARAMETER, CAP_SENDER_PARAMETER } from "./ids.ts";
 
 /** The merge state with no part. */
 export const EMPTY_STATE: MergeState = { reports: [], deliveries: [], acks: [], ends: [], retired: [] };
@@ -254,7 +256,8 @@ export interface IncidentOptions {
  *
  * Two reports of one status are in one incident when one of these rules matches:
  *
- * 1. One report references the key of the other in the same source.
+ * 1. One report references the key of the other in the same source. When the two reports have the mark of their sender
+ *    (`capSenderMark`), the sender of the reference is also the sender of the other report.
  * 2. The two reports share a correlation key.
  * 3. The link rule matches.
  *
@@ -279,17 +282,50 @@ type Group = readonly Report[];
 // The keys of rules 1 and 2 of each report. A report does not change, so a build reads the keys of a report one time.
 const shareKeyCache = new WeakMap<Report, readonly string[]>();
 
-/** This function gives the keys of a report for rules 1 and 2. Each key holds the audience of the report (AL-92, `audience.ts`). */
+// The mark of the sender of a report, or `undefined`. A report from before the marks has none.
+const senderOf = (report: Report): string | undefined => report.parameters[CAP_SENDER_PARAMETER]?.[0];
+
+// The mark of the sender of a reference of a report: its own mark in the list, or the mark of the report.
+const referenceSender = (report: Report, index: number): string | undefined => report.parameters[CAP_REFERENCE_SENDERS_PARAMETER]?.[index] ?? senderOf(report);
+
+// The key of rule 1 for one message key of a source, with the mark of its sender when it has one.
+const numberKey = (report: Report, audience: string, key: string, sender: string | undefined): string =>
+  JSON.stringify(["key", audience, report.status, report.source, key, ...(sender === undefined ? [] : [sender])]);
+
+/**
+ * This function gives the keys of a report for rules 1 and 2. Each key holds the audience of the report (AL-92, `audience.ts`).
+ * The first key is the key of the report, and the next keys are its references in their order.
+ */
 function shareKeys(report: Report): readonly string[] {
   const held = shareKeyCache.get(report);
   if (held !== undefined) return held;
   const audience = audienceKey(report);
   const keys = [
-    JSON.stringify(["key", audience, report.status, report.source, report.key]),
-    ...report.references.map((reference) => JSON.stringify(["key", audience, report.status, report.source, reference])),
+    numberKey(report, audience, report.key, senderOf(report)),
+    ...report.references.map((reference, index) => numberKey(report, audience, reference, referenceSender(report, index))),
     ...report.correlation.map((key) => JSON.stringify(["correlation", audience, report.status, key.system, key.id])),
   ];
   shareKeyCache.set(report, keys);
+  return keys;
+}
+
+// The keys of `openKeys` of each report with a mark. A report with no mark has none, and the cache does not hold it.
+const openKeyCache = new WeakMap<Report, readonly string[]>();
+const NO_KEYS: readonly string[] = [];
+
+/**
+ * This function gives the keys of rule 1 of a report with the mark of its sender, with no mark. A report from before the
+ * marks, or from a copy with older code, has only such keys. An own key with no mark names the message of each sender, as
+ * before the marks. Thus a report with no mark still joins each report of its key.
+ */
+function openKeys(report: Report): readonly string[] {
+  if (senderOf(report) === undefined && report.parameters[CAP_REFERENCE_SENDERS_PARAMETER] === undefined) return NO_KEYS;
+  const held = openKeyCache.get(report);
+  if (held !== undefined) return held;
+  const audience = audienceKey(report);
+  const senders = [senderOf(report), ...report.references.map((_, index) => referenceSender(report, index))];
+  const keys = [...new Set([report.key, ...report.references].flatMap((key, index) => (senders[index] === undefined ? [] : [numberKey(report, audience, key, undefined)])))];
+  openKeyCache.set(report, keys);
   return keys;
 }
 
@@ -326,6 +362,8 @@ interface GroupBuild {
   readonly byKey: Map<string, Group>;
   /** The reports of each block key of the link rule. */
   readonly byBlock: Map<string, Set<Report>>;
+  /** The reports with a mark of the sender, for each key of `openKeys`. */
+  readonly byOpen: Map<string, Set<Report>>;
 }
 
 // The last build of each link rule. A build holds its list, so the entry of `NO_LINK` holds the last list with no rule.
@@ -359,7 +397,7 @@ function nextBuild(reports: readonly Report[], link: LinkRule | undefined, rule:
 
 /** This function gives a build with all the groups of a list. */
 function fullBuild(reports: readonly Report[], link: LinkRule | undefined): GroupBuild {
-  const build: GroupBuild = { reports, groups: componentsOf(reports, link), groupOf: new Map(), byKey: new Map(), byBlock: new Map() };
+  const build: GroupBuild = { reports, groups: componentsOf(reports, link), groupOf: new Map(), byKey: new Map(), byBlock: new Map(), byOpen: new Map() };
   for (const group of build.groups) enter(build, group, link);
   return build;
 }
@@ -378,10 +416,11 @@ function changedBuild(last: GroupBuild, reports: readonly Report[], link: LinkRu
   const touched = new Set<Group>();
   for (const report of removed) touched.add(last.groupOf.get(report)!);
   for (const report of added) {
-    for (const key of shareKeys(report)) {
+    for (const key of [...shareKeys(report), ...openKeys(report)]) {
       const group = last.byKey.get(key);
       if (group !== undefined) touched.add(group);
     }
+    for (const key of shareKeys(report)) for (const member of last.byOpen.get(key) ?? []) touched.add(last.groupOf.get(member)!);
     if (link === undefined) continue;
     for (const key of blockKeys(report, link)) {
       for (const member of last.byBlock.get(key) ?? []) if (link.matches(report, member)) touched.add(last.groupOf.get(member)!);
@@ -402,7 +441,7 @@ function changedBuild(last: GroupBuild, reports: readonly Report[], link: LinkRu
     groups.push(group);
   }
   while (next < fresh.length) groups.push(fresh[next++]!);
-  const build: GroupBuild = { reports, groups, groupOf: last.groupOf, byKey: last.byKey, byBlock: last.byBlock };
+  const build: GroupBuild = { reports, groups, groupOf: last.groupOf, byKey: last.byKey, byBlock: last.byBlock, byOpen: last.byOpen };
   for (const group of touched) leave(build, group, link);
   for (const group of fresh) enter(build, group, link);
   return build;
@@ -437,12 +476,9 @@ function enter(build: GroupBuild, group: Group, link: LinkRule | undefined): voi
   for (const report of group) {
     build.groupOf.set(report, group);
     for (const key of shareKeys(report)) build.byKey.set(key, group);
+    for (const key of openKeys(report)) addMember(build.byOpen, key, report);
     if (link === undefined) continue;
-    for (const key of blockKeys(report, link)) {
-      const members = build.byBlock.get(key);
-      if (members === undefined) build.byBlock.set(key, new Set([report]));
-      else members.add(report);
-    }
+    for (const key of blockKeys(report, link)) addMember(build.byBlock, key, report);
   }
 }
 
@@ -451,13 +487,22 @@ function leave(build: GroupBuild, group: Group, link: LinkRule | undefined): voi
   for (const report of group) {
     build.groupOf.delete(report);
     for (const key of shareKeys(report)) if (build.byKey.get(key) === group) build.byKey.delete(key);
+    for (const key of openKeys(report)) removeMember(build.byOpen, key, report);
     if (link === undefined) continue;
-    for (const key of blockKeys(report, link)) {
-      const members = build.byBlock.get(key);
-      members?.delete(report);
-      if (members?.size === 0) build.byBlock.delete(key);
-    }
+    for (const key of blockKeys(report, link)) removeMember(build.byBlock, key, report);
   }
+}
+
+function addMember(index: Map<string, Set<Report>>, key: string, report: Report): void {
+  const members = index.get(key);
+  if (members === undefined) index.set(key, new Set([report]));
+  else members.add(report);
+}
+
+function removeMember(index: Map<string, Set<Report>>, key: string, report: Report): void {
+  const members = index.get(key);
+  members?.delete(report);
+  if (members?.size === 0) index.delete(key);
 }
 
 /** This function gives the connected groups of a list of reports, in the order of their anchors. Each group keeps the order of the list. */
@@ -477,6 +522,13 @@ function componentsOf(reports: readonly Report[], link: LinkRule | undefined): r
   // Each key holds the audience of the report. Thus reports with two audiences never connect (AL-92, `audience.ts`).
   reports.forEach((report, index) => {
     for (const key of shareKeys(report)) share(key, index);
+  });
+  // A key with no mark names the message of each sender. Thus a report with a mark connects to the reports with no mark.
+  reports.forEach((report, index) => {
+    for (const key of openKeys(report)) {
+      const first = firstOf.get(key);
+      if (first !== undefined) connect(first, index);
+    }
   });
   if (link !== undefined) {
     const blocks = new Map<string, number[]>();
@@ -539,6 +591,10 @@ export interface LeavingInput {
  * - No report that stays has an event of the candidate, a sent time at or after it and an unknown value. Thus each
  *   known value of a report that stays does not change.
  * - A report that stays has the origin of the candidate. Thus the corroboration of the incident stays.
+ * - No key of rule 1 of the candidate is in the group with a mark of the sender and also with no mark. Such a key connects
+ *   reports with no shared key, and the test of the shared keys does not read it.
+ * - No other report that stays has a CAP message of the candidate and the region of its source. The candidate can be the
+ *   copy that tells the area of that report.
  *
  * The test of each candidate reads the reports that stay after the earlier candidates leave. The function tests the
  * candidates again until no candidate leaves. Thus a second call with the reports that stay gives no report.
@@ -564,6 +620,17 @@ export function leavingReports({ state, group: ids, order, at, ended, link }: Le
     count(owners, shareKeys(report)[0]!, 1);
     count(origins, report.origin, 1);
   }
+  // The keys of rule 1 that some reports of the group have with a mark of the sender and others have with no mark.
+  const mixed = new Set(group.flatMap((report) => openKeys(report).filter((key) => members.has(key))));
+  // The reports with the region of their source, for each key of a CAP message.
+  const regions = new Map<string, Report[]>();
+  for (const report of group.filter(hasSourceRegion)) {
+    report.correlation.forEach((key, index) => {
+      if (key.system !== CAP_MESSAGE_SYSTEM) return;
+      const shared = shareKeys(report)[1 + report.references.length + index]!;
+      regions.set(shared, [...(regions.get(shared) ?? []), report]);
+    });
+  }
   const leaving: ReportId[] = [];
   const left = new Set<ReportId>();
   for (let again = true; again; ) {
@@ -575,6 +642,7 @@ export function leavingReports({ state, group: ids, order, at, ended, link }: Le
       if (link !== undefined && blockKeys(report, link).length > 0) continue;
       if ((origins.get(report.origin) ?? 0) < 2) continue;
       const keys = shareKeys(report);
+      if (mixed.size > 0 && [...keys, ...openKeys(report)].some((key) => mixed.has(key))) continue;
       const own = keys[0]!;
       const shared = [...new Set(keys)].filter((key) => (members.get(key)?.size ?? 0) > 1);
       if (!joinedWithout(shared, members, report)) continue;
@@ -586,6 +654,8 @@ export function leavingReports({ state, group: ids, order, at, ended, link }: Le
       const events = correlations.flatMap((key) => [...(members.get(key) ?? [])].filter((other) => other !== report && other.origin === report.origin));
       // The rule of the copies: a later report of an event states the codes of the earlier one.
       if (events.some((other) => other.sent < report.sent)) continue;
+      // The candidate can tell the area of a copy with the region of its source.
+      if (keys.some((key) => regions.get(key)?.some((other) => other !== report && !left.has(other.id)) === true)) continue;
       // An unknown value of a later report of an event takes the value of the latest earlier report that is not a cancel.
       const unknown = (other: Report): boolean => other.severity === "unknown" || other.urgency === "unknown" || other.certainty === "unknown";
       if (report.op !== "cancel" && events.some((other) => other.sent >= report.sent && unknown(other))) continue;
@@ -763,8 +833,41 @@ const lineValues = (line: IncidentLine): string => canonical([line.kind, line.se
 // The text of a region code, as one key for a set.
 const codeText = (area: Extract<Area, { type: "code" }>): string => JSON.stringify([area.system, area.code]);
 
+// The region codes of a report. The region of its source (`sourceRegion`) is not a code of the message, so no later message
+// names it. It is not in the set: with it, a cancel of each code of the message looks as a cancel of a part.
 function codesOf(report: Report): ReadonlySet<string> {
-  return new Set(report.areas.flatMap((area) => (area.type === "code" ? [codeText(area)] : [])));
+  return new Set(report.areas.flatMap((area) => (area.type === "code" && !isSourceRegion(area) ? [codeText(area)] : [])));
+}
+
+// True for a report with an area that its map did not read (`sourceRegion`).
+const hasSourceRegion = (report: Report): boolean => report.areas.some(isSourceRegion);
+
+// The ids of the CAP messages that a report carries (`capMessageKey`).
+const messagesOf = (report: Report): string[] => report.correlation.flatMap((key) => (key.system === CAP_MESSAGE_SYSTEM ? [key.id] : []));
+
+/**
+ * This function gives the reports with the region of their source whose area another source tells. That source has a copy of
+ * the same CAP message. Each report of the copy has an area, and none of them is the region of a source. One message can
+ * have two or more reports, each with its own area. Thus the copy must have the same count of reports or more.
+ */
+function readByCopy(group: readonly Report[]): ReadonlySet<ReportId> {
+  const found = new Set<ReportId>();
+  if (!group.some(hasSourceRegion)) return found;
+  const byMessage = new Map<string, Map<string, Report[]>>();
+  for (const report of group) {
+    for (const message of messagesOf(report)) {
+      let sources = byMessage.get(message);
+      if (sources === undefined) byMessage.set(message, (sources = new Map<string, Report[]>()));
+      sources.set(report.source, [...(sources.get(report.source) ?? []), report]);
+    }
+  }
+  for (const sources of byMessage.values()) {
+    for (const [source, reports] of sources) {
+      const copies = [...sources].some(([other, held]) => other !== source && held.length >= reports.length && held.every((report) => report.areas.length > 0 && !hasSourceRegion(report)));
+      if (copies) for (const report of reports) if (hasSourceRegion(report)) found.add(report.id);
+    }
+  }
+  return found;
 }
 
 /** The later statements of the codes of the reports of a group. */
@@ -773,7 +876,7 @@ interface Statements {
   readonly superseded: ReadonlySet<ReportId>;
   /** For each report, the codes of it that a later statement names. */
   readonly later: ReadonlyMap<ReportId, ReadonlySet<string>>;
-  /** The reports with one or more codes, each of which has a later statement (the rule of the copies). */
+  /** The reports with one or more codes, each of which has a later statement (the rule of the copies). A copy can also tell the region of a report. */
   readonly replaced: ReadonlySet<ReportId>;
 }
 
@@ -785,9 +888,14 @@ interface Statements {
  * - The rule of a part. A cancel that names a proper subset of the codes of a report that it references states
  *   only those codes. The NWS ends a part of a warning so: one cancel for the part, one update for the rest.
  *
- * Each other reference ends the whole report, as CAP tells. A report is replaced when each of its codes has a
+ * Each other reference ends the whole report, as CAP tells. A reference with the mark of a sender ends only a report of
+ * that sender. A report with no mark comes from before the marks, and each reference to its key ends it. The report of
+ * one CAP message with a mark ends the report of the same message with no mark. A report is replaced when each of its codes has a
  * later statement. Thus a cancel of the NWS also ends the copy of that alert from IPAWS. The rows of IEM, one
  * for each county, end the NWS message of two counties.
+ *
+ * The region of a source (`sourceRegion`) stays until a reference ends its report. A copy of the same message with a good area
+ * is the exception (`readByCopy`). The region then has a statement, also with the same sent time.
  *
  * For each code, the latest reports that name it stay, so no later statement of a code is lost. A code with no
  * later statement keeps its report live, and a report with no code is not replaced. When the update of the rest
@@ -823,8 +931,15 @@ function statementsOf(group: readonly Report[], byEvent: Events): Statements {
   const superseded = new Set<ReportId>();
   for (const report of group) {
     const named = codes.get(report.id)!;
-    for (const reference of report.references) {
+    const marked = senderOf(report);
+    if (marked !== undefined) {
+      for (const older of byKey.get(JSON.stringify([report.source, report.key]))!) if (senderOf(older) === undefined && oneMessage(report, older)) superseded.add(older.id);
+    }
+    for (const [index, reference] of report.references.entries()) {
+      const sender = referenceSender(report, index);
       for (const target of byKey.get(JSON.stringify([report.source, reference])) ?? []) {
+        const other = senderOf(target);
+        if (sender !== undefined && other !== undefined && sender !== other) continue;
         const own = codes.get(target.id)!;
         const part = report.op === "cancel" && named.size > 0 && named.size < own.size && [...named].every((code) => own.has(code));
         if (part) state(target, named);
@@ -832,14 +947,28 @@ function statementsOf(group: readonly Report[], byEvent: Events): Statements {
       }
     }
   }
+  const read = readByCopy(group);
   const replaced = new Set<ReportId>();
   for (const report of group) {
     const own = codes.get(report.id)!;
+    if (hasSourceRegion(report)) {
+      // With no copy, an area that nobody read stays. Thus the report stays, also when each code of it has a later statement.
+      if (!read.has(report.id)) continue;
+      state(
+        report,
+        report.areas.flatMap((area) => (area.type === "code" && isSourceRegion(area) ? [codeText(area)] : [])),
+      );
+      // The copy has each area of a report that has only the region.
+      if (report.areas.every(isSourceRegion)) replaced.add(report.id);
+    }
     const stated = later.get(report.id);
     if (own.size > 0 && stated !== undefined && [...own].every((code) => stated.has(code))) replaced.add(report.id);
   }
   return { superseded, later, replaced };
 }
+
+// True when two reports share the correlation key of one CAP message (`capMessageKey`).
+const oneMessage = (a: Report, b: Report): boolean => a.correlation.some((key) => key.system === CAP_MESSAGE_SYSTEM && b.correlation.some((other) => other.system === key.system && other.id === key.id));
 
 /**
  * This function gives the areas of a report with no code that has a later statement. A block with such a code also

@@ -8,9 +8,9 @@
  */
 
 import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
-import { readCapIndex, splitFeed, type CapIndexEntry } from "@mark1russell7/alerts-format-cap";
-import type { Condition, Pace, Reply, Transport } from "polite-crawler/api";
+import { acceptAny, createChangeReader, createRequester, MALFORMED_BODY, type ParsedDocument, type Requester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { readCapIndex, splitFeed, type CapIndexEntry, type CapIndexMark } from "@mark1russell7/alerts-format-cap";
+import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { DEFAULT_PER_FETCH, feedProblems, httpsBase, type CapFeed } from "./feed.ts";
 
@@ -47,8 +47,10 @@ export interface CapFeedFetchInput {
   readonly watch: Watch;
 }
 
-/** The state of one entry of the last index. */
+/** The state of one message of the last index. */
 interface EntryState {
+  /** The marks of the entries of the message, at the time when it was new. */
+  readonly marks: ReadonlySet<string>;
   /** The URL of the message, resolved on the URL of the index. */
   readonly url: string;
   /** The base of the URL, when the fetch can ask for it: the base of the index or a message base of the config. */
@@ -61,8 +63,13 @@ interface EntryState {
   failures: number;
 }
 
-/** The key of an entry. An entry with a new time or a new link is a new entry, so the fetch asks for it again. */
-const keyOf = (entry: CapIndexEntry): string => JSON.stringify([entry.id, entry.link, entry.updated ?? null]);
+const markText = ({ id, updated }: CapIndexMark): string => JSON.stringify([id, updated ?? null]);
+
+/**
+ * This function gives the marks of a message: the id and the time of each entry with its link. A message with a new mark is a new
+ * message, so the fetch asks for it again. A message that only loses an entry, for example the entry of one area, stays the same.
+ */
+const marksOf = (entry: CapIndexEntry): Set<string> => new Set([entry, ...(entry.joined ?? [])].map(markText));
 
 /** This function gives the observation of one message: its whole body, with the validators of the answer. */
 export function observationOf(feed: CapFeed, reply: Reply, url: string, fetched: Instant, latency: number): Observation {
@@ -129,60 +136,43 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
     requesters.set(base, requester);
     return requester;
   };
-  const conditions = new Map<string, Condition>();
-  let answered = false;
-  // The entries of the last index, in its order, and a lossy problem of the last index: an entry with no link.
+  // The value of the index is the refusals of its new entries. An index that did not change has none.
+  const indexes = createChangeReader<readonly FetchFailure[]>(requesterOf(indexBase));
+  // The messages of the last index by their link, in its order, and a lossy problem of the last index: an entry with no link.
   let entries = new Map<string, EntryState>();
   let lossy = false;
 
-  /** This function reads the index. It gives the failure of the index, or the refusals of the new entries. */
-  const readIndex = async (signal: FetchSignal | undefined): Promise<{ readonly failure?: FetchFailure; readonly refused: readonly FetchFailure[] }> => {
-    const requested = await requesterOf(indexBase).get({ path: indexPath, what: `the index of the CAP feed ${feed.title}`, conditions }, signal);
-    if (!requested.ok) return { failure: requested.failure, refused: [] };
-    const { url, answer } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (answered) return { refused: [] };
-      // A 304 with no earlier full answer: the next request sends no condition
-      conditions.delete(url);
-      return { failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` }, refused: [] };
-    }
-    const body = answer.reply.body;
+  /** This function reads the index, and it puts its entries in the state. It gives the refusals of the new entries. */
+  const takeIndex = (body: string): ParsedDocument<readonly FetchFailure[]> => {
     const read = readCapIndex(body);
-    if (!read.ok) {
-      // poll keeps the condition of each 2xx answer. A bad body must not be the base of a later 304.
-      conditions.delete(url);
-      answered = false;
-      const whole = splitFeed(body).whole;
-      return { failure: whole ? { kind: "server", message: `the answer is not the index of a CAP feed (${read.reason}): ${url}` } : { kind: "network", message: `truncated or malformed body: ${url}` }, refused: [] };
-    }
-    answered = true;
+    if (!read.ok) return read.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: `the answer is not the index of a CAP feed (${read.reason})` };
     lossy = read.problems.some((problem) => problem.lossy === true);
     const refused: FetchFailure[] = [];
     const next = new Map<string, EntryState>();
     for (const entry of read.entries) {
-      const key = keyOf(entry);
-      const known = entries.get(key);
-      if (known !== undefined) {
-        next.set(key, known);
+      const marks = marksOf(entry);
+      const known = entries.get(entry.link);
+      if (known !== undefined && marks.isSubsetOf(known.marks)) {
+        next.set(entry.link, known);
         continue;
       }
       const link = URL.canParse(entry.link, feed.url) ? new URL(entry.link, feed.url).href : undefined;
       const base = link === undefined ? undefined : httpsBase(link);
       if (link === undefined || base === undefined || !bases.has(base)) {
         refused.push({ kind: "refused", message: `the link ${entry.link} of the entry ${entry.id} is not on a base of the feed` });
-        next.set(key, { url: link ?? entry.link, base: undefined, given: false, failures: SET_ASIDE_AFTER });
+        next.set(entry.link, { marks, url: link ?? entry.link, base: undefined, given: false, failures: SET_ASIDE_AFTER });
         continue;
       }
-      next.set(key, { url: link, base, given: false, failures: 0 });
+      next.set(entry.link, { marks, url: link, base, given: false, failures: 0 });
     }
     entries = next;
-    return { refused };
+    return { ok: true, value: refused };
   };
 
   return async (_input, signal) => {
-    const index = await readIndex(signal);
-    if (index.failure !== undefined) return { ok: false, failure: index.failure };
-    let failure: FetchFailure | undefined = index.refused[0];
+    const index = await indexes.get({ path: indexPath, what: `the index of the CAP feed ${feed.title}`, parse: ({ body }) => takeIndex(body) }, signal);
+    if (!index.ok) return index;
+    let failure: FetchFailure | undefined = index.value?.[0];
     let asked = 0;
     for (const state of entries.values()) {
       if (asked >= perFetch) break;
@@ -192,12 +182,13 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
       const requested = await requesterOf(state.base).get({ path: `${url.pathname}${url.search}`, what: `a message of the CAP feed ${feed.title}`, optional: true }, signal);
       if (!requested.ok) {
         failure = requested.failure;
-        if (requested.failure.kind !== "refused") break;
+        // Only an answer to this message counts against it. A host that rests tells nothing about the message.
+        if (requested.failure.kind !== "refused" || requested.notSent !== undefined) break;
         state.failures += 1;
         continue;
       }
       if (!splitFeed(requested.answer.reply.body).whole) {
-        failure = { kind: "network", message: `truncated or malformed body: ${requested.url}` };
+        failure = { kind: MALFORMED_BODY.kind, message: `${MALFORMED_BODY.message}: ${requested.url}` };
         state.failures += 1;
         continue;
       }
