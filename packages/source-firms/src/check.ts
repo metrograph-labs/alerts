@@ -3,7 +3,7 @@
  * place two times each day. Thus a product is old when it has no data of the day of its fetch or of the day before.
  */
 
-import type { CanaryResult, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Observation } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
 import { AVAILABILITY_TYPE } from "./map.ts";
@@ -33,10 +33,9 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
   for (const observation of observations) {
     const newest = newestOf(observation);
     if (newest === undefined) continue;
-    const today = new Date(Math.floor(observation.fetched / DAY_MS) * DAY_MS).toISOString().slice(0, 10);
-    const days = Math.round((Date.parse(today) - Date.parse(newest)) / DAY_MS);
-    if (days > NEWEST_MAX_DAYS) return { pass: false, reason: `the newest data of the VIIRS products is of ${newest}, ${String(days)} days before the day of the fetch: the limit is ${String(NEWEST_MAX_DAYS)} day`, late: true, age: days * DAY_MS, limit: NEWEST_MAX_DAYS * DAY_MS };
-    return { pass: true, reason: `the newest data of the VIIRS products is of ${newest}, the day of the fetch is ${today}`, age: days * DAY_MS, limit: NEWEST_MAX_DAYS * DAY_MS };
+    // The dates have no time. Thus the age is from the start of the day of the fetch, in whole days.
+    const today = Math.floor(observation.fetched / DAY_MS) * DAY_MS;
+    return ageCanary({ item: `the newest data of the VIIRS products is of the day ${newest}`, newest: Date.parse(newest), fetched: today, limit: NEWEST_MAX_DAYS * DAY_MS });
   }
   return { pass: false, reason: "the fetch has no dates of the data" };
 }

@@ -4,7 +4,7 @@
  * stopped feed.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 
 import { MINUTE_MS } from "./descriptor.ts";
 import { newestOf } from "./map.ts";
@@ -23,10 +23,5 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
     if (time !== undefined && (newest === undefined || time > newest.time)) newest = { time, fetched: observation.fetched };
   }
   if (newest === undefined) return { pass: false, reason: "the fetch has no running train with an actual time" };
-  const minutes = ((newest.fetched - newest.time) / MINUTE_MS).toFixed(1);
-  const text = new Date(newest.time).toISOString();
-  if (newest.fetched - newest.time > NEWEST_MAX_AGE_MS) {
-    return { pass: false, reason: `the newest actual time of a train is ${text}, ${minutes} minutes before the fetch: the limit is ${String(NEWEST_MAX_AGE_MS / MINUTE_MS)} minutes`, late: true, age: newest.fetched - newest.time, limit: NEWEST_MAX_AGE_MS };
-  }
-  return { pass: true, reason: `the newest actual time of a train is ${text}, ${minutes} minutes before the fetch`, age: newest.fetched - newest.time, limit: NEWEST_MAX_AGE_MS };
+  return ageCanary({ item: `the newest actual time of a train is ${new Date(newest.time).toISOString()}`, newest: newest.time, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
 }

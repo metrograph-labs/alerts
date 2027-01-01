@@ -3,7 +3,7 @@
  * fetch with an old update tells of a stopped status.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
 /** The largest age of the update of the status at its fetch: 15 minutes. */
@@ -28,10 +28,6 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
     if (update !== undefined && (newest === undefined || update > newest.update)) newest = { update, fetched: observation.fetched };
   }
   if (newest === undefined) return { pass: false, reason: "the fetch has no census of the airport status" };
-  const minutes = ((newest.fetched - newest.update) / 60_000).toFixed(1);
   const text = new Date(newest.update).toISOString().replace(".000Z", "Z");
-  if (newest.fetched - newest.update > STATUS_MAX_AGE_MS) {
-    return { pass: false, reason: `the airport status has the update ${text}, ${minutes} minutes before the fetch: the limit is 15 minutes`, late: true, age: newest.fetched - newest.update, limit: STATUS_MAX_AGE_MS };
-  }
-  return { pass: true, reason: `the airport status has the update ${text}, ${minutes} minutes before the fetch`, age: newest.fetched - newest.update, limit: STATUS_MAX_AGE_MS };
+  return ageCanary({ item: `the airport status has the update ${text}`, newest: newest.update, fetched: newest.fetched, limit: STATUS_MAX_AGE_MS });
 }

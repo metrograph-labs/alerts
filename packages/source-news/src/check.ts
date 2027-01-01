@@ -3,7 +3,7 @@
  * themes. An old newest article tells of a stop of the DOC API, or of a change of its format.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
 /** The largest age of the newest article of the list at its fetch: one hour, four updates of GDELT. */
@@ -36,9 +36,5 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
   }
   if (head === undefined) return { pass: false, reason: "the fetch has no head" };
   if (head.newest === null) return { pass: false, reason: "the list of the fetch has no article" };
-  const age = head.fetched - head.newest;
-  const minutes = Math.round(age / 60_000);
-  const time = new Date(head.newest).toISOString();
-  if (age > ARTICLE_MAX_AGE_MS) return { pass: false, reason: `the newest article is of ${time}, ${minutes} minutes before the fetch: the limit is 60 minutes`, late: true, age, limit: ARTICLE_MAX_AGE_MS };
-  return { pass: true, reason: `the newest article is of ${time}, ${minutes} minutes before the fetch`, age, limit: ARTICLE_MAX_AGE_MS };
+  return ageCanary({ item: `the newest article is of ${new Date(head.newest).toISOString()}`, newest: head.newest, fetched: head.fetched, limit: ARTICLE_MAX_AGE_MS });
 }

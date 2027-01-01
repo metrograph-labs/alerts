@@ -1,6 +1,6 @@
 /**
  * This module finds a copy of the shared functions of the sources in the source of a package. The core has one home for
- * them: `createSource`, `guardMap`, `mapOfProvider` and `withValues`. Before that home, each source package had its own
+ * them: `createSource`, `guardMap`, `mapOfProvider`, `withValues` and `ageCanary`. Before that home, each source package had its own
  * copy, and a change of the guard was a change of each package.
  *
  * The scan reads the text with no comments. It finds the form of a function, not its name, thus a copy with another name
@@ -8,7 +8,7 @@
  */
 
 /** The shared functions of the core that a source package does not define again. */
-export type SharedSourceFunction = "createSource" | "guardMap" | "mapOfProvider" | "withValues";
+export type SharedSourceFunction = "createSource" | "guardMap" | "mapOfProvider" | "withValues" | "ageCanary";
 
 /** A copy of a shared function in a file. */
 export interface SourceCopy {
@@ -50,6 +50,20 @@ const CURRIED_MAP = /=>\s*\(?\s*(\w+)(?:\s*:\s*Observation)?\s*\)?(?:\s*:\s*\w+)
 /** The filter of the parameters with no value: `.filter(([, values]) => values.length > 0)` on the entries of an object. */
 const VALUES_FILTER = /\.filter\(\s*\(\s*\[\s*\w*\s*,\s*(\w+)\s*\]\s*\)\s*=>\s*\1\.length\s*(?:>\s*0|!==?\s*0|>=\s*1)\s*\)/g;
 
+/** A template text. Its parts `${…}` have braces, thus the scan for an object blanks the full text. */
+const TEMPLATE = /`(?:\\.|\$\{(?:[^{}`]|`[^`]*`)*\}|[^`\\])*`/g;
+
+/** An object with no object in it. */
+const FLAT_OBJECT = /\{[^{}]*\}/g;
+
+/** The member `pass` and a member of an age check (`age` or `limit`) in one object: the result of a canary that a package makes by hand. */
+const PASS_MEMBER = /[{,]\s*pass\s*[:,]/;
+const AGE_MEMBER = /[{,]\s*(?:age|limit)\s*[:,}]/;
+
+/** A member `pass` that compares an age with a limit, and a fetch time minus a time that the code compares at once. */
+const PASS_COMPARE = /\bpass\s*:\s*[^,{}]*(?:<=?|>=?)/g;
+const FETCH_COMPARE = /\bfetched\s*-\s*[\w.]+\s*(?:<=?|>=?)/g;
+
 /** A `try` that only reads the body as JSON has a problem of its own about the format of the body. It is not a guard of a map. */
 const JSON_READ = /^\{\s*(?:(?:const|let)\s+)?(?:\w+(?:\s*:\s*[^=;]+)?\s*=\s*|return\s+)?JSON\.parse\([^()]*(?:\([^()]*\)[^()]*)*\)(?:\s+as\s+[^;]+)?;?\s*\}$/;
 
@@ -62,6 +76,11 @@ export function sourceCopies(source: string): readonly SourceCopy[] {
   for (const match of text.replace(NAME_LIST, BLANK).matchAll(DESCRIBE_MEMBER)) note("createSource", match.index);
   for (const match of text.matchAll(CURRIED_MAP)) note("mapOfProvider", match.index);
   for (const match of text.matchAll(VALUES_FILTER)) note("withValues", match.index);
+  const plain = text.replace(TEMPLATE, BLANK);
+  for (const match of plain.matchAll(FLAT_OBJECT)) if (PASS_MEMBER.test(match[0]) && AGE_MEMBER.test(match[0])) note("ageCanary", match.index);
+  for (const match of plain.matchAll(PASS_COMPARE)) note("ageCanary", match.index);
+  // A fetch also compares an age, to leave out an old entry. Only a file with the result of a canary has the age rule.
+  if (/\bCanaryResult\b/.test(plain)) for (const match of plain.matchAll(FETCH_COMPARE)) note("ageCanary", match.index);
   for (const match of text.matchAll(TRY)) {
     const open = match.index + match[0].length - 1;
     const tried = blockAt(text, open);

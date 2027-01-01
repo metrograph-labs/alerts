@@ -3,7 +3,7 @@
  * keepalive proves that the full path works: the alert system of the NWS, the path of the source and the network. The NWS API source and the NWWS-OI source use the same rule for their canary checks.
  */
 
-import type { CanaryResult, Instant } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Instant } from "@mark1russell7/alerts";
 
 /** The AWIPS id of the keepalive message of the NWS. */
 export const KEEPALIVE_AWIPS_ID = "KEPWBC";
@@ -24,10 +24,5 @@ export function isKeepalive(identifier: string | undefined, awipsIds: readonly s
  */
 export function keepaliveCheck(newest: { readonly sent: Instant; readonly fetched: Instant } | undefined): CanaryResult {
   if (newest === undefined) return { pass: false, reason: "the fetch has no keepalive message of the NWS" };
-  const age = newest.fetched - newest.sent;
-  const minutes = (age / 60_000).toFixed(1);
-  if (age > KEEPALIVE_MAX_AGE_MS) {
-    return { pass: false, reason: `the newest keepalive message of the NWS is ${minutes} minutes old: the limit is 15 minutes`, late: true, age: age, limit: KEEPALIVE_MAX_AGE_MS };
-  }
-  return { pass: true, reason: `the newest keepalive message of the NWS is ${minutes} minutes old`, age: age, limit: KEEPALIVE_MAX_AGE_MS };
+  return ageCanary({ item: `the newest keepalive message of the NWS is of ${new Date(newest.sent).toISOString()}`, newest: newest.sent, fetched: newest.fetched, limit: KEEPALIVE_MAX_AGE_MS });
 }

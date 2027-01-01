@@ -3,7 +3,7 @@
  * older than its fetch tells of a stopped feed.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 
 import { MINUTE_MS } from "./descriptor.ts";
 import { publishedOf } from "./map.ts";
@@ -22,10 +22,5 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
     if (published !== undefined && (newest === undefined || published > newest.published)) newest = { published, fetched: observation.fetched };
   }
   if (newest === undefined) return { pass: false, reason: "the fetch has no situation publication of NDW" };
-  const minutes = ((newest.fetched - newest.published) / MINUTE_MS).toFixed(1);
-  const text = new Date(newest.published).toISOString();
-  if (newest.fetched - newest.published > PUBLISHED_MAX_AGE_MS) {
-    return { pass: false, reason: `the newest publication of NDW is of ${text}, ${minutes} minutes before the fetch: the limit is ${String(PUBLISHED_MAX_AGE_MS / MINUTE_MS)} minutes`, late: true, age: newest.fetched - newest.published, limit: PUBLISHED_MAX_AGE_MS };
-  }
-  return { pass: true, reason: `the newest publication of NDW is of ${text}, ${minutes} minutes before the fetch`, age: newest.fetched - newest.published, limit: PUBLISHED_MAX_AGE_MS };
+  return ageCanary({ item: `the newest publication of NDW is of ${new Date(newest.published).toISOString()}`, newest: newest.published, fetched: newest.fetched, limit: PUBLISHED_MAX_AGE_MS });
 }

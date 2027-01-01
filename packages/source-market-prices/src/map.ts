@@ -4,7 +4,7 @@
  * point of the same move updates the same event.
  */
 
-import { categoryOf, guardMap, kindLabel, reportId, type CanaryResult, type MapResult, type Observation, type Report } from "@mark1russell7/alerts";
+import { ageCanary, categoryOf, guardMap, kindLabel, reportId, type CanaryResult, type MapResult, type Observation, type Report } from "@mark1russell7/alerts";
 import { isRecord, textOf } from "@mark1russell7/optional/read";
 
 import { HISTORY_MS, type PriceProvider } from "./provider.ts";
@@ -92,11 +92,14 @@ function reportOf(provider: PriceProvider, observation: Observation, series: Pri
 
 /** This function checks the age of the newest price. A provider that repeats old prices fails the check. No observation gives no result. */
 export function checkPrices(provider: PriceProvider, observations: readonly Observation[]): CanaryResult | undefined {
-  const ages = observations.flatMap((observation) => {
-    const day = readSeries(provider, observation.body)?.points.at(-1)?.[0];
-    return day === undefined ? [] : [observation.fetched - dayStart(day)];
-  });
-  if (ages.length === 0) return undefined;
-  const days = Math.floor(Math.max(...ages) / DAY_MS);
-  return { pass: Math.max(...ages) <= provider.maxAge, reason: `the oldest of the newest prices is ${String(days)} days old` };
+  let oldest: { readonly day: number; readonly fetched: number; readonly age: number } | undefined;
+  for (const observation of observations) {
+    const text = readSeries(provider, observation.body)?.points.at(-1)?.[0];
+    if (text === undefined) continue;
+    const day = dayStart(text);
+    const age = observation.fetched - day;
+    if (oldest === undefined || age > oldest.age) oldest = { day, fetched: observation.fetched, age };
+  }
+  if (oldest === undefined) return undefined;
+  return ageCanary({ item: `the oldest of the newest prices is of ${new Date(oldest.day).toISOString().slice(0, 10)}`, newest: oldest.day, fetched: oldest.fetched, limit: provider.maxAge });
 }

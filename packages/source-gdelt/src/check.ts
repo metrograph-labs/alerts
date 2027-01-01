@@ -3,7 +3,7 @@
  * of GDELT, or of a move of its files.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 
 import { headTime } from "./fetch.ts";
 
@@ -21,8 +21,5 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
     if (file !== undefined && (newest === undefined || file > newest.file)) newest = { file, fetched: observation.fetched };
   }
   if (newest === undefined) return { pass: false, reason: "the fetch has no head with the time of a file" };
-  const minutes = Math.round((newest.fetched - newest.file) / 60_000);
-  const file = new Date(newest.file).toISOString();
-  if (newest.fetched - newest.file > FILE_MAX_AGE_MS) return { pass: false, reason: `the newest file is of ${file}, ${minutes} minutes before the fetch: the limit is 60 minutes`, late: true, age: newest.fetched - newest.file, limit: FILE_MAX_AGE_MS };
-  return { pass: true, reason: `the newest file is of ${file}, ${minutes} minutes before the fetch`, age: newest.fetched - newest.file, limit: FILE_MAX_AGE_MS };
+  return ageCanary({ item: `the newest file is of ${new Date(newest.file).toISOString()}`, newest: newest.file, fetched: newest.fetched, limit: FILE_MAX_AGE_MS });
 }

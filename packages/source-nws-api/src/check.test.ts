@@ -30,7 +30,7 @@ describe("checkCanary", () => {
   it("passes when the newest keepalive is recent", () => {
     expect(checkCanary([observe(KEEPALIVE, SENT + 5 * MINUTE)])).toEqual({
       pass: true,
-      reason: "the newest keepalive message of the NWS is 5.0 minutes old",
+      reason: `the newest keepalive message of the NWS is of ${new Date(SENT).toISOString()}, 5.0 minutes before the fetch`,
       age: 5 * MINUTE,
       limit: 15 * MINUTE,
     });

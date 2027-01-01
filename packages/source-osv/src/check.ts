@@ -3,10 +3,10 @@
  * owner does not keep current. For example, the exports or the repository moved.
  */
 
-import type { CanaryResult, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Observation } from "@mark1russell7/alerts";
 
 import { isHeadBody } from "./body.ts";
-import { DAY_MS, type OsvProvider } from "./providers.ts";
+import type { OsvProvider } from "./providers.ts";
 
 /** This function gives the time of the newest change of a head body, or `undefined`. */
 export function newestOf(body: string): number | undefined {
@@ -31,11 +31,5 @@ export function checkCanary(provider: OsvProvider, observations: readonly Observ
     if (newest !== undefined && (found === undefined || newest > found.newest)) found = { newest, fetched: observation.fetched };
   }
   if (found === undefined) return { pass: false, reason: "the fetch has no head with a newest change" };
-  const days = ((found.fetched - found.newest) / DAY_MS).toFixed(1);
-  const limit = String(Math.round(provider.maxAge / DAY_MS));
-  const newest = new Date(found.newest).toISOString();
-  if (found.fetched - found.newest > provider.maxAge) {
-    return { pass: false, reason: `the newest change has the time ${newest}, ${days} days before the fetch: the limit is ${limit} days`, late: true, age: found.fetched - found.newest, limit: provider.maxAge };
-  }
-  return { pass: true, reason: `the newest change has the time ${newest}, ${days} days before the fetch`, age: found.fetched - found.newest, limit: provider.maxAge };
+  return ageCanary({ item: `the newest change has the time ${new Date(found.newest).toISOString()}`, newest: found.newest, fetched: found.fetched, limit: provider.maxAge });
 }

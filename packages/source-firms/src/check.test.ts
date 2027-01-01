@@ -11,7 +11,7 @@ describe("checkCanary", () => {
   it("passes when the newest date of a product is the day of the fetch or the day before", () => {
     expect(checkCanary([observationOf(dates({ VIIRS_NOAA20_NRT: "2026-11-26", VIIRS_SNPP_NRT: "2026-11-02" }), AT)])).toEqual({
       pass: true,
-      reason: "the newest data of the VIIRS products is of 2026-11-26, the day of the fetch is 2026-11-26",
+      reason: "the newest data of the VIIRS products is of the day 2026-11-26, 0.0 hours before the fetch",
       age: 0,
       limit: 86_400_000,
     });
@@ -21,7 +21,7 @@ describe("checkCanary", () => {
   it("fails for an old newest date, for no date and for no observation of the dates", () => {
     expect(checkCanary([observationOf(dates({ VIIRS_NOAA20_NRT: "2026-11-24" }), AT)])).toEqual({
       pass: false,
-      reason: "the newest data of the VIIRS products is of 2026-11-24, 2 days before the day of the fetch: the limit is 1 day",
+      reason: "the newest data of the VIIRS products is of the day 2026-11-24, 48.0 hours before the fetch: the limit is 24 hours",
       late: true,
       age: 2 * 86_400_000,
       limit: 86_400_000,

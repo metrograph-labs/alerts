@@ -1,6 +1,6 @@
 /**
  * No source package defines the shared functions of the sources again. The core makes the procedures of each source
- * (`createSource`) and guards each map function (`guardMap`, `mapOfProvider`), and it has `withValues`.
+ * (`createSource`) and guards each map function (`guardMap`, `mapOfProvider`), and it has `withValues` and the age rule of the canaries (`ageCanary`).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +12,9 @@ const PACKAGES = fileURLToPath(new URL("../../", import.meta.url));
 
 /** The names of the source packages. */
 const SOURCES = readdirSync(PACKAGES).filter((name) => name.startsWith("source-"));
+
+/** The names of the packages that can have a canary check: the sources and the formats that they share. */
+const CHECKERS = readdirSync(PACKAGES).filter((name) => name.startsWith("source-") || name.startsWith("format-"));
 
 /** This function gives the paths of the source files of a package, from the folder of the packages, with no test. */
 const filesOf = (name: string): readonly string[] =>
@@ -29,7 +32,7 @@ describe("the source packages", () => {
   });
 
   it("define no shared function of the core again", () => {
-    expect(SOURCES.flatMap(filesOf).flatMap((file) => sourceCopies(read(file)).map((copy) => copyLine(file, copy)))).toEqual([]);
+    expect(CHECKERS.flatMap(filesOf).flatMap((file) => sourceCopies(read(file)).map((copy) => copyLine(file, copy)))).toEqual([]);
   });
 
   it("each make their procedures with createSource", () => {
@@ -57,6 +60,21 @@ describe("the scan for a copy", () => {
     expect(found("const mapOf = (provider: Provider): ObservationMap => (o: Observation): MapResult => { return mapOne(provider, o); };")).toEqual(["mapOfProvider"]);
     expect(found("const filled = (all) => Object.fromEntries(Object.entries(all).filter(([, values]) => values.length > 0));")).toEqual(["withValues"]);
     expect(found("const filled = (all) => Object.fromEntries(Object.entries(all).filter(([_key, list]) => list.length !== 0));")).toEqual(["withValues"]);
+  });
+
+  it("finds the age rule of a canary in each form that the packages had", () => {
+    expect(found("if (age > LIMIT) return { pass: false, reason: `${minutes} minutes old`, late: true, age: age, limit: LIMIT };")).toEqual(["ageCanary"]);
+    expect(found("return { pass: true, reason: `of ${time}, ${a.map((b) => `${b}`)} old`, age, limit: provider.maxAge };")).toEqual(["ageCanary"]);
+    expect(found("return { pass: Math.max(...ages) <= provider.maxAge, reason };")).toEqual(["ageCanary"]);
+    expect(found("const check = (): CanaryResult => (newest.fetched - newest.start > LIMIT ? late(newest) : good);")).toEqual(["ageCanary"]);
+  });
+
+  it("lets go the call of the age rule and a canary with no age", () => {
+    expect(found("return ageCanary({ item: `the file is of ${time}`, newest: at, fetched: newest.fetched, limit: LIMIT });")).toEqual([]);
+    expect(found('if (newest === undefined) return { pass: false, reason: "the fetch has no head" };')).toEqual([]);
+    expect(found('return { pass: false, reason: "the meter has a gap", late: true };')).toEqual([]);
+    expect(found("const age = observation.fetched - at;")).toEqual([]);
+    expect(found("if (fetched - dated.time > ENTRY_WINDOW_MS) break;")).toEqual([]);
   });
 
   it("lets go a call, an import, a comment, a string and a read of JSON", () => {

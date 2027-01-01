@@ -1,6 +1,6 @@
 import { quantileInterval, quantileSamples } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
-import { CANARY_AGE_WINDOW, CANARY_LIMIT_CEILING, CANARY_LIMITS, canaryLimit, judgeCanary, liveCanaryLimit, publishGaps } from "./canary-limit.ts";
+import { ageCanary, CANARY_AGE_WINDOW, CANARY_CLOCK_SHARE, CANARY_LIMIT_CEILING, CANARY_LIMITS, canaryLimit, judgeCanary, liveCanaryLimit, publishGaps } from "./canary-limit.ts";
 
 const MINUTE = 60_000;
 
@@ -52,6 +52,42 @@ describe("canaryLimit", () => {
     const times = [...regular(400, 7 * MINUTE), 400 * 7 * MINUTE + 3 * MINUTE];
     const reversed = [...times].reverse();
     expect(canaryLimit(reversed, { margin: MINUTE })).toBe(canaryLimit(times, { margin: MINUTE }));
+  });
+});
+
+describe("ageCanary", () => {
+  const LIMIT = 15 * MINUTE;
+  const at = (age: number, limit: number = LIMIT) => ageCanary({ item: "the newest file is of noon", newest: 1_000, fetched: 1_000 + age, limit });
+
+  it("passes an age of at most the limit", () => {
+    expect(at(6_000)).toEqual({ pass: true, reason: "the newest file is of noon, 0.1 minutes before the fetch", age: 6_000, limit: LIMIT });
+    expect(at(LIMIT).pass).toBe(true);
+  });
+
+  it("fails an older item as late, with its age and its limit", () => {
+    expect(at(16 * MINUTE)).toEqual({ pass: false, reason: "the newest file is of noon, 16.0 minutes before the fetch: the limit is 15 minutes", late: true, age: 16 * MINUTE, limit: LIMIT });
+    expect(at(LIMIT + 1)).toMatchObject({ pass: false, late: true });
+  });
+
+  it("writes the age and the limit in the unit of the limit", () => {
+    expect(at(150 * MINUTE, 120 * MINUTE).reason).toMatch(/, 2\.5 hours before the fetch: the limit is 2 hours$/);
+    expect(at(60 * 1440 * MINUTE, 27.5 * 1440 * MINUTE).reason).toMatch(/, 60\.0 days before the fetch: the limit is 27\.5 days$/);
+    expect(at(90 * MINUTE, 60 * MINUTE).reason).toMatch(/, 90\.0 minutes before the fetch: the limit is 60 minutes$/);
+  });
+
+  it("passes a time after the fetch only in the share of the clock, with the age 0", () => {
+    const share = CANARY_CLOCK_SHARE * LIMIT;
+    expect(share).toBe(1.5 * MINUTE);
+    expect(at(-share)).toEqual({ pass: true, reason: "the newest file is of noon, 1.5 minutes after the fetch", age: 0, limit: LIMIT });
+    expect(at(-share - 1).pass).toBe(false);
+  });
+
+  it("fails a time after the fetch and a time that is not a number, and no live limit passes them", () => {
+    const ahead = at(-120 * MINUTE);
+    expect(ahead).toEqual({ pass: false, reason: "the newest file is of noon, 120.0 minutes after the fetch: a clock is wrong" });
+    expect(at(Number.NaN)).toEqual({ pass: false, reason: "the newest file is of noon: its age is not a number" });
+    expect(at(Number.NEGATIVE_INFINITY).pass).toBe(false);
+    expect(judgeCanary(ahead, 2 * LIMIT)).toBe(ahead);
   });
 });
 

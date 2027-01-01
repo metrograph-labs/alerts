@@ -38,6 +38,7 @@ BaselinePolicy: build/index.d.ts#BaselinePolicy
 Breadth: build/index.d.ts#Breadth
 BucketReads: build/index.d.ts#BucketReads
 CANARY_AGE_WINDOW: build/index.d.ts#CANARY_AGE_WINDOW
+CANARY_CLOCK_SHARE: build/index.d.ts#CANARY_CLOCK_SHARE
 CANARY_LIMITS: build/index.d.ts#CANARY_LIMITS
 CANARY_LIMIT_CEILING: build/index.d.ts#CANARY_LIMIT_CEILING
 CAP_MESSAGE_SYSTEM: build/index.d.ts#CAP_MESSAGE_SYSTEM
@@ -82,6 +83,7 @@ COUNTED_CALLS: build/index.d.ts#COUNTED_CALLS
 COUNTED_FAILURES: build/index.d.ts#COUNTED_FAILURES
 COVERAGE_KIND: build/index.d.ts#COVERAGE_KIND
 CPE_SYSTEM: build/index.d.ts#CPE_SYSTEM
+CanaryAge: build/index.d.ts#CanaryAge
 CanaryLimitOptions: build/index.d.ts#CanaryLimitOptions
 CanaryResult: build/index.d.ts#CanaryResult
 CancelTarget: build/index.d.ts#CancelTarget
@@ -735,6 +737,7 @@ addressSchema: build/index.d.ts#addressSchema
 addressValueSchema: build/index.d.ts#addressValueSchema
 admits: build/index.d.ts#admits
 advanceHealth: build/index.d.ts#advanceHealth
+ageCanary: build/index.d.ts#ageCanary
 agreedAt: build/index.d.ts#agreedAt
 alertAreaSchema: build/index.d.ts#alertAreaSchema
 alertConfigSchema: build/index.d.ts#alertConfigSchema
@@ -1578,6 +1581,9 @@ export interface BucketReads {
 ### build/index.d.ts#CANARY_AGE_WINDOW
 export declare const CANARY_AGE_WINDOW: number;
 
+### build/index.d.ts#CANARY_CLOCK_SHARE
+export declare const CANARY_CLOCK_SHARE = .1;
+
 ### build/index.d.ts#CANARY_LIMITS
 export declare const CANARY_LIMITS: DelayLimitOptions;
 
@@ -1717,6 +1723,14 @@ export declare const COVERAGE_KIND = "system.coverage";
 
 ### build/index.d.ts#CPE_SYSTEM
 export declare const CPE_SYSTEM = "cpe";
+
+### build/index.d.ts#CanaryAge
+export interface CanaryAge {
+  readonly item: string;
+  readonly newest: Instant;
+  readonly fetched: Instant;
+  readonly limit: Duration;
+}
 
 ### build/index.d.ts#CanaryLimitOptions
 export interface CanaryLimitOptions {
@@ -6040,6 +6054,9 @@ export declare function admits(policy: AssessPolicy, incident: Pick<Incident, "s
 
 ### build/index.d.ts#advanceHealth
 export declare function advanceHealth(track: HealthTrack, now: Instant, descriptor: HealthSource, options?: HealthOptions): HealthStep;
+
+### build/index.d.ts#ageCanary
+export declare function ageCanary({ item, newest, fetched, limit }: CanaryAge): CanaryResult;
 
 ### build/index.d.ts#agreedAt
 export declare function agreedAt(contact: Pick<CheckInContactConfig, "agreed">, at: Instant): boolean;

@@ -3,7 +3,7 @@
  * recent hour with a demand tells of an old series.
  */
 
-import type { CanaryResult, Instant, Observation } from "@mark1russell7/alerts";
+import { ageCanary, type CanaryResult, type Instant, type Observation } from "@mark1russell7/alerts";
 
 import { MEASURE_DELAY_MS } from "./descriptor.ts";
 import { HOUR_MS, isPlaceholder, periodEnd } from "./map.ts";
@@ -38,10 +38,6 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
     if (end !== undefined && (newest === undefined || end > newest.end)) newest = { end, fetched: observation.fetched };
   }
   if (newest === undefined) return { pass: false, reason: "the fetch has no hour with a real demand" };
-  const hours = ((newest.fetched - newest.end) / HOUR_MS).toFixed(1);
   const text = new Date(newest.end).toISOString().replace(".000Z", "Z");
-  if (newest.fetched - newest.end > NEWEST_MAX_AGE_MS) {
-    return { pass: false, reason: `the newest hour with a real demand ended at ${text}, ${hours} hours before the fetch: the limit is ${String(NEWEST_MAX_AGE_MS / HOUR_MS)} hours`, late: true, age: newest.fetched - newest.end, limit: NEWEST_MAX_AGE_MS };
-  }
-  return { pass: true, reason: `the newest hour with a real demand ended at ${text}, ${hours} hours before the fetch`, age: newest.fetched - newest.end, limit: NEWEST_MAX_AGE_MS };
+  return ageCanary({ item: `the newest hour with a real demand ended at ${text}`, newest: newest.end, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
 }

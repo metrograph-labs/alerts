@@ -15,15 +15,17 @@ describe("isKeepalive", () => {
 describe("keepaliveCheck", () => {
   it("passes for a keepalive at most 15 minutes old at its fetch", () => {
     expect(KEEPALIVE_MAX_AGE_MS).toBe(15 * 60_000);
-    expect(keepaliveCheck({ sent: 0, fetched: 6_000 })).toEqual({ pass: true, reason: "the newest keepalive message of the NWS is 0.1 minutes old", age: 6_000, limit: KEEPALIVE_MAX_AGE_MS });
+    expect(keepaliveCheck({ sent: 0, fetched: 6_000 })).toEqual({ pass: true, reason: "the newest keepalive message of the NWS is of 1970-01-01T00:00:00.000Z, 0.1 minutes before the fetch", age: 6_000, limit: KEEPALIVE_MAX_AGE_MS });
     expect(keepaliveCheck({ sent: 0, fetched: KEEPALIVE_MAX_AGE_MS }).pass).toBe(true);
     expect(keepaliveCheck({ sent: 0, fetched: KEEPALIVE_MAX_AGE_MS + 60_000 })).toEqual({
       pass: false,
-      reason: "the newest keepalive message of the NWS is 16.0 minutes old: the limit is 15 minutes",
+      reason: "the newest keepalive message of the NWS is of 1970-01-01T00:00:00.000Z, 16.0 minutes before the fetch: the limit is 15 minutes",
       late: true,
       age: KEEPALIVE_MAX_AGE_MS + 60_000,
       limit: KEEPALIVE_MAX_AGE_MS,
     });
+    // A host clock that is two hours behind does not keep the check green.
+    expect(keepaliveCheck({ sent: 7_200_000, fetched: 0 })).toMatchObject({ pass: false, reason: expect.stringContaining("a clock is wrong") as unknown });
     expect(keepaliveCheck(undefined)).toEqual({ pass: false, reason: "the fetch has no keepalive message of the NWS" });
   });
 });
