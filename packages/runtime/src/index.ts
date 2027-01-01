@@ -24,6 +24,8 @@ export * from "./events.ts";
 export * from "./exchange.ts";
 export type * from "./gap-ledger.ts";
 export * from "./gap-ledger-call.ts";
+export type * from "./news-week.ts";
+export * from "./news-week-call.ts";
 export * from "./exchange-http.ts";
 export * from "./heartbeat.ts";
 export { procFields, SMALL_HOST_ENV, SMALL_HOST_FLAGS, STATUS_PATH } from "./host-memory.ts";

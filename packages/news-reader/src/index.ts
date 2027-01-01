@@ -9,7 +9,7 @@ export { parseAnswer } from "./answer.ts";
 export type { AnswerError, ModelAnswer } from "./answer.ts";
 export { BASE_LINE_RUNG, compareDefaultLadder, compareReaders, ladderReader, singleModelReader } from "./compare.ts";
 export { LABELLED_ITEMS, LABELLED_TIME } from "./labelled.ts";
-export type { AdapterOptions, ComparedReader, DefaultComparisonOptions, LabelledItem, ReaderScore, ReaderVerdict, SingleModelOptions } from "./compare.ts";
+export type { AdapterOptions, ComparedReader, DefaultComparisonOptions, LabelledItem, ReaderScore, ReaderVerdict, SingleModelOptions, UnreadCause } from "./compare.ts";
 export type { Decider, Effort, NewsItem, NewsReading } from "./item.ts";
 export { checkLadder, createLadder, enters, readWithModel, RULES_RUNG } from "./ladder.ts";
 export type { Band, EntryRule, Ladder, LadderConfig, LadderProblem, LadderResult, ModelReadInput, ModelRung, ReadState, Rung, RungStep } from "./ladder.ts";

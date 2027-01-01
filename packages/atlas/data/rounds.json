@@ -6193,5 +6193,49 @@
       "members": 1757,
       "cause": "Round 94 adds 6 records from second publishers and closes the gap of the FOMC class."
     }
+  },
+  {
+    "round": 95,
+    "date": "2027-01-01",
+    "by": "One session.",
+    "method": "The session took the gap classes with one source that has no risk. For each class it named one more publisher. It read the robots.txt of each candidate. It read the live answer and the terms only where the robots.txt and the page gave them: the record of each source tells that. For DONKI it also measured the delay of each notice over 8 months.",
+    "lists": [
+      "The gap reasons of packages/atlas/data/classes.json"
+    ],
+    "queries": [
+      "CelesTrak usage policy GP data potential decays SPECIAL=DECAYING terms redistribution",
+      "CCMC DONKI web service API disclaimer terms of use data \"space weather\" FLR SEP notifications automated access",
+      "Blockchair API documentation free requests per day without key terms \"best_block_time\" stats all blockchains",
+      "mempool.space terms of service public API automated use rate limit \"mempool.space\" REST API commercial use allowed",
+      "Gemini prediction markets API events volume24h openInterest contract field documentation"
+    ],
+    "notes": [
+      "DONKI moved on 2026-09-30. The old host kauai.ccmc.gsfc.nasa.gov gave no answer in 30 seconds.",
+      "DONKI calls its data research information. The measure of the delay is the reason that the atlas has no risk for it.",
+      "The flares of DONKI and of the SWPC come from one sensor. Thus the radio blackout has two publishers and one instrument, and its gap stays.",
+      "The session read the query of CelesTrak one time, before it looked at the answer of the robots.txt. Do not read that path again.",
+      "The SEC feed of trading suspensions gave 403 to a reader with no contact address."
+    ],
+    "studies": [],
+    "measures": {
+      "classes": 217,
+      "gaps": 37,
+      "cover": {
+        "adopted": 61,
+        "paths": 61,
+        "origins": 11
+      },
+      "total": {
+        "adopted": 195,
+        "paths": 193,
+        "origins": 114
+      },
+      "unknownOrigins": 16,
+      "unknownPaths": 32,
+      "dimensions": 11,
+      "families": 10,
+      "members": 1757,
+      "cause": "Round 95 adds one plan for the particle storms, and the class of the volume for a plan that is in the atlas. Two classes have no gap now. No adapter is new."
+    }
   }
 ]
