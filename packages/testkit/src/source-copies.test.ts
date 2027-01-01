@@ -74,6 +74,8 @@ describe("the scan for a copy", () => {
     expect(found(check("const age = newest.fetched - newest.start;\nif (age > LIMIT) return { pass: false, reason, late: true };\nreturn { pass: true, reason };"))).toEqual(["ageCanary"]);
     expect(found(check("const old = newest.fetched - newest.start;\nreturn LIMIT < old ? bad : good;"))).toEqual(["ageCanary"]);
     expect(found(check("if (observation.fetched - dayStart(day) > maxAge) return bad;"))).toEqual(["ageCanary"]);
+    expect(found(check("if (newest.start < newest.fetched - LIMIT) return { pass: false, reason, late: true };"))).toEqual(["ageCanary"]);
+    expect(found(check("const age: number = newest.fetched - newest.start;\nif (age > LIMIT) return { pass: false, reason, late: true };"))).toEqual(["ageCanary"]);
   });
 
   it("lets go the call of the age rule and a canary with no age", () => {

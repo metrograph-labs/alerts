@@ -18,6 +18,10 @@ describe("checkCanary", () => {
     expect(checkCanary([observationOf(dates({ VIIRS_NOAA21_NRT: "2026-11-25" }), Date.parse("2026-11-26T23:59:00Z"))]).pass).toBe(true);
   });
 
+  it("does not take the wrong date of one product as the newest date", () => {
+    expect(checkCanary([observationOf(dates({ VIIRS_NOAA20_NRT: "2026-12-26", VIIRS_SNPP_NRT: "2026-11-25" }), AT)])).toMatchObject({ pass: true, age: 86_400_000 });
+  });
+
   it("fails for an old newest date, for no date and for no observation of the dates", () => {
     expect(checkCanary([observationOf(dates({ VIIRS_NOAA20_NRT: "2026-11-24" }), AT)])).toEqual({
       pass: false,

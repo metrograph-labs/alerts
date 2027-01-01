@@ -198,6 +198,18 @@ describe("the fetch of the exports", () => {
       return records[id] === undefined ? reply("", 404) : reply(records[id], 200, { "content-type": "application/json" });
     };
 
+  it("does not take the wrong time of one change as the newest time", async () => {
+    const list = readChanges(LIST, true);
+    const answer = bucket('"v1"');
+    const { fetch } = fetchWith(EXPORTS, (exchange) => {
+      const given = answer(exchange);
+      return exchange.url.endsWith("/modified_id.csv") ? { ...given, body: given.body.replace(list.changes[0]!.time, "2026-12-25T00:00:00Z") } : given;
+    });
+    const position = positionText(list.changes[9]!);
+    const outcome = await fetch({ watch: WATCH, cursor: { npm: position, PyPI: position } }, undefined);
+    expect((bodiesOf(outcome)[0] as unknown as HeadBody).newest).toBe(list.changes[1]!.time);
+  });
+
   it("reads only the changed MAL records after the cursor, and moves the cursor", async () => {
     const list = readChanges(LIST, true);
     const tenth = list.changes[9]!;
@@ -310,6 +322,16 @@ describe("the fetch of the GitHub repository", () => {
     expect(readGithubCursor(cursorOf(outcome))!.base.startsWith(HEAD)).toBe(true);
     expect(measured.count).toBe(sent.filter((exchange) => new URL(exchange.url).origin === API).length);
     expect(measured.count).toBeLessThan(sent.length);
+  });
+
+  it("does not take the wrong time of one commit as the newest time", async () => {
+    const compare = JSON.parse(COMPARE) as { commits: { commit: { committer: { date: string } } }[] };
+    const times = compare.commits.map((item) => item.commit.committer.date);
+    compare.commits.at(-1)!.commit.committer.date = "2026-12-25T00:00:00Z";
+    const { fetch } = fetchWith(GITHUB, (exchange) => (exchange.url.includes("/compare/") ? reply(JSON.stringify(compare)) : github(exchange)));
+    const outcome = await fetch({ watch: WATCH, cursor: { base: BASE } }, undefined);
+    expect((bodiesOf(outcome)[0] as unknown as HeadBody).newest).toBe(times.slice(0, -1).sort().at(-1));
+    expect(checkCanary(GITHUB, observationsOf(outcome))).toMatchObject({ pass: true });
   });
 
   it("gives the files of the folders with a MAL id, in the order of their paths", () => {

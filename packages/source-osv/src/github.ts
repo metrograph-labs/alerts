@@ -13,7 +13,7 @@
  * - A file that the raw host does not find (a 404 or a 410) is passed. Each other failure ends the fetch at that file.
  */
 
-import type { Cursor, FetchFailure, Observation } from "@mark1russell7/alerts";
+import { newestAt, type Cursor, type FetchFailure, type Observation } from "@mark1russell7/alerts";
 import { createRequester, type Requester } from "@mark1russell7/alerts-fetch";
 import { arrayOf, isRecord, recordOf, textOf } from "@mark1russell7/optional/read";
 import { keptReplies, type Condition, type KeptReplies } from "polite-crawler/api";
@@ -199,7 +199,9 @@ export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, optio
     if (comparison === undefined) return malformed(compared.url);
     const top = comparison.commits.at(-1);
     const headSha = top?.sha ?? position.base;
-    const newest = top?.time ?? comparison.baseTime ?? null;
+    // The time of a commit is from the clock of its author. Thus one commit with a wrong time is not the newest one.
+    const times = [...comparison.commits.map((commit) => commit.time), ...(comparison.baseTime === undefined ? [] : [comparison.baseTime])];
+    const newest = newestAt(times, now(), (time) => Date.parse(time)) ?? null;
     // A history that no longer holds the base (a force push) gives no record: the fetch starts again at the new head.
     const moved = comparison.status === "behind" || comparison.status === "diverged";
     const files = moved ? [] : recordFiles(comparison, feed, provider.prefixes);
