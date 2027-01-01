@@ -6,7 +6,7 @@
 
 import type { FetchFailure } from "@mark1russell7/alerts";
 import type { ApiScheduler, Pace } from "polite-crawler/api";
-import { MAX_STOP_MS } from "polite-crawler/politeness";
+import { type HostScheduler, MAX_STOP_MS } from "polite-crawler/politeness";
 
 import { MAX_TIMER_MS } from "./checks.ts";
 import { type RequestPace, timeLimit } from "./pace.ts";
@@ -37,6 +37,9 @@ function lineOf(scheduler: object, host: string): Line {
   return line;
 }
 
+/** The part of the host scheduler that tells the stop of a host. */
+type StopReader = Pick<HostScheduler, "stopOf">;
+
 /** A host that rests after a failure. */
 export interface HostRest {
   readonly host: string;
@@ -48,11 +51,20 @@ export interface HostRest {
 
 /**
  * This function gives the hosts of a scheduler that rest after a failure at a time, in the sequence of their names. The pace between
- * two requests is no such rest. A stop that a different user of the scheduler made is not in the list.
+ * two requests is no such rest.
+ *
+ * The function knows each host of a requester. Give the other hosts in `others`, for example the hosts of a direct `send`. A stop
+ * that a direct `send` made is in the list. Its short backoff after one failure is not, because the scheduler does not tell it.
  */
-export function hostRests(scheduler: object, now: number): readonly HostRest[] {
-  return [...(LINES.get(scheduler) ?? [])]
-    .flatMap(([host, { rest }]) => (rest?.cause === undefined || rest.until <= now ? [] : [{ host, until: rest.until, failure: rest.cause }]))
+export function hostRests(scheduler: StopReader, now: number, others: Iterable<string> = []): readonly HostRest[] {
+  const lines = LINES.get(scheduler);
+  return [...new Set([...(lines?.keys() ?? []), ...others])]
+    .flatMap((host): HostRest[] => {
+      const rest = lines?.get(host)?.rest;
+      if (rest?.cause !== undefined && rest.until > now) return [{ host, until: rest.until, failure: rest.cause }];
+      const stop = scheduler.stopOf(host);
+      return stop === undefined || stop.until <= now ? [] : [{ host, until: Math.min(stop.until, now + MAX_STOP_MS), failure: causeOfStop(stop.reason) }];
+    })
     .sort((a, b) => (a.host < b.host ? -1 : 1));
 }
 

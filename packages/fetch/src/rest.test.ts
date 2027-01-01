@@ -191,6 +191,20 @@ describe("hostRests", () => {
     expect(hostRests(new HostScheduler({ now: () => START, sleep: async () => undefined }, 1), START)).toEqual([]);
   });
 
+  it("has the stop that a direct request made, for a host of a requester and for each host that the caller names", async () => {
+    const { state, scheduler, requester } = bench([reply(200)]);
+    await requester({ baseUrl: "https://a.test" }).send(ask);
+    scheduler.stop("a.test", "HTTP 403", START + HOUR);
+    scheduler.stop("direct.test", "3 failures in a row");
+    const own = { host: "a.test", until: START + HOUR, failure: { kind: "refused", message: "stopped: HTTP 403" } };
+    expect(hostRests(scheduler, state.time)).toEqual([own]);
+    // A stop with no end gives a finite end.
+    const direct = { host: "direct.test", until: expect.any(Number), failure: { kind: "network", message: "stopped: 3 failures in a row" } };
+    const all = hostRests(scheduler, state.time, ["direct.test", "a.test", "free.test"]);
+    expect(all).toEqual([own, direct]);
+    expect(Number.isFinite(all[1]?.until)).toBe(true);
+  });
+
   it("has no secret of a requester", async () => {
     const { state, scheduler, requester } = bench([reply(403, {}, '{"detail":"the key s3cret is bad"}')]);
     await requester({ secrets: ["s3cret"], detail: problemDetail }).send(ask);

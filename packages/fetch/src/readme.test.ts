@@ -2,12 +2,12 @@
 
 import { readFileSync } from "node:fs";
 
-import type { Transport } from "polite-crawler/api";
 import { describe, expect, it } from "vitest";
 
 // example-start
 import type { FetchOutcome, FetchSignal, SourceId } from "@mark1russell7/alerts";
 import { createDocumentReader, createRequester, parsedOr, type RequestPace } from "@mark1russell7/alerts-fetch";
+import type { Transport } from "polite-crawler/api";
 
 const SOURCE = "river-levels" as SourceId;
 

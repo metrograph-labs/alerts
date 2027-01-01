@@ -185,7 +185,7 @@ import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics, type RuntimeLevels } from "./metrics.ts";
-import type { HostsPayload } from "./api.ts";
+import type { ApiOptions, HostsPayload } from "./api.ts";
 import { measuredLimits, requestSignals, type RequestTimes } from "./request-times.ts";
 import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker } from "./outage.ts";
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type PeerMemory, type TakeNote } from "./peers.ts";
@@ -833,11 +833,17 @@ export function sourcePace(clock: Clock, wall: WallClock, sources: number, obser
   return { scheduler, now: () => wall.now(), policy: SOURCE_POLICY, clock, observer };
 }
 
-/** This function gives the payload of the route `GET /hosts` from the scheduler of a pace. */
-export const hostsPayload = (scheduler: HostScheduler, at: Instant): HostsPayload => ({
+/** This function gives the payload of the route `GET /hosts` from the scheduler of a pace. The names `others` are the hosts of the direct requests. */
+export const hostsPayload = (scheduler: HostScheduler, at: Instant, others: readonly string[] = []): HostsPayload => ({
   at,
-  hosts: hostRests(scheduler, at).map(({ host, until, failure }) => ({ host, until, kind: failure.kind, reason: failure.message })),
+  hosts: hostRests(scheduler, at, others).map(({ host, until, failure }) => ({ host, until, kind: failure.kind, reason: failure.message })),
 });
+
+/** The functions of the routes that an instance gives. Each one is here, so a route without its function is a type error. */
+export type InstanceRoutes = { readonly [Name in "map" | "health" | "history" | "interests" | "feed" | "hosts"]-?: NonNullable<ApiOptions[Name]> };
+
+/** This function gives the functions of the routes of an instance, for `declare`. */
+export const routesOf = ({ map, health, history, interests, feed, hosts }: InstanceRoutes): InstanceRoutes => ({ map, health, history, interests, feed, hosts });
 
 /** Each channel stops its own call at its time limit. This limit is the longest of them. */
 const CALL_LIMIT = Math.max(PUSHOVER_TIMEOUT_MS, TWILIO_CALL_TIMEOUT_MS);
@@ -2234,7 +2240,7 @@ export function openInstance(options: InstanceOptions): Instance {
     history,
     feed,
     interests,
-    hosts: () => hostsPayload(pace.scheduler, wall.now()),
+    hosts: () => hostsPayload(pace.scheduler, wall.now(), (options.keptReports?.pages ?? []).map((page) => page.host)),
     ...(outage === undefined ? {} : { outage }),
     ...(mesh === undefined ? {} : { mesh: mesh.worker }),
     ...(copies === undefined ? {} : { copies }),

@@ -92,7 +92,7 @@ export interface CopyReadLine {
 export interface HostsPayload {
   /** The time of the answer. */
   readonly at: Instant;
-  /** The hosts that rest, in the sequence of their names. A host that is not in the list takes requests. */
+  /** The hosts that rest, in the sequence of their names. A short backoff of a direct request, which is not one of a source, is not in the list. */
   readonly hosts: readonly HostLine[];
 }
 

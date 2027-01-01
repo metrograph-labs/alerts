@@ -19,6 +19,7 @@ This source reads one document. A source with more work has the same parts. The 
 ```ts
 import type { FetchOutcome, FetchSignal, SourceId } from "@mark1russell7/alerts";
 import { createDocumentReader, createRequester, parsedOr, type RequestPace } from "@mark1russell7/alerts-fetch";
+import type { Transport } from "polite-crawler/api";
 
 const SOURCE = "river-levels" as SourceId;
 
@@ -68,7 +69,7 @@ function createRiverFetch({ pace, transport, userAgent }: RiverOptions): (signal
 
 The pace can have an observer. It gets the end of each request in `onRequest`, and each fault of a caller function in `onFault`. A fault of the observer does not stop a request.
 
-The function `hostRests` gives the hosts that rest, with the end and the cause of each rest. The runtime serves them at `GET /hosts`.
+The function `hostRests` gives the hosts that rest, with the end and the cause of each rest. Give it the hosts of your direct requests as the last argument. The runtime serves them at `GET /hosts`.
 
 ## A test of a source
 
