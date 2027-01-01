@@ -50,8 +50,47 @@ const CURRIED_MAP = /=>\s*\(?\s*(\w+)(?:\s*:\s*Observation)?\s*\)?(?:\s*:\s*\w+)
 /** The filter of the parameters with no value: `.filter(([, values]) => values.length > 0)` on the entries of an object. */
 const VALUES_FILTER = /\.filter\(\s*\(\s*\[\s*\w*\s*,\s*(\w+)\s*\]\s*\)\s*=>\s*\1\.length\s*(?:>\s*0|!==?\s*0|>=\s*1)\s*\)/g;
 
-/** A template text. Its parts `${…}` have braces, thus the scan for an object blanks the full text. */
-const TEMPLATE = /`(?:\\.|\$\{(?:[^{}`]|`[^`]*`)*\}|[^`\\])*`/g;
+/** This function gives the position after the template text that starts at `open`, or `undefined` for a text with no end. */
+function templateEnd(text: string, open: number): number | undefined {
+  // The depth of the braces of each open part `${…}`. A template in a part adds its own parts.
+  const parts: number[] = [];
+  let quotes = 1;
+  const inText = (): boolean => quotes > parts.length;
+  for (let at = open + 1; at < text.length; at += 1) {
+    const char = text[at]!;
+    if (char === "\\") at += 1;
+    else if (char === "`") {
+      quotes += inText() ? -1 : 1;
+      if (quotes === 0) return at + 1;
+    } else if (inText()) {
+      if (char === "$" && text[at + 1] === "{") {
+        parts.push(0);
+        at += 1;
+      }
+    } else if (char === "{") parts[parts.length - 1]! += 1;
+    else if (char === "}") {
+      if (parts.at(-1) === 0) parts.pop();
+      else parts[parts.length - 1]! -= 1;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * This function puts blanks in place of each template text. The parts of a template have braces, and the scan for an
+ * object must not see them. It reads each character one time, and the lines keep their numbers.
+ */
+export function withoutTemplates(text: string): string {
+  const pieces: string[] = [];
+  let from = 0;
+  for (let open = text.indexOf("`"); open !== -1; open = text.indexOf("`", from)) {
+    const end = templateEnd(text, open);
+    if (end === undefined) break;
+    pieces.push(text.slice(from, open), BLANK(text.slice(open, end)));
+    from = end;
+  }
+  return pieces.join("") + text.slice(from);
+}
 
 /** An object with no object in it. */
 const FLAT_OBJECT = /\{[^{}]*\}/g;
@@ -82,7 +121,7 @@ export function sourceCopies(source: string): readonly SourceCopy[] {
   for (const match of text.replace(NAME_LIST, BLANK).matchAll(DESCRIBE_MEMBER)) note("createSource", match.index);
   for (const match of text.matchAll(CURRIED_MAP)) note("mapOfProvider", match.index);
   for (const match of text.matchAll(VALUES_FILTER)) note("withValues", match.index);
-  const plain = text.replace(TEMPLATE, BLANK);
+  const plain = withoutTemplates(text);
   for (const match of plain.matchAll(FLAT_OBJECT)) if (PASS_MEMBER.test(match[0]) && AGE_MEMBER.test(match[0])) note("ageCanary", match.index);
   for (const match of plain.matchAll(PASS_COMPARE)) note("ageCanary", match.index);
   // A fetch also compares an age, to leave out an old entry. Only a file with the result of a canary has the age rule.

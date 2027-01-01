@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { copyLine, sourceCopies, withoutComments } from "./source-copies.ts";
+import { copyLine, sourceCopies, withoutComments, withoutTemplates } from "./source-copies.ts";
 
 const PACKAGES = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -76,6 +76,18 @@ describe("the scan for a copy", () => {
     expect(found(check("if (observation.fetched - dayStart(day) > maxAge) return bad;"))).toEqual(["ageCanary"]);
     expect(found(check("if (newest.start < newest.fetched - LIMIT) return { pass: false, reason, late: true };"))).toEqual(["ageCanary"]);
     expect(found(check("const age: number = newest.fetched - newest.start;\nif (age > LIMIT) return { pass: false, reason, late: true };"))).toEqual(["ageCanary"]);
+  });
+
+  it("blanks each template text with its parts, and reads a long text in a short time", () => {
+    const blank = (text: string): string => withoutTemplates(text).replace(/ +/g, "_");
+    expect(blank("a(`x`, { b })")).toBe("a(_,_{_b_})");
+    expect(blank("a(`x ${f({ c: { d: 1 } })} y`, 2)")).toBe("a(_,_2)");
+    expect(blank("a(`x ${list.map((one) => `<${one}>`)} y`, ``)")).toBe("a(_,_)");
+    expect(blank("a(`x \\` $ \\${ y`, 3)")).toBe("a(_,_3)");
+    expect(withoutTemplates("a(`x\ny`)\nb")).toBe("a(  \n  )\nb");
+    // A text with no end stays. A pattern with two ways to read a part needs an exponential time here.
+    const open = `\`${"${{}}".repeat(20_000)}`;
+    expect(withoutTemplates(open)).toBe(open);
   });
 
   it("lets go the call of the age rule and a canary with no age", () => {
