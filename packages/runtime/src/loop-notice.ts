@@ -22,10 +22,9 @@ import { err, ok, type Result } from "@mark1russell7/optional";
 import { valueIn } from "@mark1russell7/quantity";
 import type { LogFields, LogLevel } from "@mark1russell7/service";
 import { RUNTIME_GRACE, RUNTIME_PROGRAM } from "./host.ts";
-import { WEBHOOK_SECRET_KEY, webhookSetup } from "./instance.ts";
+import { SUPERVISOR_WEBHOOK_KEY, WEBHOOK_SECRET_KEY, webhookSetup } from "./instance.ts";
 
-/** The key of `secrets.env` with the URL of the receiver of the notices of the supervisor of this copy. */
-export const SUPERVISOR_WEBHOOK_KEY = "SUPERVISOR_WEBHOOK_URL";
+export { SUPERVISOR_WEBHOOK_KEY };
 
 /** The count of stops in `LOOP_WINDOW` that starts a loop. */
 export const LOOP_STOPS = 3;

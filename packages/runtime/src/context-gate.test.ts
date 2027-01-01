@@ -5,6 +5,7 @@
  *
  * - The exchange: the client of another copy (`exchangeCall`) with the token of the exchange.
  * - The intake: the client of the operator (`tellCall`) with the token of the intake.
+ * - The webhook relay of the supervisor: the webhook channel of another copy (`relayedFetch`) with the token of the copies.
  *
  * The part of the runtime behind each listener runs the handler of the gate in the call. The gate then reads the records of the
  * call. The span and the log record of the handler have the id and the trace of the caller, and no metric point has the id.
@@ -36,7 +37,7 @@ import { commandLink, decodeFrame, meshChannel, meshReceiver } from "@mark1russe
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
 import { commandSounder, createSounderChannel } from "@mark1russell7/alerts-channel-sounder";
 import { createTwilioCallChannel, createTwilioTextChannel } from "@mark1russell7/alerts-channel-twilio";
-import { createWebhookChannel, parseWebhookSecrets } from "@mark1russell7/alerts-channel-webhook";
+import { createWebhookChannel, parseWebhookSecrets, sendWebhookEvent } from "@mark1russell7/alerts-channel-webhook";
 import { createRequester } from "@mark1russell7/alerts-fetch";
 import { DECODER, TUNER, type StartProgram } from "@mark1russell7/alerts-source-nwr/receiver";
 import { createNwwsSource, fakeSessions } from "@mark1russell7/alerts-source-nwws";
@@ -64,6 +65,8 @@ import type { Pass } from "./runtime.ts";
 import { startTelemetry } from "./telemetry.ts";
 import { TELL_BASE_PATH, TELL_TOKEN_LENGTH, tellCall } from "./tell-intake.ts";
 import { weatherRadioSource } from "./weather-radio.ts";
+import { openRelay } from "./webhook-relay-host.ts";
+import { relayedFetch } from "./webhook-relay.ts";
 
 const EXCHANGE_TOKEN = "fake-exchange-token-".padEnd(EXCHANGE_TOKEN_LENGTH, "0");
 const TELL_TOKEN = "fake-tell-token-".padEnd(TELL_TOKEN_LENGTH, "1");
@@ -83,7 +86,14 @@ let handler: (() => Promise<void>) | undefined;
 /** The end of the handler. The parts of the exchange and of the intake give their answer with no wait, thus the call waits for it. */
 let handled: Promise<void> | undefined;
 /** The address of each listener. */
-const at = { exchange: "", tell: "", api: "" };
+const at = { exchange: "", tell: "", api: "", relay: "" };
+/** The receiver of the relay. The relay runs the handler of the gate in place of the request to it. */
+const RECEIVER = "http://127.0.0.1:8099/hooks/receiver";
+const relaySecrets = (() => {
+  const parsed = parseWebhookSecrets(`whsec_${Buffer.alloc(32, 7).toString("base64")}`);
+  if (!parsed.ok) throw new Error(parsed.problem);
+  return parsed.secrets;
+})();
 
 /** This function runs the handler of the gate in the context of the call. */
 const runHandler = (): Promise<void> => (handled = handler?.() ?? Promise.resolve());
@@ -184,6 +194,19 @@ beforeAll(async () => {
   at.exchange = one((address) => address.endsWith(EXCHANGE_BASE_PATH)).slice(0, -EXCHANGE_BASE_PATH.length);
   at.tell = one((address) => address.endsWith(TELL_BASE_PATH));
   at.api = one((address) => new URL(address).pathname === "/");
+  const relay = await openRelay({
+    listen: { host: "127.0.0.1", port: 0 },
+    token: EXCHANGE_TOKEN,
+    receiver: { url: RECEIVER, secrets: relaySecrets },
+    fetch: async () => {
+      await runHandler();
+      return { status: 204, text: async () => "", headers: { get: () => null } };
+    },
+    userAgent: "context-gate-test",
+    wall: () => wall.now(),
+  }, (declared) => declared.run({ process: embeddedProcess(), telemetry: false }));
+  stops.push(() => relay.stop());
+  at.relay = new URL(relay.address).origin;
 });
 
 afterAll(async () => {
@@ -218,6 +241,10 @@ const exchange = transport("exchange", () => {
   return exchangeCall({ token: EXCHANGE_TOKEN })(peer, { after: 0 }, AbortSignal.timeout(5000));
 });
 const intake = transport("intake", () => tellCall({ port: Number(new URL(at.tell).port), token: TELL_TOKEN })({ class: "needs-you", item: "gate", text: "The gate asks." }));
+const relay = transport("relay", async () => {
+  const sent = await sendWebhookEvent({ secrets: relaySecrets, fetch: relayedFetch({ relayUrl: at.relay, token: EXCHANGE_TOKEN, direct: fetch }) }, { url: RECEIVER, type: "alert.message", id: "gate-1", data: {} });
+  if (!sent.ok) throw new Error(`the relay gave ${sent.kind}`);
+});
 const api = transport("api", async () => {
   const reply = await fetch(new URL("/history", at.api), { headers: headersNow() });
   if (reply.status !== 200) throw new Error(`the route gave ${String(reply.status)}`);
@@ -234,11 +261,12 @@ const summarize = (report: PropagationReport): void => {
 
 describe("the context gate of the procedures host", () => {
   it.each(KEYS)("carries %s of a caller with a token to the spans and the logs of its call, and to no metric point", async (key) => {
-    const report = await gate(key, [exchange, intake]);
+    const report = await gate(key, [exchange, intake, relay]);
     summarize(report);
     expect(report.lines.map((line) => [line.transport, line.verdict]), formatPropagationReport(report)).toEqual([
       ["exchange", "pass"],
       ["intake", "pass"],
+      ["relay", "pass"],
     ]);
     expect(report.ok).toBe(true);
   });

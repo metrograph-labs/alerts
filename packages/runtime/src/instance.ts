@@ -200,6 +200,7 @@ import { reportSource, type ReportIntake } from "./report-intake.ts";
 import { tellSource, type TellIntake } from "./tell-intake.ts";
 import { DELAY_LIMITS, nextFetch } from "./view.ts";
 import { weatherRadioProblems, weatherRadioSource } from "./weather-radio.ts";
+import { relayedFetch } from "./webhook-relay.ts";
 
 /** The name of the secret that holds the API token of the Pushover application. */
 export const PUSHOVER_TOKEN = "PUSHOVER_APP_TOKEN";
@@ -350,6 +351,9 @@ export const TWILIO_TEXT_FROM_KEY = "TWILIO_TEXT_FROM";
  */
 export const WEBHOOK_SECRET_KEY = "WEBHOOK_SECRET";
 
+/** The key of `secrets.env` with the URL of the receiver of the notices of the supervisor of this copy. */
+export const SUPERVISOR_WEBHOOK_KEY = "SUPERVISOR_WEBHOOK_URL";
+
 /**
  * The names of the keys of `secrets.env` for the email channel. The user is the address of the sender
  * account, and the password is an app password of that account. The port is optional. Without the keys, the instance has
@@ -475,6 +479,33 @@ function leaveProblems(copy: CopySettings): string[] {
   return (copy.leaveChannels ?? [])
     .filter((id) => !known.includes(id))
     .map((id) => `The file ${COPY_FILE}: the field leaveChannels names the channel ${id}. The channels of the instance are ${known.join(", ")}.`);
+}
+
+/**
+ * This function gives the problems of a copy that sends through the webhook relay of another copy (`relayUrl`). Such a copy
+ * does not leave the webhook channel, because it then sends nothing through the relay. The receiver is on one computer. Thus
+ * the configuration gives the channel the reach `machine`, and a receiver that is off does not stop the loud check. The first
+ * check of this copy still tells the failure, as for each stuck send.
+ */
+export function relayProblems(copy: CopySettings, reach: AlertConfig["channelReach"]): string[] {
+  if (!(copy.peers ?? []).some((peer) => peer.relayUrl !== undefined)) return [];
+  return [
+    ...((copy.leaveChannels ?? []).includes(WEBHOOK_CHANNEL) ? [`The file ${COPY_FILE}: a copy in peers has the field relayUrl, and the field leaveChannels names the channel ${WEBHOOK_CHANNEL}. A copy that leaves the channel sends nothing through the relay.`] : []),
+    ...(reach?.[WEBHOOK_CHANNEL] === "machine" ? [] : [`The file ${COPY_FILE}: a copy in peers has the field relayUrl. Then the configuration needs the value machine for the channel ${WEBHOOK_CHANNEL} in channelReach.`]),
+  ];
+}
+
+/**
+ * This function gives the problems of a copy that serves the webhook relay (`relayListen`). The relay sends only to the URL of
+ * `SUPERVISOR_WEBHOOK_URL`, and it compares the full text. Thus the webhook channel needs a contact with the same text. A
+ * problem holds no URL.
+ */
+export function relayListenProblems(copy: CopySettings, secret: SecretLookup, contacts: AlertConfig["contacts"]): string[] {
+  if (copy.relayListen === undefined) return [];
+  const url = (secret(SUPERVISOR_WEBHOOK_KEY) ?? "").trim();
+  if (url === "") return [`The file ${COPY_FILE} has the field relayListen. Then the file secrets.env needs the key ${SUPERVISOR_WEBHOOK_KEY}, the URL of the receiver.`];
+  const same = contacts.some((contact) => contact.channel === WEBHOOK_CHANNEL && contact.address["url"] === url);
+  return same ? [] : [`The file ${COPY_FILE} has the field relayListen, and the value of ${SUPERVISOR_WEBHOOK_KEY} is not the URL of a contact of the channel ${WEBHOOK_CHANNEL}. The relay then refuses each message.`];
 }
 
 /**
@@ -979,6 +1010,8 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...nwwsProblems,
     ...accountProblems(copy),
     ...leaveProblems(copy),
+    ...relayProblems(copy, parsed.config.channelReach),
+    ...relayListenProblems(copy, secret, parsed.config.contacts),
     ...copySounderProblems(copy),
     ...copyMeshProblems(copy),
     ...newsProblems,
@@ -1140,6 +1173,8 @@ export interface InstanceOptions {
   readonly twilio?: TwilioFetch;
   /** The fetch of the webhook channel (AL-55). The instance needs it when the secrets have the key `WEBHOOK_SECRET_KEY`. */
   readonly webhook?: WebhookFetch;
+  /** The fetch of the calls of the webhook relay of another copy. The instance needs it when a copy in `peers` has the field `relayUrl`. */
+  readonly relay?: typeof fetch;
   /**
    * This function gives the transport of the email channel for an SMTP connection. The instance needs it when the secrets
    * have the keys of `EMAIL_KEYS`. The entry `main.ts` gives `smtpTransport`. Each send gets the signals of `tracedEmailTransport`.
@@ -2358,7 +2393,19 @@ function webhookChannel(options: InstanceOptions, now: () => Instant): ChannelPr
   const setup = webhookSetup(options.secret);
   if (setup.tag === "err" || setup.value === undefined) return undefined;
   if (options.webhook === undefined) throw new Error("The secret store has the key of the webhook channel, and the instance has no fetch for it.");
-  return createWebhookChannel({ secrets: setup.value, fetch: options.webhook, userAgent: WEBHOOK_USER_AGENT, now });
+  return createWebhookChannel({ secrets: setup.value, fetch: webhookSender(options, options.webhook), userAgent: WEBHOOK_USER_AGENT, now });
+}
+
+/**
+ * This function gives the fetch of the webhook channel. A receiver on the computer of another copy gets the requests of this
+ * copy through the relay of that copy.
+ */
+function webhookSender(options: InstanceOptions, direct: WebhookFetch): WebhookFetch {
+  const relayUrl = options.copy?.peers?.find((peer) => peer.relayUrl !== undefined)?.relayUrl;
+  if (relayUrl === undefined) return direct;
+  const token = options.secret(COPY_TOKEN_KEY);
+  if (options.relay === undefined || token === undefined) throw new Error(`A copy in peers has the field relayUrl, and the instance has no fetch of the relay or no value for ${COPY_TOKEN_KEY}.`);
+  return relayedFetch({ relayUrl, token, direct, fetch: options.relay });
 }
 
 /**
