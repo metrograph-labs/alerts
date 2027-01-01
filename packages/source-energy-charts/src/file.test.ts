@@ -32,7 +32,7 @@ function fetchOf(api: readonly (Reply | Error)[], web: readonly (Reply | Error)[
   const counts = { api: 0, web: 0 };
   const transport: Transport = async (exchange) => {
     sent.push(exchange);
-    const [name, replies] = exchange.url.startsWith(API) ? (["api", api] as const) : (["web", web] as const);
+    const [name, replies] = new URL(exchange.url).origin === API ? (["api", api] as const) : (["web", web] as const);
     const next = replies[Math.min(counts[name]++, replies.length - 1)];
     if (next === undefined || next instanceof Error) throw next ?? new Error("no reply");
     return next;
