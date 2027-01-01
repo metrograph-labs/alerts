@@ -77,6 +77,24 @@ describe("the fetch of the source", () => {
     expect(source.check?.({ observations: late.observations })).toMatchObject({ pass: false, late: true });
   });
 
+  it("keeps the last good keepalive when a keepalive with a wrong time comes", async () => {
+    const { clock, fake, source } = setup();
+    const first = ok(await source.fetch({ watch }));
+    fake.last().send(KEEPALIVE);
+    await clock.advance(5 * MINUTE);
+    const second = ok(await source.fetch({ watch, cursor: first.cursor }));
+    const wrong = { ...KEEPALIVE, attributes: { ...KEEPALIVE.attributes, id: "nwws_processor.3244" }, text: KEEPALIVE.text.replace(/<sent>[^<]*<\/sent>/, () => "<sent>2026-11-16T22:04:55-00:00</sent>") };
+    expect(wrong.text).not.toBe(KEEPALIVE.text);
+    fake.last().send(wrong);
+    const third = ok(await source.fetch({ watch, cursor: second.cursor }));
+    expect(events(third)).toEqual(["Test Message", "Test Message"]);
+    expect(source.check?.({ observations: third.observations })?.pass).toBe(true);
+    await clock.advance(MINUTE);
+    const fourth = ok(await source.fetch({ watch, cursor: third.cursor }));
+    expect(fourth.observations).toEqual([{ ...second.observations[0], fetched: START + 6 * MINUTE }]);
+    expect(source.check?.({ observations: fourth.observations })?.pass).toBe(true);
+  });
+
   it("gives no read of the canary in the first 15 minutes of each session with no keepalive, and fails after them", async () => {
     const { clock, fake, source } = setup();
     const first = ok(await source.fetch({ watch }));

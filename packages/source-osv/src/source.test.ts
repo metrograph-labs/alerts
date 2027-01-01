@@ -332,6 +332,12 @@ describe("the fetch of the GitHub repository", () => {
     const outcome = await fetch({ watch: WATCH, cursor: { base: BASE } }, undefined);
     expect((bodiesOf(outcome)[0] as unknown as HeadBody).newest).toBe(times.slice(0, -1).sort().at(-1));
     expect(checkCanary(GITHUB, observationsOf(outcome))).toMatchObject({ pass: true });
+    // The next compare has no commit, and its base is the commit with the wrong time. The cursor has the correct time.
+    const identical = JSON.stringify({ status: "identical", base_commit: compare.commits.at(-1), commits: [], total_commits: 0, files: [] });
+    const later = fetchWith(GITHUB, () => reply(identical));
+    const second = await later.fetch({ watch: WATCH, cursor: { ...cursorOf(outcome) } }, undefined);
+    expect((bodiesOf(second)[0] as unknown as HeadBody).newest).toBe(times.slice(0, -1).sort().at(-1));
+    expect(checkCanary(GITHUB, observationsOf(second))).toMatchObject({ pass: true });
   });
 
   it("gives the files of the folders with a MAL id, in the order of their paths", () => {
@@ -361,6 +367,8 @@ describe("the fetch of the GitHub repository", () => {
   it("reads a bad cursor as the state of a first fetch", () => {
     expect(readGithubCursor({ base: "main" })).toBeUndefined();
     expect(readGithubCursor({ base: BASE, head: "x", offset: "2" })).toEqual({ base: BASE, offset: 0 });
+    expect(readGithubCursor({ base: BASE, newest: "2026-11-25T17:19:29Z" })).toEqual({ base: BASE, offset: 0, newest: "2026-11-25T17:19:29Z" });
+    expect(readGithubCursor({ base: BASE, newest: "yesterday" })).toEqual({ base: BASE, offset: 0 });
   });
 });
 
