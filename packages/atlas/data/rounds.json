@@ -6214,7 +6214,8 @@
       "DONKI calls its data research information. The measure of the delay is the reason that the atlas has no risk for it.",
       "The flares of DONKI and of the SWPC come from one sensor. Thus the radio blackout has two publishers and one instrument, and its gap stays.",
       "The session read the query of CelesTrak one time, before it looked at the answer of the robots.txt. Do not read that path again.",
-      "The SEC feed of trading suspensions gave 403 to a reader with no contact address."
+      "The SEC feed of trading suspensions gave 403 to a reader with no contact address.",
+      "A second session measured the reach of the Energy-Charts API after an outage. The atlas now plans the daily files of its frequency chart as a cover for the API."
     ],
     "studies": [],
     "measures": {

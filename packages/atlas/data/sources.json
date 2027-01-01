@@ -7658,14 +7658,62 @@
       "api.energy-charts.info"
     ],
     "subjectIds": [],
-    "risks": [],
+    "risks": [
+      "The API has outages of days. From 2026-10-04 to 2026-10-05, and again from 2026-12-24, readers on other networks got 503. Fraunhofer ISE confirmed the October outage as a fault of its servers.",
+      "On 2027-01-01 the front server of the API answered 504 after 30 seconds: the server behind it did not respond. At the same time and from the same network, www.energy-charts.info answered in less than 1 second."
+    ],
     "decision": "adopt",
     "adapter": "@mark1russell7/alerts-source-energy-charts",
     "reason": "Grid frequency of Continental Europe under CC BY 4.0, with no key. The adapter reads one meter each 2 minutes. Each minute gives two readings: its lowest and its highest value. A large drop shows the loss of a big generator.",
     "evidence": [
-      "https://api.energy-charts.info/llms.txt"
+      "https://api.energy-charts.info/llms.txt",
+      "https://github.com/evcc-io/evcc/issues/34437",
+      "https://github.com/mampfes/ha_epex_spot/issues/325",
+      "https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3"
     ],
     "round": 13
+  },
+  {
+    "id": "energy-charts-frequency-file",
+    "name": "Energy-Charts (Fraunhofer ISE), the daily files of the frequency chart",
+    "classes": [],
+    "dimensions": [
+      "grid-frequency"
+    ],
+    "url": "https://www.energy-charts.info/charts/frequency/manifest.json",
+    "access": "file",
+    "auth": "none",
+    "terms": {
+      "url": "https://www.energy-charts.info/llms.txt",
+      "automated": "allowed",
+      "redistribution": "limited",
+      "note": "The files are free for non-commercial and journalistic use, with attribution to Energy-Charts / Fraunhofer ISE. The robots.txt allows the path."
+    },
+    "cost": "free",
+    "delay": "unknown. At 07:17 UTC on 2027-01-01, the file of the day had a change of 07:17 UTC.",
+    "history": "yes (one file for each UTC day)",
+    "rateLimit": "unknown",
+    "calibration": null,
+    "coverage": "Continental Europe",
+    "origins": [
+      "fraunhofer-ise"
+    ],
+    "path": [
+      "www.energy-charts.info"
+    ],
+    "subjectIds": null,
+    "risks": [
+      "The terms permit no commercial use."
+    ],
+    "decision": "plan",
+    "adapter": null,
+    "reason": "The same meter as the API, from a different server. It answered while the API did not, so it can cover an outage of the API. A full day is a file of 2 MB, and a read of it each 2 minutes is too much. An adapter needs a slower cadence or a read of a part of the file.",
+    "evidence": [
+      "https://www.energy-charts.info/llms.txt",
+      "https://www.energy-charts.info/robots.txt",
+      "https://github.com/szokesandor1986/GridFlow-Analytics-v3/pull/57"
+    ],
+    "round": 95
   },
   {
     "id": "energy-charts-power",
@@ -7697,7 +7745,9 @@
       "api.energy-charts.info"
     ],
     "subjectIds": null,
-    "risks": [],
+    "risks": [
+      "The API has outages of days. The record of energy-charts-frequency gives the dates and the answers."
+    ],
     "decision": "later",
     "adapter": null,
     "reason": "Generation, load, flows and prices for about 38 countries under CC BY 4.0, with no key. The ranking names only the frequency source of this API.",

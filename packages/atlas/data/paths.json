@@ -2226,6 +2226,12 @@
     "note": "The host of the feed of ema-shortages-table."
   },
   {
+    "id": "www.energy-charts.info",
+    "name": "www.energy-charts.info",
+    "kind": "host",
+    "note": "The host of the web site of Energy-Charts and of the files of energy-charts-frequency-file."
+  },
+  {
     "id": "www.epa.gov",
     "name": "www.epa.gov",
     "kind": "host",
