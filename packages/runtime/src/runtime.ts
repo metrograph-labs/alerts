@@ -255,6 +255,15 @@ export const REPORT_LIMIT = 10_000;
  */
 export const ROUTE_LIMIT = 40_000;
 
+/**
+ * The most fetches of one pass in flight at one time (AL-136). A fetch in flight takes approximately 35 kB of the heap: its
+ * steps, its timers and its request. In the first pass with 10,000 transit feeds, all the fetches were in flight at one time.
+ * They took 348 MB, and the heap of 471 MB was at its limit. This bound takes approximately 35 MB.
+ *
+ * A live copy has fewer than 250 sources. Thus each due fetch of a live copy starts at once, and no source waits for another source.
+ */
+export const FETCHES_AT_ONCE = 1_000;
+
 /** The store and the family of the bound of the reports in the line `system.store.full` (AL-145). */
 export const STATE_STORE = "state";
 export const REPORT_FAMILY = "reports";
@@ -866,9 +875,15 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       // Each fetch ends before the pass ends, also when one of them fails. Thus no fetch of a pass runs on in the next pass.
       // The fetches of the pass share one record scratch (AL-136). Thus n fetches of n sources copy each record of the sources one time, not n times.
       passRecords = recordScratch();
-      let settled: PromiseSettledResult<readonly string[]>[];
+      const settled: PromiseSettledResult<readonly string[]>[] = [];
       try {
-        settled = await Promise.allSettled(due.map(({ source, descriptor }) => fetchOne(source, descriptor, stop)));
+        // Each lane does one fetch at a time, and then it takes the next source (AL-136). The lanes start their first fetches in
+        // this turn, in the order of the sources. Thus no fetch waits when the pass has at most `FETCHES_AT_ONCE` due sources.
+        const queue = due.entries();
+        const lane = async (): Promise<void> => {
+          for (const [index, { source, descriptor }] of queue) [settled[index]] = await Promise.allSettled([fetchOne(source, descriptor, stop)]);
+        };
+        await Promise.all(Array.from({ length: Math.min(FETCHES_AT_ONCE, due.length) }, lane));
       } finally {
         passRecords = undefined;
       }

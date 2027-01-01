@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { fakeWallClock, type WallClock } from "@mark1russell7/algebra/clock";
 import { reportId, type CanaryResult, type ChannelId, type ChannelProcedures, type ChannelQuota, type Expectation, LOOP_BLOCK_WINDOW, type LoopBlock, type FetchOutcome, type FetchSignal, type MeasureDeclaration, type Observation, type ObservationId, type PersonId, type PlaceId, type Reading, type Report, type SourceDescriptor, type SourceId, type SourceProcedures, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
 import { random, seedsFrom } from "@mark1russell7/rigor-generators";
@@ -15,7 +16,7 @@ import { JOINT_EVERY, jointWatch, uptimeWindows, type Flip, type JointReading } 
 import { envelope, EVENT_TYPES, FOLD_TYPES, type RuntimeEvent } from "./events.ts";
 import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import type { ReadingStore } from "./readings.ts";
-import { keepsAtBound, openRuntime, REPORT_LIMIT, type Pass, type RuntimeOptions } from "./runtime.ts";
+import { FETCHES_AT_ONCE, keepsAtBound, openRuntime, REPORT_LIMIT, type Pass, type RuntimeOptions } from "./runtime.ts";
 import { snapshotKey, startReadText, type StartRead } from "./start-snapshot.ts";
 import { rebuild, type RuntimeState } from "./state.ts";
 import type { ViewConfig } from "./view.ts";
@@ -1060,6 +1061,55 @@ describe("one pass of the runtime", () => {
     stop.abort(new Error("The runtime stops."));
     await runtime.pass(stop.signal);
     expect(seen?.aborted).toBe(true);
+    expect(fetchesOf(log)).toEqual([]);
+    log.close();
+  });
+
+  // The sources of a pass past the bound of the fetches in flight. Each fetch waits for its end in the test.
+  function pastBound(past: number) {
+    const ids = Array.from({ length: FETCHES_AT_ONCE + past }, (_, index) => `source-${String(index)}` as SourceId);
+    const started: SourceId[] = [];
+    const ends: (() => void)[] = [];
+    const sources = ids.map((id) =>
+      scripted(id, (_input, signal) => {
+        started.push(id);
+        return new Promise<FetchOutcome>((resolve, reject) => {
+          ends.push(() => resolve({ ok: true, observations: [], complete: true }));
+          if (signal?.aborted === true) reject(signal.reason as Error);
+          signal?.addEventListener("abort", () => reject(signal.reason as Error), { once: true });
+        });
+      }),
+    );
+    return { ids, started, ends, ...open(sources) };
+  }
+
+  it("starts each fetch at once and in the order of the sources, with at most FETCHES_AT_ONCE fetches in flight (AL-136)", async () => {
+    const { ids, started, ends, runtime, log } = pastBound(3);
+    const running = runtime.pass();
+    await nextTurn();
+    // No fetch ended. The sources up to the bound did not wait, and the three sources past it wait.
+    expect(started).toEqual(ids.slice(0, FETCHES_AT_ONCE));
+    // The end of a fetch starts the next source, also when it is not the end of the first fetch.
+    for (const [count, at] of [700, 2, 41].entries()) {
+      ends[at]!();
+      await nextTurn();
+      expect(started).toEqual(ids.slice(0, FETCHES_AT_ONCE + count + 1));
+    }
+    for (const end of ends) end();
+    expect((await running).fetched).toEqual(ids);
+    expect(new Set(fetchesOf(log))).toEqual(new Set(ids.map((id) => `${id} ok`)));
+    log.close();
+  });
+
+  it("ends each fetch at the stop, also a fetch that waits for the bound, and writes no fetch (AL-136)", async () => {
+    const { ids, started, runtime, log } = pastBound(3);
+    const stop = new AbortController();
+    const running = runtime.pass(stop.signal);
+    await nextTurn();
+    expect(started).toHaveLength(FETCHES_AT_ONCE);
+    stop.abort(new Error("The runtime stops."));
+    await running;
+    expect(started).toEqual(ids);
     expect(fetchesOf(log)).toEqual([]);
     log.close();
   });
