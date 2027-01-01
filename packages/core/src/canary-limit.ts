@@ -98,6 +98,24 @@ export function liveCanaryLimit(ages: readonly Duration[], hand: Duration, optio
  */
 export const CANARY_CLOCK_SHARE = 0.1;
 
+/**
+ * This function gives the newest record of a fetch for `ageCanary`: the last one at or before the fetch. Each record has
+ * the date of its author, and one wrong date is no fault of the source. Thus a record after the fetch counts only when no
+ * other record has a time. Then the function gives the first of them. A time that is not a finite number does not count.
+ */
+export function newestAt<T>(records: readonly T[], fetched: Instant, timeOf: (record: T) => Instant): T | undefined {
+  let before: { readonly record: T; readonly time: Instant } | undefined;
+  let after: { readonly record: T; readonly time: Instant } | undefined;
+  for (const record of records) {
+    const time = timeOf(record);
+    if (!Number.isFinite(time)) continue;
+    if (time > fetched) {
+      if (after === undefined || time < after.time) after = { record, time };
+    } else if (before === undefined || time > before.time) before = { record, time };
+  }
+  return (before ?? after)?.record;
+}
+
 /** The newest item of a fetch, for `ageCanary`. */
 export interface CanaryAge {
   /** The item and its time in words, as the start of the reason: "the newest file is of 2026-11-25T13:32:43.000Z". */

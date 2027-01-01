@@ -10,7 +10,7 @@
  */
 
 import { localTime } from "@mark1russell7/algebra/clock";
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { newestAt, observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
 import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Pace, Transport } from "polite-crawler/api";
@@ -125,9 +125,9 @@ function seriesOf(category: string): SeriesId | undefined {
 /**
  * This function reads the text of an answer of the query. It does not throw. A text that is not JSON, a GraphQL error and
  * a train with no category give a reason. A stop with an actual time that is not a time, or with no delay, also gives a
- * reason.
+ * reason. The newest actual time is the last one at or before `fetched`.
  */
-export function readAnswer(text: string): AnswerRead {
+export function readAnswer(text: string, fetched: Instant): AnswerRead {
   let answer: unknown;
   try {
     answer = JSON.parse(text);
@@ -146,7 +146,7 @@ export function readAnswer(text: string): AnswerRead {
   const cancelled: unknown = isRecord(data) ? data["cancelled"] : undefined;
   if (!Array.isArray(running) || !Array.isArray(cancelled)) return { ok: false, reason: "the answer has no lists of running and cancelled trains" };
   const series = Object.fromEntries(SERIES_IDS.map((id) => [id, Object.fromEntries(MEASURE_IDS.map((measure) => [measure, 0]))])) as Record<SeriesId, Record<(typeof MEASURE_IDS)[number], number>>;
-  let newest: Instant | undefined;
+  const times: Instant[] = [];
   for (const [index, train] of (running as unknown[]).entries()) {
     const category = categoryOf(train);
     if (category === undefined) return { ok: false, reason: `the running train ${String(index)} has no category` };
@@ -159,7 +159,7 @@ export function readAnswer(text: string): AnswerRead {
       const time = isRecord(row) && typeof row["actualTime"] === "string" ? Date.parse(row["actualTime"]) : Number.NaN;
       const difference = isRecord(row) ? row["differenceInMinutes"] : undefined;
       if (!Number.isFinite(time) || typeof difference !== "number" || !Number.isFinite(difference)) return { ok: false, reason: `the last stop of the running train ${String(index)} has no actual time or no delay` };
-      if (newest === undefined || time > newest) newest = time;
+      times.push(time);
       minutes = difference;
     }
     const id = seriesOf(category);
@@ -173,7 +173,7 @@ export function readAnswer(text: string): AnswerRead {
     const id = seriesOf(category);
     if (id !== undefined) series[id].cancelled += 1;
   }
-  return { ok: true, counts: { newest, trains: running.length, series } };
+  return { ok: true, counts: { newest: newestAt(times, fetched, (time) => time), trains: running.length, series } };
 }
 
 /**
@@ -206,11 +206,11 @@ export function createRailFetch(options: RailFetchOptions): (input: RailFetchInp
     const { url, answer, latency } = requested;
     const reply = answer.reply;
     if (reply === undefined) return { ok: false, failure: { kind: "server", message: `the answer has no body: ${endpoint}` } };
-    const read = readAnswer(reply.body);
+    const fetched = now();
+    const read = readAnswer(reply.body, fetched);
     if (!read.ok) return { ok: false, failure: { kind: "server", message: `the answer is not an answer of the rail query: ${read.reason}: ${endpoint}` } };
     const { counts } = read;
     const body = railBody(counts.newest, date, counts.trains, counts.series);
-    const fetched = now();
     const observation: Observation = {
       id: observationId({ source: SOURCE_ID, contentType: BODY_TYPE, url: endpoint, body }),
       source: SOURCE_ID,

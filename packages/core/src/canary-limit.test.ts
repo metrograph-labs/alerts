@@ -1,6 +1,6 @@
 import { quantileInterval, quantileSamples } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
-import { ageCanary, CANARY_AGE_WINDOW, CANARY_CLOCK_SHARE, CANARY_LIMIT_CEILING, CANARY_LIMITS, canaryLimit, judgeCanary, liveCanaryLimit, publishGaps } from "./canary-limit.ts";
+import { ageCanary, CANARY_AGE_WINDOW, CANARY_CLOCK_SHARE, CANARY_LIMIT_CEILING, CANARY_LIMITS, canaryLimit, judgeCanary, liveCanaryLimit, newestAt, publishGaps } from "./canary-limit.ts";
 
 const MINUTE = 60_000;
 
@@ -52,6 +52,25 @@ describe("canaryLimit", () => {
     const times = [...regular(400, 7 * MINUTE), 400 * 7 * MINUTE + 3 * MINUTE];
     const reversed = [...times].reverse();
     expect(canaryLimit(reversed, { margin: MINUTE })).toBe(canaryLimit(times, { margin: MINUTE }));
+  });
+});
+
+describe("newestAt", () => {
+  const pick = (...times: readonly number[]) => newestAt(times, 100, (time) => time);
+
+  it("gives the last record at or before the fetch, in each order of the records", () => {
+    expect(pick(10, 90, 50)).toBe(90);
+    expect(pick(100, 90)).toBe(100);
+    expect(pick()).toBeUndefined();
+  });
+
+  it("leaves out a wrong date after the fetch when a second record has a time", () => {
+    expect(pick(900, 40, Number.NaN, 60)).toBe(60);
+  });
+
+  it("gives the first record after the fetch when each record is after it, thus the age check finds the clock", () => {
+    expect(pick(900, 300, Number.POSITIVE_INFINITY)).toBe(300);
+    expect(pick(Number.NaN)).toBeUndefined();
   });
 });
 

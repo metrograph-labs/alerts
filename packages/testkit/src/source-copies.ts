@@ -62,7 +62,10 @@ const AGE_MEMBER = /[{,]\s*(?:age|limit)\s*[:,}]/;
 
 /** A member `pass` that compares an age with a limit, and a fetch time minus a time that the code compares at once. */
 const PASS_COMPARE = /\bpass\s*:\s*[^,{}]*(?:<=?|>=?)/g;
-const FETCH_COMPARE = /\bfetched\s*-\s*[\w.]+\s*(?:<=?|>=?)/g;
+const FETCH_COMPARE = /\bfetched\s*-\s*[\w.]+(?:\([^()]*\))?\s*\)?\s*(?:<=?|>=?)/g;
+
+/** A name that gets a fetch time minus a time: an age. */
+const AGE_NAME = /\b(\w+)\s*=\s*[\w.]*\bfetched\s*-/g;
 
 /** A `try` that only reads the body as JSON has a problem of its own about the format of the body. It is not a guard of a map. */
 const JSON_READ = /^\{\s*(?:(?:const|let)\s+)?(?:\w+(?:\s*:\s*[^=;]+)?\s*=\s*|return\s+)?JSON\.parse\([^()]*(?:\([^()]*\)[^()]*)*\)(?:\s+as\s+[^;]+)?;?\s*\}$/;
@@ -80,7 +83,10 @@ export function sourceCopies(source: string): readonly SourceCopy[] {
   for (const match of plain.matchAll(FLAT_OBJECT)) if (PASS_MEMBER.test(match[0]) && AGE_MEMBER.test(match[0])) note("ageCanary", match.index);
   for (const match of plain.matchAll(PASS_COMPARE)) note("ageCanary", match.index);
   // A fetch also compares an age, to leave out an old entry. Only a file with the result of a canary has the age rule.
-  if (/\bCanaryResult\b/.test(plain)) for (const match of plain.matchAll(FETCH_COMPARE)) note("ageCanary", match.index);
+  if (/\bCanaryResult\b/.test(plain)) {
+    for (const match of plain.matchAll(FETCH_COMPARE)) note("ageCanary", match.index);
+    for (const [, name] of plain.matchAll(AGE_NAME)) for (const match of plain.matchAll(new RegExp(`\\b${name}\\s*(?:<=?|>=?)|(?:<=?|>=?)\\s*${name}\\b`, "g"))) note("ageCanary", match.index);
+  }
   for (const match of text.matchAll(TRY)) {
     const open = match.index + match[0].length - 1;
     const tried = blockAt(text, open);

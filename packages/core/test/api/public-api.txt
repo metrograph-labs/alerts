@@ -1075,6 +1075,7 @@ movingProblems: build/index.d.ts#movingProblems
 muteEffectSchema: build/index.d.ts#muteEffectSchema
 muteOf: build/index.d.ts#muteOf
 muteSchema: build/index.d.ts#muteSchema
+newestAt: build/index.d.ts#newestAt
 nextDrillAt: build/index.d.ts#nextDrillAt
 nextFix: build/index.d.ts#nextFix
 nodeCovers: build/index.d.ts#nodeCovers
@@ -7089,6 +7090,9 @@ export declare function muteOf(input: RelevanceInput, graph: InterestGraph, poli
 
 ### build/index.d.ts#muteSchema
 export declare const muteSchema: z.ZodType<Mute, Mute>;
+
+### build/index.d.ts#newestAt
+export declare function newestAt<T>(records: readonly T[], fetched: Instant, timeOf: (record: T) => Instant): T | undefined;
 
 ### build/index.d.ts#nextDrillAt
 export declare function nextDrillAt(drill: DrillConfig, runs: readonly DrillRun[], at: Instant, quiet?: QuietWindow): Instant | undefined;

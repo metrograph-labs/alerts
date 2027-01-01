@@ -92,13 +92,12 @@ function reportOf(provider: PriceProvider, observation: Observation, series: Pri
 
 /** This function checks the age of the newest price. A provider that repeats old prices fails the check. No observation gives no result. */
 export function checkPrices(provider: PriceProvider, observations: readonly Observation[]): CanaryResult | undefined {
-  let oldest: { readonly day: number; readonly fetched: number; readonly age: number } | undefined;
+  let oldest: { readonly day: number; readonly fetched: number } | undefined;
   for (const observation of observations) {
     const text = readSeries(provider, observation.body)?.points.at(-1)?.[0];
     if (text === undefined) continue;
     const day = dayStart(text);
-    const age = observation.fetched - day;
-    if (oldest === undefined || age > oldest.age) oldest = { day, fetched: observation.fetched, age };
+    if (oldest === undefined || day < oldest.day) oldest = { day, fetched: observation.fetched };
   }
   if (oldest === undefined) return undefined;
   return ageCanary({ item: `the oldest of the newest prices is of ${new Date(oldest.day).toISOString().slice(0, 10)}`, newest: oldest.day, fetched: oldest.fetched, limit: provider.maxAge });

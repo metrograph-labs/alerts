@@ -18,7 +18,7 @@
  * call before the call. Thus a lost cursor, a failed fetch, a crash or a restart does not lose the spend of the month.
  */
 
-import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
+import { newestAt, observationId, type Cursor, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
 import { createRequester } from "@mark1russell7/alerts-fetch";
 import { createLadder, DEFAULT_RULES, DEFAULT_UNSURE, type Ladder, type RulesConfig, type SpendStore } from "@mark1russell7/alerts-news-reader";
 import { compareCodeUnits } from "@mark1russell7/text/order";
@@ -260,7 +260,7 @@ export function createNewsFetch(options: NewsFetchOptions): (input: NewsFetchInp
       }
       observations.push(observe(newsBody({ item, reading, trace: traceOf(result, mode), ...(located === undefined ? {} : { located }) })));
     }
-    const newest = list.articles.reduce<number | null>((max, article) => (max === null || article.seen > max ? article.seen : max), null);
+    const newest = newestAt(list.articles, options.pace.now(), (article) => article.seen)?.seen ?? null;
     observations.push(observe(headBody({ head: NEWS_FEED, articles: list.articles.length, read, kept: observations.length, newest })));
     const geocodes = finder?.state() ?? state.geocodes;
     return { ok: true, observations, complete, cursor: cursorOf({ seen: order, ...(geocodes === undefined ? {} : { geocodes }) }) };
