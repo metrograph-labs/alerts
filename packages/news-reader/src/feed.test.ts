@@ -3,11 +3,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readFeed, type FeedRead } from "./feed.ts";
 
-const fixture = (name: string): string => readFileSync(new URL(`../../format-cap/fixtures/${name}`, import.meta.url), "utf8");
+const fixture = (name: string): string => readFileSync(new URL(`../fixtures/feeds/${name}`, import.meta.url), "utf8");
 
-/** The real feeds (`format-cap/fixtures/index/README.md`). */
-const NIUE = fixture("index/nu-gov-en.rss.xml");
-const DWD = fixture("index/dwd-en.atom.xml");
+/** The real feeds (`fixtures/feeds/README.md`). */
+const NIUE = fixture("nu-gov-en.rss.xml");
+const DWD = fixture("dwd-en.atom.xml");
 
 const rss = (items: string): string => `<?xml version="1.0"?><rss version="2.0"><channel><title> The feed </title>${items}</channel></rss>`;
 const atom = (entries: string): string => `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title>${entries}</feed>`;
@@ -164,7 +164,7 @@ describe("readFeed", () => {
 
   // After a wanted change, `vitest run -u src/feed.test.ts` writes the expected answers again.
   it.each(["dwd-en.atom.xml", "geonet-quake.atom.xml", "nu-gov-en.rss.xml"])("gives the expected full answer for the recorded feed %s", async (name) => {
-    await expect(`${JSON.stringify(readFeed(fixture(`index/${name}`)), undefined, 2)}\n`).toMatchFileSnapshot(`../fixtures/expected/${name}.json`);
+    await expect(`${JSON.stringify(readFeed(fixture(name)), undefined, 2)}\n`).toMatchFileSnapshot(`../fixtures/expected/${name}.json`);
   });
 
   it("does not throw for any text", () => {
