@@ -3024,6 +3024,7 @@ The runtime:
 - The intake reads the JSON of OwnTracks, an open phone app: `_type` `location`, `lat`, `lon`, `acc` in meters and `tst` in seconds.
 - The intake ignores each other `_type`. It answers `[]`, the empty list of messages that OwnTracks reads.
 - The tracker id `tid` of OwnTracks is the `device` of the moving place. The intake refuses an unknown device with `BAD_REQUEST`.
+- Each call has a span, a log record and an entry of the histogram `rpc.server.call.duration`, with the outcome in `alerts.position.outcome`. They hold no position, no place and no device.
 - The text of a refusal holds no position.
 - `nextFix` decides if the intake keeps a fix. The intake records the cause of the last refused fix of each place.
 - The file `fixes.json` of the home keeps the last fix of each moving place. The runtime writes it atomically with the mode 0600.
