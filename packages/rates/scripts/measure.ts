@@ -172,7 +172,7 @@ async function measureCow(): Promise<{ warnings: CowWarning[]; queries: string[]
   const take = async (window: CowWindow): Promise<void> => {
     const query = cowQuery(window);
     for (let attempt = 1; attempt <= TRIES; attempt += 1) {
-      const result = await cow.get({ path: query, what: `the warnings of ${windowText(window)}` });
+      const result = await cow.send({ path: query, what: `the warnings of ${windowText(window)}` });
       if (result.ok) {
         const read = readCow(result.answer.reply.body, window);
         const these = JSON.stringify(cowSettings(read.params));
@@ -224,10 +224,10 @@ async function measureNcei(): Promise<{ files: DetailsFile[]; harms: YearHarm[] 
   const intervalMs = await allow(NCEI_FOLDER_URL);
   const folder = requester("ncei", NCEI_FOLDER_URL, intervalMs, NCEI_TIMEOUT_MS, fetchTransport({ userAgent: USER_AGENT }));
   // The NCEI server gives a 503 at times. The list gets the same tries as each file.
-  let listed = await folder.get({ path: "/", what: "the list of the Storm Events files" });
+  let listed = await folder.send({ path: "/", what: "the list of the Storm Events files" });
   for (let attempt = 2; attempt <= TRIES && !listed.ok; attempt += 1) {
     log(`ncei list: try ${String(attempt - 1)} failed: ${listed.failure.kind}: ${listed.failure.message}`);
-    listed = await folder.get({ path: "/", what: "the list of the Storm Events files" });
+    listed = await folder.send({ path: "/", what: "the list of the Storm Events files" });
   }
   if (!listed.ok) throw new Error(`NCEI did not give the list of files in ${String(TRIES)} tries: ${listed.failure.kind}: ${listed.failure.message}`);
   const all = detailsFiles(listed.answer.reply.body);
@@ -242,7 +242,7 @@ async function measureNcei(): Promise<{ files: DetailsFile[]; harms: YearHarm[] 
     const result: { harm?: YearHarm } = {};
     const download = requester("ncei", NCEI_FOLDER_URL, intervalMs, NCEI_TIMEOUT_MS, fetchTransport({ userAgent: USER_AGENT, timeoutMs: NCEI_TIMEOUT_MS, fetch: streamingFetch(file.year, result) }));
     for (let attempt = 1; attempt <= TRIES && result.harm === undefined; attempt += 1) {
-      const answer = await download.get({ path: `/${file.name}`, what: `the events of ${String(file.year)}` });
+      const answer = await download.send({ path: `/${file.name}`, what: `the events of ${String(file.year)}` });
       if (!answer.ok) log(`ncei ${file.name}: try ${String(attempt)} failed: ${answer.failure.kind}: ${answer.failure.message}`);
     }
     if (result.harm === undefined) throw new Error(`NCEI did not give ${file.name}.`);
@@ -271,7 +271,7 @@ async function fileText(source: string, url: string, what: string): Promise<stri
   const intervalMs = await allow(url);
   const service = requester(source, origin, intervalMs, PEOPLE_TIMEOUT_MS, fetchTransport({ userAgent: USER_AGENT, timeoutMs: PEOPLE_TIMEOUT_MS, fetch: latin1Fetch }));
   for (let attempt = 1; attempt <= TRIES; attempt += 1) {
-    const result = await service.get({ path: pathname, what });
+    const result = await service.send({ path: pathname, what });
     if (result.ok) {
       log(`people ${what}: ${String(Math.round(result.answer.reply.body.length / 1000))} kB`);
       return result.answer.reply.body;
@@ -340,7 +340,7 @@ async function measureUnder(harms: readonly YearHarm[], people: PeopleLookup | u
   log(`the join has ${String(placed.events.length)} events with harm in ${String(join.ugcs.size)} areas, and ${String(placed.unplaced.length)} events that it cannot place`);
   const take = async (window: CowWindow): Promise<void> => {
     for (let attempt = 1; attempt <= TRIES; attempt += 1) {
-      const result = await service.get({ path: watchwarnQuery(window), what: `the alerts of ${windowText(window)}` });
+      const result = await service.send({ path: watchwarnQuery(window), what: `the alerts of ${windowText(window)}` });
       if (result.ok) {
         let read: WatchwarnRead;
         try {

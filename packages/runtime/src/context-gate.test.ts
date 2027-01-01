@@ -518,7 +518,7 @@ describe("the context gate of the outgoing calls", () => {
       minIntervalMs: 5,
     });
     const ids = ["first", "second", "third"];
-    await Promise.all(ids.map((id) => withContext({ "request.id": id }, () => requester.get({ path: "/feed", what: "the feed" }))));
+    await Promise.all(ids.map((id) => withContext({ "request.id": id }, () => requester.send({ path: "/feed", what: "the feed" }))));
     expect(read).toEqual(ids);
   });
 });

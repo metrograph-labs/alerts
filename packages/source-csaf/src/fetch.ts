@@ -133,7 +133,7 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
         path = undefined;
       }
       if (path !== undefined) {
-        const document = await requester.get({ path, what: "the CSAF document of an advisory", optional: true }, signal);
+        const document = await requester.send({ path, what: "the CSAF document of an advisory", optional: true }, signal);
         // Only a document that is not found is passed. A 403 or a 401 tells of a block of the host, not of one document.
         if (!document.ok && document.answer?.classified.outcome !== "not-found") {
           stopped = true;

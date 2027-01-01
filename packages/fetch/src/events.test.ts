@@ -1,3 +1,4 @@
+import { fakeClock } from "@mark1russell7/algebra/clock";
 import { HostScheduler } from "polite-crawler/politeness";
 import type { FetchLike } from "polite-crawler/api";
 import type { SourceId } from "@mark1russell7/alerts";
@@ -50,7 +51,7 @@ async function readOf(body: ReadableStream<Uint8Array> | string, options: Partia
     minIntervalMs: 0,
     detail: problemDetail,
   });
-  const requested = await requester.get({ path: "/changes", what: "the changes" }, signal);
+  const requested = await requester.send({ path: "/changes", what: "the changes" }, signal);
   return { requested, taken, requests, read: stream.read() };
 }
 
@@ -145,7 +146,7 @@ describe("createEventStream", () => {
       });
       const requester = createRequester({ source: "sample" as SourceId, pace: { scheduler, now: () => 0 }, transport: stream.transport, baseUrl: "https://stream.example.org", headers: {}, minIntervalMs: 0 });
       // The server has no fault, so the request is a success and the host does not rest.
-      expect(await requester.get({ path: "/changes", what: "the changes" })).toMatchObject({ ok: true });
+      expect(await requester.send({ path: "/changes", what: "the changes" })).toMatchObject({ ok: true });
       let error: unknown;
       try {
         stream.read();
@@ -250,5 +251,64 @@ describe("createEventStream", () => {
     expect(inits.map(({ redirect, method, signal }) => [redirect, method, signal])).toEqual([["manual", "GET", own.signal], ["manual", "GET", own.signal]]);
     expect(added).toHaveBeenCalledTimes(2);
     expect(removed.mock.calls.map(([type, listener]) => [type, listener])).toEqual(added.mock.calls.map(([type, listener]) => [type, listener]));
+  });
+
+  it("sends the body of a POST, and uses the smaller limit of bytes of the exchange", async () => {
+    const inits: Parameters<FetchLike>[1][] = [];
+    const open: FetchLike = async (_url, init) => (inits.push(init), new Response(streamOf(split(10), "wait").stream, { headers: { "content-type": "text/event-stream" } }));
+    const post = createEventStream({ open, take: () => true, maxBytes: 1_000_000, maxMs: 5000 });
+    await post.transport({ method: "POST", url: "https://stream.example.org/search", headers: {}, body: '{"q":1}', maxBytes: 20 }, undefined);
+    expect(post.read()).toMatchObject({ end: "bytes", bytes: 20 });
+    const get = createEventStream({ open, take: () => true, maxBytes: 20, maxMs: 5000 });
+    await get.transport({ method: "GET", url: "https://stream.example.org/search", headers: {}, body: null, maxBytes: 1_000_000 }, undefined);
+    expect(get.read()).toMatchObject({ end: "bytes", bytes: 20 });
+    expect(inits.map((init) => init.body)).toEqual(['{"q":1}', undefined]);
+  });
+
+  it.each([
+    ["Text/Event-Stream", true],
+    [" text/event-stream ;charset=utf-8", true],
+    ["text/event-stream2", false],
+    ["text/event-stream-x; charset=utf-8", false],
+  ])("compares the whole content type %j with no regard to its case", async (type, isStream) => {
+    const response = { status: 200, statusText: "", headers: { forEach: (take: (value: string, name: string) => void) => take(type, "Content-Type") }, body: new Response(TEXT).body!, text: async () => TEXT };
+    const { requested } = await readOf("", { open: async () => response });
+    expect(requested.ok).toBe(isStream);
+  });
+
+  it("removes the last id when the server clears it with an empty field", async () => {
+    const cleared = await readOf(streamOf(bytesOf(event(1), "id:\ndata: a\n\n"), "end").stream);
+    expect(cleared.read).toEqual({ end: "closed", events: 2, bytes: event(1).length + 13 });
+    // An event with no `id` field keeps the id in force.
+    const kept = await readOf(streamOf(bytesOf(event(1), "data: a\n\n"), "end").stream);
+    expect(kept.read).toMatchObject({ events: 2, lastId: "1" });
+  });
+
+  it("gives an answer 204 its own end, and refuses each other success that is not a stream", async () => {
+    const stopped = await readOf("", { open: async () => new Response(null, { status: 204 }) });
+    expect(stopped.requested).toMatchObject({ ok: true, answer: { reply: { status: 204, body: "" } } });
+    expect(stopped.read).toEqual({ end: "stopped", events: 0, bytes: 0 });
+    const { stream, seen } = streamOf(split(10), "wait");
+    const part = await readOf(stream, {}, { status: 206 });
+    expect(part.requested).toMatchObject({ ok: false, failure: { kind: "network", message: expect.stringContaining("not a stream of events") } });
+    expect(seen.cancelled).toBe(1);
+  });
+
+  it.each([{ maxMs: 0 }, { maxMs: Number.NaN }, { maxMs: 2 ** 31 }, { maxBytes: 0 }, { maxBytes: Number.NaN }, { maxBytes: 1.5 }, { maxEventBytes: -1 }, { maxEventBytes: Number.NaN }])(
+    "refuses %j at the start",
+    (options) => {
+      expect(() => createEventStream({ open: fetch, take: () => true, maxBytes: 1000, maxMs: 1000, ...options })).toThrow(RangeError);
+    },
+  );
+
+  it("ends the read on its clock, and stops the timer of each read", async () => {
+    const clock = fakeClock();
+    await readOf(streamOf(split(10), "end").stream, { clock });
+    expect(clock.pending).toBe(0);
+    const late = readOf(streamOf(split(10), "wait").stream, { clock, maxMs: 60_000 });
+    await vi.waitFor(() => expect(clock.pending).toBe(1));
+    await clock.advance(60_000);
+    expect((await late).read).toMatchObject({ end: "time" });
+    expect(clock.pending).toBe(0);
   });
 });

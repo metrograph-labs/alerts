@@ -653,6 +653,12 @@ importers:
       '@mark1russell7/alerts':
         specifier: workspace:*
         version: link:../core
+      '@mark1russell7/algebra':
+        specifier: ^0.9.9
+        version: 0.9.18(zod@4.6.7)
+      '@mark1russell7/files':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.12.0
@@ -660,11 +666,11 @@ importers:
         specifier: ^0.2.30
         version: 0.2.45
       '@mark1russell7/text':
-        specifier: ^0.0.18
-        version: 0.0.18
+        specifier: ^0.2.0
+        version: 0.2.0
       '@procedures/http':
-        specifier: ^0.68.19
-        version: 0.68.19(@mark1russell7/otel-ts@0.16.9(2c3d37107dd8aac480f23ef72bc3a11f))
+        specifier: ^0.75.1
+        version: 0.75.1(911b0fd8540d3c2e0475b728c94e9b5e)
       polite-crawler:
         specifier: ^0.8.1
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)

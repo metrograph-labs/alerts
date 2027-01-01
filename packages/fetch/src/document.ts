@@ -135,7 +135,7 @@ export async function readDocument<T>(
 ): Promise<ReadDocument<T> | NoDocument> {
   let condition = copy?.condition;
   const conditions: Conditions = { get: () => condition, set: (_url, next) => void (condition = next) };
-  const requested = await requester.get(body === undefined ? { ...request, ...(copy === undefined ? {} : { conditions }) } : { ...request, body }, signal);
+  const requested = await requester.send(body === undefined ? { ...request, ...(copy === undefined ? {} : { conditions }) } : { ...request, body }, signal);
   if (!requested.ok) return { ok: false, failure: requested.failure, requested };
   const { url, answer, latency } = requested;
   const facts = factsOf(requester, url, answer.reply.status, latency, requester.now());

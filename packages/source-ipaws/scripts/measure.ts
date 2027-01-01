@@ -114,7 +114,7 @@ function timeOption(name: string, fallback: Instant): Instant {
 /** This function sends one request with three tries, and writes its record. It gives the body, or `undefined` after the last failure. */
 async function request(requester: Requester, source: FetchRecord["source"], path: string, records: FetchRecord[], count: (body: string) => number): Promise<string | undefined> {
   for (let attempt = 1; attempt <= TRIES; attempt += 1) {
-    const requested = await requester.get({ path, what: `the history ${source}` });
+    const requested = await requester.send({ path, what: `the history ${source}` });
     const at = Date.now();
     if (requested.ok) {
       const body = requested.answer.reply.body;

@@ -36,7 +36,7 @@ const call = async (request: Partial<Request>, answer: (exchange: Exchange) => R
     detail: problemDetail,
     secrets: [KEY],
   });
-  return { result: await requester.get({ path: "/a", what: "the test", ...request } as Request), sent };
+  return { result: await requester.send({ path: "/a", what: "the test", ...request } as Request), sent };
 };
 
 const reply = (status: number, part: Partial<Reply> = {}): Reply => ({ status, statusText: "Error", headers: {}, body: "", ...part });

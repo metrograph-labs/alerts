@@ -8,8 +8,8 @@ import type { FetchFailure } from "@mark1russell7/alerts";
 import type { ApiScheduler, Pace } from "polite-crawler/api";
 import { MAX_STOP_MS } from "polite-crawler/politeness";
 
-/** The longest time of one timer of Node.js, in milliseconds. A longer timer fires at once. */
-const MAX_TIMER_MS = 2_147_483_647;
+import { MAX_TIMER_MS } from "./checks.ts";
+import { type RequestPace, timeLimit } from "./pace.ts";
 
 /** The rest of one host. */
 interface Rest {
@@ -35,6 +35,25 @@ function lineOf(scheduler: object, host: string): Line {
   let line = hosts.get(host);
   if (line === undefined) hosts.set(host, (line = { tail: Promise.resolve() }));
   return line;
+}
+
+/** A host that rests after a failure. */
+export interface HostRest {
+  readonly host: string;
+  /** The end of the rest, in milliseconds since the epoch. No request goes to the host before it. */
+  readonly until: number;
+  /** The failure that started the rest. */
+  readonly failure: FetchFailure;
+}
+
+/**
+ * This function gives the hosts of a scheduler that rest after a failure at a time, in the sequence of their names. The pace between
+ * two requests is no such rest. A stop that a different user of the scheduler made is not in the list.
+ */
+export function hostRests(scheduler: object, now: number): readonly HostRest[] {
+  return [...(LINES.get(scheduler) ?? [])]
+    .flatMap(([host, { rest }]) => (rest?.cause === undefined || rest.until <= now ? [] : [{ host, until: rest.until, failure: rest.cause }]))
+    .sort((a, b) => (a.host < b.host ? -1 : 1));
 }
 
 /** Why the requester did not send a request. */
@@ -106,7 +125,7 @@ function unlessAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined, 
  * - The pace between two requests is no fault. The request waits for it.
  * - A different user of the scheduler can hold the host, and the turn does not know for how long. That wait ends after `maxWaitMs`.
  */
-export function turnOf(pace: Pace, host: string, options: { readonly minIntervalMs: number; readonly maxWaitMs: number }): Turn {
+export function turnOf(pace: RequestPace, host: string, options: { readonly minIntervalMs: number; readonly maxWaitMs: number }): Turn {
   const { minIntervalMs, maxWaitMs } = options;
   const { store } = pace.scheduler;
   const line = lineOf(pace.scheduler, host);
@@ -143,8 +162,8 @@ export function turnOf(pace: Pace, host: string, options: { readonly minInterval
 
       // The known rest is in the limit. Thus the limit does not end a wait that the scheduler is about to end.
       const waitMs = Math.min(left + maxWaitMs, MAX_TIMER_MS);
-      const late = AbortSignal.timeout(waitMs);
-      const wait = signal === undefined ? late : AbortSignal.any([signal, late]);
+      const late = timeLimit(pace.clock, waitMs);
+      const wait = signal === undefined ? late.signal : AbortSignal.any([signal, late.signal]);
       let started = false;
       const sent = pace.scheduler.run(
         of,
@@ -163,8 +182,10 @@ export function turnOf(pace: Pace, host: string, options: { readonly minInterval
         const stop = stopOf(error);
         const at = pace.now();
         if (stop !== undefined) return refuse(restFailure(host, at, Math.min(stop.until, at + MAX_STOP_MS), rest?.cause ?? causeOfStop(stop.reason)));
-        if (late.aborted) return refuse({ failure: { kind: "timeout", message: `not sent, ${host} was not free in ${String(waitMs)} ms` } });
+        if (late.signal.aborted) return refuse({ failure: { kind: "timeout", message: `not sent, ${host} was not free in ${String(waitMs)} ms` } });
         throw error;
+      } finally {
+        late.stop();
       }
     },
   };

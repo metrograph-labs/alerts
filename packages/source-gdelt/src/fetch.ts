@@ -331,7 +331,7 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
     for (const stamp of stamps) {
       const path = eventFilePath(stamp);
       const url = `${requester.baseUrl}${path}`;
-      const requested = await requester.get({ path, what: "an event file", read: "bytes", optional: true }, signal);
+      const requested = await requester.send({ path, what: "an event file", read: "bytes", optional: true }, signal);
       if (!requested.ok) {
         complete = false;
         // GDELT does not have each file. A missing older file is lost. A missing newest file comes some minutes later.

@@ -79,7 +79,7 @@ export function createFdicFetch(options: FdicFetchOptions): (signal?: FetchSigna
     limits: options.limits,
   });
   return async (signal) => {
-    const requested = await requester.get({ path: FAILURES_PATH, what: "the failed banks" }, signal);
+    const requested = await requester.send({ path: FAILURES_PATH, what: "the failed banks" }, signal);
     if (!requested.ok) return { ok: false, failure: requested.failure };
     return readAnswer(requested.answer.reply, requested.url, options.pace.now(), requested.latency);
   };

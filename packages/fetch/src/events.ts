@@ -6,17 +6,20 @@
  * The transport is a `Transport` of polite-crawler, so `createRequester` keeps the pace of the host and gives the failures.
  */
 
+import type { Clock } from "@mark1russell7/algebra/clock";
 import { errorMessage } from "@mark1russell7/text";
 import type { ServerSentEvent } from "@procedures/http";
 import type { FetchLike, Transport } from "polite-crawler/api";
 
+import { countOf, timerMs } from "./checks.ts";
+import { MAX_REFUSAL_BYTES } from "./failure.ts";
+import { timeLimit } from "./pace.ts";
+
 export type { ServerSentEvent } from "@procedures/http";
+export { MAX_REFUSAL_BYTES } from "./failure.ts";
 
 /** The largest event that the reader takes when the source gives none, in bytes. */
 export const DEFAULT_EVENT_BYTES = 1_000_000;
-
-/** The most bytes of the body of a refusal that the reader keeps. The status and a problem text need less. */
-export const MAX_REFUSAL_BYTES = 65_536;
 
 /** Why one read of a stream ended. The value `none` tells that no stream opened. */
 export type StreamEnd =
@@ -28,6 +31,8 @@ export type StreamEnd =
   | "time"
   /** The server closed the stream. */
   | "closed"
+  /** The server answered 204: it has no stream, and it asks the client not to open it again. */
+  | "stopped"
   /** The stream broke after one event or more. The field `cause` has the error. */
   | "cut"
   /** An event was larger than `maxEventBytes`. The same read from `lastId` meets it again, so start the next read after it. */
@@ -41,7 +46,10 @@ export interface StreamRead {
   readonly events: number;
   /** The bytes of the body after the content coding. */
   readonly bytes: number;
-  /** The id of the last event that `take` has taken. The header `last-event-id` of the next read has it. */
+  /**
+   * The id of the last event that `take` has taken. The header `last-event-id` of the next read has it. It is absent when the server
+   * cleared the id with an empty `id` field: the next read then starts with no header.
+   */
   readonly lastId?: string;
   /** The text of the error that ended the read, for the ends `cut` and `too-large`. */
   readonly cause?: string;
@@ -71,10 +79,15 @@ export interface EventStreamOptions {
    * ends the read, and `read` throws it.
    */
   readonly take: (event: ServerSentEvent) => boolean;
-  /** The most bytes of the body. */
+  /**
+   * The bytes of the body at which the read ends. The read takes the whole chunk that reaches this count, so `bytes` of the facts can
+   * be larger by a part of one chunk. An exchange with a smaller `maxBytes` uses that count.
+   */
   readonly maxBytes: number;
   /** The longest time of the read after the headers, in milliseconds. Give the requester a longer time limit. */
   readonly maxMs: number;
+  /** The clock of `maxMs`. The default is the real timer. */
+  readonly clock?: Clock | undefined;
   /** The largest event, in bytes. The default is `DEFAULT_EVENT_BYTES`. */
   readonly maxEventBytes?: number;
 }
@@ -125,13 +138,21 @@ async function refusalText(reader: BodyReader): Promise<string> {
  * reply is empty for a stream. For an answer with a different status, it is the start of the body of the answer.
  *
  * The facts of the read tell why it ended. An event that is too large and an error of `take` are no fault of the host. Thus the
- * request is a success, and the facts have the end `too-large`, or `read` throws the error.
+ * request is a success, and the facts have the end `too-large`, or `read` throws the error. An answer 204 is a success with the end
+ * `stopped`. Each other success that is not a stream of events throws.
+ *
+ * The transport sends the body of a POST. It reads each answer as a stream, so the field `read` of an exchange has no effect.
  *
  * The first request loads `@procedures/http`, before it opens the stream. Thus a runtime that reads no stream does not hold
  * the package in its memory, and an open stream does not wait for the load.
+ *
+ * @throws RangeError for a limit that is not a number above 0.
  */
 export function createEventStream(options: EventStreamOptions): EventStream {
-  const { open, take, maxBytes, maxMs } = options;
+  const { open, take, clock } = options;
+  const maxBytes = countOf("maxBytes", options.maxBytes);
+  const maxMs = timerMs("maxMs", options.maxMs);
+  const maxEventBytes = countOf("maxEventBytes", options.maxEventBytes ?? DEFAULT_EVENT_BYTES);
   let state: StreamRead = { end: "none", events: 0, bytes: 0 };
   let thrown: StreamTakeError | undefined;
 
@@ -144,29 +165,42 @@ export function createEventStream(options: EventStreamOptions): EventStream {
       thrown = new StreamTakeError(error, state);
       return false;
     }
-    state = { ...state, events: state.events + 1, ...(event.id === undefined ? {} : { lastId: event.id }) };
+    // The parser gives the id in force at each event, also when the event has no `id` field. Thus no id is an id that the server cleared.
+    const { lastId: _before, ...facts } = state;
+    state = { ...facts, events: state.events + 1, ...(event.id === undefined ? {} : { lastId: event.id }) };
     if (!more) state = { ...state, end: "taken" };
     return more;
   }
 
   const transport: Transport = async (exchange, signal) => {
     const { sseEvents } = await import("@procedures/http");
-    const response = await open(exchange.url, { method: exchange.method, headers: { ...exchange.headers }, redirect: "manual", signal: signal ?? new AbortController().signal });
+    const response = await open(exchange.url, {
+      method: exchange.method,
+      headers: { ...exchange.headers },
+      ...(exchange.body === null ? {} : { body: exchange.body }),
+      redirect: "manual",
+      signal: signal ?? new AbortController().signal,
+    });
+    const most = Math.min(maxBytes, exchange.maxBytes ?? maxBytes);
     const headers: Record<string, string> = {};
     response.headers.forEach((value, name) => (headers[name.toLowerCase()] = value));
     const reply = { status: response.status, statusText: response.statusText, headers };
     const reader = response.body?.getReader();
-    const isStream = (headers["content-type"] ?? "").startsWith("text/event-stream");
-    if (response.status === 200 && (reader === undefined || !isStream)) {
+    if (response.status === 204) {
+      state = { ...state, end: "stopped" };
+      return { ...reply, body: "" };
+    }
+    const type = (headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase();
+    if (response.status >= 200 && response.status < 300 && (response.status !== 200 || reader === undefined || type !== "text/event-stream")) {
       await reader?.cancel();
       throw new Error("the answer is not a stream of events");
     }
     if (reader === undefined) return { ...reply, body: (await response.text()).slice(0, MAX_REFUSAL_BYTES) };
 
-    const late = AbortSignal.timeout(maxMs);
     // The cancel of the reader ends a read that waits for bytes. The loop then sees the end of the stream.
     const stop = (): void => void reader.cancel().catch(() => {});
-    late.addEventListener("abort", stop, { once: true });
+    const late = timeLimit(clock, maxMs);
+    late.signal.addEventListener("abort", stop, { once: true });
     signal?.addEventListener("abort", stop, { once: true });
     async function* chunks(from: BodyReader): AsyncGenerator<Uint8Array> {
       for (;;) {
@@ -175,7 +209,7 @@ export function createEventStream(options: EventStreamOptions): EventStream {
         if (value === undefined) continue;
         state = { ...state, bytes: state.bytes + value.byteLength };
         yield value;
-        if (state.bytes >= maxBytes) {
+        if (state.bytes >= most) {
           state = { ...state, end: "bytes" };
           return;
         }
@@ -188,7 +222,7 @@ export function createEventStream(options: EventStreamOptions): EventStream {
         return { ...reply, body };
       }
       state = { ...state, end: "closed" };
-      for await (const event of sseEvents(chunks(reader), options.maxEventBytes ?? DEFAULT_EVENT_BYTES)) if (!takes(event)) break;
+      for await (const event of sseEvents(chunks(reader), maxEventBytes)) if (!takes(event)) break;
     } catch (error) {
       const tooLarge = isTooLarge(error);
       // An error in the text of a refusal is no end of a stream.
@@ -196,7 +230,8 @@ export function createEventStream(options: EventStreamOptions): EventStream {
       signal?.throwIfAborted();
       if (!tooLarge && state.events === 0) throw error;
     } finally {
-      late.removeEventListener("abort", stop);
+      late.stop();
+      late.signal.removeEventListener("abort", stop);
       signal?.removeEventListener("abort", stop);
       stop();
     }
@@ -205,7 +240,7 @@ export function createEventStream(options: EventStreamOptions): EventStream {
       throw signal.reason;
     }
     // A read that waits ends at the time limit as a stream that closed.
-    if (late.aborted && state.end === "closed") state = { ...state, end: "time" };
+    if (late.signal.aborted && state.end === "closed") state = { ...state, end: "time" };
     return { ...reply, body: "" };
   };
   const read = (): StreamRead => {

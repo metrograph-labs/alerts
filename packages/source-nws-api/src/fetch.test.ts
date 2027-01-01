@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { FetchOutcome, PlaceId, WatchedPlace } from "@mark1russell7/alerts";
 import { DEFAULT_TIMEOUT_MS } from "@mark1russell7/alerts-fetch";
+import { testPace } from "@mark1russell7/alerts-fetch/testing";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { WEA_EVENT_CODES } from "@mark1russell7/alerts-format-nws";
 import { CANARY_PATH, createNwsFetch, queriesOf, WEA_PATH } from "./fetch.ts";
@@ -64,17 +64,6 @@ describe("queriesOf", () => {
   });
 });
 
-/** A clock of the tests: each wait moves the time at once. */
-const testClock = (): { now: () => number; sleep: (ms: number) => Promise<void> } => {
-  let time = Date.parse("2026-11-15T00:00:00Z");
-  return {
-    now: () => time,
-    sleep: async (ms) => {
-      time += ms;
-    },
-  };
-};
-
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Reply => ({
   status,
   statusText: status === 200 ? "OK" : "Error",
@@ -108,9 +97,9 @@ const fetchWith = (replies: Record<string, Reply | ((exchange: Exchange, signal:
     if (reply === undefined) throw new Error(`no reply for ${path}`);
     return typeof reply === "function" ? reply(exchange, signal) : reply;
   };
-  const clock = testClock();
+  const { pace } = testPace(Date.parse("2026-11-15T00:00:00Z"));
   const fetch = createNwsFetch({
-    pace: { scheduler: new HostScheduler(clock, 1), now: clock.now },
+    pace,
     transport,
     userAgent: "alerts-tests",
     baseUrl,

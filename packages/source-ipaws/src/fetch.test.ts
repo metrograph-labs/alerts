@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { FetchOutcome, PlaceId, Watch, WatchedPlace } from "@mark1russell7/alerts";
+import { testPace } from "@mark1russell7/alerts-fetch/testing";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { createIpawsFetch, CURSOR_SINCE, FEED_PATH, feedTime, keeps, LOOKBACK_MS, OVERLAP_MS, sinceOf } from "./fetch.ts";
 
@@ -27,20 +27,6 @@ const KANSAS = place("a", [{ system: "ugc", code: "KSZ083" }]);
 const BASE = "https://ipaws.test/rest";
 const START = Date.parse("2026-11-15T00:00:00.400Z");
 
-/** A clock of the tests: each wait moves the time at once. */
-const testClock = (): { now: () => number; sleep: (ms: number) => Promise<void>; move: (ms: number) => void } => {
-  let time = START;
-  return {
-    now: () => time,
-    sleep: async (ms) => {
-      time += ms;
-    },
-    move: (ms) => {
-      time += ms;
-    },
-  };
-};
-
 const xml = (body: string, status = 200, headers: Record<string, string> = {}): Reply => ({
   status,
   statusText: status === 200 ? "OK" : "Error",
@@ -58,9 +44,9 @@ const fetchWith = (replies: readonly (Reply | ((exchange: Exchange, signal: Abor
     if (reply === undefined) throw new Error("no reply");
     return typeof reply === "function" ? reply(exchange, signal) : reply;
   };
-  const clock = testClock();
+  const clock = testPace(START);
   const fetch = createIpawsFetch({
-    pace: { scheduler: new HostScheduler(clock, 1), now: clock.now },
+    pace: clock.pace,
     transport,
     userAgent: "alerts-tests",
     baseUrl: `${BASE}//`,

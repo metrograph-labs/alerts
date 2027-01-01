@@ -193,7 +193,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
     // The fetch asks only the host of the feed.
     const url = new URL(product.gridUrl);
     if (url.host !== requester.host) return { ok: true };
-    const grid = await requester.get({ path: `${url.pathname}${url.search}`, what: "the grid of the shaking of an earthquake", optional: true }, signal);
+    const grid = await requester.send({ path: `${url.pathname}${url.search}`, what: "the grid of the shaking of an earthquake", optional: true }, signal);
     if (!grid.ok) return { ok: false, notSent: grid.notSent !== undefined };
     const body = parsed(grid.answer.reply.body);
     if (body === undefined) return { ok: false };
@@ -207,7 +207,7 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
     }
   };
   const read = async (id: string, earlier: ShakeContours | undefined, signal?: FetchSignal): Promise<ShakeRead> => {
-    const detail = await requester.get({ path: detailPath(id), what: "the detail of an earthquake", optional: true }, signal);
+    const detail = await requester.send({ path: detailPath(id), what: "the detail of an earthquake", optional: true }, signal);
     if (!detail.ok) return { ok: false, notSent: detail.notSent !== undefined };
     const body = parsed(detail.answer.reply.body);
     if (body === undefined) return { ok: false };
