@@ -527,7 +527,7 @@ export function foldStep(runtime: string, home: string, node: string, set: "file
   return { program: node, args: [...heapFlags(heap), join(runtime, "src", "main.ts"), "fold", set], env: { ALERTS_HOME: home, SERVICE_PROFILE: "daemon" } };
 }
 
-/** The memory in MiB that the fold leaves to the host (AL-175), and a stage with the runtime down. */
+/** The memory in MiB that the fold leaves to the host, and a stage with the runtime down. */
 export const FOLD_HEAP_RESERVE = 128;
 
 /** The free memory of a host in MiB, for the heap limit of the fold (AL-175). */
