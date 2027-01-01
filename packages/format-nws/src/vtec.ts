@@ -36,7 +36,10 @@ const TIME = /^(\d{2})(\d{2})(\d{2})T(\d{2})(\d{2})Z$/;
 /** The VTEC time of an absent start or end. */
 export const NO_TIME = "000000T0000Z";
 
-/** The actions that close an event. A message with only these actions ends its events. */
+/**
+ * The actions that close an event for the area of a message. `CAN` and `UPG` end the event for that area, and a different area can keep it.
+ * `EXP` tells that the event ended, or ends, at its scheduled time. Thus `EXP` can come while the event is active.
+ */
 export const CLOSING_ACTIONS: ReadonlySet<string> = new Set(["CAN", "EXP", "UPG"]);
 
 /**
@@ -44,7 +47,7 @@ export const CLOSING_ACTIONS: ReadonlySet<string> = new Set(["CAN", "EXP", "UPG"
  * `undefined`. A month of 13 is not a real date, but `Date.UTC` moves it into the next year. Thus the
  * function compares each field of the result with the text.
  */
-export function vtecTime(text: string): Instant | undefined {
+export function parseVtecTime(text: string): Instant | undefined {
   const match = TIME.exec(text);
   if (match === null || text === NO_TIME) return undefined;
   const [, yy, mo, dd, hh, mi] = match.map(Number) as [number, number, number, number, number, number];
@@ -72,8 +75,8 @@ export function parseVtec(text: string): Vtec | undefined {
     string,
     string,
   ];
-  const start = vtecTime(startText);
-  const end = vtecTime(endText);
+  const start = parseVtecTime(startText);
+  const end = parseVtecTime(endText);
   if ((start === undefined && startText !== NO_TIME) || (end === undefined && endText !== NO_TIME)) return undefined;
   return {
     productClass,
@@ -100,10 +103,26 @@ export function formatVtecTime(time: Instant | undefined): string {
  * text gives the value again. The times have minutes and years from 2000 to 2099 only.
  */
 export function formatVtec(vtec: Vtec): string {
-  const number = String(vtec.eventNumber).padStart(4, "0");
-  const parts = [vtec.productClass, vtec.action, vtec.office, vtec.phenomenon, vtec.significance, number];
+  const parts = [vtec.productClass, vtec.action, vtec.office, vtec.phenomenon, vtec.significance, eventNumberText(vtec.eventNumber)];
   return `/${parts.join(".")}.${formatVtecTime(vtec.start)}-${formatVtecTime(vtec.end)}/`;
 }
+
+/** This function writes an event number as the formats write it, with four digits: `0012`. */
+export const eventNumberText = (eventNumber: number): string => String(eventNumber).padStart(4, "0");
+
+/**
+ * The events with a national event number, each with the reason. A key of two letters holds each significance of the
+ * phenomenon. An office gives most alerts its own number. A national number is the same in each office of the event. Thus a count of the events
+ * keys such an event with no office. The package `rates` checks this list against the archive of the real alerts.
+ */
+export const NATIONAL_NUMBERS: Readonly<Record<string, string>> = {
+  "TO.A": "The Storm Prediction Center gives each watch a number for the whole country. Each office of the watch sends the watch with that number.",
+  "SV.A": "The Storm Prediction Center gives each watch a number for the whole country. Each office of the watch sends the watch with that number.",
+  HU: "A tropical alert has the number of its storm from the hurricane center. Each office on the path of the storm sends that number.",
+  TR: "A tropical alert has the number of its storm from the hurricane center. Each office on the path of the storm sends that number.",
+  SS: "A storm surge alert has the number of its storm from the hurricane center. Each office on the path of the storm sends that number.",
+  TY: "A typhoon alert has the number of its storm from the typhoon center. Each office on the path of the storm sends that number.",
+};
 
 const DAY = 86_400_000;
 
@@ -228,15 +247,34 @@ export interface VtecEvent {
  * `KTOP.TO.W.0012.2026`. A source with no VTEC string, for example a list of events, uses it.
  */
 export function vtecEventKey(event: VtecEvent): CorrelationKey {
-  const number = String(event.eventNumber).padStart(4, "0");
-  return { system: "vtec", id: `${event.office}.${event.phenomenon}.${event.significance}.${number}.${String(event.year)}` };
+  return { system: "vtec", id: `${event.office}.${event.phenomenon}.${event.significance}.${eventNumberText(event.eventNumber)}.${String(event.year)}` };
+}
+
+/**
+ * This function tells if a VTEC string names an event. Its class is operational, its action is not `ROU`, and its event number
+ * is not 0. A routine statement of a river (`ROU`) has the number 0 and no event.
+ */
+const isEvent = (vtec: Vtec): boolean => vtec.productClass === "O" && vtec.action !== "ROU" && vtec.eventNumber > 0;
+
+/**
+ * This function gives the correlation keys of the events of a message, each key one time. A test, a routine statement and an
+ * event with no known year give no key. The sources of the VTEC strings use this function, so they do not choose the strings themselves.
+ */
+export function vtecKeys(vtec: readonly Vtec[], sent: Instant, references: Pick<VtecMessage, "named" | "namesEach"> = {}): CorrelationKey[] {
+  if (!Number.isFinite(sent)) return [];
+  const keys = new Map<string, CorrelationKey>();
+  for (const one of vtec) {
+    const key = isEvent(one) ? vtecKey(one, sent, references) : undefined;
+    if (key !== undefined) keys.set(key.id, key);
+  }
+  return [...keys.values()];
 }
 
 /**
  * This function chooses the main VTEC of a message: the first operational VTEC with an action that
- * does not close its event. With no such VTEC, it gives the first operational VTEC.
+ * does not close its event. With no such VTEC, it gives the first operational VTEC. A routine statement (`ROU`) names no event.
  */
 export function mainVtec(all: readonly Vtec[]): Vtec | undefined {
-  const operational = all.filter((vtec) => vtec.productClass === "O");
+  const operational = all.filter((vtec) => vtec.productClass === "O" && vtec.action !== "ROU");
   return operational.find((vtec) => !CLOSING_ACTIONS.has(vtec.action)) ?? operational[0];
 }

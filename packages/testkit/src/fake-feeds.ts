@@ -22,6 +22,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { eventNumberText, formatVtecTime } from "@mark1russell7/alerts-format-nws";
 import { CANARY_PATH, NWS_BASE_URL, WEA_PATH } from "@mark1russell7/alerts-source-nws-api";
 import { isRecord } from "@mark1russell7/optional/read";
 import { isQuantity, valueIn } from "@mark1russell7/quantity";
@@ -205,12 +206,6 @@ function readTemplate(): Template {
 /** This function gives an instant in the form of CAP, in whole seconds in UTC. */
 const capTime = (at: number): string => `${new Date(at).toISOString().slice(0, 19)}+00:00`;
 
-/** This function gives an instant in the form of a VTEC time: `yymmddThhmmZ`. */
-function vtecTime(at: number): string {
-  const iso = new Date(at).toISOString();
-  return `${iso.slice(2, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}T${iso.slice(11, 13)}${iso.slice(14, 16)}Z`;
-}
-
 /**
  * This function gives the office of an alert. The first 9999 alerts have the office of the fixture. Each next block of
  * 9999 alerts has a made-up office. Thus no two alerts of a run have one correlation key.
@@ -337,11 +332,11 @@ export function createFakeFeeds(options: FakeFeedsOptions): FakeFeeds {
     const id = `${NWS_BASE_URL}/alerts/${version.identifier}`;
     const office = officeOf(template, version.alert);
     const first = version.earlier.length === 0;
-    const number = String((version.alert % EVENT_NUMBERS) + 1).padStart(4, "0");
+    const number = eventNumberText((version.alert % EVENT_NUMBERS) + 1);
     const vtec =
       first
-        ? `/O.NEW.${office}.FL.W.${number}.${vtecTime(version.first)}-${vtecTime(ends)}/`
-        : `/O.CON.${office}.FL.W.${number}.000000T0000Z-${vtecTime(ends)}/`;
+        ? `/O.NEW.${office}.FL.W.${number}.${formatVtecTime(version.first)}-${formatVtecTime(ends)}/`
+        : `/O.CON.${office}.FL.W.${number}.${formatVtecTime(undefined)}-${formatVtecTime(ends)}/`;
     return {
       id,
       type: "Feature",

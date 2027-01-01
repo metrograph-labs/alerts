@@ -9,9 +9,9 @@ describe("NWS_ORIGIN", () => {
 });
 
 describe("the coverage of the US warning system", () => {
-  it("has the country and its five territories, in the Atlantic and in the Pacific", () => {
+  it("has the country and its five territories, and the three countries that the office of Guam serves", () => {
     expect(NWS_API_SOURCE).toBe("nws-api");
-    expect(US_REGIONS).toEqual(["US", "PR", "GU", "AS", "VI", "MP"]);
+    expect(US_REGIONS).toEqual(["US", "PR", "GU", "AS", "VI", "MP", "FM", "MH", "PW"]);
     expect(US_COVERAGE).toEqual(US_REGIONS.map((code) => ({ type: "code", system: "iso3166", code })));
   });
 });
