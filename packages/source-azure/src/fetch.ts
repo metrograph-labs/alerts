@@ -6,8 +6,8 @@
  * incident that ends leaves the feed, and thus the list.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type FetchOutcome, type FetchSignal, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
 import type { Pace, Transport } from "polite-crawler/api";
 
@@ -99,29 +99,25 @@ export function createAzureFetch(options: AzureFetchOptions): (input: AzureFetch
     limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
+  // The server gives no validators, so the reader keeps nothing.
+  const reader = createDocumentReader<{ readonly bodies: readonly string[]; readonly complete: boolean }>(requester, { keep: "nothing" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: FEED_PATH, what: "the RSS feed of Azure Status" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    // A request with no condition gives no 304 answer: the requester gives only a 2xx answer as a success.
-    const { url, answer, latency } = requested;
-    const read = readFeed(answer.reply.body);
-    if (!read.ok) {
-      return { ok: false, failure: read.malformed ? { kind: "network", message: `truncated or malformed body: ${url}` } : { kind: "server", message: `the answer is not the RSS feed of Azure Status (${read.reason}): ${url}` } };
-    }
-    const incidents = incidentBodies(read.entries);
-    const lossy = read.problems.some((problem) => problem.lossy === true);
-    const fetched = now();
-    const transport = { url, status: answer.reply.status, latency };
-    const observations: Observation[] = incidents.bodies.map((body) => ({
-      id: observationId({ source: AZURE_SOURCE, contentType: INCIDENT_CONTENT_TYPE, url: `${requester.baseUrl}${FEED_PATH}`, body }),
-      source: AZURE_SOURCE,
-      fetched,
-      contentType: INCIDENT_CONTENT_TYPE,
-      body,
-      transport,
-    }));
-    return { ok: true, observations, complete: incidents.complete && !lossy };
+    const document = await reader.get(
+      {
+        path: FEED_PATH,
+        what: "the RSS feed of Azure Status",
+        parse: ({ body }) => {
+          const read = readFeed(body);
+          if (!read.ok) return read.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: `the answer is not the RSS feed of Azure Status (${read.reason})` };
+          const incidents = incidentBodies(read.entries);
+          return { ok: true, value: { bodies: incidents.bodies, complete: incidents.complete && !read.problems.some((problem) => problem.lossy === true) } };
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { bodies, complete } = document.value;
+    return { ok: true, observations: bodies.map((body) => document.observation({ contentType: INCIDENT_CONTENT_TYPE, body })), complete };
   };
 }

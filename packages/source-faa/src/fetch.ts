@@ -8,7 +8,7 @@
  */
 
 import { observationId, watchedStates, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { censusOf } from "./census.ts";
@@ -104,15 +104,13 @@ export function createFaaFetch(options: FaaFetchOptions): (input: FaaFetchInput,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     limits: options.limits,
   });
-  const now = options.pace.now;
+  const reader = createDocumentReader<NonNullable<ReturnType<typeof readAnswer>>>(requester, { keep: "nothing" });
 
   return async (input, signal) => {
-    const requested = await requester.get({ path: STATUS_PATH, what: "the airport status" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const read = readAnswer(answer.reply, url, watchedStates(input.watch.places), now(), latency, input.cursor);
-    if (read === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    const { observations, complete, cursor, asOf } = read;
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts) => parsedOr(readAnswer(reply, url, watchedStates(input.watch.places), fetched, latency, input.cursor));
+    const document = await reader.get({ path: STATUS_PATH, what: "the airport status", parse }, signal);
+    if (!document.ok) return document;
+    const { observations, complete, cursor, asOf } = document.value;
     return { ok: true, observations, complete, ...(cursor === undefined ? {} : { cursor }), ...(asOf === undefined ? {} : { asOf }) };
   };
 }

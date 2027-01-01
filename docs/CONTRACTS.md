@@ -194,6 +194,22 @@ The core makes these procedures (`createSource` in `source.ts`). A source packag
 - `withValues` removes each parameter of a report that has no value.
 - The test `source-copies.test.ts` of the testkit fails when a source package defines one of these functions again. Its message has the file, the line and the function of the core.
 
+A fetch reads each document with the reader of `@mark1russell7/alerts-fetch`. A source gives the path and the parser of the body. The reader has four steps:
+
+- The conditional request. The reader keeps the validators of an answer only together with its parsed body.
+- The 304 rule. A 304 gives the kept document again. A 304 with no kept document is a failure of the kind `network`.
+- The bad-body rule. A body that does not parse is a failure, and its validators go.
+- The observation. Its id, its time and its URL come from the request, and the URL has no secret.
+
+Use these functions:
+
+- `createDocumentReader` keeps the documents of a source in memory.
+- `createChangeReader` keeps only the validators, for a source that gives each document one time.
+- `readDocument` reads one document with a copy from a store of the caller.
+- `failureByCode` gives the kind of a failure from the error codes of a service. The codes are data in the source package.
+
+The test `document-copies.test.ts` of the testkit fails when a package has one of these steps again.
+
 The runtime calls each fetch in the span `alerts.source.fetch` (`source-span.ts`). The client spans of the requests are its children:
 
 - The attribute `alerts.source` has the id of the source. The attribute `alerts.source.fetch.outcome` is `read`, `stopped` or the kind of the failure.

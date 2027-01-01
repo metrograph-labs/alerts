@@ -18,8 +18,8 @@ import { createRequester, type Requested } from "./index.ts";
 
 const SEEDS = seedsFrom(process.env["SEED"], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 const COUNT = 40;
-const textOf = (id: number): string => `é ${String(id)}`;
-const ALL = Array.from({ length: COUNT }, (_, index) => textOf(index + 1));
+const eventText = (id: number): string => `é ${String(id)}`;
+const ALL = Array.from({ length: COUNT }, (_, index) => eventText(index + 1));
 
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -31,7 +31,7 @@ async function eventServer(): Promise<number> {
   const server: Server = createServer((request, response) => {
     const after = Number(request.headers["last-event-id"] ?? 0);
     response.writeHead(200, { "content-type": "text/event-stream", connection: "close" });
-    for (let id = after + 1; id <= COUNT; id += 1) response.write(`id: ${String(id)}\ndata: ${textOf(id)}\n\n`);
+    for (let id = after + 1; id <= COUNT; id += 1) response.write(`id: ${String(id)}\ndata: ${eventText(id)}\n\n`);
     response.end();
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

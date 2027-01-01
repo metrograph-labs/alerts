@@ -7,11 +7,11 @@
  * ends leaves the feed, and thus the list.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { type FetchOutcome, type FetchSignal, type Instant, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, MALFORMED_BODY, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readFeed, type FeedEntry } from "@mark1russell7/alerts-format-cap";
 import { readHttpTime } from "@mark1russell7/optional/read";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { AWS_BASE, AWS_SOURCE, FEED_PATH, guidOf } from "./feed.ts";
 
@@ -100,6 +100,12 @@ export function eventBodies(entries: readonly FeedEntry[]): Events {
   return { bodies: [...events, ...loose], complete: loose.length === 0 };
 }
 
+/** The events of one answer, with its `Last-Modified` time. */
+interface Full {
+  readonly events: Events;
+  readonly asOf?: Instant;
+}
+
 /**
  * This function makes the fetch function of the feed. The fetch does not throw for a failure of the source: it gives
  * `{ ok: false }`. It throws only when the signal of the caller aborts.
@@ -119,47 +125,27 @@ export function createAwsFetch(options: AwsFetchOptions): (input: AwsFetchInput,
     limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly events: Events; readonly asOf?: Instant } | undefined;
-
-  const outcomeOf = (url: string, status: number, full: NonNullable<typeof last>, latency: number): FetchOutcome => {
-    const fetched = now();
-    const transport = { url, status, latency };
-    const observations: Observation[] = full.events.bodies.map((body) => ({
-      id: observationId({ source: AWS_SOURCE, contentType: EVENT_CONTENT_TYPE, url: `${requester.baseUrl}${FEED_PATH}`, body }),
-      source: AWS_SOURCE,
-      fetched,
-      contentType: EVENT_CONTENT_TYPE,
-      body,
-      transport,
-    }));
-    return { ok: true, observations, complete: full.events.complete, ...(full.asOf === undefined ? {} : { asOf: full.asOf }) };
-  };
+  const reader = createDocumentReader<Full>(requester, { keep: "value" });
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: FEED_PATH, what: "the RSS feed of the AWS Health Dashboard", conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        // A 304 with no earlier full answer: the next request sends no condition
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      return outcomeOf(url, 304, last, latency);
-    }
-    const read = readFeed(answer.reply.body);
-    if (!read.ok) {
-      // poll keeps the condition of each 2xx answer. A bad body must not be the base of a later 304.
-      conditions.delete(url);
-      last = undefined;
-      return { ok: false, failure: read.malformed ? { kind: "network", message: `truncated or malformed body: ${url}` } : { kind: "server", message: `the answer is not the RSS feed of the AWS Health Dashboard (${read.reason}): ${url}` } };
-    }
-    const events = eventBodies(read.entries);
-    const lossy = read.problems.some((problem) => problem.lossy === true);
-    const modified = readHttpTime(answer.reply.headers["last-modified"]);
-    last = { url, events: lossy ? { ...events, complete: false } : events, ...(modified === undefined ? {} : { asOf: modified }) };
-    return outcomeOf(url, answer.reply.status, last, latency);
+    const document = await reader.get(
+      {
+        path: FEED_PATH,
+        what: "the RSS feed of the AWS Health Dashboard",
+        parse: ({ body, headers }) => {
+          const read = readFeed(body);
+          if (!read.ok) return read.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: `the answer is not the RSS feed of the AWS Health Dashboard (${read.reason})` };
+          const events = eventBodies(read.entries);
+          const lossy = read.problems.some((problem) => problem.lossy === true);
+          const asOf = readHttpTime(headers["last-modified"]);
+          return { ok: true, value: { events: lossy ? { ...events, complete: false } : events, ...(asOf === undefined ? {} : { asOf }) } };
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return document;
+    const { events, asOf } = document.value;
+    const observations = events.bodies.map((body) => document.observation({ contentType: EVENT_CONTENT_TYPE, body, idUrl: `${requester.baseUrl}${FEED_PATH}` }));
+    return { ok: true, observations, complete: events.complete, ...(asOf === undefined ? {} : { asOf }) };
   };
 }

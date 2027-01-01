@@ -76,7 +76,7 @@ describe("createCatalogFetch", () => {
   });
 
   it("fails for a 304 answer with no copy, for a text that is not the catalog, and for an answer that is not a success", async () => {
-    expect(await fetchWith([notModified]).fetch(undefined)).toEqual({ ok: false, failure: { kind: "server", message: `a 304 answer with no earlier copy: ${CATALOG_URL}` } });
+    expect(await fetchWith([notModified]).fetch(undefined)).toEqual({ ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${CATALOG_URL}` } });
     const page = await fetchWith([csv("<html>maintenance</html>")]).fetch(undefined);
     expect(page.ok).toBe(false);
     expect(!page.ok && page.failure.message).toMatch(/^the answer is not the catalog \(the catalog has no rows\)/);

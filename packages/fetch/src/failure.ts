@@ -20,8 +20,7 @@ export type Mask = (text: string) => string;
 export const MAX_DETAIL = 200;
 
 /**
- * This function reads the text `detail` of a problem document (RFC 9457, earlier RFC 7807). The NWS
- * API sends one. A body that is not such a document gives `undefined`.
+ * This function reads the text `detail` of a problem document (RFC 9457, earlier RFC 7807). A body that is not such a document gives `undefined`.
  */
 export function problemDetail(body: string): string | undefined {
   let parsed: unknown;

@@ -8,7 +8,7 @@
  */
 
 import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -233,14 +233,13 @@ export function createIndexFetch(index: GfzIndex, options: GfzFetchOptions): (in
     limits: options.limits,
   });
   const now = options.pace.now;
+  const reader = createDocumentReader<NonNullable<ReturnType<typeof readIndexAnswer>>>(requester, { keep: "nothing" });
   const series = `${requester.baseUrl}${SERIES_PATH}?index=${index.name}`;
 
   return async (_input, signal) => {
-    const requested = await requester.get({ path: queryPathOf(index, now()), what: `the index ${index.name} of the past 3 days` }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const read = readIndexAnswer(index, answer.reply, url, series, now(), latency);
-    if (read === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
-    return { ok: true, observations: read.observations, complete: read.complete };
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts) => parsedOr(readIndexAnswer(index, reply, url, series, fetched, latency));
+    const document = await reader.get({ path: queryPathOf(index, now()), what: `the index ${index.name} of the past 3 days`, parse }, signal);
+    if (!document.ok) return document;
+    return { ok: true, observations: document.value.observations, complete: document.value.complete };
   };
 }

@@ -17,7 +17,7 @@ export {
   AVAILABILITY_HEADER,
   createFirmsFetch,
   DAY_RANGE,
-  failureOfRequest,
+  FIRMS_FAILURES,
   FIRMS_BASE_URL,
   INVALID_KEY_TEXT,
   LIMIT_TEXT,

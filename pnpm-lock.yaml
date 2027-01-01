@@ -653,6 +653,9 @@ importers:
       '@mark1russell7/alerts':
         specifier: workspace:*
         version: link:../core
+      '@mark1russell7/optional':
+        specifier: ^1.5.0
+        version: 1.12.0
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.30
         version: 0.2.45
@@ -2225,6 +2228,9 @@ importers:
       '@mark1russell7/alerts-fetch':
         specifier: workspace:*
         version: link:../fetch
+      '@mark1russell7/alerts-source-eia-930':
+        specifier: workspace:*
+        version: link:../source-eia-930
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.12.0

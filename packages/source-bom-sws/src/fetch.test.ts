@@ -3,7 +3,7 @@ import type { Exchange, Reply, Transport } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { checkCanary } from "./check.ts";
-import { ACCEPT, createBomSwsFetch, errorsDetail, errorsOf, readAnswer, requestBody } from "./fetch.ts";
+import { ACCEPT, createBomSwsFetch, readAnswer, requestBody } from "./fetch.ts";
 import { bomTime, mapObservation, METHODS, REGION, type Method } from "./map.ts";
 
 // The answers of these tests are made from the schema of the API documentation. They hold no text of BoM.
@@ -111,15 +111,6 @@ describe("readAnswer", () => {
     expect(later.observations[0]?.id).toBe(first.observations[0]?.id);
     expect(readAnswer(METHODS.alert, json({ data: [] }), `${BASE}/get-mag-alert`, AT, 1)).toEqual({ observations: [], complete: true });
     expect(readAnswer(METHODS.alert, json("not json"), `${BASE}/get-mag-alert`, AT, 1)).toBeUndefined();
-  });
-});
-
-describe("errorsOf and errorsDetail", () => {
-  it("read the code and the message of each error, and give no text for a body with no list errors", () => {
-    const body = JSON.stringify({ errors: [{ message: "Missing API key", code: 21 }, { message: "Missing field: api_key", code: "31" }, { message: "no code" }, "odd"] });
-    expect(errorsOf(body)).toEqual([{ code: 21, message: "Missing API key" }, { code: 31, message: "Missing field: api_key" }, { message: "no code" }]);
-    expect(errorsDetail(body)).toBe("21 Missing API key; 31 Missing field: api_key; no code");
-    for (const other of ["", "{", JSON.stringify({ data: [] })]) expect(errorsDetail(other), other).toBeUndefined();
   });
 });
 

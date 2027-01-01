@@ -4,10 +4,10 @@
  * NWS API, one request at a time, between the fetches of the alerts.
  */
 import type { Duration, FetchFailure, Instant, MapRegion, MapShape, RegionCode, ShapeLookup, SourceId } from "@mark1russell7/alerts";
-import { createRequester, problemDetail, type Failed } from "@mark1russell7/alerts-fetch";
+import { createRequester, type Failed, type NoDocument, problemDetail, readDocument } from "@mark1russell7/alerts-fetch";
 import { stateCode, stateOfUgc } from "@mark1russell7/alerts-format-nws";
 import { NWS_BASE_URL } from "@mark1russell7/alerts-source-nws-api";
-import type { Answer, Condition, Conditions, Pace, Transport } from "polite-crawler/api";
+import type { Pace, Transport } from "polite-crawler/api";
 import type { ShapeCache } from "./cache.ts";
 import { compactShapes } from "./compact.ts";
 import { dropsOf, listKey, plan, taskId, zoneKey, type CachedList, type CachedZone, type Plan, type ShapeState, type Task, type Wanted } from "./plan.ts";
@@ -137,7 +137,11 @@ type Done =
   | { readonly ok: false; readonly failure?: FetchFailure; readonly notSent?: Failed["notSent"]; readonly problems: readonly string[] };
 
 /** This function gives the end of a task whose request failed. */
-const failedTask = ({ failure, notSent }: Failed): Done => ({ ok: false, failure, ...(notSent === undefined ? {} : { notSent }), problems: [] });
+/** This function gives the result of a task with no document. An answer that is no record is a problem of the task, not of the host. */
+function notRead({ failure, requested }: NoDocument): Done {
+  if (requested === undefined) return { ok: false, problems: [failure.message] };
+  return { ok: false, failure, ...(requested.notSent === undefined ? {} : { notSent: requested.notSent }), problems: [] };
+}
 
 /** This function checks that a duration is a positive number of milliseconds. */
 function positive(name: string, value: number): number {
@@ -210,20 +214,6 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
       },
     });
 
-  /**
-   * This function sends one request with the validators of its record. It gives the answer and the
-   * validators of a new body.
-   */
-  const get = async (path: string, what: string, known: Condition | undefined, signal: AbortSignal | undefined) => {
-    let fresh: Condition | undefined;
-    // A store of one URL: it gives the validators only for a record, thus a 304 always has a record.
-    const conditions: Conditions = { get: () => known, set: (_url, condition) => void (fresh = condition) };
-    const requested = await requester.get({ path, what, conditions }, signal);
-    return { requested, condition: fresh ?? known };
-  };
-
-  const notModified = (answer: Answer): boolean => answer.classified.outcome === "not-modified";
-
   // The regions of the zones of one kind of a state that have a record, in the order of the list.
   const regionsOf = (state: string, kind: ZoneKind): MapRegion[] =>
     (lists.get(listKey(state, kind))?.ids ?? []).flatMap((id): MapRegion[] => {
@@ -234,17 +224,28 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
 
   const runList = async (task: Extract<Task, { type: "list" }>, signal: AbortSignal | undefined): Promise<Done> => {
     const old = lists.get(listKey(task.state, task.kind));
-    const { requested, condition } = await get(listPath(task.state, task.kind), `the ${task.kind} zones of ${task.state}`, old?.condition, signal);
-    if (!requested.ok) return failedTask(requested);
-    const fetched = pace.now();
-    if (notModified(requested.answer) && old !== undefined) {
-      const list: CachedList = { ...old, fetched };
+    const document = await readDocument<{ readonly kept: CachedList } | { readonly read: Extract<ReturnType<typeof readList>, { ok: true }> }>(
+      requester,
+      {
+        path: listPath(task.state, task.kind),
+        what: `the ${task.kind} zones of ${task.state}`,
+        parse: ({ body }) => {
+          const read = readList(body, task.state, task.kind);
+          return read.ok ? { ok: true, value: { read } } : { ok: false, kind: "server", message: read.problem };
+        },
+      },
+      { condition: old?.condition, document: () => old && { value: { kept: old } } },
+      signal,
+    );
+    if (!document.ok) return notRead(document);
+    const { value, fetched, condition } = document;
+    if ("kept" in value) {
+      const list: CachedList = { ...value.kept, fetched };
       cache.putList(list, []);
       lists.set(listKey(list.state, list.kind), list);
       return { ok: true, problems: [] };
     }
-    const read = readList(requested.answer.reply.body, task.state, task.kind);
-    if (!read.ok) return { ok: false, problems: [read.problem] };
+    const { read } = value;
     // An incomplete list removes no zone, and it keeps the codes of the old list.
     const ids = read.complete ? read.ids : [...new Set([...(old?.ids ?? []), ...read.ids])].sort(compareCodes);
     const list: CachedList = { state: task.state, kind: task.kind, fetched, ids, ...(condition === undefined ? {} : { condition }) };
@@ -261,26 +262,33 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
   const runZone = async (task: Extract<Task, { type: "zone" }>, signal: AbortSignal | undefined): Promise<Done> => {
     const { key } = task;
     const old = zones.get(zoneKey(key));
-    const { requested, condition } = await get(zonePath(key), `the outline of ${key.id}`, old?.condition, signal);
-    if (!requested.ok) return failedTask(requested);
-    const fetched = pace.now();
-    let zone: CachedZone;
-    if (notModified(requested.answer) && old !== undefined) {
-      // The 304 reads the shapes of a zone that is not in use, and it does not keep them. A record with shapes that do not
-      // parse is not a record: the next request of the zone has no validators.
-      const shapes = outlines.get(zoneKey(old)) ?? cache.outline(old);
-      if (shapes === undefined) {
-        zones.delete(zoneKey(old));
-        return { ok: false, problems: [`The cache has no shapes of ${key.id}.`] };
-      }
-      zone = { ...old, fetched, shapes };
-    } else {
-      const read = readZone(requested.answer.reply.body, key);
-      if (!read.ok) return { ok: false, problems: [read.problem] };
-      // `zoneOfCode` and `readList` give only codes of a state.
-      const zoneState = stateOfUgc(key.id) ?? "";
-      zone = { kind: key.kind, id: key.id, state: zoneState, name: read.name, fetched, shapes: read.shapes, ...(condition === undefined ? {} : { condition }) };
-    }
+    const document = await readDocument<Omit<CachedZone, "fetched" | "condition">>(
+      requester,
+      {
+        path: zonePath(key),
+        what: `the outline of ${key.id}`,
+        parse: ({ body }) => {
+          const read = readZone(body, key);
+          // `zoneOfCode` and `readList` give only codes of a state.
+          return read.ok ? { ok: true, value: { kind: key.kind, id: key.id, state: stateOfUgc(key.id) ?? "", name: read.name, shapes: read.shapes } } : { ok: false, kind: "server", message: read.problem };
+        },
+      },
+      {
+        condition: old?.condition,
+        document: () => {
+          if (old === undefined) return undefined;
+          // The 304 reads the shapes of a zone that is not in use, and it does not keep them. A record with shapes that do not
+          // parse is not a record: the next request of the zone has no validators.
+          const shapes = outlines.get(zoneKey(old)) ?? cache.outline(old);
+          if (shapes === undefined) zones.delete(zoneKey(old));
+          return shapes && { value: { kind: old.kind, id: old.id, state: old.state, name: old.name, shapes } };
+        },
+      },
+      signal,
+    );
+    if (!document.ok) return notRead(document);
+    const { value, fetched, condition } = document;
+    const zone: CachedZone = { ...value, fetched, ...(condition === undefined ? {} : { condition }) };
     cache.putZone(zone);
     const { shapes, ...head } = zone;
     zones.set(zoneKey(zone), head);

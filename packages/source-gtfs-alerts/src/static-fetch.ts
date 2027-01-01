@@ -4,10 +4,10 @@
  */
 
 import type { FetchFailure, FetchSignal, SourceId } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, secretsOfUrl } from "@mark1russell7/alerts-fetch";
+import { acceptAny, createRequester, parsedOr, readDocument, secretsOfUrl } from "@mark1russell7/alerts-fetch";
 import { streamZipEntry } from "@mark1russell7/files/archive";
 import { textLines } from "@mark1russell7/text/lines";
-import type { Condition, Conditions, Pace, Transport } from "polite-crawler/api";
+import type { Condition, Pace, Transport } from "polite-crawler/api";
 import type { StaticLines } from "./static.ts";
 
 /** The id of the requests of the static feeds in each message of polite-crawler. */
@@ -79,18 +79,21 @@ export function createStaticFetch(options: StaticFetchOptions): StaticFetch {
       timeoutMs: options.timeoutMs ?? STATIC_TIMEOUT_MS,
       secrets: secretsOfUrl(target),
     });
-    // Each fetch has a store of its own with one condition, so the store needs no URL to find it.
-    let condition = last;
-    const conditions: Conditions = { get: () => condition, set: (_url, next) => (condition = next) };
-    const requested = await requester.get({ path: `${target.pathname}${target.search}`, what: "the static feed of a transit network", conditions, read: "bytes" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    if (requested.answer.classified.outcome === "not-modified") {
-      if (last === undefined) return { ok: false, failure: { kind: "server", message: `a 304 answer with no earlier copy: ${shown}` } };
-      return { ok: true, bytes: undefined, ...(condition === undefined ? {} : { condition }) };
-    }
-    const bytes = requested.answer.reply.bytes;
-    if (bytes === undefined) return { ok: false, failure: { kind: "server", message: `the answer has no bytes: ${shown}` } };
-    return { ok: true, bytes, ...(condition === undefined ? {} : { condition }) };
+    const document = await readDocument<Uint8Array | undefined>(
+      requester,
+      {
+        path: `${target.pathname}${target.search}`,
+        what: "the static feed of a transit network",
+        read: "bytes",
+        shown,
+        parse: ({ bytes }) => parsedOr(bytes, { ok: false, kind: "server", message: "the answer has no bytes" }),
+      },
+      // The caller keeps the file. Thus a 304 answer for its validators gives no bytes.
+      { condition: last, document: () => (last === undefined ? undefined : { value: undefined }) },
+      signal,
+    );
+    if (!document.ok) return { ok: false, failure: document.failure };
+    return { ok: true, bytes: document.value, ...(document.condition === undefined ? {} : { condition: document.condition }) };
   };
 }
 

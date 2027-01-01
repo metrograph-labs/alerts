@@ -10,12 +10,12 @@
 import { createHash } from "node:crypto";
 
 import { matchPlaces, observationId, watchedStates, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createRequester, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readZipEntries, type ArchiveLimits } from "@mark1russell7/files/archive";
 import { countryOfFips } from "@mark1russell7/geo/fips";
 import { isRecord } from "@mark1russell7/optional/read";
 import { compareCodeUnits } from "@mark1russell7/text/order";
-import type { Pace, Transport } from "polite-crawler/api";
+import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { eventAreas, SOURCE_ID } from "./map.ts";
 import { addedTime, countEvent, eventBody, eventOf, keepEvent, stateOf, type GdeltEvent } from "./row.ts";
@@ -320,10 +320,10 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
     const near = nearPlaces(input.watch.places);
     const regions = watchedStates(input.watch.places);
     const countries = watchedCountries(input.watch.places);
-    const listed = await requester.get({ path: LAST_UPDATE_PATH, what: "the list of the newest files" }, signal);
+    const parse = ({ body }: Reply) => parsedOr(readLastUpdate(body), { ok: false, kind: "network", message: "lastupdate.txt names no event file" });
+    const listed = await readDocument(requester, { path: LAST_UPDATE_PATH, what: "the list of the newest files", parse }, undefined, signal);
     if (!listed.ok) return { ok: false, failure: listed.failure };
-    const newest = readLastUpdate(listed.answer.reply.body);
-    if (newest === undefined) return { ok: false, failure: { kind: "network", message: `lastupdate.txt names no event file: ${listed.url}` } };
+    const newest = listed.value;
     const { stamps, dropped } = stampsToRead(lastStamp, newest.stamp);
     const observations: Observation[] = [];
     let complete = dropped === 0;

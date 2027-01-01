@@ -9,7 +9,7 @@
 
 import { observationId, Problems, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
 import { capTime } from "@mark1russell7/alerts-format-cap";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentFacts, parsedOr } from "@mark1russell7/alerts-fetch";
 import { stateOfUgc, statesOf, vtecYear } from "@mark1russell7/alerts-format-nws";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -226,16 +226,15 @@ export function createIemFetch(options: IemFetchOptions): (input: IemFetchInput,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   });
-  const now = options.pace.now;
+  const reader = createDocumentReader<NonNullable<ReturnType<typeof readAnswer>>>(requester, { keep: "nothing" });
   // The rows that prove the old year of an event can leave the list before the event does. A restart loses the years.
   let years: EventYears = new Map();
 
   return async ({ watch }, signal) => {
-    const requested = await requester.get({ path: LIST_PATH, what: "the VTEC events in effect" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const read = readAnswer(answer.reply, url, now(), latency, statesOf(watch), years);
-    if (read === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts) => parsedOr(readAnswer(reply, url, fetched, latency, statesOf(watch), years));
+    const document = await reader.get({ path: LIST_PATH, what: "the VTEC events in effect", parse }, signal);
+    if (!document.ok) return document;
+    const read = document.value;
     years = read.years;
     return { ok: true, observations: read.observations, complete: read.complete, ...(read.asOf === undefined ? {} : { asOf: read.asOf }) };
   };

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { ANOMALIES_SOURCE, OUTAGES_SOURCE, PAGE_LIMIT, RADAR_BASE } from "./feed.ts";
-import { createRadarFetch, errorsDetail, isLive, readRecords, type RadarList } from "./fetch.ts";
+import { createRadarFetch, isLive, readRecords, type RadarList } from "./fetch.ts";
 
 /** The real answers and the pages of chosen real records (`fixtures/README.md`). */
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
@@ -87,13 +87,6 @@ describe("readRecords", () => {
     expect(readRecords("outages", "{", NOW)).toBeUndefined();
     expect(readRecords("outages", ANOMALIES, NOW)).toBeUndefined();
     expect(readRecords("outages", JSON.stringify({ success: false, errors: [], result: { annotations: [] } }), NOW)).toBeUndefined();
-  });
-});
-
-describe("errorsDetail", () => {
-  it("gives each error of an answer with its code", () => {
-    expect(errorsDetail('{"success":false,"errors":[{"code":10000,"message":"Authentication error"}],"messages":[],"result":null}')).toBe("10000 Authentication error");
-    expect(errorsDetail("<html>")).toBeUndefined();
   });
 });
 

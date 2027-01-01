@@ -8,8 +8,8 @@
  */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import type { Condition, Pace, Transport } from "polite-crawler/api";
+import { acceptAny, createDocumentReader, createRequester, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Pace, Transport } from "polite-crawler/api";
 
 import { readAdvisory } from "./document.ts";
 import { readFeed, selectEntries, type Feed, type FeedEntry } from "./feed.ts";
@@ -104,8 +104,7 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const now = options.pace.now;
-  const conditions = new Map<string, Condition>();
-  let last: { readonly url: string; readonly feed: Feed } | undefined;
+  const reader = createDocumentReader<Feed>(requester, { keep: "value" });
 
   const observation = (url: string, body: string, status: number, latency: number, fetched: Instant): Observation => ({
     id: observationId({ source, contentType: CSAF_CONTENT_TYPE, url, body }),
@@ -117,29 +116,10 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
   });
 
   return async (input, signal) => {
-    const requested = await requester.get({ path: feedUrl.pathname, what: "the ROLIE feed of the advisories", conditions }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    let feed: Feed;
-    if (answer.classified.outcome === "not-modified") {
-      if (last === undefined || last.url !== url) {
-        conditions.delete(url);
-        return { ok: false, failure: { kind: "network", message: `a 304 answer with no earlier full answer: ${url}` } };
-      }
-      feed = last.feed;
-    } else {
-      const read = readFeed(answer.reply.body);
-      if (read === undefined) {
-        // A body that does not parse must not be the base of a later 304.
-        conditions.delete(url);
-        last = undefined;
-        return { ok: false, failure: { kind: "network", message: `truncated or malformed feed: ${url}` } };
-      }
-      feed = read;
-      last = { url, feed };
-    }
-    const fetched = now();
-    const observations: Observation[] = [observation(url, JSON.stringify(headOf(provider, feed)), answer.reply?.status ?? 304, latency, fetched)];
+    const read = await reader.get({ path: feedUrl.pathname, what: "the ROLIE feed of the advisories", parse: ({ body }) => parsedOr(readFeed(body)) }, signal);
+    if (!read.ok) return read;
+    const { value: feed, fetched } = read;
+    const observations: Observation[] = [read.observation({ contentType: CSAF_CONTENT_TYPE, body: JSON.stringify(headOf(provider, feed)) })];
     const after = readCursor(input.cursor);
     const selection = selectEntries(feed.entries, after, fetched - BACKFILL_MS, ADVISORIES_PER_FETCH);
     let reached = after;

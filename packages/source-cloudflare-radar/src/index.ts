@@ -68,7 +68,7 @@ export {
   SHUTDOWN_KIND,
 } from "./feed.ts";
 export type { CloudProvider, OriginRegion } from "./feed.ts";
-export { AUTH_ERROR_CODES, createRadarFetch, errorsDetail, failureOfRequest, isLive, RADAR_EVENT_LISTS, RADAR_LISTS, RADAR_SERIES_LISTS, RADAR_TIMEOUT_MS, readRecords, RECORD_CONTENT_TYPE } from "./fetch.ts";
+export { AUTH_ERROR_CODES, createRadarFetch, isLive, RADAR_EVENT_LISTS, RADAR_FAILURES, RADAR_LISTS, RADAR_SERIES_LISTS, RADAR_TIMEOUT_MS, readRecords, RECORD_CONTENT_TYPE } from "./fetch.ts";
 export type { RadarEventFacts, RadarEventList, RadarFetchInput, RadarFetchOptions, RadarList, RadarListFacts, RadarSeriesFacts, RadarSeriesList, Records } from "./fetch.ts";
 export { geonamesOfRegion } from "./regions.ts";
 export { CAUSE_WORDS, CERTAINTY_OF_STATUS, HEADLINE_NAMES, mapAnomaly, mapOutage, RADAR_CREDIT, RADAR_SENDER, SCOPE_WORDS, SEVERITY_OF_ANOMALY, SEVERITY_OF_SCOPE } from "./map.ts";

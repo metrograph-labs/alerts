@@ -8,7 +8,7 @@
  */
 
 import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createRequester, type DocumentFacts, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, readTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -224,13 +224,12 @@ export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (inp
   return async (input, signal) => {
     const asked = now();
     const start = queryStart(asked, readCursor(input.cursor));
-    const requested = await requester.get({ path: queryPath(asked, start), what: "the grid frequency of the past minutes" }, signal);
+    const parse = (reply: Reply, { url, fetched, latency }: DocumentFacts) => parsedOr(readAnswer(reply, url, series, fetched, latency));
+    const document = await readDocument(requester, { path: queryPath(asked, start), what: "the grid frequency of the past minutes", parse }, undefined, signal);
     // An empty window is a gap of the meter, not a refusal (AL-269). The canary tells of the old series.
-    if (!requested.ok && isEmptyWindow(requested.answer?.reply)) return { ok: true, observations: [], complete: true, cursor: cursorOf(start) };
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    const { url, answer, latency } = requested;
-    const read = readAnswer(answer.reply, url, series, now(), latency);
-    if (read === undefined) return { ok: false, failure: { kind: "network", message: `truncated or malformed body: ${url}` } };
+    if (!document.ok && isEmptyWindow(document.requested?.answer?.reply)) return { ok: true, observations: [], complete: true, cursor: cursorOf(start) };
+    if (!document.ok) return { ok: false, failure: document.failure };
+    const read = document.value;
     const cursor = read.minutes.length === 0 && !read.complete ? {} : { cursor: cursorOf(oldestMissing(start, read.minutes)) };
     return { ok: true, observations: read.observations, complete: read.complete, ...cursor };
   };
