@@ -1177,6 +1177,41 @@ A receiver that only one computer reaches gets its messages from the copy on tha
 - When the copy on that computer stops, the receiver gets no message. Each other step still goes from each copy.
 - An older runtime refuses the field. Add the field only after each copy has the code that reads it.
 
+### The webhook relay of a copy
+
+A receiver on the loopback host takes requests only from its own computer. With a relay, a copy on another computer also sends to it, for example when the runtime of the near copy is down. The relay is a part of the supervisor of the near copy, because the supervisor lives while its runtime is down.
+
+The near copy serves the relay:
+
+- `relayListen` of `copy.json`: the address and the port of the relay. The address is the tailnet address of the computer, and not all the interfaces. The port is not the port of `listen`.
+- `SUPERVISOR_WEBHOOK_URL` of `secrets.env`: the receiver. The relay sends to no other URL. The value is the same as the URL of the contact of the webhook channel.
+- `WEBHOOK_SECRET` of `secrets.env`: the secrets that check each signature.
+- `COPY_TOKEN` of `secrets.env`: each call needs it, as a call of the exchange does.
+
+The other copy sends through the relay:
+
+- `relayUrl` of the near copy in `peers`: the URL of the relay, with no base path. One copy at most has the field.
+- The copy has the same `WEBHOOK_SECRET`, and it does not name the channel `webhook` in `leaveChannels`.
+- The configuration gives the channel `webhook` the value `machine` in `channelReach`. A bad set of these fields stops the start.
+- Only a request for an `http:` URL goes through the relay. A request for an `https:` URL goes direct.
+
+The procedure is `alerts.webhook.relay`, at the path `/relay` of the listener. Its input has the URL, the three headers of the signature and the signed body. Its output has the HTTP status for the sender:
+
+| Status | Cause |
+| --- | --- |
+| The status of the receiver | The relay sent the request with no change. |
+| 401 | The signature or its time is wrong. The receiver gets nothing. |
+| 404 | The URL is not the receiver of the near copy. The receiver gets nothing. |
+| 502 or 504 | The receiver gave no answer. The message goes again. |
+
+- The relay does not sign. The receiver does its own check, and it drops an id that it has already. Thus two copies give one notice.
+- The rank wait stays the same. A copy does not send a message that the joined ledger has already.
+- A relay that does not start does not stop the supervisor. The supervisor writes one warning, and it starts the relay again each 60 seconds.
+- The supervisor reads the fields and the keys at its start. A change takes effect at the next start of the supervisor.
+- Each call has a span, a log record and an entry of `rpc.server.call.duration`. The export uses `otel.env` of the near copy, with the service name `alerts-supervisor`.
+- When the near computer is off, the receiver and the relay are off too. Then the receiver gets nothing, and the first check of the other copy tells the failure.
+- An older runtime refuses the two fields. Add them only after each copy has the code that reads them.
+
 ### The sounder of a copy
 
 A sounder is a device in the home of one copy, for example the speaker of its computer. Only that copy can start its sounds. Thus the field `sounder` of `copy.json` holds the sounders, and the configuration holds the contacts and the steps:

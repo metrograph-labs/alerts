@@ -658,6 +658,9 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
   };
   const newsRule = copy.news?.cap === undefined ? undefined : newsModelRule(secret);
   const modelRule = newsRule?.tag === "ok" ? newsRule.value : undefined;
+  // A receiver on the computer of another copy gets the webhook requests of this copy through the relay of that copy.
+  const relayUrl = peers.find((peer) => peer.relayUrl !== undefined)?.relayUrl;
+  const webhookFetch = relayUrl === undefined || token === undefined ? fetch : (await import("./webhook-relay.ts")).relayedFetch({ relayUrl, token, direct: fetch });
   const instance = openInstance({
     config,
     secret,
@@ -678,7 +681,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     pushoverReserveNotices,
     // The Twilio calls and the read of the balance. The cap of the spend counts in quotas.sqlite.
     twilio: fetch,
-    webhook: fetch,
+    webhook: webhookFetch,
     email: smtpTransport,
     // The stage of the slot writes the outage bundles to this file. A deploy reads it, thus it starts no esbuild (AL-112).
     outageBundles: fileBundleStore(OUTAGE_BUNDLE_FILE),

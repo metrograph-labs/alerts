@@ -36,6 +36,8 @@ export async function runtimeVersion(): Promise<string> {
 
 /** The options of `startTelemetry`. */
 export interface TelemetryOptions {
+  /** The name of the service in the resource. The default is `SERVICE_NAME`. The supervisor gives its own name. */
+  readonly service?: string;
   /** The version of the runtime package: the attribute `service.version` of the resource. */
   readonly version: string;
   /** The id of this copy of the system (`copy.json`): the attribute `service.instance.id` of the resource. */
@@ -243,7 +245,7 @@ export function countCoverage(reports: readonly Report[], meter: Meter = metrics
  */
 export function startTelemetry(options: TelemetryOptions): StoppableTelemetry {
   const started: NodeContext = startNodeContext({
-    serviceName: SERVICE_NAME,
+    serviceName: options.service ?? SERVICE_NAME,
     resourceAttributes: { "service.version": options.version, "service.instance.id": options.copy },
     ...(options.spanProcessors === undefined ? {} : { spanProcessors: options.spanProcessors }),
     ...(options.meterProvider === undefined ? {} : { meterProvider: options.meterProvider }),

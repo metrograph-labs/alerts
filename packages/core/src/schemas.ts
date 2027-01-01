@@ -2071,6 +2071,7 @@ export const copyPeerSchema: z.ZodType<CopyPeer, CopyPeer> = schemaOf<CopyPeer>(
       id: copyIdSchema,
       url: z.string().refine(isExchangeUrl, "The URL of a copy is an http or https URL with no user, no query and no fragment."),
       billing: copyBillingConfigSchema.exactOptional(),
+      relayUrl: z.string().refine(isExchangeUrl, "The URL of a relay is an http or https URL with no user, no query and no fragment.").exactOptional(),
     })
     .readonly(),
 );
@@ -2160,6 +2161,7 @@ export const copySettingsSchema: z.ZodType<CopySettings, CopySettings> = schemaO
       rank: z.int().nonnegative("The rank is an integer, 0 or more."),
       listen: copyListenSchema.exactOptional(),
       peers: z.array(copyPeerSchema).readonly().exactOptional(),
+      relayListen: copyListenSchema.exactOptional(),
       pingKey: z
         .string()
         .regex(/^[A-Z][A-Z0-9_]*$/u, "The key is a name of the secrets: capital letters, digits and underscores.")

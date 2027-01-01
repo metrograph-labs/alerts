@@ -1134,6 +1134,8 @@ describe("the private configuration", () => {
     for (const configFrom of ["Cloud", "", 2]) fails(copySettingsSchema, { ...home, configFrom });
     holds(copySettingsSchema, { ...home, leaveChannels: ["webhook"] });
     for (const leaveChannels of ["webhook", [""], [2]]) fails(copySettingsSchema, { ...home, leaveChannels });
+    holds(copySettingsSchema, { ...home, relayListen: { host: "100.64.0.1", port: 4753 } });
+    for (const relayListen of [{ host: "100.64.0.1" }, { host: "", port: 4753 }, { host: "100.64.0.1", port: 0 }, 4753]) fails(copySettingsSchema, { ...home, relayListen });
     holds(copySettingsSchema, { ...home, leaveSources: ["gdelt"] });
     for (const leaveSources of ["gdelt", [""], [2]]) fails(copySettingsSchema, { ...home, leaveSources });
     // The weather radio of a copy: a frequency in hertz, and one county or more as SAME codes of 6 digits.
@@ -1152,7 +1154,11 @@ describe("the private configuration", () => {
     holds(copyPeerSchema, { id: "c-2", url: "https://[fd7a:115c::1]:4751/exchange" });
     for (const bad of [{ format: "alerts-copy/2" }, { id: "Home" }, { id: "" }, { id: "-home" }, { id: "a".repeat(33) }, { rank: -1 }, { rank: 0.5 }, { pingKey: "lower" }, { pingKey: "" }, { extra: 1 }]) fails(copySettingsSchema, { ...home, ...bad });
     for (const bad of [{ port: 0 }, { port: 65536 }, { port: 1.5 }, { host: "" }]) fails(copyListenSchema, { host: "100.64.0.1", port: 4751, ...bad });
-    for (const url of ["ftp://cloud.example:4751", "http://user@cloud.example:4751", "http://cloud.example:4751/?q=1", "http://cloud.example:4751/#f", "cloud.example:4751", "http://", "http://-cloud.example"]) fails(copyPeerSchema, { id: "cloud", url });
+    for (const url of ["ftp://cloud.example:4751", "http://user@cloud.example:4751", "http://cloud.example:4751/?q=1", "http://cloud.example:4751/#f", "cloud.example:4751", "http://", "http://-cloud.example"]) {
+      fails(copyPeerSchema, { id: "cloud", url });
+      fails(copyPeerSchema, { id: "cloud", url: "http://cloud.example:4751", relayUrl: url });
+    }
+    holds(copyPeerSchema, { id: "home", url: "http://home.example:4751", relayUrl: "http://home.example:4753" });
   });
 
   it("checks the billing read of the host of another copy (AL-70)", () => {
@@ -1195,6 +1201,15 @@ describe("the private configuration", () => {
     expect(copyProblems({ format: COPY_FORMAT, id: "home", rank: 0, leaveSources: [gdelt] })).toEqual([
       "leaveSources: a copy with no other copies reads each source. Thus it leaves no source.",
     ]);
+    // The relay of the supervisor has its own port on one address, and one other copy at most has a relay.
+    const relayListen = { host: listen.host, port: 4753 };
+    expect(copyProblems({ ...base, relayListen })).toEqual([]);
+    expect(copyProblems({ ...base, relayListen: { ...relayListen, port: listen.port } })).toEqual([expect.stringMatching(/^relayListen\.port: /u)]);
+    for (const host of ["0.0.0.0", "::", "[::]", "*"]) expect(copyProblems({ ...base, relayListen: { ...relayListen, host } })).toEqual([expect.stringMatching(/^relayListen\.host: /u)]);
+    expect(copyProblems({ format: COPY_FORMAT, id: "home", rank: 0, relayListen })).toEqual([expect.stringMatching(/^relayListen: /u)]);
+    const relayed = { id: "cloud", url, relayUrl: "http://cloud.example.ts.net:4753" };
+    expect(copyProblems({ ...base, peers: [relayed] })).toEqual([]);
+    expect(copyProblems({ ...base, peers: [relayed, { ...relayed, id: "third", url: `${url}/c` }] })).toEqual([expect.stringMatching(/^peers\[1\]\.relayUrl: /u)]);
     // A rank is lower than the count of the copies.
     expect(copyProblems({ ...base, rank: 2 })).toHaveLength(1);
     expect(copyProblems({ format: COPY_FORMAT, id: "home", rank: 1 })).toHaveLength(1);

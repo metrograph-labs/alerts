@@ -542,6 +542,11 @@ export interface CopyPeer {
   readonly url: string;
   /** The billing read of the host of the other copy (AL-70). Without it, the alarm of a down copy has no billing state. */
   readonly billing?: CopyBillingConfig;
+  /**
+   * The URL of the webhook relay of the supervisor of the other copy, with `http` or `https`. This copy then sends each
+   * webhook request for a loopback receiver through the relay, because the receiver is on the computer of the other copy.
+   */
+  readonly relayUrl?: string;
 }
 
 /**
@@ -651,6 +656,11 @@ export interface CopySettings {
   readonly listen?: CopyListen;
   /** The other copies. */
   readonly peers?: readonly CopyPeer[];
+  /**
+   * The address and the port of the webhook relay of the supervisor of this copy. The relay takes the signed webhook
+   * requests of the other copies also when the runtime of this copy is down. Without the field, the copy has no relay.
+   */
+  readonly relayListen?: CopyListen;
   /** The key of the secrets with the ping URL of the first check of this copy. The runtime gives a default key. */
   readonly pingKey?: string;
   /**
@@ -780,6 +790,12 @@ export function copyProblems(settings: CopySettings): string[] {
   });
   if (peers.length > 0 && settings.listen === undefined) problems.push("A copy with other copies needs the address listen of its exchange.");
   if (settings.listen !== undefined && ALL_INTERFACES.has(settings.listen.host)) problems.push("listen.host: the exchange does not listen on all the interfaces. Give the tailnet address of the computer.");
+  const relay = settings.relayListen;
+  if (relay !== undefined && peers.length === 0) problems.push("relayListen: a copy with no other copies gets no webhook request of another copy. Thus it has no relay.");
+  if (relay !== undefined && ALL_INTERFACES.has(relay.host)) problems.push("relayListen.host: the relay does not listen on all the interfaces. Give the tailnet address of the computer.");
+  if (relay !== undefined && relay.port === settings.listen?.port) problems.push("relayListen.port: the port is the port of the exchange. The relay and the exchange are in two processes, thus each one needs its own port.");
+  const relays = peers.flatMap((peer, at) => (peer.relayUrl === undefined ? [] : [at]));
+  for (const at of relays.slice(1)) problems.push(`peers[${String(at)}].relayUrl: an earlier copy has a relay already. A loopback receiver is on one computer.`);
   return problems;
 }
 

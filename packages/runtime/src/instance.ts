@@ -478,6 +478,19 @@ function leaveProblems(copy: CopySettings): string[] {
 }
 
 /**
+ * This function gives the problems of a copy that sends through the webhook relay of another copy (`relayUrl`). Such a copy
+ * does not leave the webhook channel, because it then sends nothing through the relay. The receiver is on one computer. Thus
+ * the configuration gives the channel the reach `machine`, and a receiver that is off does not fail the heartbeat of this copy.
+ */
+export function relayProblems(copy: CopySettings, reach: AlertConfig["channelReach"]): string[] {
+  if (!(copy.peers ?? []).some((peer) => peer.relayUrl !== undefined)) return [];
+  return [
+    ...((copy.leaveChannels ?? []).includes(WEBHOOK_CHANNEL) ? [`The file ${COPY_FILE}: a copy in peers has the field relayUrl, and the field leaveChannels names the channel ${WEBHOOK_CHANNEL}. A copy that leaves the channel sends nothing through the relay.`] : []),
+    ...(reach?.[WEBHOOK_CHANNEL] === "machine" ? [] : [`The file ${COPY_FILE}: a copy in peers has the field relayUrl. Then the configuration needs the value machine for the channel ${WEBHOOK_CHANNEL} in channelReach.`]),
+  ];
+}
+
+/**
  * This function gives the options of the sounder channel of a copy (AL-41), or `undefined` when the copy has no field
  * `sounder`. Each device starts its programs with the runner `run`, with no shell.
  */
@@ -979,6 +992,7 @@ export function instanceProblems(parsed: ParsedConfig, secret: SecretLookup, des
     ...nwwsProblems,
     ...accountProblems(copy),
     ...leaveProblems(copy),
+    ...relayProblems(copy, parsed.config.channelReach),
     ...copySounderProblems(copy),
     ...copyMeshProblems(copy),
     ...newsProblems,

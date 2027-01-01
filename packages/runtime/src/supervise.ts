@@ -11,6 +11,7 @@
  * - On Windows, the end of the console stops the supervisor and the runtime (AL-141). A stop of the boot task ends only
  *   its console, `conhost.exe`.
  * - A failed liveness probe across a standby of the host does not count, thus a closed lid does not restart the runtime (`standby.ts`).
+ * - With the field `relayListen` of `copy.json`, the supervisor serves the webhook relay of the copies (`webhook-relay-host.ts`).
  * - A hold mark of a deploy stops the runtime, and the supervisor starts no runtime until the mark goes (`hold.ts`, AL-259).
  */
 import { readFileSync, rmSync } from "node:fs";
@@ -66,6 +67,51 @@ async function notifierOf(home: string, clock: Clock, out: Output): Promise<Loop
   });
 }
 
+/** The relay of the supervisor and its telemetry. */
+export interface SupervisorRelay {
+  /** This function gives a promise that ends when no start of the relay is in progress. */
+  readonly ready: () => Promise<void>;
+  readonly stop: () => Promise<void>;
+}
+
+/**
+ * This function starts the webhook relay of the copy, when `copy.json` has the field `relayListen`. It loads the modules of
+ * the relay only then. A problem writes one warning and gives no relay, because a relay does not stop the supervisor.
+ */
+export async function relayOf(home: string, clock: Clock, out: Output): Promise<SupervisorRelay | undefined> {
+  const copy = await readCopySettings(home);
+  // The notifier and the runtime tell a bad file.
+  if (copy.tag === "err" || copy.value.relayListen === undefined) return undefined;
+  try {
+    const { openRelay, relayKeeper, relaySetup, relayTelemetry } = await import("./webhook-relay-host.ts");
+    const secrets = parseSecrets(await readText(() => readFile(join(home, SECRETS_FILE), "utf8")));
+    const secret = (name: string): string | undefined => (secrets.tag === "ok" ? secrets.value[name] : undefined);
+    const receiver = loopReceiver(secret);
+    const setup = relaySetup(copy.value, secret, receiver.tag === "ok" ? receiver.value : undefined);
+    if (setup === undefined) return undefined;
+    if ("problem" in setup) {
+      out.warn(`The supervisor has no webhook relay. ${setup.problem}`);
+      return undefined;
+    }
+    const telemetry = await relayTelemetry(home, copy.value.id).catch(() => {
+      out.warn("The webhook relay has no telemetry, because its start failed.");
+      return undefined;
+    });
+    const keeper = relayKeeper({ open: () => openRelay({ ...setup, fetch, userAgent: WEBHOOK_USER_AGENT, wall: () => Date.now() }), clock, log: (text) => out.log(text), warn: (text) => out.warn(text) });
+    keeper.start();
+    return {
+      ready: keeper.idle,
+      stop: async () => {
+        await keeper.stop();
+        await telemetry?.shutdown();
+      },
+    };
+  } catch (error) {
+    out.warn(`The supervisor has no webhook relay, because its start failed (${error instanceof Error ? error.name : "no error"}).`);
+    return undefined;
+  }
+}
+
 /**
  * This function gives the check of a planned stop (AL-294). The check reads the mark of the runtime, and it removes the
  * mark. Thus one mark excuses one stop. The read and the remove are small and synchronous, because the hook of the log does not wait.
@@ -102,6 +148,8 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
   let notifier: LoopNotifier | undefined;
   // The watch of the swap back reads the same lines (AL-205). The start sets it, because the slots of the live path need a read.
   let swapBack: SwapBackWatch | undefined;
+  // The webhook relay of the copy. The start sets it, and it lives while the runtime is down.
+  let relay: SupervisorRelay | undefined;
   const hooked: Logger = {
     log(level, message, fields) {
       logger.log(level, message, fields);
@@ -170,12 +218,15 @@ export function supervisor(argument: string | undefined): ServiceBuilder {
         locked: (work) => withDeployLock(join(host, DEPLOY_LOCK_FILE), ports, work),
       });
       await writeDiscovery(discovery, discoveryOf({}, ports), ports);
+      // The relay starts before the group, because its telemetry changes the environment for a short time.
+      relay = await relayOf(home, ports.clock, out);
       await hold.start();
     },
     stop: async () => {
       hold.end();
       await group?.stop();
       notifier?.stop();
+      await relay?.stop();
       await removeDiscovery(discovery, ports);
     },
   }, consoleWatch);
