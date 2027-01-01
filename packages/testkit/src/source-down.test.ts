@@ -1,4 +1,6 @@
-import type { HealthState } from "@mark1russell7/alerts";
+import { setTimeout } from "node:timers/promises";
+import type { HealthState, SourceId } from "@mark1russell7/alerts";
+import { createRequester } from "@mark1russell7/alerts-fetch";
 import { DELIVERY_TIMES, overdueLimit, SOURCE_POLICY } from "@mark1russell7/alerts-runtime";
 import { CANARY_PATH, checkCanary, readAnswer, WEA_PATH } from "@mark1russell7/alerts-source-nws-api";
 import type { Exchange, Reply, Transport } from "polite-crawler/api";
@@ -9,6 +11,7 @@ import {
   CASE_5_SETTINGS,
   canaryAnswer,
   caseClock,
+  casePace,
   caseDeliveryTimes,
   caseTransport,
   DOWN_ARMS,
@@ -177,6 +180,19 @@ describe("caseClock", () => {
     cancel();
     await clock.sleep(5000);
     expect(fired).toBe(false);
+  });
+});
+
+describe("casePace", () => {
+  it("counts the limit of a request in real time, so a slow answer on a fast clock is no timeout", async () => {
+    // At the speed 1000, the default limit of 15 s is 15 ms of real time on the case clock.
+    const transport: Transport = async (_exchange, signal) => {
+      await setTimeout(150, undefined, { signal });
+      return { status: 200, statusText: "OK", headers: {}, body: "answer" };
+    };
+    const pace = casePace(caseClock(0, 1000), 1, () => 0);
+    const requested = await createRequester({ source: "test-source" as SourceId, pace, transport, baseUrl: "https://feed.test", headers: {} }).send({ path: "/a", what: "the list" });
+    expect(requested.ok ? requested.answer.reply.body : requested.failure).toBe("answer");
   });
 });
 

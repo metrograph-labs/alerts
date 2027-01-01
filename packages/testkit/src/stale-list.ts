@@ -25,14 +25,14 @@
  * - `settles`: after the last fetch, the reports that ended are the reports of the rows that are not in the true list.
  */
 import { coverageKinds, type FetchOutcome, type Observation, type PlaceId, type ReportId, type SourceProcedures, type Watch } from "@mark1russell7/alerts";
-import { openRuntime, openRuntimeLog, SNAPSHOT_MISSES, sourcePace, type RuntimeEvent, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
+import { openRuntime, openRuntimeLog, SNAPSHOT_MISSES, type RuntimeEvent, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { createIemSource, IEM_DESCRIPTOR, LIST_PATH, SOURCE_ID } from "@mark1russell7/alerts-source-iem";
 import { type Fault, faultPlanOf } from "@mark1russell7/rigor-chaos";
 import { random } from "@mark1russell7/rigor-generators";
 import { startFaultProxy } from "@mark1russell7/rigor-proxy";
 import { startScriptedServer } from "@mark1russell7/rigor-testkit/http";
 import { fetchTransport, type Transport } from "polite-crawler/api";
-import { caseClock } from "./source-down.ts";
+import { caseClock, casePace } from "./source-down.ts";
 
 /** The id and the seed of the case. The jitter of the pace of each arm comes from this seed and the name of the arm. */
 export const CASE_6_ID = "al-13-case-6";
@@ -274,7 +274,7 @@ export async function runStaleArm(arm: StaleArm, settings: StaleSettings = CASE_
   });
   const jitter = random(`${CASE_6_ID}-${arm}`);
   // The pace of production: the pace of an instance on the case clock, with the jitter of the arm.
-  const pace = { ...sourcePace({ now: clock.now, after: clock.after }, clock, 1), random: () => jitter.next() };
+  const pace = casePace(clock, 1, () => jitter.next());
   const inner = createIemSource({ pace, transport, userAgent: USER_AGENT, baseUrl: CASE_6_ORIGIN });
   const outcomes: FetchOutcome[] = [];
   const source: SourceProcedures = {

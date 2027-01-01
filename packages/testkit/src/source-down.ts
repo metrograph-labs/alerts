@@ -26,7 +26,7 @@
  * A gate has no read when the samples cannot decide it.
  */
 import { DEFAULT_COVERAGE_POLICY, type HealthState } from "@mark1russell7/alerts";
-import { delay, platformClock, wallClock } from "@mark1russell7/algebra/clock";
+import { delay, platformClock, realClock, wallClock } from "@mark1russell7/algebra/clock";
 import { DELIVERY_TIMES, openRuntime, openRuntimeLog, overdueLimit, SOURCE_POLICY, sourcePace, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR, SOURCE_ID } from "@mark1russell7/alerts-source-nws-api";
 import { type FaultPlan, type FaultWindow, faultPlanOf, type HealthSample, type WindowFault, type WindowResponse, windowResponse } from "@mark1russell7/rigor-chaos";
@@ -137,6 +137,22 @@ export function caseClock(start: number, speed: number): CaseClock {
     sleep: (ms, signal) => delay(wall, ms, signal).catch(() => undefined),
   };
 }
+
+/** The pace of the sources of a case. */
+export type CasePace = ReturnType<typeof sourcePace> & { readonly random: () => number };
+
+/**
+ * This function gives the pace of the sources of a case, with the jitter of `next`. It is the pace of an instance for `sources` hosts
+ * on the case clock.
+ *
+ * The requests of a case go over real HTTP. Thus the time limit of a request counts on the real clock. On the case clock at the
+ * speed 60, the limit of 15 s is 250 ms of real time, and a loaded runner passes it.
+ */
+export const casePace = (clock: CaseClock, sources: number, next: () => number): CasePace => ({
+  ...sourcePace({ now: clock.now, after: clock.after }, clock, sources),
+  clock: realClock,
+  random: next,
+});
 
 /**
  * The least real time of one call of a channel on a case clock, in milliseconds. A fetch of a source at the speed 60
@@ -263,7 +279,7 @@ export async function runDownArm(arm: DownArm, settings: DownSettings = CASE_5_S
   });
   const jitter = random(`${CASE_5_ID}-${arm}`);
   // The pace of production: the pace of an instance on the case clock, with the jitter of the arm. The timers of the case clock are its monotonic clock.
-  const pace = { ...sourcePace({ now: clock.now, after: clock.after }, clock, 1), random: () => jitter.next() };
+  const pace = casePace(clock, 1, () => jitter.next());
   const source = createNwsSource({ pace, transport, userAgent: USER_AGENT, baseUrl: CASE_5_ORIGIN });
   const log = openRuntimeLog(":memory:");
   const passes: DownPass[] = [];
