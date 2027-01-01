@@ -44,7 +44,7 @@ import { EMAIL_CHANNEL, type EmailRaw, type EmailTransport, type SmtpConnection 
 import { MESH_CHANNEL, type LineReader, type LinkRunner } from "@mark1russell7/alerts-channel-mesh";
 import { SOUNDER_CHANNEL, type CommandRunner } from "@mark1russell7/alerts-channel-sounder";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
-import { REQUEST_TIMES_NEEDED } from "@mark1russell7/alerts-fetch";
+import { createRequester, REQUEST_TIMES_NEEDED, type RequestEnd } from "@mark1russell7/alerts-fetch";
 import { memoryCache, type ShapeCache } from "@mark1russell7/alerts-shapes-nws";
 import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { SOURCE_ID as NWR_SOURCE } from "@mark1russell7/alerts-source-nwr";
@@ -79,7 +79,7 @@ import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "poli
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
+import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, hostsPayload, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeat, heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -3021,6 +3021,23 @@ describe("sourcePace", () => {
     expect(stop).toBeDefined();
     expect((stop?.until ?? 0) - clock.now()).toBeGreaterThan(0);
     expect((stop?.until ?? Number.POSITIVE_INFINITY) - clock.now()).toBeLessThanOrEqual(SOURCE_POLICY.backoffCapMs);
+  });
+
+  it("gives each request to the observer, and the host that rests with its reason to the payload of GET /hosts", async () => {
+    const clock = fakeClock(T0);
+    const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
+    const ends: RequestEnd[] = [];
+    const pace = sourcePace(clock, wall, 1, { onRequest: (end) => ends.push(end) });
+    expect(hostsPayload(pace.scheduler, clock.now())).toEqual({ at: T0, hosts: [] });
+    const transport: Transport = async () => ({ status: 429, statusText: "Too Many Requests", headers: { "retry-after": "120" }, body: "" });
+    const requester = createRequester({ source: "test-source" as SourceId, baseUrl: "https://feed.test/", headers: { accept: "application/json", "user-agent": USER_AGENT_NAME }, pace, transport });
+    await finish(clock, requester.send({ path: "/a", what: "the list" }));
+    expect(ends).toEqual([expect.objectContaining({ source: "test-source", host: "feed.test", kind: "rate-limited", status: 429, sent: true })]);
+    const at = clock.now();
+    const { hosts } = hostsPayload(pace.scheduler, at);
+    expect(hosts).toEqual([{ host: "feed.test", until: expect.any(Number), kind: "rate-limited", reason: expect.stringContaining("429") }]);
+    expect(hosts[0]?.until).toBeGreaterThan(at);
+    expect(hostsPayload(pace.scheduler, hosts[0]?.until ?? 0).hosts).toEqual([]);
   });
 });
 

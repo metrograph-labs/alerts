@@ -918,6 +918,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     history: instance.history,
     feed: instance.feed,
     interests: instance.interests,
+    hosts: instance.hosts,
     page,
     ...(instance.outage === undefined ? {} : { outage: instance.outage }),
     ...(instance.mesh === undefined ? {} : { mesh: instance.mesh }),

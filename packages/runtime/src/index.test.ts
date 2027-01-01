@@ -12,7 +12,7 @@ import { EXCHANGE_FORMAT } from "./exchange.ts";
 import { EXCHANGE_TOKEN_LENGTH } from "./exchange-http.ts";
 import { PROCEDURES_HOST, type RuntimeHostOptions } from "./procedures-host.ts";
 import { TELL_TOKEN_LENGTH } from "./tell-intake.ts";
-import { EXCHANGE_WORKER, PAGE_INDEX, PROFILES, apiProcedures, isApiRequest, STOP_MESSAGE, createLoop, declare, outageDeployWorker, statusOf, type Pass, type Status } from "./index.ts";
+import { EXCHANGE_WORKER, PAGE_INDEX, PROFILES, apiProcedures, isApiRequest, STOP_MESSAGE, createLoop, declare, outageDeployWorker, statusOf, type HostsPayload, type Pass, type Status } from "./index.ts";
 
 const s = (value: number) => ({ value, unit: "s" });
 
@@ -72,6 +72,7 @@ const loopOf = () => {
 
 // A map before the first pass: no incident, no place and no region.
 const EMPTY_MAP: MapPayload = { format: MAP_FORMAT, at: null, view: { incidents: [], places: [], unshaped: [] }, basemap: [] };
+const RESTING: HostsPayload = { at: 1_800_000_000_000, hosts: [{ host: "feed.test", until: 1_800_000_060_000, kind: "rate-limited", reason: "HTTP 429 Too Many Requests" }] };
 const EMPTY_INTERESTS: InterestsPayload = { format: INTERESTS_FORMAT, people: [] };
 const EMPTY_HEALTH: HealthPayload = { format: HEALTH_FORMAT, at: null, now: 0, sources: [], longDown: [], lateness: [], coverage: [], copies: [], quotas: [], balances: [], reads: [], channels: [] };
 const historyOf = (since: Instant | null): HistoryPayload => ({ format: HISTORY_FORMAT, at: null, since, next: null, incidents: [], regions: [] });
@@ -133,9 +134,9 @@ describe("the declaration of the service", () => {
     });
   }
 
-  it("serves the routes GET /map, GET /health, GET /history, GET /interests and GET /feed only with their functions", () => {
-    const routes = (map?: () => MapPayload, health?: () => HealthPayload, history?: (since: Instant | null) => HistoryPayload, interests?: () => InterestsPayload, feed?: (since: Instant | null) => FeedPayload) =>
-      apiProcedures({ port: 0, loop: loopOf(), map, health, history, interests, feed }).map((procedure) => procedure.path.join("."));
+  it("serves the routes GET /map, GET /health, GET /history, GET /interests, GET /feed and GET /hosts only with their functions", () => {
+    const routes = (map?: () => MapPayload, health?: () => HealthPayload, history?: (since: Instant | null) => HistoryPayload, interests?: () => InterestsPayload, feed?: (since: Instant | null) => FeedPayload, hosts?: () => HostsPayload) =>
+      apiProcedures({ port: 0, loop: loopOf(), map, health, history, interests, feed, hosts }).map((procedure) => procedure.path.join("."));
     expect(routes()).toEqual(["status"]);
     expect(routes(() => EMPTY_MAP)).toEqual(["status", "map"]);
     expect(routes(undefined, () => EMPTY_HEALTH)).toEqual(["status", "health"]);
@@ -143,6 +144,7 @@ describe("the declaration of the service", () => {
     expect(routes(undefined, undefined, historyOf)).toEqual(["status", "history"]);
     expect(routes(undefined, undefined, undefined, () => EMPTY_INTERESTS)).toEqual(["status", "interests"]);
     expect(routes(undefined, undefined, undefined, undefined, feedOf)).toEqual(["status", "feed"]);
+    expect(routes(undefined, undefined, undefined, undefined, undefined, () => RESTING)).toEqual(["status", "hosts"]);
   });
 
   it("gives the face of the API only a GET of the path of a route, with any query", () => {
@@ -257,7 +259,7 @@ describe("the lifecycle of the service", () => {
       return feedOf(since);
     };
     const listens = listenPorts();
-    const life = await declare({ port: 0, probePort: 0, profile: localDev, loop, log, home, sources, telemetry, map: () => EMPTY_MAP, health: () => EMPTY_HEALTH, history, interests: () => EMPTY_INTERESTS, feed, page }).run({ process: embeddedProcess() });
+    const life = await declare({ port: 0, probePort: 0, profile: localDev, loop, log, home, sources, telemetry, map: () => EMPTY_MAP, health: () => EMPTY_HEALTH, history, interests: () => EMPTY_INTERESTS, feed, hosts: () => RESTING, page }).run({ process: embeddedProcess() });
     try {
       // The probe answers after the start of each transport. The worker starts the first pass at the start of the service.
       let probePort: number | undefined;
@@ -282,6 +284,9 @@ describe("the lifecycle of the service", () => {
       const interests = await fetch(`http://127.0.0.1:${port}/interests`);
       expect(interests.status).toBe(200);
       expect(await interests.json()).toEqual(EMPTY_INTERESTS);
+      const hosts = await fetch(`http://127.0.0.1:${port}/hosts`);
+      expect(hosts.status).toBe(200);
+      expect(await hosts.json()).toEqual(RESTING);
       // The history route gives each incident with no query, and the changes at a time or later with the query since.
       expect(await (await fetch(`http://127.0.0.1:${port}/history`)).json()).toEqual(historyOf(null));
       const later = await fetch(`http://127.0.0.1:${port}/history?since=1800000000000`);

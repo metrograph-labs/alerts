@@ -18,6 +18,7 @@
  */
 import type { Duration, HealthState, Instant, SourceId } from "@mark1russell7/alerts";
 import type { WallClock } from "@mark1russell7/algebra/clock";
+import { joinUrlPath, withoutEndSlash } from "@mark1russell7/files/url-path";
 import { errorMessage } from "@mark1russell7/text";
 import { compareCodeUnits } from "@mark1russell7/text/order";
 import { redactSecrets } from "@mark1russell7/text/redact";
@@ -268,7 +269,7 @@ export interface HeartbeatOptions {
 export function pingUrl(url: string, kind: Ping["kind"]): string {
   if (kind === "success") return url;
   const target = new URL(url);
-  target.pathname = `${withoutEndSlashes(target.pathname)}/fail`;
+  target.pathname = joinUrlPath(target.pathname, "fail");
   return target.toString();
 }
 
@@ -392,14 +393,6 @@ export interface FoundCheck extends CheckTimes {
   readonly id: string;
 }
 
-// The text with no slash at its end. A loop is linear. The regular expression `/\/+$/` is quadratic on a long run of
-// slashes before another character, and the text can come from the answer of a server (CodeQL js/polynomial-redos).
-function withoutEndSlashes(text: string): string {
-  let end = text.length;
-  while (end > 0 && text.charCodeAt(end - 1) === 0x2f) end -= 1;
-  return text.slice(0, end);
-}
-
 /**
  * This function finds the check of the ping URL in the answer of `checksRequest`. It gives a problem
  * when it finds no such check. A key that can only read gives no ping URL, thus it finds no check.
@@ -413,7 +406,7 @@ export function checkOfPingUrl(body: string, url: string): { readonly ok: true; 
     return { ok: false, problem: "The answer of the management API is not valid JSON." };
   }
   if (!Array.isArray(checks)) return { ok: false, problem: "The answer of the management API has no list of checks." };
-  const plain = (text: unknown): string | undefined => (typeof text === "string" ? withoutEndSlashes(text) : undefined);
+  const plain = (text: unknown): string | undefined => (typeof text === "string" ? withoutEndSlash(text) : undefined);
   const records = checks.filter((entry: unknown): entry is Record<string, unknown> => typeof entry === "object" && entry !== null);
   const check = records.find((entry) => plain(entry["ping_url"]) === plain(url));
   if (check === undefined) return { ok: false, problem: "No check of the key has the ping URL of secrets.env. The key must be able to write, and the ping URL must be the URL with the id of the check." };
@@ -426,7 +419,7 @@ export function checkOfPingUrl(body: string, url: string): { readonly ok: true; 
 // The last part of the path of a URL, or an empty text for a text that is not a URL.
 function lastPathPart(text: string): string {
   try {
-    const path = withoutEndSlashes(new URL(text).pathname);
+    const path = withoutEndSlash(new URL(text).pathname);
     return decodeURIComponent(path.slice(path.lastIndexOf("/") + 1));
   } catch {
     return "";
