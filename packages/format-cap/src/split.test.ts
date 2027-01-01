@@ -112,6 +112,13 @@ describe("the guards of the splitter", () => {
     expect(splitAlerts(`<e xmlns='${CAP11}'><alert/></e>`)).toEqual([`<alert xmlns="${CAP11}"/>`]);
   });
 
+  it("keeps a namespace that is not CAP out of the alert, so the reader takes the alert as CAP 1.2", () => {
+    const alert = "<alert><identifier>E-2</identifier></alert>";
+    const alerts = splitAlerts(`<feed xmlns="http://www.w3.org/2005/Atom"><entry><content>${alert}</content></entry></feed>`);
+    expect(alerts).toEqual([alert]);
+    expect(readCap(alert)).toMatchObject({ ok: true, alert: { version: "1.2", identifier: "E-2" } });
+  });
+
   it("does not take the text of an attribute for a declaration", () => {
     const text = `<e data-x=' xmlns="urn:false" '><alert note='xmlns="urn:false"'/></e>`;
     expect(splitFeed(text)).toEqual({ root: "e", alerts: [`<alert note='xmlns="urn:false"'/>`], whole: true });

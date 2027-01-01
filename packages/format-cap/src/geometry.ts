@@ -38,18 +38,25 @@ export function capPosition(text: string): Position | undefined {
 
 const samePosition = (a: Position, b: Position): boolean => inRange(a[0]) === inRange(b[0]) && a[1] === b[1];
 
-/** The longitude, in degrees, from which each point of a ring of the whole Earth is at the date line. */
-const WHOLE_EARTH_LON = 179.9;
+/** The limits, in degrees, of a ring of the whole Earth. From `lon`, a point is at the date line. From `lat`, it is at a pole. */
+const WHOLE_EARTH = { lon: 179.9, lat: 89.9 };
+
+/** This function tells if a ring has the whole Earth: each point is at the date line, and the ring goes from pole to pole. */
+function isWholeEarth(ring: readonly Position[]): boolean {
+  const atTheLine = ring.every(([lon]) => Math.abs(lon) <= 180 && Math.abs(lon) >= WHOLE_EARTH.lon);
+  return atTheLine && ring.some(([, lat]) => lat >= WHOLE_EARTH.lat) && ring.some(([, lat]) => lat <= -WHOLE_EARTH.lat);
+}
 
 /**
  * This function gives the points of a ring with each longitude from -180 to 180, or `undefined` for a ring over the date line.
  *
  * A step of more than 180 degrees between two points goes over the date line, because CAP gives the short way. The function follows the
  * ring, and then moves it by one turn when it needs that. A ring of the whole Earth has steps of 360 degrees at the
- * date line, for example from -179.99 to 179.99. It stays as it is.
+ * date line, for example from -179.99 to 179.99. It stays as it is. A small ring at the date line has the same
+ * longitudes, and only the poles tell the two apart.
  */
 function placedRing(ring: readonly Position[]): Position[] | undefined {
-  if (ring.every(([lon]) => Math.abs(lon) <= 180 && Math.abs(lon) >= WHOLE_EARTH_LON)) return [...ring];
+  if (isWholeEarth(ring)) return [...ring];
   let previous = ring[0]?.[0] ?? 0;
   // The turns are whole numbers, so a point with no turn keeps its longitude exactly.
   const turns = ring.map(([lon]) => {

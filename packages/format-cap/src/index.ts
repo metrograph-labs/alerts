@@ -14,7 +14,7 @@
  * a block from the event codes of the OASIS list and the awareness types of MeteoAlarm.
  */
 
-export { readCapIndex, type CapIndexEntry, type CapIndexRead } from "./feed-index.ts";
+export { readCapIndex, type CapIndexEntry, type CapIndexMark, type CapIndexRead } from "./feed-index.ts";
 export {
   readCap,
   type CapAlert,

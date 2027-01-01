@@ -14,7 +14,7 @@ export const CAP_STATUS: ReadonlySet<Status> = new Set<Status>(["actual", "exerc
 /** The CAP message types that give a report, in lower case. */
 export const CAP_OPERATIONS: ReadonlySet<Operation> = new Set<Operation>(["alert", "update", "cancel"]);
 
-/** The CAP message types that are not alerts. They give no report and no problem. */
+/** The CAP message types that are not alerts. They give no report, and the map gives one skip for each. */
 export const CAP_NOT_ALERTS: ReadonlySet<string> = new Set(["ack", "error"]);
 
 /** The CAP severity values, in lower case. */

@@ -148,10 +148,10 @@ describe("the entries of one message", () => {
     expect(entriesOf(readCapIndex(rss(item("g", "1", EARLY) + item("g", "2", EARLY))))[0]?.link).toBe("https://x.test/1");
   });
 
-  it("gives one entry for each link, with the ids that it joins and the newest time", () => {
+  it("gives one entry for each link, with the id and the time of the newest entry, and the entries that it joins", () => {
     const read = readCapIndex(rss(item("a", "1", EARLY) + item("b", "2") + item("c", "1", LATE) + item("d", "1")));
     expect(entriesOf(read)).toEqual([
-      { id: "a", link: "https://x.test/1", joined: ["c", "d"], updated: LATE },
+      { id: "c", link: "https://x.test/1", updated: LATE, joined: [{ id: "a", updated: EARLY }, { id: "d" }] },
       { id: "b", link: "https://x.test/2" },
     ]);
     expect(problemsOf(read)).toEqual([]);

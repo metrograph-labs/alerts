@@ -88,7 +88,7 @@ describe("the date line", () => {
   });
 
   it("gives no area for a ring over the date line, because its points without the line have the other side of the Earth", () => {
-    for (const text of ["-16,178 -16,-178 -18,-178 -18,178 -16,178", "-16,178 -16,182 -18,182 -18,178 -16,178"]) {
+    for (const text of ["-16,178 -16,-178 -18,-178 -18,178 -16,178", "-16,178 -16,182 -18,182 -18,178 -16,178", "-17,179.95 -17,-179.95 -17.1,-179.95 -17.1,179.95 -17,179.95"]) {
       const problems = sink();
       expect(capPolygon(text, "p", problems), text).toBeUndefined();
       expect(problems.list).toEqual([{ path: "p", message: "the polygon goes over the date line: the map does not read such a polygon", fatal: false, lossy: true }]);
@@ -98,6 +98,10 @@ describe("the date line", () => {
   it("keeps a ring of the whole Earth", () => {
     const whole = [[-179.99, -90], [179.99, -90], [179.99, 90], [-179.99, 90], [-179.99, -90]];
     expect(ringOf("-90,-179.99 -90,179.99 90,179.99 90,-179.99 -90,-179.99")).toEqual(whole);
+  });
+
+  it("keeps a small ring with each point on one side of the date line", () => {
+    expect(ringOf("-17,179.91 -17,179.99 -17.1,179.99 -17,179.91")).toEqual([[179.91, -17], [179.99, -17], [179.99, -17.1], [179.91, -17]]);
   });
 
   it("gives one area for a ring and for the same ring after a turn of 360 degrees", () => {

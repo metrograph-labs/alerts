@@ -11,16 +11,20 @@ import { quoted } from "./quote.ts";
 /** The media type of a CAP message in the link of an entry. */
 export const CAP_MEDIA_TYPE = "application/cap+xml";
 
-/** One entry of the index of a CAP feed. */
-export interface CapIndexEntry {
+/** The id and the time of one entry of the index of a CAP feed. */
+export interface CapIndexMark {
   /** The id of the entry: the `guid` (else the `rdf:about`) of an RSS item or the `id` of an Atom entry. With none of them, the link. */
   readonly id: string;
-  /** The ids of the other entries with this link, in the order of the document. A feed can have one entry for each area of a message. */
-  readonly joined?: readonly string[];
-  /** The URL of the CAP message, as the feed gives it. A relative URL is relative to the URL of the feed. */
-  readonly link: string;
   /** The time of the last change of the entry, as the feed gives it: `updated` (else `published`) of Atom or `pubDate` (else `dc:date`) of RSS. */
   readonly updated?: string;
+}
+
+/** One message of the index of a CAP feed: the newest entry with its link. */
+export interface CapIndexEntry extends CapIndexMark {
+  /** The URL of the CAP message, as the feed gives it. A relative URL is relative to the URL of the feed. */
+  readonly link: string;
+  /** The other entries with this link, in the order of the document. A feed can have one entry for each area of a message. */
+  readonly joined?: readonly CapIndexMark[];
 }
 
 /** The index of a CAP feed, as `readCapIndex` reads it. `malformed` tells a text that is not well formed: a cut answer gives such a text. */
@@ -46,7 +50,6 @@ function rssLink(item: XmlObject): string | undefined {
 interface Entry {
   readonly id: string;
   readonly link: string;
-  readonly joined: readonly string[];
   readonly updated: string | undefined;
   readonly time: Instant | undefined;
 }
@@ -54,9 +57,12 @@ interface Entry {
 /** This function tells if an entry is newer than an earlier entry. Two equal times, and an entry with no time, do not tell it. */
 const isNewer = (entry: Entry, earlier: Entry): boolean => entry.time !== undefined && earlier.time !== undefined && entry.time > earlier.time;
 
+/** This function gives the id and the time of an entry. */
+const markOf = ({ id, updated }: Entry): CapIndexMark => ({ id, ...(updated === undefined ? {} : { updated }) });
+
 /**
  * This function reads the entries of the index. Of two entries with one id, it keeps the newest. It joins the entries with one link, so
- * a source gets each message one time.
+ * a source gets each message one time. The newest entry of a link gives the id and the time of the message.
  */
 function entriesOf(xml: string, open: OpenFeed & { readonly ok: true }): CapIndexEntry[] {
   const name = open.format === "rss" ? "item" : "entry";
@@ -67,21 +73,17 @@ function entriesOf(xml: string, open: OpenFeed & { readonly ok: true }): CapInde
       open.problems.add(path, `the ${name} has no link to a CAP message`);
       continue;
     }
-    const entry: Entry = { id: key.id ?? link, link, joined: [], updated: key.updated, time: key.time };
+    const entry: Entry = { id: key.id ?? link, link, updated: key.updated, time: key.time };
     const earlier = byId.get(entry.id);
     if (earlier !== undefined) open.problems.add(path, `the id ${quoted(entry.id)} is not unique: the reader keeps the newest ${name} of the id`, "note");
     if (earlier === undefined || isNewer(entry, earlier)) byId.set(entry.id, entry);
   }
-  const byLink = new Map<string, Entry>();
-  for (const entry of byId.values()) {
-    const first = byLink.get(entry.link);
-    if (first === undefined) byLink.set(entry.link, entry);
-    else {
-      const { updated, time } = isNewer(entry, first) ? entry : first;
-      byLink.set(entry.link, { ...first, joined: [...first.joined, entry.id], updated, time });
-    }
-  }
-  return [...byLink.values()].map(({ id, link, joined, updated }) => ({ id, link, ...(joined.length === 0 ? {} : { joined }), ...(updated === undefined ? {} : { updated }) }));
+  return [...Map.groupBy(byId.values(), (entry) => entry.link)].map(([link, same]) => {
+    const newest = same.reduce((best, entry) => (isNewer(entry, best) ? entry : best));
+    const joined = same.filter((entry) => entry !== newest).map(markOf);
+    const { id, ...time } = markOf(newest);
+    return { id, link, ...time, ...(joined.length === 0 ? {} : { joined }) };
+  });
 }
 
 /**

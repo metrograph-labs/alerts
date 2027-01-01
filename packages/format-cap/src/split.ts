@@ -3,6 +3,7 @@
  * or an EDXL envelope. Each alert becomes one observation, so the id of each observation is stable.
  */
 
+import { CAP_NAMESPACES } from "./read.ts";
 import { declaredNamespace, localName, nextTag, prefixOf, type Tag } from "@mark1russell7/alerts-news-reader/xml";
 
 /** A document that holds CAP alerts, as `splitFeed` reads it. */
@@ -72,21 +73,21 @@ export function splitFeed(xml: string): CapFeed {
  *
  * The text keeps the bytes of an element that declares its own namespace, so a check of its XML signature stays possible. An alert
  * can get its namespace from an element around it. Then its start tag gets that declaration, because the namespace tells the version of CAP.
+ * A namespace that is not CAP, for example the one of Atom, stays out of the alert. `readCap` then reads the alert as CAP 1.2, with a note.
  */
 export function splitAlerts(xml: string): string[] {
   const alerts: string[] = [];
   /** The open elements around the tag, from the root. */
   const around: Tag[] = [];
   /** This function gives the text of an alert, with the declaration of its namespace. */
-  const textOf = (alert: Tag, end?: number): string => {
+  const alertText = (alert: Tag, end?: number): string => {
     const prefix = prefixOf(alert.name);
     const text = xml.slice(alert.start, end);
     if (declaredNamespace(xml, alert, prefix) !== undefined) return text;
     const namespace = around.map((one) => declaredNamespace(xml, one, prefix)).findLast((one) => one !== undefined);
-    if (namespace === undefined) return text;
-    const quote = namespace.includes('"') ? "'" : '"';
+    if (namespace === undefined || !CAP_NAMESPACES.has(namespace)) return text;
     const nameEnd = 1 + alert.name.length;
-    return `${text.slice(0, nameEnd)} xmlns${prefix === undefined ? "" : `:${prefix}`}=${quote}${namespace}${quote}${text.slice(nameEnd)}`;
+    return `${text.slice(0, nameEnd)} xmlns${prefix === undefined ? "" : `:${prefix}`}="${namespace}"${text.slice(nameEnd)}`;
   };
   let tag = nextTag(xml, 0);
   while (tag !== undefined) {
@@ -97,7 +98,7 @@ export function splitAlerts(xml: string): string[] {
       continue;
     }
     if (tag.kind === "empty") {
-      alerts.push(textOf(tag, tag.end));
+      alerts.push(alertText(tag, tag.end));
       tag = nextTag(xml, tag.end);
       continue;
     }
@@ -110,10 +111,10 @@ export function splitAlerts(xml: string): string[] {
       inner = nextTag(xml, inner.end);
     }
     if (inner === undefined) {
-      alerts.push(textOf(tag));
+      alerts.push(alertText(tag));
       break;
     }
-    alerts.push(textOf(tag, inner.end));
+    alerts.push(alertText(tag, inner.end));
     tag = nextTag(xml, inner.end);
   }
   return alerts;
