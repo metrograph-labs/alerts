@@ -206,6 +206,15 @@ describe("the records of the providers", () => {
     const gaps = HISTORY_GAPS.map((gap) => gap.provider);
     expect(sources.filter((provider) => gaps.includes(provider))).toEqual([]);
   });
+
+  // A provider that is in no list gets only the text that no history of it is known. Thus each one has its name here.
+  it("names each provider of the offers: six with a history, and two gaps with the reason of each", () => {
+    expect(HISTORY_SOURCES.map((source) => source.provider).sort()).toEqual(["aws", "azure", "digitalocean", "gcp", "linode", "oracle"]);
+    const reasons = Object.fromEntries(HISTORY_GAPS.map((gap) => [gap.provider, gap.reason]));
+    expect(Object.keys(reasons).sort()).toEqual(["hetzner", "vultr"]);
+    expect(reasons["hetzner"]).toMatch(/no archive.*after 30 days of reads/);
+    expect(reasons["vultr"]).toMatch(/only the open alerts.*the terms of service forbid/);
+  });
 });
 
 describe("the measured chance of a site from its log", () => {
