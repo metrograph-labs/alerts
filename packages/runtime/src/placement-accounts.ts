@@ -50,7 +50,7 @@ export const ACCOUNT_FACTS: readonly AccountFacts[] = [
     name: "Linode (Akamai)",
     steps: [
       "Open an account at Linode, and turn on two-factor authentication. Do not add a service.",
-      `Record the limit of ${LIMIT_MARK} USD a month in the spend entry of the private configuration. Linode has no such setting.`,
+      `Permit one shared plan only, with a price below ${LIMIT_MARK} USD a month. Linode has no setting for a limit.`,
       "Make a personal access token with an expiry date. Give it the rights below, and `No Access` for each other product.",
       "Put the token in a file of the private folder. Put it in no message.",
     ],

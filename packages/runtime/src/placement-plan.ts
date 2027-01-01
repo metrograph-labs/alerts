@@ -4,7 +4,7 @@
  * machine. It also reads the incident history of the status page of each provider. It reads no other source and opens
  * no account.
  *
- * `node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--assume-metro <p>] [--metro-km <km>] [--points <file>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]`
+ * `node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--assume-metro <p>] [--metro-km <km>] [--points <file>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider> | --cost-limit <usd>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]`
  *
  * - `--min-memory-mib` is the least memory of a host of a copy, in MiB.
  * - The three `--assume-*` values are assumed chance inputs, from 0 to 1, for each provider, region and host. The script
@@ -62,6 +62,8 @@
  * - `--copies` is the count of new copies. The default is 2.
  * - `--spend` names the spend entry of `config.json` that gives the limit of cost of a month (`monthlyUsd`). Without
  *   it, or without that entry, the front has no limit of cost.
+ * - `--cost-limit` gives the limit of cost of a month in USD, in place of `--spend`. The ask for a next copy needs it: a
+ *   spend entry is the cap of the messages of a channel provider, not of a host.
  * - `--terms` gives the price terms that fit. The default is `on-demand`.
  * - `--azure-sizes` is the count of Azure sizes to read (`azureSizesFor` of `placement.ts`). The default is
  *   `AZURE_SIZES` (8). The value 0 reads no Azure price. The script keeps only the Linux offers.
@@ -143,7 +145,7 @@ import { FRONT_FILE, FRONT_FORMAT } from "./placement-front.ts";
 const print = createPrinter({ out: process.stdout, err: process.stderr });
 
 const USAGE =
-  "The command is: node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--assume-metro <p>] [--metro-km <km>] [--points <file>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]";
+  "The command is: node src/placement-plan.ts --min-memory-mib <n> --assume-provider <p> --assume-region <p> (--assume-host <p> | --host-own <copy>) [--fixed <copy,copy>] [--assume-site <p>] [--assume-country <p>] [--assume-metro <p>] [--metro-km <km>] [--points <file>] [--site-log <site=file,site=file>] [--log-window <site=from/to,site=from/to>] [--base <file>] [--joint <file>] [--causes <file>] [--copies <n>] [--spend <provider> | --cost-limit <usd>] [--terms <kind,kind>] [--window-days <n>] [--azure-sizes <n>] [--estimate low|mean]";
 
 /** The User-Agent of each request. It names no person and no project. */
 const USER_AGENT = "alerts-placement";
@@ -170,6 +172,8 @@ interface Command {
   /** The index in `fixed` of the live copy whose own part is the host input, or undefined for `--assume-host`. */
   readonly hostOwn: number | undefined;
   readonly spend: string | undefined;
+  /** The limit of cost of a month in USD of `--cost-limit`. */
+  readonly costLimit: number | undefined;
   readonly terms: readonly PriceTerm["kind"][];
   readonly windowDays: number;
   readonly azureSizes: number;
@@ -186,13 +190,16 @@ function command(args: readonly string[]): Command | string {
     if (name === undefined || !name.startsWith("--") || value === undefined || value.startsWith("--")) return `The argument ${String(name)} has no value.`;
     values.set(name.slice(2), value);
   }
-  const known = new Set(["min-memory-mib", "assume-provider", "assume-region", "assume-host", "assume-site", "assume-country", "fixed", "site-log", "log-window", "host-own", "base", "joint", "causes", "points", "assume-metro", "metro-km", "copies", "spend", "terms", "window-days", "azure-sizes", "estimate"]);
+  const known = new Set(["min-memory-mib", "assume-provider", "assume-region", "assume-host", "assume-site", "assume-country", "fixed", "site-log", "log-window", "host-own", "base", "joint", "causes", "points", "assume-metro", "metro-km", "copies", "spend", "cost-limit", "terms", "window-days", "azure-sizes", "estimate"]);
   const other = [...values.keys()].find((name) => !known.has(name));
   if (other !== undefined) return `The option --${other} is not known.`;
   const memory = Number(values.get("min-memory-mib"));
   if (!values.has("min-memory-mib") || !(memory >= 0)) return "The option --min-memory-mib needs a number of 0 or more.";
   const copies = Number(values.get("copies") ?? "2");
   if (!Number.isInteger(copies) || copies < 1) return "The option --copies needs a whole number of 1 or more.";
+  const costLimit = values.has("cost-limit") ? Number(values.get("cost-limit")) : undefined;
+  if (costLimit !== undefined && !(Number.isFinite(costLimit) && costLimit > 0)) return "The option --cost-limit needs a number above 0.";
+  if (costLimit !== undefined && values.has("spend")) return "Name one of the options --spend and --cost-limit.";
   const windowDays = Number(values.get("window-days") ?? String(DEFAULT_WINDOW_DAYS));
   if (!Number.isInteger(windowDays) || windowDays < 1) return "The option --window-days needs a whole number of 1 or more.";
   const azureSizes = Number(values.get("azure-sizes") ?? String(AZURE_SIZES));
@@ -258,7 +265,7 @@ function command(args: readonly string[]): Command | string {
   const bad = terms.find((term) => !TERM_KINDS.some((kind) => kind === term));
   if (bad !== undefined) return `The price term ${bad} is not on-demand, spot or committed.`;
   const chances = { provider, region, host, ...(site === undefined ? {} : { site }), ...(country === undefined ? {} : { country }), ...(metro === undefined ? {} : { metro }) };
-  return { minMemoryMiB: memory, chances, copies, fixed, base: values.get("base"), joint: values.get("joint"), causes: values.get("causes"), points: values.get("points"), metroKm, siteLogs, hostOwn, spend: values.get("spend"), terms: terms as PriceTerm["kind"][], windowDays, azureSizes, estimate };
+  return { minMemoryMiB: memory, chances, copies, fixed, base: values.get("base"), joint: values.get("joint"), causes: values.get("causes"), points: values.get("points"), metroKm, siteLogs, hostOwn, spend: values.get("spend"), costLimit, terms: terms as PriceTerm["kind"][], windowDays, azureSizes, estimate };
 }
 
 // The log window of one site from `site=from/to`. Each end is an ISO 8601 time or empty.
@@ -341,7 +348,7 @@ if (typeof parsed === "string") {
   process.exitCode = 2;
 } else {
   const home = alertsHome(process.env, process.cwd());
-  const costLimit = parsed.spend === undefined ? undefined : spendLimitOf(await readConfig(configPath(process.env, process.cwd())), parsed.spend);
+  const costLimit = parsed.spend === undefined ? parsed.costLimit : spendLimitOf(await readConfig(configPath(process.env, process.cwd())), parsed.spend);
   const baseRead = parsed.base === undefined ? undefined : readBase(await readConfig(parsed.base));
   if (typeof baseRead === "string") {
     print.error(`The base file has a problem: ${baseRead}`);
@@ -371,7 +378,7 @@ if (typeof parsed === "string") {
     print.error(`The causes file has a problem: ${fixedCopies}`);
     process.exit(2);
   }
-  if (parsed.spend === undefined) print.line("No spend entry is named. The front has no limit of cost.");
+  if (parsed.spend === undefined) print.line(costLimit === undefined ? "No spend entry and no limit is named. The front has no limit of cost." : `The limit of cost is ${String(costLimit)} USD a month.`);
   else if (costLimit === undefined) print.line(`The configuration has no valid spend entry ${parsed.spend}. The front has no limit of cost.`);
   const scheduler = new HostScheduler(realClock, PLAN_PROVIDERS.length + 1);
   const client = createPlanClient({ transport: fetchTransport({ userAgent: USER_AGENT }), pace: { scheduler, now: () => Date.now() } });

@@ -8,6 +8,7 @@ import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import type { MeteredObservation } from "@mark1russell7/market";
 import { AZURE_SOURCE, PLAN_PROVIDERS } from "@mark1russell7/market-sources";
 import { canonicalUnit } from "@mark1russell7/quantity";
+import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { embeddedProcess, service } from "@mark1russell7/service";
 import { ms, seconds } from "@procedures/client";
@@ -18,6 +19,7 @@ import { createPlacementAsk, PLACEMENT_ASK_HOLDS_ATTRIBUTE, PLACEMENT_ASK_KEY, P
 import { ASK_FRONT_AGE_MS, askLines, placementAsk, readPlacementAsk, type AskAnswer, type FrontFields } from "./placement-ask.ts";
 import { FRONT_FILE, FRONT_FORMAT } from "./placement-front.ts";
 import { assumedInputs, distinctRows, frontLevels, measuredBuild, placementLayer, planCopies, type ChanceInput, type FixedCopy, type PlacementChances } from "./placement.ts";
+import { CALL_DURATION_METRIC } from "./procedure-signals.ts";
 import { runtimeHost } from "./procedures-host.ts";
 import { startTelemetry } from "./telemetry.ts";
 
@@ -71,8 +73,8 @@ const FACTS: readonly AccountFacts[] = ["provider-b", "provider-c"].map((provide
 }));
 
 /** This function gives a front as `placement-plan.ts` writes it, from the real layer, search and levels. */
-function front(chances: PlacementChances = CHANCES, offers: readonly MeteredObservation[] = OFFERS): FrontFields {
-  const build = placementLayer({ offers, needs: { minMemoryMiB: 1024, currency: "USD" }, chances, copies: 2, fixed: FIXED, costLimit: 15 });
+function front(chances: PlacementChances = CHANCES, offers: readonly MeteredObservation[] = OFFERS, costLimit = 15): FrontFields {
+  const build = placementLayer({ offers, needs: { minMemoryMiB: 1024, currency: "USD" }, chances, copies: 2, fixed: FIXED, costLimit });
   const only = measuredBuild(build, chances);
   const levels =
     only === undefined
@@ -89,8 +91,11 @@ function front(chances: PlacementChances = CHANCES, offers: readonly MeteredObse
       fixed: [...FIXED],
       base: { assumed: [], layered: [], missing: [] },
       chances: chances.joint === undefined ? {} : { joint: { works: [...chances.joint.works], anyWorks: chances.joint.anyWorks } },
-      costLimit: 15,
+      costLimit,
+      spend: null,
     },
+    reads: [{ source: "the plans of provider B", problems: [] }],
+    gaps: [],
     host: chances.host.kind,
     countries: Object.fromEntries(offers.map(({ offer: each }) => [`${each.location.provider}/${each.location.region!}`, each.location.country!])),
     measured: levels === undefined ? null : { levels },
@@ -116,7 +121,7 @@ describe("the ask for the next copy", () => {
       limit: { usdMonth: 15, hard: false },
       steps: ["Open the account.", "Set 15 USD."],
       key: { narrow: true, rights: ["hosts:read_write"] },
-      assumed: [],
+      open: ["The provider-b does not stop the cost at the limit."],
     });
     if (!ask.ok) throw new Error("The ask is held.");
     expect(ask.cost).toBeCloseTo(7.3, 6);
@@ -139,10 +144,28 @@ describe("the ask for the next copy", () => {
     expect(placementAsk({ ...GOOD, measured: { levels: [...levels, idle] } }, NOW, FACTS)).toMatchObject({ ok: true, provider: "provider-b" });
   });
 
-  it("tells an assumed chance of the new host in the ask", () => {
-    const ask = placementAsk(front({ ...CHANCES, host: assumed(0.99) }), NOW, FACTS);
-    expect(ask).toMatchObject({ ok: true, assumed: ["the chance of the new host"] });
-    expect(askLines(ask).join(" ")).toContain("This input is assumed: the chance of the new host.");
+  it("compares no countries when the country of a live copy is not known, and tells it", () => {
+    const value = withInputs({ fixed: [{ kind: "site" }, FIXED[1]!] });
+    const regions = [["NL", "FR"], ["FR", "NL"]].map(([first, second]) => placementAsk({ ...value, countries: { ...GOOD.countries, "provider-b/b1": first, "provider-b/b2": second } }, NOW, FACTS));
+    expect(new Set(regions.map((ask) => (ask.ok ? ask.region : undefined))).size).toBe(1);
+    expect(regions[0]).toMatchObject({ ok: true, open: [expect.any(String), "The country of a live copy is not known. The ask does not compare the countries."] });
+  });
+
+  it.each<readonly [string, FrontFields, string]>([
+    ["an assumed chance of the new host", front({ ...CHANCES, host: assumed(0.99) }), "The chance of the new host is assumed."],
+    ["a provider with no measured chance", { ...GOOD, gaps: [{ provider: "provider-d" }] }, "These providers have no measured chance, and the ask does not compare them: provider-d."],
+  ])("tells %s as an open point", (_, value, point) => {
+    const ask = placementAsk(value, NOW, FACTS);
+    expect(ask).toMatchObject({ ok: true, open: expect.arrayContaining([point]) as unknown });
+    expect(askLines(ask)).toContain(`Open: ${point}`);
+  });
+
+  it("has no open point for a hard limit of the provider", () => {
+    expect(placementAsk(GOOD, NOW, FACTS.map((facts) => ({ ...facts, limit: { ...facts.limit, hard: true } })))).toMatchObject({ ok: true, open: [] });
+  });
+
+  it("names the limit when each copy costs more", () => {
+    expect(askLines(placementAsk(front(CHANCES, OFFERS, 5), NOW, FACTS))[1]).toContain("a cost of 5 USD a month or less");
   });
 
   it.each<readonly [string, unknown, readonly string[]]>([
@@ -158,7 +181,9 @@ describe("the ask for the next copy", () => {
     ["no joint measure", withInputs({ chances: {} }), ["no-joint"]],
     ["an assumed joint measure", withInputs({ chances: { joint: { works: [{ kind: "measured" }], anyWorks: { kind: "assumed" } } } }), ["assumed-joint"]],
     ["no limit of cost", withInputs({ costLimit: null }), ["no-limit"]],
-    ["a cost above the limit", withInputs({ costLimit: 7 }), ["no-limit"]],
+    ["a limit of another provider", withInputs({ spend: "provider:texts" }), ["no-limit"]],
+    ["a limit below each cost", front(CHANCES, OFFERS, 5), ["no-choice"]],
+    ["a failed price read", { ...GOOD, reads: [...GOOD.reads, { source: "the plans of provider C", problems: ["HTTP 503"] }] }, ["failed-read"]],
     ["no front of measured inputs", { ...GOOD, measured: null }, ["no-measured-front"]],
     ["each measured provider has a live copy", front(CHANCES, [OFFERS[0]!]), ["no-choice"]],
     ["an assumed chance of the home site", front({ ...CHANCES, overrides: CHANCES.overrides!.filter((item) => item.id !== "site:home") }), ["assumed-part"]],
@@ -219,8 +244,9 @@ describe("the procedure of the ask", () => {
     });
     let value: unknown = GOOD;
     let fault: Error | undefined;
+    const metrics = new PullMetricReader();
     const reader = createPlacementAsk({
-      meter: new MeterProvider().getMeter("test"),
+      meter: new MeterProvider({ readers: [metrics] }).getMeter("test"),
       read: async () => {
         if (fault !== undefined) throw fault;
         return placementAsk(value, NOW, FACTS);
@@ -259,7 +285,14 @@ describe("the procedure of the ask", () => {
       ]);
       const logged = records.getFinishedLogRecords().filter((record) => record.eventName === PLACEMENT_ASK_KEY);
       expect(logged.map((record) => [record.severityText, record.spanContext?.spanId])).toEqual(spans.map((span, index) => [["INFO", "WARN", "ERROR"][index], span.spanContext().spanId]));
-      expect(JSON.stringify([spans.map((span) => span.attributes), logged.map((record) => [record.body, record.attributes])])).not.toContain("provider-b");
+      const { readings } = await collectReadings(metrics, NOW);
+      const counts = readings.filter((reading) => reading.series.startsWith(`${CALL_DURATION_METRIC}.count{`));
+      expect(counts.map((reading) => [reading.series.slice(reading.series.indexOf("{")), reading.value]).sort()).toEqual([
+        [`{${PLACEMENT_ASK_OUTCOME_ATTRIBUTE}="held",rpc.method="${PLACEMENT_ASK_KEY}"}`, 1],
+        [`{${PLACEMENT_ASK_OUTCOME_ATTRIBUTE}="ready",rpc.method="${PLACEMENT_ASK_KEY}"}`, 1],
+        [`{error.type="TypeError",rpc.method="${PLACEMENT_ASK_KEY}"}`, 1],
+      ]);
+      expect(JSON.stringify([spans.map((span) => span.attributes), logged.map((record) => [record.body, record.attributes]), readings])).not.toContain("provider-b");
     } finally {
       await life.shutdown("the test ended");
       await context.shutdown();

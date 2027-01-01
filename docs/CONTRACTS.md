@@ -2041,7 +2041,9 @@ A procedure gives the ask to the owner for the next copy, from the front file of
 
 - The procedure `alerts.placement.ask` reads `placement-front.json`: `POST /tell/alerts.placement/ask`, on the listener of the intake of the operator. Only the token of `tell.token` gets it. It has no input.
 - An ask has the provider, the region, the cost, the steps, the limit of cost of a month and the rights of the key. Its provider has no live copy.
-- The answer has `ok: false` and a list `holds` when the front does not carry an ask. An assumed shared need, no joint measure, no limit of cost and a front older than 7 days each hold it.
+- The answer has `ok: false` and a list `holds` when the front does not carry an ask. An assumed shared need, no joint measure, no limit of cost, a failed price read and a front older than 7 days each hold it.
+- The list `open` of an ask names what it does not settle. Examples are a limit that the provider does not hold, and a provider with no measured chance.
+- The option `--cost-limit` of `placement-plan.ts` gives the limit of cost. A spend entry of a channel provider holds the ask.
 - The procedure opens no account and calls no provider. No account and no cost exists before the answer of the owner.
 - The signals have the outcome in `alerts.placement.ask.outcome`: `ready` or `held`. The span and the log record have the codes of the causes in `alerts.placement.ask.holds`. No signal names a provider.
 
