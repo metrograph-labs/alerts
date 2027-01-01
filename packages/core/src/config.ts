@@ -20,6 +20,7 @@ import { baseLayer, composeInterests, deliveryLayer, placesLayer, servicesLayer,
 import { incidents, normalize } from "./merge.ts";
 import { optInFields, optInKey, optInValue, resolveOptIn, type OptInConfig, type OptInRecord } from "./opt-in.ts";
 import type { AddressValue, SecretLookup } from "./secret-ref.ts";
+import type { SystemHold } from "./system-holds.ts";
 import { CHANNEL_SUBJECT, DRILL_SUBJECT, NO_SYSTEM_LINES, OPERATOR_SYSTEMS, REPORT_SYSTEMS, systemReports, type SourceClearConfig } from "./system-reports.ts";
 import type { TryChain } from "./chain.ts";
 import type { SoftwareStack } from "./software.ts";
@@ -416,8 +417,14 @@ export interface AlertConfig {
   /**
    * The hold time of a loss of the coverage with no active threat, in milliseconds. Before it, the loss is in the log with no
    * push. After it, the loss is severe. Without it, the time is 5 minutes (`DEFAULT_COVERAGE_HOLD`). At 0, a loss has no hold time.
+   * It applies when no source is up. While a source is up, the time of `systemHolds` applies.
    */
   readonly coverageHold?: Duration;
+  /**
+   * The rules of the hold times of the notices of the system itself. Before its hold time, a notice goes to the daily digest
+   * only. These rules come before the default rules (`DEFAULT_SYSTEM_HOLDS`), and the first rule with a prefix of the kind applies.
+   */
+  readonly systemHolds?: readonly SystemHold[];
   /**
    * The send limit of each person (AL-72): the most new escalations of each level below `life-safety` in one window,
    * over all the copies. Each field that is absent keeps its default (`DEFAULT_SEND_LIMITS`).

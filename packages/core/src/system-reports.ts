@@ -53,12 +53,13 @@ import type {
 } from "./contracts.ts";
 import { SYSTEM_SOURCE } from "./contracts.ts";
 import { channelDownPolicy, runOpens, type ChannelDownConfig, type ChannelDownPolicy, type ChannelRun, type ChannelSnapshot } from "./channel-down.ts";
-import { coverageShort, type CoverageLoss } from "./coverage.ts";
+import { coverageShort, type CoverageCandidates, type CoverageLoss } from "./coverage.ts";
 import { DARK_ROUNDS, darkSpans, type DarkCause, type DarkSpan, type FetchGap } from "./host-dark.ts";
 import type { Exhaustion } from "./delivery.ts";
 import { drillVerdict, watchedDrillMiss, watchedDrillReportAt, type DrillConfig, type DrillRun, type DrillWatch, type DrillWatchMiss } from "./drill.ts";
 import { observationId, reportId } from "./ids.ts";
 import type { Lateness } from "./lateness.ts";
+import { HOLD_PARAMETER, systemHoldOf, type SystemHold } from "./system-holds.ts";
 import type { ClockStep, HeldPerson, LoopBlock, ObserveCondition, StatusNotice } from "./system-inputs.ts";
 import { kindLabel } from "./taxonomy.ts";
 
@@ -220,11 +221,26 @@ export const DEFAULT_COVERAGE_HOLD: Duration = 5 * 60_000;
 
 /**
  * This function gives the end times after `at` of the hold times of the open coverage lines. The runtime wakes at these
- * times. Thus a loss that lasts becomes severe on time, also when no fetch is due.
+ * times. Thus a loss that lasts becomes severe on time, also when no fetch is due. With the rules `holds`, a loss that leaves
+ * a source up has the hold time of its rule. Then the `stops` give the starts of the losses of the last source.
  */
-export function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold">, at: Instant): Instant[] {
+export function coverageHoldAt(lines: SystemLines, snapshot: Pick<SystemSnapshot, "coverageHold" | "holds" | "stops">, at: Instant): Instant[] {
   const hold = snapshot.coverageHold ?? DEFAULT_COVERAGE_HOLD;
-  return [...openLosses(lines).values()].flatMap((loss) => [loss.since, loss.stopped].flatMap((start) => (start !== undefined && start + hold > at ? [start + hold] : [])));
+  const open = openLosses(lines);
+  const ends = [...open.values()].flatMap((loss) => [loss.since, loss.stopped].flatMap((start) => (start === undefined ? [] : [start + hold])));
+  if (snapshot.holds !== undefined) {
+    for (const loss of open.values()) if (loss.since !== undefined) ends.push(loss.since + partialHold(snapshot.holds, loss.kind, hold));
+    for (const stop of snapshot.stops ?? []) if (open.get(coverageName(stop.place, stop.kind))?.told === false) ends.push(stop.since + hold);
+  }
+  return ends.filter((end) => Number.isFinite(end) && end > at);
+}
+
+// The hold time of a loss that leaves one source or more up: the time of its rule. With no rules, it is the time of a full loss.
+// The report of a group of kinds of danger to life has a code of its own, thus a rule of that code applies to each of these kinds.
+function partialHold(holds: readonly SystemHold[] | undefined, kind: string, full: Duration): Duration {
+  if (holds === undefined) return full;
+  const hold = systemHoldOf(holds, `${COVERAGE_KIND}.${kind}`, ...(hasKind(LIFE_SAFETY_KINDS, kind) ? [LIFE_COVERAGE_KIND] : []));
+  return hold === "digest" ? Number.POSITIVE_INFINITY : hold;
 }
 
 /** The stages of an incident that make a gap of the coverage more dangerous. An incident with no stage also counts. */
@@ -545,6 +561,19 @@ export interface SystemSnapshot {
   readonly stops?: readonly CoverageLoss[];
   /** The hold time of a loss with no threat. The default is `DEFAULT_COVERAGE_HOLD`. At 0, each loss is severe at once. */
   readonly coverageHold?: Duration;
+  /**
+   * The rules of the hold times of the notices of the system (`DEFAULT_SYSTEM_HOLDS`). In its hold time, a condition is `minor`,
+   * thus it goes to the digest. A loss of the coverage that leaves a source up gets the hold time of its rule. A loss of the last
+   * source keeps the time `coverageHold`. With no rules, no other condition has a hold time.
+   */
+  readonly holds?: readonly SystemHold[];
+  /**
+   * The starts of the down times of the sources (`downSince`). The hold time of a down source starts there. Without an entry,
+   * it starts at the last change of the state of the source.
+   */
+  readonly down?: ReadonlyMap<SourceId, Instant>;
+  /** The sources that can cover each kind at each place, up or down. With them, a source gets no message when a loss of its kinds told its fault. */
+  readonly candidates?: readonly CoverageCandidates[];
   /** The lateness of the sources that carry the reports of other sources. Each `late` entry is a condition. */
   readonly lateness?: readonly Lateness[];
   /**
@@ -696,6 +725,8 @@ export interface SystemStep {
   readonly reports: readonly Report[];
   /** The observation of each new report. The log keeps them, as it keeps the observations of the sources. */
   readonly observations: readonly Observation[];
+  /** The earliest end of a hold time of an open line (`SystemSnapshot.holds`). At this time, the line goes to the phone. */
+  readonly holdAt?: Instant;
 }
 
 /**
@@ -960,6 +991,9 @@ export function gapGrade(entry: Coverage, threatened: boolean, held = false): { 
  * A loss of the coverage with no threat is `minor` in its hold time, and its line keeps the start of the loss. Thus a
  * restart does not start the hold time again.
  *
+ * With the rules `holds`, each other condition also has a hold time (`systemHoldOf`). A source whose kind has a loud line of the
+ * coverage gets no message of its own, because that line tells its fault.
+ *
  * An open line with no condition in the snapshot ends with a cancel. Equal snapshots give no new report.
  */
 export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: Instant): SystemStep {
@@ -973,7 +1007,10 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     // A source that is up keeps its open line for its clear time, with the facts of the line. Thus a source that flaps
     // gives no cancel and no new alert (AL-75). On 2026-11-18, a source that failed 2 fetches of 4 gave one incident for each flap.
     const state = DOWN_STATES.includes(health.state) ? health.state : heldState(lines.open[name], health, at, sourceClearTime(clear, descriptors.get(health.source)));
-    if (state !== undefined) conditions.set(name, healthCondition({ ...health, state }, titles.get(health.source) ?? health.source, context.has(health.source)));
+    if (state === undefined) continue;
+    // A source that is up again in its clear time is not down. Thus that time does not count in its hold time.
+    const condition = healthCondition({ ...health, state }, titles.get(health.source) ?? health.source, context.has(health.source));
+    conditions.set(name, state === health.state ? { ...condition, began: Math.min(snapshot.down?.get(health.source) ?? health.since, health.since) } : { ...condition, lasted: 0 });
   }
   for (const entry of snapshot.lateness ?? []) {
     if (entry.state === "late") conditions.set(lateName(entry.expectation), lateCondition(entry, titles));
@@ -1134,6 +1171,8 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
   // A new coverage line continues an open coverage line of the other mode with the same kind (AL-241).
   const moves = coverageMoves(lines, conditions, apart);
   const moved = new Set(moves.values());
+  const explained = explainedSources(conditions, snapshot);
+  const holdEnds: Instant[] = [];
   let count = lines.count;
   const open = new Map(Object.entries(lines.open));
   const reports: Report[] = [];
@@ -1142,7 +1181,10 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     if (moved.has(name)) continue;
     const from = moves.get(name);
     const line = lines.open[from ?? name];
-    const condition = conditions.get(name);
+    const found = conditions.get(name);
+    const waiting = found === undefined ? undefined : systemHoldStep(found, line, snapshot.holds, explained.has(name), at);
+    if (waiting?.end !== undefined) holdEnds.push(waiting.end);
+    const condition = waiting?.condition;
     if (condition === undefined && snapshot.quotas === undefined && name.startsWith(QUOTA_LINE)) continue;
     if (condition === undefined && snapshot.balances === undefined && name.startsWith(BALANCE_LINE)) continue;
     if (condition === undefined && snapshot.uses === undefined && name.startsWith(USE_LINE)) continue;
@@ -1183,7 +1225,68 @@ export function systemReports(lines: SystemLines, snapshot: SystemSnapshot, at: 
     else open.set(name, { key, facts, kind: draft.kind, areas: draft.areas, about: draft.about, ...(draft.addresses === undefined ? {} : { addresses: draft.addresses }) });
   }
   const sorted = [...open.entries()].sort(([a], [b]) => compareCodeUnits(a, b));
-  return { lines: { count, open: Object.fromEntries(sorted) }, reports, observations };
+  return { lines: { count, open: Object.fromEntries(sorted) }, reports, observations, ...(holdEnds.length === 0 ? {} : { holdAt: Math.min(...holdEnds) }) };
+}
+
+// The lines of the down sources whose fault a message of the coverage told. A loss of all the sources of a hazard is then one
+// message, and not one more message for each source. A source counts only for a loss that it is a part of: it covers the kind at
+// the place, and it stopped before the message went out. Thus a gap of the configuration and a loss of other sources hide nothing.
+function explainedSources(conditions: ReadonlyMap<string, Condition>, snapshot: SystemSnapshot): ReadonlySet<string> {
+  const { holds, down, candidates, losses = [], stops = [], coverageHold: hold = DEFAULT_COVERAGE_HOLD } = snapshot;
+  const found = new Set<string>();
+  if (holds === undefined || down === undefined || candidates === undefined) return found;
+  // A kind of danger to life that loses its last source gets a new line with a new message. Each other kind stays in its line.
+  const since = (first: readonly CoverageLoss[], last: readonly CoverageLoss[]): ReadonlyMap<string, Instant> => new Map([...last, ...first].map((loss) => [coverageName(loss.place, loss.kind), loss.since]));
+  const lifeStarts = since(stops, losses);
+  const otherStarts = since(losses, stops);
+  const sources = new Map(candidates.map((entry) => [coverageName(entry.place, entry.kind), new Set(entry.sources)]));
+  for (const [name, condition] of conditions) {
+    if (!name.startsWith("coverage/") || !loudCoverage(condition)) continue;
+    const life = name.includes("/life:");
+    const starts = life ? lifeStarts : otherStarts;
+    const { place } = condition.facts as { readonly place: PlaceId };
+    const kinds = factsKinds(JSON.stringify(condition.facts)).map((kind) => coverageName(place, kind));
+    for (const [source, stopped] of down) {
+      const isPart = (kind: string): boolean => sources.get(kind)?.has(source) === true && stopped <= (starts.get(kind) ?? Number.NEGATIVE_INFINITY) + hold;
+      // A new kind in a line that is not of danger to life is an update with no message. Thus each kind of it must be a loss of the source.
+      if (life ? kinds.some(isPart) : kinds.every(isPart)) found.add(healthName(source));
+    }
+  }
+  return found;
+}
+
+// True for a loss of the coverage after its own hold time or during a threat.
+function loudCoverage(condition: Condition): boolean {
+  return condition.severity === "severe" || condition.severity === "extreme";
+}
+
+/**
+ * This function applies the rule of the hold time to a condition. In its hold time, the condition is `minor`, and its facts have
+ * the start in the field `hold`. Thus a restart does not start the hold time again, and the end of the hold time is a change of
+ * the facts. That change gives an update with the real grade.
+ *
+ * - A line that told its fault with its real grade stays told.
+ * - A loud loss of the coverage had its own hold time (`lossReader`).
+ * - `end` is the time at which the condition goes to the phone, when that time is known.
+ */
+function systemHoldStep(condition: Condition, line: SystemLine | undefined, holds: readonly SystemHold[] | undefined, explained: boolean, at: Instant): { readonly condition: Condition; readonly end?: Instant } {
+  const hold = systemHoldOf(holds ?? [], condition.kind.code);
+  if (hold === 0 || condition.severity === "minor" || condition.urgency === "past") return { condition };
+  if (hasKind([COVERAGE_KIND], condition.kind.code) && loudCoverage(condition)) return { condition };
+  const known = line === undefined ? undefined : (JSON.parse(line.facts) as { readonly hold?: unknown; readonly severity?: unknown });
+  const stored = typeof known?.hold === "number" ? known.hold : undefined;
+  if (hold !== "digest" && known !== undefined && stored === undefined && known.severity !== "minor") return { condition };
+  const since = stored ?? Math.min(at, condition.began ?? condition.onset ?? at);
+  // The start of a fault that comes and goes moves. The facts keep the first start, thus the movement gives no update.
+  const from = condition.began ?? since;
+  const end = hold === "digest" || condition.lasted !== undefined ? undefined : from + hold;
+  if (!explained && (end === undefined ? hold !== "digest" && condition.lasted! >= hold : at >= end)) {
+    // A condition with no new read can have the facts of its open line. Without the start, the facts change, and an update goes.
+    const { hold: _, ...facts } = condition.facts;
+    return { condition: { ...condition, facts } };
+  }
+  const held: Condition = { ...condition, severity: "minor", urgency: "future", facts: { ...condition.facts, hold: since }, parameters: { ...condition.parameters, [HOLD_PARAMETER]: [String(since)] } };
+  return end === undefined || end <= at ? { condition: held } : { condition: held, end };
 }
 
 /**
@@ -1224,6 +1327,10 @@ interface Condition {
   readonly urgency: Urgency;
   readonly response: readonly ResponseType[];
   readonly onset?: Instant;
+  /** The start of the fault for its hold time. Without it, the start is the onset, or the first report of the line. */
+  readonly began?: Instant;
+  /** The length of the fault for its hold time, when it is not the time since the start. */
+  readonly lasted?: Duration;
   /** The time after which the report is not live. A channel that repeats a message stops its repeats at this time. */
   readonly expires?: Instant;
   readonly areas: readonly Area[];
@@ -1453,6 +1560,8 @@ interface LifeLine {
 interface Loss {
   readonly since: Instant;
   readonly held: boolean;
+  /** The time of the loss of the last source, with the rules `holds`. The hold time of a full loss starts there. */
+  readonly stopped?: Instant;
 }
 
 /** A short coverage in a group, with the threat of its kind at its place and its loss. */
@@ -1460,6 +1569,7 @@ type GroupEntry = Coverage & { readonly threatened: boolean; readonly loss: Loss
 
 /** The loss of one kind at one place in an open line. A line in its hold time has the start of the loss. */
 interface OpenLoss {
+  readonly kind: string;
   readonly since?: Instant;
   /** The time of the loss of the last source, while it waits for the end of its hold time. */
   readonly stopped?: Instant;
@@ -1475,7 +1585,7 @@ function openLosses(lines: SystemLines): Map<string, OpenLoss> {
     const facts = JSON.parse(line.facts) as LossFacts & { readonly place: PlaceId; readonly severity?: unknown; readonly kinds?: readonly LossFacts[] };
     const told = facts.severity === "severe" || facts.severity === "extreme";
     for (const { kind, since, stopped } of facts.kinds ?? [facts]) {
-      if (typeof kind === "string") found.set(coverageName(facts.place, kind), { told, ...(typeof since === "number" ? { since } : {}), ...(typeof stopped === "number" ? { stopped } : {}) });
+      if (typeof kind === "string") found.set(coverageName(facts.place, kind), { kind, told, ...(typeof since === "number" ? { since } : {}), ...(typeof stopped === "number" ? { stopped } : {}) });
     }
   }
   return found;
@@ -1494,19 +1604,41 @@ interface LossFacts {
  *
  * - The start is the earliest of the start in the open line, the start in the snapshot and `at`.
  * - A loss is in its hold time while less than the hold time passed. A threat or an open line that told it ends the hold time.
+ * - With the rules `holds`, a loss that leaves a source up has the hold time of its rule, because the system can still warn. When
+ *   its last source stops, the hold time of a full loss starts at that stop.
+ * - Two losses of one start are one fault and one line. When one of them has no source up, its hold time applies to both. Else the
+ *   second loss comes later as an update of a line that told its message, and no message tells of it.
  */
 function lossReader(lines: SystemLines, snapshot: SystemSnapshot, at: Instant): (entry: Coverage, threatened: boolean) => Loss | undefined {
   const { losses } = snapshot;
   if (losses === undefined) return () => undefined;
   const hold = snapshot.coverageHold ?? DEFAULT_COVERAGE_HOLD;
   const starts = new Map(losses.map((loss) => [coverageName(loss.place, loss.kind), loss.since]));
+  const stops = new Map((snapshot.stops ?? []).map((stop) => [coverageName(stop.place, stop.kind), stop.since]));
   const open = openLosses(lines);
+  // The time of the loss of the last source of a gap. The estimate of this time moves when a restart moves the reads. Thus the line
+  // keeps the first estimate.
+  const stopOf = (entry: Coverage, name: string): Instant | undefined => {
+    const stop = snapshot.holds === undefined || entry.independent > 0 ? undefined : (open.get(name)?.stopped ?? stops.get(name));
+    return stop === undefined ? undefined : Math.min(at, stop);
+  };
+  const faultOf = (entry: Coverage, name: string): string => JSON.stringify([entry.place, hasKind(LIFE_SAFETY_KINDS, entry.kind), starts.get(name) ?? null]);
+  // The faults with a loss of the last source that is after its hold time.
+  const over = new Set(
+    snapshot.coverage.flatMap((entry) => {
+      const name = coverageName(entry.place, entry.kind);
+      const stopped = entry.required > 0 && starts.has(name) ? stopOf(entry, name) : undefined;
+      return stopped !== undefined && at - stopped >= hold ? [faultOf(entry, name)] : [];
+    }),
+  );
   return (entry, threatened) => {
     if (entry.independent >= entry.required) return undefined;
     const name = coverageName(entry.place, entry.kind);
     const line = open.get(name);
     const since = Math.min(at, starts.get(name) ?? at, line?.since ?? at);
-    return { since, held: !threatened && line?.told !== true && at - since < hold };
+    const stopped = stopOf(entry, name);
+    const waits = entry.independent > 0 ? at - since < partialHold(snapshot.holds, entry.kind, hold) && !over.has(faultOf(entry, name)) : at - (stopped ?? line?.stopped ?? since) < hold;
+    return { since, held: !threatened && line?.told !== true && waits, ...(stopped === undefined ? {} : { stopped }) };
   };
 }
 
@@ -2098,14 +2230,20 @@ function coverageCondition(entry: GroupEntry): Condition {
       proven: [String(entry.proven)],
       faults: entry.faults,
       sources: entry.sources,
-      ...(loss === undefined ? {} : { since: [String(loss.since)] }),
+      ...lossParameters(loss),
     },
   };
 }
 
+// The start of a loss in the parameters of its report. In its hold time, the report also has the parameter of a hold.
+function lossParameters(loss: Loss | undefined): Readonly<Record<string, readonly string[]>> {
+  return loss === undefined ? {} : { since: [String(loss.since)], ...(loss.held ? { [HOLD_PARAMETER]: [String(loss.since)] } : {}) };
+}
+
 /** The start of a loss and the time of a stop in the facts of their line: only in their hold times. */
 function waitFacts({ loss, stopped }: GroupEntry): LossFacts {
-  return { ...(loss?.held === true ? { since: loss.since } : {}), ...(stopped === undefined ? {} : { stopped }) };
+  const stop = stopped ?? (loss?.held === true ? loss.stopped : undefined);
+  return { ...(loss?.held === true ? { since: loss.since } : {}), ...(stop === undefined ? {} : { stopped: stop }) };
 }
 
 /**
@@ -2152,7 +2290,7 @@ function coverageGroupCondition(entries: readonly GroupEntry[]): Condition {
       kinds: sorted.map((entry) => entry.kind),
       faults: union((entry) => entry.faults),
       sources: union((entry) => entry.sources),
-      ...(earliest === undefined ? {} : { since: [String(earliest.since)] }),
+      ...lossParameters(earliest),
     },
   };
 }
@@ -2584,6 +2722,8 @@ function loopCondition(blocks: readonly LoopBlock[], copy: string | undefined, h
     urgency: "expected",
     response: ["assess"],
     onset: blocks[0]?.at ?? longest.at,
+    // A block is over at its record, and the line stays open for its window. Thus the sum of the blocks is the time of the fault.
+    lasted: blocks.reduce((sum, block) => sum + block.size, 0),
     areas: [],
     about: [{ system: COPY_SUBJECT, id: copy ?? "this", label: copy === undefined ? "This copy" : `Copy ${copy}` }],
     headline: `The event loop of the runtime was blocked for ${blockSizeText(longest.size)}.`,

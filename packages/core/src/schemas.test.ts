@@ -598,6 +598,7 @@ const SCHEMA_NAMES = [
   "subjectKindSchema",
   "subjectSchema",
   "subjectWatchSchema",
+  "systemHoldSchema",
   "tellConfigSchema",
   "tellSiteSchema",
   "throttleConfigSchema",

@@ -161,12 +161,12 @@ describe("a replay of the losses of the coverage", () => {
   });
 
   it("gives an urgent push for each of these losses with no hold time", async () => {
-    const { urgent } = await replay(SHORT, 90, { hold: 0 });
+    const { urgent } = await replay({ ...SHORT, all: true }, 90, { hold: 0 });
     expect(urgent.map(({ minute, level }) => [minute, level])).toEqual([[11, "urgent"], [41, "urgent"], [71, "urgent"]]);
   });
 
-  it("gives one urgent push for a loss of ten minutes, five minutes after its first failed read", async () => {
-    const { losses, urgent } = await replay({ down: [[10, 20]] }, 40);
+  it("gives one urgent push for a loss of each source for ten minutes, five minutes after its first failed read", async () => {
+    const { losses, urgent } = await replay({ down: [[10, 20]], all: true }, 40);
     expect(urgent.map(({ minute, level }) => [minute, level])).toEqual([[15, "urgent"]]);
     expect(losses).toEqual([
       { minute: 11, op: "alert", severity: "minor", start: 10 },
@@ -183,17 +183,17 @@ describe("a replay of the losses of the coverage", () => {
   });
 
   it("keeps the first time of a loss across a restart", async () => {
-    const { losses, urgent } = await replay({ down: [[10, 20]] }, 40, { stop: [12.5, 13.25] });
+    const { losses, urgent } = await replay({ down: [[10, 20]], all: true }, 40, { stop: [12.5, 13.25] });
     expect(urgent.map(({ minute, level }) => [minute, level])).toEqual([[15, "urgent"]]);
     // The reads after the restart come 15 s after the full minute. The hold time still ends at minute 15.
     expect(losses.map(({ minute, start }) => [minute, start])).toEqual([[11, 10], [15, 10], [20.25, undefined]]);
     // The hold time ends while the copy is stopped. The first pass after the restart tells of the loss.
-    const late = await replay({ down: [[10, 20]] }, 40, { stop: [12.5, 17.25] });
+    const late = await replay({ down: [[10, 20]], all: true }, 40, { stop: [12.5, 17.25] });
     expect(late.urgent.map(({ minute, level }) => [minute, level])).toEqual([[17.25, "urgent"]]);
   });
 
   it("counts the reports of the coverage by their state, and names no kind and no place", async () => {
-    const { reports } = await replay({ down: [[10, 20], [30, 32]] }, 40);
+    const { reports } = await replay({ down: [[10, 20], [30, 32]], all: true }, 40);
     const reader = new PullMetricReader();
     countCoverage([...reports, { ...reports[0]!, severity: "moderate" }], new MeterProvider({ readers: [reader] }).getMeter("test"));
     const readings = (await collectReadings(reader, T0)).readings;

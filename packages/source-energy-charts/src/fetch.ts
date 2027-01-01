@@ -1,5 +1,6 @@
 /**
- * The fetch function of the Energy-Charts source. It asks the API of Energy-Charts (`api.energy-charts.info/v2/frequency`)
+ * The fetch function of the Energy-Charts source. When the API does not answer, it reads the hourly file of the web server
+ * (`file.ts`), which has the seconds of the same meter. It asks the API of Energy-Charts (`api.energy-charts.info/v2/frequency`)
  * for the grid frequency of the past minutes, through polite-crawler. The answer holds one value for each second. The
  * query holds only the region of the meter and times, so a request names no place of the watch.
  *
@@ -7,12 +8,14 @@
  * the series with no times. Thus a minute that two fetches give keeps its id, and the runtime keeps it one time.
  */
 
-import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createRequester, type DocumentFacts, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, readTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
-import { ENERGY_CHARTS_LICENSE, FREQUENCY_REGION, FREQUENCY_UNIT, minuteBody, minuteText, MINUTE_MS, SECONDS, SOURCE_ID } from "./map.ts";
+import { ENERGY_CHARTS_FILE_BASE_URL, filePath, readFile } from "./file.ts";
+import { ENERGY_CHARTS_FILE_LICENSE, ENERGY_CHARTS_LICENSE, FREQUENCY_REGION, FREQUENCY_UNIT, minuteBody, minuteText, MINUTE_MS, SOURCE_ID } from "./map.ts";
+import { completeMinutes, type Minute } from "./minutes.ts";
 
 /** The base URL of the API of Energy-Charts. */
 export const ENERGY_CHARTS_BASE_URL = "https://api.energy-charts.info";
@@ -39,6 +42,8 @@ export interface EnergyChartsFetchOptions {
   readonly userAgent: string;
   /** The base URL. The default is `ENERGY_CHARTS_BASE_URL`. A test gives a different URL. The fetch removes the slashes at its end. */
   readonly baseUrl?: string;
+  /** The base URL of the web server with the hourly files. The default is `ENERGY_CHARTS_FILE_BASE_URL`. A test gives a different URL. */
+  readonly fileBaseUrl?: string;
   /** The shortest time between two requests to the host, in milliseconds. The default is `MIN_INTERVAL_MS`. */
   readonly minIntervalMs?: number;
   /** The longest time of one request, in milliseconds. The default is 15000. */
@@ -174,7 +179,7 @@ export function readAnswer(reply: Reply, url: string, series: string, fetched: I
   ) {
     return { observations: [observation(reply.body)], complete: false, minutes: [] };
   }
-  const minutes = new Map<Instant, (number | null)[]>();
+  const rows: [Instant, number | null][] = [];
   const invalid = new Set<string>();
   for (const row of parsed["data"] as unknown[]) {
     const time = isRecord(row) ? secondOf(row["timestamp"]) : undefined;
@@ -183,16 +188,20 @@ export function readAnswer(reply: Reply, url: string, series: string, fetched: I
       invalid.add(JSON.stringify(row));
       continue;
     }
-    const minute = Math.floor(time / MINUTE_MS) * MINUTE_MS;
-    const values = minutes.get(minute) ?? Array.from({ length: SECONDS }, (): number | null => null);
-    // One second twice keeps the last row.
-    values[(time - minute) / 1000] = value;
-    minutes.set(minute, values);
+    rows.push([time, value]);
   }
-  // A minute that starts before `available_from` is a part of a minute: the query or the data starts in it.
-  const complete = [...minutes].filter(([minute]) => minute >= from && minute + MINUTE_MS - 1000 <= until).sort(([a], [b]) => a - b);
+  const complete = completeMinutes(rows, from, until);
   const bodies = new Set([...complete.map(([minute, values]) => minuteBody(minute, values)), ...invalid]);
   return { observations: [...bodies].map(observation), complete: invalid.size === 0, minutes: complete.map(([minute]) => minute) };
+}
+
+/**
+ * This function tells if the file covers a failure of the API. It covers a server that did not answer, a fault of the
+ * server and too many requests. A refusal tells of a change of the API that a person must read, so no file hides it. An answer
+ * with a good status and a body that does not parse can also tell of such a change. The caller does not ask for it.
+ */
+function isCovered({ kind }: FetchFailure): boolean {
+  return kind === "network" || kind === "timeout" || kind === "server" || kind === "rate-limited";
 }
 
 /**
@@ -205,21 +214,45 @@ export function readAnswer(reply: Reply, url: string, series: string, fetched: I
  * The cursor holds the oldest missing minute (`oldestMissing`), and the next query starts at that minute (`queryStart`).
  * Thus a gap of the meter that fills after more than `WINDOW_MINUTES` minutes comes in at the next fetch (AL-270).
  *
+ * When the API does not answer (`isCovered`), the fetch reads the hourly file of the web server. The reader keeps the file
+ * for a 304. The server writes the file each minute, so its minutes are in the delay of the API (`MEASURE_DELAY_MS`). The file holds at most the past 75 minutes. An older missing
+ * minute stays in the cursor, and the API gives it later. When the two servers fail, the failure tells of both.
+ *
  * A cut with no framing can look whole to the HTTP client. A cut answer does not parse, so it fails the fetch.
  */
 export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (input: EnergyChartsFetchInput, signal?: FetchSignal) => Promise<FetchOutcome> {
-  const requester = createRequester({
-    source: SOURCE_ID,
-    pace: options.pace,
-    transport: options.transport,
-    baseUrl: options.baseUrl ?? ENERGY_CHARTS_BASE_URL,
-    headers: { accept: "application/json", "user-agent": options.userAgent },
-    minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
-    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    limits: options.limits,
-  });
+  const requesterOf = (baseUrl: string) =>
+    createRequester({
+      source: SOURCE_ID,
+      pace: options.pace,
+      transport: options.transport,
+      baseUrl,
+      headers: { accept: "application/json", "user-agent": options.userAgent },
+      minIntervalMs: options.minIntervalMs ?? MIN_INTERVAL_MS,
+      ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+      limits: options.limits,
+    });
+  const requester = requesterOf(options.baseUrl ?? ENERGY_CHARTS_BASE_URL);
+  const files = createDocumentReader<readonly Minute[]>(requesterOf(options.fileBaseUrl ?? ENERGY_CHARTS_FILE_BASE_URL), { keep: "value" });
   const now = options.pace.now;
   const series = `${requester.baseUrl}${FREQUENCY_PATH}?region=${FREQUENCY_REGION}`;
+
+  /** This function reads the minutes from `start` in the hourly file, after the failure `failure` of the API. */
+  const covered = async (asked: Instant, start: Instant, failure: FetchFailure, signal: FetchSignal | undefined): Promise<FetchOutcome> => {
+    const file = await files.get({ path: filePath(asked), name: "the hourly file", what: "the hourly file of the grid frequency", parse: ({ body }) => readFile(body) }, signal);
+    const failed = (why: string): FetchOutcome => ({ ok: false, failure: { ...failure, message: `${failure.message}. The hourly file also failed: ${why}` } });
+    if (!file.ok) return failed(file.failure.message);
+    const { fetched, latency, url, status } = file;
+    const minutes = file.value.filter(([minute]) => minute >= start);
+    // The server stopped its writes. A pass with no minute hides the failure of the API.
+    if (minutes.length === 0) return failed(`it has no complete minute from ${minuteText(start)}`);
+    const observations = minutes.map(([minute, values]): Observation => {
+      const body = minuteBody(minute, values, ENERGY_CHARTS_FILE_LICENSE);
+      const contentType = "application/json";
+      return { id: observationId({ source: SOURCE_ID, contentType, url: series, body }), source: SOURCE_ID, fetched, contentType, body, transport: { url, status, latency } };
+    });
+    return { ok: true, observations, complete: true, cursor: cursorOf(oldestMissing(start, minutes.map(([minute]) => minute))) };
+  };
 
   return async (input, signal) => {
     const asked = now();
@@ -228,7 +261,7 @@ export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (inp
     const document = await readDocument(requester, { path: queryPath(asked, start), what: "the grid frequency of the past minutes", parse }, undefined, signal);
     // An empty window is a gap of the meter, not a refusal (AL-269). The canary tells of the old series.
     if (!document.ok && isEmptyWindow(document.requested?.answer?.reply)) return { ok: true, observations: [], complete: true, cursor: cursorOf(start) };
-    if (!document.ok) return { ok: false, failure: document.failure };
+    if (!document.ok) return document.requested !== undefined && isCovered(document.failure) ? covered(asked, start, document.failure, signal) : { ok: false, failure: document.failure };
     const read = document.value;
     const cursor = read.minutes.length === 0 && !read.complete ? {} : { cursor: cursorOf(oldestMissing(start, read.minutes)) };
     return { ok: true, observations: read.observations, complete: read.complete, ...cursor };

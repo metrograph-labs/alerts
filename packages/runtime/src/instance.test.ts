@@ -99,7 +99,8 @@ import { CLOCK_SKEW_LIMIT, COPY_TOKEN_KEY, EXCHANGE_EVERY, EXCHANGE_LIMIT } from
 import { NEWS_MODEL_KEYS } from "./news-ask.ts";
 import { overdueLimit } from "./delivery.ts";
 import type { ShapeKeeper, ShapeOutcome } from "./shapes.ts";
-import { CATALOG_REFRESH, type TransitCache, type TransitOutcome } from "./transit.ts";
+import { FETCHES_AT_ONCE } from "./runtime.ts";
+import { CATALOG_REFRESH, MAX_TRANSIT_FEEDS, type TransitCache, type TransitOutcome } from "./transit.ts";
 import { nextFetch } from "./view.ts";
 import { createTellIntake, TELL_DESCRIPTOR } from "./tell-intake.ts";
 import { createReportIntake, readReportFile, REPORT_DESCRIPTOR, REPORT_FILE, REPORT_SOURCE, type ReportInput } from "./report-intake.ts";
@@ -840,7 +841,8 @@ describe("openInstance", () => {
     const gate = quotaGate(PUSHOVER_QUOTA, { key: "pushover:app", now: () => T0 });
     gate.note({ remaining: 1_000 });
     const notices = quotaGate(PUSHOVER_RESERVE_NOTICES, { key: "pushover:reserve-notices", now: () => T0 });
-    const watching: AlertConfig = { ...CONFIG, people: CONFIG.people.map((entry) => ({ ...entry, watch: { ...entry.watch, subjects: [{ system: "alerts.channel" }] } })) };
+    // With no hold time for a quota line, the low quota is a message too. By the default rule, it waits in the digest.
+    const watching: AlertConfig = { ...CONFIG, systemHolds: [{ kinds: ["system.quota"], hold: 0 }], people: CONFIG.people.map((entry) => ({ ...entry, watch: { ...entry.watch, subjects: [{ system: "alerts.channel" }] } })) };
     const { clock, instance, server } = await open(undefined, watching, undefined, undefined, { pushoverQuota: gate, pushoverReserveNotices: notices });
     // The two quota lines have one level and one time, thus the throttle keeps the one with the smaller id. An id is a hash
     // that holds the time of the line. This start time gives the line of the reserve the smaller id.
@@ -1526,6 +1528,15 @@ describe("openInstance", () => {
       const cache: TransitCache = { read: () => written.at(-1) ?? copy, write: (next) => void written.push(next) };
       return { cache, written };
     };
+
+    it("starts each fetch of a live copy at once: a copy with the most transit feeds has far fewer sources than FETCHES_AT_ONCE (AL-136)", () => {
+      const near = Array.from({ length: MAX_TRANSIT_FEEDS + 1 }, (_, index) => row(`mdb-${String(9100 + index)}`, `https://transit.example.test/${String(index)}.pb`, [-99, 28, -98, 29]));
+      const { cache } = cacheOf({ text: [HEADER, ...near, ""].join("\n"), fetched: T0 });
+      const { instance } = open(store({ ...SECRETS, [BOM_SWS_KEY]: "bom", [EIA_KEY]: "eia", [CLOUDFLARE_RADAR_KEY]: "radar" }), CONFIG, 0, TEST_FETCH_LIMIT, { transit: cache });
+      expect(instance.transit?.chosen.feeds).toHaveLength(MAX_TRANSIT_FEEDS);
+      // The persons choose the status pages. Thus the largest copy reads each page too. The factor covers the sources of the settings of a copy.
+      expect(4 * (instance.runtime.config.sources.length + STATUS_PAGES.length)).toBeLessThan(FETCHES_AT_ONCE);
+    });
 
     it("reads each transit feed of the copy whose box meets a place, and no request holds a position", async () => {
       const net = network();

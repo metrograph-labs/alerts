@@ -41,8 +41,9 @@ const CONTIGUOUS_OFFICES: readonly string[] = [
 ].flatMap((region) => region.split(" "));
 
 /**
- * The VTEC office of each office id with three letters. The list has the 122 forecast offices of the NWS and the national
- * centers that send events with a VTEC string. The office of San Juan has two ids: the NWS uses `SJU`, and IEM uses `JSJ`.
+ * The VTEC office of each office id with three letters. The list has the 122 forecast offices of the NWS and the service
+ * office of Pago Pago. It also has the national centers that send events with a VTEC string. The office of San Juan has two
+ * ids: the NWS uses `SJU`, and IEM uses `JSJ`. The list of the NWS API has two ids for Pago Pago, and IEM uses `STU`.
  */
 export const VTEC_OFFICES: ReadonlyMap<string, string> = new Map([
   ...CONTIGUOUS_OFFICES.map((id): [string, string] => [id, `K${id}`]),
@@ -56,6 +57,9 @@ export const VTEC_OFFICES: ReadonlyMap<string, string> = new Map([
   // San Juan
   ["JSJ", "TJSJ"],
   ["SJU", "TJSJ"],
+  // Pago Pago in American Samoa
+  ["PPG", "NSTU"],
+  ["STU", "NSTU"],
   // The National Hurricane Center and the Storm Prediction Center
   ["NHC", "KNHC"],
   ["WNS", "KWNS"],

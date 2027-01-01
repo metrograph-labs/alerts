@@ -475,6 +475,8 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       const routesNow = async (): Promise<StepRoutes> => {
         const key = { state: context.state(), writes, flying: flying.size };
         if (lastRoutes !== undefined && lastRoutes.state === key.state && lastRoutes.writes === key.writes && lastRoutes.flying === key.flying) return lastRoutes.value;
+        // The old routes go before the new ones come, thus the heap does not hold the two at one time (AL-155).
+        lastRoutes = undefined;
         const value = await routesOf(key.state);
         lastRoutes = { ...key, value };
         return value;
@@ -607,7 +609,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       sent.push(...fresh.map(({ delivery }) => delivery));
 
       // 1. The polls. An acknowledgment changes the escalations, thus the routes come again after it.
-      const first = await named("delivery: routes", routesNow);
+      let first: StepRoutes | undefined = await named("delivery: routes", routesNow);
       const due: { readonly delivery: Delivery; readonly release: () => void }[] = [];
       for (const delivery of first.routes.flatMap((entry) => entry.polls).filter(kept)) {
         if (!((polled.get(delivery.key) ?? Number.NEGATIVE_INFINITY) + options.pollEvery <= at && ready("status", delivery.key))) continue;
@@ -628,8 +630,12 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       });
       write(acks);
       const acknowledged = acks.map((event) => event.acknowledgment);
-      const capped = acknowledged.length === 0 ? first : await named("delivery: routes", routesNow);
-      const routes = capped.routes;
+      let capped: StepRoutes | undefined = first;
+      first = undefined;
+      if (acknowledged.length > 0) {
+        capped = undefined;
+        capped = await named("delivery: routes", routesNow);
+      }
 
       // 2. The start of each new escalation, before its first send. The end of each person that the incident no longer
       // reaches, before its cancels: the routes of each level of the person give the same end, and the log keeps it once.
@@ -638,7 +644,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       const { priors } = options;
       write(startEvents(capped.starts, priors, at));
       const ending = new Map<string, EscalationEnd>();
-      for (const entry of routes) if (entry.freshEnd && entry.end !== undefined) ending.set(endId(entry), entry.end);
+      for (const entry of capped.routes) if (entry.freshEnd && entry.end !== undefined) ending.set(endId(entry), entry.end);
       write([...ending].map(([id, end]) => ({ ...envelope("escalation-end", id, at), end })));
       // The holds of the send limit, after the start of each escalation. A held escalation has no send in this step. One event
       // tells the hold of each person of an incident and a level. Thus a burst gives as many events for 1,000 persons as for one.
@@ -655,7 +661,7 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
         const found = reportLookup(context.state().merge);
         return told.flatMap((incident) => incident.reports.flatMap((id) => found(id) ?? []));
       };
-      for (const entry of routes) {
+      for (const entry of capped.routes) {
         for (const send of entry.plan.sends.filter(kept)) {
           const key = messageKey(send);
           const flight = flying.get(key);
@@ -999,6 +1005,9 @@ export function createDispatcher(options: DeliveryOptions, context: DeliveryCont
       write([...closed].filter((copy) => Object.hasOwn(unended, copy)).map((copy) => ({ ...envelope("settled", `settled:${copy}`, clock.now()), copy })));
       closed.clear();
 
+      // The sends that wait for a place on their channel stay in the routes: a burst at `life-safety` has one for each incident and
+      // person. Thus the step releases its first routes before it makes the last ones.
+      capped = undefined;
       const last = await routesNow();
       const after = last.routes;
       const open = after.flatMap((entry) => entry.polls).filter(kept);

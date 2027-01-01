@@ -100,6 +100,12 @@ describe("mapObservation", () => {
     expect(report.correlation).toEqual([{ system: "vtec", id: "TJSJ.SU.Y.0013.2026" }]);
   });
 
+  it("gives an event of Pago Pago the id of its office, with no K", () => {
+    const report = mapOne(observationOfRow({ ...ROW, wfo: "STU", ugc: "ASZ001" }));
+    expect(report.sender).toBe("NSTU");
+    expect(report.correlation).toEqual([{ system: "vtec", id: "NSTU.FF.W.0108.2026" }]);
+  });
+
   it("keeps the report of an unknown office, with no VTEC key and no page, and tells of the office", () => {
     const observation = observationOfRow({ ...ROW, wfo: "ZZZ" });
     const { reports, problems } = mapObservation(observation);
