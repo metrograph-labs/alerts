@@ -3,8 +3,9 @@ import type { AssessPolicy, Assessment, ChannelDescriptor, ChannelId, Incident, 
 import { SEVERITY_ORDER } from "./contracts.ts";
 import { TAXONOMY } from "./taxonomy.ts";
 import { DEFAULT_ASSESS_POLICY, assess } from "./assess.ts";
-import { personInterests } from "./config.ts";
+import { type AlertConfig, personInterests } from "./config.ts";
 import { BASE_DEFAULTS } from "./interest-defaults.ts";
+import { passPlaces } from "./moving.ts";
 import { DEFAULT_RELEVANCE_POLICY, graphForSize } from "./relevance.ts";
 import { assessPolicySchema, assessmentSchema, personWatchSchema } from "./schemas.ts";
 
@@ -139,6 +140,34 @@ describe("the routing by the relevance (AL-35 step 5)", () => {
     expect(run(near, watcher(offHome)).level).toBe("life-safety");
     // A match by the codes is in each range.
     expect(run(incident(), watcher(offHome, { mandatory: [{ place: home, on: true, rangeKm: 0 }] })).level).toBe("life-safety");
+  });
+
+  it("joins a moving place at a fresh fix to the places of the rule, with its own range and its age limit", () => {
+    const phone = "place-phone" as PlaceId;
+    const now = Date.UTC(2026, 10, 16, 18, 0);
+    const minute = 60_000;
+    const config = {
+      places: [
+        { id: home, label: "Home", at: point, codes: [], bufferKm: 10 },
+        { id: phone, label: "Phone", codes: [], bufferKm: 10, moving: { device: "ph", maxAgeMinutes: 30 } },
+      ],
+    } as unknown as AlertConfig;
+    // The last fix is 200 km north of the home, and the edge of the warning is 5 km from the fix.
+    const warning = incident({ areas: [north(206)] });
+    const at = (ageMinutes: number, rangeKm: number): Assessment => {
+      const fix = { place: phone, at: north(200).center, accuracyKm: 0.5, observedAt: now - ageMinutes * minute };
+      const pass = passPlaces(config, new Map([[phone, fix]]), now, () => []);
+      const mandatory = [{ place: home, on: true, rangeKm: 8 }, { place: phone, on: true, rangeKm }];
+      return assess(warning, watcher(graph([]), { places: [home, phone], mandatory }), pass, DEFAULT_ASSESS_POLICY, now);
+    };
+    const fresh = at(5, 8);
+    expect(fresh.level).toBe("life-safety");
+    expect(fresh.places).toEqual([phone]);
+    expect(fresh.reasons).toContainEqual(expect.objectContaining({ kind: "reach", mandatory: [phone] }));
+    // The range of the rule of the moving place is its own: the range of the home does not help it.
+    expect(at(5, 2).level).toBe("none");
+    expect(at(30, 8).level).toBe("life-safety");
+    expect(at(31, 8).level).toBe("none");
   });
 
   it("falls back to the places and records a fault when the relevance fails", () => {

@@ -14,6 +14,7 @@ type Row = readonly [kind: string, significance: string | null, label: string];
 
 interface Lock {
   readonly offices: Readonly<Record<string, string>>;
+  readonly publishedOffices: { readonly ids: readonly string[]; readonly noVtecOffice: readonly string[] };
   readonly phenomena: Readonly<Record<string, readonly [kind: string, label: string]>>;
   readonly significance: Readonly<Record<string, string>>;
   readonly stageWords: Readonly<Record<string, string>>;
@@ -34,6 +35,14 @@ const rows = (table: Readonly<Record<string, EventCode>>): Record<string, Row> =
 describe("the lock of the tables", () => {
   it("holds each office with its VTEC id", () => {
     expect(Object.fromEntries(VTEC_OFFICES)).toEqual(LOCK.offices);
+  });
+
+  it("knows each office of the published list of the NWS API, or names it as an id with no VTEC office", () => {
+    const published = LOCK.publishedOffices.ids.flatMap((line) => line.split(" "));
+    expect(new Set(published).size).toBe(133);
+    expect(published.filter((id) => !VTEC_OFFICES.has(id)).sort()).toEqual(LOCK.publishedOffices.noVtecOffice);
+    // The other direction: an id of the table that is not in the list is the IEM id of San Juan or a national center.
+    expect([...VTEC_OFFICES.keys()].filter((id) => !published.includes(id)).sort()).toEqual(["AAQ", "HEB", "JSJ", "NHC", "WNS"]);
   });
 
   it("holds each phenomenon, each significance letter and each stage word", () => {
