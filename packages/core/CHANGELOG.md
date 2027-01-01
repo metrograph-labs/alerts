@@ -1,5 +1,13 @@
 # @mark1russell7/alerts
 
+## 0.14.2
+
+### Patch Changes
+
+- 74b4dd6: A notice of the system itself goes to the daily digest first. It goes to the phone when its fault holds for the time of its rule, or when a warning cannot go out. The rules are data: `DEFAULT_SYSTEM_HOLDS`, the type `SystemHold`, the schema `systemHoldSchema` and the function `systemHoldOf`. The configuration has the new optional field `systemHolds`. The snapshot of `systemReports` takes the rules in the new optional field `holds`, and without it each report stays as before. New optional fields: `down` and `candidates` of the snapshot and `holdAt` of the step. New constants: `HOLD_PARAMETER`, `SYSTEM_HOLD`, `FUNCTION_HOLD` and `BLOCKED_HOLD`. A digest also tells each fault that ended in its hold time.
+- afe696f: The coverage of the shown paths of a relevance comes from one shared function, `setsReliability` of `@mark1russell7/rigor-statistics`. The range of `@mark1russell7/collections` goes to `^0.14.0` for it. The last digits of `why.coverage` can differ, because the function multiplies the chances in a different order. PATCH: the public API does not change.
+- 1e246f6: One function gives the state of a region code. New: `stateOfCode`. It reads the systems `state`, `ugc`, `ugc-fire`, `same`, `fips` and `iso3166`. The states of a watch and the county rule of an assessment use it, so a state code that is not a state is no state of a watch. `STATE_FIPS` and `STATE_POSTAL` now have the three countries of the free association: `FM` (64), `MH` (68) and `PW` (70).
+
 ## 0.14.1
 
 ### Patch Changes
