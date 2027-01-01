@@ -425,7 +425,7 @@ export const STAGE_CPU_WEIGHT = 10;
  * - Next to a live runtime (no `free`), the scope caps the memory of the program at a share of the memory of the host.
  *   Thus a stage on a small host pays for its own memory with its own pages, and the live runtime keeps its pages.
  * - With the runtime down, `free` is the free memory of the host, and the cap is that memory less the reserve of the host.
- *   The cap is never below the share. On 2026-12-30 an install on a host of 768 MB stood at the cap of 192 MB for 6
+ *   The cap is the share or more. On 2026-12-30 an install on a host of 768 MB stood at the cap of 192 MB for 6
  *   minutes, with most of the memory free. With a cap of 460 MB, a full install was approximately 1 minute.
  *
  * `totalMemory` is in bytes. `free` and `reserve` are in MiB, and the default reserve is `FOLD_HEAP_RESERVE`.
