@@ -51,7 +51,10 @@ export const DEFAULT_SYSTEM_HOLDS: readonly SystemHold[] = [
   { kinds: ["system"], hold: SYSTEM_HOLD },
 ];
 
-/** This function gives the hold time of a kind: the time of the first rule with a prefix of the kind. With no such rule, it gives 0. */
-export function systemHoldOf(holds: readonly SystemHold[], kind: string): Duration | "digest" {
-  return holds.find((rule) => hasKind(rule.kinds, kind))?.hold ?? 0;
+/**
+ * This function gives the hold time of a notice: the time of the first rule with a prefix of one of its kinds. With no such rule,
+ * it gives 0.
+ */
+export function systemHoldOf(holds: readonly SystemHold[], ...kinds: readonly string[]): Duration | "digest" {
+  return holds.find((rule) => kinds.some((kind) => hasKind(rule.kinds, kind)))?.hold ?? 0;
 }

@@ -886,10 +886,12 @@ Thus a notice of the system goes to the daily digest first. It goes to the phone
 - The facts of the line have the start in the field `hold`. Thus a restart does not start the hold time again.
 - The hold time of a source that is down starts at its first failed read. A source that is up again in its clear time stays in the digest, and its next fault gets a new hold time.
 - A line that told its real severity before gets no second message.
-- A source gets no message of its own while an urgent line of the coverage tells of the loss of its kinds.
+- A source gets no message of its own while a line of the coverage tells of a loss that the source is a part of. A gap of the configuration or a loss of other sources hides no source.
+- Two losses of one start are one fault. When one of them has no source up, the two losses go to the phone in one message after 5 minutes.
+- A rule for `system.coverage.life-safety` applies to each kind of danger to life.
 - A fault that ends in its hold time is in the next digest, with the words "It ended.".
 - The snapshot of `systemReports` takes the rules in the optional field `holds`. Without it, each report has its real severity at once, and only a loss of the coverage has a hold time.
-- The counter `alerts.system.reports` counts the reports by their state (`held`, `told` or `ended`) and the class of their kind. It names no source and no place.
+- The counter `alerts.system.reports` counts the reports by their state and the class of their kind. The state is `held`, `told`, `digest` (a notice that is always minor) or `ended`. The counter names no source and no place.
 
 ### Lateness across sources
 

@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import { COPY_SUBJECT, SOURCE_SUBJECT, type ChannelId, type ChannelProcedures, type EscalationPolicy, type Level, type LoopBlock, type Message, type ObservationId, type PersonId, type PlaceId, type Recipient, type Report, type SourceId, type SourceProcedures, type SystemHold, type WatchedPlace } from "@mark1russell7/alerts";
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { afterEach, describe, expect, it } from "vitest";
 import { openRuntimeLog } from "./log.ts";
 import { openRuntime } from "./runtime.ts";
@@ -152,12 +153,28 @@ describe("a replay of the night of 2027-01-01", () => {
   it("counts the reports of the system by their state and their class, and names no source", async () => {
     const { reports } = await replay({ down: {}, blocks: [["03:10", 1_000], ["05:10", 31_000]], until: "07:00" });
     const reader = new PullMetricReader();
-    countSystem(reports, new MeterProvider({ readers: [reader] }).getMeter("test"));
+    // A notice that is always minor does not count as told.
+    const minor: Report = { ...reports[0]!, kind: { code: "system.clock.step", label: "Step of the clock" }, severity: "minor", parameters: {} };
+    countSystem([...reports, minor], new MeterProvider({ readers: [reader] }).getMeter("test"));
     const { readings } = await collectReadings(reader, at("07:00"));
     expect(readings.map(({ series, value }) => [series, value]).sort()).toEqual([
+      [`${SYSTEM_REPORTS_METRIC}{alerts.system.class="clock",alerts.system.state="digest"}`, 1],
       [`${SYSTEM_REPORTS_METRIC}{alerts.system.class="loop",alerts.system.state="ended"}`, 2],
       [`${SYSTEM_REPORTS_METRIC}{alerts.system.class="loop",alerts.system.state="held"}`, 1],
       [`${SYSTEM_REPORTS_METRIC}{alerts.system.class="loop",alerts.system.state="told"}`, 1],
     ]);
+  });
+
+  it("counts the reports in each pass of the runtime", async () => {
+    const capture = captureTelemetry();
+    const remove = capture.register();
+    try {
+      await replay({ down: {}, blocks: [["03:10", 1_000]], until: "03:20" });
+      const points = (await capture.metricPoints()).filter((point) => point.name === SYSTEM_REPORTS_METRIC && point.attributes["alerts.system.class"] === "loop");
+      expect(points.map((point) => [point.attributes["alerts.system.state"]])).toEqual([["held"]]);
+    } finally {
+      remove();
+      await capture.shutdown();
+    }
   });
 });

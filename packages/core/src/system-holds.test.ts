@@ -106,11 +106,44 @@ describe("the hold time of a source that is down", () => {
     expect(up.reports).toEqual([]);
   });
 
-  it("gives no message of its own while an urgent loss of its kinds tells of it", () => {
-    const loss = { health: [healthOf("failing", T0)], coverage: [gap(0)], losses: [{ place, kind: TORNADO, since: T0 }], stops: [{ place, kind: TORNADO, since: T0 }] };
-    const lines = after(loss, T0 + MINUTE);
-    const late = systemReports(after(loss, T0 + DEFAULT_COVERAGE_HOLD, lines), snapshot(loss), T0 + 2 * SYSTEM_HOLD);
-    expect(late.reports).toEqual([]);
+  describe("with an urgent line of the coverage", () => {
+    const loss = { health: [healthOf("failing", T0)], down: new Map([[LINE.id, T0]]), coverage: [gap(0)], losses: [{ place, kind: TORNADO, since: T0 }], stops: [{ place, kind: TORNADO, since: T0 }] };
+    const candidates = [{ place, kind: TORNADO, sources: [LINE.id, "radio" as SourceId] }];
+    // The grades of the health reports after the hold time of a source, for a loss that went to the phone before.
+    const own = (fields: Partial<SystemSnapshot>): unknown[] => {
+      const lines = after(fields, T0 + DEFAULT_COVERAGE_HOLD, after(fields, T0 + MINUTE));
+      return grades(systemReports(lines, snapshot(fields), T0 + 2 * SYSTEM_HOLD).reports.filter((report) => report.kind.code === "system.health.failing"));
+    };
+    const TOLD = [["update", "moderate", undefined]];
+
+    it("gives no message of its own when the line tells of the loss of its kinds", () => {
+      expect(own({ ...loss, candidates })).toEqual([]);
+      expect(own({ ...loss, coverageGroups: true, candidates })).toEqual([]);
+    });
+
+    it("gives its message when the source is not a part of the loss", () => {
+      expect(own({ ...loss, candidates: [{ place, kind: TORNADO, sources: ["radio" as SourceId] }] })).toEqual(TOLD);
+      // The source stopped after the message of the loss went out.
+      const before = T0 - 30 * MINUTE;
+      expect(own({ ...loss, candidates, losses: [{ place, kind: TORNADO, since: before }], stops: [{ place, kind: TORNADO, since: before }] })).toEqual(TOLD);
+      // A gap of the configuration has no start.
+      const { losses: _, stops: __, ...standing } = loss;
+      expect(own({ ...standing, candidates, losses: [] })).toEqual(TOLD);
+    });
+
+    it("gives its message when a group of other kinds has a gap that is not of the source", () => {
+      const other = (kind: string): Coverage => ({ ...gap(0), kind });
+      const fields = {
+        ...loss,
+        coverageGroups: true,
+        coverage: [other("transport.road"), other("transport.rail")],
+        losses: [{ place, kind: "transport.road", since: T0 }],
+        stops: [{ place, kind: "transport.road", since: T0 }],
+        candidates: [{ place, kind: "transport.road", sources: [LINE.id] }],
+      };
+      expect(own(fields)).toEqual(TOLD);
+      expect(own({ ...fields, coverage: [other("transport.road")] })).toEqual([]);
+    });
   });
 });
 
@@ -136,6 +169,29 @@ describe("the hold time of a loss of the coverage", () => {
     expect(grades(systemReports(lines, moved, stop + DEFAULT_COVERAGE_HOLD).reports)).toEqual([["update", "severe", undefined]]);
   });
 
+  it("is one for the losses of one fault: a loss that leaves a source up is in the message of a full loss", () => {
+    const FIRE = "fire.wildfire";
+    const both = snapshot({
+      coverageGroups: true,
+      coverage: [gap(0), { ...gap(1), kind: FIRE }],
+      losses: [{ place, kind: TORNADO, since: T0 }, { place, kind: FIRE, since: T0 }],
+      stops: [{ place, kind: TORNADO, since: T0 }],
+    });
+    const held = systemReports(NO_SYSTEM_LINES, both, T0 + MINUTE).lines;
+    const told = systemReports(held, both, T0 + DEFAULT_COVERAGE_HOLD);
+    expect(told.reports.filter((report) => report.severity === "severe").map((report) => report.parameters["kinds"])).toEqual([[FIRE, TORNADO]]);
+    expect(systemReports(told.lines, both, T0 + SYSTEM_HOLD).reports).toEqual([]);
+    // A loss with a different start is a different fault. It keeps its own hold time.
+    const later = { ...both, losses: [{ place, kind: TORNADO, since: T0 }, { place, kind: FIRE, since: T0 + MINUTE }] };
+    const first = systemReports(systemReports(NO_SYSTEM_LINES, later, T0 + MINUTE).lines, later, T0 + DEFAULT_COVERAGE_HOLD);
+    expect(first.reports.filter((report) => report.severity === "severe").map((report) => report.kind.code)).toEqual([`system.coverage.${TORNADO}`]);
+  });
+
+  it("follows a rule of the kind of the group of the dangers to life", () => {
+    const holds: readonly SystemHold[] = [{ kinds: ["system.coverage.life-safety"], hold: 0 }, ...DEFAULT_SYSTEM_HOLDS];
+    expect(grades(systemReports(NO_SYSTEM_LINES, snapshot({ ...partial, holds }), T0 + MINUTE).reports)).toEqual([["alert", "severe", undefined]]);
+  });
+
   it("ends at once during a threat of the kind", () => {
     const threatened = snapshot({ ...partial, threats: [{ place, kind: TORNADO }] });
     expect(grades(systemReports(NO_SYSTEM_LINES, threatened, T0 + MINUTE).reports)).toEqual([["alert", "severe", undefined]]);
@@ -158,5 +214,19 @@ describe("the hold time of other notices", () => {
     expect(first.reports[0]).toMatchObject({ kind: { code: "system.copy.oom" }, severity: "minor", urgency: "future", parameters: { [HOLD_PARAMETER]: [String(T0)] } });
     expect(first.holdAt).toBeUndefined();
     expect(systemReports(first.lines, snapshot({ memory }), T0 + 20 * SYSTEM_HOLD).reports).toEqual([]);
+  });
+
+  it("sends a drift to the phone at its time, also when the check has no read after a restart", () => {
+    const check = { name: "daily", since: T0, maxAge: 48 * SYSTEM_HOLD };
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ drift: [{ ...check, read: { at: T0, changes: 1, steps: ["step.one"] } }] }), T0);
+    expect(grades(first.reports)).toEqual([["alert", "minor", String(T0)]]);
+    expect(grades(systemReports(first.lines, snapshot({ drift: [check] }), T0 + SYSTEM_HOLD).reports)).toEqual([["update", "moderate", undefined]]);
+  });
+
+  it("keeps a second recovery of the log in the digest, also when the first one lost no event", () => {
+    const whole = { at: T0, quarantine: "q1", kept: 3, lost: 0, whole: true };
+    const first = systemReports(NO_SYSTEM_LINES, snapshot({ recoveries: [whole] }), T0);
+    const second = systemReports(first.lines, snapshot({ recoveries: [whole, { at: T0 + MINUTE, quarantine: "q2", kept: 2, lost: 1, whole: false }] }), T0 + MINUTE);
+    expect(grades(second.reports)).toEqual([["update", "minor", String(T0 + MINUTE)]]);
   });
 });

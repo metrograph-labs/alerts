@@ -5743,6 +5743,7 @@ export interface SystemSnapshot {
   readonly coverageHold?: Duration;
   readonly holds?: readonly SystemHold[];
   readonly down?: ReadonlyMap<SourceId, Instant>;
+  readonly candidates?: readonly CoverageCandidates[];
   readonly lateness?: readonly Lateness[];
   readonly quotas?: readonly ChannelQuota[];
   readonly balances?: readonly ProviderBalance[];
@@ -7728,7 +7729,7 @@ export declare const subjectWatchSchema: z.ZodType<SubjectWatch, SubjectWatch>;
 export declare function surpriseOf(units: readonly SignalUnit[], histories: readonly SignalHistory[], minReads?: number): Surprise;
 
 ### build/index.d.ts#systemHoldOf
-export declare function systemHoldOf(holds: readonly SystemHold[], kind: string): Duration | "digest";
+export declare function systemHoldOf(holds: readonly SystemHold[], ...kinds: readonly string[]): Duration | "digest";
 
 ### build/index.d.ts#systemHoldSchema
 export declare const systemHoldSchema: z.ZodType<SystemHold, SystemHold>;
