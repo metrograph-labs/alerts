@@ -7,7 +7,7 @@ import { ageCanary, newestObserved, type CanaryResult, type Instant, type Observ
 import { isRecord } from "@mark1russell7/optional/read";
 
 import { MEASURE_DELAY_MS } from "./descriptor.ts";
-import { minuteStart, MINUTE_MS } from "./map.ts";
+import { ENERGY_CHARTS_FILE_LICENSE, minuteStart, MINUTE_MS } from "./map.ts";
 
 /**
  * The largest age of the start of the newest complete minute at its fetch. At a fetch, the newest complete minute
@@ -27,7 +27,8 @@ function startOf(observation: Observation): Instant | undefined {
 
 /**
  * This function examines the observations of one fetch against the canary. The check passes when the start of the
- * newest minute is at most `NEWEST_MAX_AGE_MS` older than its fetch. The function is pure.
+ * newest minute is at most `NEWEST_MAX_AGE_MS` older than its fetch. The reason names the hourly file when the minutes come
+ * from it, because the API did not answer then. The function is pure.
  */
 export function checkCanary(observations: readonly Observation[]): CanaryResult {
   const newest = newestObserved(observations, startOf);
@@ -35,5 +36,6 @@ export function checkCanary(observations: readonly Observation[]): CanaryResult 
   if (observations.length === 0) return { pass: false, reason: "the fetch has no complete minute of the grid frequency: the meter has a gap", late: true };
   if (newest === undefined) return { pass: false, reason: "the fetch has no complete minute of the grid frequency" };
   const text = new Date(newest.time).toISOString().replace(".000Z", "Z");
-  return ageCanary({ item: `the newest minute of the grid frequency starts at ${text}`, newest: newest.time, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
+  const cover = observations.some(({ body }) => body.includes(ENERGY_CHARTS_FILE_LICENSE)) ? " in the hourly file, because the API did not answer," : "";
+  return ageCanary({ item: `the newest minute of the grid frequency${cover} starts at ${text}`, newest: newest.time, fetched: newest.fetched, limit: NEWEST_MAX_AGE_MS });
 }
