@@ -255,6 +255,7 @@ In this repository, a draft pull request starts only the fast checks: `ci.yml`, 
 - A change of `pnpm-lock.yaml` starts a gate only when it changes a package that the programs of the gate load.
 - To list the inputs of each gate, start `node packages/testkit/scripts/gate-plan.ts --list`. A new gate gets a row in `GATES` of `packages/testkit/src/gate-plan.ts`.
 - "Faults OK" and "Start gate OK" are not on a draft, thus the ruleset does not let it merge. On a ready pull request, they run each time, and they fail when the plan fails.
+- The start gate has two looks. When only the noise of the paired claims stops the first look, it measures the same count of new runs one time. Then it decides with the runs of both looks, and the two looks share one error budget.
 - Each other summary job runs only when its gate starts. A skipped job passes a check of the ruleset, and it takes no runner.
 - To start one gate by hand, start `gates.yml` with `workflow_dispatch`. Set its input `gate` to `faults`, `nwr`, `blocks` or `merge`.
 
