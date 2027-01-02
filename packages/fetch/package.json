@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./events": "./src/events.ts",
+    "./testing": "./src/testing.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -18,10 +19,12 @@
   },
   "dependencies": {
     "@mark1russell7/alerts": "workspace:*",
+    "@mark1russell7/algebra": "^0.9.9",
+    "@mark1russell7/files": "^0.1.0",
     "@mark1russell7/optional": "^1.5.0",
     "@mark1russell7/rigor-statistics": "^0.2.30",
-    "@mark1russell7/text": "^0.0.18",
-    "@procedures/http": "^0.68.19",
+    "@mark1russell7/text": "^0.2.0",
+    "@procedures/http": "^0.75.1",
     "polite-crawler": "^0.8.1"
   },
   "devDependencies": {

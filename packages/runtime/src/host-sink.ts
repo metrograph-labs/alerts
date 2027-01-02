@@ -8,6 +8,7 @@
  * - The store must keep the metric points for 9 days or more. A shorter history gives no floor.
  */
 import { observationId, type Duration, type Instant, type Reading } from "@mark1russell7/alerts";
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { errorMessage } from "@mark1russell7/text";
 import { SpanStatusCode, trace, type Tracer } from "@opentelemetry/api";
 import { send, statusLine, type Pace, type Transport } from "polite-crawler/api";
@@ -51,7 +52,7 @@ export function hostSinkQueries(address: string, copy: string, from: Instant, to
   for (let start = from; start <= to; start += HOST_SINK_POINTS * HOST_SINK_STEP) {
     const end = Math.min(to, start + (HOST_SINK_POINTS - 1) * HOST_SINK_STEP);
     const search = new URLSearchParams({ query, start: String(start / 1000), end: String(end / 1000), step: String(HOST_SINK_STEP / 1000) });
-    urls.push(`${address.replace(/\/+$/u, "")}/api/v1/query_range?${search.toString()}`);
+    urls.push(`${withoutEndSlash(address)}/api/v1/query_range?${search.toString()}`);
   }
   return urls;
 }

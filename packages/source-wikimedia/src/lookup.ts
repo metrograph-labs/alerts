@@ -46,7 +46,7 @@ export function readItems(answer: unknown): Item[] | undefined {
 
 /** This function asks Wikidata for the items of the articles of one wiki. */
 export async function askItems(requester: Requester, wiki: string, titles: readonly string[], signal?: FetchSignal): Promise<Looked<Item[]>> {
-  const requested = await requester.get({ path: itemsPath(wiki, titles), what: "the items of the busy articles" }, signal);
+  const requested = await requester.send({ path: itemsPath(wiki, titles), what: "the items of the busy articles" }, signal);
   if (!requested.ok) return requested;
   const items = readItems(parsed(requested.answer.reply.body));
   return items === undefined ? { ok: false, failure: { kind: "server", message: "the answer of Wikidata has no list of items: the format changed" } } : { ok: true, value: items };
@@ -73,7 +73,7 @@ export function historyPath({ project, title }: Article, now: number): string {
 
 /** This function asks for the normal rate of one article, in human edits for each hour. An article with no history has the rate 0. */
 export async function askNormal(requester: Requester, article: Article, now: number, signal?: FetchSignal): Promise<Looked<number>> {
-  const requested = await requester.get({ path: historyPath(article, now), what: "the edit history of one article" }, signal);
+  const requested = await requester.send({ path: historyPath(article, now), what: "the edit history of one article" }, signal);
   // The metrics API gives 404 for an article with no edit in the time.
   if (!requested.ok) return requested.answer?.reply.status === 404 ? { ok: true, value: 0 } : requested;
   const answer = parsed(requested.answer.reply.body);

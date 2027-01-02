@@ -253,6 +253,7 @@ describe("the steps of the heartbeat", () => {
     expect(pingUrl(URL_OF_CHECK, "success")).toBe(URL_OF_CHECK);
     expect(pingUrl(URL_OF_CHECK, "fail")).toBe(`${URL_OF_CHECK}/fail`);
     expect(pingUrl("https://hc-ping.com/key/alerts-runtime/?create=1", "fail")).toBe("https://hc-ping.com/key/alerts-runtime/fail?create=1");
+    expect(pingUrl("https://hc-ping.com", "fail")).toBe("https://hc-ping.com/fail");
   });
 });
 

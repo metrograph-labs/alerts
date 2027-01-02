@@ -96,7 +96,7 @@ import { replyNotes } from "./replies.ts";
 import { spendNotes } from "./balance.ts";
 import { USE_FILE, useFile } from "./spend-use.ts";
 import { PROFILES, declare } from "./index.ts";
-import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, ledgerChecks, LOUD_PING_URL_KEY, openInstance, pingHold, pingKeyOf, pingReach, pingTargets, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
+import { daemonCheck, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceUpgradeContextKeys, ledgerChecks, LOUD_PING_URL_KEY, openInstance, pingHold, pingKeyOf, pingReach, pingTargets, routesOf, sourcePace, strayLeavesText, userAgent } from "./instance.ts";
 import { openCheckedRuntimeLog, RECOVERY_PROBLEMS } from "./log.ts";
 import { logChecker, logCheckPath } from "./log-check.ts";
 import { CHANCES_SETTINGS_FILE, CHANCES_STATE_FILE, chancesJob, parseChancesSettings, runChancesChild } from "./chances-job.ts";
@@ -926,11 +926,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     readings,
     ...(startStore === undefined ? {} : { startSnapshot: startStore }),
     sources: instance.runtime,
-    map: instance.map,
-    health: instance.health,
-    history: instance.history,
-    feed: instance.feed,
-    interests: instance.interests,
+    ...routesOf(instance),
     page,
     ...(instance.outage === undefined ? {} : { outage: instance.outage }),
     ...(instance.mesh === undefined ? {} : { mesh: instance.mesh }),

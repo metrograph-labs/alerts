@@ -46,7 +46,7 @@ describe("the scan for a step of the document reader", () => {
     expect(stored("const known = new Map<string, Condition>();")).toEqual(["the conditional request"]);
     expect(stored("const store: Conditions = { get: () => last, set: () => {} };")).toEqual(["the conditional request"]);
     expect(stored("const replies = keptReplies<Extra>();")).toEqual(["the conditional request"]);
-    expect(stored('await requester.get({ path, what: "a list", conditions }, signal);')).toEqual(["the conditional request"]);
+    expect(stored('await requester.send({ path, what: "a list", conditions }, signal);')).toEqual(["the conditional request"]);
     expect(found("const known = new Map<string, Condition>();")).toEqual([]);
   });
 

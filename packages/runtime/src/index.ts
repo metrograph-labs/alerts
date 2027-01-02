@@ -3,12 +3,12 @@ import { max, type Quantity } from "@mark1russell7/quantity";
 import { daemon, kubernetes, localDev, service } from "@mark1russell7/service";
 import type { Profile, ServiceBuilder, Timing, WorkerLoop } from "@mark1russell7/service";
 import { probeServer } from "@mark1russell7/service/http";
-import { LOOPBACK, type ApiOptions, type StartStatus } from "./api.ts";
+import { LOOPBACK, type ApiOptions, type HostsPayload, type StartStatus } from "./api.ts";
 import type { RuntimeLoop } from "./loop.ts";
 import type { OutageDeployWorker } from "./outage.ts";
 import { runtimeHost, type RuntimeHostOptions } from "./procedures-host.ts";
 
-export { API_PATHS, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, apiKeyOf, apiProcedures, isApiRequest, pageFolder, statusOf, type ApiOptions, type ApiPath, type StartStatus, type Status } from "./api.ts";
+export { API_PATHS, LOOPBACK, PAGE_HEADERS, PAGE_INDEX, apiKeyOf, apiProcedures, isApiRequest, pageFolder, statusOf, type ApiOptions, type ApiPath, type HostLine, type HostsPayload, type StartStatus, type Status } from "./api.ts";
 export * from "./balance.ts";
 export { BLOCK_WATCH_LIMITS, startBlockWatch, type BlockPhase, type BlockWatch, type BlockWatchOptions, type PhaseScope } from "./block-watch.ts";
 export * from "./channel-watch.ts";
@@ -130,6 +130,8 @@ export interface Options {
   readonly feed?: ((since: Instant | null) => FeedPayload | Promise<FeedPayload>) | undefined;
   /** This function gives the payload of the route `GET /interests` (`ApiOptions.interests`). */
   readonly interests?: (() => InterestsPayload) | undefined;
+  /** This function gives the payload of the route `GET /hosts` (`ApiOptions.hosts`). */
+  readonly hosts?: (() => HostsPayload) | undefined;
   /** The folder of the built local page. The API serves its files after its routes (`ApiOptions.page`). */
   readonly page?: string | undefined;
   /** The worker of the deploy of the outage call. The service runs it as the worker `outage`, beside the passes. */
@@ -220,6 +222,7 @@ const apiOf = (options: Options): ApiOptions => ({
   health: options.health,
   history: options.history,
   interests: options.interests,
+  hosts: options.hosts,
   feed: options.feed,
   page: options.page,
   ...(options.outage === undefined ? {} : { outage: options.outage }),

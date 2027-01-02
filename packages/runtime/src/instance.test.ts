@@ -49,7 +49,7 @@ import { EMAIL_CHANNEL, type EmailRaw, type EmailTransport, type SmtpConnection 
 import { MESH_CHANNEL, type LineReader, type LinkRunner } from "@mark1russell7/alerts-channel-mesh";
 import { SOUNDER_CHANNEL, type CommandRunner } from "@mark1russell7/alerts-channel-sounder";
 import { PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICES, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
-import { REQUEST_TIMES_NEEDED } from "@mark1russell7/alerts-fetch";
+import { createRequester, REQUEST_TIMES_NEEDED, type RequestEnd } from "@mark1russell7/alerts-fetch";
 import { memoryCache, type ShapeCache } from "@mark1russell7/alerts-shapes-nws";
 import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { SOURCE_ID as NWR_SOURCE } from "@mark1russell7/alerts-source-nwr";
@@ -58,7 +58,7 @@ import { OSV_PROVIDERS } from "@mark1russell7/alerts-source-osv";
 import { RANSOM_PROVIDERS } from "@mark1russell7/alerts-source-ransomware";
 import { NOTICE_PROVIDERS } from "@mark1russell7/alerts-source-breach-notices";
 import { SWPC_KINDS } from "@mark1russell7/alerts-source-swpc";
-import { USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
+import { USGS_BASE_URL, USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-usgs";
 import { CATALOG_URL, sourceIdOf, type CatalogCopy } from "@mark1russell7/alerts-source-gtfs-alerts";
 import { KEV_KINDS } from "@mark1russell7/alerts-source-cisa-kev";
 import { FUEL_PROVIDER } from "@mark1russell7/alerts-source-market-prices";
@@ -88,8 +88,9 @@ import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { memoryQuotaStore, quotaGate, type Exchange, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openRequestTimes, REQUEST_LIMIT_METRIC, REQUEST_SOURCE_ATTRIBUTE } from "./request-times.ts";
-import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, SUPERVISOR_WEBHOOK_KEY, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory } from "./instance.ts";
+import { API_PATHS, apiProcedures } from "./api.ts";
+import { openRequestTimes, REQUEST_COUNT_METRIC, REQUEST_DURATION_METRIC, REQUEST_LIMIT_METRIC, REQUEST_OUTCOME_ATTRIBUTE, REQUEST_SOURCE_ATTRIBUTE, REQUEST_WAIT_METRIC } from "./request-times.ts";
+import { checkWatches, firstCheckGroup, ledgerChecks, pingHold, pingReach, ACCOUNT_SOURCES, BOM_SWS_KEY, FIRMS_KEY, readsFirms, readsGdelt, strayLeaveIds, strayLeavesText, CHECKS_KEY, EIA_KEY, CLOUDFLARE_RADAR_KEY, checksKeys, DAEMON_CHECK, daemonCheck, DELIVERY_TIMES, INSTANCE_CHANNELS, INSTANCE_CHECK, INSTANCE_EXPECTATIONS, instanceExpectations, INSTANCE_FETCH_LIMIT, INSTANCE_SOURCES, INSTANCE_TIMES, instanceCheck, instanceContextKey, instanceContextKeyParts, instanceProblems, instanceServices, shownNode, shownServices, LOUD_PING_URL_KEY, LOUD_STEADY, nwwsKeys, nwwsSetup, openInstance, PING_URL_KEY, pingKeyOf, pingTargets, RANK_DELAY, RANK_FLOOR, SOURCE_POLICY, hostsPayload, routesOf, sourcePace, twilioSetup, USER_AGENT_NAME, instanceSenders, copySounderProblems, sounderOptions, WEBHOOK_SECRET_KEY, WEBHOOK_USER_AGENT, webhookSetup, EMAIL_KEYS, emailSetup, type Instance, type InstanceOptions, copyMeshProblems, copyNewsProblems, meshLinkOptions, newsFactory, SUPERVISOR_WEBHOOK_KEY } from "./instance.ts";
 import { withRegionAliases } from "./containing.ts";
 import { heartbeat, heartbeatGap } from "./heartbeat.ts";
 import { NO_PARTS } from "./config.ts";
@@ -110,6 +111,7 @@ import { openRuntimeLog, type RuntimeLog } from "./log.ts";
 import { modeEvents } from "./observe.ts";
 import { openReadingStore, READINGS_FILE } from "./readings.ts";
 import { partChanges } from "./slots.ts";
+import { detachedLifecycle } from "@mark1russell7/service/testing";
 import { KEPT_PAGES } from "./kept-reports.ts";
 import { startTelemetry } from "./telemetry.ts";
 import { openRelay } from "./webhook-relay-host.ts";
@@ -1656,6 +1658,44 @@ describe("openInstance", () => {
     for (const source of slow) expect(requestTimes.times(source).length, source).toBeGreaterThan(REQUEST_TIMES_NEEDED);
   });
 
+  it("gives the signals of each request of the sources, and the host that rests to GET /hosts", async () => {
+    const reader = new PullMetricReader();
+    const net = network();
+    const busy = new URL(USGS_BASE_URL).hostname;
+    const transport: Transport = async (exchange, signal) =>
+      new URL(exchange.url).hostname === busy ? { status: 429, statusText: "Too Many Requests", headers: { "retry-after": "1800" }, body: "" } : net.transport(exchange, signal);
+    const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { transport, meter: new MeterProvider({ readers: [reader] }).getMeter("test") });
+    expect(instance.hosts().hosts).toEqual([]);
+    await finish(clock, instance.runtime.pass());
+    const series = (await collectReadings(reader, T0)).readings.map((reading) => reading.series);
+    const ofUsgs = series.filter((name) => name.includes(`${REQUEST_SOURCE_ATTRIBUTE}="${USGS_DESCRIPTOR.id}"`) && name.includes(`${REQUEST_OUTCOME_ATTRIBUTE}="rate-limited"`));
+    for (const metric of [REQUEST_COUNT_METRIC, REQUEST_WAIT_METRIC, REQUEST_DURATION_METRIC]) expect(ofUsgs.some((name) => name.startsWith(metric)), metric).toBe(true);
+    const { hosts } = instance.hosts();
+    expect(hosts).toContainEqual({ host: busy, until: expect.any(Number), kind: "rate-limited", reason: expect.stringContaining("429") });
+    // The entry gives each function of the instance to its route.
+    expect(routesOf(instance).hosts().hosts).toEqual(hosts);
+    expect(apiProcedures({ port: 0, loop: instance.loop, ...routesOf(instance) }).map((procedure) => `/${procedure.path.join(".")}`).sort()).toEqual([...API_PATHS].sort());
+  });
+
+  it("gives the host of a kept page that refused its direct read to GET /hosts", async () => {
+    const page = KEPT_PAGES[0]!;
+    const net = network();
+    const transport: Transport = async (exchange, signal) =>
+      new URL(exchange.url).hostname === page.host ? { status: 403, statusText: "Forbidden", headers: {}, body: "" } : net.transport(exchange, signal);
+    const { instance, clock } = open(store(SECRETS), CONFIG, 0, TEST_FETCH_LIMIT, { transport, keptReports: { pages: [page], reports: { state: () => undefined, add: () => undefined } } });
+    const { signal } = new AbortController();
+    await instance.loop.worker.start(signal, detachedLifecycle(clock));
+    try {
+      const rest = (): unknown => instance.hosts().hosts.find(({ host }) => host === page.host);
+      for (let step = 0; step < 30 && rest() === undefined; step += 1) await clock.advance(1000);
+      expect(rest()).toEqual({ host: page.host, until: expect.any(Number), kind: "refused", reason: "stopped: blocked" });
+    } finally {
+      await instance.loop.worker.stopIntake();
+      await finish(clock, Promise.resolve(instance.loop.worker.drain(clock.now() + instance.loop.times.passLimit, signal)));
+      await instance.loop.worker.close();
+    }
+  });
+
   it("gives the loop the times of the sources and of the channel", async () => {
     const { instance } = await open();
     const intervals = instance.runtime.config.sources.map((source) => source.interval);
@@ -3143,6 +3183,26 @@ describe("sourcePace", () => {
     expect(stop).toBeDefined();
     expect((stop?.until ?? 0) - clock.now()).toBeGreaterThan(0);
     expect((stop?.until ?? Number.POSITIVE_INFINITY) - clock.now()).toBeLessThanOrEqual(SOURCE_POLICY.backoffCapMs);
+  });
+
+  it("gives each request to the observer, and the host that rests with its reason to the payload of GET /hosts", async () => {
+    const clock = fakeClock(T0);
+    const wall: WallClock = { time: "wall", now: () => clock.now(), after: (ms, run) => clock.after(ms, run) };
+    const ends: RequestEnd[] = [];
+    const pace = sourcePace(clock, wall, 1, { onRequest: (end) => ends.push(end) });
+    expect(hostsPayload(pace.scheduler, clock.now())).toEqual({ at: T0, hosts: [] });
+    const transport: Transport = async () => ({ status: 429, statusText: "Too Many Requests", headers: { "retry-after": "120" }, body: "" });
+    const requester = createRequester({ source: "test-source" as SourceId, baseUrl: "https://feed.test/", headers: { accept: "application/json", "user-agent": USER_AGENT_NAME }, pace, transport });
+    await finish(clock, requester.send({ path: "/a", what: "the list" }));
+    expect(ends).toEqual([expect.objectContaining({ source: "test-source", host: "feed.test", kind: "rate-limited", status: 429, sent: true })]);
+    const at = clock.now();
+    const { hosts } = hostsPayload(pace.scheduler, at);
+    expect(hosts).toEqual([{ host: "feed.test", until: expect.any(Number), kind: "rate-limited", reason: expect.stringContaining("429") }]);
+    expect(hosts[0]?.until).toBeGreaterThan(at);
+    expect(hostsPayload(pace.scheduler, hosts[0]?.until ?? 0).hosts).toEqual([]);
+    // A stop from a direct request, for example of the watch of a kept page, is in the payload by the name of its host.
+    pace.scheduler.stop("page.test", "HTTP 403", at + 1000);
+    expect(hostsPayload(pace.scheduler, at, ["page.test"]).hosts.map(({ host }) => host)).toEqual(["feed.test", "page.test"]);
   });
 });
 

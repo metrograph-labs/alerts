@@ -24,6 +24,7 @@ import { CHANNEL_ID as PUSHOVER_CHANNEL, PUSHOVER_QUOTA, PUSHOVER_RESERVE_NOTICE
 import { CHANNEL_ID as TWILIO_CHANNEL, TEXT_CHANNEL_ID, type TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock, type WallClock } from "@mark1russell7/algebra/clock";
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { nodeHostPorts } from "@mark1russell7/service/host";
 import { fieldOf, recordOf, textOf } from "@mark1russell7/optional/read";
 import type { Meter } from "@opentelemetry/api";
@@ -194,7 +195,7 @@ export function fakeBase(text: string, what: string): string {
   if (url.protocol !== "http:" || !FAKE_HOSTS.has(url.hostname) || url.search !== "" || url.hash !== "") {
     throw new RangeError(`The base URL of the fake of the ${what} is not an HTTP URL on 127.0.0.1 or localhost, with no query.`);
   }
-  return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
+  return withoutEndSlash(`${url.origin}${url.pathname}`);
 }
 
 /** This function gives the URL of a request at a fake: the base, then the host, the path and the query of the request. */

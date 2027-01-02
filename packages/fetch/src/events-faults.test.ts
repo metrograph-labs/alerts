@@ -65,7 +65,7 @@ async function readAll(plan: FaultPlan, maxMs = 5000) {
       headers: lastId === undefined ? {} : { "last-event-id": lastId },
       minIntervalMs: 0,
     });
-    const requested = await requester.get({ path: "/changes", what: "the changes" });
+    const requested = await requester.send({ path: "/changes", what: "the changes" });
     if (!requested.ok) failures.push(requested);
     const read = stream.read();
     reads.push(read);

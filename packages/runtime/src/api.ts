@@ -1,5 +1,5 @@
 /**
- * This module holds the API of the runtime on the loopback address: six read-only routes and the built local page (AL-212).
+ * This module holds the API of the runtime on the loopback address: seven read-only routes and the built local page (AL-212).
  *
  * - Each route is a procedure of the one procedures host (`runtimeHost`). The path of the route is the key of its procedure.
  * - The URLs did not change. Thus `deploy.ts`, the page and each reader of an older build need no change.
@@ -7,7 +7,7 @@
  */
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { packMap, type CopyWatch, type FeedPayload, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
+import { packMap, type CopyWatch, type FeedPayload, type FetchFailure, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
 import { findFilesAsync } from "@mark1russell7/files";
 import { createProcedure, type AnyProcedure } from "@procedures/client";
 import { ServerError } from "@procedures/client/server";
@@ -52,6 +52,11 @@ export interface ApiOptions {
    */
   readonly interests?: (() => InterestsPayload) | undefined;
   /**
+   * This function gives the hosts of the sources that rest after a failure, for the route `GET /hosts`. Without the function, the API
+   * has no such route.
+   */
+  readonly hosts?: (() => HostsPayload) | undefined;
+  /**
    * The folder of the built local page (`pageFolder`). The path `/` gives its file `PAGE_INDEX`. The page and the route
    * `GET /map` have one origin. Thus the policy of the page (`PAGE_HEADERS`) lets the page read the map. Without the folder,
    * the API serves no page.
@@ -81,6 +86,25 @@ export interface CopyReadLine {
    * time. A copy of an older build tells nothing, thus it has `null`.
    */
   readonly deployUntil: Instant | null;
+}
+
+/** The answer of `GET /hosts`: the hosts of the sources that rest after a failure. No request goes to such a host before its end. */
+export interface HostsPayload {
+  /** The time of the answer. */
+  readonly at: Instant;
+  /** The hosts that rest, in the sequence of their names. A short backoff of a direct request, which is not one of a source, is not in the list. */
+  readonly hosts: readonly HostLine[];
+}
+
+/** One host that rests. */
+export interface HostLine {
+  readonly host: string;
+  /** The end of the rest. */
+  readonly until: Instant;
+  /** The kind of the failure that started the rest, for example `rate-limited`. */
+  readonly kind: FetchFailure["kind"];
+  /** The message of that failure. It has no key of a source. */
+  readonly reason: string;
 }
 
 /**
@@ -225,7 +249,7 @@ export function statusOf(loop: RuntimeLoop, outage?: { state(): OutageDeployStat
 }
 
 /** The paths of the routes of the API. Each path is also the key of its procedure. The face of the API takes only these paths. */
-export const API_PATHS = ["/status", "/map", "/health", "/history", "/interests", "/feed"] as const;
+export const API_PATHS = ["/status", "/map", "/health", "/history", "/interests", "/feed", "/hosts"] as const;
 
 /** The path of a route of the API. */
 export type ApiPath = (typeof API_PATHS)[number];
@@ -257,7 +281,7 @@ const route = (path: ApiPath, description: string, reads: string, work: (query: 
  * there only with its function. A bad query of `GET /history` or `GET /feed` gives the code `VALIDATION_ERROR`, thus the status 400.
  */
 export function apiProcedures(options: ApiOptions): AnyProcedure[] {
-  const { map, health, history, interests, feed } = options;
+  const { map, health, history, interests, feed, hosts } = options;
   // The routes with the query since: a bad value gives the code VALIDATION_ERROR, and the route reads nothing.
   const sinceRoute = (path: ApiPath, description: string, reads: string, read: (since: Instant | null) => unknown): AnyProcedure =>
     route(path, description, reads, (query) => {
@@ -273,5 +297,6 @@ export function apiProcedures(options: ApiOptions): AnyProcedure[] {
     ...(history === undefined ? [] : [sinceRoute("/history", "The incidents of the history, or the changes at the time of the query since or later.", "alerts.history", history)]),
     ...(interests === undefined ? [] : [route("/interests", "The rows of the interest graph of each person.", "alerts.interests", () => interests())]),
     ...(feed === undefined ? [] : [sinceRoute("/feed", "The public incidents and reports, with no person and no place, or the changes at the time of the query since or later.", "alerts.feed", feed)]),
+    ...(hosts === undefined ? [] : [route("/hosts", "The hosts of the sources that rest after a failure, with the end and the reason of each rest.", "alerts.hosts", () => hosts())]),
   ];
 }

@@ -17,7 +17,7 @@ const answered = async (status: number, headers: Record<string, string> = {}): P
   const clock = { now: () => NOW, sleep: async () => undefined };
   const transport: Transport = async () => ({ status, statusText: "", headers, body: "" });
   const requester = createRequester({ source: "test-api" as SourceId, pace: { scheduler: new HostScheduler(clock, 1), now: clock.now }, transport, baseUrl: "https://api.test", headers: {} });
-  const result = await requester.get({ path: "/", what: "the root" });
+  const result = await requester.send({ path: "/", what: "the root" });
   if (result.ok) throw new Error(`the status ${String(status)} is a success`);
   return result;
 };
@@ -88,6 +88,21 @@ describe("failureOf", () => {
     const long = failureOf(answer(400, "Error", "error"), () => "x".repeat(MAX_DETAIL * 2));
     expect(long.message).toBe(`400 Error: ${"x".repeat(MAX_DETAIL)}`);
     expect(failureOf(answer(400, "Error", "error"), () => " \n ")).toEqual({ kind: "refused", message: "400 Error" });
+  });
+
+  it("removes the format characters and the separators of lines, and does not divide a character at the cut", () => {
+    expect(failureOf(answer(400, "Error", "error"), () => "a\u202eb\u2028c\u2029d\u200be").message).toBe("400 Error: a b c d e");
+    const long = failureOf(answer(400, "Error", "error"), () => `${"x".repeat(MAX_DETAIL - 1)}\u{1f6a8} and more`);
+    expect(long.message).toBe(`400 Error: ${"x".repeat(MAX_DETAIL - 1)}`);
+  });
+
+  it("gives the new address of a redirect, clean and cut", () => {
+    const moved = (location?: string): Answer => ({ reply: { status: 301, statusText: "Moved", headers: location === undefined ? {} : { location }, body: "" }, classified: { outcome: "redirect", retryAfterMs: undefined, note: undefined } });
+    expect(failureOf(moved("https://new.test/feed\n")).message).toBe("301 Moved (redirect to https://new.test/feed)");
+    expect(failureOf(moved(`/${"a".repeat(MAX_DETAIL * 2)}`)).message).toBe(`301 Moved (redirect to /${"a".repeat(MAX_DETAIL - 1)})`);
+    expect(failureOf(moved("/?key=abc"), undefined, (text) => text.replace("abc", "***")).message).toBe("301 Moved (redirect to /?key=***)");
+    expect(failureOf(moved()).message).toBe("301 Moved (redirect)");
+    expect(failureOf({ ...moved("/b"), classified: { outcome: "not-found", retryAfterMs: undefined, note: undefined } }).message).toBe("301 Moved (not-found)");
   });
 
   it("gives the status line when the reader throws", () => {

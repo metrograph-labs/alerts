@@ -6,6 +6,7 @@
 import type { FetchFailure } from "@mark1russell7/alerts";
 import { isRecord } from "@mark1russell7/optional/read";
 
+import { jsonOf } from "./json.ts";
 import type { Failed } from "./request.ts";
 
 /** A code of an error in the body of an answer: a word, a number or a fixed text. */
@@ -43,15 +44,6 @@ export function failureByCode({ codesOf, rules }: FailureCodes): (requested: Fai
     if (rule === undefined) return failure;
     return { kind: rule.kind, message: failure.message, ...(rule.retryAfter === undefined ? {} : { retryAfter: rule.retryAfter }) };
   };
-}
-
-/** This function parses a body as JSON. A body that is not JSON gives `undefined`. */
-function jsonOf(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
 }
 
 /** This function reads the code of a body with one error: `{"error": {"code": "…"}}`. */

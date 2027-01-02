@@ -207,7 +207,7 @@ export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, optio
     let stopped = false;
     for (const filename of files.slice(offset, offset + RECORDS_PER_FETCH)) {
       const path = `/${repo}/${headSha}/${filename.split("/").map(encodeURIComponent).join("/")}`;
-      const file = await raw.get({ path, what: `the OSV record ${filename.slice(filename.lastIndexOf("/") + 1)}`, optional: true }, signal);
+      const file = await raw.send({ path, what: `the OSV record ${filename.slice(filename.lastIndexOf("/") + 1)}`, optional: true }, signal);
       // Only a file that is not found is passed. A 403 or a 429 tells of a block or a limit of the host, not of one file.
       if (!file.ok && file.answer?.classified.outcome !== "not-found") {
         stopped = true;

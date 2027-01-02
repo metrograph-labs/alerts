@@ -26,7 +26,7 @@ fetch ──► Observation ──► map ──► Report ──► merge state
 | `@mark1russell7/alerts` | `packages/core` | The contracts, the merge, the assessment, the routing, the escalation, the health and the coverage. Pure functions on an injected clock. |
 | `@mark1russell7/alerts-format-<name>` | `packages/format-<name>` | The reader of one message format that two or more sources use: `format-cap` for CAP 1.2, `format-nws` for VTEC and the NWS kinds. |
 | `@mark1russell7/alerts-<hazard>` | `packages/<hazard>` | The facts of one hazard that two or more sources share: `quake` for the shaking of an earthquake, `space-weather` for the NOAA scales, the scale G from Kp and the polar caps. |
-| `@mark1russell7/alerts-fetch` | `packages/fetch` | The fetch parts that the sources share: the request through polite-crawler, and the map from an answer to a failure. |
+| `@mark1russell7/alerts-fetch` | `packages/fetch` | The fetch parts that the sources share: the request through polite-crawler, and the map from an answer to a failure. Its README has one full source. |
 | `@mark1russell7/alerts-source-<id>` | `packages/source-<id>` | One source adapter as procedures. |
 | `@mark1russell7/alerts-atlas` | `packages/atlas` | The source atlas: each signal class, the candidate sources of each class with a decision and its reason, and the records of the research rounds. Its gate needs 2 or more sources with no risk for each class, or a reason. It measures the layers of the cover of each class. |
 | `@mark1russell7/alerts-channel-<id>` | `packages/channel-<id>` | One delivery channel as procedures. |
@@ -118,7 +118,7 @@ Each reader of the incidents shows a private incident as this table tells.
 | The map (`/map`), the history (`/history`) and the feed (`/feed`) | Not shown. Each viewer of the page sees them. |
 | The threats of the coverage reports (`threats`) | Not counted. A coverage report goes to each person of the place. |
 | The report of an exhausted escalation | The label of its kind, not its title. The watchers of the person are not in its addresses. |
-| `/interests`, `/health` and `/status` | Not shown. These routes hold no incident. |
+| `/interests`, `/health`, `/hosts` and `/status` | Not shown. These routes hold no incident. |
 | The rates (AL-31) | Not counted. The rates read the archive of the NWS alerts, not the merge state. |
 
 The exchange gives private reports to the other copy of the same operator. That copy applies the same rules. Old code refuses the field `addresses`. Thus a source of private reports starts only after each copy runs this code.
@@ -433,7 +433,15 @@ An age check gives `age`, the age of the newest item, and `limit`, its hand limi
 
 `ageCanary` of the core is the one age rule, and each source with an age check uses it. An item older than its limit fails with `late`. An item after the fetch passes only when the difference is at most `CANARY_CLOCK_SHARE` (a tenth) of the limit, and its age is 0. With a larger difference, a clock is wrong: the clock of the host or of the provider. Then the check fails with no `late`, no `age` and no `limit`, thus the source is `failing` and no live limit passes it. In a feed of many records, `newestAt` gives the newest record at or before the fetch, and `newestObserved` does the same for the observations of a fetch. Thus one record with a wrong date does not fail the source.
 
-A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds each time with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
+A request of a source has a time limit of the same kind. The runtime keeps the last `REQUEST_TIME_WINDOW` request times of each source, and `liveRequestLimit` of `alerts-fetch` gives the limit. It is the upper bound of the 0.99 quantile of the times. The limit of the source is its floor. The ceiling is two times that limit, and at most 55 s, because a fetch has 60 s. With fewer than 368 times, the limit is the limit of the source. A request with no answer in its limit counts as a time above each limit. Only a request that the fetch cannot do without gives a time and gets the measured limit. The histogram `alerts.source.request.duration` holds the time of each request that went to its server, with its outcome, and the gauge `alerts.source.request.limit` holds the limit in force.
+
+The observer of the requests gives the other signals (`requestSignals` of the runtime):
+
+- The counter `alerts.source.requests` counts each request that ended, by source and outcome. Its attribute `alerts.request.sent` is false for a request that did not go to its server.
+- The histogram `alerts.source.request.wait` holds the wait of each request for the pace and the rest of its host.
+- The log record `alerts.source.request.fault` tells of a caller function that threw. The request goes on without that function.
+
+The route `GET /hosts` gives the hosts of the sources that rest after a failure. Each line has the host, the end of the rest, and the kind and the message of the failure. No request goes to such a host before the end of its rest.
 
 A gate holds the count of the canary failures of each source on recorded ages (`packages/runtime/src/canary-rate.test.ts`). It replays each record with the judge and the window of the runtime, and it fails when a source has more failures than the bound of its record. The script `packages/runtime/scripts/canary-rates.ts` prints the rate of each source from the file of the ages of a copy. With `--out`, it writes the records of the gate.
 

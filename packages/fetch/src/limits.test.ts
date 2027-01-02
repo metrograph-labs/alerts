@@ -52,6 +52,25 @@ describe("liveRequestLimit", () => {
     expect(liveRequestLimit(same(368, 40_000.2), HAND)).toBe(40_001);
   });
 
+  it("gives a whole count of milliseconds for each hand limit, each time and each longest limit", () => {
+    const ms = fc.double({ min: 0.001, max: 100_000, noNaN: true });
+    fc.assert(
+      fc.property(fc.array(fc.option(ms), { maxLength: 60 }), ms, fc.option(ms, { nil: undefined }), (times, hand, most) => {
+        const limit = liveRequestLimit(times, hand, { quantile: 0.9, most });
+        expect(Number.isInteger(limit)).toBe(true);
+        expect(limit).toBeGreaterThanOrEqual(hand);
+        expect(limit).toBeLessThanOrEqual(Math.max(Math.ceil(hand), Math.min(2 * hand, most ?? Number.POSITIVE_INFINITY)));
+      }),
+    );
+  });
+
+  it("uses the default for an option that is undefined, and refuses a limit that is not a time", () => {
+    const slow = same(368, 45 * SECOND);
+    expect(liveRequestLimit(slow, HAND, { quantile: undefined, level: undefined, most: undefined })).toBe(45 * SECOND);
+    for (const hand of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY]) expect(() => liveRequestLimit(slow, hand), String(hand)).toThrow(RangeError);
+    for (const most of [Number.NaN, -1]) expect(() => liveRequestLimit([], HAND, { most }), String(most)).toThrow(RangeError);
+  });
+
   it("stays between the floor and the ceiling, and does not go down when a time becomes longer", () => {
     const time = fc.oneof(fc.constant(null), fc.integer({ min: 0, max: 200_000 }));
     fc.assert(

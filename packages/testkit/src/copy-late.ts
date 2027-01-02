@@ -48,7 +48,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { coverageKinds, threats, type FetchOutcome, type LatenessState, type PlaceId, type SourceProcedures, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
 import { eventNumberText, formatVtecTime } from "@mark1russell7/alerts-format-nws";
-import { DELAY_LIMITS, openRuntime, openRuntimeLog, sourcePace, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
+import { DELAY_LIMITS, openRuntime, openRuntimeLog, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { COPY_SUFFIX, createIpawsSource, FEED_PATH, IPAWS_DESCRIPTOR, LOOKBACK_MS, OVERLAP_MS, WEA_EXPECTATION } from "@mark1russell7/alerts-source-ipaws";
 import { CANARY_PATH, createNwsSource, NWS_DESCRIPTOR, queriesOf, WEA_PATH } from "@mark1russell7/alerts-source-nws-api";
 import { platformClock } from "@mark1russell7/algebra/clock";
@@ -58,7 +58,7 @@ import { startFaultProxy } from "@mark1russell7/rigor-proxy";
 import { startScriptedServer } from "@mark1russell7/rigor-testkit/http";
 import { fetchTransport, type Reply, type Transport } from "polite-crawler/api";
 import { caseBodies } from "./nws.ts";
-import { caseClock, downLimits } from "./source-down.ts";
+import { caseClock, casePace, downLimits } from "./source-down.ts";
 
 /** The id and the seed of the case. The draws of the copies and the jitter of each arm come from this seed. */
 export const CASE_8_ID = "al-13-case-8";
@@ -659,7 +659,7 @@ export async function runCopyArm(arm: CopyArm, settings: CopySettings = CASE_8_S
   });
   const jitter = random(`${CASE_8_ID}-${arm}`);
   // The pace of production: one scheduler for the two hosts on the case clock, with the jitter of the arm.
-  const pace = { ...sourcePace({ now: clock.now, after: clock.after }, clock, 2), random: () => jitter.next() };
+  const pace = casePace(clock, 2, () => jitter.next());
   const records: Record<"nws" | "ipaws", CopyFetch[]> = { nws: [], ipaws: [] };
   // The count of the requests of some routes that went to the transport.
   const requestsOf = (routes: readonly CopyRoute[]): number => routes.reduce((sum, route) => sum + counts[route].direct + counts[route].proxied, 0);

@@ -110,6 +110,7 @@ import { createEmailChannel, EMAIL_ADDRESS_PATTERN, EMAIL_CHANNEL, emailDescript
 import { commandLink, MESH_CHANNEL, meshChannel, meshDescriptor, meshProblems, meshReceiver, meshReceiverWorker, type LineReader, type LinkRunner, type MeshChannelOptions } from "@mark1russell7/alerts-channel-mesh";
 import { commandSounder, createSounderChannel, SOUNDER_CHANNEL, sounderDescriptor, sounderProblems, type CommandRunner, type SounderChannelOptions } from "@mark1russell7/alerts-channel-sounder";
 import { CHANNEL_ID, createPushoverChannel, isPushoverKey, pushoverDescriptor, PUSHOVER_REPEAT_MS, PUSHOVER_TIMEOUT_MS, type PushoverChannelOptions } from "@mark1russell7/alerts-channel-pushover";
+import { hostRests, type RequestObserver, type RequestPace } from "@mark1russell7/alerts-fetch";
 import { createEmscSource, EMSC_DESCRIPTOR } from "@mark1russell7/alerts-source-emsc";
 import { createIpawsSource, IPAWS_DESCRIPTOR, WEA_EXPECTATION } from "@mark1russell7/alerts-source-ipaws";
 import { createShapeStore, type ShapeCache, type ShapeStore } from "@mark1russell7/alerts-shapes-nws";
@@ -150,7 +151,7 @@ import { createUsgsSource, USGS_DESCRIPTOR } from "@mark1russell7/alerts-source-
 import { createWikimediaSource, type WikimediaFetchOptions } from "@mark1russell7/alerts-source-wikimedia";
 import { err, ok, type Result } from "@mark1russell7/optional";
 import type { WorkerLoop } from "@mark1russell7/service";
-import { quotaGate, type FetchLike, type Pace, type QuotaStore, type Transport } from "polite-crawler/api";
+import { quotaGate, type FetchLike, type QuotaStore, type Transport } from "polite-crawler/api";
 import { DEFAULT_POLICY, HostScheduler, type PolitenessPolicy } from "polite-crawler/politeness";
 import type { RestTransport } from "@procedures/gh";
 import type { Meter } from "@opentelemetry/api";
@@ -185,7 +186,8 @@ import { runSlices } from "@mark1russell7/service/slices";
 import type { RuntimeLog } from "./log.ts";
 import { createLoop, loopTimes, shortestFetchLimit, type LoopTimes, type RuntimeLoop } from "./loop.ts";
 import { runtimeMetrics, type RuntimeLevels } from "./metrics.ts";
-import { measuredLimits, type RequestTimes } from "./request-times.ts";
+import type { ApiOptions, HostsPayload } from "./api.ts";
+import { measuredLimits, requestSignals, type RequestTimes } from "./request-times.ts";
 import { outageDeploy, outageDeployWorker, outageSetup, type OutageDeployWorker } from "./outage.ts";
 import { exchangeLoop, exchangeWorker, type EntriesSource, type ExchangeCall, type ExchangeRound, type ExchangeWorker, type PeerMemory, type TakeNote } from "./peers.ts";
 import { channelQuota } from "./quota.ts";
@@ -856,12 +858,25 @@ export const SOURCE_POLICY: PolitenessPolicy = { ...DEFAULT_POLICY, failureStopM
 
 /**
  * This function gives the pace of the sources of an instance: one scheduler for `sources` hosts on the clocks of the
- * instance, and `SOURCE_POLICY`. The pace of the sources reads the clocks of the instance, not the clock of polite-crawler.
+ * instance, and `SOURCE_POLICY`. The pace of the sources reads the clocks of the instance, not the clock of polite-crawler. The
+ * time of each request and its limit come from the monotonic clock. The observer gets the end of each request.
  */
-export function sourcePace(clock: Clock, wall: WallClock, sources: number): Pace & { readonly scheduler: HostScheduler } {
+export function sourcePace(clock: Clock, wall: WallClock, sources: number, observer?: RequestObserver): RequestPace & { readonly scheduler: HostScheduler } {
   const scheduler = new HostScheduler({ now: () => wall.now(), sleep: (ms, signal) => delay(clock, ms, signal).catch(() => undefined) }, sources);
-  return { scheduler, now: () => wall.now(), policy: SOURCE_POLICY };
+  return { scheduler, now: () => wall.now(), policy: SOURCE_POLICY, clock, observer };
 }
+
+/** This function gives the payload of the route `GET /hosts` from the scheduler of a pace. The names `others` are the hosts of the direct requests. */
+export const hostsPayload = (scheduler: HostScheduler, at: Instant, others: readonly string[] = []): HostsPayload => ({
+  at,
+  hosts: hostRests(scheduler, at, others).map(({ host, until, failure }) => ({ host, until, kind: failure.kind, reason: failure.message })),
+});
+
+/** The functions of the routes that an instance gives. Each one is here, so a route without its function is a type error. */
+export type InstanceRoutes = { readonly [Name in "map" | "health" | "history" | "interests" | "feed" | "hosts"]-?: NonNullable<ApiOptions[Name]> };
+
+/** This function gives the functions of the routes of an instance, for `declare`. */
+export const routesOf = ({ map, health, history, interests, feed, hosts }: InstanceRoutes): InstanceRoutes => ({ map, health, history, interests, feed, hosts });
 
 /** Each channel stops its own call at its time limit. This limit is the longest of them. */
 const CALL_LIMIT = Math.max(PUSHOVER_TIMEOUT_MS, TWILIO_CALL_TIMEOUT_MS);
@@ -1471,6 +1486,8 @@ export interface Instance {
   readonly feed: (since: Instant | null) => Promise<FeedPayload>;
   /** This function gives the rows of the interest graph of each person, from the configuration at the start. */
   readonly interests: () => InterestsPayload;
+  /** This function gives the hosts of the sources that rest after a failure, for the route `GET /hosts`. */
+  readonly hosts: () => HostsPayload;
   /** The worker of the deploy of the outage call, when the configuration has an outage call. The service declares it. */
   readonly outage?: OutageDeployWorker;
   /** The worker of the receiver of the mesh channel, when the copy has the field `mesh` (AL-41-wire). The service declares it. */
@@ -1509,7 +1526,7 @@ export interface InstanceSourceBuild {
   readonly placeEntries: Map<string, PlacesEntry>;
   /** The key of the places of the configuration (`placesKey`). */
   readonly placesKey: string;
-  readonly pace: Pace & { readonly scheduler: HostScheduler };
+  readonly pace: RequestPace & { readonly scheduler: HostScheduler };
   readonly agent: string;
   readonly copy: CopySettings;
   readonly sources: readonly SourceProcedures[];
@@ -1586,7 +1603,7 @@ export function instanceSources(options: SourceBuildOptions, clock: Clock, wall:
   ];
   // The host of the transit catalog has a place of its own in the pace. Thus a read of the catalog does not stop a source.
   // The hosts of the static feeds have one place of their own too. The keeper reads one static feed at a time.
-  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0) + (options.keptReports?.pages.length ?? 0));
+  const pace = sourcePace(clock, wall, factories.length + (options.transit === undefined ? 0 : 1) + (readsStatics(options) ? 1 : 0) + (options.keptReports?.pages.length ?? 0), requestSignals({ meter: options.meter }));
   // One User-Agent for each request of the instance: the sources and the store of shapes.
   const agent = userAgent(options.config.config.contact);
   // The limits of the requests from their measured times. They end before the limit of a fetch, which is one value for all sources.
@@ -2263,6 +2280,7 @@ export function openInstance(options: InstanceOptions): Instance {
     history,
     feed,
     interests,
+    hosts: () => hostsPayload(pace.scheduler, wall.now(), (options.keptReports?.pages ?? []).map((page) => page.host)),
     ...(outage === undefined ? {} : { outage }),
     ...(mesh === undefined ? {} : { mesh: mesh.worker }),
     ...(copies === undefined ? {} : { copies }),

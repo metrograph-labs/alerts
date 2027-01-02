@@ -31,14 +31,18 @@ export interface RequestLimits {
 /** The options of `liveRequestLimit`. */
 export interface RequestLimitOptions {
   /** The quantile of the times. The default is the quantile of `REQUEST_LIMITS`. */
-  readonly quantile?: number;
+  readonly quantile?: number | undefined;
   /** The level of confidence of the upper bound. The default is the level of `REQUEST_LIMITS`. */
-  readonly level?: number;
+  readonly level?: number | undefined;
   /** The longest limit that the caller can use. A hand limit above it stays the limit. The default is no such limit. */
-  readonly most?: Duration;
+  readonly most?: Duration | undefined;
 }
 
-/** The default quantile and level: the upper bound of the 99th percentile of the times, at the level 0.95. */
+/**
+ * The default quantile and level: the upper bound of the 99th percentile of the times, at the level 0.95. The level is exact only for
+ * times that do not depend on each other. The times of one server do: a slow hour gives many slow answers. The true level is then
+ * lower, and the limit is an estimate with no guarantee. The floor and the ceiling of `liveRequestLimit` hold in each case.
+ */
 export const REQUEST_LIMITS: { readonly quantile: number; readonly level: number } = { quantile: 0.99, level: 0.95 };
 
 /** The fewest times that give an upper bound at `REQUEST_LIMITS`. */
@@ -61,12 +65,17 @@ export const REQUEST_LIMIT_CEILING = 2;
  * - The ceiling is `REQUEST_LIMIT_CEILING` times the hand limit, or `most` when `most` is shorter.
  * - A request with no answer counts as a time above each limit. A limit cuts the tail of the times, and the times below it
  *   do not show the cut. When the bound falls on such a request, the limit is the ceiling.
+ * - The limit is a whole number of milliseconds, because a timer takes no fraction. A hand limit with a fraction goes up.
+ *
+ * @throws RangeError for a hand limit that is not a finite time above 0, and for a `most` that is not a time.
  */
 export function liveRequestLimit(times: readonly MeasuredTime[], hand: Duration, options: RequestLimitOptions = {}): Duration {
-  const { quantile, level } = { ...REQUEST_LIMITS, ...options };
-  if (times.length < quantileSamples(quantile, level)) return hand;
+  const { quantile = REQUEST_LIMITS.quantile, level = REQUEST_LIMITS.level, most = Number.POSITIVE_INFINITY } = options;
+  if (!(hand > 0 && hand < Number.POSITIVE_INFINITY)) throw new RangeError(`the hand limit is ${String(hand)}, not a time above 0`);
+  if (!(most >= 0)) throw new RangeError(`most is ${String(most)}, not a time`);
+  const floor = Math.ceil(hand);
+  if (times.length < quantileSamples(quantile, level)) return floor;
   const bound = quantileInterval(times.map((time) => time ?? Number.POSITIVE_INFINITY), quantile, level).high;
-  const ceiling = Math.max(hand, Math.min(REQUEST_LIMIT_CEILING * hand, options.most ?? Number.POSITIVE_INFINITY));
-  // The timer of a request takes whole milliseconds.
-  return Math.min(Math.max(Math.ceil(bound), hand), ceiling);
+  const ceiling = Math.max(floor, Math.floor(Math.min(REQUEST_LIMIT_CEILING * hand, most)));
+  return Math.min(Math.max(Math.ceil(bound), floor), ceiling);
 }

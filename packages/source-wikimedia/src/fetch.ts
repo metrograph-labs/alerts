@@ -8,9 +8,9 @@
  */
 
 import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal } from "@mark1russell7/alerts";
-import { createRequester, type RequesterOptions } from "@mark1russell7/alerts-fetch";
+import { createRequester, type RequesterOptions, type RequestPace } from "@mark1russell7/alerts-fetch";
 import { createEventStream } from "@mark1russell7/alerts-fetch/events";
-import type { FetchLike, Pace, Transport } from "polite-crawler/api";
+import type { FetchLike, Transport } from "polite-crawler/api";
 
 import { activityOf, isBurst, isWide, LOOKUP, rateOf, type Item } from "./burst.ts";
 import { WIKIMEDIA_INTERVAL } from "./descriptor.ts";
@@ -45,7 +45,7 @@ export const NORMAL_LIFE_MS = 86_400_000;
 /** The options of the fetch function. */
 export interface WikimediaFetchOptions {
   /** The pace of polite-crawler: the host scheduler and the clock. */
-  readonly pace: Pace;
+  readonly pace: RequestPace;
   /** The transport of the lookups. It does not follow redirects. */
   readonly transport: Transport;
   /** The function that opens the stream. The `fetch` of Node.js has this form. */
@@ -98,6 +98,13 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
   const headers = { accept: "application/json", "user-agent": userAgent };
   const wikidata = createRequester({ ...common, transport: options.transport, baseUrl: WIKIDATA_BASE_URL, headers });
   const metrics = createRequester({ ...common, transport: options.transport, baseUrl: METRICS_BASE_URL, headers });
+  const streams = createRequester({
+    ...common,
+    transport: options.transport,
+    baseUrl: STREAM_BASE_URL,
+    headers: { accept: "text/event-stream", "user-agent": userAgent },
+    timeoutMs: maxMs + 15_000,
+  });
 
   /** This function finds the items of the busy articles that have none. The wikis with the most edits come first. */
   async function findItems(now: number, signal: FetchSignal | undefined): Promise<boolean> {
@@ -173,6 +180,7 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
       open: options.open,
       maxBytes,
       maxMs,
+      clock: pace.clock,
       take: ({ data }) => {
         const change = changeOf(data);
         const at = eventTime(change);
@@ -187,16 +195,9 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
         return at < started;
       },
     });
-    const requester = createRequester({
-      ...common,
-      transport: stream.transport,
-      baseUrl: STREAM_BASE_URL,
-      headers: { accept: "text/event-stream", "user-agent": userAgent, ...(resume === undefined ? {} : { "last-event-id": resume }) },
-      timeoutMs: maxMs + 15_000,
-    });
     const since = new URLSearchParams({ since: new Date(started - WIKIMEDIA_INTERVAL).toISOString() });
     const path = resume === undefined ? `${STREAM_PATH}?${since.toString()}` : STREAM_PATH;
-    const requested = await requester.get({ path, what: "the recent changes" }, signal);
+    const requested = await streams.send({ path, what: "the recent changes", transport: stream.transport, ...(resume === undefined ? {} : { headers: { "last-event-id": resume } }) }, signal);
     if (!requested.ok) return { ok: false, failure: requested.failure };
     const read = stream.read();
     // A resumed read starts at the last event of the read before, so the two times join.

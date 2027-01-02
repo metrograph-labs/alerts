@@ -19,7 +19,7 @@ export interface DocumentCopyFound {
 
 const FORMS: readonly (readonly [DocumentStep, RegExp])[] = [
   // A store of validators in the source: a map, an object with the two methods, or the store of the replies.
-  ["the conditional request", /\bnew\s+Map\s*<\s*string\s*,\s*Condition\b|:\s*Conditions\s*=|\bkeptReplies\s*[<(]|\.get\(\s*\{[^;]*?\bconditions\b/g],
+  ["the conditional request", /\bnew\s+Map\s*<\s*string\s*,\s*Condition\b|:\s*Conditions\s*=|\bkeptReplies\s*[<(]|\.send\(\s*\{[^;]*?\bconditions\b/g],
   // The source reads the outcome of a conditional request.
   ["the 304 rule", /["'`]not-modified["'`]|\bstatus\s*[!=]==?\s*304\b|\?\?\s*304\b|["'`]a 304 answer with no earlier/g],
   // The source makes the failure of a body that is cut, or it drops the validators of the body.

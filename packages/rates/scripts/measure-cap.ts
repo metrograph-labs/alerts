@@ -136,7 +136,7 @@ if (window === undefined) {
     if (pages === CAP_MAX_PAGES) throw new Error(`The run has more than ${String(CAP_MAX_PAGES)} pages. The links of the pages can go in a circle.`);
     let page: CapPage | undefined;
     for (let attempt = 1; attempt <= TRIES && page === undefined; attempt += 1) {
-      const result = await api.get({ path, what: `page ${String(pages + 1)} of the alerts` });
+      const result = await api.send({ path, what: `page ${String(pages + 1)} of the alerts` });
       if (!result.ok) {
         log(`page ${String(pages + 1)}: try ${String(attempt)} failed: ${result.failure.kind}: ${result.failure.message}`);
         continue;

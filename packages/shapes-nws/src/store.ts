@@ -170,7 +170,7 @@ export function createShapeStore(options: ShapeStoreOptions): ShapeStore {
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   });
   // The longest time of one request: the rest of the host, then the time limit.
-  const budget = (options.minIntervalMs ?? 1000) + requester.timeoutMs;
+  const budget = requester.minIntervalMs + requester.timeoutMs;
 
   const records = cache.load();
   const lists = new Map(records.lists.map((list) => [listKey(list.state, list.kind), list]));

@@ -59,7 +59,7 @@ import {
 } from "@mark1russell7/alerts";
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
 import { formatVtecTime } from "@mark1russell7/alerts-format-nws";
-import { DELAY_LIMITS, openRuntime, openRuntimeLog, type RuntimeLog, type RuntimeOptions, sourcePace } from "@mark1russell7/alerts-runtime";
+import { DELAY_LIMITS, openRuntime, openRuntimeLog, type RuntimeLog, type RuntimeOptions } from "@mark1russell7/alerts-runtime";
 import { COPY_SUFFIX, createIpawsSource, IPAWS_DESCRIPTOR } from "@mark1russell7/alerts-source-ipaws";
 import { createNwsSource, NWS_DESCRIPTOR } from "@mark1russell7/alerts-source-nws-api";
 import { random, sha256Hex } from "@mark1russell7/rigor-generators";
@@ -85,7 +85,7 @@ import {
 } from "./copy-late.ts";
 import { PUSHOVER, testKey } from "./delivery-fixture.ts";
 import { caseBodies } from "./nws.ts";
-import { caseClock, caseDeliveryTimes } from "./source-down.ts";
+import { caseClock, caseDeliveryTimes, casePace } from "./source-down.ts";
 
 /** The id and the seed of the case. The ids of the messages and the jitter of each arm come from this seed. */
 export const CASE_9_ID = "al-13-case-9";
@@ -631,7 +631,7 @@ export async function runOrderArm(arm: OrderArm, settings: OrderSettings = CASE_
   const transport = copyTransport({ inner: fetchTransport({ userAgent: USER_AGENT }), direct: server.url, proxies: {}, faulted: { zone: none, wea: none, canary: none, feed: none }, counts });
   const jitter = random(`${CASE_9_ID}-${arm}`);
   // The pace of production: one scheduler for the two hosts on the case clock, with the jitter of the arm.
-  const pace = { ...sourcePace({ now: clock.now, after: clock.after }, clock, 2), random: () => jitter.next() };
+  const pace = casePace(clock, 2, () => jitter.next());
   const records: Record<"nws" | "ipaws", OrderFetch[]> = { nws: [], ipaws: [] };
   // The wrapper gives each argument to the source. A fetch that throws is a failed fetch of the record.
   const captured = (inner: SourceProcedures, into: OrderFetch[]): SourceProcedures => ({

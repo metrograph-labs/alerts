@@ -113,7 +113,7 @@ export function createNominatimGeocoder(options: NominatimOptions): PlaceGeocode
   });
   const fetchJson: FetchJson = async (url, init) => {
     if (!url.startsWith(`${requester.baseUrl}/`)) throw new Error(`the geocoder asked for a URL of another server: ${url}`);
-    const requested = await requester.get({ path: url.slice(requester.baseUrl.length), what: "the point of a place of a news article" }, init.signal);
+    const requested = await requester.send({ path: url.slice(requester.baseUrl.length), what: "the point of a place of a news article" }, init.signal);
     if (!requested.ok) {
       if (requested.answer === undefined) throw new Error(requested.failure.message);
       return { ok: false, status: requested.answer.reply.status, json: async () => null };

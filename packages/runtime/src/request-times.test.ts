@@ -2,11 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SourceId } from "@mark1russell7/alerts";
-import { REQUEST_TIME_WINDOW, REQUEST_TIMES_NEEDED } from "@mark1russell7/alerts-fetch";
+import { REQUEST_TIME_WINDOW, REQUEST_TIMES_NEEDED, type RequestEnd } from "@mark1russell7/alerts-fetch";
 import { collectReadings, PullMetricReader } from "@mark1russell7/otel-ts/pull";
+import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from "@opentelemetry/sdk-logs";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { afterEach, describe, expect, it } from "vitest";
-import { measuredLimits, openRequestTimes, REQUEST_DURATION_METRIC, REQUEST_LIMIT_METRIC, REQUEST_LIMIT_RESERVE, REQUEST_OUTCOME_ATTRIBUTE, REQUEST_SOURCE_ATTRIBUTE, REQUEST_TIMES_FILE, REQUEST_TIMES_FORMAT, SOURCE_TRANSPORT_LIMIT } from "./request-times.ts";
+import { measuredLimits, openRequestTimes, REQUEST_COUNT_METRIC, REQUEST_DURATION_METRIC, REQUEST_FAULT_EVENT, REQUEST_LIMIT_METRIC, REQUEST_LIMIT_RESERVE, REQUEST_OPTIONAL_ATTRIBUTE, REQUEST_OUTCOME_ATTRIBUTE, REQUEST_SENT_ATTRIBUTE, REQUEST_SOURCE_ATTRIBUTE, REQUEST_WAIT_METRIC, requestSignals, REQUEST_TIMES_FILE, REQUEST_TIMES_FORMAT, SOURCE_TRANSPORT_LIMIT } from "./request-times.ts";
 import { VALUE_WINDOW_SAVE_EVERY } from "./value-window.ts";
 
 const SOURCE = "feed" as SourceId;
@@ -90,22 +91,61 @@ describe("measuredLimits", () => {
     expect(store.times(SOURCE)).toEqual([700, null]);
   });
 
-  it("records the time of each request with its outcome, and the limit in force, by source", async () => {
+  it("records the limit in force by source", async () => {
     const { reader, limits } = limitsWith(REQUEST_TIMES_NEEDED);
     limits.limit(SOURCE, HAND);
     limits.limit(OTHER, HAND);
-    limits.note(SOURCE, { ms: 700, answered: true });
-    limits.note(SOURCE, { ms: 55_000, answered: false });
     const { readings } = await collectReadings(reader, T0);
-    const feed = `${REQUEST_SOURCE_ATTRIBUTE}="${SOURCE}"`;
-    const outcome = (value: string): string => `{${REQUEST_OUTCOME_ATTRIBUTE}="${value}",${feed}}`;
     expect(Object.fromEntries(readings.map((reading) => [reading.series, reading.value]))).toEqual({
-      [`${REQUEST_DURATION_METRIC}.count${outcome("answer")}`]: 1,
-      [`${REQUEST_DURATION_METRIC}.sum${outcome("answer")}`]: 0.7,
-      [`${REQUEST_DURATION_METRIC}.count${outcome("timeout")}`]: 1,
-      [`${REQUEST_DURATION_METRIC}.sum${outcome("timeout")}`]: 55,
-      [`${REQUEST_LIMIT_METRIC}{${feed}}`]: 55,
+      [`${REQUEST_LIMIT_METRIC}{${REQUEST_SOURCE_ATTRIBUTE}="${SOURCE}"}`]: 55,
       [`${REQUEST_LIMIT_METRIC}{${REQUEST_SOURCE_ATTRIBUTE}="${OTHER}"}`]: 30,
     });
+  });
+});
+
+describe("requestSignals", () => {
+  const end = (part: Partial<RequestEnd>): RequestEnd => ({ source: SOURCE, host: "feed.test", kind: "ok", sent: true, ms: 700, waitedMs: 0, optional: false, ...part });
+
+  it("counts each end of a request, and gives its wait and its time by source and outcome", async () => {
+    const reader = new PullMetricReader();
+    const signals = requestSignals({ meter: new MeterProvider({ readers: [reader] }).getMeter("test") });
+    signals.onRequest?.(end({ status: 200, waitedMs: 250 }));
+    signals.onRequest?.(end({ kind: "timeout", ms: 55_000 }));
+    // A request of a host that rests did not go to its server: it has a wait and no time.
+    signals.onRequest?.(end({ kind: "rate-limited", sent: false, ms: 0, optional: true }));
+    const { readings } = await collectReadings(reader, T0);
+    const values = Object.fromEntries(readings.map((reading) => [reading.series, reading.value]));
+    const labels = (kind: string): string => `{${REQUEST_OUTCOME_ATTRIBUTE}="${kind}",${REQUEST_SOURCE_ATTRIBUTE}="${SOURCE}"}`;
+    const counted = (kind: string, sent: boolean, optional: boolean): string =>
+      `${REQUEST_COUNT_METRIC}{${REQUEST_OPTIONAL_ATTRIBUTE}=${optional},${REQUEST_OUTCOME_ATTRIBUTE}="${kind}",${REQUEST_SENT_ATTRIBUTE}=${sent},${REQUEST_SOURCE_ATTRIBUTE}="${SOURCE}"}`;
+    expect(values).toEqual({
+      [counted("ok", true, false)]: 1,
+      [counted("timeout", true, false)]: 1,
+      [counted("rate-limited", false, true)]: 1,
+      [`${REQUEST_WAIT_METRIC}.count${labels("ok")}`]: 1,
+      [`${REQUEST_WAIT_METRIC}.sum${labels("ok")}`]: 0.25,
+      [`${REQUEST_WAIT_METRIC}.count${labels("timeout")}`]: 1,
+      [`${REQUEST_WAIT_METRIC}.sum${labels("timeout")}`]: 0,
+      [`${REQUEST_WAIT_METRIC}.count${labels("rate-limited")}`]: 1,
+      [`${REQUEST_WAIT_METRIC}.sum${labels("rate-limited")}`]: 0,
+      [`${REQUEST_DURATION_METRIC}.count${labels("ok")}`]: 1,
+      [`${REQUEST_DURATION_METRIC}.sum${labels("ok")}`]: 0.7,
+      [`${REQUEST_DURATION_METRIC}.count${labels("timeout")}`]: 1,
+      [`${REQUEST_DURATION_METRIC}.sum${labels("timeout")}`]: 55,
+    });
+  });
+
+  it("gives one log record for a fault in a function of the requests", () => {
+    const records = new InMemoryLogRecordExporter();
+    const logger = new LoggerProvider({ processors: [new SimpleLogRecordProcessor({ exporter: records })] }).getLogger("test");
+    requestSignals({ logger }).onFault?.({ source: SOURCE, at: "note", error: new TypeError("the disk is full") });
+    expect(records.getFinishedLogRecords().map(({ eventName, severityText, body, attributes }) => ({ eventName, severityText, body, attributes }))).toEqual([
+      {
+        eventName: REQUEST_FAULT_EVENT,
+        severityText: "WARN",
+        body: `The function note of the requests of ${SOURCE} threw, and the requests go on without it: the disk is full`,
+        attributes: { [REQUEST_SOURCE_ATTRIBUTE]: SOURCE, "code.function.name": "note", "exception.type": "TypeError", "exception.message": "the disk is full", "exception.stacktrace": expect.stringContaining("request-times.test.ts") },
+      },
+    ]);
   });
 });
