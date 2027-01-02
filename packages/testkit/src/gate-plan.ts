@@ -49,7 +49,7 @@ const FEED = ["core", "runtime", "fetch", "rates", "format-cap", "format-nws", "
 
 /** The timed gates of a pull request. */
 export const GATES: readonly Gate[] = [
-  { id: "faults", workflow: GATES_FILE, jobs: ["faults-cases"], packages: [...FEED, "source-iem", "source-ipaws", "source-nwws", "source-nwr"] },
+  { id: "faults", workflow: GATES_FILE, jobs: ["faults-cases"], packages: [...FEED, "channel-sounder", "channel-webhook", "source-iem", "source-ipaws", "source-nwws", "source-nwr"] },
   { id: "nwr", workflow: GATES_FILE, jobs: ["nwr-decode"], within: ["packages/source-nwr/"] },
   // The seed of the home uses most of the core. The gate measures the runtime, and the two parts of the core in its long steps.
   {

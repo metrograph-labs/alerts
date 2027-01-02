@@ -1,0 +1,11 @@
+--- a/.github/workflows/gates.yml
++++ b/.github/workflows/gates.yml
+@@ -78,6 +78,8 @@
+       - packages/runtime/**
+       - packages/channel-pushover/**
+       - packages/channel-twilio/**
++      - packages/channel-sounder/**
++      - packages/channel-webhook/**
+       - packages/source-ipaws/**
+       - packages/format-cap/**
+       - packages/source-nwws/**

@@ -26,6 +26,8 @@ describe("the plan of the gates", () => {
     expect(startedBy("packages/source-nwr/scripts/same-fixture.ts")).toEqual(["nwr"]);
     expect(startedBy("packages/source-gdelt/src/map.ts")).toEqual(["start-gate"]);
     expect(startedBy("packages/testkit/src/two-copies.ts")).toEqual(["faults"]);
+    // The channels behind the fault proxy: a change of one starts its own fault case.
+    for (const channel of ["channel-sounder", "channel-webhook"]) expect(startedBy(`packages/${channel}/src/index.ts`), channel).toEqual(["faults"]);
     expect(startedBy("packages/testkit/scripts/merge-add.ts")).toEqual(["merge"]);
   });
 
