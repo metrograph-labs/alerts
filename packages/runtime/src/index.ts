@@ -16,6 +16,7 @@ export * from "./config.ts";
 export * from "./copy-store.ts";
 export { CLOCK_SKEW_LIMIT, COPY_MAX_AGE, EXCHANGE_EVERY, EXCHANGE_LIMIT } from "./copy.ts";
 export * from "./delivery.ts";
+export { commandRunner } from "./drift.ts";
 export * from "./drill-intake.ts";
 export type * from "./drill-ledger.ts";
 export * from "./drill-ledger-call.ts";

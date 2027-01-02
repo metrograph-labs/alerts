@@ -121,8 +121,8 @@ export interface CallFailure {
 
 /** What the log of the runtime holds at the end of an arm. */
 export interface LogSummary {
-  /** The key, the time of the accept and the Pushover receipt of each delivery. */
-  readonly deliveries: readonly { readonly key: string; readonly at: number; readonly receipt?: string }[];
+  /** The key and the time of the accept of each delivery, with its Pushover receipt or the SID of its Twilio call. */
+  readonly deliveries: readonly { readonly key: string; readonly at: number; readonly receipt?: string; readonly call?: string }[];
   readonly acknowledgments: number;
   /** The delivery keys of the cancels. */
   readonly cancelled: readonly string[];
@@ -135,7 +135,8 @@ export function logSummaryOf(log: Pick<RuntimeLog, "read">): LogSummary {
     deliveries: events.flatMap((event) => {
       if (event.type !== "delivery") return [];
       const receipt = event.delivery.receipt?.["receipt"];
-      return [{ key: event.delivery.key, at: event.delivery.at, ...(receipt === undefined ? {} : { receipt }) }];
+      const call = event.delivery.receipt?.["call"];
+      return [{ key: event.delivery.key, at: event.delivery.at, ...(receipt === undefined ? {} : { receipt }), ...(call === undefined ? {} : { call }) }];
     }),
     acknowledgments: events.filter((event) => event.type === "acknowledgment").length,
     cancelled: events.flatMap((event) => (event.type === "cancelled" ? [event.delivery] : [])),

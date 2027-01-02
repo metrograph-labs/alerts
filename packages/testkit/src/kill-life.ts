@@ -1,5 +1,5 @@
 /**
- * One life of the runtime in case 10 (`kill-restart.ts`), in a child process. The parent starts this script with one
+ * One life of the runtime in case 10 (`kill-restart.ts` and `kill-twilio.ts`), in a child process. The parent starts this script with one
  * argument: the JSON of a `LifeInput`. The script opens the runtime on the log file of the arm, and does passes to the
  * end of the arm. At the stop point of the input, the process sends `SIGKILL` to itself. Thus the log, the channel and
  * the scripted API keep only what a real hard stop keeps.
@@ -10,17 +10,19 @@
 import { appendFileSync } from "node:fs";
 import { wallClock } from "@mark1russell7/algebra/clock";
 import { createPushoverChannel } from "@mark1russell7/alerts-channel-pushover";
+import { createTwilioCallChannel, type TwilioFetch } from "@mark1russell7/alerts-channel-twilio";
 import { openRuntime, openRuntimeLog, type RuntimeLog } from "@mark1russell7/alerts-runtime";
 import { errorMessage } from "@mark1russell7/text";
 import { pushoverFetchTo } from "@procedures/notify/testing";
 import { deliveryFixture, FIXTURE_PLACE } from "./delivery-fixture.ts";
-import type { KillPoint, LifeInput, LifeNote } from "./kill-restart.ts";
+import type { LifeInput, LifeNote, LifePoint } from "./kill-restart.ts";
+import { TWILIO_FAKE, twilioFetchTo, twilioRecipientOf } from "./twilio-fake.ts";
 
 const input = JSON.parse(process.argv[2] ?? "{}") as LifeInput;
 const note = (entry: LifeNote): void => appendFileSync(input.notes, `${JSON.stringify(entry)}\n`);
 
 /** This function ends the process at once, as a `SIGKILL` from outside does. No later code of the process goes. */
-function die(point: KillPoint): never {
+function die(point: LifePoint): never {
   note({ kind: "kill", point, at: Date.now() });
   process.kill(process.pid, "SIGKILL");
   // The signal ends the process. This wait holds the thread until it does.
@@ -30,9 +32,10 @@ function die(point: KillPoint): never {
 
 /**
  * This function gives a log that ends the process at the stop point of the life. The delivery step writes the `attempt`
- * row of a copy before its send, and the delivery of the copy after the accept.
+ * row of a copy before its send, and the delivery of the copy after the accept. A phone call has no `attempt` row, because
+ * it does not repeat.
  */
-function killingLog(log: RuntimeLog, point: KillPoint | "none"): RuntimeLog {
+function killingLog(log: RuntimeLog, point: LifePoint | "none"): RuntimeLog {
   return {
     read: (types, after) => log.read(types, after),
     has: (id) => log.has(id),
@@ -57,7 +60,17 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 const fixture = deliveryFixture(input.source, input.word);
 const { settings } = input;
-const channel = createPushoverChannel({ token: fixture.token, fetch: pushoverFetchTo(input.base), timeoutMs: settings.channelLimitMs });
+
+/** This fetch sends each request of Twilio to the proxy. At the point `unsent`, the life ends before the request of the first call. */
+const toTwilio: TwilioFetch = (url, init) => {
+  if (input.point === "unsent" && init.method === "POST" && url.endsWith("/Calls.json")) die("unsent");
+  return twilioFetchTo(input.base, input.run)(url, init);
+};
+const channel =
+  input.channel === "twilio"
+    ? createTwilioCallChannel({ credentials: TWILIO_FAKE.credentials, from: TWILIO_FAKE.from, fetch: toTwilio, timeoutMs: settings.channelLimitMs })
+    : createPushoverChannel({ token: fixture.token, fetch: pushoverFetchTo(input.base), timeoutMs: settings.channelLimitMs });
+const recipient = input.channel === "twilio" ? twilioRecipientOf(fixture.recipient) : fixture.recipient;
 const clock = wallClock({ unref: true });
 const log = killingLog(openRuntimeLog(input.log), input.point);
 let passes = 0;
@@ -72,7 +85,7 @@ try {
     view: fixture.view,
     run: input.run,
     delivery: {
-      recipients: [fixture.recipient],
+      recipients: [recipient],
       channels: [channel],
       pollEvery: settings.pollEveryMs,
       retry: settings.retryMs,
