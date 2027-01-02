@@ -17,7 +17,7 @@ export const ORIGIN_RANK: readonly EdgeOrigin[] = ["person", "measured", "data",
 
 /**
  * The weight of an edge with an unknown chance: the full interval, with the mean of a uniform chance as its value. An
- * unknown part is exposure, not nothing. A calibration from the event log can give a narrower interval later.
+ * unknown part is exposure, not nothing. The answers of the person give a narrower interval (`answeredWeight`).
  */
 export const UNKNOWN_WEIGHT: Estimate = { value: 0.5, low: 0, high: 1 };
 

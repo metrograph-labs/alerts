@@ -57,7 +57,7 @@ import { newsModelAsk, newsModelRule } from "./news-ask.ts";
 import { openShapeCache, SHAPES_FILE } from "@mark1russell7/alerts-shapes-nws";
 import { realClock, wallClock } from "@mark1russell7/algebra/clock";
 import { loadOtelEnv } from "@mark1russell7/otel-ts/node/env";
-import type { ServiceBuilder } from "@mark1russell7/service";
+import { embeddedProcess, type ServiceBuilder } from "@mark1russell7/service";
 import { nodeHostPorts } from "@mark1russell7/service/host";
 import { checkIntegrityInBackground, type CheckpointWorker, type FoldSnapshot } from "@mark1russell7/sqlite";
 import { countOf, errorMessage } from "@mark1russell7/text";
@@ -76,6 +76,7 @@ import { drillRunOf } from "./drills.ts";
 import { configFilesCall, EXCHANGE_TOKEN_LENGTH, exchangeCall } from "./exchange-http.ts";
 import { createPositionIntake, FIXES_FILE, readFixes, writeFixes } from "./position-intake.ts";
 import { createTellIntake, tellToken, tokenFile } from "./tell-intake.ts";
+import { createTouchIntake } from "./touch-intake.ts";
 import { createReportIntake, readReportFile, REPORT_FILE, REPORT_TOKEN_FILE } from "./report-intake.ts";
 import { ACK_TOKEN_FILE, createAckIntake } from "./ack-intake.ts";
 import { CHECK_IN_TOKEN_FILE, createCheckInIntake } from "./checkin-intake.ts";
@@ -681,6 +682,7 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
     // The Twilio calls and the read of the balance. The cap of the spend counts in quotas.sqlite.
     twilio: fetch,
     webhook: fetch,
+    relay: fetch,
     email: smtpTransport,
     // The stage of the slot writes the outage bundles to this file. A deploy reads it, thus it starts no esbuild (AL-112).
     outageBundles: fileBundleStore(OUTAGE_BUNDLE_FILE),
@@ -805,6 +807,8 @@ async function runtime(fold: boolean, pick?: StartUse): Promise<ServiceBuilder |
           ...(ackToken === undefined ? {} : { ackToken }),
           // Only the token of the operator starts a run of a drill. The line of the log holds no drill and no person.
           ...(drillConfigs.length === 0 ? {} : { drill: createDrillIntake({ start: (drill) => instance.runtime.startDrill(drill), onOutcome: (outcome) => out.log(`The intake of the drills took a call: ${outcome}.`) }) }),
+          // An answer measures only a weight of an interest graph. The line of the log holds no person and no incident.
+          ...(config.recipients.some(({ watch }) => watch.interests !== undefined) ? { touch: createTouchIntake({ answer: (input) => instance.runtime.answerTouch(input), onOutcome: (outcome) => out.log(`The intake of the answers took a call: ${outcome}.`) }) } : {}),
           // The ledger reads the log file on a connection of its own, only at a call of the operator. The first call loads its module.
           ...(ownDrills.length === 0
             ? {}
@@ -1015,14 +1019,16 @@ if (mode === "key") {
 const signal = signalWarning();
 if (signal !== null) out.warn(signal);
 
+// The webhook relay of a supervisor is a service inside this process. It adds no signal handler, and it does not end the process.
+const startInside = (declared: ServiceBuilder) => declared.run({ process: embeddedProcess(), telemetry: false });
 // The process exits after the shutdown of the service.
-const started = mode === "supervise" ? supervisor(process.argv[3]) : await runtime(mode === "fold", mode === "fold" ? foldPick(process.argv[3]) : undefined);
+const started = mode === "supervise" ? supervisor(process.argv[3], startInside) : await runtime(mode === "fold", mode === "fold" ? foldPick(process.argv[3]) : undefined);
 // The mode fold has no service. Its timers of the telemetry and of the watches end with the process.
 if (started === undefined) {
   await blockWatch?.stop();
   process.exit(0);
 }
 // The runtime starts its own context of the telemetry, thus `run()` starts no second one. The supervisor starts no context,
-// so that its memory on a small host stays the same.
+// so that its memory on a small host stays the same. Only a webhook relay starts one.
 await started.run(mode === "supervise" ? { telemetry: false } : undefined);
 await blockWatch?.stop();

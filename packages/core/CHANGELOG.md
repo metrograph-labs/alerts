@@ -1,5 +1,20 @@
 # @mark1russell7/alerts
 
+## 0.14.3
+
+### Patch Changes
+
+- a166951: The answers of a person measure the default weights of their interest graph. An answer tells if one incident touched the person. New: `answerNode`, `answeredWeight`, `measuredEdges`, `answeredWatch` and `answeredInterests`, with the types `TouchAnswer`, `AnswerNode` and `AnswerRefusal`. `interestsPayload` takes the answers as an optional last parameter. A measured weight has the exact interval of Clopper and Pearson in place of the full interval. No count of answers stops an alert or changes its level.
+- 82e8b4a: The settings of a copy have two new optional fields for a webhook receiver on one computer. `relayListen` is the address of the relay of the supervisor, and `relayUrl` of a copy in `peers` is the URL of that relay. `copyProblems` checks the two fields.
+
+## 0.14.2
+
+### Patch Changes
+
+- 74b4dd6: A notice of the system itself goes to the daily digest first. It goes to the phone when its fault holds for the time of its rule, or when a warning cannot go out. The rules are data: `DEFAULT_SYSTEM_HOLDS`, the type `SystemHold`, the schema `systemHoldSchema` and the function `systemHoldOf`. The configuration has the new optional field `systemHolds`. The snapshot of `systemReports` takes the rules in the new optional field `holds`, and without it each report stays as before. New optional fields: `down` and `candidates` of the snapshot and `holdAt` of the step. New constants: `HOLD_PARAMETER`, `SYSTEM_HOLD`, `FUNCTION_HOLD` and `BLOCKED_HOLD`. A digest also tells each fault that ended in its hold time.
+- afe696f: The coverage of the shown paths of a relevance comes from one shared function, `setsReliability` of `@mark1russell7/rigor-statistics`. The range of `@mark1russell7/collections` goes to `^0.14.0` for it. The last digits of `why.coverage` can differ, because the function multiplies the chances in a different order. PATCH: the public API does not change.
+- 1e246f6: One function gives the state of a region code. New: `stateOfCode`. It reads the systems `state`, `ugc`, `ugc-fire`, `same`, `fips` and `iso3166`. The states of a watch and the county rule of an assessment use it, so a state code that is not a state is no state of a watch. `STATE_FIPS` and `STATE_POSTAL` now have the three countries of the free association: `FM` (64), `MH` (68) and `PW` (70).
+
 ## 0.14.1
 
 ### Patch Changes

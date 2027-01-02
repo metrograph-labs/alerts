@@ -727,6 +727,21 @@ describe("the parts of the configuration", () => {
     expect(loadConfig(merged.value, CHANNELS, store).problems).toEqual([]);
   });
 
+  it("gives a person of a part the joined graph of the defaults and the own edges of that part", () => {
+    const own: InterestEdge = { id: "own", from: "topic:infra.saas" as NodeKey, to: "person", kind: "interest", weight: { value: 0.25, low: 0.25, high: 0.25 }, origin: "person", on: true };
+    const graph: InterestGraph = { format: "alerts-interest/1", person: p2, edges: [own], mutes: [] };
+    const base = person(p2);
+    const merged = mergeParts(config({ people: [person(p1)], contacts: contacts(p1) }), [part("graph", { people: [{ ...base, watch: { ...base.watch, interests: graph }, defaults: { works: ["software"], base: true } }], contacts: contacts(p2) })]);
+    expect(merged.tag).toBe("ok");
+    if (merged.tag !== "ok") return;
+    const loaded = loadConfig(merged.value, CHANNELS, store);
+    expect(loaded.problems).toEqual([]);
+    const graphOf = (id: PersonId) => loaded.recipients.find(({ watch }) => watch.person === id)?.watch.interests;
+    expect(graphOf(p1)).toBeUndefined();
+    expect(graphOf(p2)?.edges.filter(({ from }) => from === own.from)).toEqual([own]);
+    expect(new Set(graphOf(p2)?.edges.map(({ origin }) => origin))).toEqual(new Set(["person", "places", "work", "base"]));
+  });
+
   it("finds a place, a person and a contact in two files, and names only ids and parts", () => {
     const merged = mergeParts(config(), [part("directory", { places: [PLACES[0]!], people: [person(p2)] }), part("people", { people: [person(p2)], contacts: [contacts(p1)[0]!] })]);
     expect(merged).toEqual({

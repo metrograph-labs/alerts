@@ -438,6 +438,7 @@ async function openMeasured(home: string, options: MeasuredOptions): Promise<Ope
       pushover: channels === undefined ? noSend : fakeSend(channels, wall),
       // The fake of the channels is a fake of Pushover. The webhook of a measured start sends nothing.
       webhook: noSend,
+      relay: () => Promise.reject(new TypeError(NO_NETWORK)),
       email: () => noEmail,
       // A configuration with the Twilio keys and a spend entry needs a fetch of the calls and a store of the spend count (AL-202).
       twilio: noCall,

@@ -5,6 +5,7 @@ import { compareCodeUnits } from "@mark1russell7/text/order";
 import { contactChannels, personInterests, placeLabels, type AlertConfig, type ContactLookup } from "./config.ts";
 import type { ChannelDescriptor, Mute, NodeKey, PersonId } from "./contracts.ts";
 import type { Recipient } from "./delivery.ts";
+import { answeredInterests, type TouchAnswer } from "./interest-answers.ts";
 import type { InterestRow } from "./interest-defaults.ts";
 import { personPlan, type PersonPlan } from "./person-plan.ts";
 import { kindLabel } from "./taxonomy.ts";
@@ -47,12 +48,12 @@ const TOPIC = "topic:";
  *
  * The `recipients` of the load give the plan of each person. The plan has no address.
  */
-export function interestsPayload(config: AlertConfig, channels: readonly ChannelDescriptor[] = [], lookup?: ContactLookup, recipients: readonly Recipient[] = []): InterestsPayload {
+export function interestsPayload(config: AlertConfig, channels: readonly ChannelDescriptor[] = [], lookup?: ContactLookup, recipients: readonly Recipient[] = [], answers: readonly TouchAnswer[] = []): InterestsPayload {
   const places = placeLabels(config);
   const people = config.people.map((entry): InterestsPerson => {
     const person = entry.watch.person;
     const own = entry.watch.interests;
-    const joined = personInterests(entry, contactChannels(config, person, channels, lookup));
+    const joined = answeredInterests(personInterests(entry, contactChannels(config, person, channels, lookup)), answers);
     const graph = joined.watch.interests;
     const other = own !== undefined && own.person !== person ? own.person : undefined;
     const labelOf = graphLabels(places, graph);

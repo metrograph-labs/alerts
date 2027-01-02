@@ -9,6 +9,7 @@
  *   configuration (AL-17). It gives no text of `secrets.env` and no text of `copy.json`.
  * - The listener is on the address `listen` of `copy.json`: the tailnet address of the computer.
  */
+import { timingSafeEqual } from "node:crypto";
 import { Client, createProcedure, createRegistry, HttpTransport, pathToMethod, type AnyProcedure, type ProcedureRegistry } from "@procedures/client";
 import type { CopyPeer } from "@mark1russell7/alerts";
 import * as z from "zod";
@@ -33,6 +34,13 @@ export const EXCHANGE_BASE_PATH = "/exchange";
 
 /** The fewest characters of the token of the exchange. A shorter token stops the start. */
 export const EXCHANGE_TOKEN_LENGTH = 32;
+
+/** This function compares two tokens in a time that does not depend on the first different character. */
+export function sameToken(sent: string, token: string): boolean {
+  const a = Buffer.from(sent, "utf8");
+  const b = Buffer.from(token, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /** The input of the procedure, as the host checks it before the handler. */
 const entriesInput = z.strictObject({

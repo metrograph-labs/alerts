@@ -22,6 +22,7 @@ import type {
   ShadowScore,
   SourceId,
   Suppression,
+  TouchAnswer,
 } from "@mark1russell7/alerts";
 import type { UptimeWindow, WindowStart } from "./uptime-window.ts";
 
@@ -156,6 +157,14 @@ export interface CallsEvent extends Envelope<"calls"> {
   readonly calls: readonly ChannelCall[];
   /** The time of the last passed fetch of the copy before the calls. It shows that the network of the copy worked. */
   readonly network?: Instant;
+}
+
+/**
+ * The answer of a person to the question if an incident touched them. The fold changes nothing for this event. The start of an
+ * instance reads the answers and measures the default weights of the person from them (`answeredWatch`).
+ */
+export interface TouchedEvent extends Envelope<"touched"> {
+  readonly answer: TouchAnswer;
 }
 
 /** One acknowledgment of a person. */
@@ -433,6 +442,7 @@ export type RuntimeEvent =
   | SettledEvent
   | RefusedEvent
   | CallsEvent
+  | TouchedEvent
   | ClockEvent
   | RecoveredEvent
   | ImportEvent
@@ -466,6 +476,7 @@ export const EVENT_TYPES: readonly RuntimeEvent["type"][] = [
   "settled",
   "refused",
   "calls",
+  "touched",
   "clock",
   "recovered",
   "import",

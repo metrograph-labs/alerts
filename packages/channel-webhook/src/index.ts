@@ -14,6 +14,8 @@ import { COPY_ID, WHY_LIMITS, type AddressField, type ChannelDescriptor, type Ch
 import { parseWebhookSecret, sendWebhook, webhookBody, type WebhookFailure, type WebhookFetch, type WebhookSecret } from "@procedures/notify/webhook";
 
 export type { WebhookFetch, WebhookSecret } from "@procedures/notify/webhook";
+// The relay of the copies checks a signed request with these parts of the same spec.
+export { verifyWebhook, WEBHOOK_HEADERS } from "@procedures/notify/webhook";
 
 /** The id of the channel. */
 export const WEBHOOK_CHANNEL = "webhook" as ChannelId;
