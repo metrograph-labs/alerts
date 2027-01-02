@@ -4,8 +4,8 @@
  * minute, so the shortest time between two requests to the host is 60 seconds.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant, Observation } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { bodiesOf } from "./bodies.ts";
@@ -57,11 +57,8 @@ export interface HaltsRead {
 export function readAnswer(reply: Reply, url: string, fetched: Instant, latency: number): HaltsRead | undefined {
   const feed = readHaltsFeed(reply.body);
   if (!feed.ok) return undefined;
-  const transport = { url, status: reply.status, latency };
-  const observations = bodiesOf(feed.items).map((halt): Observation => {
-    const body = JSON.stringify(halt);
-    return { id: observationId({ source: SOURCE_ID, contentType: HALT_CONTENT_TYPE, url, body }), source: SOURCE_ID, fetched, contentType: HALT_CONTENT_TYPE, body, transport };
-  });
+  const observe = createObserver(SOURCE_ID, fetched, { url, status: reply.status, latency });
+  const observations = bodiesOf(feed.items).map((halt) => observe({ contentType: HALT_CONTENT_TYPE, body: JSON.stringify(halt) }));
   const complete = feed.declared === undefined || feed.declared === feed.items.length;
   return { observations, complete };
 }

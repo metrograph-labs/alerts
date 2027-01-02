@@ -7,8 +7,8 @@
  * runtime keeps the ids of the observations that it knows, so each fetch gives the whole list.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createChangeReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createChangeReader, createObserver, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -81,14 +81,8 @@ export interface Read {
 export function readAnswer(reply: Reply, url: string, fetched: Instant, latency: number): Read | undefined {
   const contentType = reply.headers["content-type"] ?? "application/json";
   const transport = { url, status: reply.status, latency };
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, transport);
+  const observation = (body: string): Observation => observe({ contentType, body });
   let parsed: unknown;
   try {
     parsed = JSON.parse(reply.body);

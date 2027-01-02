@@ -8,7 +8,7 @@
  * 4. The observation. Its id, its source, its time and its URL come from the request, and the URL has no secret.
  */
 
-import { observationId, type FetchFailure, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
+import { observationId, type FetchFailure, type FetchSignal, type Instant, type Observation, type SourceId } from "@mark1russell7/alerts";
 import { keptReplies, type Condition, type Conditions, type Reply } from "polite-crawler/api";
 
 import type { Failed, RequestPath, Requester } from "./request.ts";
@@ -103,6 +103,23 @@ export interface NoDocument {
   readonly requested?: Failed;
 }
 
+/**
+ * This function gives the maker of the observations of one answer. Each source makes its observations with it, thus the id has the
+ * same four parts in each source. Use it in a function that has no `DocumentFacts`, or for an answer of more than one request.
+ */
+export const createObserver =
+  (source: SourceId, fetched: Instant, transport: Observation["transport"]): ((part: ObservationPart) => Observation) =>
+  ({ contentType, body, idUrl }) => {
+    const url = idUrl ?? transport.url;
+    return { id: observationId({ source, contentType, ...(url === undefined ? {} : { url }), body }), source, fetched, contentType, body, transport };
+  };
+
+/** This function gives the transport of an answer, with the validators of the reply. An absent validator adds no field. */
+export function transportOf({ status, headers }: Reply, url: string, latency: number): Observation["transport"] {
+  const { etag, "last-modified": lastModified } = headers;
+  return { url, status, latency, ...(etag === undefined ? {} : { etag }), ...(lastModified === undefined ? {} : { lastModified }) };
+}
+
 const bad = ({ kind, message }: BadDocument, url: string): NoDocument => ({ ok: false, failure: { kind, message: `${message}: ${url}` } });
 
 /** This function makes the facts of an answer of a requester. */
@@ -112,14 +129,7 @@ function factsOf({ source }: Requester, url: string, status: number, latency: nu
     status,
     latency,
     fetched,
-    observation: ({ contentType, body, idUrl }) => ({
-      id: observationId({ source, contentType, url: idUrl ?? url, body }),
-      source,
-      fetched,
-      contentType,
-      body,
-      transport: { url, status, latency },
-    }),
+    observation: createObserver(source, fetched, { url, status, latency }),
   };
 }
 

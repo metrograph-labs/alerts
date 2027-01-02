@@ -1,7 +1,7 @@
 /** The constants, the options and the input of the fetch functions of the OSV providers. */
 
-import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import type { RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Cursor, FetchOutcome, FetchSignal, Instant, Observation, SourceId, Watch } from "@mark1russell7/alerts";
+import { createObserver, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { DAY_MS } from "./providers.ts";
@@ -49,8 +49,5 @@ export type OsvFetch = (input: OsvFetchInput, signal?: FetchSignal) => Promise<F
 
 /** This function gives the function that makes the observations of a source. */
 export function observer(source: SourceId): (url: string, body: unknown, status: number, latency: number, fetched: Instant) => Observation {
-  return (url, body, status, latency, fetched) => {
-    const text = JSON.stringify(body);
-    return { id: observationId({ source, contentType: OSV_CONTENT_TYPE, url, body: text }), source, fetched, contentType: OSV_CONTENT_TYPE, body: text, transport: { url, status, latency } };
-  };
+  return (url, body, status, latency, fetched) => createObserver(source, fetched, { url, status, latency })({ contentType: OSV_CONTENT_TYPE, body: JSON.stringify(body) });
 }

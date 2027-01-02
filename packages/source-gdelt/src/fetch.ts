@@ -9,8 +9,8 @@
 
 import { createHash } from "node:crypto";
 
-import { matchPlaces, observationId, watchedStates, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
-import { createRequester, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { matchPlaces, watchedStates, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
+import { createObserver, createRequester, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readZipEntries, type ArchiveLimits } from "@mark1russell7/files/archive";
 import { countryOfFips } from "@mark1russell7/geo/fips";
 import { isRecord } from "@mark1russell7/optional/read";
@@ -304,14 +304,8 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
   });
   const now = options.pace.now;
 
-  const observe = (body: string, url: string, status: number, latency: number): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType: BODY_TYPE, url, body }),
-    source: SOURCE_ID,
-    fetched: now(),
-    contentType: BODY_TYPE,
-    body,
-    transport: { url, status, latency },
-  });
+  const observe = (body: string, url: string, status: number, latency: number): Observation =>
+    createObserver(SOURCE_ID, now(), { url, status, latency })({ contentType: BODY_TYPE, body });
 
   return async (input, signal) => {
     const kept = readCursor(input.cursor);

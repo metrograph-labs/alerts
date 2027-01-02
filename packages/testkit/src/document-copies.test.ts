@@ -13,12 +13,6 @@ const PACKAGES = fileURLToPath(new URL("../../", import.meta.url));
 /** The home of the reader, and this package with the forms of the scan. */
 const HOMES: readonly string[] = ["fetch", "testkit"];
 
-/**
- * The read of a live stream has no document: its body ends at a time limit, and the observation tells of the read. Thus the source
- * makes its observation from the request.
- */
-const STREAMS: readonly string[] = ["source-wikimedia/src/fetch.ts"];
-
 const files = readdirSync(PACKAGES)
   .filter((name) => !HOMES.includes(name) && existsSync(join(PACKAGES, name, "src")))
   .flatMap((name) =>
@@ -32,11 +26,12 @@ const found = (text: string): readonly string[] => documentCopies(text).map((cop
 describe("the packages", () => {
   it("have no second copy of a step of the document reader", () => {
     expect(files.length).toBeGreaterThan(200);
-    expect(files.filter((file) => !STREAMS.includes(file)).flatMap((file) => copiesOf(file).map((copy) => documentCopyLine(file, copy)))).toEqual([]);
+    expect(files.flatMap((file) => copiesOf(file).map((copy) => documentCopyLine(file, copy)))).toEqual([]);
   });
 
-  it("have no exception that is not necessary", () => {
-    for (const file of STREAMS) expect(copiesOf(file).map((copy) => copy.step), file).toEqual(["the observation"]);
+  it("have sources that make an observation with no answer of a request", () => {
+    // The radio and the message stream have no request. The scan reads them, and it lets them go.
+    for (const file of ["source-nwr/src/fetch.ts", "source-nwws/src/fetch.ts"]) expect(files).toContain(file);
   });
 });
 
@@ -56,8 +51,10 @@ describe("the scan for a step of the document reader", () => {
     expect(found("const status = answer.reply?.status ?? 304;")).toEqual(["the 304 rule"]);
     expect(found("return fail(`truncated or malformed answer: ${url}`);")).toEqual(["the bad-body rule"]);
     expect(found("conditions.delete(url);")).toEqual(["the bad-body rule"]);
-    expect(found("transport: { url, status: answer.reply.status, latency },")).toEqual(["the observation"]);
-    expect(found("transport: { url: requested.url, status, latency },")).toEqual(["the observation"]);
+    const fetched = (text: string): readonly string[] => found(`import { createRequester } from "@mark1russell7/alerts-fetch";\n${text}`);
+    expect(fetched("transport: { url, status: answer.reply.status, latency },")).toEqual(["the observation"]);
+    expect(fetched("transport: { url: requested.url, status, latency },")).toEqual(["the observation"]);
+    expect(fetched("return { id: observationId({ source: SOURCE_ID, contentType, url, body }), transport };")).toEqual(["the observation"]);
   });
 
   it("lets go a comment, a use of the reader and a list of conditions of another kind", () => {
@@ -65,13 +62,14 @@ describe("the scan for a step of the document reader", () => {
     expect(found("const document = await reader.get({ path, what, parse }, signal);")).toEqual([]);
     expect(found("const conditions = rules.map(read); return { conditions, rows };")).toEqual([]);
     expect(found("return document.observation({ contentType, body });")).toEqual([]);
-    expect(found("transport: { url, status: reply.status, latency },")).toEqual([]);
+    expect(found("return { id: observationId({ source: SOURCE_ID, contentType, body }), transport: { latency: 0 } };")).toEqual([]);
+    expect(found('import { createObserver } from "@mark1russell7/alerts-fetch";\nconst observe = createObserver(SOURCE_ID, fetched, { url, status: reply.status, latency });')).toEqual([]);
   });
 
   it("names the file, the line and the step", () => {
     const [copy] = documentCopies('\nconst a = "not-modified";');
     expect(copy && documentCopyLine("source-a/src/fetch.ts", copy)).toBe(
-      "source-a/src/fetch.ts:2 has the 304 rule of the document reader again. Use createDocumentReader or readDocument of @mark1russell7/alerts-fetch.",
+      "source-a/src/fetch.ts:2 has the 304 rule of the document reader again. Use createDocumentReader, readDocument or createObserver of @mark1russell7/alerts-fetch.",
     );
   });
 });

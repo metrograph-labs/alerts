@@ -7,8 +7,8 @@
  * answer give the start of the run of each interval.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -171,14 +171,8 @@ export function readAnswer(reply: Reply, url: string, series: string, fetched: I
 export function readIndexAnswer(index: GfzIndex, reply: Reply, url: string, series: string, fetched: Instant, latency: number): Read | undefined {
   const contentType = reply.headers["content-type"] ?? "application/json";
   const transport = { url, status: reply.status, latency };
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: index.source, contentType, url: series, body }),
-    source: index.source,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(index.source, fetched, transport);
+  const observation = (body: string): Observation => observe({ contentType, body, idUrl: series });
   let parsed: unknown;
   try {
     parsed = JSON.parse(reply.body);

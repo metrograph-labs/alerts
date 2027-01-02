@@ -3,8 +3,8 @@
  * API needs no key. The request names no place and no bank of a person.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant } from "@mark1russell7/alerts";
+import { createObserver, createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { closedDay, dayStart, FAILURE_FIELDS, FAILURE_TYPE, readFailure, readFailureList, type FailureRecord } from "./failure.ts";
@@ -58,10 +58,8 @@ export function readAnswer(reply: Reply, url: string, fetched: Instant, latency:
   const list = readFailureList(reply.body);
   if (!list.ok) return { ok: false, failure: { kind: list.malformed ? "network" : "server", message: `${list.reason}: ${url}` } };
   const recent = list.records.filter((record) => isRecent(record, fetched));
-  const observations = recent.map((record): Observation => {
-    const body = JSON.stringify(record);
-    return { id: observationId({ source: SOURCE_ID, contentType: FAILURE_CONTENT_TYPE, url, body }), source: SOURCE_ID, fetched, contentType: FAILURE_CONTENT_TYPE, body, transport: { url, status: reply.status, latency } };
-  });
+  const observe = createObserver(SOURCE_ID, fetched, { url, status: reply.status, latency });
+  const observations = recent.map((record) => observe({ contentType: FAILURE_CONTENT_TYPE, body: JSON.stringify(record) }));
   return { ok: true, observations, complete: recent.every((record) => !("bad" in readFailure(record))) };
 }
 

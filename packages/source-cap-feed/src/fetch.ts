@@ -7,8 +7,8 @@
  * message of the index again, and the log knows the observations by their ids.
  */
 
-import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createChangeReader, createRequester, MALFORMED_BODY, type ParsedDocument, type Requester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchFailure, FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { acceptAny, createChangeReader, createObserver, createRequester, MALFORMED_BODY, type ParsedDocument, type Requester, type RequestLimits, transportOf } from "@mark1russell7/alerts-fetch";
 import { readCapIndex, splitFeed, type CapIndexEntry, type CapIndexMark } from "@mark1russell7/alerts-format-cap";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -74,22 +74,7 @@ const marksOf = (entry: CapIndexEntry): Set<string> => new Set([entry, ...(entry
 /** This function gives the observation of one message: its whole body, with the validators of the answer. */
 export function observationOf(feed: CapFeed, reply: Reply, url: string, fetched: Instant, latency: number): Observation {
   const contentType = reply.headers["content-type"] ?? "application/cap+xml";
-  const etag = reply.headers["etag"];
-  const lastModified = reply.headers["last-modified"];
-  return {
-    id: observationId({ source: feed.id, contentType, url, body: reply.body }),
-    source: feed.id,
-    fetched,
-    contentType,
-    body: reply.body,
-    transport: {
-      url,
-      status: reply.status,
-      latency,
-      ...(etag === undefined ? {} : { etag }),
-      ...(lastModified === undefined ? {} : { lastModified }),
-    },
-  };
+  return createObserver(feed.id, fetched, transportOf(reply, url, latency))({ contentType, body: reply.body });
 }
 
 /**
