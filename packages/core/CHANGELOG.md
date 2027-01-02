@@ -1,5 +1,12 @@
 # @mark1russell7/alerts
 
+## 0.14.3
+
+### Patch Changes
+
+- a166951: The answers of a person measure the default weights of their interest graph. An answer tells if one incident touched the person. New: `answerNode`, `answeredWeight`, `measuredEdges`, `answeredWatch` and `answeredInterests`, with the types `TouchAnswer`, `AnswerNode` and `AnswerRefusal`. `interestsPayload` takes the answers as an optional last parameter. A measured weight has the exact interval of Clopper and Pearson in place of the full interval. No count of answers stops an alert or changes its level.
+- 82e8b4a: The settings of a copy have two new optional fields for a webhook receiver on one computer. `relayListen` is the address of the relay of the supervisor, and `relayUrl` of a copy in `peers` is the URL of that relay. `copyProblems` checks the two fields.
+
 ## 0.14.2
 
 ### Patch Changes
