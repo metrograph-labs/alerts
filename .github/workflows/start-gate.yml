@@ -189,26 +189,26 @@ jobs:
     # On a night run the match is true, thus the start gate runs each night. A push that is a night run has that match too.
     # For each other push and for a run of one commit, the match is false. A draft runs no gate.
     if: needs.changes.outputs.match == 'true' && !github.event.pull_request.draft
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@8ecf1a74492cbf6f67947145f148f6bfd5ad9237
     with:
       commit: ${{ github.event.pull_request.head.sha || github.sha }}
       # A run of a branch has no base: the empty value keeps the commit of the plan. The nightly run takes the fixed NIGHT_BASE.
       base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.changes.outputs.fixed || '' }}
       # A merge group has no label. The step plan reads the labels of the pull requests of the group.
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') || github.event_name == 'merge_group' && needs.changes.outputs.accept == 'true' }}
-      capacity: 2e7605e8b9b73b54c20dd12ff47605dba503d9b2
+      capacity: 8ecf1a74492cbf6f67947145f148f6bfd5ad9237
 
   start-gate-tail:
     needs: changes
     if: needs.changes.outputs.tail == 'true' && !github.event.pull_request.draft
-    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@2e7605e8b9b73b54c20dd12ff47605dba503d9b2
+    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@8ecf1a74492cbf6f67947145f148f6bfd5ad9237
     with:
       commit: ${{ github.event.pull_request.head.sha || inputs.commit || github.sha }}
       # The base comes from the step plan. The empty value keeps the commit of the plan of the gate.
       base: ${{ github.event.pull_request.base.sha || needs.changes.outputs.sha || '' }}
       # A batch accepts a change of the start when a merged pull request of its window has the label start-change.
       accept: ${{ contains(github.event.pull_request.labels.*.name, 'start-change') || needs.changes.outputs.accept == 'true' }}
-      capacity: 2e7605e8b9b73b54c20dd12ff47605dba503d9b2
+      capacity: 8ecf1a74492cbf6f67947145f148f6bfd5ad9237
       limits: alerts-tail-gate.limits.json
 
   # A red batch names no commit. This job starts a run of the middle commit of the window, until one merge is left. Then
