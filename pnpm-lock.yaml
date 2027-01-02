@@ -575,7 +575,7 @@ importers:
         version: 0.5.31(f1d4893174b46d29d47e8237e6c897f1)
       '@mark1russell7/interval':
         specifier: ^0.1.0
-        version: 0.1.3
+        version: 0.1.4
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.12.0
@@ -603,7 +603,7 @@ importers:
         version: 10.0.0
       '@mark1russell7/rational':
         specifier: ^0.1.3
-        version: 0.1.8
+        version: 0.1.9
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -3704,12 +3704,12 @@ packages:
     resolution: {integrity: sha512-s/jo9l4FWYX8JlFoQv9bMyipisrtUaYRLNmp5zzAXUy/lwtVskO9TwCX/qhpypx99Rhveo0+APzebHVo4onE/w==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/integer@0.1.4':
-    resolution: {integrity: sha512-Z/trlH7R+OTOzufQJTlStXAu8zIHOouHIpEak1YVzERCdcLv5MjwQ6KIP+5AiUXYEMShstTGqsOBb7URNVHDIQ==}
+  '@mark1russell7/integer@0.1.5':
+    resolution: {integrity: sha512-kH/jzrrY8Z5kuW78owefrOttdt28w9HLELc9m0EZm4YNeemCxazQsozqm3SVCJxsopDxnHRANl3psm1rV3wtIQ==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/interval@0.1.3':
-    resolution: {integrity: sha512-tkr7/xiiQOEZtneuYbw6YYTbgKPetRPM2OyVgTCNlwNT1n8lFPlYvZmPDSNP+vGk1huHPieAeJNnrUnYLYk8YA==}
+  '@mark1russell7/interval@0.1.4':
+    resolution: {integrity: sha512-D7JTa6AryfZISGnbSxI4fJ4ykGmMdQKaQAp6e4EP8qhxnsCHX9ZmLrTfgl/bqEsBCOrZTpwmtwEtwyibOk+L+g==}
     engines: {node: '>=22'}
 
   '@mark1russell7/lag@0.5.4':
@@ -3844,8 +3844,8 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/rational@0.1.8':
-    resolution: {integrity: sha512-8WAZnyyGL7dKw6lrnUvS6JfZVi2DwAcmMvxodHeVNTxHYFM7LYVOjXx0dUwpCoiG5OIfaml5ePN6WbQ5kHFXXw==}
+  '@mark1russell7/rational@0.1.9':
+    resolution: {integrity: sha512-Nbcn8jTk6ZBf//6wLOBDxF1wc+T6f6RKkKaz0HdPuw/sg9oV20NRkdQsZInfdyomFTY7fTKntMwOtC0cwM2FOQ==}
     engines: {node: '>=22'}
 
   '@mark1russell7/rigor-bench@0.3.38':
@@ -7179,12 +7179,12 @@ snapshots:
     dependencies:
       '@mark1russell7/text': 0.0.18
 
-  '@mark1russell7/integer@0.1.4': {}
+  '@mark1russell7/integer@0.1.5': {}
 
-  '@mark1russell7/interval@0.1.3':
+  '@mark1russell7/interval@0.1.4':
     dependencies:
-      '@mark1russell7/integer': 0.1.4
-      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/integer': 0.1.5
+      '@mark1russell7/rational': 0.1.9
 
   '@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0)':
     dependencies:
@@ -7378,19 +7378,19 @@ snapshots:
 
   '@mark1russell7/quantity@0.4.8(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/rational': 0.1.9
     optionalDependencies:
       zod: 4.6.7
 
   '@mark1russell7/quantity@0.5.4(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/rational': 0.1.9
     optionalDependencies:
       zod: 4.6.7
 
-  '@mark1russell7/rational@0.1.8':
+  '@mark1russell7/rational@0.1.9':
     dependencies:
-      '@mark1russell7/integer': 0.1.4
+      '@mark1russell7/integer': 0.1.5
 
   '@mark1russell7/rigor-bench@0.3.38(esbuild@0.28.2)':
     dependencies:
@@ -7486,7 +7486,7 @@ snapshots:
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
       '@mark1russell7/files': 0.0.3
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
-      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/rational': 0.1.9
       '@mark1russell7/rigor-generators': 0.1.19
       '@mark1russell7/text': 0.0.6
     optionalDependencies:
@@ -7501,7 +7501,7 @@ snapshots:
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
       '@mark1russell7/files': 0.0.3
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
-      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/rational': 0.1.9
       '@mark1russell7/rigor-generators': 0.1.19
       '@mark1russell7/text': 0.0.6
     optionalDependencies:
@@ -7516,7 +7516,7 @@ snapshots:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
-      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/rational': 0.1.9
       '@mark1russell7/rigor-generators': 0.1.19
       '@mark1russell7/text': 0.0.6
     optionalDependencies:
@@ -7601,9 +7601,9 @@ snapshots:
 
   '@mark1russell7/stack-spend@0.1.29':
     dependencies:
-      '@mark1russell7/interval': 0.1.3
+      '@mark1russell7/interval': 0.1.4
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
-      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/rational': 0.1.9
       '@mark1russell7/strategy-search': 0.1.5
       '@mark1russell7/system-stack': 0.1.19
       '@mark1russell7/vex': 0.19.1(zod@4.6.7)
