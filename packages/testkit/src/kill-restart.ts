@@ -18,8 +18,9 @@
  * - `restartOnce`: the last life sends one new copy of each key or none. Each copy of an earlier life with no delivery
  *   in the log gets a cancel. An extra page to the person after a restart is the fault that this case finds.
  *
- * Known gap: the Twilio arms come with AL-15, because `instance.ts` has no Twilio sender. No channel drops a repeated
- * key yet. The first such channel gets a field of its descriptor, and this case gets an arm for it.
+ * `kill-twilio.ts` holds the arms of a phone call through the Twilio channel. They start their lives with `runLives`.
+ * The webhook channel gives each copy of a key one request id, and the receiver drops the second one. Case 16
+ * (`channel-faults.ts`) examines that id.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -47,6 +48,12 @@ export const CASE_10_WORD = "caseten";
 /** A point of the delivery where the first life of an arm ends. */
 export type KillPoint = "attempt-unsent" | "accepted-unlogged" | "logged-unacked" | "backoff";
 
+/** A point where a life ends: a point of a Pushover arm, or `unsent`, the point before the request of a call (`kill-twilio.ts`). */
+export type LifePoint = KillPoint | "unsent";
+
+/** The channel of the delivery of a life. */
+export type LifeChannel = "pushover" | "twilio";
+
 /** An arm of the case. */
 export type KillArm = "control" | KillPoint;
 
@@ -69,7 +76,7 @@ export interface KillSettings {
   readonly retryMs: number;
   /** The time between two reads of one receipt (`DeliveryOptions.pollEvery`). */
   readonly pollEveryMs: number;
-  /** The time limit of the Pushover channel on one request (`timeoutMs` of the channel). */
+  /** The time limit of the channel on one request (`timeoutMs` of the channel). */
   readonly channelLimitMs: number;
   /** The time of one arm, from the start of its first life. */
   readonly armMs: number;
@@ -100,7 +107,8 @@ export interface LifeInput {
   readonly word: string;
   /** The run id of the life. Each copy id of the life starts with it. */
   readonly run: string;
-  readonly point: KillPoint | "none";
+  readonly channel: LifeChannel;
+  readonly point: LifePoint | "none";
   /** The address of the fault proxy before the scripted API. */
   readonly base: string;
   /** The path of the SQLite log file of the arm. */
@@ -118,7 +126,7 @@ export interface LifeInput {
 export type LifeNote =
   | { readonly kind: "start"; readonly run: string; readonly at: number }
   | { readonly kind: "failure"; readonly call: string; readonly failure: string; readonly message: string; readonly at: number }
-  | { readonly kind: "kill"; readonly point: KillPoint; readonly at: number }
+  | { readonly kind: "kill"; readonly point: LifePoint; readonly at: number }
   | { readonly kind: "end"; readonly passes: number; readonly duplicates: number; readonly at: number }
   | { readonly kind: "error"; readonly message: string; readonly passes: number; readonly at: number };
 
@@ -126,7 +134,7 @@ export type LifeNote =
 export interface LifeRecord {
   readonly life: number;
   readonly run: string;
-  readonly point: KillPoint | "none";
+  readonly point: LifePoint | "none";
   /** The exit code of the process, or `null` after a signal. */
   readonly code: number | null;
   /** The signal that ended the process, or `null` after an exit. */
@@ -221,30 +229,49 @@ function notesOf(path: string): LifeNote[] {
     .map((line) => JSON.parse(line) as LifeNote);
 }
 
-/** This function starts one arm: a scripted API, a proxy with the fault of the arm, and one or two lives of the runtime. */
-export async function runKillArm(arm: KillArm, settings: KillSettings = CASE_10_SETTINGS): Promise<KillRecord> {
-  const seed = `${CASE_10_ID}-${arm}`;
-  const server = await startScriptedServer(pushoverApi({ receipts: settings.receipts, tags: "any" }));
-  const fault = killFaultOf(arm);
-  const proxy = await startFaultProxy({ target: { host: server.host, port: server.port }, plan: faultPlanOf(fault === undefined ? [] : [fault]), protocol: "http" });
+/** The plan of the lives of one arm. */
+export interface LivesPlan {
+  /** The seed of the arm. The run id of each life starts with it. */
+  readonly seed: string;
+  readonly channel: LifeChannel;
+  /** The point where the first life ends, or `none` for an arm with one life and no stop. */
+  readonly point: LifePoint | "none";
+  /** The address of the fault proxy before the scripted API. */
+  readonly base: string;
+  readonly settings: KillSettings;
+}
+
+/** The records of the lives of one arm, and the log that they leave. */
+export interface LivesRecord {
+  readonly lives: readonly LifeRecord[];
+  readonly log: LogSummary;
+  readonly failures: readonly CallFailure[];
+  /** The text of an error of the parent. */
+  readonly error?: string;
+}
+
+/**
+ * This function starts the lives of one arm on one log file. The first life ends at its point, and then a second life
+ * goes to the end of the arm. An arm with no point has one life.
+ */
+export async function runLives({ seed, channel, point: stop, base, settings }: LivesPlan): Promise<LivesRecord> {
   const folder = mkdtempSync(join(tmpdir(), `${seed}-`));
   const logPath = join(folder, "runtime.sqlite");
   const lives: LifeRecord[] = [];
   let error: string | undefined;
   const sent = Date.now();
   const end = sent + settings.armMs;
-  const lifeOf = async (life: number, point: KillPoint | "none"): Promise<LifeRecord> => {
+  const lifeOf = async (life: number, point: LifePoint | "none"): Promise<LifeRecord> => {
     const run = `${seed}-${String(life)}`;
     const notes = join(folder, `life-${String(life)}.jsonl`);
-    const base = `http://${proxy.host}:${String(proxy.port)}`;
-    const input: LifeInput = { source: CASE_10_SOURCE, word: CASE_10_WORD, run, point, base, log: logPath, notes, sent, end, settings };
+    const input: LifeInput = { source: CASE_10_SOURCE, word: CASE_10_WORD, run, channel, point, base, log: logPath, notes, sent, end, settings };
     const exit = await startLife(input, settings.lifeLimitMs);
     return { life, run, point, ...exit, notes: notesOf(notes) };
   };
   try {
-    const first = await lifeOf(1, arm === "control" ? "none" : arm);
+    const first = await lifeOf(1, stop);
     lives.push(first);
-    if (arm !== "control" && first.signal === "SIGKILL" && !first.timedOut) lives.push(await lifeOf(2, "none"));
+    if (stop !== "none" && first.signal === "SIGKILL" && !first.timedOut) lives.push(await lifeOf(2, "none"));
   } catch (thrown) {
     error = errorMessage(thrown);
   }
@@ -256,16 +283,27 @@ export async function runKillArm(arm: KillArm, settings: KillSettings = CASE_10_
   } catch (thrown) {
     error ??= `The read of the log failed: ${errorMessage(thrown)}`;
   }
+  rmSync(folder, { recursive: true, force: true });
+  const failures = lives.flatMap((life) => life.notes.flatMap((note): CallFailure[] => (note.kind === "failure" ? [{ call: note.call, kind: note.failure, message: note.message }] : [])));
+  return { lives, log, failures, ...(error === undefined ? {} : { error }) };
+}
+
+/** This function starts one arm: a scripted API, a proxy with the fault of the arm, and one or two lives of the runtime. */
+export async function runKillArm(arm: KillArm, settings: KillSettings = CASE_10_SETTINGS): Promise<KillRecord> {
+  const seed = `${CASE_10_ID}-${arm}`;
+  const server = await startScriptedServer(pushoverApi({ receipts: settings.receipts, tags: "any" }));
+  const fault = killFaultOf(arm);
+  const proxy = await startFaultProxy({ target: { host: server.host, port: server.port }, plan: faultPlanOf(fault === undefined ? [] : [fault]), protocol: "http" });
+  const base = `http://${proxy.host}:${String(proxy.port)}`;
+  const lives = await runLives({ seed, channel: "pushover", point: arm === "control" ? "none" : arm, base, settings });
   const ledger = pushoverLedgerOf([...server.requests]);
   await proxy.close();
   await server.close();
-  rmSync(folder, { recursive: true, force: true });
   const faulted =
     fault === undefined
       ? proxy.records.length === 0
       : proxy.records.some((r) => r.kind === "answer" && r.connection === 0 && r.direction === "up" && r.frame === 0);
-  const failures = lives.flatMap((life) => life.notes.flatMap((note): CallFailure[] => (note.kind === "failure" ? [{ call: note.call, kind: note.failure, message: note.message }] : [])));
-  return { arm, seed, lives, faulted, ledger, log, failures, ...(error === undefined ? {} : { error }) };
+  return { arm, seed, faulted, ledger, ...lives };
 }
 
 /** This function starts the case: each arm, in order. It gives the records and the verdict. */
@@ -317,27 +355,42 @@ export function killGatesOf(record: KillRecord): KillResult {
   return { gates: { ...accept.gates, copyOnce, restartOnce }, copies, cancelled, problems };
 }
 
-/** This function gives a problem for each life that did not end as its arm expects, and for a stop that missed its point. */
-export function lifeProblemsOf(record: KillRecord): string[] {
+/** The true value tells that a life ended by itself: the code 0 and an end note. */
+const ended = (life: LifeRecord | undefined): boolean => life !== undefined && life.code === 0 && life.notes.some((note) => note.kind === "end");
+
+/**
+ * This function gives a problem for each life that did not end as its arm expects. An arm with the point `none` has one
+ * life that ends by itself. Each other arm has a first life that stops at the point, and a second life that ends by itself.
+ */
+export function lifeEndProblemsOf(arm: string, point: LifePoint | "none", lives: readonly LifeRecord[]): string[] {
   const problems: string[] = [];
-  const { arm, lives } = record;
   for (const life of lives) {
     if (life.timedOut) problems.push(`${arm}: life ${String(life.life)} passed its time limit, and the parent killed it.`);
     const failed = life.notes.find((note) => note.kind === "error");
     if (failed?.kind === "error") problems.push(`${arm}: life ${String(life.life)} threw: ${failed.message}`);
   }
-  const ended = (life: LifeRecord | undefined): boolean => life !== undefined && life.code === 0 && life.notes.some((note) => note.kind === "end");
-  if (arm === "control") {
-    if (lives.length !== 1 || !ended(lives[0])) problems.push(`control: ${String(lives.length)} lives, and the first did not end with the code 0 and an end note.`);
-    if (!record.faulted) problems.push("control: the proxy recorded a fault.");
+  if (point === "none") {
+    if (lives.length !== 1 || !ended(lives[0])) problems.push(`${arm}: ${String(lives.length)} lives, and the first did not end with the code 0 and an end note.`);
     return problems;
   }
   const [first, second] = lives;
   const killedAt = first?.notes.find((note) => note.kind === "kill");
-  if (first === undefined || first.signal !== "SIGKILL" || killedAt?.kind !== "kill" || killedAt.point !== arm) {
-    problems.push(`${arm}: the first life did not end by SIGKILL at the point ${arm}.`);
+  if (first === undefined || first.signal !== "SIGKILL" || killedAt?.kind !== "kill" || killedAt.point !== point) {
+    problems.push(`${arm}: the first life did not end by SIGKILL at the point ${point}.`);
   }
   if (lives.length !== 2 || !ended(second)) problems.push(`${arm}: ${String(lives.length)} lives, and the second did not end with the code 0 and an end note.`);
+  return problems;
+}
+
+/** This function gives a problem for each life that did not end as its arm expects, and for a stop that missed its point. */
+export function lifeProblemsOf(record: KillRecord): string[] {
+  const { arm, lives } = record;
+  const problems = lifeEndProblemsOf(arm, arm === "control" ? "none" : arm, lives);
+  if (arm === "control") {
+    if (!record.faulted) problems.push("control: the proxy recorded a fault.");
+    return problems;
+  }
+  const [first] = lives;
   if (first === undefined) return problems;
   const early = messagesOfLife(record, first);
   const logged = new Set(record.log.deliveries.flatMap((delivery) => (delivery.receipt === undefined ? [] : [delivery.receipt])));

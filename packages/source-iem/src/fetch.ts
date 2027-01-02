@@ -7,9 +7,9 @@
  * IEM reads the products of the NWS from its own feeds, not from the NWS API.
  */
 
-import { observationId, Problems, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { Problems, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
 import { capTime } from "@mark1russell7/alerts-format-cap";
-import { createDocumentReader, createRequester, type DocumentFacts, parsedOr } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, parsedOr } from "@mark1russell7/alerts-fetch";
 import { stateOfUgc, statesOf, vtecYear } from "@mark1russell7/alerts-format-nws";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -181,14 +181,8 @@ export function readAnswer(
 ): Read | undefined {
   const contentType = reply.headers["content-type"] ?? "application/json";
   const transport = { url, status: reply.status, latency };
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, transport);
+  const observation = (body: string): Observation => observe({ contentType, body });
   let parsed: unknown;
   try {
     parsed = JSON.parse(reply.body);

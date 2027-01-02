@@ -12,6 +12,7 @@ export {
   type BadDocument,
   createChangeReader,
   createDocumentReader,
+  createObserver,
   type DocumentAnswer,
   type DocumentCopy,
   type DocumentFacts,
@@ -26,6 +27,7 @@ export {
   parsedOr,
   type ReadDocument,
   readDocument,
+  transportOf,
 } from "./document.ts";
 export { failureOf, MAX_DETAIL, passesWithTime, problemDetail, type Detail } from "./failure.ts";
 export {

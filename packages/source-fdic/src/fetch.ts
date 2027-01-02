@@ -3,8 +3,8 @@
  * API needs no key. The request names no place and no bank of a person.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation } from "@mark1russell7/alerts";
-import { createRequester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant, Observation } from "@mark1russell7/alerts";
+import { createRequester, type DocumentFacts, MALFORMED_BODY, type ParsedDocument, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { closedDay, dayStart, FAILURE_FIELDS, FAILURE_TYPE, readFailure, readFailureList, type FailureRecord } from "./failure.ts";
@@ -50,19 +50,23 @@ export function isRecent(record: FailureRecord, now: Instant): boolean {
   return day === undefined || now - dayStart(day) < FAILURE_LIFE_MS;
 }
 
+/** The observations of one answer, and a mark that tells if the map can read each recent record. */
+export interface FailureAnswer {
+  readonly observations: readonly Observation[];
+  readonly complete: boolean;
+}
+
 /**
- * This function gives the outcome of one answer. A recent record that the map cannot read makes the answer not complete. Thus a change
+ * This function parses one answer. A recent record that the map cannot read makes the answer not complete. Thus a change
  * of the format does not end the report of a failure that is in effect.
  */
-export function readAnswer(reply: Reply, url: string, fetched: Instant, latency: number): FetchOutcome {
-  const list = readFailureList(reply.body);
-  if (!list.ok) return { ok: false, failure: { kind: list.malformed ? "network" : "server", message: `${list.reason}: ${url}` } };
+export function readAnswer({ body }: Reply, { fetched, observation }: Pick<DocumentFacts, "fetched" | "observation">): ParsedDocument<FailureAnswer> {
+  const list = readFailureList(body);
+  if (!list.ok) return list.malformed ? MALFORMED_BODY : { ok: false, kind: "server", message: list.reason };
   const recent = list.records.filter((record) => isRecent(record, fetched));
-  const observations = recent.map((record): Observation => {
-    const body = JSON.stringify(record);
-    return { id: observationId({ source: SOURCE_ID, contentType: FAILURE_CONTENT_TYPE, url, body }), source: SOURCE_ID, fetched, contentType: FAILURE_CONTENT_TYPE, body, transport: { url, status: reply.status, latency } };
-  });
-  return { ok: true, observations, complete: recent.every((record) => !("bad" in readFailure(record))) };
+  const observations = recent.map((record) => observation({ contentType: FAILURE_CONTENT_TYPE, body: JSON.stringify(record) }));
+  const complete = recent.every((record) => !("bad" in readFailure(record)));
+  return { ok: true, value: { observations, complete } };
 }
 
 /**
@@ -81,8 +85,7 @@ export function createFdicFetch(options: FdicFetchOptions): (signal?: FetchSigna
     limits: options.limits,
   });
   return async (signal) => {
-    const requested = await requester.get({ path: FAILURES_PATH, what: "the failed banks" }, signal);
-    if (!requested.ok) return { ok: false, failure: requested.failure };
-    return readAnswer(requested.answer.reply, requested.url, options.pace.now(), requested.latency);
+    const answer = await readDocument(requester, { path: FAILURES_PATH, what: "the failed banks", parse: readAnswer }, undefined, signal);
+    return answer.ok ? { ok: true, ...answer.value } : { ok: false, failure: answer.failure };
   };
 }

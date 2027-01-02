@@ -2,7 +2,7 @@ import { observationId, type SourceId } from "@mark1russell7/alerts";
 import type { Exchange, Reply } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it, vi } from "vitest";
-import { createChangeReader, createDocumentReader, MALFORMED_BODY, parsedOr, readDocument, type DocumentReaderOptions, type DocumentRequest, type ParsedDocument } from "./document.ts";
+import { createChangeReader, createDocumentReader, createObserver, MALFORMED_BODY, parsedOr, readDocument, type DocumentReaderOptions, type DocumentRequest, type ParsedDocument, transportOf } from "./document.ts";
 import { createRequester } from "./request.ts";
 
 const SOURCE = "test-api" as SourceId;
@@ -212,5 +212,38 @@ describe("one read of a document with the copy of a store", () => {
 describe("parsedOr", () => {
   it("gives the value, or the bad body for `undefined`", () => {
     expect([parsedOr(0), parsedOr(undefined), parsedOr(undefined, { ok: false, kind: "server", message: "no" })]).toEqual([{ ok: true, value: 0 }, MALFORMED_BODY, { ok: false, kind: "server", message: "no" }]);
+  });
+});
+
+describe("the maker of observations", () => {
+  const body = '{"n":7}';
+  const contentType = "application/json";
+
+  it("gives the same observation as the facts of a document", async () => {
+    const { requester } = bench([full("7", "a")]);
+    const read = await readDocument(requester, ask());
+    if (!read.ok) throw new Error("no document");
+    const part = { contentType, body, idUrl: "https://api.test/series" };
+    const { url, status, latency, fetched } = read;
+    expect(createObserver(SOURCE, fetched, { url, status, latency })(part)).toEqual(read.observation(part));
+  });
+
+  it("makes the id from the URL of the answer, from the URL with no time, or from no URL", () => {
+    const observe = createObserver(SOURCE, START, { url: URL_A, status: 200, latency: 10 });
+    expect(observe({ contentType, body })).toEqual({
+      id: observationId({ source: SOURCE, contentType, url: URL_A, body }),
+      source: SOURCE,
+      fetched: START,
+      contentType,
+      body,
+      transport: { url: URL_A, status: 200, latency: 10 },
+    });
+    expect(observe({ contentType, body, idUrl: "https://api.test/series" })).toMatchObject({ id: observationId({ source: SOURCE, contentType, url: "https://api.test/series", body }), transport: { url: URL_A } });
+    expect(createObserver(SOURCE, START, { latency: 10 })({ contentType, body }).id).toBe(observationId({ source: SOURCE, contentType, body }));
+  });
+
+  it("keeps the validators of a reply in the transport, and adds no field for an absent one", () => {
+    expect(transportOf(answer(200, "", { etag: "a", "last-modified": "b" }), URL_A, 5)).toStrictEqual({ url: URL_A, status: 200, latency: 5, etag: "a", lastModified: "b" });
+    expect(transportOf(answer(200), URL_A, 5)).toStrictEqual({ url: URL_A, status: 200, latency: 5 });
   });
 });

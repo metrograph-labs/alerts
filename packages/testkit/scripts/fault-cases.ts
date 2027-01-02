@@ -11,7 +11,9 @@ import { FRAMINGS } from "@mark1russell7/rigor-testkit/http";
 import { CHANNEL_ARMS, CHANNEL_GATES, recoverLimit, runChannelDown } from "../src/channel-down.ts";
 import { runCutInBody } from "../src/cut-in-body.ts";
 import { changesOf, runChangedFormat } from "../src/changed-format.ts";
+import { FAULT_GATES, runChannelFaults } from "../src/channel-faults.ts";
 import { KILL_ARMS, KILL_GATES, runKillRestart } from "../src/kill-restart.ts";
+import { KILL_TWILIO_GATES, KILL_TWILIO_KNOWN_FAULTS, runKillTwilio } from "../src/kill-twilio.ts";
 import { ACCEPT_ARMS, ACCEPT_GATES, runLateAccept } from "../src/late-accept.ts";
 import { runSlowSource, SLOW_ARMS, trickleMs } from "../src/slow-source.ts";
 import { NWWS_ARMS, NWWS_GATES, runNwwsStream } from "../src/nwws-stream.ts";
@@ -314,7 +316,7 @@ report(order.id, { ...order.verdict, problems: [...order.verdict.problems, ...or
 
 const kill = await runKillRestart();
 write("case-10.json", kill);
-const ends = (record: (typeof kill.records)[number]): string =>
+const ends = (record: Pick<(typeof kill.records)[number], "lives">): string =>
   record.lives
     .map((life) => {
       const point = life.notes.find((note) => note.kind === "kill");
@@ -326,7 +328,7 @@ report(kill.id, kill.verdict, [
   `## ${kill.id}: a hard stop of the runtime in a delivery, and a restart`,
   "",
   `Each arm lasts ${String(kill.settings.armMs)} ms. The first life of each arm except control ends by SIGKILL at its point. A second life opens the same log, with a new run id, to the end of the arm.`,
-  "Pushover only: the Twilio arms come with AL-15, because `instance.ts` has no Twilio sender.",
+  "These arms send through Pushover. The next table has the arms of a phone call.",
   "",
   `| Arm | Lives | Fault at its point | Sends | Reads | Cancels | Cancels by tag | Copies of each life | Cancelled copies | Failed calls | ${KILL_GATES.join(" | ")} |`,
   `| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ${KILL_GATES.map(() => "---").join(" | ")} |`,
@@ -338,6 +340,39 @@ report(kill.id, kill.verdict, [
   }),
   "",
   `Read: ${yes(kill.verdict.read)}. Arms: ${KILL_ARMS.join(", ")}. Known faults: none. Pass: **${yes(kill.verdict.pass)}**.`,
+]);
+
+const calls = await runKillTwilio();
+write("case-10-twilio.json", calls);
+report(calls.id, calls.verdict, [
+  `## ${calls.id}: a hard stop of the runtime in a phone call of Twilio, and a restart`,
+  "",
+  `| Arm | Lives | Calls of each life | Calls in the log | ${KILL_TWILIO_GATES.join(" | ")} |`,
+  `| --- | --- | --- | --- | ${KILL_TWILIO_GATES.map(() => "---").join(" | ")} |`,
+  ...calls.records.map((r) => {
+    const counts = r.lives.map((life) => String(r.calls.filter((call) => call.run === life.run).length)).join(" + ") || "0";
+    const gates = calls.verdict.results[r.arm].gates;
+    return `| ${r.arm} | ${ends(r)} | ${counts} | ${String(r.log.deliveries.length)} | ${KILL_TWILIO_GATES.map((g) => yes(gates[g])).join(" | ")} |`;
+  }),
+  "",
+  `Known faults: ${KILL_TWILIO_KNOWN_FAULTS.map((fault) => `${fault.arm} ${fault.gate}`).join(", ") || "none"}.`,
+  "",
+  `Read: ${yes(calls.verdict.read)}. Pass: **${yes(calls.verdict.pass)}**.`,
+]);
+
+const channels = await runChannelFaults();
+write("case-16.json", channels);
+report(channels.id, channels.verdict, [
+  `## ${channels.id}: the Twilio, sounder and webhook channels behind a fault proxy`,
+  "",
+  `| Channel | Arm | First send | Time (ms) | Second send | Requests | ${FAULT_GATES.join(" | ")} |`,
+  `| --- | --- | --- | --- | --- | --- | ${FAULT_GATES.map(() => "---").join(" | ")} |`,
+  ...channels.records.map((r) => {
+    const gates = channels.verdict.results.find((result) => result.channel === r.channel && result.arm === r.arm)?.gates;
+    return `| ${r.channel} | ${r.arm} | ${r.first} | ${String(r.firstMs)} | ${r.second} | ${String(r.requests)} | ${FAULT_GATES.map((g) => yes(gates?.[g] === true)).join(" | ")} |`;
+  }),
+  "",
+  `Read: ${yes(channels.verdict.read)}. Pass: **${yes(channels.verdict.pass)}**.`,
 ]);
 
 const copies = await runTwoCopies();

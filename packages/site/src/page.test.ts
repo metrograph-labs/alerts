@@ -30,9 +30,19 @@ describe("the home page", () => {
   });
 
   it("has each part of the demo", () => {
-    for (const id of ["demo", "clock", "back", "play", "next", "rail", "story", "globe", "map", "globe-tools", "words", "whole", "levels", "sources", "incidents", "message"]) {
+    for (const id of ["demo", "clock", "back", "play", "next", "rail", "time-box", "story", "globe", "map", "globe-tools", "words", "whole", "levels", "sources", "incidents", "message"]) {
       expect(page).toContain(`id="${id}"`);
     }
+  });
+});
+
+describe("the scrubber of the demo", () => {
+  it("is the scrubber of the visuals package, in its box below the rail", () => {
+    const entry = read("index.ts");
+    expect(entry).toContain('import { createScrubber } from "@mark1russell7/visuals/scrubber";');
+    expect(entry).toContain('createScrubber(byId("time-box")');
+    expect(page.indexOf('id="time-box"')).toBeGreaterThan(page.indexOf('id="rail"'));
+    expect(read("style.css")).toContain('@import "@mark1russell7/visuals/scrubber.css"');
   });
 });
 

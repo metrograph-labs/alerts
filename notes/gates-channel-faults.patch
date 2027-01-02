@@ -1,0 +1,37 @@
+--- a/.github/workflows/gates.yml
++++ b/.github/workflows/gates.yml
+@@ -78,6 +78,8 @@
+       - packages/runtime/**
+       - packages/channel-pushover/**
+       - packages/channel-twilio/**
++      - packages/channel-sounder/**
++      - packages/channel-webhook/**
+       - packages/source-ipaws/**
+       - packages/format-cap/**
+       - packages/source-nwws/**
+diff --git a/packages/testkit/src/gate-plan.test.ts b/packages/testkit/src/gate-plan.test.ts
+index 2dadce7e..f7030ef4 100644
+--- a/packages/testkit/src/gate-plan.test.ts
++++ b/packages/testkit/src/gate-plan.test.ts
+@@ -26,6 +26,8 @@ describe("the plan of the gates", () => {
+     expect(startedBy("packages/source-nwr/scripts/same-fixture.ts")).toEqual(["nwr"]);
+     expect(startedBy("packages/source-gdelt/src/map.ts")).toEqual(["start-gate"]);
+     expect(startedBy("packages/testkit/src/two-copies.ts")).toEqual(["faults"]);
++    // The channels behind the fault proxy: a change of one starts its own fault case.
++    for (const channel of ["channel-sounder", "channel-webhook"]) expect(startedBy(`packages/${channel}/src/index.ts`), channel).toEqual(["faults"]);
+     expect(startedBy("packages/testkit/scripts/merge-add.ts")).toEqual(["merge"]);
+   });
+ 
+diff --git a/packages/testkit/src/gate-plan.ts b/packages/testkit/src/gate-plan.ts
+index 237d9a9a..8084e0f6 100644
+--- a/packages/testkit/src/gate-plan.ts
++++ b/packages/testkit/src/gate-plan.ts
+@@ -49,7 +49,7 @@ const FEED = ["core", "runtime", "fetch", "rates", "format-cap", "format-nws", "
+ 
+ /** The timed gates of a pull request. */
+ export const GATES: readonly Gate[] = [
+-  { id: "faults", workflow: GATES_FILE, jobs: ["faults-cases"], packages: [...FEED, "source-iem", "source-ipaws", "source-nwws", "source-nwr"] },
++  { id: "faults", workflow: GATES_FILE, jobs: ["faults-cases"], packages: [...FEED, "channel-sounder", "channel-webhook", "source-iem", "source-ipaws", "source-nwws", "source-nwr"] },
+   { id: "nwr", workflow: GATES_FILE, jobs: ["nwr-decode"], within: ["packages/source-nwr/"] },
+   // The seed of the home uses most of the core. The gate measures the runtime, and the two parts of the core in its long steps.
+   {

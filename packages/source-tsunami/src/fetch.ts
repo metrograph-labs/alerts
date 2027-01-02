@@ -7,8 +7,8 @@
  * it references the earlier bulletins. So the reports stay correct, but the source loses the time of the lost message.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createChangeReader, createRequester, type DocumentFacts, MALFORMED_BODY, type ParsedDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createChangeReader, createObserver, createRequester, type DocumentFacts, MALFORMED_BODY, type ParsedDocument, type RequestLimits, transportOf } from "@mark1russell7/alerts-fetch";
 import { splitFeed } from "@mark1russell7/alerts-format-cap";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -45,22 +45,7 @@ export interface TsunamiFetchInput {
 /** This function gives the observation of one answer: its whole body, with the validators of the answer. */
 export function observationOf(center: TsunamiCenter, reply: Reply, url: string, fetched: Instant, latency: number): Observation {
   const contentType = reply.headers["content-type"] ?? "text/xml";
-  const etag = reply.headers["etag"];
-  const lastModified = reply.headers["last-modified"];
-  return {
-    id: observationId({ source: center.id, contentType, url, body: reply.body }),
-    source: center.id,
-    fetched,
-    contentType,
-    body: reply.body,
-    transport: {
-      url,
-      status: reply.status,
-      latency,
-      ...(etag === undefined ? {} : { etag }),
-      ...(lastModified === undefined ? {} : { lastModified }),
-    },
-  };
+  return createObserver(center.id, fetched, transportOf(reply, url, latency))({ contentType, body: reply.body });
 }
 
 /**

@@ -8,8 +8,8 @@
  * the series with no times. Thus a minute that two fetches give keeps its id, and the runtime keeps it one time.
  */
 
-import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Cursor, FetchFailure, FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, readTime, timeOf, type Fields } from "@mark1russell7/optional/read";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -151,14 +151,8 @@ function valueOf(row: Fields): number | null | undefined {
 export function readAnswer(reply: Reply, url: string, series: string, fetched: Instant, latency: number): Read | undefined {
   const contentType = reply.headers["content-type"] ?? "application/json";
   const transport = { url, status: reply.status, latency };
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url: series, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, transport);
+  const observation = (body: string): Observation => observe({ contentType, body, idUrl: series });
   let parsed: unknown;
   try {
     parsed = JSON.parse(reply.body);
@@ -246,11 +240,8 @@ export function createEnergyChartsFetch(options: EnergyChartsFetchOptions): (inp
     const minutes = file.value.filter(([minute]) => minute >= start);
     // The server stopped its writes. A pass with no minute hides the failure of the API.
     if (minutes.length === 0) return failed(`it has no complete minute from ${minuteText(start)}`);
-    const observations = minutes.map(([minute, values]): Observation => {
-      const body = minuteBody(minute, values, ENERGY_CHARTS_FILE_LICENSE);
-      const contentType = "application/json";
-      return { id: observationId({ source: SOURCE_ID, contentType, url: series, body }), source: SOURCE_ID, fetched, contentType, body, transport: { url, status, latency } };
-    });
+    const observe = createObserver(SOURCE_ID, fetched, { url, status, latency });
+    const observations = minutes.map(([minute, values]) => observe({ contentType: "application/json", body: minuteBody(minute, values, ENERGY_CHARTS_FILE_LICENSE), idUrl: series }));
     return { ok: true, observations, complete: true, cursor: cursorOf(oldestMissing(start, minutes.map(([minute]) => minute))) };
   };
 

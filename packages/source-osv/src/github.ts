@@ -14,7 +14,7 @@
  */
 
 import { newestAt, type Cursor, type Observation } from "@mark1russell7/alerts";
-import { type BadDocument, createDocumentReader, createRequester, parsedOr } from "@mark1russell7/alerts-fetch";
+import { type BadDocument, createDocumentReader, createRequester, type DocumentFacts, parsedOr, readDocument } from "@mark1russell7/alerts-fetch";
 import { arrayOf, isRecord, recordOf, textOf } from "@mark1russell7/optional/read";
 
 import { fileBody, type HeadBody } from "./body.ts";
@@ -207,13 +207,15 @@ export function createGithubFetch(provider: OsvProvider, feed: GithubFeed, optio
     let stopped = false;
     for (const filename of files.slice(offset, offset + RECORDS_PER_FETCH)) {
       const path = `/${repo}/${headSha}/${filename.split("/").map(encodeURIComponent).join("/")}`;
-      const file = await raw.get({ path, what: `the OSV record ${filename.slice(filename.lastIndexOf("/") + 1)}`, optional: true }, signal);
+      // A file with a body that does not parse gives a body of its own, so the map tells of the problem.
+      const parse = ({ body }: { readonly body: string }, { url }: DocumentFacts) => ({ ok: true, value: fileBody(body, url) }) as const;
+      const file = await readDocument(raw, { path, what: `the OSV record ${filename.slice(filename.lastIndexOf("/") + 1)}`, optional: true, parse }, undefined, signal);
       // Only a file that is not found is passed. A 403 or a 429 tells of a block or a limit of the host, not of one file.
-      if (!file.ok && file.answer?.classified.outcome !== "not-found") {
+      if (!file.ok && file.requested?.answer?.classified.outcome !== "not-found") {
         stopped = true;
         break;
       }
-      if (file.ok) observations.push(observation(file.url, fileBody(file.answer.reply.body, file.url), file.answer.reply.status, file.latency, now()));
+      if (file.ok) observations.push(observation(file.url, file.value, file.status, file.latency, file.fetched));
       done += 1;
     }
     const reached = offset + done;

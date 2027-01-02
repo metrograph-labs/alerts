@@ -12,8 +12,8 @@
  * that the fetches read with no gap.
  */
 
-import { DEFAULT_BASELINE, observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, errorCode, type FailureCodes, failureByCode, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { DEFAULT_BASELINE, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, errorCode, type FailureCodes, failureByCode, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Transport } from "polite-crawler/api";
 import { z } from "zod";
 
@@ -240,15 +240,8 @@ export function createEia930Fetch(options: Eia930FetchOptions): (input: Eia930Fe
       if (rows.length >= total || page.rows.length === 0) break;
     }
     const fetched = now();
-    const transport = { ...(first ?? {}), latency };
-    const observation = (body: string, contentType = "application/json"): Observation => ({
-      id: observationId({ source: SOURCE_ID, contentType, url: series, body }),
-      source: SOURCE_ID,
-      fetched,
-      contentType,
-      body,
-      transport,
-    });
+    const observe = createObserver(SOURCE_ID, fetched, { ...(first ?? {}), latency });
+    const observation = (body: string, contentType = "application/json"): Observation => observe({ contentType, body, idUrl: series });
     // An answer that is not the series gives one observation of its body. Then the map tells of the change.
     if (other !== undefined) return { ok: true, observations: [observation(other)], complete: false };
     const hours = hoursOf(rows);

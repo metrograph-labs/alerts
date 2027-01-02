@@ -6,8 +6,8 @@
  * feed answers for the last 30 minutes at most. The feed is national and has no filter by area.
  */
 
-import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Cursor, FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readCap, splitFeed } from "@mark1russell7/alerts-format-cap";
 import { COUNTRY_SAME, stateOfSame, stateOfUgc, statesOf } from "@mark1russell7/alerts-format-nws";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
@@ -136,14 +136,8 @@ interface Read {
 export function readAnswer(reply: Reply, url: string, feedUrl: string, fetched: Instant, latency: number, states: ReadonlySet<string> | undefined): Read | undefined {
   const contentType = reply.headers["content-type"] ?? "application/xml";
   const transport = { url, status: reply.status, latency };
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url: feedUrl, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, transport);
+  const observation = (body: string): Observation => observe({ contentType, body, idUrl: feedUrl });
   const feed = splitFeed(reply.body);
   if (!feed.whole) return undefined;
   const isFeed = feed.root !== undefined && feed.root.slice(feed.root.indexOf(":") + 1) === "alerts" && feed.namespace === FEED_NAMESPACE;

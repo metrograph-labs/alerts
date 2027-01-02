@@ -7,8 +7,8 @@
  * runtime keeps it one time.
  */
 
-import { observationId, watchedStates, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { watchedStates, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { censusOf } from "./census.ts";
@@ -71,15 +71,8 @@ export interface Read {
 export function readAnswer(reply: Reply, url: string, states: readonly string[], fetched: Instant, latency: number, cursor?: Cursor): Read | undefined {
   const status = readStatus(reply.body);
   if (status === undefined) return undefined;
-  const transport = { url, status: reply.status, latency };
-  const observation = (contentType: string, body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, { url, status: reply.status, latency });
+  const observation = (contentType: string, body: string): Observation => observe({ contentType, body });
   const { updated } = status;
   if (updated === undefined) return { observations: [observation(reply.headers["content-type"] ?? "application/xml", reply.body)], complete: false };
   const programs = programsOf({ ...status, updated }, cursor);

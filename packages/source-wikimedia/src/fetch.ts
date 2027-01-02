@@ -7,8 +7,8 @@
  * The window of the edits is in the memory of the source. After a start of the program, the window fills again.
  */
 
-import { observationId, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal } from "@mark1russell7/alerts";
-import { createRequester, type RequesterOptions } from "@mark1russell7/alerts-fetch";
+import type { Cursor, FetchFailure, FetchOutcome, FetchSignal } from "@mark1russell7/alerts";
+import { createObserver, createRequester, type RequesterOptions } from "@mark1russell7/alerts-fetch";
 import { createEventStream } from "@mark1russell7/alerts-fetch/events";
 import type { FetchLike, Pace, Transport } from "polite-crawler/api";
 
@@ -211,19 +211,10 @@ export function createWikimediaFetch(options: WikimediaFetchOptions): (cursor?: 
     const found = await findItems(last, signal);
     const { bursts, whole } = await findBursts(last, signal);
     const body: ReadBody = { at: last, minutes: rounded((last - first) / 60_000), edits, events: read.events, bytes: read.bytes, end: read.end, ...(read.cause === undefined ? {} : { cause: read.cause }), bursts };
-    const text = JSON.stringify(body);
+    const observe = createObserver(SOURCE_ID, pace.now(), { url: requested.url, status: requested.answer.reply.status, latency: requested.latency });
     return {
       ok: true,
-      observations: [
-        {
-          id: observationId({ source: SOURCE_ID, contentType: READ_CONTENT_TYPE, url: requested.url, body: text }),
-          source: SOURCE_ID,
-          fetched: pace.now(),
-          contentType: READ_CONTENT_TYPE,
-          body: text,
-          transport: { url: requested.url, status: requested.answer.reply.status, latency: requested.latency },
-        },
-      ],
+      observations: [observe({ contentType: READ_CONTENT_TYPE, body: JSON.stringify(body) })],
       complete: found && whole,
       // A read that reached the limit of the volume does not resume: the next read is a new sample. A read that met an event over the
       // limit does not resume either, because the next read meets the same event first. The cursor then has no `id`. An outcome with no

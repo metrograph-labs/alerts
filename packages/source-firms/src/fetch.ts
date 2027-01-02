@@ -10,8 +10,8 @@
  * gives. Each fetch first reads the dates of the data of each product. The canary reads them.
  */
 
-import { matchPlaces, observationId, type FetchOutcome, type FetchSignal, type Near, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type FailureCodes, failureByCode, type ParsedDocument, type RequestLimits, textsIn } from "@mark1russell7/alerts-fetch";
+import { matchPlaces, type FetchOutcome, type FetchSignal, type Near, type Observation, type Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type FailureCodes, failureByCode, type ParsedDocument, type RequestLimits, textsIn } from "@mark1russell7/alerts-fetch";
 import type { Pace, Transport } from "polite-crawler/api";
 
 import { AVAILABILITY_TYPE, hotspotArea, hotspotBody, HOTSPOT_TYPE, REPORT_CONFIDENCES, SOURCE_ID, type HotspotBody, type ReportConfidence } from "./map.ts";
@@ -246,16 +246,9 @@ export function createFirmsFetch(options: FirmsFetchOptions): (input: FirmsFetch
       for (const hotspot of table.value.hotspots) found.add(hotspotBody(hotspot));
     }
     const fetched = now();
-    const transport = { url: dates.url, status: dates.status, latency };
+    const observe = createObserver(SOURCE_ID, fetched, { url: dates.url, status: dates.status, latency });
     const series = `${requester.baseUrl}/api/area/csv`;
-    const observation = (body: string, url: string): Observation => ({
-      id: observationId({ source: SOURCE_ID, contentType: "application/json", url, body }),
-      source: SOURCE_ID,
-      fetched,
-      contentType: "application/json",
-      body,
-      transport,
-    });
+    const observation = (body: string, url: string): Observation => observe({ contentType: "application/json", body, idUrl: url });
     const availability = JSON.stringify({ type: AVAILABILITY_TYPE, products: Object.fromEntries(PRODUCTS.flatMap((product) => (products[product] === undefined ? [] : [[product, products[product]]]))) });
     const observations = [observation(availability, `${requester.baseUrl}/api/data_availability/csv`), ...[...found].map((body) => observation(body, series))];
     return { ok: true, observations, complete: invalid === 0 };

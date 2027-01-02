@@ -7,8 +7,8 @@
  * message of the index again, and the log knows the observations by their ids.
  */
 
-import { observationId, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createChangeReader, createRequester, MALFORMED_BODY, type ParsedDocument, type Requester, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchFailure, FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { acceptAny, createChangeReader, createObserver, createRequester, MALFORMED_BODY, type ParsedDocument, parsedOr, readDocument, type Requester, type RequestLimits, transportOf } from "@mark1russell7/alerts-fetch";
 import { readCapIndex, splitFeed, type CapIndexEntry, type CapIndexMark } from "@mark1russell7/alerts-format-cap";
 import type { Pace, Reply, Transport } from "polite-crawler/api";
 
@@ -74,22 +74,7 @@ const marksOf = (entry: CapIndexEntry): Set<string> => new Set([entry, ...(entry
 /** This function gives the observation of one message: its whole body, with the validators of the answer. */
 export function observationOf(feed: CapFeed, reply: Reply, url: string, fetched: Instant, latency: number): Observation {
   const contentType = reply.headers["content-type"] ?? "application/cap+xml";
-  const etag = reply.headers["etag"];
-  const lastModified = reply.headers["last-modified"];
-  return {
-    id: observationId({ source: feed.id, contentType, url, body: reply.body }),
-    source: feed.id,
-    fetched,
-    contentType,
-    body: reply.body,
-    transport: {
-      url,
-      status: reply.status,
-      latency,
-      ...(etag === undefined ? {} : { etag }),
-      ...(lastModified === undefined ? {} : { lastModified }),
-    },
-  };
+  return createObserver(feed.id, fetched, transportOf(reply, url, latency))({ contentType, body: reply.body });
 }
 
 /**
@@ -118,7 +103,6 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
   const indexPath = `${indexUrl.pathname}${indexUrl.search}`;
   const bases = new Set([indexBase, ...(feed.messageBases ?? [])]);
   const perFetch = feed.perFetch ?? DEFAULT_PER_FETCH;
-  const now = options.pace.now;
   const requesters = new Map<string, Requester>();
   const requesterOf = (base: string): Requester => {
     const known = requesters.get(base);
@@ -179,20 +163,21 @@ export function createCapFeedFetch(options: CapFeedFetchOptions): (input: CapFee
       if (state.observation !== undefined || state.base === undefined || state.failures >= SET_ASIDE_AFTER) continue;
       asked += 1;
       const url = new URL(state.url);
-      const requested = await requesterOf(state.base).get({ path: `${url.pathname}${url.search}`, what: `a message of the CAP feed ${feed.title}`, optional: true }, signal);
-      if (!requested.ok) {
-        failure = requested.failure;
-        // Only an answer to this message counts against it. A host that rests tells nothing about the message.
-        if (requested.failure.kind !== "refused" || requested.notSent !== undefined) break;
+      const message = await readDocument(
+        requesterOf(state.base),
+        { path: `${url.pathname}${url.search}`, what: `a message of the CAP feed ${feed.title}`, optional: true, parse: (reply) => parsedOr(splitFeed(reply.body).whole ? reply : undefined) },
+        undefined,
+        signal,
+      );
+      if (!message.ok) {
+        failure = message.failure;
+        const { requested } = message;
+        // Only an answer to this message counts against it: a refusal, or a body that is cut. A host that rests tells nothing about the message.
+        if (requested !== undefined && (requested.failure.kind !== "refused" || requested.notSent !== undefined)) break;
         state.failures += 1;
         continue;
       }
-      if (!splitFeed(requested.answer.reply.body).whole) {
-        failure = { kind: MALFORMED_BODY.kind, message: `${MALFORMED_BODY.message}: ${requested.url}` };
-        state.failures += 1;
-        continue;
-      }
-      state.observation = observationOf(feed, requested.answer.reply, requested.url, now(), requested.latency);
+      state.observation = observationOf(feed, message.value, message.url, message.fetched, message.latency);
     }
     const states = [...entries.values()];
     const fresh = states.flatMap((state) => (state.observation !== undefined && !state.given ? [state.observation] : []));

@@ -55,6 +55,7 @@ import { embeddedProcess, service, type ServiceBuilder } from "@mark1russell7/se
 import { detachedLifecycle } from "@mark1russell7/service/testing";
 import { pushoverApi, pushoverFetchTo } from "@procedures/notify/testing";
 import { deliveryFixture, FIXTURE_PLACE, PUSHOVER } from "./delivery-fixture.ts";
+import { TWILIO_FAKE } from "./twilio-fake.ts";
 import { caseClock, caseDeliveryTimes } from "./source-down.ts";
 
 const MINUTE = 60_000;
@@ -199,10 +200,6 @@ export interface CopiesRecord {
 /** The source, the person and the test values of the case. */
 const FIXTURE = deliveryFixture("case-13", "casethirteen");
 
-// Fake keys and fake numbers: the country code +999 has no country.
-const CREDENTIALS = { accountSid: `AC${"0".repeat(32)}`, keySid: `SK${"1".repeat(32)}`, secret: "s".repeat(32) };
-const FROM = "+99900000001";
-const PHONE = "+99900000002";
 // The token of the exchange: a test value of 32 characters.
 const TOKEN = "casethirteenexchange".padEnd(32, "0");
 // The two copies have one configuration, thus one hash.
@@ -212,7 +209,7 @@ const CONFIG_HASH = "case-13-config";
 const POLICY: EscalationPolicy = { level: "life-safety", steps: [{ channel: PUSHOVER, at: 0 }, { channel: TWILIO as ChannelId, at: 0 }], exhaustedAfter: 20 * MINUTE };
 
 /** The person of the case, with an address on each channel. */
-const RECIPIENT: Recipient = { ...FIXTURE.recipient, policies: [POLICY], addresses: { ...FIXTURE.recipient.addresses, [TWILIO]: { to: PHONE } } };
+const RECIPIENT: Recipient = { ...FIXTURE.recipient, policies: [POLICY], addresses: { ...FIXTURE.recipient.addresses, [TWILIO]: { to: TWILIO_FAKE.to } } };
 
 /** A service with short stages for the procedures host of a copy, as in the tests of the HTTP transport of the exchange. */
 function hostService(name: string): ServiceBuilder {
@@ -334,7 +331,7 @@ export async function runCopiesArm(arm: CopiesArm, settings: CopiesSettings = CA
         if (new URL(url).pathname === "/1/messages.json") pushes.push({ copy, at: clock.now() - start });
         return toPushover(url, init);
       };
-      const channels = [createPushoverChannel({ token: FIXTURE.token, fetch, now: clock.now }), createTwilioCallChannel({ credentials: CREDENTIALS, from: FROM, fetch: twilio.fetchOf(copy), now: clock.now })];
+      const channels = [createPushoverChannel({ token: FIXTURE.token, fetch, now: clock.now }), createTwilioCallChannel({ credentials: TWILIO_FAKE.credentials, from: TWILIO_FAKE.from, fetch: twilio.fetchOf(copy), now: clock.now })];
       const worker = exchangeWorker({
         runtime: { position: (id) => runtimeOf(copy).position(id), take: (page) => runtimeOf(copy).take(page) },
         peers: [{ id: peer, url: fronts.get(peer) ?? "" }],

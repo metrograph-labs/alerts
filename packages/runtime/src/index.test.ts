@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Server } from "node:net";
-import { embeddedProcess, lint, localDev } from "@mark1russell7/service";
+import { embeddedProcess, lint, localDev, service } from "@mark1russell7/service";
 import type { Rule, Scenario } from "@mark1russell7/service";
 import { fakeWallClock, realClock, wallClock } from "@mark1russell7/algebra/clock";
 import { FEED_FORMAT, HEALTH_FORMAT, HISTORY_FORMAT, INTERESTS_FORMAT, MAP_FORMAT, packMap, type FeedPayload, type HealthPayload, type HistoryPayload, type Instant, type InterestsPayload, type MapPayload, type SourceId } from "@mark1russell7/alerts";
@@ -12,7 +12,7 @@ import { EXCHANGE_FORMAT } from "./exchange.ts";
 import { EXCHANGE_TOKEN_LENGTH } from "./exchange-http.ts";
 import { PROCEDURES_HOST, type RuntimeHostOptions } from "./procedures-host.ts";
 import { TELL_TOKEN_LENGTH } from "./tell-intake.ts";
-import { EXCHANGE_WORKER, PAGE_INDEX, PROFILES, apiProcedures, isApiRequest, STOP_MESSAGE, createLoop, declare, outageDeployWorker, statusOf, type Pass, type Status } from "./index.ts";
+import { EXCHANGE_WORKER, MEMORY_STATUS_WORKER, MESH_WORKER, PAGE_INDEX, PROFILES, apiProcedures, isApiRequest, STOP_MESSAGE, createLoop, declare, outageDeployWorker, statusOf, type Pass, type Status } from "./index.ts";
 
 const s = (value: number) => ({ value, unit: "s" });
 
@@ -69,6 +69,20 @@ const loopOf = () => {
     pass: async (): Promise<Pass> => ({ at: wall.now(), fetched: ["nws-api" as SourceId], view: {} as Pass["view"], conflicts: [], wakeAt: wall.now() + 60_000 }),
   });
 };
+
+/** This function gives the parts of the host of a copy with a listener of the exchange and the intake of the operator. */
+const hostPartsOf = (): Pick<RuntimeHostOptions, "exchange" | "tell"> => ({
+  exchange: {
+    source: {
+      runtime: { share: (after) => ({ format: EXCHANGE_FORMAT, copy: "copy-b", log: "started:run-b", after, next: after, head: after, items: [] }) },
+      clock: fakeWallClock(0),
+      configHash: "0".repeat(64),
+    },
+    token: "t".repeat(EXCHANGE_TOKEN_LENGTH),
+    listen: { host: "127.0.0.1", port: 0 },
+  },
+  tell: { intake: { take: () => ({ persons: 1, link: "none" }), drain: () => [] }, token: "u".repeat(TELL_TOKEN_LENGTH), port: 0 },
+});
 
 // A map before the first pass: no incident, no place and no region.
 const EMPTY_MAP: MapPayload = { format: MAP_FORMAT, at: null, view: { incidents: [], places: [], unshaped: [] }, basemap: [] };
@@ -183,20 +197,29 @@ describe("the declaration of the service", () => {
     expect("copies" in statusOf(loop, outage)).toBe(false);
   });
 
+  it("has on record why a copy did not start with a transport named exchange: a host and a worker had one name", () => {
+    const knobs = {};
+    const old = () => service("runtime").worker("exchange", knobs).server("exchange", knobs);
+    expect(old).toThrow("runtime already has a transport named exchange");
+  });
+
+  it("declares each worker and each listener together, and no worker takes a name of the procedures host", () => {
+    const loop = loopOf();
+    const outage = outageDeployWorker({ deploy: async () => ({ ok: false, stage: "service", errors: ["The test makes no deploy."] }), clock: realClock, wall: wallClock(), limit: loop.times.passLimit });
+    const beside = { outage, mesh: loopOf().worker, memoryStatus: loopOf().worker, exchange: { loop: loopOf().worker } };
+    const description = declare({ port: 0, probePort: 0, profile: PROFILES["pod"]!, loop, log: { close: () => undefined }, ...beside, hostParts: hostPartsOf() }).describe();
+    expect(workersOf(description)).toEqual(["passes", "outage", MESH_WORKER, MEMORY_STATUS_WORKER, EXCHANGE_WORKER]);
+    // Each name that is not the name of a worker is a name of the one host, and no worker has the prefix of the host.
+    const others = description.transports.filter((transport) => transport.kind !== "worker").map((transport) => transport.name);
+    const ofHost = (name: string): boolean => name === PROCEDURES_HOST || name.startsWith(`${PROCEDURES_HOST}.`);
+    expect(others.filter((name) => !ofHost(name))).toEqual([]);
+    expect(others.length).toBeGreaterThan(0);
+    expect(workersOf(description).filter(ofHost)).toEqual([]);
+  });
+
   it("declares the worker of the exchange and the one procedures host together, as a copy with peers, a listener and the intake has them", () => {
     // A copy with peers and the address listen has the worker and the listener of the exchange. Each name of a server or a worker is unique in the service.
-    const hostParts: Pick<RuntimeHostOptions, "exchange" | "tell"> = {
-      exchange: {
-        source: {
-          runtime: { share: (after) => ({ format: EXCHANGE_FORMAT, copy: "copy-b", log: "started:run-b", after, next: after, head: after, items: [] }) },
-          clock: fakeWallClock(0),
-          configHash: "0".repeat(64),
-        },
-        token: "t".repeat(EXCHANGE_TOKEN_LENGTH),
-        listen: { host: "127.0.0.1", port: 0 },
-      },
-      tell: { intake: { take: () => ({ persons: 1, link: "none" }), drain: () => [] }, token: "u".repeat(TELL_TOKEN_LENGTH), port: 0 },
-    };
+    const hostParts = hostPartsOf();
     const loop = loopOf();
     const description = declare({ port: 0, probePort: 0, profile: PROFILES["pod"]!, loop, log: { close: () => undefined }, exchange: { loop: loopOf().worker }, hostParts }).describe();
     const names = description.transports.map((transport) => transport.name);

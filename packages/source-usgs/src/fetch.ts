@@ -9,8 +9,8 @@
  * intensity. It adds the region of each band of the shaking to the body (`shakemap.ts`).
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, readDocument, type RequestLimits, type Requester } from "@mark1russell7/alerts-fetch";
 import { FELT_INTENSITY } from "@mark1russell7/alerts-quake";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
 import { type Pace, type Reply, type Transport } from "polite-crawler/api";
@@ -189,15 +189,14 @@ function parsed(text: string): unknown {
  */
 function createShakeStore(requester: Requester, now: () => Instant): ShakeStore {
   const kept = new Map<string, KeptShake>();
+  const readJson = (path: string, what: string, signal?: FetchSignal) => readDocument(requester, { path, what, optional: true, parse: ({ body }) => parsedOr(parsed(body)) }, undefined, signal);
   const readGrid = async (product: ShakeProduct, signal?: FetchSignal): Promise<ShakeRead> => {
     // The fetch asks only the host of the feed.
     const url = new URL(product.gridUrl);
     if (url.host !== requester.host) return { ok: true };
-    const grid = await requester.get({ path: `${url.pathname}${url.search}`, what: "the grid of the shaking of an earthquake", optional: true }, signal);
-    if (!grid.ok) return { ok: false, notSent: grid.notSent !== undefined };
-    const body = parsed(grid.answer.reply.body);
-    if (body === undefined) return { ok: false };
-    const values = intensityGridOf(body);
+    const grid = await readJson(`${url.pathname}${url.search}`, "the grid of the shaking of an earthquake", signal);
+    if (!grid.ok) return { ok: false, notSent: grid.requested?.notSent !== undefined };
+    const values = intensityGridOf(grid.value);
     if (values === undefined) return { ok: true };
     try {
       return { ok: true, contours: shakeContours(product.version, values) };
@@ -207,11 +206,9 @@ function createShakeStore(requester: Requester, now: () => Instant): ShakeStore 
     }
   };
   const read = async (id: string, earlier: ShakeContours | undefined, signal?: FetchSignal): Promise<ShakeRead> => {
-    const detail = await requester.get({ path: detailPath(id), what: "the detail of an earthquake", optional: true }, signal);
-    if (!detail.ok) return { ok: false, notSent: detail.notSent !== undefined };
-    const body = parsed(detail.answer.reply.body);
-    if (body === undefined) return { ok: false };
-    const product = shakeProductOf(body);
+    const detail = await readJson(detailPath(id), "the detail of an earthquake", signal);
+    if (!detail.ok) return { ok: false, notSent: detail.requested?.notSent !== undefined };
+    const product = shakeProductOf(detail.value);
     if (product === undefined) return { ok: true };
     if (earlier?.version === product.version) return { ok: true, contours: earlier };
     return readGrid(product, signal);
@@ -276,14 +273,8 @@ export function readAnswer(reply: Reply, url: string, fetched: Instant, latency:
   const contentType = reply.headers["content-type"] ?? "application/json";
   const lastModified = reply.headers["last-modified"];
   const transport = { url, status: reply.status, latency, ...(lastModified === undefined ? {} : { lastModified }) };
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, transport);
+  const observation = (body: string): Observation => observe({ contentType, body });
   let parsed: unknown;
   try {
     parsed = JSON.parse(reply.body);

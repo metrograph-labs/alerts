@@ -87,10 +87,12 @@ export {
   killFaultOf,
   killGatesOf,
   killVerdictOf,
+  lifeEndProblemsOf,
   lifeProblemsOf,
   messagesOfLife,
   runKillArm,
   runKillRestart,
+  runLives,
   type KillArm,
   type KillGate,
   type KillPoint,
@@ -99,10 +101,17 @@ export {
   type KillRun,
   type KillSettings,
   type KillVerdict,
+  type LifeChannel,
   type LifeInput,
   type LifeNote,
+  type LifePoint,
   type LifeRecord,
+  type LivesPlan,
+  type LivesRecord,
 } from "./kill-restart.ts";
+export * from "./kill-twilio.ts";
+export * from "./channel-faults.ts";
+export * from "./twilio-fake.ts";
 export {
   CASE_5_ID,
   CASE_5_ORIGIN,

@@ -3,8 +3,8 @@
  * through polite-crawler, and gives one observation for each alert.
  */
 
-import { observationId, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, problemDetail, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Cursor, FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, problemDetail, type RequestLimits, transportOf } from "@mark1russell7/alerts-fetch";
 import { isUgcCode, WEA_EVENT_CODES } from "@mark1russell7/alerts-format-nws";
 import { isRecord } from "@mark1russell7/optional/read";
 import { type Pace, type Reply, type Transport } from "polite-crawler/api";
@@ -130,23 +130,8 @@ interface Read {
  */
 export function readAnswer(reply: Reply, url: string, fetched: Instant, latency: number): Read | undefined {
   const contentType = reply.headers["content-type"] ?? "application/geo+json";
-  const etag = reply.headers["etag"];
-  const lastModified = reply.headers["last-modified"];
-  const transport = {
-    url,
-    status: reply.status,
-    latency,
-    ...(etag === undefined ? {} : { etag }),
-    ...(lastModified === undefined ? {} : { lastModified }),
-  };
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, transportOf(reply, url, latency));
+  const observation = (body: string): Observation => observe({ contentType, body });
   let parsed: unknown;
   try {
     parsed = JSON.parse(reply.body);

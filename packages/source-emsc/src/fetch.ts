@@ -6,8 +6,8 @@
  * sends no cookie and keeps none: the answers set a cookie of the load balancer, and the source does not use it.
  */
 
-import { observationId, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { FetchOutcome, FetchSignal, Instant, Observation, Watch } from "@mark1russell7/alerts";
+import { createDocumentReader, createObserver, createRequester, type DocumentFacts, type ParsedDocument, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
 import { type Pace, type Reply, type Transport } from "polite-crawler/api";
 
@@ -137,14 +137,8 @@ export function readAnswer(reply: Reply, url: string, fetched: Instant, latency:
   const contentType = reply.headers["content-type"] ?? "application/json";
   const transport = { url, status: reply.status, latency };
   const listing = listingUrl(url);
-  const observation = (body: string): Observation => ({
-    id: observationId({ source: SOURCE_ID, contentType, url: listing, body }),
-    source: SOURCE_ID,
-    fetched,
-    contentType,
-    body,
-    transport,
-  });
+  const observe = createObserver(SOURCE_ID, fetched, transport);
+  const observation = (body: string): Observation => observe({ contentType, body, idUrl: listing });
   let parsed: unknown;
   try {
     parsed = JSON.parse(reply.body);
