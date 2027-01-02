@@ -304,6 +304,37 @@ if (canvas === null) {
   send("pointerleave", 0, 0, 0);
 }
 
+// The scrubber: each time from the first step to the last step. A past time shows the incidents and the levels of that time.
+const slider = $('#time-box .visuals-scrubber input[type="range"]') as HTMLInputElement | null;
+check("the demo has the scrubber of the time", slider !== null, $("#time-box")?.innerHTML);
+/** This function moves the slider to a time of the demo, as a reader does with a pointer. It waits for the clock of the page. */
+const scrubTo = async (time: string): Promise<boolean> => {
+  const minutes = (text: string): number => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
+  const [from, to] = [minutes("11:55"), minutes("18:30")];
+  if (slider === null) return false;
+  slider.value = String((minutes(time) - from) / (to - from));
+  slider.dispatchEvent(new Event("input", { bubbles: true }));
+  return until(() => $("#clock")?.textContent === `${time} UTC`);
+};
+const box = slider?.closest(".visuals-scrubber")?.getBoundingClientRect();
+check("the scrubber fits the width of the page", box !== undefined && box.width > 200 && box.left >= 0 && box.right <= window.innerWidth && fits(), box);
+await goTo(3);
+const early = Number(slider?.value ?? "-1");
+await goTo(8);
+check("a step moves the scrubber to its time", early > 0 && Number(slider?.value ?? "-1") > early, [early, slider?.value]);
+check("the scrubber goes to 13:10", await scrubTo("13:10"), $("#clock")?.textContent);
+check("the API is failing at 13:10, between two steps", state("nws-api") === "failing" && current() === "", [state("nws-api"), current()]);
+check("the two persons are urgent at 13:10", count("urgent") === 2 && count("life-safety") === 2, [count("urgent"), count("life-safety")]);
+check("the map shows the five live incidents of 13:10", await until(() => live() === 5), summary());
+check("the title at 13:10 names the last step", title().startsWith("After step 5 of 10: "), title());
+await scrubTo("13:09");
+check("the API is healthy one minute before", state("nws-api") === "healthy" && count("urgent") === 0, [state("nws-api"), count("urgent")]);
+await scrubTo("12:10");
+check("only the wind is live at 12:10", await until(() => $$(".incident-card").length === 1 && live() === 1), summary());
+await scrubTo("18:00");
+check("no incident is live at 18:00, when the wind warning expires", await until(() => live() === 0), summary());
+check("the picture of a past time fits the width of the page", fits(), [document.documentElement.scrollWidth, window.innerWidth]);
+
 // Play starts the replay, and a second press stops it.
 click("#play");
 check("Play changes to Pause", await until(() => $("#play")?.textContent === "Pause"));

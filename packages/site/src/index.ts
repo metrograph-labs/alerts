@@ -1,7 +1,10 @@
 import { byId, copyText, h, setupTheme } from "@mark1russell7/site-pages/chrome";
+import { replayOf, replayPause, replaySeek } from "@mark1russell7/visuals";
+import { createScrubber } from "@mark1russell7/visuals/scrubber";
 import { COVERAGE_KINDS, FETCHES, FIRST_FETCH, PEOPLE, PLACES, SOURCES, STEPS } from "./demo.ts";
 import { frameMap } from "./demo-map.ts";
-import { clock, stepLabel, stepName } from "./explain.ts";
+import { atStep, demoMoments, minuteOf, momentAt, momentSpan, momentWords } from "./demo-time.ts";
+import { clock, stepName } from "./explain.ts";
 import { loadGlobe } from "./globe-load.ts";
 import { drawMapView, drawStatusLegend } from "./map-view.ts";
 import { replay } from "./replay.ts";
@@ -16,11 +19,16 @@ copy.addEventListener("click", () => {
 
 // The replay runs once, at the load of the page. Each step then only draws its frame.
 // The labels count the steps from 1 for the reader. The indexes and `data-step` count from 0.
-const frames = replay(STEPS, PEOPLE, PLACES, { sources: SOURCES, fetches: FETCHES, start: FIRST_FETCH, kinds: COVERAGE_KINDS });
-// The map of each frame is the payload that the map route of the runtime gives: the core makes it, and the page only draws it.
-const maps = frames.map(frameMap);
+const world = { sources: SOURCES, fetches: FETCHES, start: FIRST_FETCH, kinds: COVERAGE_KINDS };
+const frames = replay(STEPS, PEOPLE, PLACES, world);
+// The picture changes at each step, and at two times between the steps. The scrubber can show each time.
+const moments = demoMoments(frames, PEOPLE, PLACES, world);
+// The map of each moment is the payload that the map route of the runtime gives: the core makes it, and the page only draws it.
+const maps = new Map(moments.map((moment) => [moment, frameMap(moment.frame)]));
 const last = frames.length - 1;
-let index = 0;
+/** The time of the page, to the minute, and the moment that the page shows at this time. */
+let time = frames[0]!.step.at;
+let moment = momentAt(moments, time);
 let selected: string | undefined;
 let timer: number | undefined;
 
@@ -67,10 +75,18 @@ function select(anchor: string): void {
   draw(true);
 }
 
-/** This function goes to a step. It selects the incident of the new message of the step. */
+/** This function goes to a step, and it moves the scrubber to the time of the step. */
 function go(at: number): void {
-  index = Math.max(0, Math.min(last, at));
-  const frame = frames[index]!;
+  const { step } = frames[Math.max(0, Math.min(last, at))]!;
+  scrubber.setReplay(replayPause(replaySeek(scrubber.replay(), step.at)));
+  show(step.at);
+}
+
+/** This function shows the picture of a time. It selects the incident of the new message of its moment. */
+function show(at: number): void {
+  time = minuteOf(at);
+  moment = momentAt(moments, time);
+  const { frame } = moment;
   const fresh = frame.reports[0]?.id;
   const holder = fresh === undefined ? undefined : frame.incidents.find((incident) => incident.reports.includes(fresh));
   if (holder !== undefined) selected = holder.anchor;
@@ -79,21 +95,28 @@ function go(at: number): void {
   draw(false);
 }
 
-/** This function draws the frame of the step. With `move`, the camera of the globe goes to the selected incident. */
-function draw(move: boolean): void {
-  const frame = frames[index]!;
-  const payload = maps[index]!;
-  byId("clock").textContent = clock(frame.step.at);
-  byId("step-title").textContent = `${stepLabel(index, frames.length)}: ${frame.step.title}`;
-  byId("story").textContent = frame.step.story;
+/** This function writes the time of the page: the clock, the words of the step and the rail. Between two steps, no step is the current one. */
+function drawTime(): void {
+  const exact = atStep(moment, time);
+  const words = momentWords(moment, time, frames.length);
+  byId("clock").textContent = clock(time);
+  // A screen reader says each change of the words, so the same words stay in place.
+  for (const [id, text] of [["step-title", words.title], ["story", words.story]] as const) if (byId(id).textContent !== text) byId(id).textContent = text;
   for (const button of rail.querySelectorAll<HTMLButtonElement>("button.step")) {
     const at = Number(button.dataset["step"]);
-    button.toggleAttribute("aria-current", at === index);
-    button.classList.toggle("done", at < index);
+    button.toggleAttribute("aria-current", exact && at === moment.step);
+    button.classList.toggle("done", at < moment.step || (!exact && at === moment.step));
   }
-  back.disabled = index === 0;
-  next.disabled = index === last;
-  const count = counts(frames, index);
+  back.disabled = exact && moment.step === 0;
+  next.disabled = moment.step === last;
+}
+
+/** This function draws the picture of the moment. With `move`, the camera of the globe goes to the selected incident. */
+function draw(move: boolean): void {
+  const { frame } = moment;
+  const payload = maps.get(moment)!;
+  drawTime();
+  const count = counts(moment.frames, moment.frames.length - 1);
   byId("count-messages").textContent = String(count.messages);
   byId("count-reports").textContent = String(count.reports);
   byId("count-incidents").textContent = String(count.incidents);
@@ -117,37 +140,62 @@ function stop(): void {
   play.setAttribute("aria-pressed", "false");
 }
 
-back.addEventListener("click", () => {
-  stop();
-  go(index - 1);
+// The scrubber sets each time from the first step to the last step. Its arrow keys go from one change to the next change.
+// The large parts of the page change only at a moment. Between two moments, only the words of the time change.
+const span = momentSpan(moments);
+const scrubber = createScrubber(byId("time-box"), {
+  label: "Time of the replay",
+  replay: replayOf(span),
+  times: moments.map((one) => one.at),
+  labels: [span.from, span.to].map((at) => ({ at, text: clock(at) })),
+  format: (at) => clock(minuteOf(at)),
+  words: { play: "Play the time", pause: "Pause the time" },
+  onChange: (state) => {
+    stop();
+    const at = minuteOf(state.at);
+    if (momentAt(moments, at) !== moment) show(at);
+    else if (at !== time) {
+      time = at;
+      drawTime();
+    }
+  },
 });
-next.addEventListener("click", () => {
+
+/** This function goes to the step before the time of the page. Between two steps, it goes to the start of the last step. */
+function goBack(): void {
   stop();
-  go(index + 1);
-});
+  go(atStep(moment, time) ? moment.step - 1 : moment.step);
+}
+
+/** This function goes to the step after the time of the page. */
+function goNext(): void {
+  stop();
+  go(moment.step + 1);
+}
+
+back.addEventListener("click", goBack);
+next.addEventListener("click", goNext);
 play.addEventListener("click", () => {
   if (timer !== undefined) {
     stop();
     return;
   }
-  if (index === last) go(0);
+  if (moment.step === last) go(0);
+  // One play runs at a time: the steps start from the time of the scrubber, and the scrubber stops.
+  else scrubber.setReplay(replayPause(scrubber.replay()));
   play.textContent = "Pause";
   play.setAttribute("aria-pressed", "true");
   timer = window.setInterval(() => {
-    if (index >= last) stop();
-    else go(index + 1);
+    if (moment.step >= last) stop();
+    else go(moment.step + 1);
   }, 2600);
 });
 byId("demo").addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement;
-  if (target.closest("summary, pre") !== null) return;
-  if (event.key === "ArrowRight") {
-    stop();
-    go(index + 1);
-  } else if (event.key === "ArrowLeft") {
-    stop();
-    go(index - 1);
-  }
+  // The slider of the scrubber has its own arrow keys.
+  if (target.closest("summary, pre, input") !== null) return;
+  if (event.key === "ArrowRight") goNext();
+  else if (event.key === "ArrowLeft") goBack();
 });
 
 // The first view is the step at index 4: two people have a level, and the flood incident has three messages.
