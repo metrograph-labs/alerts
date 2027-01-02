@@ -8,8 +8,8 @@
  */
 
 import { newestAt, type Cursor, type FetchOutcome, type FetchSignal, type Instant, type Observation, type SourceId, type Watch } from "@mark1russell7/alerts";
-import { acceptAny, createDocumentReader, createObserver, createRequester, parsedOr, type RequestLimits } from "@mark1russell7/alerts-fetch";
-import type { Pace, Transport } from "polite-crawler/api";
+import { acceptAny, createDocumentReader, createObserver, createRequester, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import type { Pace, Reply, Transport } from "polite-crawler/api";
 
 import { readAdvisory } from "./document.ts";
 import { readFeed, selectEntries, type Feed, type FeedEntry } from "./feed.ts";
@@ -103,7 +103,6 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
     limits: options.limits,
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
-  const now = options.pace.now;
   const reader = createDocumentReader<Feed>(requester, { keep: "value" });
 
   const observation = (url: string, body: string, status: number, latency: number, fetched: Instant): Observation =>
@@ -127,16 +126,15 @@ export function createCsafFetch(provider: CsafProvider, options: CsafFetchOption
         path = undefined;
       }
       if (path !== undefined) {
-        const document = await requester.get({ path, what: "the CSAF document of an advisory", optional: true }, signal);
+        // An advisory with a body that does not parse gives a refused body, so the map tells of the problem.
+        const parse = ({ body }: Reply) => ({ ok: true, value: readAdvisory(body, entry.url) }) as const;
+        const document = await readDocument(requester, { path, what: "the CSAF document of an advisory", optional: true, parse }, undefined, signal);
         // Only a document that is not found is passed. A 403 or a 401 tells of a block of the host, not of one document.
-        if (!document.ok && document.answer?.classified.outcome !== "not-found") {
+        if (!document.ok && document.requested?.answer?.classified.outcome !== "not-found") {
           stopped = true;
           break;
         }
-        if (document.ok) {
-          const body = readAdvisory(document.answer.reply.body, entry.url);
-          observations.push(observation(entry.url, JSON.stringify(body), document.answer.reply.status, document.latency, now()));
-        }
+        if (document.ok) observations.push(observation(entry.url, JSON.stringify(document.value), document.status, document.latency, document.fetched));
       }
       reached = entry;
     }

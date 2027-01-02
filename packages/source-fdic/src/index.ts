@@ -11,7 +11,7 @@ import { mapObservation } from "./map.ts";
 
 export { FDIC_DESCRIPTOR, FDIC_INTERVAL, FDIC_SLOW_AFTER } from "./descriptor.ts";
 export { closedDay, FAILURE_FIELDS, FAILURE_TYPE, readFailure, readFailureList, type BankFailure, type FailureList, type FailureRecord } from "./failure.ts";
-export { createFdicFetch, FAILURE_CONTENT_TYPE, FAILURES_PATH, FAILURES_PER_FETCH, FDIC_BASE_URL, isRecent, readAnswer, type FdicFetchOptions } from "./fetch.ts";
+export { createFdicFetch, FAILURE_CONTENT_TYPE, FAILURES_PATH, FAILURES_PER_FETCH, FDIC_BASE_URL, isRecent, readAnswer, type FailureAnswer, type FdicFetchOptions } from "./fetch.ts";
 export { CERT_SYSTEM, FAILURE_KIND, FAILURE_LIFE_MS, FAILURES_PAGE, FDIC_ORIGIN, headlineOf, mapObservation, SOURCE_ID } from "./map.ts";
 
 /** This function makes the procedures of the source: `describe`, `fetch` and `map`. The fetch does not use the watch. */

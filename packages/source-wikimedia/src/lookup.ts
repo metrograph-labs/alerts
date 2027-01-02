@@ -4,8 +4,9 @@
  */
 
 import type { FetchFailure, FetchSignal } from "@mark1russell7/alerts";
-import type { Requester } from "@mark1russell7/alerts-fetch";
+import { MALFORMED_BODY, type ParsedDocument, parsedOr, readDocument, type Requester } from "@mark1russell7/alerts-fetch";
 import { arrayOf, numberOf, readRecord, recordOf, textOf } from "@mark1russell7/optional/read";
+import type { Reply } from "polite-crawler/api";
 
 import type { Item } from "./burst.ts";
 import type { Article } from "./edits.ts";
@@ -46,10 +47,9 @@ export function readItems(answer: unknown): Item[] | undefined {
 
 /** This function asks Wikidata for the items of the articles of one wiki. */
 export async function askItems(requester: Requester, wiki: string, titles: readonly string[], signal?: FetchSignal): Promise<Looked<Item[]>> {
-  const requested = await requester.get({ path: itemsPath(wiki, titles), what: "the items of the busy articles" }, signal);
-  if (!requested.ok) return requested;
-  const items = readItems(parsed(requested.answer.reply.body));
-  return items === undefined ? { ok: false, failure: { kind: "server", message: "the answer of Wikidata has no list of items: the format changed" } } : { ok: true, value: items };
+  const parse = parserOf(readItems, "the answer of Wikidata has no list of items, so the format changed");
+  const items = await readDocument(requester, { path: itemsPath(wiki, titles), what: "the items of the busy articles", parse }, undefined, signal);
+  return items.ok ? { ok: true, value: items.value } : { ok: false, failure: items.failure };
 }
 
 /**
@@ -73,20 +73,22 @@ export function historyPath({ project, title }: Article, now: number): string {
 
 /** This function asks for the normal rate of one article, in human edits for each hour. An article with no history has the rate 0. */
 export async function askNormal(requester: Requester, article: Article, now: number, signal?: FetchSignal): Promise<Looked<number>> {
-  const requested = await requester.get({ path: historyPath(article, now), what: "the edit history of one article" }, signal);
+  const parse = parserOf((answer) => arrayOf(arrayOf(answer, "items", readRecord)?.[0], "results", readRecord), "the answer of the metrics API has no list of days, so the format changed");
+  const days = await readDocument(requester, { path: historyPath(article, now), what: "the edit history of one article", parse }, undefined, signal);
   // The metrics API gives 404 for an article with no edit in the time.
-  if (!requested.ok) return requested.answer?.reply.status === 404 ? { ok: true, value: 0 } : requested;
-  const answer = parsed(requested.answer.reply.body);
-  const results = arrayOf(arrayOf(answer, "items", readRecord)?.[0], "results", readRecord);
-  if (results === undefined) return { ok: false, failure: { kind: "server", message: "the answer of the metrics API has no list of days: the format changed" } };
-  return { ok: true, value: results.reduce<number>((sum, day) => sum + (numberOf(day, "edits") ?? 0), 0) / normalMonths(now).hours };
+  if (!days.ok) return days.requested?.answer?.reply.status === 404 ? { ok: true, value: 0 } : { ok: false, failure: days.failure };
+  return { ok: true, value: days.value.reduce<number>((sum, day) => sum + (numberOf(day, "edits") ?? 0), 0) / normalMonths(now).hours };
 }
 
-/** This function parses a body. A body that is not JSON gives `undefined`, and its reader then tells of the format. */
-function parsed(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
+/** This function makes the parser of a JSON answer. A body that is not JSON is cut or broken. A JSON body that `read` does not know has a different form, and `other` tells it. */
+const parserOf =
+  <T>(read: (answer: unknown) => T | undefined, other: string) =>
+  ({ body }: Reply): ParsedDocument<T> => {
+    let answer: unknown;
+    try {
+      answer = JSON.parse(body);
+    } catch {
+      return MALFORMED_BODY;
+    }
+    return parsedOr(read(answer), { ok: false, kind: "server", message: other });
+  };

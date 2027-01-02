@@ -19,7 +19,7 @@
  */
 
 import type { Instant, Position } from "@mark1russell7/alerts";
-import { createRequester } from "@mark1russell7/alerts-fetch";
+import { createRequester, readDocument } from "@mark1russell7/alerts-fetch";
 import { isRecord } from "@mark1russell7/optional/read";
 import { searchKey } from "@mark1russell7/text";
 import { truncate } from "@mark1russell7/text/length";
@@ -113,13 +113,14 @@ export function createNominatimGeocoder(options: NominatimOptions): PlaceGeocode
   });
   const fetchJson: FetchJson = async (url, init) => {
     if (!url.startsWith(`${requester.baseUrl}/`)) throw new Error(`the geocoder asked for a URL of another server: ${url}`);
-    const requested = await requester.get({ path: url.slice(requester.baseUrl.length), what: "the point of a place of a news article" }, init.signal);
-    if (!requested.ok) {
-      if (requested.answer === undefined) throw new Error(requested.failure.message);
-      return { ok: false, status: requested.answer.reply.status, json: async () => null };
+    // The geocoder parses the body, so the parser of the request gives the text.
+    const path = url.slice(requester.baseUrl.length);
+    const document = await readDocument(requester, { path, what: "the point of a place of a news article", parse: ({ body }) => ({ ok: true, value: body }) }, undefined, init.signal);
+    if (!document.ok) {
+      if (document.requested?.answer === undefined) throw new Error(document.failure.message);
+      return { ok: false, status: document.requested.answer.reply.status, json: async () => null };
     }
-    const body = requested.answer.reply.body;
-    return { ok: true, status: requested.answer.reply.status, json: async () => JSON.parse(body) as unknown };
+    return { ok: true, status: document.status, json: async () => JSON.parse(document.value) as unknown };
   };
   return async (place, signal) => {
     const { geocode } = await import("@procedures/geo");

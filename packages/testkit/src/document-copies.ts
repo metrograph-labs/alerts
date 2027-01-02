@@ -8,7 +8,7 @@
 import { withoutComments } from "./source-copies.ts";
 
 /** The steps of the document reader that leave a form in the text. */
-export type DocumentStep = "the conditional request" | "the 304 rule" | "the bad-body rule" | "the observation";
+export type DocumentStep = "the conditional request" | "the 304 rule" | "the read of a body" | "the bad-body rule" | "the observation";
 
 /** A copy of a step in a file. */
 export interface DocumentCopyFound {
@@ -28,14 +28,25 @@ const FORMS: readonly (readonly [DocumentStep, RegExp])[] = [
   ["the observation", /\bid\s*:\s*observationId\s*\(|\btransport\s*[:=]\s*\{[^{}]*\b(?:requested|answer)\s*\.[^{}]*\}/g],
 ];
 
-/** This function gives each copy of a step of the reader in the text of a source file, in the order of the lines. */
-export function documentCopies(source: string): readonly DocumentCopyFound[] {
+/** The forms that an alert source does not have. A tool of the runtime can read the answer of a management API, and it can give a reading its id. */
+const SOURCE_FORMS: readonly (readonly [DocumentStep, RegExp])[] = [
+  // The source reads the body of a request, or it gives the reply to its own function. The parser of the reader gets the reply.
+  ["the read of a body", /\banswer\s*\.\s*reply\s*(?:\.\s*(?:body|bytes)\b|[,)])/g],
+  // The source makes the id of an observation in a statement of its own.
+  ["the observation", /(?<!\bid\s*:\s*)\bobservationId\s*\(/g],
+];
+
+/**
+ * This function gives each copy of a step of the reader in the text of a file, in the order of the lines. `inSource` tells if the
+ * file is in the package of an alert source.
+ */
+export function documentCopies(source: string, inSource: boolean): readonly DocumentCopyFound[] {
   const text = withoutComments(source);
   // A file with no import of the crawler has no request. Its type `Condition` is a type of another kind.
   const requests = /from\s*["']polite-crawler\b/.test(text);
   // A file with no import of the two packages reads a stream, a device or a part of the system, and its observation has no answer.
   const answers = requests || /from\s*["']@mark1russell7\/alerts-fetch["']/.test(text);
-  return FORMS.filter(([step]) => (step === "the conditional request" ? requests : step !== "the observation" || answers)).flatMap(([step, form]) => [...text.matchAll(form)].map((match) => ({ step, line: text.slice(0, match.index).split("\n").length }))).sort((a, b) => a.line - b.line);
+  return [...FORMS, ...(inSource ? SOURCE_FORMS : [])].filter(([step]) => (step === "the conditional request" ? requests : step !== "the observation" || answers)).flatMap(([step, form]) => [...text.matchAll(form)].map((match) => ({ step, line: text.slice(0, match.index).split("\n").length }))).sort((a, b) => a.line - b.line);
 }
 
 /** The text of the finding of a copy: the file, the line and the step. */

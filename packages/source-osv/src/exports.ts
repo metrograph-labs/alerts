@@ -12,7 +12,7 @@
  */
 
 import { newestAt, type Observation } from "@mark1russell7/alerts";
-import { createDocumentReader, createRequester, type DocumentAnswer, type DocumentReader, type Requester } from "@mark1russell7/alerts-fetch";
+import { createDocumentReader, createRequester, type DocumentAnswer, type DocumentFacts, type DocumentReader, readDocument, type Requester } from "@mark1russell7/alerts-fetch";
 
 import { fileBody, type HeadBody, type ListHead } from "./body.ts";
 import { comparePositions, orderOfInstant, positionText, readChanges, readPosition, selectChanges, type Change, type ChangeList, type Position } from "./changes.ts";
@@ -115,13 +115,16 @@ export function createExportsFetch(provider: OsvProvider, feed: ExportsFeed, opt
     let done = 0;
     let stopped = false;
     for (const { ecosystem, change } of pending.slice(0, RECORDS_PER_FETCH)) {
-      const file = await files.get({ path: `/${encodeURIComponent(ecosystem)}/${encodeURIComponent(change.id)}.json`, what: `the OSV record ${change.id}`, optional: true }, signal);
+      // A file with a body that does not parse gives a body of its own, so the map tells of the problem.
+      const parse = ({ body }: { readonly body: string }, { url }: DocumentFacts) => ({ ok: true, value: fileBody(body, url) }) as const;
+      const path = `/${encodeURIComponent(ecosystem)}/${encodeURIComponent(change.id)}.json`;
+      const file = await readDocument(files, { path, what: `the OSV record ${change.id}`, optional: true, parse }, undefined, signal);
       // Only a file that is not found is passed. A 403 or a 401 tells of a block of the host, not of one file.
-      if (!file.ok && file.answer?.classified.outcome !== "not-found") {
+      if (!file.ok && file.requested?.answer?.classified.outcome !== "not-found") {
         stopped = true;
         break;
       }
-      if (file.ok) observations.push(observation(file.url, fileBody(file.answer.reply.body, file.url), file.answer.reply.status, file.latency, now()));
+      if (file.ok) observations.push(observation(file.url, file.value, file.status, file.latency, file.fetched));
       reached.set(ecosystem, change);
       done += 1;
     }

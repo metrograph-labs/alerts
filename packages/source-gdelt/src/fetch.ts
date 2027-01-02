@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 
 import { matchPlaces, watchedStates, type Cursor, type FetchFailure, type FetchOutcome, type FetchSignal, type Instant, type Observation, type Watch, type WatchedPlace } from "@mark1russell7/alerts";
-import { createObserver, createRequester, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
+import { createObserver, createRequester, type ParsedDocument, parsedOr, readDocument, type RequestLimits } from "@mark1russell7/alerts-fetch";
 import { readZipEntries, type ArchiveLimits } from "@mark1russell7/files/archive";
 import { countryOfFips } from "@mark1russell7/geo/fips";
 import { isRecord } from "@mark1russell7/optional/read";
@@ -325,26 +325,26 @@ export function createGdeltFetch(options: GdeltFetchOptions): (input: GdeltFetch
     for (const stamp of stamps) {
       const path = eventFilePath(stamp);
       const url = `${requester.baseUrl}${path}`;
-      const requested = await requester.get({ path, what: "an event file", read: "bytes", optional: true }, signal);
-      if (!requested.ok) {
+      const parseFile = ({ bytes }: Reply): ParsedDocument<EventFile> => {
+        const file = readEventFile(bytes ?? new Uint8Array(), stamp, newest, near, regions, countries);
+        return typeof file === "string" ? { ok: false, kind: "network", message: file } : { ok: true, value: file };
+      };
+      const document = await readDocument(requester, { path, what: "an event file", read: "bytes", optional: true, parse: parseFile }, undefined, signal);
+      if (!document.ok) {
+        const missing = document.requested?.answer?.reply.status === 404;
         complete = false;
         // GDELT does not have each file. A missing older file is lost. A missing newest file comes some minutes later.
-        if (stamp !== newest.stamp && requested.answer?.reply.status === 404) {
+        if (stamp !== newest.stamp && missing) {
           lastStamp = stamp;
           continue;
         }
-        if (read === 0 && lastHead === undefined) return { ok: false, failure: requested.answer?.reply.status === 404 ? missingUpstream(url) : requested.failure };
+        if (read === 0 && lastHead === undefined) return { ok: false, failure: missing ? missingUpstream(url) : document.failure };
         break;
       }
-      const file = readEventFile(requested.answer.reply.bytes ?? new Uint8Array(), stamp, newest, near, regions, countries);
-      if (typeof file === "string") {
-        if (read === 0 && lastHead === undefined) return { ok: false, failure: { kind: "network", message: `${file}: ${url}` } };
-        complete = false;
-        break;
-      }
+      const { value: file, status, latency } = document;
       read += 1;
-      for (const body of file.bodies) observations.push(observe(body, url, requested.answer.reply.status, requested.latency));
-      if (regions.length > 0 || countries.length > 0) observations.push(observe(censusBody(stamp, file.census, file.countries), url, requested.answer.reply.status, requested.latency));
+      for (const body of file.bodies) observations.push(observe(body, url, status, latency));
+      if (regions.length > 0 || countries.length > 0) observations.push(observe(censusBody(stamp, file.census, file.countries), url, status, latency));
       lastStamp = stamp;
       lastHead = { stamp, body: headBody(stamp, file) };
     }

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import type { Instant, Observation } from "@mark1russell7/alerts";
+import { createObserver, MALFORMED_BODY } from "@mark1russell7/alerts-fetch";
 import type { Reply } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
@@ -11,10 +12,11 @@ const BODY = readFileSync(new URL("../fixtures/failures.json", import.meta.url),
 const NOW: Instant = Date.parse("2026-12-22T12:00:00Z");
 const URL_TEXT = `https://fdic.example${FAILURES_PATH}`;
 const reply = (body: string, status = 200): Reply => ({ status, statusText: "", headers: {}, body });
+const FACTS = { fetched: NOW, observation: createObserver(FDIC_DESCRIPTOR.id, NOW, { url: URL_TEXT, status: 200, latency: 1 }) };
 const observationsOf = (body: string): readonly Observation[] => {
-  const outcome = readAnswer(reply(body), URL_TEXT, NOW, 1);
-  if (!outcome.ok) throw new Error(outcome.failure.message);
-  return outcome.observations;
+  const outcome = readAnswer(reply(body), FACTS);
+  if (!outcome.ok) throw new Error(outcome.message);
+  return outcome.value.observations;
 };
 
 describe("the reader of the failures", () => {
@@ -29,6 +31,13 @@ describe("the reader of the failures", () => {
     expect(readFailureList('{"data":[]}')).toEqual({ ok: false, reason: "the list of failures is empty", malformed: false });
     expect(readFailureList("{}")).toMatchObject({ ok: false, malformed: false });
     expect(readFailureList(BODY.slice(0, 400))).toMatchObject({ ok: false, malformed: true });
+  });
+});
+
+describe("a bad answer", () => {
+  it("is a fault of the connection for a body that is cut, and of the server for a body of another form", () => {
+    expect(readAnswer(reply(BODY.slice(0, 400)), FACTS)).toBe(MALFORMED_BODY);
+    expect(readAnswer(reply("{}"), FACTS)).toEqual({ ok: false, kind: "server", message: "the answer has no list of failures" });
   });
 });
 
@@ -52,8 +61,8 @@ describe("the observations of one answer", () => {
 
 describe("the completeness of one answer", () => {
   const completeOf = (body: string) => {
-    const outcome = readAnswer(reply(body), URL_TEXT, NOW, 1);
-    return outcome.ok && outcome.complete;
+    const outcome = readAnswer(reply(body), FACTS);
+    return outcome.ok && outcome.value.complete;
   };
 
   it("is given only when the map can read each recent record, so a change of the format ends no failure", () => {

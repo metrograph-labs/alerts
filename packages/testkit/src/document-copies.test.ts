@@ -20,8 +20,8 @@ const files = readdirSync(PACKAGES)
       .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
       .map((file) => `${name}/src/${file}`),
   );
-const copiesOf = (file: string) => documentCopies(readFileSync(join(PACKAGES, file), "utf8"));
-const found = (text: string): readonly string[] => documentCopies(text).map((copy) => copy.step);
+const copiesOf = (file: string) => documentCopies(readFileSync(join(PACKAGES, file), "utf8"), file.startsWith("source-"));
+const found = (text: string): readonly string[] => documentCopies(text, true).map((copy) => copy.step);
 
 describe("the packages", () => {
   it("have no second copy of a step of the document reader", () => {
@@ -51,10 +51,14 @@ describe("the scan for a step of the document reader", () => {
     expect(found("const status = answer.reply?.status ?? 304;")).toEqual(["the 304 rule"]);
     expect(found("return fail(`truncated or malformed answer: ${url}`);")).toEqual(["the bad-body rule"]);
     expect(found("conditions.delete(url);")).toEqual(["the bad-body rule"]);
+    expect(found("const items = readItems(JSON.parse(requested.answer.reply.body));")).toEqual(["the read of a body"]);
+    expect(found("return readAnswer(requested.answer.reply, requested.url);")).toEqual(["the read of a body"]);
+    expect(found("if (requested.answer?.reply.status === 404) return 0;")).toEqual([]);
     const fetched = (text: string): readonly string[] => found(`import { createRequester } from "@mark1russell7/alerts-fetch";\n${text}`);
     expect(fetched("transport: { url, status: answer.reply.status, latency },")).toEqual(["the observation"]);
     expect(fetched("transport: { url: requested.url, status, latency },")).toEqual(["the observation"]);
     expect(fetched("return { id: observationId({ source: SOURCE_ID, contentType, url, body }), transport };")).toEqual(["the observation"]);
+    expect(fetched("const id = observationId({ source, contentType, url, body });\nreturn { id, source, fetched, contentType, body, transport };")).toEqual(["the observation"]);
   });
 
   it("lets go a comment, a use of the reader and a list of conditions of another kind", () => {
@@ -66,8 +70,13 @@ describe("the scan for a step of the document reader", () => {
     expect(found('import { createObserver } from "@mark1russell7/alerts-fetch";\nconst observe = createObserver(SOURCE_ID, fetched, { url, status: reply.status, latency });')).toEqual([]);
   });
 
+  it("lets a tool of the runtime read the answer of a management API", () => {
+    expect(documentCopies("const found = checkOf(answer.reply.body);", false)).toEqual([]);
+    expect(documentCopies("const found = checkOf(answer.reply.body);", true)).toEqual([{ step: "the read of a body", line: 1 }]);
+  });
+
   it("names the file, the line and the step", () => {
-    const [copy] = documentCopies('\nconst a = "not-modified";');
+    const [copy] = documentCopies('\nconst a = "not-modified";', true);
     expect(copy && documentCopyLine("source-a/src/fetch.ts", copy)).toBe(
       "source-a/src/fetch.ts:2 has the 304 rule of the document reader again. Use createDocumentReader, readDocument or createObserver of @mark1russell7/alerts-fetch.",
     );
