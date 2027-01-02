@@ -30,8 +30,10 @@ const FORMS: readonly (readonly [DocumentStep, RegExp])[] = [
 
 /** The forms that an alert source does not have. A tool of the runtime can read the answer of a management API, and it can give a reading its id. */
 const SOURCE_FORMS: readonly (readonly [DocumentStep, RegExp])[] = [
-  // The source reads the body of a request, or it gives the reply to its own function. The parser of the reader gets the reply.
-  ["the read of a body", /\banswer\s*\.\s*reply\s*(?:\.\s*(?:body|bytes)\b|[,)])/g],
+  // The source takes more of the answer of a request than its class, its status and its headers, or it takes the answer apart. Then it
+  // can read the body with a name of its own. The parser of the reader gets the reply. The field `requested` of a failed read has the
+  // answer of a refusal, and a source can read its error codes.
+  ["the read of a body", /(?<!\.|\.\s*requested\s*\??)\.\s*answer\b(?!\s*\??\s*\.\s*(?:classified\b|reply\s*\??\s*\.\s*(?:status|headers)\b)|\s*[!=]==)|\{[^{}]*\banswer\b[^{}]*\}\s*=\s*(?!>)/g],
   // The source makes the id of an observation in a statement of its own.
   ["the observation", /(?<!\bid\s*:\s*)\bobservationId\s*\(/g],
 ];

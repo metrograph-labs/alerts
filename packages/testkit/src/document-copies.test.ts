@@ -31,7 +31,14 @@ describe("the packages", () => {
 
   it("have sources that make an observation with no answer of a request", () => {
     // The radio and the message stream have no request. The scan reads them, and it lets them go.
-    for (const file of ["source-nwr/src/fetch.ts", "source-nwws/src/fetch.ts"]) expect(files).toContain(file);
+    for (const file of ["source-nwr/src/fetch.ts", "source-nwws/src/fetch.ts"]) {
+      expect(files).toContain(file);
+      const text = readFileSync(join(PACKAGES, file), "utf8");
+      expect(text, file).toMatch(/\bobservationId\(/);
+      expect(documentCopies(text, true), file).toEqual([]);
+      // The same text with the requester of the fetches is a copy.
+      expect(documentCopies(`import { createRequester } from "@mark1russell7/alerts-fetch";\n${text}`, true), file).toMatchObject([{ step: "the observation" }]);
+    }
   });
 });
 
@@ -53,7 +60,10 @@ describe("the scan for a step of the document reader", () => {
     expect(found("conditions.delete(url);")).toEqual(["the bad-body rule"]);
     expect(found("const items = readItems(JSON.parse(requested.answer.reply.body));")).toEqual(["the read of a body"]);
     expect(found("return readAnswer(requested.answer.reply, requested.url);")).toEqual(["the read of a body"]);
-    expect(found("if (requested.answer?.reply.status === 404) return 0;")).toEqual([]);
+    expect(found("const { reply } = requested.answer; const document = JSON.parse(reply.body);")).toEqual(["the read of a body"]);
+    expect(found("const given = requested.answer.reply; const document = JSON.parse(given.body);")).toEqual(["the read of a body"]);
+    expect(found("const { answer, url } = requested; const document = JSON.parse(answer.reply.body);")).toEqual(["the read of a body"]);
+    for (const text of ["if (requested.answer?.reply.status === 404) return 0;", "if (!document.ok && isEmpty(document.requested?.answer?.reply)) return 0;", "return { ok: true, ...answer.value };", 'if (file.answer?.classified.outcome === "not-found") return 0;', "if (failed.answer === undefined) return 0;"]) expect(found(text), text).toEqual([]);
     const fetched = (text: string): readonly string[] => found(`import { createRequester } from "@mark1russell7/alerts-fetch";\n${text}`);
     expect(fetched("transport: { url, status: answer.reply.status, latency },")).toEqual(["the observation"]);
     expect(fetched("transport: { url: requested.url, status, latency },")).toEqual(["the observation"]);
@@ -71,8 +81,8 @@ describe("the scan for a step of the document reader", () => {
   });
 
   it("lets a tool of the runtime read the answer of a management API", () => {
-    expect(documentCopies("const found = checkOf(answer.reply.body);", false)).toEqual([]);
-    expect(documentCopies("const found = checkOf(answer.reply.body);", true)).toEqual([{ step: "the read of a body", line: 1 }]);
+    expect(documentCopies("const found = checkOf(asked.answer.reply.body);", false)).toEqual([]);
+    expect(documentCopies("const found = checkOf(asked.answer.reply.body);", true)).toEqual([{ step: "the read of a body", line: 1 }]);
   });
 
   it("names the file, the line and the step", () => {
