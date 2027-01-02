@@ -158,8 +158,12 @@ export interface Options {
 }
 
 /**
- * The name of the worker of the exchange. The service keeps one list of names for its servers and its workers. The
- * listener of the exchange has the name `exchange`, thus the worker has a different name.
+ * The name of the worker of the exchange.
+ *
+ * The service keeps one list of names for its servers, its listeners and its workers, and it refuses a name that the
+ * list has. On 2026-11-16 the host of the exchange and this worker both had the name `exchange`. Thus a copy with
+ * peers and a listener did not start, with the error `runtime already has a transport named exchange`. Today, each part
+ * of the one host has the prefix `PROCEDURES_HOST`. No worker takes a name with that prefix.
  */
 export const EXCHANGE_WORKER = "exchange-reads";
 
