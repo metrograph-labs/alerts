@@ -7,7 +7,7 @@ A gate that cannot decide gives no read. A case with a failed gate or no read fa
 ## Where the cases start
 
 - The job `faults-cases` of the workflow `Gates` (`.github/workflows/gates.yml`) starts cases 1 to 10, case 13 and case 16 with `node packages/testkit/scripts/fault-cases.ts`.
-- A push to `main` does not start the job for a change of the sounder channel or the webhook channel. The patch `notes/gates-push-paths.patch` adds the two paths to the workflow.
+- No change of the sounder channel or the webhook channel starts the job yet. The patch `notes/gates-channel-faults.patch` adds the two channels to the plan of the gates and to the push paths of the workflow. A maintainer starts `git apply notes/gates-channel-faults.patch`, and commits the result.
 - These cases put a fault proxy of `@mark1russell7/rigor-proxy` between the system and a scripted server. The fault plans are data of `@mark1russell7/rigor-chaos`.
 - A cut and a time limit are sensitive to time. Thus these cases start only in CI, where no other job shares the runner.
 - The workflow starts on each pull request, and on each push to `main` that changes a package of the suite. A person can also start it with `workflow_dispatch`.
