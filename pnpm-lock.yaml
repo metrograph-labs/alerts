@@ -426,8 +426,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -445,7 +445,7 @@ importers:
         version: 0.0.18
       '@procedures/notify':
         specifier: ^0.75.1
-        version: 0.75.1(eb20bcdf2741fc0c7f114b84cc56a4c2)
+        version: 0.75.1(0573bf3ec7f1bece90274761ea7435d4)
       polite-crawler:
         specifier: ^0.8.1
         version: 0.8.5(ws@8.23.4)(zod@4.6.7)
@@ -507,7 +507,7 @@ importers:
         version: 0.0.18
       '@procedures/notify':
         specifier: ^0.75.1
-        version: 0.75.1(eb20bcdf2741fc0c7f114b84cc56a4c2)
+        version: 0.75.1(0573bf3ec7f1bece90274761ea7435d4)
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -544,7 +544,7 @@ importers:
         version: link:../core
       '@procedures/notify':
         specifier: ^0.75.1
-        version: 0.75.1(eb20bcdf2741fc0c7f114b84cc56a4c2)
+        version: 0.75.1(0573bf3ec7f1bece90274761ea7435d4)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^10.0.0
@@ -630,7 +630,7 @@ importers:
         version: 0.0.18
       '@procedures/collections':
         specifier: ^0.69.9
-        version: 0.69.10(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2))(zod@4.6.7)
+        version: 0.69.10(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2))(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^10.0.0
@@ -694,8 +694,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -737,8 +737,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -765,8 +765,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -799,8 +799,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -845,8 +845,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -870,8 +870,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1209,7 +1209,7 @@ importers:
         version: 10.0.0
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.0
-        version: 0.2.17(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)(vitest@5.1.2)
+        version: 0.2.17(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -1220,8 +1220,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1269,8 +1269,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1363,8 +1363,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1437,8 +1437,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1508,8 +1508,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1579,8 +1579,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1733,8 +1733,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1773,8 +1773,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1810,8 +1810,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1946,8 +1946,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -1980,8 +1980,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2023,8 +2023,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2063,8 +2063,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2109,8 +2109,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2158,8 +2158,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2198,8 +2198,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2343,8 +2343,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2389,8 +2389,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2432,8 +2432,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2472,8 +2472,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2513,7 +2513,7 @@ importers:
         version: 10.0.0
       '@mark1russell7/rigor-testkit':
         specifier: ^0.1.20
-        version: 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)
+        version: 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2)
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -2521,8 +2521,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       ltx:
         specifier: ^3.1.2
         version: 3.1.2
@@ -2635,8 +2635,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2675,8 +2675,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2712,8 +2712,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2752,8 +2752,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2814,8 +2814,8 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.10.2
-        version: 4.11.1
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -2893,7 +2893,7 @@ importers:
         version: 0.3.2(zod@4.6.7)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.1.20
-        version: 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)
+        version: 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(ltx@3.1.2)
       '@mark1russell7/service':
         specifier: ^0.13.2
         version: 0.13.9(@mark1russell7/otel-ts@0.16.9(2c3d37107dd8aac480f23ef72bc3a11f))(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation-runtime-node@0.38.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(ws@8.23.4)(zod@4.6.7)
@@ -2911,7 +2911,7 @@ importers:
         version: 0.68.19(@mark1russell7/otel-ts@0.16.9(2c3d37107dd8aac480f23ef72bc3a11f))
       '@procedures/notify':
         specifier: ^0.75.1
-        version: 0.75.1(eb20bcdf2741fc0c7f114b84cc56a4c2)
+        version: 0.75.1(058786a48e560493327403a3dbf61091)
       ltx:
         specifier: ^3.1.2
         version: 3.1.2
@@ -5347,9 +5347,9 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
-  fast-check@4.11.1:
-    resolution: {integrity: sha512-Kj5b8mS4aSm19XLX0jMewF+uixh57G8Uw2kE5vhjXETUuJzAQ6r3j3c3intUplKjbw4q8nq9UkBHeSHw4gw5tA==}
-    engines: {node: '>=12.17.0'}
+  fast-check@5.0.1:
+    resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
+    engines: {node: '>=22.12.0'}
 
   fast-deep-equal@3.1.5:
     resolution: {integrity: sha512-FtbypQDYF6ec2oKHa0VSv9i/6OLyorn5YhL0q72e4VVu8Inec6UaCbRBhvEVluXXr6JO3Y/612ajh9VnS1N2wQ==}
@@ -7437,7 +7437,7 @@ snapshots:
       '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.3.2
 
-  '@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)':
+  '@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(ltx@3.1.2)':
     optionalDependencies:
       '@mark1russell7/rigor-chaos': 0.3.6
       '@mark1russell7/rigor-generators': 0.2.10
@@ -7446,10 +7446,20 @@ snapshots:
       '@opentelemetry/api-logs': 0.223.0
       '@opentelemetry/sdk-logs': 3.2.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-metrics': 3.2.0(@opentelemetry/api@1.10.0)
-      fast-check: 4.11.1
       ltx: 3.1.2
 
-  '@mark1russell7/rigor-testkit@0.2.17(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)(vitest@5.1.2)':
+  '@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2)':
+    optionalDependencies:
+      '@mark1russell7/rigor-chaos': 0.3.6
+      '@mark1russell7/rigor-generators': 0.2.10
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/api-logs': 0.223.0
+      '@opentelemetry/sdk-logs': 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics': 3.2.0(@opentelemetry/api@1.10.0)
+      fast-check: 5.0.1
+      ltx: 3.1.2
+
+  '@mark1russell7/rigor-testkit@0.2.17(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2)(vitest@5.1.2)':
     dependencies:
       '@mark1russell7/files': 0.0.13
       '@mark1russell7/rigor-generators': 0.2.10
@@ -7461,7 +7471,7 @@ snapshots:
       '@opentelemetry/sdk-logs': 3.2.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-metrics': 3.2.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-trace': 3.2.0(@opentelemetry/api@1.10.0)
-      fast-check: 4.11.1
+      fast-check: 5.0.1
       ltx: 3.1.2
       vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
 
@@ -8064,13 +8074,13 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/collections@0.69.10(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2))(zod@4.6.7)':
+  '@procedures/collections@0.69.10(@mark1russell7/rigor-testkit@0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2))(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.10.2(zod@4.6.7)
       '@mark1russell7/rigor-generators': 0.2.10
       '@procedures/client': 0.69.10
     optionalDependencies:
-      '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)
+      '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2)
     transitivePeerDependencies:
       - '@grpc/grpc-js'
       - '@mark1russell7/otel-ts'
@@ -8431,13 +8441,15 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@procedures/notify@0.75.1(911b0fd8540d3c2e0475b728c94e9b5e)':
+  '@procedures/notify@0.75.1(0573bf3ec7f1bece90274761ea7435d4)':
     dependencies:
       '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
       '@mark1russell7/text': 0.0.6
       '@procedures/client': 0.75.1(911b0fd8540d3c2e0475b728c94e9b5e)
       nodemailer: 10.6.10
       zod: 4.6.7
+    optionalDependencies:
+      '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(ltx@3.1.2)
     transitivePeerDependencies:
       - '@grafana/faro-web-sdk'
       - '@grpc/grpc-js'
@@ -8472,7 +8484,7 @@ snapshots:
       - pg
       - utf-8-validate
 
-  '@procedures/notify@0.75.1(eb20bcdf2741fc0c7f114b84cc56a4c2)':
+  '@procedures/notify@0.75.1(058786a48e560493327403a3dbf61091)':
     dependencies:
       '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
       '@mark1russell7/text': 0.0.6
@@ -8480,7 +8492,48 @@ snapshots:
       nodemailer: 10.6.10
       zod: 4.6.7
     optionalDependencies:
-      '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(ltx@3.1.2)
+      '@mark1russell7/rigor-testkit': 0.1.22(@mark1russell7/rigor-chaos@0.3.6)(@mark1russell7/rigor-generators@0.2.10)(@mark1russell7/rigor-proxy@0.3.2(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(ltx@3.1.2)
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@grpc/grpc-js'
+      - '@mark1russell7/lag'
+      - '@mark1russell7/otel-ts'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - amqplib
+      - async-browser-context
+      - bufferutil
+      - express
+      - ioredis
+      - mongodb
+      - page-lifecycle-tracker
+      - pg
+      - utf-8-validate
+
+  '@procedures/notify@0.75.1(911b0fd8540d3c2e0475b728c94e9b5e)':
+    dependencies:
+      '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
+      '@mark1russell7/text': 0.0.6
+      '@procedures/client': 0.75.1(911b0fd8540d3c2e0475b728c94e9b5e)
+      nodemailer: 10.6.10
+      zod: 4.6.7
     transitivePeerDependencies:
       - '@grafana/faro-web-sdk'
       - '@grpc/grpc-js'
@@ -9323,7 +9376,7 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  fast-check@4.11.1:
+  fast-check@5.0.1:
     dependencies:
       pure-rand: 8.4.2
 
