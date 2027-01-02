@@ -657,8 +657,8 @@ importers:
         specifier: ^0.9.9
         version: 0.9.18(zod@4.6.7)
       '@mark1russell7/files':
-        specifier: ^0.1.0
-        version: 0.1.1
+        specifier: ^0.3.0
+        version: 0.3.0
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.12.0
@@ -3686,10 +3686,6 @@ packages:
 
   '@mark1russell7/files@0.0.4':
     resolution: {integrity: sha512-Pb978ZnvlAxzcdWtRtqTGb7mZFCvlNrdKnpZqhxQ7gafzeNGf1JqYFuB4RWiLbJzRuFUWjEoAVG5f2TndCIlSg==}
-    engines: {node: '>=22'}
-
-  '@mark1russell7/files@0.1.1':
-    resolution: {integrity: sha512-Fhf+HHWNgNcq2hXNsGQ5Lc0z15F8Umoso+zWECcsbLkVokaUCnyWNyAMEj2rJ+HFNYZIWyUvoj24gXzyXZiRsw==}
     engines: {node: '>=22'}
 
   '@mark1russell7/files@0.3.0':
@@ -7139,8 +7135,6 @@ snapshots:
   '@mark1russell7/files@0.0.3': {}
 
   '@mark1russell7/files@0.0.4': {}
-
-  '@mark1russell7/files@0.1.1': {}
 
   '@mark1russell7/files@0.3.0': {}
 
